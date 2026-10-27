@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KEVIN999 Likes</string>
+    <string name="backend_url_hint">URL del backend</string>
+    <string name="uid_label">UID de Free Fire</string>
+    <string name="region_label">Region</string>
+    <string name="amount_label">Cantidad solicitada (0 = sin especificar)</string>
+    <string name="submit_button">Enviar solicitud</string>
+    <string name="history_title">Historial de solicitudes</string>
+    <string name="refresh">Actualizar</string>
+</resources>

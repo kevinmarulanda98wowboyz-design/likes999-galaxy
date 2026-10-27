@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Stylised "K" mark in KEVIN999 amber. -->
+    <path
+        android:fillColor="#F5A623"
+        android:pathData="M38,32 L46,32 L46,50 L62,32 L72,32 L54,54 L72,76 L62,76 L46,58 L46,76 L38,76 Z" />
+    <path
+        android:fillColor="#F5A623"
+        android:pathData="M32,84 L76,84 L76,88 L32,88 Z" />
+</vector>

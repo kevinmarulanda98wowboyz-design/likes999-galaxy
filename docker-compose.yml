@@ -1,0 +1,21 @@
+services:
+  likes999-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: likes999-backend:0.1.0
+    ports:
+      - "8000:8000"
+    environment:
+      # Simulation is the safe default. Do not flip this unless a real,
+      # authorized provider adapter has been added and reviewed.
+      LIKES999_DRY_RUN: "true"
+      LIKES999_PROVIDER: "simulated"
+      LIKES999_ALLOWED_REGIONS: "BR,SAC,US,NA"
+      LIKES999_DATABASE_URL: "sqlite:////data/likes999.db"
+    volumes:
+      - likes999-data:/data
+    restart: unless-stopped
+
+volumes:
+  likes999-data:

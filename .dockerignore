@@ -1,0 +1,13 @@
+.git
+.venv
+**/__pycache__
+**/*.pyc
+.agent_tmp
+android/.gradle
+android/build
+android/app/build
+android/local.properties
+*.db
+*.sqlite
+*.apk
+.env

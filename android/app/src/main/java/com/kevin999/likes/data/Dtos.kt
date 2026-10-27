@@ -1,0 +1,69 @@
+package com.kevin999.likes.data
+
+import com.squareup.moshi.Json
+import com.squareup.moshi.JsonClass
+
+/** Request body sent to POST /api/requests. */
+@JsonClass(generateAdapter = true)
+data class LikeRequestPayload(
+    val uid: String,
+    val region: String,
+    val amount: Int,
+)
+
+/** Mirrors the backend `LikeRequestOut` schema. */
+@JsonClass(generateAdapter = true)
+data class LikeRequestDto(
+    val id: Long,
+    val uid: String,
+    val region: String,
+    val status: String,
+    val provider: String,
+    @Json(name = "provider_version") val providerVersion: String = "",
+    val source: String = "",
+    @Json(name = "requested_amount") val requestedAmount: Int = 0,
+    @Json(name = "likes_before") val likesBefore: Int? = null,
+    @Json(name = "likes_after") val likesAfter: Int? = null,
+    @Json(name = "likes_added") val likesAdded: Int? = null,
+    @Json(name = "provider_outcome") val providerOutcome: String = "",
+    @Json(name = "verification_outcome") val verificationOutcome: String = "",
+    @Json(name = "http_status") val httpStatus: Int? = null,
+    @Json(name = "latency_ms") val latencyMs: Int? = null,
+    @Json(name = "error_code") val errorCode: String = "",
+    @Json(name = "error_message") val errorMessage: String = "",
+    @Json(name = "response_excerpt") val responseExcerpt: String = "",
+    @Json(name = "is_confirmed") val isConfirmed: Boolean = false,
+    @Json(name = "created_at") val createdAt: String? = null,
+    @Json(name = "updated_at") val updatedAt: String? = null,
+)
+
+/** Mirrors the backend `SubmitResponse` schema. */
+@JsonClass(generateAdapter = true)
+data class SubmitResponseDto(
+    val accepted: Boolean,
+    @Json(name = "rejection_code") val rejectionCode: String = "",
+    @Json(name = "rejection_message") val rejectionMessage: String = "",
+    val request: LikeRequestDto,
+)
+
+/** Mirrors the backend `ProviderOut` schema. */
+@JsonClass(generateAdapter = true)
+data class ProviderDto(
+    val key: String,
+    @Json(name = "display_name") val displayName: String,
+    val version: String = "",
+    @Json(name = "supports_reading") val supportsReading: Boolean = false,
+    @Json(name = "supports_dispatch") val supportsDispatch: Boolean = false,
+    val regions: List<String> = emptyList(),
+)
+
+/** Mirrors the backend `HealthOut` schema. */
+@JsonClass(generateAdapter = true)
+data class HealthDto(
+    val status: String,
+    val app: String,
+    val version: String,
+    val provider: String,
+    @Json(name = "dry_run") val dryRun: Boolean,
+    val database: String,
+)

@@ -107,14 +107,28 @@
     nada y no pueden alcanzar la puerta de envío (no la importan). No hay bot de
     Discord conectado: no existe un `DISCORD_BOT_TOKEN` en este repositorio, y no
     debe añadirse hasta que haya un proveedor autorizado.
-19. **No se ha identificado «HYPER LIKE APP» ni «Legacy7» como servicios reales.**
-    La búsqueda pública no encontró ningún repositorio, documentación ni API con
-    esos nombres (ver `docs/HYPERLIKE-RESEARCH.md`). Los dos hosts del prior art
-    inspeccionado responden 404 y 408 en su raíz. No son proveedores.
-20. **La búsqueda web general no pudo completarse** en este entorno: DuckDuckGo,
-    Bing y la variante `lite` devolvieron CAPTCHA, y la cuota de Tavily estaba
-    agotada. La ausencia de resultados web es una limitación del entorno, no
-    prueba de que el servicio no exista.
+19. **El servidor «Hyper Ultra» sí existe, pero el bot «HYPER LIKE APP» no tiene
+    rastro público.** La invitación `discord.gg/hyperultra` resuelve sin
+    autenticación al servidor `1429128806559649794` (~2132 miembros, creado el
+    2025-10-18). En cambio, ni el ID del servidor ni el nombre del bot aparecen
+    en ningún repositorio público, y el bot no está listado en directorios
+    (ver `docs/HYPERLIKE-PUBLIC-SOURCES.md` y
+    `docs/evidence/hyperlike-observational.md`). No es un proveedor.
+19b. **El «después» que muestra el bot es una suma calculada, no una medición.**
+    En la muestra reportada, `23511 + 194 = 23705` de forma exacta. Ese mensaje
+    no puede demostrar por sí solo que el contador del juego haya subido. Es la
+    razón por la que `is_confirmed()` exige una lectura independiente antes y
+    después, y no acepta un estado ni un delta del llamante.
+20. **La búsqueda web general no pudo completarse** en este entorno: DuckDuckGo
+    devolvió CAPTCHA (HTTP 202), Mojeek HTTP 403, Marginalia redirección, Top.gg
+    403 (Cloudflare), y la cuota de Tavily estaba agotada. La ausencia de
+    resultados web es una limitación del entorno, no prueba de que el bot no
+    exista.
+20b. **El canal de likes aportado por el usuario no se pudo leer.** El enlace
+    `discord.com/channels/…` es un enlace de cliente: sin sesión la API devuelve
+    HTTP 401 y la página HTML es un cascarón SPA sin contenido. El widget
+    público del servidor está deshabilitado (HTTP 403). No se afirma nada sobre
+    el contenido de ese canal.
 21. **La cuota diaria del interfaz de Discord no está implementada como
     contador.** `quota_view()` formatea un valor que se le pasa; no hay todavía
     un almacén de cuota por UID/día. La lógica de límites existente

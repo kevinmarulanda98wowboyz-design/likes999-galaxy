@@ -1,5 +1,13 @@
 # HYPER LIKE APP — Informe de evidencias
 
+> **Actualizado el 2026-10-27.** Este informe corresponde a la primera búsqueda,
+> hecha *sin* enlace de servidor. La fase siguiente aportó
+> `discord.gg/hyperultra`, que permitió identificar el servidor. Ver el informe
+> vigente: **`docs/HYPERLIKE-PUBLIC-SOURCES.md`**, con la evidencia cruda en
+> `docs/evidence/hyperlike-observational.md`. Donde ambos difieran, manda el
+> informe vigente. El resultado principal no cambia: sigue sin haber proveedor
+> autorizado y el envío real sigue desactivado.
+
 Fecha de la investigación: 2026-10-27
 Alcance: identificar el servicio, sus comandos y su formato de respuesta, y
 decidir si es integrable en LIKES 999 GALAXY.

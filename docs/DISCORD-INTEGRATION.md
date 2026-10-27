@@ -128,6 +128,12 @@ Ninguna de estas etapas se ha ejecutado; se listan como el camino requerido.
 
 ## 5. Datos que faltan para confirmar el proveedor
 
+> **Actualizado.** La fase de investigación desde `discord.gg/hyperultra` añadió
+> hallazgos nuevos. Ver `docs/HYPERLIKE-PUBLIC-SOURCES.md` §D (lista de
+> preguntas al desarrollador) y §Bloqueantes. Se ha añadido un bloqueante más:
+> el campo «likes posteriores» del bot es aritméticamente `anteriores +
+> enviados`, así que no sirve como medición independiente.
+
 | # | Dato | Por qué es imprescindible |
 |---|---|---|
 | 1 | URL base del servicio | Sin endpoint no hay nada que llamar |

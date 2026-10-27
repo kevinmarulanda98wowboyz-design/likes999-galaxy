@@ -144,6 +144,23 @@
     0 resultados en código público; los repositorios llamados «Guild Manager»
     son de otros juegos. Si existe relación, no es pública. Ver
     `docs/GUILD-MANAGER-INQUIRY.md`.
+20f. **EMON AXC (`api.freefirelike.com`) no cubre nuestras regiones.** El
+    proveedor documenta soporte para BD, Nepal, SG, MENA, PK, TH, VN, TW, ID, EU
+    y CIS. Nuestra allowlist es `BR, SAC, US, NA`. **La interseccion es vacia.**
+    Es el proveedor mejor documentado examinado hasta ahora (referencia publica,
+    contrato de errores verificable, changelog tecnico), pero no puede atender a
+    usuarios de LATAM ni de Brasil. Ver `docs/EMON-AXC-RESEARCH.md`.
+20g. **EMON AXC no ofrece lectura del contador de likes del jugador.** Sus
+    endpoints de lectura (`/details`, `/states`, `/statesraw`, `/track`) informan
+    sobre el **uso de la clave**, no sobre el perfil. Sin una lectura
+    independiente del contador, `is_confirmed()` no puede alcanzar «confirmado»
+    y el resultado de cualquier prueba queda como **no confirmado**.
+20h. **EMON AXC no publica precios ni autorizacion de integracion.** El modelo
+    es exclusivo para revendedores y todo se negocia por WhatsApp o Telegram. No
+    hay entidad legal, jurisdiccion ni correo electronico publicados. Tampoco
+    hay endpoint publico que liste los paquetes disponibles. **No se llamo a
+    `/like` ni a `/api/logs/{id}/resend`** (los dos unicos endpoints con efectos
+    reales) ni se accedio al panel de administracion.
 21. **La cuota diaria del interfaz de Discord no está implementada como
     contador.** `quota_view()` formatea un valor que se le pasa; no hay todavía
     un almacén de cuota por UID/día. La lógica de límites existente

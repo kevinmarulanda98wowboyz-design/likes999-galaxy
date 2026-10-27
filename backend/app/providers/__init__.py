@@ -23,12 +23,34 @@ from .profile import (
 )
 from .remote_profile import RemoteProfileResolver
 from .simulated import SimulatedProvider
+from .template import TemplateLikeProvider
 
 _REGISTRY: dict[str, LikeProvider] = {}
 _RESOLVERS: dict[str, ProfileResolver] = {}
 
 
 def register(provider: LikeProvider) -> None:
+    """Add an adapter to the registry, refusing unsafe ones outright.
+
+    Two refusals happen here, at registration time, so an unsafe adapter cannot
+    even be *listed*:
+
+    * an adapter that requires the player's password (forbidden by the project);
+    * an adapter that claims ``authorized`` without an
+      ``authorization_reference`` to point at.
+    """
+    if getattr(provider, "requires_player_password", False):
+        raise ProviderError(
+            "proveedor_prohibido",
+            f"El proveedor '{provider.key}' requiere la contrasena del jugador, "
+            "que este proyecto prohibe de forma explicita.",
+        )
+    if provider.authorized and not provider.authorization_reference:
+        raise ProviderError(
+            "autorizacion_sin_referencia",
+            f"El proveedor '{provider.key}' se declara autorizado pero no indica "
+            "ninguna referencia de autorizacion verificable.",
+        )
     _REGISTRY[provider.key] = provider
 
 
@@ -43,6 +65,32 @@ def get_provider(key: str) -> LikeProvider:
 
 def list_providers() -> list[LikeProvider]:
     return list(_REGISTRY.values())
+
+
+def dispatch_allowed(provider: LikeProvider) -> tuple[bool, str]:
+    """Whether a *real* dispatch may proceed for ``provider``.
+
+    Returns ``(True, "")`` when it is safe to perform a real side effect, or
+    ``(False, reason)`` when the service must refuse. The rule is deliberately
+    fail-closed: a real side effect requires the adapter to be explicitly
+    authorized *and* to name the authorization. Anything else is refused.
+    """
+    if not provider.performs_real_side_effects:
+        # Nothing real happens (simulated adapter); the dry-run flag governs.
+        return (True, "")
+    if not provider.authorized:
+        return (
+            False,
+            f"El proveedor '{provider.key}' no esta autorizado para enviar likes "
+            "reales; el envio permanece desactivado.",
+        )
+    if not provider.authorization_reference:
+        return (
+            False,
+            f"El proveedor '{provider.key}' no acredita una referencia de "
+            "autorizacion verificable.",
+        )
+    return (True, "")
 
 
 def reset_registry_for_tests() -> None:
@@ -90,6 +138,7 @@ def active_resolver() -> ProfileResolver:
         return RemoteProfileResolver(
             base_url=settings.profile_api_base_url,
             api_key=settings.profile_api_key,
+            timeout=settings.profile_api_timeout_seconds,
         )
     return _RESOLVERS.get(settings.profile_resolver) or _RESOLVERS["offline-catalog"]
 
@@ -118,7 +167,9 @@ __all__ = [
     "RemoteProfileResolver",
     "ResolutionStatus",
     "SimulatedProvider",
+    "TemplateLikeProvider",
     "active_resolver",
+    "dispatch_allowed",
     "get_provider",
     "get_resolver",
     "list_providers",

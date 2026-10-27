@@ -23,8 +23,14 @@ Clasificación usada (ver `docs/RESEARCH.md`, §2):
 | `api.freefirelike.com` | API comercial | Sí, con credenciales de pago | No | No documentado | No verificado | Sin ToS públicos de reventa | Baja |
 | `Boubarad/free-api-like-freefire` | Repo de tercero | — | **Sí, pero inseguro e inservible** | No documentado | **Comprometido** (credenciales y clave AES públicas) | Sin licencia | Auditado |
 | `mrjackff/FreeFire-Like-API` | Repo de tercero | — | **Sí, pero inseguro e inservible** | No documentado | **Caído** (dependencia externa con HTTP 402) | Sin licencia | Auditado |
-| **"Legacy7" / "Legacy 7"** | **No identificado** | — | — | — | — | — | **Ninguna** |
+| **`legacyc7.com.br` ("LegacyC7 Loja")** | Tienda BR (revendedor) | **No** (8 rutas probadas: 404) | No aplica (SaaS cerrado) | BR (reportado) | Activo (2026-10-27) | ToS de tienda; **no** autoriza integración; opera con "contas bot" | Auditado |
+| **"Legacy7" / "Legacy 7"** | **No identificado con certeza** | — | — | — | — | — | **Candidato: LegacyC7** (confianza media) |
 | **`simulated` (este proyecto)** | Adaptador interno | Sí (local) | Sí, es el propio código | BR, SAC, US, NA | Activo | Código propio del repo | **Alta** |
+
+> El candidato "LegacyC7" se documenta en detalle en
+> `docs/LEGACYC7-RESEARCH.md`. **No hay evidencia independiente** de que sea el
+> mismo servicio que el usuario recuerda como "Legacy7"; solo coinciden en el
+> nombre. No se integra.
 
 ### Detalle del hallazgo crítico: la familia `mrjackff` / `Boubarad`
 
@@ -59,3 +65,16 @@ cumplir **todos** estos puntos, documentados y revisados:
 Hoy **ningún** candidato de la lista cumple el conjunto. Por eso el registro de
 proveedores (`backend/app/providers/__init__.py`) contiene únicamente
 `simulated`.
+
+## Cómo se hace cumplir el contrato (Fase 3)
+
+El contrato está codificado, no solo documentado. Ver
+`docs/PROVIDER-AUDIT.md` §3 para el detalle y
+`backend/tests/test_provider_integration.py` para las pruebas:
+
+- `register()` rechaza adaptadores que pidan la contraseña del jugador o que se
+  declaren autorizados sin una referencia de autorización.
+- `dispatch_allowed()` es la puerta *fail-closed*: un adaptador con efectos
+  reales que no esté autorizado nunca envía, ni con `LIKES999_DRY_RUN=false`.
+- `TemplateLikeProvider` es el esqueleto para un futuro proveedor: sin endpoints
+  y deshabilitado, no puede hacer una sola petición.

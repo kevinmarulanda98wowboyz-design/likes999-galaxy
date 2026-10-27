@@ -114,17 +114,32 @@ con una lectura independiente, nunca con la respuesta del envío.
 
 ## 4. "Legacy7" / "Legacy 7"
 
-**Estado: no identificado con certeza.** El usuario lo recuerda por ese nombre,
-pero no se ha podido determinar de forma fiable a qué sitio o proyecto exacto
-corresponde. No se asume que ningún servicio de nombre parecido sea el correcto.
+**Estado (Fase 3): candidato identificado, no confirmado.** Existe un servicio
+brasileño real llamado **LegacyC7** (`legacyc7.com.br`) que **vende likes de
+Free Fire por UID** sin pedir la contraseña del jugador. Es el candidato más
+fuerte hallado, pero **no hay evidencia independiente** de que sea el mismo
+"Legacy7" que recuerda el usuario: solo coinciden en el nombre.
 
-**Única pista encontrada.** Al auditar `nyckson06/likesff-v2` (Fase 2), su README
-menciona el contacto de desarrollo **`@Regiis7x`** y su `LICENSE` es
-**MIT, © 2025 `comunidade7x`**. "Comunidade7x" / "Regiis7x" es el parecido más
-cercano a "Legacy7" que hallamos, pero **no es prueba** de que sea el mismo
-servicio: es un alias de desarrollador/comunidad, no necesariamente el nombre de
-un servicio. No se ha verificado ningún vínculo más allá de la semejanza del
-texto.
+**Pistas previas.** Al auditar `nyckson06/likesff-v2` (Fase 2), su README
+menciona al dev **`@Regiis7x`** y su `LICENSE` es **MIT, © 2025 `comunidade7x`**.
+En Fase 3 se verificó que el alias `@Regiis7x` corresponde a la cuenta de GitHub
+**`07regis`** (su propio campo `name` es `@Regiis7x`). Es un vínculo verificable
+entre alias e identidad, pero **no** conecta con `legacyc7.com.br`: el titular
+registral es otro (`<titular registral>`) y la infraestructura es distinta.
+
+**Hallazgo principal (Fase 3).** `legacyc7.com.br` es una tienda Next.js en
+portugués ("Sua central Free Fire") que vende "2.000 likes" (R$ 20,00), "Turbo
+likes" (R$ 4,50, "a quantidade exata varia a cada envio"), pases y **paquetes de
+"contas bot"**. No expone API pública (8 rutas probadas, todas 404), no publica
+ToS de integración y su modelo depende de cuentas-bot, lo que lo descalifica por
+el criterio 4 de `docs/PROVIDERS.md`. **No se integra.**
+
+**El endpoint del README está caído.** `botlikesff.rexapi.com.br` no resuelve
+por DNS (2026-10-27) y `rexapi.com.br` no figura en RDAP `.br`: la documentación
+auditada apunta a un servicio muerto.
+
+El informe completo, con fuentes, fechas, grado de confianza y hallazgos
+negativos, está en **`docs/LEGACYC7-RESEARCH.md`**.
 
 Riesgos a considerar si se localiza un candidato con ese nombre:
 
@@ -134,10 +149,9 @@ Riesgos a considerar si se localiza un candidato con ese nombre:
   externa, es un patrón clásico de **phishing / robo de cuentas** en la escena
   de Free Fire.
 
-**Qué necesitamos para identificarlo** (si el usuario lo desea): la URL exacta,
-capturas del servicio, o el contexto donde lo vio. Con eso se puede hacer un
-análisis de seguridad (¿es legítimo?, ¿roba tokens?) **sin** integrarlo como
-proveedor.
+**Qué necesitamos para confirmarlo**: la URL exacta, capturas del servicio o el
+contexto donde el usuario lo vio. Con eso se cierra la identificación; la
+integración seguiría requiriendo el contrato de `docs/PROVIDER-AUDIT.md` §3.
 
 ---
 

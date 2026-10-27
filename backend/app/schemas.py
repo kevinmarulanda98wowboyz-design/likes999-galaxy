@@ -61,6 +61,10 @@ class ProviderOut(BaseModel):
     supports_reading: bool
     supports_dispatch: bool
     regions: list[str]
+    performs_real_side_effects: bool = False
+    authorized: bool = False
+    authorization_reference: str = ""
+    requires_player_password: bool = False
 
 
 class ResolveRequestIn(BaseModel):

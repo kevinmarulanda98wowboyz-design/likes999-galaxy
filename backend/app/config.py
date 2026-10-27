@@ -3,7 +3,7 @@
 Region codes are treated as *configuration*, not as facts baked into code.
 The values below are the codes the project is expected to target (LATAM/BR),
 but they must be confirmed against each provider's own documentation before a
-real adapter is enabled. See ``docs/providers-comparison.md``.
+real adapter is enabled. See ``docs/PROVIDERS.md``.
 """
 
 from __future__ import annotations
@@ -148,6 +148,14 @@ class Settings:
     #: API key for that service. Never logged, never returned to clients.
     profile_api_key: str = field(
         default_factory=lambda: os.environ.get("LIKES999_PROFILE_API_KEY", "")
+    )
+
+    #: Timeout, in seconds, for a read-only profile lookup. Kept short so a
+    #: hung provider degrades to INDETERMINADA instead of blocking a worker.
+    profile_api_timeout_seconds: float = field(
+        default_factory=lambda: float(
+            os.environ.get("LIKES999_PROFILE_API_TIMEOUT", "10")
+        )
     )
 
     #: Minimum length of an issued API key secret part.

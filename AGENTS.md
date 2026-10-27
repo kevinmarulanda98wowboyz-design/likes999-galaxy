@@ -31,10 +31,14 @@ Estados válidos: `solicitado`, `enviado`, `simulado`, `confirmado`,
   - `providers/profile.py` — resolutores de perfil/región (solo lectura).
   - `providers/region_map.py` — mapeo región↔clúster, **de terceros y de baja
     confianza**; solo sirve para razonar sobre ambigüedad.
+  - `providers/template.py` — esqueleto para un futuro proveedor legítimo:
+    **sin endpoints y deshabilitado**; no puede hacer una petición.
 - `backend/app/main.py` — API FastAPI + panel `/admin`.
 - `android/` — app Kotlin + Compose. El APK no contiene secretos.
 - `docker/verify-startup.sh` — verifica arranque normal y rechazo en producción.
 - `scripts/hash-artifacts.sh` — regenera `docs/SHA256SUMS.txt`.
+- `backend/scripts/resolve-matrix.py` — matriz de pruebas del resolutor
+  (solo lectura, con servicio simulado local) → `docs/evidence/`.
 
 ## Autenticación (Fase 1)
 
@@ -63,6 +67,24 @@ likes, likes_verified, source, ...}}`.
 - El resolutor activo es `offline-catalog` (sin red). `remote-http` existe pero
   está deshabilitado y **cae** en `offline-catalog` si la clave es desconocida.
 - Ver `docs/REGION-DETECTION.md`.
+
+## Integración de proveedores (Fase 3)
+
+El envío real sigue **desactivado**. La puerta está codificada y probada:
+
+- `LikeProvider` declara `performs_real_side_effects`, `authorized`,
+  `authorization_reference` y `requires_player_password`.
+- `register()` **rechaza** adaptadores que pidan contraseña del jugador o que se
+  declaren autorizados sin referencia.
+- `dispatch_allowed()` es *fail-closed*: un adaptador con efectos reales no
+  autorizado **no envía**, ni con `LIKES999_DRY_RUN=false` → rechazo
+  `proveedor_no_autorizado`.
+- `providers/template.py` es el esqueleto para un futuro proveedor; está **fuera
+  del registro por defecto** y no tiene endpoints.
+- Contrato completo: `docs/PROVIDER-AUDIT.md` §3.
+- Matriz del resolutor: `backend/scripts/resolve-matrix.py` (solo lectura).
+- Investigación de "Legacy7": `docs/LEGACYC7-RESEARCH.md` (candidato: LegacyC7,
+  no confirmado, no integrable).
 
 ## Secretos (nunca al repositorio)
 

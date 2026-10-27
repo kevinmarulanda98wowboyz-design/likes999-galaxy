@@ -175,9 +175,12 @@ class RemoteProfileResolver(ProfileResolver):
             cluster = REGION_TO_GROUP.get(region_hint)
 
         if cluster is None:
+            # An unrecognised hint is *not* ambiguity: ambiguity means "several
+            # documented candidates". With no candidates at all, the honest
+            # answer is that we could not determine anything.
             return ProfileResult(
                 uid=uid,
-                status=ResolutionStatus.AMBIGUA if region_hint else ResolutionStatus.INDETERMINADA,
+                status=ResolutionStatus.INDETERMINADA,
                 nickname=str(nickname) if nickname else None,
                 region=None,
                 likes=int(likes) if isinstance(likes, int) else None,

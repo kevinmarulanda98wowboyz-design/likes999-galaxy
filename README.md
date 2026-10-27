@@ -45,6 +45,9 @@ app pide al operador que elija la región con un toque; no la inventa. Ver
 | `.env.example` | Plantilla de variables de entorno (sin valores reales) |
 | `docs/RESEARCH.md` | Informe de investigación y bloqueo técnico |
 | `docs/PROVIDERS.md` | Tabla comparativa de proveedores evaluados |
+| `docs/PROVIDER-AUDIT.md` | Auditoría por proveedor + contrato de integración (Fase 3) |
+| `docs/LEGACYC7-RESEARCH.md` | Investigación del candidato "Legacy7"/LegacyC7 |
+| `docs/evidence/resolve-matrix.md` | Matriz de pruebas del resolutor (`/api/resolve`) |
 | `docs/REGION-DETECTION.md` | Cómo (y hasta dónde) se detecta la región desde un UID |
 | `docs/BUILD.md` | Instrucciones de compilación y firma |
 | `docs/TEST-RESULTS.md` | Resultados de pruebas con evidencias |
@@ -113,13 +116,16 @@ El puerto se publica solo en `127.0.0.1`. No lo expongas a Internet mientras
 ## Pruebas
 
 ```bash
-# Backend (166 pruebas)
+# Backend (186 pruebas)
 cd backend && python -m pytest
 
-# Smoke test HTTP end-to-end (arranca uvicorn y comprueba auth + dry-run + resolve)
+# Smoke test HTTP end-to-end (autenticacion, dry-run, resolve y puerta de envio)
 bash backend/scripts/smoke.sh
 
-# Android (32 pruebas; requiere JDK 17+ y el SDK de Android)
+# Matriz del resolutor (solo lectura, servicio simulado local)
+python backend/scripts/resolve-matrix.py
+
+# Android (35 pruebas; requiere JDK 17+ y el SDK de Android)
 cd android && ./gradlew :app:testDebugUnitTest
 ```
 

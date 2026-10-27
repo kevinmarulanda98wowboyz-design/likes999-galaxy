@@ -1,6 +1,6 @@
 # Limitaciones, riesgos y tareas pendientes
 
-**Actualizado:** 2026-10-27 (Fase 2).
+**Actualizado:** 2026-10-27 (Fase 3).
 
 ## Limitaciones (por diseño)
 
@@ -17,13 +17,18 @@
    deshabilitado por defecto y sin credenciales configuradas.
 4. **La verificación requiere un proveedor que sepa leer.** Sin una lectura de
    contador independiente, el estado máximo alcanzable es `no_confirmado`.
-5. **Límites y cooldown son en proceso/BD.** En un despliegue con varias
+5. **El envío real está bloqueado por código, no solo por configuración.** La
+   puerta `dispatch_allowed` (Fase 3) rechaza cualquier adaptador con efectos
+   reales que no esté autorizado y acreditado, incluso con
+   `LIKES999_DRY_RUN=false`. El esqueleto `providers/template.py` no tiene
+   endpoints y está fuera del registro por defecto.
+6. **Límites y cooldown son en proceso/BD.** En un despliegue con varias
    instancias habría que mover el control de límites a un almacén compartido
    (Redis) para que sea global de verdad.
-6. **Sin pruebas instrumentadas (Android) ni en dispositivo físico en esta
-   sesión.** Se compiló el APK y se ejecutaron las 32 pruebas unitarias; la
+7. **Sin pruebas instrumentadas (Android) ni en dispositivo físico en esta
+   sesión.** Se compiló el APK y se ejecutaron las 35 pruebas unitarias; la
    instalación en un dispositivo concreto no se pudo verificar aquí.
-7. **La clave API vive en el dispositivo del operador.** El APK no lleva
+8. **La clave API vive en el dispositivo del operador.** El APK no lleva
    secretos y el almacén está cifrado con el Keystore, pero un dispositivo
    comprometido (root, malware con el Keystore desbloqueado) sigue siendo un
    vector. Mitigación: claves de rol mínimo y rotación periódica.
@@ -50,8 +55,10 @@
 3. **Migración a PostgreSQL** para producción (el código ya usa SQLAlchemy).
 4. **Adaptador de proveedor real**, solo si aparece uno con ToS compatibles
    (checklist en `docs/PROVIDERS.md`).
-5. **Identificación del servicio "Legacy7"/"LegacyC7"**, con la evidencia
-   aportada, para un análisis de seguridad (no para integración).
+5. **Confirmación del servicio "Legacy7"/"LegacyC7".** El candidato
+   (`legacyc7.com.br`) está identificado pero no confirmado, y no es integrable
+   (sin API pública, opera con cuentas-bot). Ver `docs/LEGACYC7-RESEARCH.md`.
+   Pendiente: que el usuario confirme si era ese servicio u otro.
 6. **Pruebas instrumentadas en Android** y prueba en dispositivo físico.
 7. **Firma de release** con el procedimiento de `docs/BUILD.md`.
 8. **CI** que ejecute `pytest`, el smoke test y `gradlew test` en cada push.

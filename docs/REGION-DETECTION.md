@@ -96,7 +96,48 @@ en silencio. El resolutor remoto no se activa salvo que se configure
 explícitamente su URL y su clave; mientras falten, devuelve `indeterminada` sin
 salir a la red.
 
-## 6. Qué haría falta para una detección regional fiable
+## 6. Matriz de pruebas (Fase 3)
+
+La matriz reproducible vive en `backend/scripts/resolve-matrix.py` y su salida
+en `docs/evidence/resolve-matrix.md` / `.json`. Levanta el backend real y un
+**servicio de perfil simulado local** (nunca un servicio real) y ejercita todos
+los estados. Extracto (16 casos, 2026-10-27):
+
+| Caso | Resolutor | HTTP | Estado | Región |
+|---|---|---|---|---|
+| perfil válido (un solo código) | offline-catalog | 200 | `resuelta` | IND |
+| perfil ambiguo (clúster US) | offline-catalog | 200 | `ambigua` | `null` + 5 candidatas |
+| UID inexistente | offline-catalog | 200 | `no_encontrado` | `null` |
+| UID inválido | offline-catalog | 200 | `uid_invalido` | `null` |
+| remoto: región única | remote-http | 200 | `resuelta` | IND |
+| remoto: clúster ambiguo | remote-http | 200 | `ambigua` | `null` |
+| remoto: clúster desconocido | remote-http | 200 | `indeterminada` | `null` |
+| remoto: 404 del servicio | remote-http | 200 | `no_encontrado` | `null` |
+| remoto: 500 del servicio | remote-http | 200 | `indeterminada` | `null` |
+| remoto: JSON inválido | remote-http | 200 | `indeterminada` | `null` |
+| remoto: timeout (servicio lento) | remote-http | 200 | `indeterminada` | `null` |
+| remoto: servicio no disponible | remote-http | 200 | `indeterminada` | `null` |
+| remoto: sin credencial | remote-http | 200 | `indeterminada` | `null` |
+| remoto: sin credencial (red) | remote-http | — | `sin_llamada_de_red` | — |
+| resolutor mal configurado | offline-catalog (fallback) | 200 | `resuelta` | IND |
+
+Notas de honestidad que la matriz deja fijadas:
+
+- **`region = null` es el resultado correcto**, no un fallo, cuando el clúster
+  agrupa varios códigos.
+- **`ambigua` siempre trae candidatas.** Si no hay candidatas, el estado es
+  `indeterminada`, porque "ambigua" sin candidatas afirmaría saber más de lo que
+  se sabe. Hay una prueba de regresión que lo fija.
+- **"Sin credencial" no toca la red:** la fila de comprobación confirma que el
+  contador de peticiones del servicio simulado no cambió.
+- **Una clave de resolutor desconocida recae en `offline-catalog`**, de modo que
+  una errata de configuración nunca habilita la ruta de red.
+
+La región elegida por el operador no la produce el resolutor: cuando el estado
+es `ambigua`, la región la aporta una persona y se registra como tal. La matriz
+incluye esa fila como `no_aplica` para que no se confunda con una detección.
+
+## 7. Qué haría falta para una detección regional fiable
 
 - Una fuente autorizada que devuelva el código de región exacto (no el clúster).
 - O bien que el usuario confirme la región una vez, y recordarla.

@@ -54,6 +54,10 @@ data class ProviderDto(
     val version: String = "",
     @Json(name = "supports_reading") val supportsReading: Boolean = false,
     @Json(name = "supports_dispatch") val supportsDispatch: Boolean = false,
+    // Authorization contract (Phase 3). A provider with real side effects that
+    // is not authorized can never dispatch, so the UI must say so plainly.
+    @Json(name = "performs_real_side_effects") val performsRealSideEffects: Boolean = false,
+    val authorized: Boolean = false,
     val regions: List<String> = emptyList(),
 )
 

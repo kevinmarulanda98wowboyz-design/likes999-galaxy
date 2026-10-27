@@ -31,7 +31,7 @@ from .domain import (
     RequestStatus,
     VerificationOutcome,
 )
-from .providers import ProviderError, get_provider
+from .providers import ProviderError, dispatch_allowed, get_provider
 from .validation import (
     ValidationError,
     normalize_amount,
@@ -243,6 +243,29 @@ def submit_request(
 
     dry_run = settings.dry_run if force_dry_run is None else force_dry_run
     provider = get_provider(settings.active_provider)
+
+    # Phase 3 safety gate: a *real* side effect requires an explicitly
+    # authorized adapter with a verifiable reference. Fail closed. The gate
+    # only applies when we are actually about to send something.
+    if not dry_run:
+        allowed, reason = dispatch_allowed(provider)
+        if not allowed:
+            req = _record_rejection(
+                session,
+                norm_uid,
+                norm_region,
+                client_ip,
+                "proveedor_no_autorizado",
+                reason,
+                actor=actor,
+                source=source,
+            )
+            return SubmitResult(
+                request=req,
+                accepted=False,
+                rejection_code="proveedor_no_autorizado",
+                rejection_message=reason,
+            )
 
     # 3. Persist as solicitado.
     req = LikeRequest(

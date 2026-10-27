@@ -288,6 +288,21 @@ private fun InfoCard(state: UiState) {
                 color = KevinMuted,
                 fontSize = 12.sp,
             )
+            // Be explicit about the safety gate: never let the UI imply that
+            // real likes are being sent when they are not.
+            Text(
+                when {
+                    provider == null -> "Estado de envio: desconocido"
+                    provider.performsRealSideEffects && provider.authorized ->
+                        "Envio real: ACTIVADO (proveedor autorizado)"
+                    provider.performsRealSideEffects ->
+                        "Envio real: BLOQUEADO (proveedor no autorizado)"
+                    else -> "Envio real: desactivado (solo simulacion)"
+                },
+                color = if (provider?.authorized == true && provider.performsRealSideEffects)
+                    KevinText else KevinMuted,
+                fontSize = 12.sp,
+            )
         }
     }
 }

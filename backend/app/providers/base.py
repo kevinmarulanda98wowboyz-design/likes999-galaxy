@@ -8,7 +8,7 @@ that a provider cannot mark its own homework.
 Nothing in this package talks to Garena or to any unlicensed third party. The
 only shipped adapter is ``simulated``. Adding a real adapter requires that the
 service has public documentation and terms of use that permit this use; see
-``docs/providers-comparison.md`` for the evaluation record.
+``docs/PROVIDERS.md`` for the evaluation record.
 """
 
 from __future__ import annotations
@@ -71,6 +71,30 @@ class LikeProvider(abc.ABC):
     #: Regions the provider claims to serve, uppercase. Empty means "unknown".
     regions: tuple[str, ...] = ()
 
+    # ------------------------------------------------------------------ #
+    # Integration contract (Phase 3)
+    # ------------------------------------------------------------------ #
+    #: True when the adapter performs a *real* side effect (a genuine like
+    #: dispatch). The ``simulated`` adapter sets this to ``False`` because it
+    #: only mutates an in-memory counter. Any adapter that talks to a real
+    #: service MUST set this to ``True``, and then the contract below applies.
+    performs_real_side_effects: bool = False
+
+    #: Explicit authorization to perform real side effects. Defaults to
+    #: ``False`` so a new adapter is inert until someone deliberately flips it
+    #: *and* records where the authorization comes from. The service refuses to
+    #: dispatch a real side effect while this is ``False``.
+    authorized: bool = False
+
+    #: Where the authorization is documented: a URL, a ticket id, or the
+    #: contract clause. Must be non-empty whenever ``authorized`` is ``True``;
+    #: an authorization nobody can point at is not an authorization.
+    authorization_reference: str = ""
+
+    #: True when the adapter needs the player's password. The project forbids
+    #: this outright, so ``register`` rejects any adapter that sets it.
+    requires_player_password: bool = False
+
     @abc.abstractmethod
     def read_counter(self, uid: str, region: str) -> CounterReading:
         """Return the current like counter. Raises ``ProviderError`` on failure."""
@@ -93,4 +117,8 @@ class LikeProvider(abc.ABC):
             "supports_reading": self.supports_reading,
             "supports_dispatch": self.supports_dispatch,
             "regions": list(self.regions),
+            "performs_real_side_effects": self.performs_real_side_effects,
+            "authorized": self.authorized,
+            "authorization_reference": self.authorization_reference,
+            "requires_player_password": self.requires_player_password,
         }

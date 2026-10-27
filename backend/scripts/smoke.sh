@@ -92,4 +92,9 @@ check "perfil ambiguo reporta estado" "ambigua" "$(curl -s -X POST "http://127.0
 check "UID invalido en resolve" "uid_invalido" "$(curl -s -X POST "http://127.0.0.1:$PORT/api/resolve" -H 'Content-Type: application/json' "${AUTH[@]}" -d '{"uid":"abc"}' | jq_get '["profile"]["status"]')"
 check "UID desconocido" "no_encontrado" "$(curl -s -X POST "http://127.0.0.1:$PORT/api/resolve" -H 'Content-Type: application/json' "${AUTH[@]}" -d '{"uid":"999999999"}' | jq_get '["profile"]["status"]')"
 
+echo "8) Proveedores: el envio real esta desactivado"
+check "solo simulated registrado" "simulated" "$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/providers" | jq_get '[0]["key"]')"
+check "simulated no tiene efectos reales" "False" "$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/providers" | jq_get '[0]["performs_real_side_effects"]')"
+check "ningun proveedor autorizado" "False" "$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/providers" | jq_get '[0]["authorized"]')"
+
 if [ "$fail" -eq 0 ]; then echo "SMOKE OK"; else echo "SMOKE FAILED"; exit 1; fi

@@ -5,8 +5,14 @@
 **Entorno:** Debian 13 (trixie), Python 3.13.15, OpenJDK 21.0.12, Android SDK
 platform 35 / build-tools 35.0.0, Gradle 8.11.1, Docker 29.9.2.
 
-**Resumen (Fase 2):** 166 pruebas de backend, 26/26 comprobaciones de smoke,
-32 pruebas de Android y 8 comprobaciones de arranque Docker. Todas en verde.
+**Resumen (Fase 3):** 186 pruebas de backend, 29/29 comprobaciones de smoke,
+35 pruebas de Android y 8 comprobaciones de arranque Docker. Todas en verde. La
+matriz del resolutor añade 16 casos con evidencia en `docs/evidence/`.
+
+> **Fase 3 (validación + preparación de integración).** Se añadió la puerta de
+> integración *fail-closed* (`dispatch_allowed`), el adaptador plantilla
+> deshabilitado y la matriz reproducible del resolutor. El envío real sigue
+> **desactivado**. Ver §7.
 
 ---
 
@@ -21,7 +27,7 @@ cd backend && python -m pytest
 Resultado:
 
 ```
-166 passed, 1 warning in ~6s
+186 passed, 1 warning in ~6s
 ```
 
 Cobertura por área (archivos en `backend/tests/`):
@@ -32,8 +38,9 @@ Cobertura por área (archivos en `backend/tests/`):
 | `test_service.py` | Semántica de estados, deduplicación, límites por UID/IP/global, persistencia en SQLite tras reinicio, cadena de auditoría, no almacenamiento de credenciales. |
 | `test_api.py` | Endpoints HTTP reales (health, providers, requests, events, metrics, admin, **resolve**) con TestClient. |
 | `test_security.py` | Clave API obligatoria, cabeceras `X-API-Key` y `Bearer`, hash HMAC-SHA256 con pepper, roles `viewer`/`operator`/`admin` (401 sin credenciales, 403 con rol insuficiente), HTTP Basic del panel y rechazo de arranque inseguro en `production`. |
-| `test_profile_resolution.py` | **Fase 2.** Mapa de regiones (incluida la marca `INFERRED_REGIONS` para SAC)/clústeres, estados del resolutor (`resuelta`/`ambigua`/`no_encontrado`/`uid_invalido`/`indeterminada`), ambigüedad del clúster US, resolutor remoto deshabilitado por defecto, errores de red/HTTP y selección segura del resolutor activo. |
+| `test_profile_resolution.py` | **Fase 2.** Mapa de regiones (incluida la marca `INFERRED_REGIONS` para SAC)/clústeres, estados del resolutor (`resuelta`/`ambigua`/`no_encontrado`/`uid_invalido`/`indeterminada`), ambigüedad del clúster US, resolutor remoto deshabilitado por defecto, errores de red/HTTP y selección segura del resolutor activo. **Fase 3:** un clúster desconocido es `indeterminada` (no `ambigua`) y la invariante "`ambigua` siempre trae candidatas". |
 | `test_resolve_integration.py` | **Fase 2.** Seam resolución → envío: una región resuelta fuera de la allowlist se rechaza honestamente; las regiones LATAM nunca son resolubles de forma concluyente; el resolutor no crea filas. |
+| `test_provider_integration.py` | **Fase 3.** Puerta `dispatch_allowed` (simulado permitido; real no autorizado rechazado; autorizado sin referencia rechazado; autorizado con referencia permitido), rechazos de `register` (contraseña del jugador, autorización sin referencia), plantilla fuera del registro por defecto, rechazo `proveedor_no_autorizado` con `dry_run=false`, dry-run sin red, y el adaptador plantilla contra un cliente falso (2xx→`aceptado`, 429→`rechazado`, 401→`error`, sin fuga de la clave). |
 
 La advertencia es de Starlette (`httpx` deprecado en `TestClient`); no afecta al
 resultado.
@@ -60,7 +67,7 @@ Comando (autodetecta el virtualenv):
 bash backend/scripts/smoke.sh
 ```
 
-Resultado: **26/26 comprobaciones OK** (`SMOKE OK`).
+Resultado: **29/29 comprobaciones OK** (`SMOKE OK`).
 
 ```
 1) /health (publico)
@@ -94,6 +101,10 @@ Resultado: **26/26 comprobaciones OK** (`SMOKE OK`).
   ok   perfil ambiguo reporta estado
   ok   UID invalido en resolve
   ok   UID desconocido
+8) Proveedores: el envio real esta desactivado
+  ok   solo simulated registrado
+  ok   simulated no tiene efectos reales
+  ok   ningun proveedor autorizado
 SMOKE OK
 ```
 
@@ -103,7 +114,7 @@ SMOKE OK
 {
   "status": "ok",
   "app": "LIKES 999",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "provider": "simulated",
   "dry_run": true,
   "database": "<oculto>"
@@ -236,6 +247,11 @@ El contenedor arranca como usuario no root (`appuser`, uid 10001) y persiste la
 base de datos en el volumen `/data`. El compose publica el puerto solo en
 `127.0.0.1`.
 
+> **Salvedad del entorno de pruebas.** En este contenedor de desarrollo el
+> usuario no pertenece al grupo `docker`, así que la verificación se ejecutó con
+> `sudo bash docker/verify-startup.sh`. En una máquina normal, el usuario del
+> grupo `docker` lo ejecuta sin `sudo`. No es una limitación del proyecto.
+
 ---
 
 ## 5. App Android
@@ -262,7 +278,7 @@ android/app/build/outputs/apk/debug/app-debug.apk   (18.0 MB)
 Verificación con `aapt2 dump badging`:
 
 ```
-package: name='com.kevin999.likes' versionCode='2' versionName='0.2.0'
+package: name='com.kevin999.likes' versionCode='3' versionName='0.3.0'
 compileSdkVersion='35'
 sdkVersion:'24'
 targetSdkVersion:'35'
@@ -280,13 +296,13 @@ SHA-256 del APK (v0.3.0):
 cd android && ./gradlew :app:testDebugUnitTest
 ```
 
-Resultado: **32 pruebas, 0 fallos, 0 errores** (`BUILD SUCCESSFUL`).
+Resultado: **35 pruebas, 0 fallos, 0 errores** (`BUILD SUCCESSFUL`).
 
 | Clase | Pruebas | Qué verifica |
 |---|---|---|
 | `ApiKeyHandlingTest` | 18 | Validación del formato (`k999_<prefijo>_<secreto>`): clave válida, vacía, prefijo incorrecto, partes insuficientes, secreto corto. El mensaje de error y el `mask` nunca exponen la clave. Almacén: ida y vuelta, borrado, recorte de espacios, guardar en blanco limpia. ViewModel: arranca sin clave, rechaza clave inválida sin guardarla, la clave en claro nunca entra en el estado de UI, y un envío sin clave se bloquea antes de tocar la red. |
 | `ApiAuthHttpTest` | 7 | Contra un `MockWebServer` real: la clave se envía como cabecera `X-API-Key`, se omite si no hay clave, `401`→`Unauthorized`, `403`→`Forbidden`, el mensaje de error nunca repite la clave, `500`→`NetworkError` con el código. |
-| `LikesRepositoryTest` | 7 | Dry-run aceptado no confirmado; rechazo del backend propagado; fallo de red nunca clasificado como éxito; solicitud confirmada expone antes/después y delta. **Fase 2:** un perfil resuelto lleva una región única; un perfil ambiguo deja `region = null` y expone candidatas; un fallo de resolución se propaga como fallo, nunca como perfil. |
+| `LikesRepositoryTest` | 10 | Dry-run aceptado no confirmado; rechazo del backend propagado; fallo de red nunca clasificado como éxito; solicitud confirmada expone antes/después y delta. **Fase 2:** un perfil resuelto lleva una región única; un perfil ambiguo deja `region = null` y expone candidatas; un fallo de resolución se propaga como fallo, nunca como perfil. **Fase 3:** el proveedor simulado nunca se reporta como autorizado; las banderas de autorización sobreviven a la deserialización del JSON del backend; un campo desconocido de un backend más nuevo no rompe la app. |
 
 > **Bug real encontrado y corregido en esta fase.** `ApiAuthHttpTest` se colgaba
 > de forma indefinida. Un volcado de hilos mostró el bloqueo en
@@ -323,3 +339,77 @@ registra método y URL, nunca cabeceras ni cuerpos.
 
 > La fila "proveedor real" está vacía a propósito: no se realizaron pruebas de
 > envío real porque no hay un proveedor autorizado (ver `docs/RESEARCH.md` §8).
+
+---
+
+## 7. Fase 3: matriz del resolutor y puerta de integración
+
+### 7.1 Matriz reproducible del resolutor (`/api/resolve`)
+
+Comando:
+
+```bash
+python backend/scripts/resolve-matrix.py
+```
+
+Resultado: **16 casos**, evidencia en `docs/evidence/resolve-matrix.json` y
+`docs/evidence/resolve-matrix.md`. El script levanta el backend real (uvicorn) y
+un **servicio de perfil simulado local** (stdlib, sin red externa), y ejercita
+todos los estados del resolutor en modo solo lectura.
+
+| Caso | Resolutor | HTTP | Estado | Región |
+|---|---|---|---|---|
+| perfil válido (región única) | offline-catalog | 200 | `resuelta` | IND |
+| perfil ambiguo (clúster US) | offline-catalog | 200 | `ambigua` | `null` + candidatas |
+| UID inexistente | offline-catalog | 200 | `no_encontrado` | `null` |
+| UID inválido | offline-catalog | 200 | `uid_invalido` | `null` |
+| región explícita del operador | — | — | `no_aplica` | BR (humano) |
+| remoto: región única | remote-http | 200 | `resuelta` | IND |
+| remoto: clúster ambiguo | remote-http | 200 | `ambigua` | `null` |
+| remoto: clúster desconocido | remote-http | 200 | `indeterminada` | `null` |
+| remoto: perfil inexistente | remote-http | 200 | `no_encontrado` | `null` |
+| remoto: error del servicio (500) | remote-http | 200 | `indeterminada` | `null` |
+| remoto: JSON inválido | remote-http | 200 | `indeterminada` | `null` |
+| remoto: timeout | remote-http | 200 | `indeterminada` | `null` |
+| remoto: servicio no disponible | remote-http | 200 | `indeterminada` | `null` |
+| remoto: sin credencial | remote-http | 200 | `indeterminada` | `null` |
+| remoto: sin credencial (red) | remote-http | — | `sin_llamada_de_red` | — |
+| resolutor mal configurado | offline-catalog (fallback) | 200 | `resuelta` | IND |
+
+Casos exigidos por el encargo y su cobertura:
+
+| Caso exigido | Cubierto por |
+|---|---|
+| UID válido | perfil válido (offline) / remoto: región única |
+| Perfil inexistente | UID inexistente / remoto: perfil inexistente |
+| Timeout | remoto: timeout (servicio lento + timeout=1 s) |
+| Proveedor de consulta no disponible | remoto: servicio no disponible (conexión rechazada) |
+| Región ambigua | perfil ambiguo / remoto: clúster ambiguo |
+| Región seleccionada explícitamente | región explícita del operador (`no_aplica`) |
+
+> **Resolver un perfil no es enviar likes.** Ninguna fila de esta matriz toca el
+> pipeline de envío; todas son `POST /api/resolve`. El backend corrió con
+> `LIKES999_DRY_RUN=true` y no se usó ningún UID real: los perfiles provienen del
+> catálogo offline o del servicio simulado local.
+
+### 7.2 Puerta de integración (`dispatch_allowed`)
+
+Comprobado por pruebas (`test_provider_integration.py`, 18 pruebas) y por el
+bloque 8 del smoke:
+
+| Escenario | Resultado |
+|---|---|
+| Adaptador simulado (sin efectos reales) | permitido |
+| Adaptador real **no autorizado**, `dry_run=false` | **rechazado** (`proveedor_no_autorizado`) |
+| Adaptador `authorized=true` **sin referencia** | **rechazado** en el registro |
+| Adaptador `authorized=true` con referencia | permitido por la puerta |
+| Adaptador que pide contraseña del jugador | **rechazado** en el registro |
+| Plantilla en el registro por defecto | **no está** (solo `simulated`) |
+
+### 7.3 Lo que sigue sin poder probarse
+
+- **Envío real:** imposible. No existe proveedor autorizado; el candidato
+  "LegacyC7" no expone API (`docs/LEGACYC7-RESEARCH.md`).
+- **Antes/después con datos reales:** requiere un proveedor con lectura de
+  contador, que hoy no existe. La ruta está implementada y probada con el
+  adaptador simulado, no con datos reales.

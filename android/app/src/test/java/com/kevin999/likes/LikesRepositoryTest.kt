@@ -11,8 +11,12 @@ import com.kevin999.likes.data.ProfileDto
 import com.kevin999.likes.data.ResolvePayload
 import com.kevin999.likes.data.ResolveResponseDto
 import com.kevin999.likes.data.HealthDto
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -43,7 +47,16 @@ class LikesRepositoryTest {
     ) : LikesApi {
         override suspend fun health() = HealthDto("ok", "LIKES 999", "0.1.0", "simulated", true, "sqlite")
         override suspend fun providers() = listOf(
-            ProviderDto("simulated", "Proveedor simulado", "1.0.0", true, true, listOf("BR", "SAC")),
+            ProviderDto(
+                key = "simulated",
+                displayName = "Proveedor simulado",
+                version = "1.0.0",
+                supportsReading = true,
+                supportsDispatch = true,
+                performsRealSideEffects = false,
+                authorized = false,
+                regions = listOf("BR", "SAC"),
+            ),
         )
         override suspend fun submit(payload: LikeRequestPayload): SubmitResponseDto {
             if (throwOnSubmit) throw RuntimeException("boom")
@@ -159,5 +172,39 @@ class LikesRepositoryTest {
     fun `resolve network failure is surfaced as a failure, not a profile`() = runTest {
         val repo = LikesRepository(FakeApi(throwOnResolve = true))
         assertTrue(repo.resolve("123456789").isFailure)
+    }
+
+    @Test
+    fun `provider without real side effects is never reported as authorized`() = runTest {
+        val repo = LikesRepository(FakeApi())
+        val provider = repo.providers().getOrThrow().single()
+        // The simulated provider must never look like a live dispatch path.
+        assertFalse(provider.performsRealSideEffects)
+        assertFalse(provider.authorized)
+    }
+
+    @Test
+    fun `authorization flags survive deserialization from the backend JSON`() {
+        val json = """
+            {"key":"x","display_name":"X","version":"1.0.0",
+             "supports_reading":true,"supports_dispatch":true,
+             "performs_real_side_effects":true,"authorized":false,
+             "regions":["BR"]}
+        """.trimIndent()
+        val moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
+        val dto = moshi.adapter(ProviderDto::class.java).fromJson(json)!!
+        // A real-effects provider that is not authorized must be visibly blocked.
+        assertTrue(dto.performsRealSideEffects)
+        assertFalse(dto.authorized)
+    }
+
+    @Test
+    fun `unknown provider fields from a newer backend do not crash the app`() {
+        val json = """
+            {"key":"x","display_name":"X","future_field":123,"regions":[]}
+        """.trimIndent()
+        val moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
+        val dto = moshi.adapter(ProviderDto::class.java).fromJson(json)
+        assertNotNull(dto)
     }
 }

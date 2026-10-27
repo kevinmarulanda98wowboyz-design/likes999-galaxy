@@ -251,6 +251,30 @@ def test_remote_resolver_unknown_cluster_hint_is_not_guessed():
     assert result.region is None
 
 
+def test_remote_resolver_unknown_cluster_is_indeterminada_not_ambigua():
+    """An unrecognised hint has *no* candidates, so it is not ambiguity.
+
+    Calling it ``ambigua`` would imply we know several possible regions when in
+    fact we know none.
+    """
+    client = _FakeClient(_FakeResponse(200, {"basicInfo": {"nickname": "Z", "region": "ZZ"}}))
+    result = _configured(client).resolve("123456789")
+    assert result.status is ResolutionStatus.INDETERMINADA
+    assert result.candidate_regions == ()
+
+
+def test_ambiguity_always_has_candidates():
+    """Invariant: ``ambigua`` is only ever returned with a non-empty candidate
+    list, on every resolver. Otherwise the status lies about what we know."""
+    offline = OfflineCatalogResolver().resolve("100000001")
+    remote = _configured(
+        _FakeClient(_FakeResponse(200, {"basicInfo": {"region": "BR"}}))
+    ).resolve("123456789")
+    for result in (offline, remote):
+        assert result.status is ResolutionStatus.AMBIGUA
+        assert result.candidate_regions, "ambigua sin candidatas es un estado mentiroso"
+
+
 # --------------------------------------------------------------------------- #
 # Registry
 # --------------------------------------------------------------------------- #

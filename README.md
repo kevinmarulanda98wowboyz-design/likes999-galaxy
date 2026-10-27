@@ -43,6 +43,7 @@ app pide al operador que elija la región con un toque; no la inventa. Ver
 | `android/` | App Android nativa (Kotlin + Jetpack Compose) |
 | `SECURITY.md` | Modelo de seguridad, roles, gestión de secretos |
 | `.env.example` | Plantilla de variables de entorno (sin valores reales) |
+| `docs/PHASE4-REPORT.md` | Informe de Fase 4: enlaces, verificacion de hashes y hallazgos |
 | `docs/RESEARCH.md` | Informe de investigación y bloqueo técnico |
 | `docs/PROVIDERS.md` | Tabla comparativa de proveedores evaluados |
 | `docs/PROVIDER-AUDIT.md` | Auditoría por proveedor + contrato de integración (Fase 3) |

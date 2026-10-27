@@ -1,5 +1,5 @@
 # LIKES 999 - SHA-256 de los archivos finales
-# Generado: 2026-10-27T16:57:18Z
+# Generado: 2026-10-27T16:57:38Z
 # Regenerar con: bash scripts/hash-artifacts.sh
 #
 01cedab936681d7eef1c9d200b9b38fb1822b56f5abdb6ed2ce18ba49c9e4d75  .dockerignore
@@ -95,7 +95,7 @@ fcb3dd5a72f4fc5957031a78edf5001155c9aaeef102881acd66167bdc43deb3  docs/archive/p
 a4e298fa4efef94e0fb466bf78b1341c82a3d841d9cc596a9acf045835136700  docs/archive/phase-1/TEST-RESULTS.md
 308964b28eac6e7657febcbfae6da67643da68b2860fcdd8e59497b6d6063eb8  docs/evidence/resolve-matrix.json
 38147602dc0ff374f86b5cb07d4cd842a1ee005928d38d4711085380d6efb944  docs/evidence/resolve-matrix.md
-fd108872f5cbafe6e5391b6267e4fe41032b6a11d1c82de69c8d90dc83b78071  scripts/build-dist.py
+028e229fe9092d2b55cbc87a2185e3ae93014989c3ff34c7f4fb156eafc36782  scripts/build-dist.py
 d351323d196d8825e931d9cb54ede49bc7efcbc226af57f460c97836ab79036f  scripts/hash-artifacts.sh
 8d50466ac823e61af1dda5ea2da3090d9ed23dafbc2a46fc7ef5f56910ac5a9a  scripts/serve-dist.py
 #

@@ -42,6 +42,7 @@ ARTIFACTS = [
 #: Documentos legibles que se copian desde docs/ (nombre en dist/, origen)
 DOCS = [
     ("SECURITY.md", ROOT / "SECURITY.md"),
+    ("PHASE4-REPORT.md", ROOT / "docs/PHASE4-REPORT.md"),
     ("TEST-RESULTS.md", ROOT / "docs/TEST-RESULTS.md"),
     ("LIMITATIONS.md", ROOT / "docs/LIMITATIONS.md"),
     ("ANDROID-DEVICE-TESTING.md", ROOT / "docs/ANDROID-DEVICE-TESTING.md"),
@@ -176,10 +177,11 @@ def build() -> dict[str, str]:
 
   <div class="card">
     <h2>3. Informe de pruebas y seguridad</h2>
-    <p>SECURITY.md, TEST-RESULTS.md, LIMITATIONS.md y SHA256SUMS.txt.</p>
+    <p>Informe de Fase 4, SECURITY.md, TEST-RESULTS.md, LIMITATIONS.md, investigacion y guias.</p>
     <a class="btn" href="LIKES999-informe-seguridad.zip" download>Descargar informe (.zip)</a>
     <div class="hash">SHA-256: {info_hash}</div>
     {doc_link("SECURITY.md")}
+    {doc_link("PHASE4-REPORT.md")}
     {doc_link("TEST-RESULTS.md")}
     {doc_link("LIMITATIONS.md")}
     {doc_link("ANDROID-DEVICE-TESTING.md")}

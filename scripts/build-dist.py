@@ -76,6 +76,7 @@ def build_security_zip() -> Path:
     dest = DIST / "LIKES999-informe-seguridad.zip"
     members = [
         (ROOT / "SECURITY.md", "SECURITY.md"),
+        (ROOT / "docs/PHASE4-REPORT.md", "PHASE4-REPORT.md"),
         (ROOT / "docs/TEST-RESULTS.md", "TEST-RESULTS.md"),
         (ROOT / "docs/LIMITATIONS.md", "LIMITATIONS.md"),
         (ROOT / "docs/SHA256SUMS.txt", "SHA256SUMS.txt"),

@@ -36,3 +36,6 @@ secrets/
 
 # OS
 .DS_Store
+
+# Artefactos de entrega (APK, ZIPs) - no versionar
+/dist/

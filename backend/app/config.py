@@ -198,6 +198,29 @@ class Settings:
         default_factory=lambda: _env_int("LIKES999_PROFILE_CACHE_TTL", 300)
     )
 
+    # ------------------------------------------------------------------ #
+    # Participant registry retention
+    # ------------------------------------------------------------------ #
+    #: Days a ``deleted`` (consent withdrawn) record's audit trail is kept
+    #: before the row and its events are purged. The identifying fields are
+    #: already cleared at withdrawal time; this bounds how long the residual
+    #: audit row exists. 0 disables automatic purging.
+    follower_retention_days: int = field(
+        default_factory=lambda: _env_int("LIKES999_FOLLOWER_RETENTION_DAYS", 30)
+    )
+
+    #: Maximum admin listing requests per client per rolling hour. Guards the
+    #: participant registry against bulk enumeration by a low-privilege key.
+    admin_reads_per_hour: int = field(
+        default_factory=lambda: _env_int("LIKES999_ADMIN_READS_PER_HOUR", 120)
+    )
+
+    #: Hard cap on rows returned by a single admin listing page, independent of
+    #: what the client asks for.
+    admin_max_page_size: int = field(
+        default_factory=lambda: _env_int("LIKES999_ADMIN_MAX_PAGE_SIZE", 100)
+    )
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"

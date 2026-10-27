@@ -13,6 +13,10 @@ Design posture
   never fills one in.
 * **Bounded queries.** Every listing is paginated and capped, with an optional
   filter, so a large table cannot be walked in one request.
+* **Retention is bounded.** Withdrawal clears every identifying field at once.
+  The residual ``deleted`` row is kept only to make the withdrawal auditable,
+  and only for ``settings.follower_retention_days``; after that
+  :func:`purge_expired_deleted` removes the row and its events for good.
 """
 
 from __future__ import annotations
@@ -20,7 +24,7 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -158,6 +162,81 @@ def register_follower(
 
 def get_follower(session: Session, follower_id: int) -> Follower | None:
     return session.get(Follower, follower_id)
+
+
+def validate_uid(
+    session: Session,
+    follower: Follower,
+    *,
+    resolver=None,
+) -> Follower:
+    """Try to validate a follower's UID against the active read-only resolver.
+
+    Honesty rules
+    -------------
+    * Only a resolver that declares ``is_authoritative`` may produce the
+      definitive states ``validado`` or ``no_encontrado``. The offline test
+      catalog is not authoritative, so it can never claim that a real UID does
+      not exist.
+    * A non-authoritative resolver leaves the state at ``pendiente``.
+    * An ambiguous or inconclusive answer is never treated as valid.
+    * A malformed UID is ``invalido`` regardless of any resolver: that is a
+      pure syntax judgement, not a claim about the game servers.
+    * ``verified_region`` is only set when the resolver returns a single
+      confirmed region *and* it is authoritative. It is never guessed.
+    """
+    from .providers import active_resolver
+
+    resolver = resolver or active_resolver()
+
+    try:
+        normalize_uid(follower.uid)
+    except ValidationError as exc:
+        follower.validation_state = "invalido"
+        follower.validation_detail = exc.message
+        follower.updated_at = _utcnow()
+        _event(session, follower, "validacion", f"invalido: {exc.code}")
+        session.commit()
+        return follower
+
+    result = resolver.resolve(follower.uid)
+
+    if getattr(result, "status", None) is None:
+        state, detail = "pendiente", "El resolver no devolvio un estado."
+    else:
+        status_value = result.status.value
+        if status_value == "resuelta":
+            if resolver.is_authoritative:
+                state, detail = "validado", f"Confirmado por {result.source or resolver.key}."
+                if result.region:
+                    follower.verified_region = result.region
+            else:
+                state, detail = (
+                    "pendiente",
+                    "Perfil encontrado, pero el resolver activo no es una fuente "
+                    "autorizada; no se marca como validado.",
+                )
+        elif status_value == "no_encontrado":
+            if resolver.is_authoritative:
+                state, detail = "no_encontrado", "La fuente autorizada no lo encontro."
+            else:
+                state, detail = (
+                    "pendiente",
+                    "El resolver activo no es autorizado: 'no encontrado' no se "
+                    "puede afirmar sobre un UID real.",
+                )
+        elif status_value == "uid_invalido":
+            state, detail = "invalido", result.detail or "UID invalido."
+        else:
+            # ambigua, indeterminada, error: never a positive result.
+            state, detail = "pendiente", f"Sin confirmar ({status_value})."
+
+    follower.validation_state = state
+    follower.validation_detail = detail[:200]
+    follower.updated_at = _utcnow()
+    _event(session, follower, "validacion", state)
+    session.commit()
+    return follower
 
 
 def list_followers(
@@ -320,3 +399,49 @@ def stats(session: Session) -> dict:
         "deleted": deleted,
         "allowed_regions": list(settings.allowed_regions),
     }
+
+
+def purge_expired_deleted(
+    session: Session,
+    *,
+    retention_days: int | None = None,
+    now: dt.datetime | None = None,
+) -> int:
+    """Permanently remove withdrawn records past the retention window.
+
+    Retention policy
+    ----------------
+    Withdrawing consent clears every identifying field immediately (see
+    :func:`withdraw_consent`). The residual row is kept only so the withdrawal
+    itself stays auditable, and only for ``follower_retention_days``. After
+    that window the row and all of its events are deleted outright.
+
+    Returns the number of follower rows purged. ``retention_days=0`` purges
+    nothing (automatic purging disabled), matching the config contract.
+    """
+    days = settings.follower_retention_days if retention_days is None else retention_days
+    if days <= 0:
+        return 0
+
+    cutoff = (now or _utcnow()) - dt.timedelta(days=days)
+
+    expired_ids = list(
+        session.execute(
+            select(Follower.id).where(
+                Follower.state == "deleted",
+                Follower.updated_at < cutoff,
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if not expired_ids:
+        return 0
+
+    # Events first: they reference the follower row.
+    session.execute(
+        delete(FollowerEvent).where(FollowerEvent.follower_id.in_(expired_ids))
+    )
+    session.execute(delete(Follower).where(Follower.id.in_(expired_ids)))
+    session.commit()
+    return len(expired_ids)

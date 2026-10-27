@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app import db as db_module  # noqa: E402
 from app import providers as providers_module  # noqa: E402
+from app import ratelimit as ratelimit_module  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.db import ApiClient  # noqa: E402
 from app.domain import Role  # noqa: E402
@@ -80,6 +81,9 @@ def _restore_settings():
         "admin_password_hash",
         "environment",
         "expose_database_dsn",
+        "follower_retention_days",
+        "admin_reads_per_hour",
+        "admin_max_page_size",
     ]
     snapshot = {k: getattr(settings, k) for k in keys}
     # Every test runs with a known pepper and dev environment unless it says
@@ -91,10 +95,14 @@ def _restore_settings():
     _set("admin_password_hash", "")
     _set("bootstrap_api_key", "")
     providers_module.reset_registry_for_tests()
+    # The admin-read limiter counts per process, so clear it between tests or
+    # a later test would inherit an earlier test's consumption.
+    ratelimit_module.reset_rate_limits_for_tests()
     yield
     for k, v in snapshot.items():
         _set(k, v)
     providers_module.reset_registry_for_tests()
+    ratelimit_module.reset_rate_limits_for_tests()
 
 
 @pytest.fixture()

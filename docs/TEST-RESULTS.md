@@ -682,3 +682,32 @@ el RNG determinista del simulador, no criptografía. Añadidas 17 pruebas
 dinámicas: ningún secreto se filtra, todo endpoint exige clave, los
 metacaracteres SQL son inertes, y **ningún campo de la petición puede abrir el
 despacho real**.
+
+---
+
+## 11. MISIÓN 3 — Registro de participantes (2026-10-27)
+
+**Resultado:** **592 pruebas en verde** (529 previas + 63 nuevas) y **SMOKE OK**.
+
+### 11.1 Suite nueva
+
+| Archivo | Pruebas | Propósito |
+|---|---|---|
+| `tests/test_participant_registry.py` | 63 | Los 12 casos obligatorios de la misión |
+
+### 11.2 Cambios funcionales (tres huecos reales)
+
+| Id | Hueco | Corrección |
+|---|---|---|
+| H1 | Sin política de retención ni purga | `purge_expired_deleted`, `POST /api/followers/purge` (admin), `follower_retention_days` |
+| H2 | Enumeración por rol `viewer` sin tope | `admin_read_guard`: tope por cliente en 4 lecturas, 429 + `Retry-After` |
+| H3 | `validation_state` con 4 estados, solo 1 alcanzable | `validate_uid` + `POST /api/followers/{id}/validate`; solo un resolver autoritativo valida |
+
+### 11.3 Decisiones de honestidad
+
+- Solo un resolver que **declare** `is_authoritative` puede producir `validado`
+  o `no_encontrado`. El catálogo offline no lo es: nunca afirma nada sobre un
+  UID real. `verified_region` solo se escribe con región única confirmada.
+- El limitador es **por proceso**, no distribuido, y así se documenta.
+- Se descartó y revirtió un cambio al endpoint de eventos que rompía el
+  contrato deliberado del flujo D (la auditoría permanece legible y sin UID).

@@ -116,6 +116,10 @@ class ProfileResolver(abc.ABC):
     supports_region_detection: bool = False
     #: True when the resolver performs network calls.
     is_remote: bool = False
+    #: True when a "not found" answer from this resolver is trustworthy enough
+    #: to record ``no_encontrado`` on a participant record. Defaults to False:
+    #: an offline test catalog must never claim a real UID does not exist.
+    is_authoritative: bool = False
 
     @abc.abstractmethod
     def resolve(self, uid: str) -> ProfileResult:
@@ -133,6 +137,7 @@ class ProfileResolver(abc.ABC):
             "version": self.version,
             "supports_region_detection": self.supports_region_detection,
             "is_remote": self.is_remote,
+            "is_authoritative": self.is_authoritative,
         }
 
 

@@ -412,6 +412,13 @@ class FollowerStatsOut(BaseModel):
     allowed_regions: list[str]
 
 
+class FollowerPurgeOut(BaseModel):
+    """Result of a retention purge over withdrawn records."""
+
+    purged: int
+    retention_days: int
+
+
 # --------------------------------------------------------------------------- #
 # LIKE VERIFICATION ENGINE
 # --------------------------------------------------------------------------- #

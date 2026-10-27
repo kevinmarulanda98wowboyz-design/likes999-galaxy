@@ -51,6 +51,7 @@ from .schemas import (
     FollowerIn,
     FollowerOut,
     FollowerPageOut,
+    FollowerPurgeOut,
     FollowerStateIn,
     FollowerStatsOut,
     GatewayEstimateIn,
@@ -85,6 +86,7 @@ from .security import (
     require_role,
 )
 from .service import submit_request
+from .ratelimit import check_admin_read
 from .validation import ValidationError, normalize_region, normalize_uid
 
 logger = logging.getLogger("likes999")
@@ -129,6 +131,31 @@ def _client_ip(request: Request) -> str:
     if forwarded:
         return forwarded.split(",")[0].strip()
     return request.client.host if request.client else ""
+
+
+def admin_read_guard(
+    client: ApiClient = Depends(require_role(Role.VIEWER)),
+) -> ApiClient:
+    """Dependency for administrative *reads*: role check plus a per-client cap.
+
+    The role check is the primary control; the cap is a backstop against a
+    low-privilege key walking the participant table a page at a time. Both are
+    enforced server-side.
+    """
+    allowed, retry_after = check_admin_read(client.name)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "code": "limite_lecturas",
+                "message": (
+                    "Demasiadas consultas administrativas. "
+                    f"Reintenta en {retry_after} segundos."
+                ),
+            },
+            headers={"Retry-After": str(retry_after)},
+        )
+    return client
 
 
 # --------------------------------------------------------------------------- #
@@ -717,7 +744,7 @@ def list_followers_endpoint(
     region: str = Query("", max_length=8),
     uid: str = Query("", max_length=32),
     session: Session = Depends(get_session),
-    _: ApiClient = Depends(require_role(Role.VIEWER)),
+    _: ApiClient = Depends(admin_read_guard),
 ) -> FollowerPageOut:
     """Paginated, filterable listing. Deleted records are never returned."""
     from .followers import FollowerError, list_followers
@@ -734,18 +761,42 @@ def list_followers_endpoint(
 @app.get("/api/followers/stats", response_model=FollowerStatsOut)
 def follower_stats(
     session: Session = Depends(get_session),
-    _: ApiClient = Depends(require_role(Role.VIEWER)),
+    _: ApiClient = Depends(admin_read_guard),
 ) -> FollowerStatsOut:
     from .followers import stats
 
     return FollowerStatsOut(**stats(session))
 
 
+@app.post("/api/followers/purge", response_model=FollowerPurgeOut)
+def purge_withdrawn_followers(
+    session: Session = Depends(get_session),
+    client: ApiClient = Depends(require_role(Role.ADMIN)),
+) -> FollowerPurgeOut:
+    """Apply the retention policy: delete withdrawn records past the window.
+
+    Requires the ``admin`` role: this permanently removes audit rows, so it is
+    the most privileged operation on the registry. Records still inside the
+    retention window are left alone, as are active and paused participants.
+    """
+    from .followers import purge_expired_deleted
+
+    purged = purge_expired_deleted(session)
+    logger.info(
+        "Purga de retencion ejecutada por %s: %d registros eliminados.",
+        client.name,
+        purged,
+    )
+    return FollowerPurgeOut(
+        purged=purged, retention_days=settings.follower_retention_days
+    )
+
+
 @app.get("/api/followers/{follower_id}", response_model=FollowerOut)
 def get_follower_endpoint(
     follower_id: int,
     session: Session = Depends(get_session),
-    _: ApiClient = Depends(require_role(Role.VIEWER)),
+    _: ApiClient = Depends(admin_read_guard),
 ) -> FollowerOut:
     from .followers import get_follower
 
@@ -799,18 +850,42 @@ def withdraw_follower_consent(
     return FollowerOut(**follower.to_dict())
 
 
+@app.post("/api/followers/{follower_id}/validate", response_model=FollowerOut)
+def validate_follower_uid(
+    follower_id: int,
+    session: Session = Depends(get_session),
+    client: ApiClient = Depends(require_role(Role.OPERATOR)),
+) -> FollowerOut:
+    """Attempt to validate a participant's UID against the active resolver.
+
+    Read-only: it consults a profile resolver and records the outcome. It
+    never sends likes. If the active resolver is not authoritative, the state
+    stays ``pendiente`` rather than claiming the UID is valid or missing.
+    """
+    from .followers import get_follower, validate_uid
+
+    follower = get_follower(session, follower_id)
+    if follower is None or follower.state == "deleted":
+        raise HTTPException(status_code=404, detail="Seguidor no encontrado.")
+    follower = validate_uid(session, follower)
+    return FollowerOut(**follower.to_dict())
+
+
 @app.get("/api/followers/{follower_id}/events", response_model=list[FollowerEventOut])
 def follower_events_endpoint(
     follower_id: int,
     limit: int = Query(100, ge=1, le=500),
     session: Session = Depends(get_session),
-    _: ApiClient = Depends(require_role(Role.VIEWER)),
+    _: ApiClient = Depends(admin_read_guard),
 ) -> list[FollowerEventOut]:
     from .followers import follower_events, get_follower
 
     follower = get_follower(session, follower_id)
     if follower is None:
         raise HTTPException(status_code=404, detail="Seguidor no encontrado.")
+    # Events stay readable for a withdrawn record on purpose: they carry no
+    # identifying data (no UID, no nickname), so they are the audit trail that
+    # proves the withdrawal happened.
     return [FollowerEventOut(**e.to_dict()) for e in follower_events(session, follower_id, limit=limit)]
 
 

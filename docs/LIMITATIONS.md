@@ -250,3 +250,17 @@
     `docs/MISION-2-AUDIT.md` §9.
 33. **No se ha auditado el APK con herramientas de decompilación** (p. ej.
     MobSF). Se revisó el código fuente Kotlin; el binario no.
+34. **El tope de lecturas administrativas es por proceso, no distribuido.** Con
+    varios workers el límite efectivo se multiplica por el número de workers.
+    Moverlo a un almacén compartido (Redis) es la tarea pendiente documentada.
+    Ver `docs/MISION-3-REGISTRY.md`.
+35. **La purga de retención no es automática.** Existe el endpoint
+    (`POST /api/followers/purge`, solo admin) y la función
+    (`purge_expired_deleted`), pero no un planificador. En el prototipo se
+    invoca a mano o desde cron externo.
+36. **La validación real de UID no existe.** No hay fuente autorizada, así que
+    el estado honesto es `pendiente`. El catálogo offline no es autoritativo y
+    nunca afirmará `validado` ni `no_encontrado` sobre un UID real.
+37. **`X-Forwarded-For` se sigue tomando sin verificar el proxy** (ver 29); el
+    tope de lecturas usa el nombre del cliente, no la IP, así que no depende de
+    esa cabecera.

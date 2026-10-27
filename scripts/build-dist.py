@@ -79,6 +79,14 @@ def build_security_zip() -> Path:
         (ROOT / "docs/TEST-RESULTS.md", "TEST-RESULTS.md"),
         (ROOT / "docs/LIMITATIONS.md", "LIMITATIONS.md"),
         (ROOT / "docs/SHA256SUMS.txt", "SHA256SUMS.txt"),
+        # Fase 4: la investigacion y las vias de autorizacion forman parte del
+        # informe, porque justifican por que el envio real sigue bloqueado.
+        (ROOT / "docs/RESEARCH.md", "RESEARCH.md"),
+        (ROOT / "docs/LEGACYC7-RESEARCH.md", "LEGACYC7-RESEARCH.md"),
+        (ROOT / "docs/PROVIDER-AUTHORIZATION.md", "PROVIDER-AUTHORIZATION.md"),
+        (ROOT / "docs/WHATSAPP-INTEGRATION.md", "WHATSAPP-INTEGRATION.md"),
+        (ROOT / "docs/ANDROID-DEVICE-TESTING.md", "ANDROID-DEVICE-TESTING.md"),
+        (ROOT / "docs/TEST-PROCEDURE.md", "TEST-PROCEDURE.md"),
     ]
     with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for src, arc in members:

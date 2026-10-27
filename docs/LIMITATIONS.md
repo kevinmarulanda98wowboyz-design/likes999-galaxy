@@ -161,6 +161,31 @@
     hay endpoint publico que liste los paquetes disponibles. **No se llamo a
     `/like` ni a `/api/logs/{id}/resend`** (los dos unicos endpoints con efectos
     reales) ni se accedio al panel de administracion.
+20i. **Ningun proveedor examinado cubre hoy BR y LATAM con API documentada.** De
+    11 candidatos, ninguno cumple a la vez: region documentada, sin credenciales
+    del jugador, precio o autorizacion publicos, y verificacion independiente
+    posible. Dos hosts estan muertos (hubsdev.com, rexapi.com.br), varios usan
+    cuentas invitado o pools de tokens ajenos, y los dos servicios reales vivos
+    (FFDEV y LikesFF Global) **no ofrecen API de terceros**. Ver
+    `docs/LATAM-PROVIDER-RESEARCH.md`.
+20j. **FFDEV lista BR, SAC y NA en su README, pero en el sitio vivo los tres
+    botones estan deshabilitados** («BR region is under maintenance»). Es un caso
+    concreto de por que no se debe inferir compatibilidad por el nombre, el
+    idioma o la documentacion sin comprobar el servicio en funcionamiento.
+20k. **`ffinfo.site` (ecosistema FFDEV) si lee el contador de likes por UID.**
+    Es la primera capacidad de verificacion independiente encontrada en todo el
+    proyecto, y resolveria el bloqueante que descalifico a EMON AXC. Pero **no
+    es una API publica documentada** (usa un token derivado de una semilla) y no
+    se ha probado ni se ha usado.
+20l. **`likesff.com.br` cubre BR y publica precios** (R$ 2-70), con terminos de
+    14 secciones, LGPD y jurisdiccion brasilena (fuero Goiania/GO). Pero **no
+    tiene API** y sus terminos **exigen autorizacion expresa** para automatizar.
+    No es un descarte definitivo: es una pregunta que hay que hacer. **No se ha
+    enviado ningun mensaje ni creado ninguna cuenta.**
+20m. **Ningun candidato permite verificar de forma independiente el aumento del
+    contador.** En likesff-v2, Frifas y el bot de Hyper Ultra, el valor «despues»
+    es aritmetica del propio servicio que envia (`antes + enviados`). No se ha
+    presentado como prueba en ningun informe.
 21. **La cuota diaria del interfaz de Discord no está implementada como
     contador.** `quota_view()` formatea un valor que se le pasa; no hay todavía
     un almacén de cuota por UID/día. La lógica de límites existente

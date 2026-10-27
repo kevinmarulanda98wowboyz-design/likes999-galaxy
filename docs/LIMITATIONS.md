@@ -129,6 +129,21 @@
     HTTP 401 y la página HTML es un cascarón SPA sin contenido. El widget
     público del servidor está deshabilitado (HTTP 403). No se afirma nada sobre
     el contenido de ese canal.
+20c. **`likesff.online` está caído.** El dominio sigue registrado y pagado hasta
+    2027, pero sus nameservers devuelven SERVFAIL (no NXDOMAIN): la zona no
+    responde. No hay servicio al que conectarse. Ver
+    `docs/LIKESFF-ONLINE-RESEARCH.md`.
+20d. **El ecosistema de clones de `likesff.online` contiene material peligroso.**
+    `kratosstore280-web/Likes-premium` publica una **sesión completa de WhatsApp**
+    (`auth_info/` con `creds.json` y cientos de pre-keys), y tres repositorios
+    incrustan claves de API `LIKESFF-…`. **No clonar ni usar ninguno de esos
+    repositorios.** No se ha leído el contenido de `auth_info/` ni se ha usado
+    ninguna clave.
+20e. **No hay ninguna evidencia pública que vincule a Guild Manager / GM Studios
+    con Hyper Ultra ni con el bot.** El ID del servidor y el nombre del bot dan
+    0 resultados en código público; los repositorios llamados «Guild Manager»
+    son de otros juegos. Si existe relación, no es pública. Ver
+    `docs/GUILD-MANAGER-INQUIRY.md`.
 21. **La cuota diaria del interfaz de Discord no está implementada como
     contador.** `quota_view()` formatea un valor que se le pasa; no hay todavía
     un almacén de cuota por UID/día. La lógica de límites existente

@@ -21,6 +21,7 @@ import datetime as dt
 from dataclasses import dataclass
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .config import settings
@@ -139,7 +140,17 @@ def register_follower(
         validation_state="pendiente",
     )
     session.add(follower)
-    session.flush()
+    try:
+        session.flush()
+    except IntegrityError:
+        # The partial unique index caught a concurrent insert that the
+        # read-then-write check above could not see. Report it the same way as
+        # the sequential duplicate so callers see one behaviour.
+        session.rollback()
+        raise FollowerError(
+            "seguidor_duplicado",
+            f"Ya existe un seguidor activo con UID {norm_uid} en la region {norm_region}.",
+        )
     _event(session, follower, "registrado", f"region declarada {norm_region}")
     session.commit()
     return follower
@@ -169,8 +180,14 @@ def list_followers(
     if region:
         conditions.append(Follower.declared_region == str(region).strip().upper())
     if uid:
-        # Partial match on digits only; the column is indexed on uid.
-        conditions.append(Follower.uid.like(f"%{str(uid).strip()}%"))
+        # Partial match, but only on digits. A filter that contains no digit
+        # (e.g. "%" or "_") cannot match a numeric UID, so it must return
+        # nothing rather than fall through to "no filter" and list everything.
+        digits = "".join(ch for ch in str(uid).strip() if ch.isdigit())
+        if not digits:
+            conditions.append(Follower.uid == "\x00imposible")
+        else:
+            conditions.append(Follower.uid.like(f"%{digits}%"))
 
     total = session.execute(
         select(func.count(Follower.id)).where(*conditions)
@@ -213,11 +230,16 @@ def set_state(session: Session, follower: Follower, state: str, *, actor: str = 
 def withdraw_consent(session: Session, follower: Follower, *, actor: str = "") -> Follower:
     """Withdraw consent and erase the record's data.
 
-    The row is kept in ``deleted`` state (so the UID can be re-registered and
-    so the deletion itself is auditable) but every data field is cleared and
-    the record is excluded from all listings.
+    The row is kept in ``deleted`` state so the withdrawal itself stays
+    auditable, but every field that identifies the participant is cleared and
+    the record is excluded from all listings. ``uid`` is cleared too: it is the
+    one value that links the row to a person, and keeping it would defeat the
+    withdrawal. Re-registration is allowed afterwards (the dedup check ignores
+    deleted rows), so clearing it costs nothing.
     """
     _event(session, follower, "consentimiento_retirado", actor)
+    follower.uid = ""
+    follower.declared_region = ""
     follower.consent_given = False
     follower.consent_at = None
     follower.consent_reference = ""

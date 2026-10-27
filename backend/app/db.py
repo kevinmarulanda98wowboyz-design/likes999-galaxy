@@ -18,6 +18,7 @@ from sqlalchemy import (
     String,
     Text,
     create_engine,
+    text,
 )
 from sqlalchemy.orm import (
     DeclarativeBase,
@@ -200,8 +201,10 @@ class Follower(Base):
     an authorized read-only source confirmed. They are separate columns on
     purpose so the two are never confused.
 
-    Consent is recorded with a timestamp and can be withdrawn, which deletes
-    the row (see ``app/followers.py``).
+    Consent is recorded with a timestamp and can be withdrawn, which clears
+    every identifying field and moves the row to ``deleted`` state (see
+    ``app/followers.py``). The row itself is kept so the withdrawal stays
+    auditable.
     """
 
     __tablename__ = "followers"
@@ -223,6 +226,22 @@ class Follower(Base):
     #: active | paused | deleted. Withdrawal sets ``deleted`` and clears consent.
     state: Mapped[str] = mapped_column(String(16), default="active", index=True)
 
+    __table_args__ = (
+        Index("ix_followers_uid_region", "uid", "declared_region"),
+        # Enforce one active record per (uid, region) at the database level.
+        # Application-level dedup alone loses a race: two concurrent requests
+        # both read "not present" and both insert. The index excludes deleted
+        # rows, whose uid is blanked, so they never collide with each other.
+        Index(
+            "uq_followers_active_uid_region",
+            "uid",
+            "declared_region",
+            unique=True,
+            sqlite_where=text("state != 'deleted'"),
+            postgresql_where=text("state != 'deleted'"),
+        ),
+    )
+
     #: Consent is explicit and timestamped; there is no default "true".
     consent_given: Mapped[bool] = mapped_column(default=False)
     consent_at: Mapped[dt.datetime | None] = mapped_column(
@@ -240,10 +259,6 @@ class Follower(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
-    )
-
-    __table_args__ = (
-        Index("ix_followers_uid_region", "uid", "declared_region"),
     )
 
     def to_dict(self) -> dict:

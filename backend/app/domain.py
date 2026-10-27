@@ -72,6 +72,10 @@ class VerificationOutcome(str, Enum):
     SIN_CAMBIO = "sin_cambio"
     #: We could not read the counter at all (no reader available / offline).
     NO_VERIFICABLE = "no_verificable"
+    #: The counter moved, but the only reader is the provider that dispatched,
+    #: which the gateway does not accept as independent verification. The delta
+    #: is recorded; it is not attributed.
+    NO_INDEPENDIENTE = "no_independiente"
 
 
 class RequestSource(str, Enum):

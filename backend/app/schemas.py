@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 
 
 class LikeRequestIn(BaseModel):
@@ -360,7 +360,9 @@ class FollowerIn(BaseModel):
 
     uid: str | int = Field(..., description="UID publico de Free Fire.")
     region: str = Field(..., description="Region declarada por el participante.")
-    consent: bool = Field(False, description="Debe ser true; no hay valor por defecto.")
+    #: ``StrictBool`` on purpose: ``"yes"``, ``1`` and ``"true"`` must not be
+    #: coerced to True. Consent has to be the boolean literal, or it is absent.
+    consent: StrictBool = Field(False, description="Debe ser true; no hay valor por defecto.")
     nickname: str = Field("", max_length=64, description="Opcional. No es dato personal obligatorio.")
     consent_reference: str = Field("", max_length=64)
 

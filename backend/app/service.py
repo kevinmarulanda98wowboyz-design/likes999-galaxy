@@ -32,6 +32,7 @@ from .domain import (
     VerificationOutcome,
 )
 from .providers import ProviderError, dispatch_allowed, get_provider
+from .providers.gateway import can_confirm
 from .validation import (
     ValidationError,
     normalize_amount,
@@ -205,8 +206,28 @@ def submit_request(
     source: RequestSource = RequestSource.API_CLIENT,
     force_dry_run: bool | None = None,
     actor: str = "",
+    idempotency_key: str = "",
 ) -> SubmitResult:
     """Run the full pipeline for one like request."""
+
+    # 0. Idempotency: a repeated key returns the original request untouched.
+    #    Checked before validation so a retry of a malformed request is also
+    #    collapsed rather than recorded twice.
+    idem = str(idempotency_key or "").strip()[:64]
+    if idem:
+        prior = session.execute(
+            select(LikeRequest).where(LikeRequest.idempotency_key == idem)
+        ).scalars().first()
+        if prior is not None:
+            return SubmitResult(
+                request=prior,
+                accepted=False,
+                rejection_code="idempotencia_duplicada",
+                rejection_message=(
+                    "Ya existe una solicitud con esta clave de idempotencia; "
+                    "se devuelve la original."
+                ),
+            )
 
     # 1. Validate.
     try:
@@ -242,7 +263,28 @@ def submit_request(
         return SubmitResult(request=req, accepted=False, rejection_code=code, rejection_message=message)
 
     dry_run = settings.dry_run if force_dry_run is None else force_dry_run
-    provider = get_provider(settings.active_provider)
+    try:
+        provider = get_provider(settings.active_provider)
+    except ProviderError as exc:
+        # A misconfigured active provider is a deployment problem, not a client
+        # error. Reject the request cleanly instead of letting the exception
+        # escape as a 500.
+        req = _record_rejection(
+            session,
+            norm_uid,
+            norm_region,
+            client_ip,
+            "proveedor_no_configurado",
+            str(exc),
+            actor=actor,
+            source=source,
+        )
+        return SubmitResult(
+            request=req,
+            accepted=False,
+            rejection_code="proveedor_no_configurado",
+            rejection_message=str(exc),
+        )
 
     # Phase 3 safety gate: a *real* side effect requires an explicitly
     # authorized adapter with a verifiable reference. Fail closed. The gate
@@ -278,6 +320,7 @@ def submit_request(
         requested_amount=norm_amount,
         client_ip=client_ip,
         actor=actor,
+        idempotency_key=idem,
     )
     session.add(req)
     session.flush()
@@ -333,6 +376,14 @@ def submit_request(
     req.likes_after = after
 
     # 7. Decide from evidence only.
+    #
+    # The counter reading above comes from `provider.read_counter`, i.e. the
+    # same adapter that just dispatched. That is a self-report unless the
+    # provider declares INDEPENDENT_VERIFICATION. The gateway decides whether
+    # the reading may be treated as independent; when it may not, the delta is
+    # recorded but the request cannot be confirmed.
+    confirmation = can_confirm(provider.declared_capabilities())
+
     if before is None or after is None:
         req.verification_outcome = VerificationOutcome.NO_VERIFICABLE.value
         _transition(
@@ -340,6 +391,17 @@ def submit_request(
             req,
             RequestStatus.NO_CONFIRMADO,
             "No fue posible verificar el contador antes/despues.",
+        )
+    elif after > before and not confirmation.allowed:
+        req.likes_added = after - before
+        req.verification_outcome = VerificationOutcome.NO_INDEPENDIENTE.value
+        _transition(
+            session,
+            req,
+            RequestStatus.NO_CONFIRMADO,
+            "El contador aumento, pero la unica lectura proviene del proveedor "
+            f"que despacho ({confirmation.reason}); no cuenta como verificacion "
+            "independiente.",
         )
     elif after > before:
         req.likes_added = after - before

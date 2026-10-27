@@ -240,6 +240,13 @@
     API está lista y probada; la interfaz no existe todavía. No se modificó el
     APK en esta fase.
 32. **No hay pruebas de carga.** No se midió el comportamiento bajo
-    concurrencia; SQLite lo limitaría de todos modos.
+    concurrencia sostenida; SQLite lo limitaría de todos modos. Sí existen
+    pruebas de **carrera** (registro de seguidores, 8 hilos concurrentes) que
+    verifican que el índice único parcial garantiza una sola fila.
+32b. **Observaciones concurrentes idénticas aún pueden duplicarse.** A
+    diferencia de los seguidores, no se añadió índice único: dos lecturas del
+    mismo valor en momentos distintos son datos legítimos. El motor compara por
+    `id` explícito, así que no afecta a la corrección. Ver
+    `docs/MISION-2-AUDIT.md` §9.
 33. **No se ha auditado el APK con herramientas de decompilación** (p. ej.
     MobSF). Se revisó el código fuente Kotlin; el binario no.

@@ -549,6 +549,7 @@ def create_request(
         client_ip=_client_ip(request),
         source=RequestSource.API_CLIENT,
         actor=client.name,
+        idempotency_key=payload.idempotency_key,
     )
     return SubmitResponse(
         accepted=result.accepted,

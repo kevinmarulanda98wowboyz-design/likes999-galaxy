@@ -64,12 +64,21 @@ class SimulatedProvider(LikeProvider):
 
     #: Injected failure modes for tests. One of:
     #: None, "timeout", "reject", "error", "no_change", "read_unavailable".
+    FAIL_MODES = (None, "timeout", "reject", "error", "no_change", "read_unavailable")
+
     def __init__(
         self,
         fail_mode: str | None = None,
         base_latency_ms: int = 5,
         delta_applied: int | None = None,
     ) -> None:
+        if fail_mode not in self.FAIL_MODES:
+            # Silently ignoring a typo would make a test assert against the
+            # happy path while believing it forced a failure.
+            raise ValueError(
+                f"fail_mode desconocido: {fail_mode!r}. "
+                f"Validos: {[m for m in self.FAIL_MODES if m]}."
+            )
         self.fail_mode = fail_mode
         self.base_latency_ms = base_latency_ms
         #: When set, a "successful" dispatch moves the counter by exactly this

@@ -641,3 +641,44 @@ contadores reproducibles. Detalle en `docs/SECURITY-REVIEW.md`.
 - **No** hay pruebas de carga ni de concurrencia.
 - **No** se ha validado ningún UID real: `validation_state` queda en `pendiente`
   porque no hay fuente autorizada que valide.
+
+---
+
+## 10. MISIÓN 2 — Auditoría integral (2026-10-27)
+
+**Resultado:** **529 pruebas en verde** (459 previas + 70 nuevas) y **SMOKE OK**.
+
+### 10.1 Suites nuevas
+
+| Archivo | Pruebas | Propósito |
+|---|---|---|
+| `tests/test_audit_regressions.py` | 15 | Una prueba por defecto corregido (D1–D6) |
+| `tests/test_e2e_flows.py` | 38 | Los 15 flujos end-to-end A–O por HTTP real |
+| `tests/test_security_phase3.py` | 17 | Seguridad dinámica: secretos, auth, inyección |
+
+### 10.2 Defectos corregidos
+
+Ocho defectos encontrados con sondeos reproducibles y corregidos. El más grave
+(D1) permitía que un proveedor se "confirmara a sí mismo": el pipeline leía el
+contador del mismo adaptador que despachaba y no consultaba `can_confirm` del
+gateway. Detalle completo, evidencia antes/después y código en
+`docs/MISION-2-AUDIT.md`.
+
+| Id | Gravedad | Resumen |
+|---|---|---|
+| D1 | **Crítico** | Confirmación sin verificación independiente |
+| D2 | Alto | El borrado dejaba `uid` y región |
+| D3 | Alto | Carrera: 4 filas por 6 registros concurrentes |
+| D4 | Medio | `idempotency_key` ignorada |
+| D5 | Medio | `uid=%` enumeraba todos los registros |
+| D6 | Medio | Proveedor no registrado = 500 |
+| D7 | Alto | `consent: "yes"` se coaccionaba a `True` |
+| D8 | Bajo | `fail_mode` inválido se ignoraba en silencio |
+
+### 10.3 Seguridad
+
+`bandit`: **0 alto, 0 medio, 1 bajo** (sin cambios). El hallazgo bajo (B311) es
+el RNG determinista del simulador, no criptografía. Añadidas 17 pruebas
+dinámicas: ningún secreto se filtra, todo endpoint exige clave, los
+metacaracteres SQL son inertes, y **ningún campo de la petición puede abrir el
+despacho real**.

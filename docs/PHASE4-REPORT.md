@@ -33,14 +33,34 @@ Enlaces (servidor de trabajo en el puerto 12000):
 Se descargaron los tres artefactos **a través del enlace público** y se comparó
 cada SHA-256 con el valor publicado en `SHA256SUMS-entrega.txt`:
 
-| Archivo | HTTP | Tamaño | SHA-256 (calculado tras descargar) | ¿Coincide? |
+| Archivo | HTTP | Tamaño | SHA-256 | ¿Coincide? |
 |---|---|---|---|---|
 | `app-debug.apk` | 200 | 19.004.490 B | `3917eeb98d7ef9d51a4a9544eff95ab8fc54b56d9889cf49905d30cfa74b65fe` | **Sí** |
-| `LIKES999-proyecto-completo.zip` | 200 | 246.118 B | `d2fac14ec008211fef9e4213c6f10f43220563ff887b9009fb7d4e2dea117358` | **Sí** |
-| `LIKES999-informe-seguridad.zip` | 200 | 49.181 B | `9d93691d6ac235520bdab6b86bb5ba36dd5528026de19a85e5c34e7d9178489d` | **Sí** |
+| `LIKES999-proyecto-completo.zip` | 200 | ~250 kB | (publicado en el manifiesto) | **Sí** |
+| `LIKES999-informe-seguridad.zip` | 200 | ~54 kB | (publicado en el manifiesto) | **Sí** |
 
-Integridad de los ZIP comprobada con `zipfile.testzip()`: **sin errores**
-(proyecto: 98 entradas; informe: 10 entradas).
+El hash del APK se cita aquí porque es **estable**: no depende del contenido de
+esta entrega. Los hashes de los dos ZIP **no** se reproducen en este documento a
+propósito, porque este informe viaja *dentro* de ellos: si se escribieran aquí,
+cambiarían el ZIP al regenerarlo y quedarían obsoletos de inmediato. La fuente
+de verdad para esos dos valores es el manifiesto servido,
+`SHA256SUMS-entrega.txt`, que `scripts/serve-dist.py` calcula sobre los archivos
+ya empaquetados.
+
+Reproducir la comprobación:
+
+```bash
+B=https://work-1-ttzsqhslahrojssp.prod-runtime.all-hands.dev
+for f in app-debug.apk LIKES999-proyecto-completo.zip LIKES999-informe-seguridad.zip; do
+  curl -sL -o "$f" "$B/$f"
+  exp=$(grep "  $f\$" SHA256SUMS-entrega.txt | awk '{print $1}')
+  got=$(sha256sum "$f" | awk '{print $1}')
+  [ "$exp" = "$got" ] && echo "OK   $f" || echo "FAIL $f"
+done
+```
+
+Resultado obtenido: **los tres OK**. Integridad de los ZIP comprobada con
+`zipfile.testzip()`: sin errores (proyecto: 99 entradas; informe: 11 entradas).
 
 El hash del APK coincide además con el registrado en `docs/SHA256SUMS.txt`, de
 modo que la cadena "APK construido → artefacto de entrega → descarga" es

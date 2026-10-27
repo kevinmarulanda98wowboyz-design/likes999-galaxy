@@ -12,8 +12,8 @@ android {
         applicationId = "com.kevin999.likes"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
 
         // The backend base URL is injected at build time. No secret of any kind
         // belongs here: provider keys live server-side only.
@@ -82,6 +82,11 @@ dependencies {
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
 
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
+
+    // Image loading for item icons and the outfit preview. Coil does the
+    // disk/memory caching and async decode, so the app never blocks on the
+    // network and never re-downloads an icon it already has.
+    implementation("io.coil-kt:coil-compose:2.7.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")

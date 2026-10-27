@@ -33,17 +33,26 @@ from . import db as db_module
 from .config import settings
 from .db import ApiClient, AuditEvent, LikeRequest, get_session, init_db
 from .domain import RequestSource, Role
+from .galaxy import get_galaxy_service
 from .providers import active_resolver, list_providers
 from .schemas import (
     ApiClientCreated,
     ApiClientIn,
     ApiClientOut,
     AuditEventOut,
+    CatalogItemOut,
+    CatalogSearchOut,
+    CatalogStatsOut,
+    EquippedItemOut,
+    FieldOut,
     HealthOut,
     LikeRequestIn,
     LikeRequestOut,
     MetricsOut,
+    ProfileFullOut,
     ProfileOut,
+    ProfileRequestIn,
+    ProfileResponseOut,
     ProviderOut,
     ResolveRequestIn,
     ResolveResponse,
@@ -59,7 +68,7 @@ from .security import (
     require_role,
 )
 from .service import submit_request
-from .validation import ValidationError, normalize_uid
+from .validation import ValidationError, normalize_region, normalize_uid
 
 logger = logging.getLogger("likes999")
 
@@ -174,6 +183,226 @@ def resolve_profile(
 def whoami(client: ApiClient = Depends(require_client)) -> ApiClientOut:
     """Return the caller's own identity (never its key)."""
     return ApiClientOut(**client.to_dict())
+
+
+# --------------------------------------------------------------------------- #
+# Authenticated: profile + catalog (Phase GALAXY)
+# --------------------------------------------------------------------------- #
+def _profile_response(
+    uid: str,
+    region: str,
+    fetch,
+    cache_info: dict,
+    source,
+    *,
+    region_ambiguous: bool = False,
+    candidate_regions: tuple[str, ...] | list[str] = (),
+) -> ProfileResponseOut:
+    """Shape a :class:`ProfileFetch` into the API response.
+
+    Equipment entries are enriched with a catalog reference image URL, so the
+    client can render the outfit without a second round trip. An id the catalog
+    does not know keeps ``image_url = None`` and the client shows the fallback.
+    """
+    galaxy = get_galaxy_service()
+    equipped: list[EquippedItemOut] = []
+    if fetch.profile is not None:
+        for item in fetch.profile.equipped:
+            data = galaxy.catalog.enrich(item.item_id, slot=item.slot)
+            equipped.append(
+                EquippedItemOut(
+                    slot=item.slot,
+                    item_id=item.item_id,
+                    name=item.name,
+                    category=item.category,
+                    rarity=item.rarity,
+                    icon=item.icon,
+                    image_status=item.image_status,
+                    catalog_known=item.catalog_known,
+                    image_url=data.get("image_url") if item.catalog_known else None,
+                )
+            )
+
+    profile_out = None
+    if fetch.profile is not None:
+        raw = fetch.profile.to_dict()
+        profile_out = ProfileFullOut(
+            uid=raw["uid"],
+            source=raw["source"],
+            fetched_at=raw["fetched_at"],
+            basic={k: FieldOut(**v) for k, v in raw["basic"].items()},
+            social={k: FieldOut(**v) for k, v in raw["social"].items()},
+            ranks={k: FieldOut(**v) for k, v in raw["ranks"].items()},
+            cosmetics={k: FieldOut(**v) for k, v in raw["cosmetics"].items()},
+            clan={k: FieldOut(**v) for k, v in raw["clan"].items()},
+            pet={k: FieldOut(**v) for k, v in raw["pet"].items()},
+            equipped=equipped,
+            sections=raw["sections"],
+        )
+
+    return ProfileResponseOut(
+        uid=fetch.uid,
+        status=fetch.status.value,
+        region=fetch.region or (region or None),
+        detail=fetch.detail,
+        http_status=fetch.http_status,
+        latency_ms=fetch.latency_ms,
+        # Sample data is never presented as a real player's profile.
+        is_real_data=bool(source.returns_real_data),
+        source=source.key,
+        cache=cache_info,
+        region_ambiguous=region_ambiguous,
+        candidate_regions=list(candidate_regions),
+        profile=profile_out,
+    )
+
+
+@app.post("/api/profile", response_model=ProfileResponseOut)
+def get_profile(
+    payload: ProfileRequestIn,
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
+) -> ProfileResponseOut:
+    """Fetch a normalized player profile for a UID.
+
+    Read-only: it issues ``GET`` requests at most, never dispatches anything, and
+    never sends player credentials. Every section of the response states whether
+    the value is available, absent, private, or simply not queried — the client
+    must not render an unknown field as a value.
+
+    Requires the ``viewer`` role: a public profile is not privileged data.
+    """
+    from .providers.profile import ResolutionStatus
+    from .player_profile import ProfileFetch, ProfileFetchStatus
+
+    try:
+        uid = normalize_uid(payload.uid)
+    except ValidationError as exc:
+        invalid = ProfileFetch(
+            uid=str(payload.uid)[:32],
+            status=ProfileFetchStatus.ERROR,
+            detail=exc.message,
+        )
+        return _profile_response(
+            invalid.uid, "", invalid, {"hit": False, "ttl_seconds": 0}, get_galaxy_service().source
+        )
+
+    region = ""
+    if payload.region:
+        try:
+            region = normalize_region(payload.region)
+        except ValidationError as exc:
+            invalid = ProfileFetch(
+                uid=uid, status=ProfileFetchStatus.ERROR, detail=exc.message
+            )
+            return _profile_response(
+                uid, "", invalid, {"hit": False, "ttl_seconds": 0}, get_galaxy_service().source
+            )
+
+    galaxy = get_galaxy_service()
+
+    # When the caller did not pick a region, try to resolve one. A conclusive
+    # answer fills it in; an ambiguous one is left to the caller, as everywhere
+    # else in this project.
+    if not region:
+        result = active_resolver().resolve(uid)
+        if result.status is ResolutionStatus.RESUELTA and result.region:
+            region = result.region
+        elif result.status is ResolutionStatus.AMBIGUA:
+            fetch = ProfileFetch(
+                uid=uid,
+                status=ProfileFetchStatus.NO_CONSULTADO,
+                detail=(
+                    "Region ambigua: el cluster agrupa varias regiones "
+                    f"({', '.join(result.candidate_regions)}). Elige una antes de consultar."
+                ),
+            )
+            return _profile_response(
+                uid,
+                "",
+                fetch,
+                {"hit": False, "ttl_seconds": 0},
+                galaxy.source,
+                region_ambiguous=True,
+                candidate_regions=result.candidate_regions,
+            )
+        elif result.status is ResolutionStatus.NO_ENCONTRADO:
+            fetch = ProfileFetch(
+                uid=uid,
+                status=ProfileFetchStatus.NO_ENCONTRADO,
+                detail="El UID no existe en ninguna region que podamos consultar.",
+            )
+            return _profile_response(
+                uid, "", fetch, {"hit": False, "ttl_seconds": 0}, galaxy.source
+            )
+
+    fetch, cache_info = galaxy.fetch_profile(uid, region)
+    return _profile_response(uid, region, fetch, cache_info, galaxy.source)
+
+
+@app.get("/api/catalog/search", response_model=CatalogSearchOut)
+def catalog_search(
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
+    q: str = Query("", description="ID (prefijo) o parte del nombre."),
+    category: str = Query("", description="itemType exacto, p.ej. CLOTHES."),
+    rarity: str = Query("", description="Rare exacto, p.ej. PURPLE."),
+    slot: str = Query("", description="Ranura: cabeza, torso, arma..."),
+    limit: int = Query(30, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+) -> CatalogSearchOut:
+    """Search the local item catalog. Returns a page plus the total match count."""
+    galaxy = get_galaxy_service()
+    items, total = galaxy.catalog.search(
+        q, category=category, rarity=rarity, slot=slot, limit=limit, offset=offset
+    )
+    return CatalogSearchOut(
+        items=[
+            CatalogItemOut(**galaxy.catalog.enrich(i.item_id, slot=i.slot))
+            for i in items
+        ],
+        total=total,
+        limit=limit,
+        offset=offset,
+        query=q,
+        available=galaxy.catalog.available,
+    )
+
+
+@app.get("/api/catalog/items/{item_id}", response_model=CatalogItemOut)
+def catalog_item(
+    item_id: str,
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
+    slot: str = Query("", description="Ranura esperada, si el llamador la conoce."),
+) -> CatalogItemOut:
+    """Look up one catalog item. An unknown id returns ``known=false``, not a 404.
+
+    A 404 would force every caller to special-case it; a ``known=false`` body
+    carries the fallback information the UI needs anyway.
+    """
+    galaxy = get_galaxy_service()
+    return CatalogItemOut(**galaxy.catalog.enrich(item_id, slot=slot))
+
+
+@app.get("/api/catalog/stats", response_model=CatalogStatsOut)
+def catalog_stats(
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
+) -> CatalogStatsOut:
+    """Catalog provenance: version, counts per slot/category and content hash."""
+    from .catalog import ICON_CDN_TEMPLATE
+
+    galaxy = get_galaxy_service()
+    stats = galaxy.catalog_stats()
+    return CatalogStatsOut(**stats, icon_cdn_template=ICON_CDN_TEMPLATE)
+
+
+@app.post("/api/galaxy/cache/reset", response_model=dict)
+def galaxy_cache_reset(
+    _: ApiClient = Depends(require_role(Role.OPERATOR)),
+) -> dict:
+    """Drop the profile cache. Requires ``operator``: it changes service state."""
+    galaxy = get_galaxy_service()
+    before = galaxy.cache.describe()
+    galaxy.reset_cache()
+    return {"cleared": True, "before": before, "after": galaxy.cache.describe()}
 
 
 @app.post("/api/whatsapp/simulate", response_model=WhatsappSimulateOut)

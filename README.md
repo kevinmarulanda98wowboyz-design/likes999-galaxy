@@ -13,6 +13,36 @@ Free Fire por UID, con foco en LATAM/Brasil.
 > deduplicación, auditoría, panel de administración, API y app Android. Está
 > preparado para enchufar un proveedor legítimo el día que exista uno.
 
+## Explorador de perfiles y catálogo (GALAXY)
+
+Además de gestionar solicitudes, la app es un **explorador de perfiles** de solo
+lectura: se introduce un UID y se ve el perfil normalizado (nivel, likes, rango,
+clan, mascota, conjunto equipado) más un catálogo de 30.588 objetos con búsqueda
+e iconos.
+
+| Capacidad | Endpoint | Estado |
+|---|---|---|
+| Perfil por UID | `POST /api/profile` | Activo (fuente de ejemplo) |
+| Catálogo: búsqueda | `GET /api/catalog/search` | Activo |
+| Catálogo: objeto | `GET /api/catalog/items/{id}` | Activo |
+| Catálogo: procedencia | `GET /api/catalog/stats` | Activo |
+| Vista previa del conjunto | (en el perfil) | Composición de iconos |
+
+Tres reglas que la interfaz respeta y que no son cosméticas:
+
+1. **Un dato que no se tiene no se inventa.** Cada campo lleva su estado
+   (`disponible`, `ausente`, `privado`, `no_consultado`, `desactualizado`); solo
+   el primero se muestra como valor. El resto dice "sin dato". Un campo
+   desconocido nunca aparece como `0`.
+2. **Los datos de ejemplo se etiquetan.** Mientras no haya un proveedor real
+   configurado, el perfil se marca `is_real_data: false` y la app muestra un
+   aviso ámbar. No se presenta como un jugador real.
+3. **La vista previa no finge ser un render.** Es una composición de iconos del
+   catálogo y lo dice explícitamente; la app nunca construye una URL de render.
+
+Detalle completo, incluida la procedencia del catálogo y la cobertura de iconos
+medida (~95 %), en `docs/GALAXY.md`.
+
 ## Resolución por UID (Fase 2)
 
 La app permite introducir **solo el UID**: `POST /api/resolve` identifica el

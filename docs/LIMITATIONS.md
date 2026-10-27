@@ -75,6 +75,34 @@
 10. **Autorización de un proveedor real.** Única vía: permiso escrito de Garena.
     Estado y fuentes en `docs/PROVIDER-AUTHORIZATION.md`.
 
+## Limitaciones de la fase GALAXY (explorador de perfiles)
+
+11. **No hay proveedor de perfiles reales configurado.** La fuente por defecto es
+    `offline-sample`, que genera datos de ejemplo marcados `is_real_data: false`.
+    La fuente `remote-http` existe y está probada contra un servidor local, pero
+    necesita `LIKES999_PROFILE_API_BASE_URL` y `LIKES999_PROFILE_API_KEY` de un
+    servicio real con condiciones de uso compatibles. Hasta entonces, **todo
+    perfil que se ve en la app es de ejemplo y así se etiqueta**.
+12. **No existe render del personaje.** La vista previa es una composición de
+    iconos de catálogo, con aviso explícito de que no es un render oficial. La
+    app no construye ninguna URL de render: solo la aceptaría de un servicio
+    verificado.
+13. **La cobertura de iconos es del 95 %**, medida sobre una muestra aleatoria de
+    60 objetos. No es una garantía sobre los 30.588. Los objetos sin icono se
+    muestran con un marcador "sin imagen" (nunca con el icono de otro objeto).
+14. **Los iconos vienen de un CDN de terceros** (`AfnanTawsif/ff-catalog` vía
+    jsDelivr). Su disponibilidad y licencia no dependen de este proyecto. Si el
+    CDN desaparece, los iconos dejan de verse; el resto de la app sigue igual.
+15. **Las estadísticas de partida** (partidas, victorias, eliminaciones) quedan
+    `no_consultado`: el endpoint de perfil no las devuelve y no hay fuente
+    integrada. La app lo explica en pantalla en vez de mostrar ceros.
+16. **El catálogo no se refresca solo.** Es un archivo generado
+    (`backend/scripts/import-catalog.py`, versión `2025-09-06`). Actualizarlo
+    requiere volver a ejecutar el importador.
+17. **La caché de perfiles es en proceso.** Con varias instancias del backend, cada
+    una tiene la suya. Para producción haría falta un almacén compartido (Redis),
+    igual que con el rate limiting.
+
 ## Lo que NO se hará
 
 - No se implementará el envío no autorizado de likes.

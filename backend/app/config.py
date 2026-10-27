@@ -163,6 +163,41 @@ class Settings:
         default_factory=lambda: _env_int("LIKES999_API_KEY_MIN_LENGTH", 32)
     )
 
+    # ------------------------------------------------------------------ #
+    # Catalog (Phase GALAXY)
+    # ------------------------------------------------------------------ #
+    #: Path to the normalized catalog JSON built by
+    #: ``backend/scripts/import-catalog.py``. When absent, catalog lookups
+    #: report ``available = False`` instead of failing.
+    catalog_path: str = field(
+        default_factory=lambda: os.environ.get(
+            "LIKES999_CATALOG_PATH", "catalog/catalog.json"
+        )
+    )
+
+    #: Documented public icon CDN pattern. We only *reference* images; see
+    #: ``app/catalog.py`` for the licensing rationale.
+    icon_cdn_base: str = field(
+        default_factory=lambda: os.environ.get(
+            "LIKES999_ICON_CDN_BASE",
+            "https://cdn.jsdelivr.net/gh/AfnanTawsif/ff-catalog@main/Item-icons",
+        )
+    )
+
+    #: Which profile source is active: ``offline-sample`` (default, no network)
+    #: or ``remote-http`` (real, requires base URL + key).
+    profile_source: str = field(
+        default_factory=lambda: os.environ.get(
+            "LIKES999_PROFILE_SOURCE", "offline-sample"
+        )
+    )
+
+    #: How long a fetched profile stays fresh, in seconds. Clients get the
+    #: remaining TTL so they never have to guess.
+    profile_cache_ttl_seconds: int = field(
+        default_factory=lambda: _env_int("LIKES999_PROFILE_CACHE_TTL", 300)
+    )
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"

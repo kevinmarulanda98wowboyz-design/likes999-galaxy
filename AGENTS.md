@@ -105,6 +105,46 @@ El envío real sigue **desactivado**. La puerta está codificada y probada:
 
 Diseño del transporte real: `docs/WHATSAPP-INTEGRATION.md`.
 
+## Explorador de perfiles y catálogo (Fase GALAXY)
+
+Añade la consulta de perfil por UID y un catálogo de objetos. **Todo es de solo
+lectura** y el envío de likes sigue desactivado.
+
+- `backend/app/player_profile.py` — modelo de perfil normalizado. Cada campo es
+  un `Field` con `value` + `status`. Solo `status=disponible` produce un valor
+  visible; `ausente`/`privado`/`no_consultado`/`desactualizado` se muestran como
+  "sin dato". **No convertir un campo desconocido en `0` ni en cadena vacía.**
+- `backend/app/catalog.py` — catálogo de objetos. La ranura se **deriva** de
+  metadatos (tipo de colección, tipo de objeto, pista del icono); lo que no se
+  puede clasificar queda en `otro`. Sin `catalog.json` carga un catálogo vacío y
+  lo declara en `problems[]` en vez de fallar.
+- `backend/app/profile_source.py` — fuentes `offline-sample` (por defecto, datos
+  de ejemplo marcados `is_real_data: false`) y `remote-http` (deshabilitada sin
+  URL y clave; emite **solo `GET`**).
+- `backend/app/galaxy.py` — fachada + caché TTL acotada (512 entradas, 300 s).
+  Solo cachea éxitos y reporta `hit`/`age_seconds`.
+- `backend/catalog/catalog.json` — 30.588 objetos, versión `2025-09-06`.
+  Regenerar con `backend/scripts/import-catalog.py`.
+- `docs/GALAXY.md` — diseño completo, incluida la vista previa del conjunto.
+
+Endpoints (rol `viewer` salvo indicación): `POST /api/profile`,
+`GET /api/catalog/search`, `GET /api/catalog/items/{id}`,
+`GET /api/catalog/stats`, `POST /api/galaxy/cache/reset` (rol `operator`).
+
+Reglas de esta fase que **no** hay que "arreglar":
+
+1. Sin región y con clúster compartido → `region_ambiguous: true` +
+   `candidate_regions`; **nunca** una región por defecto.
+2. Un objeto desconocido devuelve `200` con `known: false`, no un `404`.
+3. `image_url` es nullable y sale de un CDN de terceros (cobertura medida ~95 %).
+   Nunca sustituir el icono de un objeto por el de otro ni por un recurso
+   genérico.
+4. La vista previa del conjunto **nunca** construye una URL de render: sin un
+   servicio verificado, el modo es composición de iconos y **siempre** lleva el
+   aviso de que no es un render oficial.
+5. Los datos de ejemplo se etiquetan siempre (`is_real_data: false` + aviso).
+
+
 ## Secretos (nunca al repositorio)
 
 `.env` está en `.gitignore`. Usa `.env.example` como plantilla. En `production`

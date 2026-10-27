@@ -12,6 +12,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/app ./app
 
+# Item catalog for the read-only profile explorer (GALAXY). Without this the
+# backend still starts, but /api/catalog/* reports available=false.
+COPY backend/catalog ./catalog
+
 RUN useradd --create-home --uid 10001 appuser \
     && mkdir -p /data \
     && chown -R appuser:appuser /app /data

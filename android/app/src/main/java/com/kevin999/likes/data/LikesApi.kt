@@ -31,6 +31,29 @@ interface LikesApi {
     @POST("api/resolve")
     suspend fun resolve(@Body payload: ResolvePayload): ResolveResponseDto
 
+    /**
+     * Full normalized profile lookup. Read-only. `region` may be null, in which
+     * case the backend reports an explicit "region required" outcome rather
+     * than guessing.
+     */
+    @POST("api/profile")
+    suspend fun profile(@Body payload: ProfileRequestPayload): ProfileResponseDto
+
+    /** Search the local item catalog. Read-only. */
+    @GET("api/catalog/search")
+    suspend fun catalogSearch(
+        @Query("q") query: String = "",
+        @Query("slot") slot: String? = null,
+        @Query("category") category: String? = null,
+        @Query("rarity") rarity: String? = null,
+        @Query("limit") limit: Int = 30,
+        @Query("offset") offset: Int = 0,
+    ): CatalogSearchDto
+
+    /** Catalog provenance and counts. Read-only. */
+    @GET("api/catalog/stats")
+    suspend fun catalogStats(): CatalogStatsDto
+
     @GET("api/requests")
     suspend fun listRequests(
         @Query("limit") limit: Int = 50,

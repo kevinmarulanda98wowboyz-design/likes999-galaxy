@@ -8,6 +8,10 @@ import com.kevin999.likes.data.LikesRepository
 import com.kevin999.likes.data.LikeRequestPayload
 import com.kevin999.likes.data.ProviderDto
 import com.kevin999.likes.data.ProfileDto
+import com.kevin999.likes.data.ProfileRequestPayload
+import com.kevin999.likes.data.ProfileResponseDto
+import com.kevin999.likes.data.CatalogSearchDto
+import com.kevin999.likes.data.CatalogStatsDto
 import com.kevin999.likes.data.ResolvePayload
 import com.kevin999.likes.data.ResolveResponseDto
 import com.kevin999.likes.data.HealthDto
@@ -66,6 +70,18 @@ class LikesRepositoryTest {
             if (throwOnResolve) throw RuntimeException("boom")
             return resolveResponse!!
         }
+        override suspend fun profile(payload: ProfileRequestPayload) =
+            throw UnsupportedOperationException("no usado en este test")
+        override suspend fun catalogSearch(
+            query: String,
+            slot: String?,
+            category: String?,
+            rarity: String?,
+            limit: Int,
+            offset: Int,
+        ) = throw UnsupportedOperationException("no usado en este test")
+        override suspend fun catalogStats() =
+            throw UnsupportedOperationException("no usado en este test")
         override suspend fun listRequests(limit: Int, region: String?) = emptyList<LikeRequestDto>()
         override suspend fun getRequest(id: Long) = sample(id, "simulado", confirmed = false)
     }

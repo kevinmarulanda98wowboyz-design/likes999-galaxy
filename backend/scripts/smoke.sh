@@ -97,4 +97,28 @@ check "solo simulated registrado" "simulated" "$(curl -s "${AUTH[@]}" "http://12
 check "simulated no tiene efectos reales" "False" "$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/providers" | jq_get '[0]["performs_real_side_effects"]')"
 check "ningun proveedor autorizado" "False" "$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/providers" | jq_get '[0]["authorized"]')"
 
+echo "9) GALAXY: catalogo de objetos (solo lectura)"
+check "catalogo disponible" "True" "$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/catalog/stats" | jq_get '["available"]')"
+check "catalogo tiene objetos" "True" "$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/catalog/stats" | jq_get '["item_count"] > 0')"
+check "catalogo tiene hash" "True" "$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/catalog/stats" | jq_get '["content_sha256"] != ""')"
+check "busqueda devuelve resultados" "True" "$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/catalog/search?q=Pug&limit=3" | jq_get '["total"] > 0')"
+check "objeto desconocido no es 404" "200" "$(curl -s -o /dev/null -w '%{http_code}' "${AUTH[@]}" "http://127.0.0.1:$PORT/api/catalog/items/999999999999")"
+check "objeto desconocido = known false" "False" "$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/catalog/items/999999999999" | jq_get '["known"]')"
+check "objeto desconocido sin imagen" "None" "$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/catalog/items/999999999999" | jq_get '["image_url"]')"
+check "catalogo sin clave = 401" "401" "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/catalog/stats")"
+
+echo "10) GALAXY: perfil (solo lectura, fuente de ejemplo)"
+check "perfil sin clave = 401" "401" "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"uid":"100000001","region":"BR"}' "http://127.0.0.1:$PORT/api/profile")"
+check "perfil con region responde" "completa" "$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"100000001","region":"BR"}' "http://127.0.0.1:$PORT/api/profile" | jq_get '["status"]')"
+check "datos de ejemplo etiquetados" "False" "$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"100000001","region":"BR"}' "http://127.0.0.1:$PORT/api/profile" | jq_get '["is_real_data"]')"
+check "sin region -> ambiguedad explicita" "True" "$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"100000001"}' "http://127.0.0.1:$PORT/api/profile" | jq_get '["region_ambiguous"]')"
+check "ambiguedad sin region asignada" "None" "$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"100000001"}' "http://127.0.0.1:$PORT/api/profile" | jq_get '["region"]')"
+check "campos no consultados no traen valor" "None" "$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"100000001","region":"BR"}' "http://127.0.0.1:$PORT/api/profile" | jq_get '["profile"]["ranks"]["matches"]["value"]')"
+# El explorador de perfiles es de solo lectura: no debe crear solicitudes.
+REQS_BEFORE="$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/metrics" | jq_get '["total_requests"]')"
+curl -s -o /dev/null "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"100000002","region":"BR"}' "http://127.0.0.1:$PORT/api/profile"
+curl -s -o /dev/null "${AUTH[@]}" "http://127.0.0.1:$PORT/api/catalog/search?q=Pug"
+REQS_AFTER="$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/metrics" | jq_get '["total_requests"]')"
+check "GALAXY no crea solicitudes" "$REQS_BEFORE" "$REQS_AFTER"
+
 if [ "$fail" -eq 0 ]; then echo "SMOKE OK"; else echo "SMOKE FAILED"; exit 1; fi

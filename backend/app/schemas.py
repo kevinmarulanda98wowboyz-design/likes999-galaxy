@@ -106,6 +106,127 @@ class WhatsappMessageIn(BaseModel):
     message: str = Field(..., max_length=200, description="Texto del mensaje, p.ej. '/like 123456789'.")
 
 
+# --------------------------------------------------------------------------- #
+# Profile (Phase GALAXY)
+# --------------------------------------------------------------------------- #
+class ProfileRequestIn(BaseModel):
+    """Input for a full profile lookup.
+
+    ``region`` is optional but most documented services *require* it, so when it
+    is absent the result is an explicit "region required" outcome rather than a
+    guess.
+    """
+
+    uid: str | int = Field(..., description="UID numerico de Free Fire.")
+    region: str | None = Field(
+        None, description="Codigo de region. Obligatorio en fuentes que no la detectan."
+    )
+
+
+class FieldOut(BaseModel):
+    """A profile value plus whether we actually know it."""
+
+    value: object | None = None
+    status: str
+    note: str = ""
+
+
+class EquippedItemOut(BaseModel):
+    slot: str
+    item_id: str
+    name: str | None = None
+    category: str | None = None
+    rarity: str | None = None
+    icon: str | None = None
+    image_status: str = "desconocida"
+    catalog_known: bool = False
+    #: Catalog reference image URL, when the id is known. ``None`` means the
+    #: client must render the fallback icon.
+    image_url: str | None = None
+
+
+class ProfileFullOut(BaseModel):
+    """Normalized profile. Every section reports its own status."""
+
+    uid: str
+    source: str
+    fetched_at: str | None = None
+    basic: dict[str, FieldOut]
+    social: dict[str, FieldOut]
+    ranks: dict[str, FieldOut]
+    cosmetics: dict[str, FieldOut]
+    clan: dict[str, FieldOut]
+    pet: dict[str, FieldOut]
+    equipped: list[EquippedItemOut]
+    sections: dict[str, str]
+
+
+class ProfileResponseOut(BaseModel):
+    """Result of a profile lookup.
+
+    ``status`` is one of: completa, parcial, no_encontrado, no_consultado,
+    error. ``is_real_data`` is ``False`` when the active source returns sample
+    data — a client must not present sample data as a real player's profile.
+    """
+
+    uid: str
+    status: str
+    region: str | None = None
+    detail: str
+    http_status: int | None = None
+    latency_ms: int | None = None
+    is_real_data: bool
+    source: str
+    cache: dict = {}
+    #: True when the region could not be pinned to a single code. The client
+    #: must ask the operator to choose instead of guessing.
+    region_ambiguous: bool = False
+    candidate_regions: list[str] = []
+    profile: ProfileFullOut | None = None
+
+
+class CatalogItemOut(BaseModel):
+    """A catalog item. ``name``/``category``/``rarity`` are ``None`` when the
+    catalog does not know the id — distinct from an empty string, which would
+    imply the field exists but is blank.
+    """
+
+    item_id: str
+    name: str | None = None
+    category: str | None = None
+    collection_type: str = ""
+    rarity: str | None = None
+    slot: str = ""
+    icon: str = ""
+    image_url: str | None = None
+    image_status: str = ""
+    fallback_icon: str = "fallback"
+    source: str = ""
+    known: bool = True
+
+
+class CatalogSearchOut(BaseModel):
+    items: list[CatalogItemOut]
+    total: int
+    limit: int
+    offset: int
+    query: str = ""
+    available: bool
+
+
+class CatalogStatsOut(BaseModel):
+    available: bool
+    version: str = ""
+    item_count: int = 0
+    sources: dict[str, int] = {}
+    categories: dict[str, int] = {}
+    slots: dict[str, int] = {}
+    content_sha256: str = ""
+    loaded_from: str = ""
+    problems: list[str] = []
+    icon_cdn_template: str = ""
+
+
 class WhatsappSimulateOut(BaseModel):
     """The reply the bot would post, plus the parsed decision, for inspection.
 

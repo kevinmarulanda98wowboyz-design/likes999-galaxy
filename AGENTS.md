@@ -34,9 +34,13 @@ Estados válidos: `solicitado`, `enviado`, `simulado`, `confirmado`,
   - `providers/template.py` — esqueleto para un futuro proveedor legítimo:
     **sin endpoints y deshabilitado**; no puede hacer una petición.
 - `backend/app/main.py` — API FastAPI + panel `/admin`.
+- `backend/app/whatsapp.py` — **Fase 4.** Parser/planificador/respuesta puros del
+  comando `/like UID` del bot. Sin red ni base de datos. Nunca inventa región.
 - `android/` — app Kotlin + Compose. El APK no contiene secretos.
 - `docker/verify-startup.sh` — verifica arranque normal y rechazo en producción.
 - `scripts/hash-artifacts.sh` — regenera `docs/SHA256SUMS.txt`.
+- `scripts/build-dist.py` — empaqueta las tres entregas en `dist/`.
+- `scripts/serve-dist.py` — regenera `dist/serve/` y sirve la página de descargas.
 - `backend/scripts/resolve-matrix.py` — matriz de pruebas del resolutor
   (solo lectura, con servicio simulado local) → `docs/evidence/`.
 
@@ -86,6 +90,21 @@ El envío real sigue **desactivado**. La puerta está codificada y probada:
 - Investigación de "Legacy7": `docs/LEGACYC7-RESEARCH.md` (candidato: LegacyC7,
   no confirmado, no integrable).
 
+## Interfaz de chat `/like UID` (Fase 4)
+
+`backend/app/whatsapp.py` implementa la lógica pura del comando del bot:
+
+- Analiza `/like <uid> [región]`, valida el UID y rechaza cualquier argumento
+  tipo contraseña.
+- Si el resolutor devuelve `ambigua`, deja `region=null` y lista candidatas: el
+  bot **pide al operador que elija**, nunca asume una región.
+- La respuesta siempre aclara que no se envió ni cobró nada mientras el envío
+  esté desactivado, y la palabra "confirmado" no aparece nunca.
+- `POST /api/whatsapp/simulate` (rol `viewer`) devuelve `would_dispatch=false` y
+  **no crea filas**. Es solo para revisar el texto que publicaría el bot.
+
+Diseño del transporte real: `docs/WHATSAPP-INTEGRATION.md`.
+
 ## Secretos (nunca al repositorio)
 
 `.env` está en `.gitignore`. Usa `.env.example` como plantilla. En `production`
@@ -115,6 +134,10 @@ bash docker/verify-startup.sh
 
 # Hashes de artefactos
 bash scripts/hash-artifacts.sh
+
+# Empaquetar entregas y servir la pagina de descargas
+python scripts/build-dist.py
+python scripts/serve-dist.py build 12000
 ```
 
 Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.

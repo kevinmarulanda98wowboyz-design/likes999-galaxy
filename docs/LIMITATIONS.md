@@ -102,6 +102,24 @@
 17. **La caché de perfiles es en proceso.** Con varias instancias del backend, cada
     una tiene la suya. Para producción haría falta un almacén compartido (Redis),
     igual que con el rate limiting.
+18. **La interfaz de Discord es de solo lectura.** `POST /api/discord/simulate` y
+    `POST /api/discord/result-card` parsean, planifican y renderizan; no envían
+    nada y no pueden alcanzar la puerta de envío (no la importan). No hay bot de
+    Discord conectado: no existe un `DISCORD_BOT_TOKEN` en este repositorio, y no
+    debe añadirse hasta que haya un proveedor autorizado.
+19. **No se ha identificado «HYPER LIKE APP» ni «Legacy7» como servicios reales.**
+    La búsqueda pública no encontró ningún repositorio, documentación ni API con
+    esos nombres (ver `docs/HYPERLIKE-RESEARCH.md`). Los dos hosts del prior art
+    inspeccionado responden 404 y 408 en su raíz. No son proveedores.
+20. **La búsqueda web general no pudo completarse** en este entorno: DuckDuckGo,
+    Bing y la variante `lite` devolvieron CAPTCHA, y la cuota de Tavily estaba
+    agotada. La ausencia de resultados web es una limitación del entorno, no
+    prueba de que el servicio no exista.
+21. **La cuota diaria del interfaz de Discord no está implementada como
+    contador.** `quota_view()` formatea un valor que se le pasa; no hay todavía
+    un almacén de cuota por UID/día. La lógica de límites existente
+    (`service._check_limits`) aplica a las solicitudes de likes, no a las
+    consultas de perfil.
 
 ## Lo que NO se hará
 
@@ -109,3 +127,7 @@
 - No se integrarán granjas de cuentas de invitado/bot.
 - No se almacenarán contraseñas de Free Fire ni tokens de terceros.
 - No se inventarán endpoints, claves ni resultados.
+- No se automatizarán cuentas personales de Discord para simular un bot
+  (automatización de usuario o «self-bot»), ni se extraerán tokens, cookies o
+  sesiones.
+- No se presentará un resultado simulado como si fueran likes reales.

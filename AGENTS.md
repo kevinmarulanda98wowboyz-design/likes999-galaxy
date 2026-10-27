@@ -36,6 +36,10 @@ Estados válidos: `solicitado`, `enviado`, `simulado`, `confirmado`,
 - `backend/app/main.py` — API FastAPI + panel `/admin`.
 - `backend/app/whatsapp.py` — **Fase 4.** Parser/planificador/respuesta puros del
   comando `/like UID` del bot. Sin red ni base de datos. Nunca inventa región.
+- `backend/app/discord_bot.py` — **Fase HYPER LIKE.** Interfaz de Discord:
+  parsea menciones y prefijos heredados y **reutiliza** el parser/planificador de
+  `whatsapp.py`; añade la tarjeta de resultado antes/después. Lógica pura, sin
+  red, sin base de datos y sin acceso a la puerta de envío.
 - `android/` — app Kotlin + Compose. El APK no contiene secretos.
 - `docker/verify-startup.sh` — verifica arranque normal y rechazo en producción.
 - `scripts/hash-artifacts.sh` — regenera `docs/SHA256SUMS.txt`.
@@ -104,6 +108,25 @@ El envío real sigue **desactivado**. La puerta está codificada y probada:
   **no crea filas**. Es solo para revisar el texto que publicaría el bot.
 
 Diseño del transporte real: `docs/WHATSAPP-INTEGRATION.md`.
+
+## Interfaz de Discord `/like UID` (Fase HYPER LIKE)
+
+`backend/app/discord_bot.py` añade la variante Discord sin duplicar la lógica:
+
+- Quita la mención inicial (`<@123>`, `<@!123>`) y normaliza prefijos heredados
+  (`!like`, `.likes`, `!likeff`) antes de delegar en `whatsapp.parse_command`.
+- Reconoce `/cuota` además de `/like` y `/ayuda`.
+- **Tarjeta de resultado** (`render_result_card`): la cabecera dice
+  `CONFIRMADO` solo si el estado es `confirmado` **y** el contador medido subió.
+  Con una sola condición, dice `NO CONFIRMADO` y explica por qué en palabras.
+- Un contador no medido se imprime como `no medido`, nunca como `0`. El delta
+  mostrado se deriva de los dos contadores medidos, no del campo que envíe el
+  llamante.
+- `POST /api/discord/simulate` y `POST /api/discord/result-card` (rol `viewer`)
+  no despachan y **no crean filas**; el smoke test lo comprueba.
+
+Investigación y estado del proveedor: `docs/HYPERLIKE-RESEARCH.md` y
+`docs/DISCORD-INTEGRATION.md`.
 
 ## Explorador de perfiles y catálogo (Fase GALAXY)
 

@@ -286,3 +286,63 @@ class ApiClientCreated(BaseModel):
 
     client: ApiClientOut
     api_key: str = Field(..., description="Se muestra una sola vez. No se almacena.")
+
+
+# --------------------------------------------------------------------------- #
+# Discord bot interface
+# --------------------------------------------------------------------------- #
+class DiscordMessageIn(BaseModel):
+    """One incoming Discord message to dry-run as a bot command."""
+
+    message: str = Field(..., max_length=200, description="Texto, p.ej. '<@123> /like 123456789'.")
+
+
+class DiscordSimulateOut(BaseModel):
+    """The reply the Discord bot would post, plus the parsed decision.
+
+    ``would_dispatch`` is always ``False`` today: no authorized provider exists.
+    """
+
+    reply: str
+    action: str
+    uid: str = ""
+    region: str | None = None
+    region_status: str = ""
+    candidate_regions: list[str] = []
+    would_dispatch: bool = False
+    rejection_code: str = ""
+
+
+class ResultCardIn(BaseModel):
+    """Input for rendering a before/after result card.
+
+    Every counter is optional on purpose: a value that was not measured must
+    arrive as ``None`` so the card prints "no medido" instead of a zero.
+    """
+
+    uid: str = Field(..., max_length=32)
+    region: str | None = None
+    status: str = ""
+    provider: str = ""
+    nickname: str | None = None
+    likes_before: int | None = None
+    likes_after: int | None = None
+    likes_added: int | None = None
+    verification_outcome: str = ""
+    quota_used: int | None = None
+    quota_limit: int | None = None
+    attempted_at: str = ""
+    error_code: str = ""
+    error_message: str = ""
+
+
+class ResultCardOut(BaseModel):
+    """The rendered card plus the decision that drove it."""
+
+    card: str
+    confirmed: bool
+    uid: str
+    status: str = ""
+    likes_before: int | None = None
+    likes_after: int | None = None
+    likes_added: int | None = None

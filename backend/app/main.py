@@ -43,6 +43,8 @@ from .schemas import (
     CatalogItemOut,
     CatalogSearchOut,
     CatalogStatsOut,
+    DiscordMessageIn,
+    DiscordSimulateOut,
     EquippedItemOut,
     FieldOut,
     HealthOut,
@@ -56,6 +58,8 @@ from .schemas import (
     ProviderOut,
     ResolveRequestIn,
     ResolveResponse,
+    ResultCardIn,
+    ResultCardOut,
     SubmitResponse,
     WhatsappMessageIn,
     WhatsappSimulateOut,
@@ -433,6 +437,84 @@ def whatsapp_simulate(
         candidate_regions=plan.candidate_regions,
         would_dispatch=plan.would_dispatch,
         rejection_code=plan.rejection_code,
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Discord bot interface (dry-run only)
+# --------------------------------------------------------------------------- #
+@app.post("/api/discord/simulate", response_model=DiscordSimulateOut)
+def discord_simulate(
+    payload: DiscordMessageIn,
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
+) -> DiscordSimulateOut:
+    """Dry-run a Discord ``/like UID`` message and return the reply text.
+
+    Mirrors ``/api/whatsapp/simulate``. It performs **no** dispatch: it parses
+    the message (mention and prefix aware), resolves the region read-only,
+    plans, and renders the reply the bot would post. ``would_dispatch`` is
+    always ``False`` while no authorized provider exists.
+
+    Requires only the ``viewer`` role: it reads and renders, it never mutates.
+    """
+    from .discord_bot import (
+        parse_discord_command,
+        plan_discord_command,
+        render_discord_reply,
+    )
+
+    parsed = parse_discord_command(payload.message)
+    plan = plan_discord_command(parsed, resolver=active_resolver(), send_enabled=False)
+    return DiscordSimulateOut(
+        reply=render_discord_reply(plan),
+        action=plan.action,
+        uid=plan.uid,
+        region=plan.region,
+        region_status=plan.region_status,
+        candidate_regions=plan.candidate_regions,
+        would_dispatch=plan.would_dispatch,
+        rejection_code=plan.rejection_code,
+    )
+
+
+@app.post("/api/discord/result-card", response_model=ResultCardOut)
+def discord_result_card(
+    payload: ResultCardIn,
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
+) -> ResultCardOut:
+    """Render a before/after result card from supplied, measured values.
+
+    The card is a pure function of its input: it never reads a counter itself
+    and never contacts a provider. ``confirmed`` is computed from the data, so
+    a caller cannot make the card claim a delivery by passing a status alone:
+    a confirmed status *and* a measured increase are both required.
+    """
+    from .discord_bot import ResultCardData, is_confirmed, render_result_card
+
+    data = ResultCardData(
+        uid=payload.uid,
+        region=payload.region,
+        status=payload.status,
+        provider=payload.provider,
+        nickname=payload.nickname,
+        likes_before=payload.likes_before,
+        likes_after=payload.likes_after,
+        likes_added=payload.likes_added,
+        verification_outcome=payload.verification_outcome,
+        quota_used=payload.quota_used,
+        quota_limit=payload.quota_limit,
+        attempted_at=payload.attempted_at,
+        error_code=payload.error_code,
+        error_message=payload.error_message,
+    )
+    return ResultCardOut(
+        card=render_result_card(data),
+        confirmed=is_confirmed(data),
+        uid=data.uid,
+        status=data.status,
+        likes_before=data.likes_before,
+        likes_after=data.likes_after,
+        likes_added=data.likes_added,
     )
 
 

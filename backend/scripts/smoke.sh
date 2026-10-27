@@ -121,4 +121,21 @@ curl -s -o /dev/null "${AUTH[@]}" "http://127.0.0.1:$PORT/api/catalog/search?q=P
 REQS_AFTER="$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/metrics" | jq_get '["total_requests"]')"
 check "GALAXY no crea solicitudes" "$REQS_BEFORE" "$REQS_AFTER"
 
+echo "11) Discord: simulacion y tarjeta de resultado (solo lectura)"
+check "simulate sin clave = 401" "401" "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"message":"/like 123456789"}' "http://127.0.0.1:$PORT/api/discord/simulate")"
+check "result-card sin clave = 401" "401" "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"uid":"1"}' "http://127.0.0.1:$PORT/api/discord/result-card")"
+check "mencion + comando se parsea" "123456789" "$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"message":"<@987> /like 123456789 BR"}' "http://127.0.0.1:$PORT/api/discord/simulate" | jq_get '["uid"]')"
+check "prefijo legacy se normaliza" "BR" "$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"message":"!likes 123456789 BR"}' "http://127.0.0.1:$PORT/api/discord/simulate" | jq_get '["region"]')"
+check "discord nunca despacha" "False" "$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"message":"/like 123456789 BR"}' "http://127.0.0.1:$PORT/api/discord/simulate" | jq_get '["would_dispatch"]')"
+check "estado solo no confirma" "False" "$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"1","status":"confirmado"}' "http://127.0.0.1:$PORT/api/discord/result-card" | jq_get '["confirmed"]')"
+check "delta del llamante se ignora" "False" "$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"1","status":"enviado","likes_added":9999}' "http://127.0.0.1:$PORT/api/discord/result-card" | jq_get '["confirmed"]')"
+check "aumento medido si confirma" "True" "$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"1","status":"confirmado","likes_before":10,"likes_after":60}' "http://127.0.0.1:$PORT/api/discord/result-card" | jq_get '["confirmed"]')"
+check "contador no medido = no medido" "True" "$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"1","status":"simulado"}' "http://127.0.0.1:$PORT/api/discord/result-card" | jq_get '["card"].find("no medido") >= 0')"
+# El interfaz de Discord es de solo lectura: no debe crear solicitudes.
+DREQS_BEFORE="$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/metrics" | jq_get '["total_requests"]')"
+curl -s -o /dev/null "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"message":"/like 123456789 BR"}' "http://127.0.0.1:$PORT/api/discord/simulate"
+curl -s -o /dev/null "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"1","status":"confirmado","likes_before":1,"likes_after":2}' "http://127.0.0.1:$PORT/api/discord/result-card"
+DREQS_AFTER="$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/metrics" | jq_get '["total_requests"]')"
+check "Discord no crea solicitudes" "$DREQS_BEFORE" "$DREQS_AFTER"
+
 if [ "$fail" -eq 0 ]; then echo "SMOKE OK"; else echo "SMOKE FAILED"; exit 1; fi

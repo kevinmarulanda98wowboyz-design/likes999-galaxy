@@ -1,6 +1,6 @@
 # Limitaciones, riesgos y tareas pendientes
 
-**Actualizado:** 2026-10-27 (Fase 3).
+**Actualizado:** 2026-10-27 (Fase 4).
 
 ## Limitaciones (por diseño)
 
@@ -55,15 +55,25 @@
 3. **Migración a PostgreSQL** para producción (el código ya usa SQLAlchemy).
 4. **Adaptador de proveedor real**, solo si aparece uno con ToS compatibles
    (checklist en `docs/PROVIDERS.md`).
-5. **Confirmación del servicio "Legacy7"/"LegacyC7".** El candidato
-   (`legacyc7.com.br`) está identificado pero no confirmado, y no es integrable
-   (sin API pública, opera con cuentas-bot). Ver `docs/LEGACYC7-RESEARCH.md`.
-   Pendiente: que el usuario confirme si era ese servicio u otro.
-6. **Pruebas instrumentadas en Android** y prueba en dispositivo físico.
+5. **Confirmación del servicio "Legacy7"/"LegacyC7".** La tienda
+   (`legacyc7.com.br`) está identificada pero no confirmada como *el mismo*
+   servicio que el bot; y el bot ("LEGACYC7 Bot", comando `/like UID`) está
+   confirmado como servicio real por capturas del usuario, pero **sin evidencia
+   de que sea el mismo sistema que la web**. Ninguno es integrable (sin API
+   pública, sin ToS de integración). Ver `docs/LEGACYC7-RESEARCH.md` §8.
+   Pendiente: que el usuario aporte un enlace cruzado (bot→web o web→grupo) para
+   cerrar la identidad.
+6. **Pruebas instrumentadas en Android** y prueba en dispositivo físico. El
+   procedimiento está en `docs/ANDROID-DEVICE-TESTING.md`; **no ejecutado** en
+   esta sesión por no haber un dispositivo conectado.
 7. **Firma de release** con el procedimiento de `docs/BUILD.md`.
 8. **CI** que ejecute `pytest`, el smoke test y `gradlew test` en cada push.
-9. **Integración con el bot de WhatsApp** (fase futura), hablando solo con este
-   backend y sin almacenar credenciales.
+9. **Adaptador real del bot de WhatsApp.** La lógica de decisión (`/like UID`)
+   está implementada y probada en `backend/app/whatsapp.py`, con endpoint de
+   simulación. Falta el transporte (sesión de WhatsApp) y el despliegue; ver
+   `docs/WHATSAPP-INTEGRATION.md`.
+10. **Autorización de un proveedor real.** Única vía: permiso escrito de Garena.
+    Estado y fuentes en `docs/PROVIDER-AUTHORIZATION.md`.
 
 ## Lo que NO se hará
 

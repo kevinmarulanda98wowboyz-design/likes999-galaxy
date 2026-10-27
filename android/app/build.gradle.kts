@@ -12,8 +12,8 @@ android {
         applicationId = "com.kevin999.likes"
         minSdk = 24
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
 
         // The backend base URL is injected at build time. No secret of any kind
         // belongs here: provider keys live server-side only.

@@ -39,7 +39,7 @@ def _env_bool(name: str, default: bool) -> bool:
 @dataclass(frozen=True)
 class Settings:
     app_name: str = "LIKES 999"
-    version: str = "0.3.0"
+    version: str = "0.4.0"
 
     #: ``dev`` or ``production``. In production, security-critical settings are
     #: mandatory and the process refuses to start without them.

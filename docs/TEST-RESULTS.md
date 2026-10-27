@@ -1,18 +1,22 @@
 # Resultados de pruebas y evidencias
 
 **Fecha de ejecución:** 2026-10-27
-**Versión:** backend 0.3.0 · APK 0.3.0 (versionCode 3)
+**Versión:** backend 0.4.0 · APK 0.4.0 (versionCode 4)
 **Entorno:** Debian 13 (trixie), Python 3.13.15, OpenJDK 21.0.12, Android SDK
 platform 35 / build-tools 35.0.0, Gradle 8.11.1, Docker 29.9.2.
 
-**Resumen (Fase 3):** 186 pruebas de backend, 29/29 comprobaciones de smoke,
-35 pruebas de Android y 8 comprobaciones de arranque Docker. Todas en verde. La
-matriz del resolutor añade 16 casos con evidencia en `docs/evidence/`.
+**Resumen (Fase 4):** 232 pruebas de backend, 27/27 comprobaciones de smoke,
+35 pruebas de Android, 16 casos de la matriz del resolutor y 8 comprobaciones de
+arranque Docker. Todas en verde.
+
+> **Fase 4 (interfaz de chat + regresión del bloqueo).** Se añadió el módulo
+> puro de comandos de WhatsApp (`/like UID`), su endpoint de simulación y
+> pruebas de regresión que demuestran que **`LIKES999_DRY_RUN=false` no
+> desbloquea el envío**. El envío real sigue **desactivado**. Ver §8.
 
 > **Fase 3 (validación + preparación de integración).** Se añadió la puerta de
 > integración *fail-closed* (`dispatch_allowed`), el adaptador plantilla
-> deshabilitado y la matriz reproducible del resolutor. El envío real sigue
-> **desactivado**. Ver §7.
+> deshabilitado y la matriz reproducible del resolutor. Ver §7.
 
 ---
 
@@ -27,7 +31,7 @@ cd backend && python -m pytest
 Resultado:
 
 ```
-186 passed, 1 warning in ~6s
+232 passed, 1 warning in 7.51s
 ```
 
 Cobertura por área (archivos en `backend/tests/`):
@@ -41,6 +45,9 @@ Cobertura por área (archivos en `backend/tests/`):
 | `test_profile_resolution.py` | **Fase 2.** Mapa de regiones (incluida la marca `INFERRED_REGIONS` para SAC)/clústeres, estados del resolutor (`resuelta`/`ambigua`/`no_encontrado`/`uid_invalido`/`indeterminada`), ambigüedad del clúster US, resolutor remoto deshabilitado por defecto, errores de red/HTTP y selección segura del resolutor activo. **Fase 3:** un clúster desconocido es `indeterminada` (no `ambigua`) y la invariante "`ambigua` siempre trae candidatas". |
 | `test_resolve_integration.py` | **Fase 2.** Seam resolución → envío: una región resuelta fuera de la allowlist se rechaza honestamente; las regiones LATAM nunca son resolubles de forma concluyente; el resolutor no crea filas. |
 | `test_provider_integration.py` | **Fase 3.** Puerta `dispatch_allowed` (simulado permitido; real no autorizado rechazado; autorizado sin referencia rechazado; autorizado con referencia permitido), rechazos de `register` (contraseña del jugador, autorización sin referencia), plantilla fuera del registro por defecto, rechazo `proveedor_no_autorizado` con `dry_run=false`, dry-run sin red, y el adaptador plantilla contra un cliente falso (2xx→`aceptado`, 429→`rechazado`, 401→`error`, sin fuga de la clave). |
+| `test_phase4_regression.py` | **Fase 4.** El bloqueo no se puede configurar para que desaparezca: `dry_run=false` sigue rechazando a un adaptador real no autorizado (y demuestra que **nunca se invoca**, con un contador de llamadas); autodeclararse autorizado sin referencia no sirve; ningún adaptador real entra en el registro por defecto; y una afirmación de éxito del proveedor nunca produce `confirmado` sin delta medido. |
+| `test_whatsapp.py` | **Fase 4.** Análisis de `/like UID`: UID normalizado, región explícita, ayuda, mensajes vacíos/desconocidos/inválidos/largos, y **nunca** se acepta un argumento tipo contraseña. Planificación: la región ambigua deja `region=null` y lista candidatas. Respuesta: siempre dice que no se envió nada, y la palabra "confirmado" no aparece. |
+| `test_whatsapp_integration.py` | **Fase 4.** El endpoint `/api/whatsapp/simulate` exige autenticación, devuelve `would_dispatch=false` y **no crea ninguna fila** en `like_requests`. |
 
 La advertencia es de Starlette (`httpx` deprecado en `TestClient`); no afecta al
 resultado.
@@ -67,7 +74,7 @@ Comando (autodetecta el virtualenv):
 bash backend/scripts/smoke.sh
 ```
 
-Resultado: **29/29 comprobaciones OK** (`SMOKE OK`).
+Resultado: **27/27 comprobaciones OK** (`SMOKE OK`).
 
 ```
 1) /health (publico)
@@ -272,22 +279,22 @@ BUILD SUCCESSFUL in 3m 1s
 Artefacto:
 
 ```
-android/app/build/outputs/apk/debug/app-debug.apk   (18.0 MB)
+android/app/build/outputs/apk/debug/app-debug.apk   (18.1 MB)
 ```
 
 Verificación con `aapt2 dump badging`:
 
 ```
-package: name='com.kevin999.likes' versionCode='3' versionName='0.3.0'
+package: name='com.kevin999.likes' versionCode='4' versionName='0.4.0'
 compileSdkVersion='35'
-sdkVersion:'24'
+minSdkVersion:'24'
 targetSdkVersion:'35'
 uses-permission: android.permission.INTERNET
 uses-permission: android.permission.ACCESS_NETWORK_STATE
 ```
 
-SHA-256 del APK (v0.3.0):
-`7bd756e8ffac96768ed198e466a890b9526f1e9a70eda171adfea9821d2e20a3`
+SHA-256 del APK (v0.4.0):
+`3917eeb98d7ef9d51a4a9544eff95ab8fc54b56d9889cf49905d30cfa74b65fe`
 (reproducible con `bash scripts/hash-artifacts.sh`).
 
 ### Pruebas unitarias Android
@@ -413,3 +420,106 @@ bloque 8 del smoke:
 - **Antes/después con datos reales:** requiere un proveedor con lectura de
   contador, que hoy no existe. La ruta está implementada y probada con el
   adaptador simulado, no con datos reales.
+
+---
+
+## 8. Fase 4: interfaz de chat y regresión del bloqueo
+
+### 8.1 Suites nuevas
+
+| Suite | Pruebas | Qué fija |
+|---|---|---|
+| `tests/test_phase4_regression.py` | 9 | El bloqueo de envíos no se puede configurar para que desaparezca. |
+| `tests/test_whatsapp.py` | 31 | Análisis, planificación y respuesta del comando `/like UID`. |
+| `tests/test_whatsapp_integration.py` | 6 | El endpoint de simulación no tiene efectos secundarios. |
+
+Total backend tras la Fase 4: **232 pruebas, 0 fallos**.
+
+```bash
+cd backend && ../.venv/bin/python -m pytest
+# 232 passed, 1 warning in 7.51s
+```
+
+### 8.2 La regresión que importa: `dry_run=false` no desbloquea nada
+
+`test_phase4_regression.py` ataca la puerta desde todos los ángulos:
+
+| Escenario | Resultado esperado | Verificado |
+|---|---|---|
+| `dry_run=false` + adaptador real no autorizado | rechazado, **adaptador nunca invocado** | Sí |
+| Adaptador que se autodeclara autorizado sin referencia | rechazado | Sí |
+| Adaptador real en el registro por defecto | **imposible** | Sí |
+| Adaptador que pide contraseña del jugador | rechazado en el registro | Sí |
+| Proveedor que dice "success" y el contador no cambia | `no_confirmado`, `is_confirmed=false` | Sí |
+| Contador ilegible | `no_confirmado`, `no_verificable` | Sí |
+
+El caso clave usa un adaptador que **cuenta sus propias invocaciones**. Si la
+puerta fallara, el contador sería mayor que cero y la prueba fallaría de forma
+inequívoca. Con la puerta funcionando, el valor es exactamente `0`.
+
+### 8.3 Interfaz `/like UID`
+
+El módulo `backend/app/whatsapp.py` es puro (sin red, sin base de datos). Lo
+comprobado:
+
+- `/like 123456789` → plan con UID normalizado y `region_status: falta`.
+- `/like 123456789 BR` → `region_status: seleccionada`.
+- `/like abc`, `/like`, `/like 1 2 3`, mensaje de 500 caracteres → rechazado con
+  motivo, sin excepción.
+- Un resolutor **ambiguo** deja `region = null` y lista candidatas: el bot pide
+  al operador que elija, **nunca** asume una región.
+- La respuesta incluye siempre "Nada fue enviado ni cobrado" mientras el envío
+  esté desactivado, y "sin verificar" en el caso (futuro) de envío.
+- La palabra "confirmado" **no aparece** en ninguna respuesta del bot.
+
+### 8.4 Endpoint de simulación
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/whatsapp/simulate \
+  -H "X-API-Key: <viewer>" -H "Content-Type: application/json" \
+  -d '{"message":"/like 123456789 BR"}'
+```
+
+Comprobado: exige autenticación (401 sin clave); devuelve `would_dispatch:
+false`; y **no crea ninguna fila** en `like_requests` (aserción sobre la base de
+datos, no una suposición).
+
+### 8.5 App Android (0.4.0)
+
+```bash
+cd android && ./gradlew --offline assembleDebug testDebugUnitTest
+```
+
+Resultado: **BUILD SUCCESSFUL**; **35 pruebas, 0 fallos, 0 errores**.
+
+Escaneo de secretos del APK 0.4.0 (inspección de las 122 entradas del ZIP):
+
+| Patrón | Archivos con coincidencia | Interpretación |
+|---|---|---|
+| `apiKey=` | 0 | — |
+| `password=` | 0 | — |
+| `secret=` | 0 | — |
+| `k999_` | 2 | **Solo texto de formato**: el mensaje de validación (`Debe empezar por "k999_"`) y la etiqueta de UI (`Clave de API (k999_...)`). Ninguna clave real. |
+| `X-API-Key` | 1 | Nombre de la cabecera HTTP. No es un secreto. |
+
+Conclusión: **no hay ninguna credencial incrustada**. Las coincidencias son
+cadenas de formato y nombres de cabecera, no valores. La clave la introduce el
+operador en tiempo de ejecución y se guarda cifrada con
+`EncryptedSharedPreferences` (respaldo en el Android Keystore).
+
+### 8.6 Docker
+
+`docker/verify-startup.sh`: **8/8 comprobaciones OK** (arranque en modo prueba,
+rechazo en producción sin secretos, arranque en producción con secretos).
+Requiere `sudo` en este entorno; es una limitación del sandbox, no del proyecto.
+
+### 8.7 Lo que la Fase 4 **no** demuestra
+
+- **No** se ha enviado ningún like real. Sigue sin haber proveedor autorizado.
+- **No** se ha instalado el APK en un teléfono físico (no hay ninguno conectado
+  a este entorno). El procedimiento está documentado en
+  `docs/ANDROID-DEVICE-TESTING.md` y marcado como *pendiente de verificar en
+  dispositivo*.
+- **No** se ha conectado un bot real de WhatsApp. Solo se probó su lógica de
+  decisión y su endpoint de simulación.
+- **No** se ha probado ningún UID de terceros: solo sintéticos.

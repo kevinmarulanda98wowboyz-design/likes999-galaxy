@@ -48,6 +48,8 @@ from .schemas import (
     ResolveRequestIn,
     ResolveResponse,
     SubmitResponse,
+    WhatsappMessageIn,
+    WhatsappSimulateOut,
 )
 from .security import (
     ensure_bootstrap_admin,
@@ -172,6 +174,37 @@ def resolve_profile(
 def whoami(client: ApiClient = Depends(require_client)) -> ApiClientOut:
     """Return the caller's own identity (never its key)."""
     return ApiClientOut(**client.to_dict())
+
+
+@app.post("/api/whatsapp/simulate", response_model=WhatsappSimulateOut)
+def whatsapp_simulate(
+    payload: WhatsappMessageIn,
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
+) -> WhatsappSimulateOut:
+    """Dry-run a WhatsApp ``/like UID`` command and return the reply text.
+
+    This endpoint exists so the future bot adapter can be developed and tested
+    without a phone and without ever risking a real send. It performs **no**
+    dispatch: it parses the message, resolves the region (read-only), plans, and
+    renders the reply the bot would post. The ``would_dispatch`` flag is always
+    ``False`` while no authorized provider exists.
+
+    Requires only the ``viewer`` role: it reads and renders, it never mutates.
+    """
+    from .whatsapp import parse_command, plan_command, render_reply
+
+    parsed = parse_command(payload.message)
+    plan = plan_command(parsed, resolver=active_resolver(), send_enabled=False)
+    return WhatsappSimulateOut(
+        reply=render_reply(plan),
+        action=plan.action,
+        uid=plan.uid,
+        region=plan.region,
+        region_status=plan.region_status,
+        candidate_regions=plan.candidate_regions,
+        would_dispatch=plan.would_dispatch,
+        rejection_code=plan.rejection_code,
+    )
 
 
 # --------------------------------------------------------------------------- #

@@ -1,15 +1,20 @@
 # Investigación: "LegacyC7" / "Legacy7"
 
 **Fecha de consulta:** 2026-10-27
-**Estado:** candidato **identificado**, pero **no confirmado** como el servicio
-que el usuario recuerda. No se ha integrado nada.
-**Confianza de que "LegacyC7 Loja" sea el servicio buscado:** **media**.
+**Estado:** candidato **identificado** y, tras la evidencia visual del bot
+aportada por el usuario (sección 8), **confirmado como un servicio real y
+operativo**; sigue **no confirmado** que la tienda web y el bot sean el mismo
+sistema, y **no integrado**.
+**Confianza de que "LegacyC7 Loja" (la web) sea el servicio buscado:** **media**.
+**Confianza de que "LEGACYC7 Bot" (el bot de WhatsApp) sea el servicio buscado:**
+**alta**.
 
 > Resumen en una frase: existe un servicio brasileño real llamado **LegacyC7**
 > (`legacyc7.com.br`) que **vende likes de Free Fire por UID**, sin pedir la
-> contraseña del jugador. Es el candidato más fuerte hallado hasta ahora, pero
-> **no hay evidencia independiente** de que sea el mismo "Legacy7" que recuerda
-> el usuario, ni de que exista una API pública integrable.
+> contraseña del jugador. Hay además un **bot de WhatsApp** ("LEGACYC7 Bot") que
+> responde al comando `/like UID` en el grupo "LEGACYC7 OFC #2", atestiguado por
+> capturas del usuario. **No hay evidencia de que la web y el bot sean el mismo
+> sistema**, y ninguno de los dos expone una API integrable.
 
 ---
 
@@ -257,3 +262,151 @@ razones, que son las mismas que aplican a todos los demás:
 **Pendiente de confirmar por el usuario:** ¿"Legacy7" era este sitio, o era otra
 cosa (un bot, un canal, un grupo)? Si el usuario aporta una captura, una URL o
 el nombre exacto con el que lo recuerda, la identificación se puede cerrar.
+
+---
+
+## 8. Evidencia visual aportada por el usuario: el bot de WhatsApp (2026-10-27)
+
+> **Origen de estos datos.** Todo lo de esta sección proviene de **capturas de
+> pantalla aportadas por el usuario**, no de una observación directa del
+> servicio por parte del investigador. Se etiqueta como **[CAPTURA]** para no
+> confundirla con hallazgos verificados por consulta pública
+> (**[VERIFICADO]**). No se accedió al backend del bot, no se envió ninguna
+> solicitud y no se eludió ningún control.
+
+### 8.1 Datos observados en las capturas
+
+| Dato | Valor | Etiqueta |
+|---|---|---|
+| Nombre del grupo | **"LEGACYC7 OFC #2"** | [CAPTURA] |
+| Nombre del bot | **"LEGACYC7 Bot"** | [CAPTURA] |
+| Comando documentado en el grupo | **`/like UID`** | [CAPTURA] |
+| Mensaje de error | **"LEGACYC7 — SENDING ERROR"** | [CAPTURA] |
+| Texto de error | "The server is temporarily unavailable. Please try again in a moment. **Nothing was charged.**" | [CAPTURA] |
+| Respuesta de cuota | **"AVAILABLE: 2"**, **"RESET: 00h00"** | [CAPTURA] |
+| Comportamiento observado | Una solicitud exitosa **no consumió** la cuota del usuario | [CAPTURA] |
+
+### 8.2 Lectura técnica de cada dato
+
+- **`/like UID` es exactamente la interfaz que la Fase 4 debe diseñar.** La
+  coincidencia es útil: confirma que el modelo "un comando, solo UID, sin
+  contraseña" es el que usa un operador real en producción. El diseño de
+  `docs/WHATSAPP-INTEGRATION.md` sigue esta forma por esa razón, no por copiarla.
+- **"Nothing was charged" es la afirmación de que no hubo cargo.** Es una
+  promesa del propio servicio sobre su propia contabilidad; **no** es evidencia
+  de que se hayan añadido likes. Encaja con la regla del proyecto: un mensaje de
+  éxito del proveedor nunca equivale a una entrega confirmada.
+- **"AVAILABLE: 2" + "RESET: 00h00"** describen una cuota con reinicio diario a
+  medianoche. El formato es coherente con el límite diario por usuario que el
+  proyecto ya implementa (`max_requests_per_uid_per_day`), pero **no implica**
+  que el proveedor use nuestra política ni al revés.
+- **"Una solicitud exitosa no usó la cuota"** es el dato más llamativo. Sugiere
+  que el servicio distingue al menos dos clases de operación: una que consume
+  cuota y otra que no (por ejemplo, una promoción, una cuota "gratis" separada,
+  o un modo de prueba). No tenemos forma de saber cuál, y **no se debe
+  presentar como una función disponible**.
+
+### 8.3 Hipótesis sobre "LEGACYC7 — SENDING ERROR"
+
+El texto "The server is temporarily unavailable" es genérico; a continuación se
+enumeran hipótesis **falsables** y la evidencia que permitiría distinguirlas.
+Ninguna se da por cierta.
+
+| # | Hipótesis | Evidencia que la distinguiría |
+|---|---|---|
+| H1 | **Backend del bot caído / en mantenimiento.** | El error se repite de forma estable durante horas; el resto de comandos del bot también fallan; reaparece un mensaje de mantenimiento. |
+| H2 | **Sin stock de likes.** El proveedor del bot se quedó sin suministro. | El error aparece solo en horas punta; vuelve a funcionar sin cambios del cliente; otros usuarios reportan lo mismo a la vez. |
+| H3 | **Cuota global agotada** (límite del servicio, no del usuario). | El error aparece tras N solicitudes del grupo; "AVAILABLE" del usuario sigue > 0; se recupera tras "RESET: 00h00". |
+| H4 | **UID no elegible** (inexistente, región no cubierta o cuenta ya marcada). | El mismo UID falla siempre y otros UID funcionan en el mismo instante; el mensaje cambiaría si el bot validara el UID antes de enviar. |
+| H5 | **Bloqueo antiabuso / rate limit del bot.** | El error aparece solo tras ráfagas; un único intento espaciado funciona; el bot responde con un aviso de "espera". |
+| H6 | **Fallo del proveedor aguas arriba del bot** (el bot revende a un tercero). | Latencia alta antes del error; el mensaje menciona "server" y no "cuota"; el bot cambia de proveedor y el comportamiento cambia. |
+| H7 | **Mensaje genérico para cualquier fallo** (caja negra). | Distintas causas producen el mismo texto; no hay código de error ni identificador de intento. |
+
+**Cómo discriminarlas sin acceso al backend (permitido):** observar el bot en el
+grupo durante varios días, registrar hora, UID de prueba propio, respuesta y si
+"AVAILABLE" cambia; comparar el mismo UID a distintas horas; comprobar si el
+fallo es por UID o global. **Prohibido:** sondear el backend, automatizar
+peticiones en ráfaga o intentar eludir el control. Esa observación pasiva
+corresponde al usuario, no a este proyecto.
+
+### 8.4 ¿Es el bot el mismo sistema que la web?
+
+**No hay evidencia suficiente para afirmarlo.** Lo que se puede comparar hoy:
+
+| Rasgo | Web `legacyc7.com.br` | Bot "LEGACYC7 Bot" | ¿Coincide? |
+|---|---|---|---|
+| Nombre "LegacyC7" | Sí | Sí | **Sí (texto)** |
+| Modelo "solo UID" | Sí (catálogo) | Sí (`/like UID`) | **Sí (concepto)** |
+| Pide contraseña de FF | No (su `/terms`) | No (no se pidió en la captura) | **Sí** |
+| Contacto | `wa.me/<número redactado>`, `<correo personal redactado>` | No visible en la captura | **Sin datos** |
+| Moneda / cuota | Productos con precio en R$ (pago por Pix) | Cuota gratuita con "AVAILABLE/RESET" | **Difieren** |
+| Punto de entrada | Tienda web (Next.js) | Grupo de WhatsApp + bot | **Difieren** |
+| Token "OFC" | **No aparece** en el HTML | Grupo llamado "LEGACYC7 **OFC** #2" | **Difieren** |
+| Subdominio de bot en CT | No existe (`crt.sh`: solo `www`) | — | **Sin datos** |
+
+Conclusiones honestas:
+
+1. **Coinciden en la marca y en el concepto**, que es lo esperable si son del
+   mismo operador, pero también si uno copió la marca del otro. **La marca no
+   es prueba de identidad.**
+2. **Difieren en el modelo de negocio visible**: la web **cobra** (Pix, R$);
+   el bot parece ofrecer una **cuota gratuita** con reinicio diario. Un mismo
+   operador puede tener ambos canales (venta y captación), pero eso es una
+   hipótesis, no un hecho.
+3. **El token "OFC" no está en la web** (verificado: 0 apariciones en el HTML de
+   portada y en `/terms` y `/privacy`). O bien el bot es de otra organización,
+   o bien "OFC" solo se usa en el canal de WhatsApp. **Sin evidencia para
+   decidir.**
+4. **No existe infraestructura pública de bot**: `crt.sh` solo lista
+   `legacyc7.com.br`, `www` y el comodín; no hay `bot.`, `api.` ni similares, y
+   esos nombres tampoco resuelven por DNS. El bot no expone nada en el dominio
+   público.
+5. **Corroboración indirecta (nueva):** el contacto público de la web es
+   `<correo personal redactado>` (RDAP) y **existe una cuenta GitHub `legacyc7ofc`**
+   (creada 2026-09-27, sin repos). Es un indicio de que la cadena "legacyc7ofc"
+   está en uso, pero **una cuenta vacía no prueba titularidad compartida** con
+   el bot. Se registra como pista, no como conclusión.
+
+**Veredicto:** la web y el bot son **compatibles pero no demostrablemente el
+mismo sistema**. Se necesitaría, del usuario, una captura del bot mostrando un
+enlace a `legacyc7.com.br`, o de la web mencionando el grupo "OFC", para cerrar
+la identidad.
+
+### 8.5 Qué NO se puede afirmar (límites de esta evidencia)
+
+- **No** se ha probado el envío real: la única ejecución observada terminó en
+  error. **No hay ningún envío confirmado en esta investigación.**
+- **No** se conoce la cantidad que entrega el bot, ni si acierta, ni su
+  latencia. Las capturas no lo muestran.
+- **No** se conoce el backend del bot, su proveedor de likes, ni su modelo de
+  datos. No se intentó averiguarlo.
+- **No** se ha verificado el contador antes/después de ningún UID. Por tanto,
+  ninguna afirmación de "likes entregados" es admisible aquí.
+- **No** se ha interactuado con el bot ni se ha enviado ningún comando.
+
+### 8.6 Efecto sobre la decisión de integración
+
+La evidencia visual **refuerza** las conclusiones previas en lugar de cambiarlas:
+
+- Confirma que el servicio existe y opera, y que el patrón `/like UID` es real.
+- **No** aporta ningún endpoint, contrato, licencia ni mecanismo de verificación.
+- Sigue **prohibido integrarlo**: no hay autorización, no hay documentación y no
+  hay forma de medir el resultado. El bloqueo de envío real permanece activo.
+
+El siguiente paso legítimo es el mismo que ya recomendaba la sección 7:
+contactar por escrito al operador (por el WhatsApp público `wa.me/<número redactado>`
+que figura en la web) y pedir (a) permiso de integración, (b) documentación de
+endpoints y (c) lectura del contador para verificar. Sin los tres, no se
+integra.
+
+### 8.7 Confianza por afirmación (sección 8)
+
+| Afirmación | Confianza | Evidencia |
+|---|---|---|
+| Existe un grupo "LEGACYC7 OFC #2" con un bot "LEGACYC7 Bot" | **Alta** | Captura del usuario |
+| El bot acepta `/like UID` | **Alta** | Captura del usuario |
+| El bot puede devolver "LEGACYC7 — SENDING ERROR" | **Alta** | Captura del usuario |
+| El bot informa cuota "AVAILABLE/RESET" | **Alta** | Captura del usuario |
+| El error se debe a X causa concreta | **Ninguna** | Hipótesis H1–H7, sin discriminar |
+| La web y el bot son el mismo sistema | **Baja** | Solo coinciden marca y concepto; difieren modelo y "OFC" |
+| El bot entregó likes alguna vez | **Ninguna** | La captura muestra un error, no un éxito verificado |

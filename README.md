@@ -46,7 +46,11 @@ app pide al operador que elija la región con un toque; no la inventa. Ver
 | `docs/RESEARCH.md` | Informe de investigación y bloqueo técnico |
 | `docs/PROVIDERS.md` | Tabla comparativa de proveedores evaluados |
 | `docs/PROVIDER-AUDIT.md` | Auditoría por proveedor + contrato de integración (Fase 3) |
-| `docs/LEGACYC7-RESEARCH.md` | Investigación del candidato "Legacy7"/LegacyC7 |
+| `docs/LEGACYC7-RESEARCH.md` | Investigación del candidato "Legacy7"/LegacyC7 (incluye el bot, §8) |
+| `docs/WHATSAPP-INTEGRATION.md` | Diseño del comando `/like UID` para el bot de WhatsApp (Fase 4) |
+| `docs/PROVIDER-AUTHORIZATION.md` | Vías legítimas de autorización de un proveedor (Fase 4) |
+| `docs/ANDROID-DEVICE-TESTING.md` | Probar el APK en un teléfono físico contra el backend |
+| `docs/TEST-PROCEDURE.md` | Procedimiento de pruebas con UID sintéticos y consentidos |
 | `docs/evidence/resolve-matrix.md` | Matriz de pruebas del resolutor (`/api/resolve`) |
 | `docs/REGION-DETECTION.md` | Cómo (y hasta dónde) se detecta la región desde un UID |
 | `docs/BUILD.md` | Instrucciones de compilación y firma |
@@ -116,7 +120,7 @@ El puerto se publica solo en `127.0.0.1`. No lo expongas a Internet mientras
 ## Pruebas
 
 ```bash
-# Backend (186 pruebas)
+# Backend (232 pruebas)
 cd backend && python -m pytest
 
 # Smoke test HTTP end-to-end (autenticacion, dry-run, resolve y puerta de envio)
@@ -128,6 +132,23 @@ python backend/scripts/resolve-matrix.py
 # Android (35 pruebas; requiere JDK 17+ y el SDK de Android)
 cd android && ./gradlew :app:testDebugUnitTest
 ```
+
+## Interfaz de chat (`/like UID`, Fase 4)
+
+El comando del futuro bot de WhatsApp ya está implementado y probado como
+**lógica pura** (sin red, sin base de datos): `backend/app/whatsapp.py`. Se
+puede simular sin teléfono:
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/whatsapp/simulate \
+  -H "X-API-Key: <clave-viewer>" -H "Content-Type: application/json" \
+  -d '{"message":"/like 123456789 BR"}'
+```
+
+Devuelve el texto que el bot publicaría y `would_dispatch: false`. **No crea
+filas ni envía nada.** El bot nunca inventa una región: si el resolutor no puede
+decidir, pide al operador que la elija. Diseño completo en
+`docs/WHATSAPP-INTEGRATION.md`.
 
 ## Compilar el APK
 

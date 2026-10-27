@@ -100,6 +100,28 @@ class ResolveResponse(BaseModel):
     profile: ProfileOut
 
 
+class WhatsappMessageIn(BaseModel):
+    """One incoming chat message to dry-run as a bot command."""
+
+    message: str = Field(..., max_length=200, description="Texto del mensaje, p.ej. '/like 123456789'.")
+
+
+class WhatsappSimulateOut(BaseModel):
+    """The reply the bot would post, plus the parsed decision, for inspection.
+
+    ``would_dispatch`` is always ``False`` today: no authorized provider exists.
+    """
+
+    reply: str
+    action: str
+    uid: str = ""
+    region: str | None = None
+    region_status: str = ""
+    candidate_regions: list[str] = []
+    would_dispatch: bool = False
+    rejection_code: str = ""
+
+
 class MetricsOut(BaseModel):
     total_requests: int
     by_status: dict[str, int]

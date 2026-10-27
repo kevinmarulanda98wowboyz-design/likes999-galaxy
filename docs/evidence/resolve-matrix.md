@@ -1,6 +1,6 @@
 # Matriz de pruebas del resolutor (`POST /api/resolve`)
 
-Generado: 2026-10-27T16:17:49Z
+Generado: 2026-10-27T16:52:17Z
 
 | Caso | Resolutor | UID | HTTP | Estado | Region | Candidatas | Likes | Verificado | Fuente |
 |---|---|---|---|---|---|---|---|---|---|

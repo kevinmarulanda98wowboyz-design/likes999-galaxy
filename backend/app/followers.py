@@ -247,8 +247,15 @@ def list_followers(
     state: str = "",
     region: str = "",
     uid: str = "",
+    uid_exact: bool = False,
 ) -> FollowerPage:
-    """Paginated listing with optional filters. Never returns deleted rows."""
+    """Paginated listing with optional filters. Never returns deleted rows.
+
+    ``uid`` filters on digits only. By default it is a substring match; pass
+    ``uid_exact=True`` to require the whole UID. The admin panel uses the exact
+    mode: a substring search on a short prefix returns many rows, which is a
+    low-effort way to walk the table.
+    """
     p, size = _clamp_page(page, page_size)
 
     conditions = [Follower.state != "deleted"]
@@ -265,6 +272,10 @@ def list_followers(
         digits = "".join(ch for ch in str(uid).strip() if ch.isdigit())
         if not digits:
             conditions.append(Follower.uid == "\x00imposible")
+        elif uid_exact:
+            # Strip leading zeros the same way ``normalize_uid`` does, so a
+            # search for "0123..." matches the stored "123...".
+            conditions.append(Follower.uid == str(int(digits)))
         else:
             conditions.append(Follower.uid.like(f"%{digits}%"))
 

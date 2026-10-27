@@ -1,8 +1,20 @@
 # Limitaciones, riesgos y tareas pendientes
 
-**Actualizado:** 2026-10-27 (Fase 4).
+**Actualizado:** 2026-10-27 (Misión 4).
 
 ## Limitaciones (por diseño)
+
+0. **Portal y panel (Misión 4).**
+   - **No hay proveedor autorizado**: el envío real está deshabilitado y el
+     portal lo declara con el estado `no_disponible`. No se simula un envío.
+   - **El limitador por IP vive en memoria**: se reinicia con el proceso y no se
+     comparte entre instancias. Antes de desplegar varias instancias hace falta
+     un almacén común (Redis o equivalente).
+   - **Sin 2FA y con un único usuario administrador**, configurado por entorno.
+   - **`python-multipart` es una dependencia nueva**, imprescindible para que
+     FastAPI lea los formularios HTML del portal y del login.
+   - **Sesiones sin almacén**: son tokens firmados sin estado, así que no se
+     pueden revocar individualmente antes de su caducidad.
 
 1. **No se envían likes reales.** No existe un proveedor autorizado; el envío
    está desactivado y solo hay un adaptador simulado. Ver `docs/RESEARCH.md`.

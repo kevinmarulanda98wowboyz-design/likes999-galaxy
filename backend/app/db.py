@@ -361,6 +361,87 @@ class CounterObservation(Base):
         }
 
 
+class PublicSubmission(Base):
+    """A like request created by an unauthenticated participant (PUBLIC PORTAL).
+
+    A visitor has no account, so the request is addressed by an opaque tracking
+    token instead of an id. Only the *hash* of that token is stored: the token
+    itself is shown once, at creation. A leaked database therefore cannot be
+    used to enumerate or read anyone's submissions.
+
+    Consent is explicit and timestamped, exactly as in the Follower Lab, and can
+    be withdrawn, which blanks the UID and moves the row to ``deleted``.
+    """
+
+    __tablename__ = "public_submissions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    #: SHA-256 of the tracking token. Indexed for lookup; never reversible.
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+
+    #: Public in-game UID. Blanked on withdrawal.
+    uid: Mapped[str] = mapped_column(String(32), index=True)
+    declared_region: Mapped[str] = mapped_column(String(8), default="")
+
+    #: Lifecycle status, using the public vocabulary (recibida, en_cola, ...).
+    status: Mapped[str] = mapped_column(String(24), default="recibida", index=True)
+
+    requested_amount: Mapped[int] = mapped_column(Integer, default=0)
+    provider: Mapped[str] = mapped_column(String(64), default="")
+    provider_outcome: Mapped[str] = mapped_column(String(24), default="")
+    verification_outcome: Mapped[str] = mapped_column(String(24), default="")
+    likes_before: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    likes_after: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    likes_added: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    error_code: Mapped[str] = mapped_column(String(64), default="")
+    error_message: Mapped[str] = mapped_column(Text, default="")
+
+    #: Link to the internal request this submission produced, when applicable.
+    request_id: Mapped[int | None] = mapped_column(
+        ForeignKey("like_requests.id"), nullable=True, index=True
+    )
+
+    consent_given: Mapped[bool] = mapped_column(default=False)
+    consent_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    consent_reference: Mapped[str] = mapped_column(String(64), default="")
+
+    #: active | deleted. Withdrawal sets ``deleted`` and clears the UID.
+    state: Mapped[str] = mapped_column(String(16), default="active", index=True)
+
+    client_ip: Mapped[str] = mapped_column(String(64), default="")
+
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
+    )
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "uid": self.uid,
+            "declared_region": self.declared_region,
+            "status": self.status,
+            "requested_amount": self.requested_amount,
+            "provider": self.provider,
+            "provider_outcome": self.provider_outcome,
+            "verification_outcome": self.verification_outcome,
+            "likes_before": self.likes_before,
+            "likes_after": self.likes_after,
+            "likes_added": self.likes_added,
+            "error_code": self.error_code,
+            "error_message": self.error_message,
+            "request_id": self.request_id,
+            "consent_given": self.consent_given,
+            "consent_at": self.consent_at.isoformat() if self.consent_at else None,
+            "state": self.state,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
 _engine = create_engine(
     settings.database_url,
     echo=False,

@@ -213,4 +213,24 @@ class TestProductionConfigValidation:
         set_setting("environment", "production")
         set_setting("api_key_pepper", TEST_PEPPER)
         set_setting("admin_password_hash", hash_password("x"))
+        # Production now also requires a stable session secret and Secure cookies.
+        set_setting("session_secret", "s" * 48)
+        set_setting("session_cookie_secure", True)
         assert settings.validate_for_environment() == []
+
+    def test_production_requires_a_session_secret(self, set_setting):
+        set_setting("environment", "production")
+        set_setting("api_key_pepper", TEST_PEPPER)
+        set_setting("admin_password_hash", hash_password("x"))
+        set_setting("session_secret", "")
+        problems = settings.validate_for_environment()
+        assert any("SESSION_SECRET" in p for p in problems)
+
+    def test_production_requires_secure_session_cookie(self, set_setting):
+        set_setting("environment", "production")
+        set_setting("api_key_pepper", TEST_PEPPER)
+        set_setting("admin_password_hash", hash_password("x"))
+        set_setting("session_secret", "s" * 48)
+        set_setting("session_cookie_secure", False)
+        problems = settings.validate_for_environment()
+        assert any("COOKIE_SECURE" in p for p in problems)

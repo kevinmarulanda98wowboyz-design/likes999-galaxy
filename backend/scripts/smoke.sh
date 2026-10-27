@@ -184,4 +184,40 @@ curl -s -o /dev/null "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d
 GREQS_AFTER="$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/metrics" | jq_get '["total_requests"]')"
 check "gateway no crea solicitudes" "$GREQS_BEFORE" "$GREQS_AFTER"
 
+echo "15) PORTAL PUBLICO: token opaco, sin enumeracion, envio real bloqueado"
+check "portal publico = 200" "200" "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/portal")"
+check "portal avisa envio deshabilitado" "True" "$(curl -s "http://127.0.0.1:$PORT/portal" | grep -q 'Envio real deshabilitado' && echo True || echo False)"
+check "portal no pide contrasena" "False" "$(curl -s "http://127.0.0.1:$PORT/portal" | grep -q 'type=\"password\"' && echo True || echo False)"
+check "solicitud sin consentimiento = 400" "400" "$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$PORT/portal/solicitud" --data-urlencode 'uid=100000001' --data-urlencode 'region=US')"
+check "consentimiento falso no vale = 400" "400" "$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$PORT/portal/solicitud" --data-urlencode 'uid=100000001' --data-urlencode 'region=US' --data-urlencode 'consent=on')"
+SUBPAGE="$TMP/sub.html"
+check "solicitud valida = 200" "200" "$(curl -s -o "$SUBPAGE" -w '%{http_code}' -X POST "http://127.0.0.1:$PORT/portal/solicitud" --data-urlencode 'uid=100000001' --data-urlencode 'region=US' --data-urlencode 'consent=true')"
+check "no se muestra como confirmada" "False" "$(grep -q 'Entrega confirmada' "$SUBPAGE" && echo True || echo False)"
+PTOKEN="$("$PY" -c "import re,html,sys;t=open('$SUBPAGE').read();m=re.search(r'class=\"mono\">([^<]+)</div>',t);print(html.unescape(m.group(1)).strip() if m else '')")"
+check "token tiene entropia suficiente" "True" "$([ ${#PTOKEN} -ge 40 ] && echo True || echo False)"
+check "consulta por token = 200" "200" "$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$PORT/portal/consulta" --data-urlencode "token=$PTOKEN")"
+check "token desconocido = 404" "404" "$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$PORT/portal/consulta" --data-urlencode 'token=zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')"
+check "no se consulta por UID = 404" "404" "$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$PORT/portal/consulta" --data-urlencode 'uid=100000001')"
+check "retirada de consentimiento = 200" "200" "$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$PORT/portal/retirar" --data-urlencode "token=$PTOKEN")"
+check "token retirado ya no resuelve = 404" "404" "$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$PORT/portal/consulta" --data-urlencode "token=$PTOKEN")"
+
+echo "16) PANEL ADMIN: sesion, CSRF y escape"
+check "login pagina = 200" "200" "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/admin/login")"
+check "login correcto = 303" "303" "$(curl -s -o /dev/null -w '%{http_code}' -c "$TMP/acj.txt" -X POST "http://127.0.0.1:$PORT/admin/login" --data-urlencode "username=$ADMIN_USER" --data-urlencode "password=$ADMIN_PASS")"
+check "cookie HttpOnly" "True" "$(grep -qi 'HttpOnly' "$TMP/acj.txt" && echo True || echo False)"
+check "login incorrecto = 401" "401" "$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$PORT/admin/login" --data-urlencode "username=$ADMIN_USER" --data-urlencode 'password=wrong')"
+check "dashboard con sesion = 200" "200" "$(curl -s -b "$TMP/acj.txt" -o "$TMP/dash.html" -w '%{http_code}' "http://127.0.0.1:$PORT/admin")"
+check "panel declara modo simulacion" "True" "$(grep -q 'SIMULACION' "$TMP/dash.html" && echo True || echo False)"
+check "participantes con sesion = 200" "200" "$(curl -s -b "$TMP/acj.txt" -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/admin/participantes")"
+check "solicitudes con sesion = 200" "200" "$(curl -s -b "$TMP/acj.txt" -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/admin/solicitudes")"
+check "logout sin CSRF = 403" "403" "$(curl -s -o /dev/null -w '%{http_code}' -b "$TMP/acj.txt" -X POST "http://127.0.0.1:$PORT/admin/logout" --data-urlencode 'csrf_token=wrong')"
+
+# XSS: un UID malicioso no debe ejecutarse en el panel.
+curl -s -o /dev/null "${AUTH[@]}" -X POST -H 'Content-Type: application/json' \
+  -d '{"uid":"<script>alert(1)</script>","region":"BR","amount":1}' "http://127.0.0.1:$PORT/api/requests"
+XSSPAGE="$TMP/xss.html"
+curl -s -b "$TMP/acj.txt" -o "$XSSPAGE" "http://127.0.0.1:$PORT/admin/solicitudes"
+check "sin script crudo en el panel" "False" "$(grep -q '<script>alert(1)</script>' "$XSSPAGE" && echo True || echo False)"
+check "valor escapado presente" "True" "$(grep -q '&lt;scr' "$XSSPAGE" && echo True || echo False)"
+
 if [ "$fail" -eq 0 ]; then echo "SMOKE OK"; else echo "SMOKE FAILED"; exit 1; fi

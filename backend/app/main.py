@@ -22,17 +22,20 @@ storage, and API keys are only echoed back once, at creation time.
 from __future__ import annotations
 
 import datetime as dt
+import hmac
 import logging
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse
+from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import db as db_module
+from . import public_portal
+from . import views
 from .config import settings
 from .db import ApiClient, AuditEvent, LikeRequest, get_session, init_db
-from .domain import RequestSource, Role
+from .domain import PublicStatus, RequestSource, Role
 from .galaxy import get_galaxy_service
 from .providers import active_resolver, get_provider, list_providers
 from .schemas import (
@@ -79,14 +82,23 @@ from .schemas import (
     WhatsappSimulateOut,
 )
 from .security import (
+    basic_auth,
     ensure_bootstrap_admin,
     generate_api_key,
     require_admin_credentials,
     require_client,
     require_role,
+    verify_password,
+)
+from .sessions import (
+    SESSION_COOKIE,
+    create_session,
+    csrf_token,
+    verify_csrf,
+    verify_session,
 )
 from .service import submit_request
-from .ratelimit import check_admin_read
+from .ratelimit import check_admin_read, check_bucket, check_public_read, check_public_write
 from .validation import ValidationError, normalize_region, normalize_uid
 
 logger = logging.getLogger("likes999")
@@ -1063,92 +1075,531 @@ def _compute_metrics(session: Session) -> MetricsOut:
     )
 
 
+@app.post("/api/public/purge", response_model=dict)
+def purge_public_submissions(
+    session: Session = Depends(get_session),
+    client: ApiClient = Depends(require_role(Role.ADMIN)),
+) -> dict:
+    """Apply the retention policy to withdrawn public submissions.
+
+    Requires the ``admin`` role. Only rows already marked ``deleted`` (their UID
+    was blanked on withdrawal) and older than the retention window are removed.
+    """
+    purged = public_portal.purge_expired(session)
+    logger.info(
+        "Purga de portal publico ejecutada por %s: %d registros eliminados.",
+        client.name,
+        purged,
+    )
+    return {"purged": purged}
+
+
 # --------------------------------------------------------------------------- #
-# Admin panel (HTTP Basic)
+# Public portal (unauthenticated, per-IP rate limited)
 # --------------------------------------------------------------------------- #
-_ADMIN_HTML = """<!doctype html>
-<html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LIKES 999 - Panel de administracion</title>
-<style>
- body{{font-family:system-ui,sans-serif;margin:0;background:#0f1115;color:#e6e6e6}}
- header{{background:#151922;padding:16px 24px;border-bottom:2px solid #f5a623}}
- h1{{margin:0;font-size:20px}} h1 span{{color:#f5a623}}
- .wrap{{padding:24px;max-width:1200px;margin:0 auto}}
- .cards{{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:24px}}
- .card{{background:#1a1f2b;padding:14px 18px;border-radius:8px;min-width:150px}}
- .card b{{display:block;font-size:24px;color:#f5a623}}
- table{{width:100%;border-collapse:collapse;font-size:13px}}
- th,td{{text-align:left;padding:8px 10px;border-bottom:1px solid #2a3140}}
- th{{color:#8b93a7;font-weight:600}}
- .badge{{padding:2px 8px;border-radius:10px;font-size:11px}}
- .confirmado{{background:#14432b;color:#4ade80}}
- .no_confirmado{{background:#4a3a10;color:#fbbf24}}
- .simulado{{background:#1e3a5f;color:#60a5fa}}
- .enviado,.solicitado{{background:#3a2a4a;color:#c084fc}}
- .fallido,.rechazado{{background:#4a1a1a;color:#f87171}}
- .note{{background:#2a1f10;border-left:3px solid #f5a623;padding:10px 14px;border-radius:4px;margin-bottom:20px;font-size:13px}}
- .sec{{background:#102a1a;border-left:3px solid #4ade80;padding:10px 14px;border-radius:4px;margin-bottom:20px;font-size:13px}}
-</style></head><body>
-<header><h1>KEVIN<span>999</span> - Likes Engine - Panel de administracion</h1></header>
-<div class="wrap">
- <div class="sec">Sesion autenticada como <b>{user}</b>. Acceso protegido por HTTP Basic.</div>
- <div class="note">Modo: <b>{mode}</b>. Proveedor activo: <b>{provider}</b>.
- Ninguna fila se muestra como entrega confirmada salvo que exista evidencia
- verificada de contador antes/despues.</div>
- <div class="cards">{cards}</div>
- <table><thead><tr>
-  <th>ID</th><th>UID</th><th>Region</th><th>Estado</th><th>Proveedor</th>
-  <th>Antes</th><th>Despues</th><th>Confirmado</th><th>HTTP</th><th>ms</th><th>Fecha</th>
- </tr></thead><tbody>{rows}</tbody></table>
-</div></body></html>"""
+def _form_true(value: object) -> bool:
+    """Interpret an HTML checkbox value.
+
+    A checkbox only sends its value when checked. We accept exactly the literal
+    string ``"true"`` (the value the form sets) and nothing else, so a crafted
+    ``"on"``/``"1"``/``"yes"`` cannot silently become consent.
+    """
+    return value == "true"
+
+
+def _public_limit(request: Request, *, write: bool) -> HTMLResponse | None:
+    """Apply the public per-IP limit. Returns an error page when exceeded."""
+    ip = _client_ip(request)
+    allowed, retry = (
+        check_public_write(ip) if write else check_public_read(ip)
+    )
+    if allowed:
+        return None
+    return HTMLResponse(
+        views.error_page(
+            title="Demasiadas solicitudes",
+            message=f"Has superado el limite temporal. Reintenta en {retry} segundos.",
+            status=429,
+        ),
+        status_code=429,
+    )
+
+
+@app.get("/portal", response_class=HTMLResponse)
+def portal_home_endpoint(request: Request) -> HTMLResponse:
+    """Public landing page: how to submit, and what is stored."""
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    return HTMLResponse(
+        views.portal_home(
+            allowed_regions=list(settings.allowed_regions),
+            provider_available=public_portal.has_authorized_provider(),
+        )
+    )
+
+
+@app.post("/portal/solicitud", response_class=HTMLResponse)
+def portal_submit_endpoint(
+    request: Request,
+    uid: str = Form(""),
+    region: str = Form(""),
+    consent: str = Form(""),
+    idempotency_key: str = Form(""),
+    session: Session = Depends(get_session),
+) -> HTMLResponse:
+    """Create a submission and show its tracking token exactly once."""
+    limited = _public_limit(request, write=True)
+    if limited is not None:
+        return limited
+
+    try:
+        row, token = public_portal.create_submission(
+            session,
+            uid=uid,
+            region=region,
+            consent=_form_true(consent),
+            client_ip=_client_ip(request),
+            idempotency_key=idempotency_key,
+        )
+    except public_portal.PublicError as exc:
+        return HTMLResponse(
+            views.portal_home(
+                allowed_regions=list(settings.allowed_regions),
+                provider_available=public_portal.has_authorized_provider(),
+                message=exc.message,
+                message_kind="bad",
+            ),
+            status_code=exc.status_code,
+        )
+
+    from .domain import RequestStatus
+
+    return HTMLResponse(
+        views.portal_submission(
+            token=token,
+            uid=row.uid,
+            region=row.declared_region,
+            status=row.status,
+            likes_before=row.likes_before,
+            likes_after=row.likes_after,
+            likes_added=row.likes_added,
+            created_at=(row.created_at.isoformat() if row.created_at else "")[:19],
+            confirmed=row.status == PublicStatus.CONFIRMADA.value,
+            provider=row.provider,
+        )
+    )
+
+
+@app.get("/portal/consulta", response_class=HTMLResponse)
+def portal_status_form_endpoint(request: Request) -> HTMLResponse:
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    return HTMLResponse(views.portal_status_form())
+
+
+@app.post("/portal/consulta", response_class=HTMLResponse)
+def portal_status_endpoint(
+    request: Request,
+    token: str = Form(""),
+    session: Session = Depends(get_session),
+) -> HTMLResponse:
+    """Show one submission by token. Never looks up by UID."""
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+
+    row = public_portal.get_by_token(session, token)
+    if row is None:
+        # Same response whether the token never existed or was withdrawn.
+        return HTMLResponse(
+            views.portal_status_form(
+                message="No se encontro ninguna solicitud con ese token.",
+                message_kind="bad",
+            ),
+            status_code=404,
+        )
+    return HTMLResponse(
+        views.portal_submission(
+            token=token,
+            uid=row.uid,
+            region=row.declared_region,
+            status=row.status,
+            likes_before=row.likes_before,
+            likes_after=row.likes_after,
+            likes_added=row.likes_added,
+            created_at=(row.created_at.isoformat() if row.created_at else "")[:19],
+            confirmed=row.status == PublicStatus.CONFIRMADA.value,
+            provider=row.provider,
+        )
+    )
+
+
+@app.post("/portal/retirar", response_class=HTMLResponse)
+def portal_withdraw_endpoint(
+    request: Request,
+    token: str = Form(""),
+    session: Session = Depends(get_session),
+) -> HTMLResponse:
+    """Withdraw consent: blank the UID and mark the submission deleted."""
+    limited = _public_limit(request, write=True)
+    if limited is not None:
+        return limited
+
+    row = public_portal.withdraw(session, token)
+    if row is None:
+        return HTMLResponse(
+            views.portal_status_form(
+                message="No se encontro ninguna solicitud con ese token.",
+                message_kind="bad",
+            ),
+            status_code=404,
+        )
+    return HTMLResponse(
+        views.portal_status_form(
+            message="Consentimiento retirado. Tus datos han sido borrados.",
+            message_kind="ok",
+        )
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Admin panel: signed session cookie (browser) or HTTP Basic (automation)
+# --------------------------------------------------------------------------- #
+def _panel_user(
+    request: Request,
+    credentials: HTTPBasicCredentials | None = Depends(basic_auth),
+) -> str:
+    """Resolve the panel user from a session cookie, else from HTTP Basic.
+
+    The cookie is the browser path and is what makes logout possible. Basic
+    stays supported so scripts and the existing tests keep working. Both paths
+    verify the same configured credentials.
+    """
+    user = verify_session(request.cookies.get(SESSION_COOKIE))
+    if user:
+        return user
+    return require_admin_credentials(credentials)
+
+
+def _require_session(request: Request) -> tuple[str, str]:
+    """Require a *session* for a state-changing panel action.
+
+    Returns ``(user, session_token)``. HTTP Basic is deliberately not accepted
+    here: a browser replays Basic credentials automatically, which is exactly
+    the condition CSRF protection exists for. State changes therefore need a
+    session cookie plus a matching CSRF token.
+    """
+    token = request.cookies.get(SESSION_COOKIE) or ""
+    user = verify_session(token)
+    if not user:
+        raise HTTPException(
+            status_code=401,
+            detail="Sesion requerida para esta operacion.",
+            headers={"WWW-Authenticate": "Basic"},
+        )
+    return user, token
+
+
+def _csrf_ok(session_token: str, presented: str) -> bool:
+    return verify_csrf(session_token, presented)
+
+
+def _panel_read_limit(user: str) -> HTMLResponse | None:
+    allowed, retry = check_bucket(f"panel:{user}", settings.admin_reads_per_hour)
+    if allowed:
+        return None
+    return HTMLResponse(
+        views.error_page(
+            title="Demasiadas consultas",
+            message=f"Reintenta en {retry} segundos.",
+            status=429,
+        ),
+        status_code=429,
+    )
+
+
+@app.get("/admin/login", response_class=HTMLResponse)
+def admin_login_page(message: str = Query("", max_length=200)) -> HTMLResponse:
+    return HTMLResponse(
+        views.admin_login(message=message, message_kind="bad" if message else "")
+    )
+
+
+@app.post("/admin/login", response_class=HTMLResponse)
+def admin_login_submit(
+    username: str = Form(""),
+    password: str = Form(""),
+) -> Response:
+    """Verify credentials and start a signed session.
+
+    The failure message is deliberately generic and never echoes the supplied
+    username or password.
+    """
+    expected_user = settings.admin_username
+    stored = settings.admin_password_hash or settings.admin_password
+    user_ok = hmac.compare_digest(expected_user, username)
+    pass_ok = verify_password(password, stored)
+    if not (user_ok and pass_ok):
+        return HTMLResponse(
+            views.admin_login(
+                message="Credenciales invalidas.", message_kind="bad"
+            ),
+            status_code=401,
+        )
+
+    token = create_session(username)
+    response = RedirectResponse(url="/admin", status_code=303)
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=settings.session_ttl_seconds,
+        httponly=True,
+        samesite="lax",
+        secure=settings.session_cookie_secure,
+        path="/admin",
+    )
+    return response
+
+
+@app.post("/admin/logout")
+def admin_logout(
+    request: Request,
+    csrf_token: str = Form(""),
+) -> Response:
+    """End the session. CSRF-protected so a third-party page cannot log you out."""
+    token = request.cookies.get(SESSION_COOKIE) or ""
+    if not _csrf_ok(token, csrf_token):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+    response = RedirectResponse(url="/admin/login", status_code=303)
+    response.delete_cookie(SESSION_COOKIE, path="/admin")
+    return response
 
 
 @app.get("/admin", response_class=HTMLResponse)
 def admin_panel(
-    user: str = Depends(require_admin_credentials),
+    request: Request,
+    user: str = Depends(_panel_user),
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
-    m = _compute_metrics(session)
+    """Dashboard: metrics derived from stored data. Requires admin credentials."""
+    limited = _panel_read_limit(user)
+    if limited is not None:
+        return limited
+
+    from .followers import stats as follower_stats
+
+    metrics = _compute_metrics(session).model_dump()
+    try:
+        fstats = follower_stats(session)
+    except Exception:  # pragma: no cover - defensive: never 500 the dashboard
+        fstats = {"active": 0, "paused": 0, "deleted": 0}
+
+    csrf = csrf_token(request.cookies.get(SESSION_COOKIE) or "")
+    return HTMLResponse(
+        views.admin_dashboard(
+            user=user,
+            csrf=csrf,
+            metrics=metrics,
+            follower_stats=fstats,
+            provider=settings.active_provider,
+            dry_run=settings.dry_run,
+        )
+    )
+
+
+@app.get("/admin/participantes", response_class=HTMLResponse)
+def admin_participants(
+    request: Request,
+    user: str = Depends(_panel_user),
+    session: Session = Depends(get_session),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=100),
+    state: str = Query("", max_length=16),
+    region: str = Query("", max_length=8),
+    uid: str = Query("", max_length=32),
+) -> HTMLResponse:
+    """Paginated participant list. UID search requires an exact match."""
+    limited = _panel_read_limit(user)
+    if limited is not None:
+        return limited
+
+    from .followers import FollowerError, list_followers
+
+    error = ""
+    result = None
+    try:
+        result = list_followers(
+            session,
+            page=page,
+            page_size=min(page_size, settings.admin_max_page_size),
+            state=state,
+            region=region,
+            uid=uid,
+            uid_exact=True,
+        )
+    except FollowerError as exc:
+        error = exc.message
+
+    csrf = csrf_token(request.cookies.get(SESSION_COOKIE) or "")
+    items = [f.to_dict() for f in (result.items if result else [])]
+    total = result.total if result else 0
+    effective_size = result.page_size if result else page_size
+    pages = max(1, -(-total // effective_size)) if effective_size else 1
+    return HTMLResponse(
+        views.admin_participants(
+            user=user,
+            csrf=csrf,
+            items=items,
+            total=total,
+            page=result.page if result else 1,
+            pages=pages,
+            page_size=page_size,
+            filters={"uid": uid, "region": region, "state": state},
+            allowed_regions=list(settings.allowed_regions),
+            error=error,
+        )
+    )
+
+
+@app.get("/admin/participantes/{follower_id}", response_class=HTMLResponse)
+def admin_participant_detail(
+    follower_id: int,
+    request: Request,
+    user: str = Depends(_panel_user),
+    session: Session = Depends(get_session),
+    error: str = Query("", max_length=200),
+    message: str = Query("", max_length=200),
+) -> HTMLResponse:
+    limited = _panel_read_limit(user)
+    if limited is not None:
+        return limited
+
+    from .followers import follower_events, get_follower
+
+    follower = get_follower(session, follower_id)
+    csrf = csrf_token(request.cookies.get(SESSION_COOKIE) or "")
+    if follower is None or follower.state == "deleted":
+        return HTMLResponse(
+            views.error_page(
+                title="Participante no encontrado",
+                message="El registro no existe o fue retirado.",
+                status=404,
+            ),
+            status_code=404,
+        )
+    events = [e.to_dict() for e in follower_events(session, follower_id, limit=50)]
+    return HTMLResponse(
+        views.admin_participant_detail(
+            user=user,
+            csrf=csrf,
+            follower=follower.to_dict(),
+            events=events,
+            error=error,
+            message=message,
+        )
+    )
+
+
+@app.post("/admin/participantes/{follower_id}/validate")
+def admin_participant_validate(
+    follower_id: int,
+    request: Request,
+    csrf_token_field: str = Form("", alias="csrf_token"),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Validate the UID against the active resolver (read-only operation)."""
+    _, token = _require_session(request)
+    if not _csrf_ok(token, csrf_token_field):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    from .followers import get_follower, validate_uid
+
+    follower = get_follower(session, follower_id)
+    if follower is None or follower.state == "deleted":
+        raise HTTPException(status_code=404, detail="Seguidor no encontrado.")
+    validate_uid(session, follower)
+    return RedirectResponse(
+        url=f"/admin/participantes/{follower_id}?message=Validacion+ejecutada",
+        status_code=303,
+    )
+
+
+@app.post("/admin/participantes/{follower_id}/state")
+def admin_participant_state(
+    follower_id: int,
+    request: Request,
+    state: str = Form(""),
+    csrf_token_field: str = Form("", alias="csrf_token"),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Pause or reactivate a participant."""
+    _, token = _require_session(request)
+    if not _csrf_ok(token, csrf_token_field):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    from .followers import FollowerError, get_follower, set_state
+
+    follower = get_follower(session, follower_id)
+    if follower is None or follower.state == "deleted":
+        raise HTTPException(status_code=404, detail="Seguidor no encontrado.")
+    try:
+        set_state(session, follower, state, actor="panel")
+    except FollowerError as exc:
+        return RedirectResponse(
+            url=f"/admin/participantes/{follower_id}?error={exc.code}",
+            status_code=303,
+        )
+    return RedirectResponse(
+        url=f"/admin/participantes/{follower_id}?message=Estado+actualizado",
+        status_code=303,
+    )
+
+
+@app.post("/admin/participantes/{follower_id}/revoke")
+def admin_participant_revoke(
+    follower_id: int,
+    request: Request,
+    csrf_token_field: str = Form("", alias="csrf_token"),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Withdraw consent and erase the participant's data (explicit confirm)."""
+    _, token = _require_session(request)
+    if not _csrf_ok(token, csrf_token_field):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    from .followers import get_follower, withdraw_consent
+
+    follower = get_follower(session, follower_id)
+    if follower is None or follower.state == "deleted":
+        raise HTTPException(status_code=404, detail="Seguidor no encontrado.")
+    withdraw_consent(session, follower, actor="panel")
+    return RedirectResponse(
+        url="/admin/participantes?message=Consentimiento+retirado",
+        status_code=303,
+    )
+
+
+@app.get("/admin/solicitudes", response_class=HTMLResponse)
+def admin_requests(
+    request: Request,
+    user: str = Depends(_panel_user),
+    session: Session = Depends(get_session),
+) -> HTMLResponse:
+    """Recent like requests. Never presents an unproven result as confirmed."""
+    limited = _panel_read_limit(user)
+    if limited is not None:
+        return limited
+
+    csrf = csrf_token(request.cookies.get(SESSION_COOKIE) or "")
     rows = (
-        session.execute(select(LikeRequest).order_by(LikeRequest.id.desc()).limit(100))
+        session.execute(select(LikeRequest).order_by(LikeRequest.id.desc()).limit(50))
         .scalars()
         .all()
     )
-
-    cards = "".join(
-        f'<div class="card">{label}<b>{value}</b></div>'
-        for label, value in [
-            ("Total solicitudes", m.total_requests),
-            ("Confirmadas", m.confirmed_requests),
-            ("No confirmadas", m.unconfirmed_requests),
-            ("Rechazadas", m.rejected_requests),
-            ("Fallidas", m.failed_requests),
-            ("Likes confirmados", m.confirmed_likes_total),
-        ]
-    )
-
-    def row_html(r: LikeRequest) -> str:
-        confirmed = "si" if r.is_confirmed else "no"
-        return (
-            "<tr>"
-            f"<td>{r.id}</td><td>{r.uid}</td><td>{r.region}</td>"
-            f'<td><span class="badge {r.status}">{r.status}</span></td>'
-            f"<td>{r.provider}</td>"
-            f"<td>{r.likes_before if r.likes_before is not None else '-'}</td>"
-            f"<td>{r.likes_after if r.likes_after is not None else '-'}</td>"
-            f"<td>{confirmed}</td>"
-            f"<td>{r.http_status if r.http_status is not None else '-'}</td>"
-            f"<td>{r.latency_ms if r.latency_ms is not None else '-'}</td>"
-            f"<td>{(r.created_at.isoformat() if r.created_at else '')[:19]}</td>"
-            "</tr>"
+    return HTMLResponse(
+        views.admin_requests(
+            user=user, csrf=csrf, items=[r.to_dict() for r in rows]
         )
-
-    html = _ADMIN_HTML.format(
-        user=user,
-        mode="SIMULACION (dry-run)" if settings.dry_run else "ENVIO REAL HABILITADO",
-        provider=settings.active_provider,
-        cards=cards,
-        rows="".join(row_html(r) for r in rows) or "<tr><td colspan='11'>Sin datos</td></tr>",
     )
-    return HTMLResponse(html)

@@ -1,0 +1,436 @@
+"""Public portal and admin panel tests (Mission 4).
+
+These exercise the real HTTP stack, the real database and the real
+authentication paths. Nothing here mocks the thing under test:
+
+* the portal is driven through its HTML forms, as a browser would;
+* the panel is driven through a real cookie login and real CSRF tokens;
+* the "no provider authorized" path is the *default* state, so the tests assert
+  that a real send is impossible rather than simulating one.
+"""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import main
+from app import providers as providers_module
+from app.config import settings
+from app.domain import Role
+from app.security import generate_api_key
+from app.sessions import SESSION_COOKIE, csrf_token, verify_session
+from app.db import ApiClient
+
+
+@pytest.fixture()
+def client(temp_db, set_setting):
+    set_setting("dry_run", True)
+    providers_module.reset_registry_for_tests()
+    with TestClient(main.app) as c:
+        yield c
+
+
+def _login(client) -> str:
+    r = client.post(
+        "/admin/login",
+        data={"username": "admin", "password": "test-admin-password"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303, r.text
+    return csrf_token(client.cookies.get(SESSION_COOKIE))
+
+
+# --------------------------------------------------------------------------- #
+# Public portal
+# --------------------------------------------------------------------------- #
+class TestPortalHome:
+    def test_portal_is_reachable_without_credentials(self, client):
+        r = client.get("/portal")
+        assert r.status_code == 200
+        assert "Solicitar likes" in r.text
+        assert "contrasena" in r.text.lower()
+
+    def test_portal_states_that_real_send_is_disabled(self, client):
+        """With only the simulated provider, the portal must say so plainly."""
+        r = client.get("/portal")
+        assert r.status_code == 200
+        assert "Envio real deshabilitado" in r.text
+
+    def test_portal_never_asks_for_a_password_field(self, client):
+        r = client.get("/portal")
+        assert 'type="password"' not in r.text
+
+
+class TestPortalSubmission:
+    def test_creates_submission_and_shows_token_once(self, client):
+        r = client.post(
+            "/portal/solicitud",
+            data={"uid": "100000001", "region": "US", "consent": "true"},
+        )
+        assert r.status_code == 200
+        assert "Token de seguimiento" in r.text
+        # The token is a long random string, not a small integer.
+        assert "recibida" in r.text or "no_disponible" in r.text or "en_cola" in r.text
+
+    def test_submission_requires_explicit_consent(self, client):
+        r = client.post(
+            "/portal/solicitud",
+            data={"uid": "100000001", "region": "US"},
+        )
+        assert r.status_code == 400
+        assert "consentimiento" in r.text.lower()
+
+    def test_crafted_consent_value_is_not_accepted(self, client):
+        """Only the literal checkbox value counts as consent."""
+        r = client.post(
+            "/portal/solicitud",
+            data={"uid": "100000001", "region": "US", "consent": "on"},
+        )
+        assert r.status_code == 400
+
+    def test_invalid_uid_is_rejected_with_a_clear_message(self, client):
+        r = client.post(
+            "/portal/solicitud",
+            data={"uid": "abc", "region": "US", "consent": "true"},
+        )
+        assert r.status_code == 400
+
+    def test_submission_never_reports_confirmed_without_evidence(self, client):
+        r = client.post(
+            "/portal/solicitud",
+            data={"uid": "100000001", "region": "US", "consent": "true"},
+        )
+        assert "Entrega confirmada" not in r.text
+        assert "Sin confirmacion" in r.text
+
+    def test_idempotency_key_blocks_a_duplicate(self, client):
+        first = client.post(
+            "/portal/solicitud",
+            data={
+                "uid": "100000001",
+                "region": "US",
+                "consent": "true",
+                "idempotency_key": "abc-123",
+            },
+        )
+        assert first.status_code == 200
+        second = client.post(
+            "/portal/solicitud",
+            data={
+                "uid": "100000001",
+                "region": "US",
+                "consent": "true",
+                "idempotency_key": "abc-123",
+            },
+        )
+        assert second.status_code == 409
+        assert "clave" in second.text.lower()
+
+
+class TestPortalTracking:
+    def _create(self, client, uid="100000001", region="US") -> str:
+        r = client.post(
+            "/portal/solicitud",
+            data={"uid": uid, "region": region, "consent": "true"},
+        )
+        assert r.status_code == 200, r.text
+        # Extract the token from the rendered token block.
+        marker = 'class="mono">'
+        start = r.text.index(marker) + len(marker)
+        end = r.text.index("</div>", start)
+        return r.text[start:end].strip()
+
+    def test_tracking_by_token_works(self, client):
+        token = self._create(client)
+        r = client.post("/portal/consulta", data={"token": token})
+        assert r.status_code == 200
+        assert "100000001" in r.text
+
+    def test_unknown_token_is_not_found(self, client):
+        r = client.post("/portal/consulta", data={"token": "x" * 43})
+        assert r.status_code == 404
+
+    def test_token_is_not_predictable(self, client):
+        """Two submissions for the same UID must not yield related tokens."""
+        t1 = self._create(client)
+        t2 = self._create(client)
+        assert t1 != t2
+        assert len(t1) >= 40
+
+    def test_cannot_read_another_submission_by_uid(self, client):
+        """There is no lookup by UID, so knowing a UID reveals nothing."""
+        self._create(client, uid="100000001")
+        # A GET is just the form; it never echoes a submission.
+        r = client.get("/portal/consulta?uid=100000001")
+        assert r.status_code == 200
+        assert "100000001" not in r.text
+        # Posting a UID instead of a token finds nothing.
+        r2 = client.post("/portal/consulta", data={"uid": "100000001"})
+        assert r2.status_code == 404
+
+    def test_withdrawal_erases_the_uid_and_invalidates_the_token(self, client):
+        token = self._create(client, uid="100000001")
+        r = client.post("/portal/retirar", data={"token": token})
+        assert r.status_code == 200
+        assert "retirado" in r.text.lower()
+        # The token no longer resolves.
+        r2 = client.post("/portal/consulta", data={"token": token})
+        assert r2.status_code == 404
+
+
+# --------------------------------------------------------------------------- #
+# Admin panel: session login
+# --------------------------------------------------------------------------- #
+class TestAdminLogin:
+    def test_login_sets_an_httponly_cookie(self, client):
+        r = client.post(
+            "/admin/login",
+            data={"username": "admin", "password": "test-admin-password"},
+            follow_redirects=False,
+        )
+        assert r.status_code == 303
+        cookie_header = r.headers.get("set-cookie", "")
+        assert SESSION_COOKIE in cookie_header
+        assert "HttpOnly" in cookie_header
+        assert "SameSite=lax" in cookie_header.lower() or "samesite=lax" in cookie_header.lower()
+
+    def test_wrong_password_does_not_start_a_session(self, client):
+        r = client.post(
+            "/admin/login",
+            data={"username": "admin", "password": "wrong"},
+            follow_redirects=False,
+        )
+        assert r.status_code == 401
+        assert SESSION_COOKIE not in r.headers.get("set-cookie", "")
+
+    def test_login_error_does_not_echo_the_username(self, client):
+        r = client.post(
+            "/admin/login",
+            data={"username": "attacker-name", "password": "wrong"},
+        )
+        assert "attacker-name" not in r.text
+
+    def test_panel_requires_a_session(self, client):
+        assert client.get("/admin").status_code == 401
+
+    def test_logout_requires_csrf(self, client):
+        _login(client)
+        r = client.post("/admin/logout", data={"csrf_token": "wrong"})
+        assert r.status_code == 403
+
+    def test_logout_clears_the_session(self, client):
+        csrf = _login(client)
+        r = client.post(
+            "/admin/logout", data={"csrf_token": csrf}, follow_redirects=False
+        )
+        assert r.status_code == 303
+        assert client.get("/admin").status_code == 401
+
+
+class TestAdminPanelPages:
+    def test_dashboard_shows_metrics(self, client):
+        _login(client)
+        r = client.get("/admin")
+        assert r.status_code == 200
+        assert "Solicitudes" in r.text
+        assert "SIMULACION" in r.text
+
+    def test_participants_page_renders_empty_state(self, client):
+        _login(client)
+        r = client.get("/admin/participantes")
+        assert r.status_code == 200
+        assert "No hay participantes" in r.text
+
+    def test_participants_page_lists_a_follower(self, client, session):
+        from app.followers import register_follower
+
+        register_follower(
+            session, uid="100000001", region="US", consent=True, actor="test"
+        )
+        _login(client)
+        r = client.get("/admin/participantes")
+        assert r.status_code == 200
+        # The UID is masked in the list view.
+        assert "1000*****" in r.text
+
+    def test_exact_uid_search_matches(self, client, session):
+        from app.followers import register_follower
+
+        register_follower(session, uid="123456789", region="BR", consent=True, actor="t")
+        _login(client)
+        r = client.get("/admin/participantes?uid=123456789")
+        assert "1234*****" in r.text
+        # A partial UID must NOT match: that would allow walking the table.
+        r2 = client.get("/admin/participantes?uid=123")
+        assert "No hay participantes" in r2.text
+
+    def test_requests_page_renders(self, client):
+        _login(client)
+        r = client.get("/admin/solicitudes")
+        assert r.status_code == 200
+
+    def test_panel_escapes_follower_values(self, client, session):
+        from app.followers import register_follower
+
+        register_follower(
+            session,
+            uid="100000001",
+            region="US",
+            nickname="<script>alert(1)</script>",
+            consent=True,
+            actor="t",
+        )
+        _login(client)
+        r = client.get("/admin/participantes")
+        assert "<script>alert(1)</script>" not in r.text
+
+
+class TestAdminActions:
+    def _make_follower(self, session) -> int:
+        from app.followers import register_follower
+
+        f = register_follower(
+            session, uid="100000001", region="US", consent=True, actor="t"
+        )
+        return f.id
+
+    def test_action_without_session_is_rejected(self, client, session):
+        fid = self._make_follower(session)
+        r = client.post(
+            f"/admin/participantes/{fid}/state",
+            data={"state": "paused", "csrf_token": "x"},
+        )
+        assert r.status_code == 401
+
+    def test_action_without_csrf_is_rejected(self, client, session):
+        fid = self._make_follower(session)
+        _login(client)
+        r = client.post(
+            f"/admin/participantes/{fid}/state",
+            data={"state": "paused", "csrf_token": "wrong"},
+        )
+        assert r.status_code == 403
+
+    def test_pause_and_reactivate(self, client, session):
+        fid = self._make_follower(session)
+        csrf = _login(client)
+        r = client.post(
+            f"/admin/participantes/{fid}/state",
+            data={"state": "paused", "csrf_token": csrf},
+            follow_redirects=False,
+        )
+        assert r.status_code == 303
+        detail = client.get(f"/admin/participantes/{fid}")
+        assert "paused" in detail.text
+
+    def test_validate_runs_the_real_resolver(self, client, session):
+        fid = self._make_follower(session)
+        csrf = _login(client)
+        r = client.post(
+            f"/admin/participantes/{fid}/validate",
+            data={"csrf_token": csrf},
+            follow_redirects=False,
+        )
+        assert r.status_code == 303
+        detail = client.get(f"/admin/participantes/{fid}")
+        assert "Validacion" in detail.text
+
+    def test_revoke_withdraws_consent(self, client, session):
+        fid = self._make_follower(session)
+        csrf = _login(client)
+        r = client.post(
+            f"/admin/participantes/{fid}/revoke",
+            data={"csrf_token": csrf},
+            follow_redirects=False,
+        )
+        assert r.status_code == 303
+        from app.followers import get_follower
+
+        follower = get_follower(session, fid)
+        assert follower.state == "deleted"
+        assert follower.uid == ""
+
+    def test_basic_auth_still_works_for_automation(self, client):
+        """Scripts keep working via HTTP Basic (no CSRF needed for reads)."""
+        r = client.get("/admin", auth=("admin", "test-admin-password"))
+        assert r.status_code == 200
+
+    def test_basic_auth_cannot_perform_state_changes(self, client, session):
+        """A state change needs a session, because Basic is auto-replayed."""
+        fid = self._make_follower(session)
+        r = client.post(
+            f"/admin/participantes/{fid}/state",
+            data={"state": "paused", "csrf_token": "x"},
+            auth=("admin", "test-admin-password"),
+        )
+        assert r.status_code == 401
+
+
+# --------------------------------------------------------------------------- #
+# Cross-cutting security
+# --------------------------------------------------------------------------- #
+class TestPortalSecurity:
+    def test_public_reads_are_rate_limited(self, client, set_setting):
+        set_setting("public_reads_per_hour", 2)
+        assert client.get("/portal").status_code == 200
+        assert client.get("/portal").status_code == 200
+        assert client.get("/portal").status_code == 429
+
+    def test_public_writes_are_rate_limited(self, client, set_setting):
+        set_setting("public_writes_per_hour", 1)
+        first = client.post(
+            "/portal/solicitud",
+            data={"uid": "100000001", "region": "US", "consent": "true"},
+        )
+        assert first.status_code == 200
+        second = client.post(
+            "/portal/solicitud",
+            data={"uid": "100000002", "region": "US", "consent": "true"},
+        )
+        assert second.status_code == 429
+
+    def test_session_cookie_is_not_a_predictable_value(self, client):
+        r = client.post(
+            "/admin/login",
+            data={"username": "admin", "password": "test-admin-password"},
+            follow_redirects=False,
+        )
+        token = client.cookies.get(SESSION_COOKIE)
+        assert verify_session(token) == "admin"
+        # Tampering must invalidate it.
+        assert verify_session(token + "x") is None
+
+    def test_portal_does_not_expose_the_participant_registry(self, client, session):
+        from app.followers import register_follower
+
+        register_follower(session, uid="999888777", region="BR", consent=True, actor="t")
+        r = client.get("/portal")
+        assert "999888777" not in r.text
+
+
+class TestSessionsModule:
+    def test_expired_session_is_rejected(self):
+        """A token whose expiry is in the past must not verify."""
+        import base64
+        import hashlib
+        import hmac
+        import time
+
+        from app import sessions
+
+        payload = f"admin|{int(time.time()) - 10}|deadbeef"
+        encoded = base64.urlsafe_b64encode(payload.encode()).decode().rstrip("=")
+        signature = hmac.new(
+            settings.session_secret.encode(), payload.encode(), hashlib.sha256
+        ).hexdigest()
+        assert sessions.verify_session(f"{encoded}.{signature}") is None
+
+    def test_csrf_token_is_bound_to_the_session(self):
+        from app.sessions import create_session, csrf_token, verify_csrf
+
+        a = create_session("admin")
+        b = create_session("admin")
+        assert csrf_token(a) != csrf_token(b)
+        assert verify_csrf(a, csrf_token(a))
+        assert not verify_csrf(a, csrf_token(b))

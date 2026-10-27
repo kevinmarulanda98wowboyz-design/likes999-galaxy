@@ -1,0 +1,555 @@
+"""Server-rendered HTML views for the public portal and the admin panel.
+
+Why server-rendered and not a JS SPA
+------------------------------------
+* **No admin secrets in JavaScript.** A SPA needs the browser to hold a token
+  and call the API; a signed cookie plus server-rendered HTML keeps the session
+  in an HttpOnly cookie that JS cannot read.
+* **No new front-end dependency.** The project already ships FastAPI; adding a
+  bundler and a framework for this scope would be infrastructure we do not need.
+* **Works on a phone browser** with no build step.
+
+All dynamic values pass through :func:`app.html.esc`, which is what fixes the
+stored-XSS defect found in the old panel.
+"""
+
+from __future__ import annotations
+
+from .html import esc, shorten_uid
+
+# --------------------------------------------------------------------------- #
+# Shared style. Inline and tiny: no CDN, no external font, no build step.
+# --------------------------------------------------------------------------- #
+_STYLE = """
+:root{--bg:#0d1017;--panel:#161b26;--line:#26303f;--txt:#e7ecf3;--dim:#93a1b5;
+--accent:#f5a623;--accent2:#7c5cff;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;
+--info:#60a5fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,
+-apple-system,Segoe UI,Roboto,sans-serif}
+a{color:var(--accent)}
+header{background:linear-gradient(90deg,#111623,#1a2233);padding:14px 18px;
+border-bottom:2px solid var(--accent);display:flex;align-items:center;
+justify-content:space-between;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+.brand{font-weight:800;letter-spacing:.5px;font-size:17px}
+.brand i{color:var(--accent);font-style:normal}
+.brand u{color:var(--accent2);text-decoration:none}
+.wrap{max-width:1080px;margin:0 auto;padding:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+padding:16px;margin-bottom:14px}
+h1{font-size:20px;margin:0 0 10px}h2{font-size:16px;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.stat{background:#1b2130;border:1px solid var(--line);border-radius:10px;padding:12px}
+.stat b{display:block;font-size:22px;color:var(--accent)}
+.stat span{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+label{display:block;font-size:13px;color:var(--dim);margin:10px 0 4px}
+input,select,button,textarea{font:inherit;width:100%;padding:11px 12px;border-radius:9px;
+border:1px solid var(--line);background:#0f141d;color:var(--txt)}
+button{background:var(--accent);color:#12161f;font-weight:700;border:none;cursor:pointer;
+margin-top:12px}
+button.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
+button.danger{background:var(--bad);color:#1a0d0d}
+button:disabled{opacity:.5;cursor:not-allowed}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--dim);font-weight:600;font-size:12px;text-transform:uppercase}
+.badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700}
+.recibida,.en_cola{background:#1e3a5f;color:var(--info)}
+.enviada_por_proveedor{background:#3a2a4a;color:#c084fc}
+.confirmada{background:#14432b;color:var(--ok)}
+.no_disponible{background:#4a3a10;color:var(--warn)}
+.rechazada,.error{background:#4a1a1a;color:var(--bad)}
+.active{background:#14432b;color:var(--ok)}
+.paused{background:#4a3a10;color:var(--warn)}
+.deleted{background:#2a3140;color:var(--dim)}
+.note{border-left:3px solid var(--accent);background:#1a1a12;padding:10px 13px;
+border-radius:6px;font-size:13px;margin-bottom:12px}
+.ok{border-left-color:var(--ok);background:#0f2018}
+.bad{border-left-color:var(--bad);background:#1f1212}
+.dim{color:var(--dim)}
+.right{text-align:right}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1 1 auto}
+.pager{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:12px}
+.pager a,.pager span{padding:8px 12px;border:1px solid var(--line);border-radius:8px;
+text-decoration:none;color:var(--txt)}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+.token{background:#0f141d;border:1px dashed var(--accent);border-radius:9px;
+padding:12px;font-size:13px}
+.empty{text-align:center;color:var(--dim);padding:26px 12px}
+@media(max-width:640px){.wrap{padding:12px}th:nth-child(n+5),td:nth-child(n+5){display:none}}
+"""
+
+_HEAD = """<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>{title}</title>
+<style>{style}</style></head><body>"""
+
+
+def _header(subtitle: str, *, links: str = "") -> str:
+    return (
+        f'<header><div class="brand">LIKES <i>999</i> <u>GALAXY</u></div>'
+        f'<div class="dim" style="font-size:13px">{esc(subtitle)}</div>'
+        f'<div class="row" style="flex:0 0 auto">{links}</div></header>'
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Public portal
+# --------------------------------------------------------------------------- #
+def portal_home(
+    *,
+    allowed_regions: list[str],
+    provider_available: bool,
+    message: str = "",
+    message_kind: str = "",
+    last_token: str = "",
+) -> str:
+    region_opts = "".join(
+        f'<option value="{esc(r)}">{esc(r)}</option>' for r in allowed_regions
+    )
+    notice = ""
+    if message:
+        notice = f'<div class="note {esc(message_kind)}">{esc(message)}</div>'
+    if not provider_available:
+        notice += (
+            '<div class="note">Envio real deshabilitado: no hay ningun proveedor '
+            "autorizado y operativo. Puedes registrar tu solicitud en modo de prueba; "
+            "no se enviara ningun like y no se te cobrara nada.</div>"
+        )
+    tracking_block = ""
+    if last_token:
+        tracking_block = (
+            '<div class="card"><h2>Tu token de seguimiento</h2>'
+            '<div class="token mono">' + esc(last_token) + "</div>"
+            '<p class="dim">Guardalo: es la unica forma de consultar o retirar tu '
+            "solicitud. No lo compartas. No volvera a mostrarse.</p></div>"
+        )
+    return (
+        _HEAD.format(title="LIKES 999 GALAXY", style=_STYLE)
+        + _header(
+            "Portal de participantes",
+            links='<a href="/portal/consulta">Consultar estado</a>',
+        )
+        + '<div class="wrap">'
+        + notice
+        + tracking_block
+        + """
+<div class="card">
+ <h1>Solicitar likes (modo de prueba)</h1>
+ <p class="dim">Introduce tu UID publico de Free Fire. Nunca te pediremos tu
+ contrasena ni un codigo de acceso.</p>
+ <form method="post" action="/portal/solicitud">
+  <label for="uid">UID de Free Fire</label>
+  <input id="uid" name="uid" inputmode="numeric" autocomplete="off"
+         pattern="[0-9]*" required placeholder="Solo numeros">
+  <label for="region">Region</label>
+  <select id="region" name="region" required>
+   <option value="">Selecciona tu region</option>"""
+        + region_opts
+        + """
+  </select>
+  <label style="display:flex;gap:9px;align-items:flex-start;margin-top:14px">
+   <input type="checkbox" name="consent" value="true" required
+          style="width:auto;margin-top:3px">
+   <span>Acepto que se guarde mi UID y mi region para registrar y mostrar el
+   estado de esta solicitud. Puedo retirar el consentimiento en cualquier
+   momento con mi token, y mis datos se borraran.</span>
+  </label>
+  <button type="submit">Registrar solicitud</button>
+ </form>
+</div>
+<div class="card">
+ <h2>Que datos guardamos</h2>
+ <ul class="dim">
+  <li>Tu UID publico y la region que declaras.</li>
+  <li>El estado de la solicitud y sus resultados medidos, si existen.</li>
+  <li>La fecha y la direccion IP del intento, para limites de abuso.</li>
+ </ul>
+ <p class="dim">No guardamos contrasenas, tokens de sesion ni codigos de
+ acceso. Los datos se borran al retirar el consentimiento y el registro residual
+ de auditoria se purga pasado el plazo de retencion.</p>
+</div>
+</div></body></html>"""
+    )
+
+
+def portal_submission(
+    *,
+    token: str,
+    uid: str,
+    region: str,
+    status: str,
+    likes_before: int | None,
+    likes_after: int | None,
+    likes_added: int | None,
+    created_at: str,
+    confirmed: bool,
+    provider: str = "",
+) -> str:
+    def _n(value: int | None) -> str:
+        return esc(value) if value is not None else "no disponible"
+
+    confirmed_note = (
+        '<div class="note ok">Entrega confirmada con evidencia de contador '
+        "antes/despues.</div>"
+        if confirmed
+        else '<div class="note">Sin confirmacion: no hay evidencia verificada '
+        "de que se hayan anadido likes. Un estado de exito del proveedor "
+        'no cuenta como prueba.</div>'
+    )
+    return (
+        _HEAD.format(title="Solicitud registrada", style=_STYLE)
+        + _header("Solicitud registrada")
+        + '<div class="wrap">'
+        + '<div class="card"><h1>Solicitud registrada</h1>'
+        + '<div class="token"><div class="dim">Token de seguimiento</div>'
+        + f'<div class="mono">{esc(token)}</div></div>'
+        + '<p class="dim">Guardalo ahora. No volvera a mostrarse y es la unica '
+        "forma de consultar o retirar la solicitud.</p></div>"
+        + confirmed_note
+        + '<div class="card"><h2>Detalle</h2><table>'
+        + f"<tr><th>UID</th><td class='mono'>{esc(uid)}</td></tr>"
+        + f"<tr><th>Region</th><td>{esc(region)}</td></tr>"
+        + f"<tr><th>Estado</th><td><span class='badge {esc(status)}'>"
+        + f"{esc(status)}</span></td></tr>"
+        + f"<tr><th>Proveedor</th><td>{esc(provider) or 'ninguno'}</td></tr>"
+        + f"<tr><th>Likes antes</th><td>{_n(likes_before)}</td></tr>"
+        + f"<tr><th>Likes despues</th><td>{_n(likes_after)}</td></tr>"
+        + f"<tr><th>Cantidad confirmada</th><td>{_n(likes_added)}</td></tr>"
+        + f"<tr><th>Fecha</th><td>{esc(created_at)}</td></tr>"
+        + "</table></div>"
+        + '<div class="card"><a href="/portal">Volver al inicio</a></div>'
+        + "</div></body></html>"
+    )
+
+
+def portal_status_form(message: str = "", message_kind: str = "") -> str:
+    notice = f'<div class="note {esc(message_kind)}">{esc(message)}</div>' if message else ""
+    return (
+        _HEAD.format(title="Consultar estado", style=_STYLE)
+        + _header("Consultar estado")
+        + '<div class="wrap">'
+        + notice
+        + """
+<div class="card">
+ <h1>Consultar una solicitud</h1>
+ <p class="dim">Introduce tu token de seguimiento. No se puede consultar por
+ UID: eso permitiria ver el historial de otras personas.</p>
+ <form method="post" action="/portal/consulta">
+  <label for="token">Token de seguimiento</label>
+  <input id="token" name="token" class="mono" autocomplete="off" required
+         placeholder="Pega aqui tu token">
+  <button type="submit">Consultar</button>
+ </form>
+</div>
+<div class="card"><h2>Retirar consentimiento</h2>
+ <p class="dim">Esto borra tu UID y tus datos de la solicitud.</p>
+ <form method="post" action="/portal/retirar"
+       onsubmit="return confirm('¿Seguro que quieres retirar el consentimiento y borrar tus datos? Esta accion no se puede deshacer.');">
+  <label for="token2">Token de seguimiento</label>
+  <input id="token2" name="token" class="mono" autocomplete="off" required>
+  <button type="submit" class="danger">Retirar y borrar mis datos</button>
+ </form>
+</div>
+<div class="card"><a href="/portal">Volver al inicio</a></div>
+</div></body></html>"""
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Admin panel
+# --------------------------------------------------------------------------- #
+def admin_login(message: str = "", message_kind: str = "") -> str:
+    notice = f'<div class="note {esc(message_kind)}">{esc(message)}</div>' if message else ""
+    return (
+        _HEAD.format(title="Acceso administrativo", style=_STYLE)
+        + _header("Acceso administrativo")
+        + '<div class="wrap" style="max-width:420px">'
+        + notice
+        + """
+<div class="card">
+ <h1>Iniciar sesion</h1>
+ <form method="post" action="/admin/login">
+  <label for="u">Usuario</label>
+  <input id="u" name="username" autocomplete="username" required>
+  <label for="p">Contrasena</label>
+  <input id="p" name="password" type="password"
+         autocomplete="current-password" required>
+  <button type="submit">Entrar</button>
+ </form>
+ <p class="dim" style="margin-top:12px">El acceso queda registrado. No hay
+ credenciales por defecto.</p>
+</div></div></body></html>"""
+    )
+
+
+def _admin_header(user: str, csrf: str, active: str) -> str:
+    def link(href: str, label: str, key: str) -> str:
+        style = "color:var(--accent);font-weight:700" if key == active else ""
+        return f'<a href="{esc(href)}" style="{style}">{esc(label)}</a>'
+
+    links = (
+        '<div class="row" style="gap:14px;flex:0 0 auto;align-items:center">'
+        + link("/admin", "Resumen", "resumen")
+        + link("/admin/participantes", "Participantes", "participantes")
+        + link("/admin/solicitudes", "Solicitudes", "solicitudes")
+        + f'<span class="dim">{esc(user)}</span>'
+        + f'<form method="post" action="/admin/logout" style="margin:0">'
+        + f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        + '<button type="submit" class="ghost" style="margin:0;padding:6px 12px">'
+        "Salir</button></form></div>"
+    )
+    return _header("Panel de administracion", links=links)
+
+
+def admin_dashboard(
+    *,
+    user: str,
+    csrf: str,
+    metrics: dict,
+    follower_stats: dict,
+    provider: str,
+    dry_run: bool,
+) -> str:
+    mode = "SIMULACION (dry-run)" if dry_run else "ENVIO REAL HABILITADO"
+    mode_class = "no_disponible" if dry_run else "error"
+    cards = "".join(
+        f'<div class="stat"><b>{esc(value)}</b><span>{esc(label)}</span></div>'
+        for label, value in [
+            ("Solicitudes", metrics.get("total_requests", 0)),
+            ("Confirmadas", metrics.get("confirmed_requests", 0)),
+            ("Sin confirmar", metrics.get("unconfirmed_requests", 0)),
+            ("Rechazadas", metrics.get("rejected_requests", 0)),
+            ("Fallidas", metrics.get("failed_requests", 0)),
+            ("Likes confirmados", metrics.get("confirmed_likes_total", 0)),
+        ]
+    )
+    follower_cards = "".join(
+        f'<div class="stat"><b>{esc(value)}</b><span>{esc(label)}</span></div>'
+        for label, value in [
+            ("Participantes activos", follower_stats.get("active", 0)),
+            ("En pausa", follower_stats.get("paused", 0)),
+            ("Retirados", follower_stats.get("deleted", 0)),
+        ]
+    )
+    return (
+        _HEAD.format(title="Panel", style=_STYLE)
+        + _admin_header(user, csrf, "resumen")
+        + '<div class="wrap">'
+        + f'<div class="note">Modo: <b>{esc(mode)}</b>. Proveedor activo: '
+        + f"<b>{esc(provider)}</b>. Ninguna cifra se muestra como entrega "
+        "confirmada sin evidencia de contador antes/despues.</div>"
+        + f'<div class="card"><h2>Solicitudes de likes</h2><div class="grid">{cards}</div></div>'
+        + f'<div class="card"><h2>Participantes</h2><div class="grid">{follower_cards}</div></div>'
+        + '<div class="card"><h2>Retencion</h2><p class="dim">Los registros con '
+        "consentimiento retirado se purgan pasado el plazo configurado. La purga "
+        "se ejecuta con <span class='mono'>POST /api/followers/purge</span> "
+        "(rol admin) o mediante el planificador documentado.</p></div>"
+        + "</div></body></html>"
+    )
+
+
+def admin_participants(
+    *,
+    user: str,
+    csrf: str,
+    items: list[dict],
+    total: int,
+    page: int,
+    pages: int,
+    page_size: int,
+    filters: dict,
+    allowed_regions: list[str],
+    error: str = "",
+) -> str:
+    region_opts = "".join(
+        f'<option value="{esc(r)}"'
+        + (" selected" if filters.get("region") == r else "")
+        + f">{esc(r)}</option>"
+        for r in allowed_regions
+    )
+    state_opts = "".join(
+        f'<option value="{esc(s)}"'
+        + (" selected" if filters.get("state") == s else "")
+        + f">{esc(s)}</option>"
+        for s in ("", "active", "paused")
+    )
+    notice = f'<div class="note bad">{esc(error)}</div>' if error else ""
+
+    if items:
+        rows = "".join(
+            "<tr>"
+            f"<td>{esc(i['id'])}</td>"
+            f"<td class='mono'>{esc(shorten_uid(i['uid']))}</td>"
+            f"<td>{esc(i['declared_region'])}</td>"
+            f"<td><span class='badge {esc(i['state'])}'>{esc(i['state'])}</span></td>"
+            f"<td>{esc(i['validation_state'])}</td>"
+            f"<td class='right'><a href='/admin/participantes/{esc(i['id'])}'>Ver</a></td>"
+            "</tr>"
+            for i in items
+        )
+        table = (
+            "<table><thead><tr><th>ID</th><th>UID</th><th>Region</th><th>Estado</th>"
+            "<th>Validacion</th><th></th></tr></thead><tbody>" + rows + "</tbody></table>"
+        )
+    else:
+        table = '<div class="empty">No hay participantes que coincidan con los filtros.</div>'
+
+    def pager_link(target: int) -> str:
+        return (
+            f"?page={target}&page_size={page_size}"
+            f"&state={esc(filters.get('state',''))}"
+            f"&region={esc(filters.get('region',''))}"
+            f"&uid={esc(filters.get('uid',''))}"
+        )
+
+    prev_link = (
+        f'<a href="{pager_link(page-1)}">Anterior</a>' if page > 1 else "<span>Anterior</span>"
+    )
+    next_link = (
+        f'<a href="{pager_link(page+1)}">Siguiente</a>'
+        if page < pages
+        else "<span>Siguiente</span>"
+    )
+
+    return (
+        _HEAD.format(title="Participantes", style=_STYLE)
+        + _admin_header(user, csrf, "participantes")
+        + '<div class="wrap">'
+        + notice
+        + '<div class="card"><h1>Participantes</h1>'
+        + '<p class="dim">La busqueda por UID exige coincidencia completa para '
+        "evitar enumeraciones. Los UID se muestran parcialmente en la lista.</p>"
+        + '<form method="get" action="/admin/participantes"><div class="row">'
+        + '<div><label for="uid">UID (completo)</label>'
+        + f'<input id="uid" name="uid" class="mono" inputmode="numeric" '
+        + f'value="{esc(filters.get("uid",""))}" placeholder="123456789"></div>'
+        + '<div><label for="region">Region</label><select id="region" name="region">'
+        + f'<option value="">Todas</option>{region_opts}</select></div>'
+        + '<div><label for="state">Estado</label><select id="state" name="state">'
+        + f'<option value="">Todos</option>{state_opts}</select></div>'
+        + '<div style="flex:0 0 auto;align-self:end"><button type="submit">'
+        + "Buscar</button></div>"
+        + "</div></form></div>"
+        + f'<div class="card">{table}'
+        + f'<div class="pager"><div>{prev_link}</div>'
+        + f'<div class="dim">Pagina {esc(page)} de {esc(max(1, pages))} '
+        + f"&middot; {esc(total)} registros</div><div>{next_link}</div></div></div>"
+        + "</div></body></html>"
+    )
+
+
+def admin_participant_detail(
+    *,
+    user: str,
+    csrf: str,
+    follower: dict,
+    events: list[dict],
+    error: str = "",
+    message: str = "",
+) -> str:
+    notice = f'<div class="note bad">{esc(error)}</div>' if error else ""
+    if message:
+        notice += f'<div class="note ok">{esc(message)}</div>'
+    rows = "".join(
+        "<tr>"
+        f"<td>{esc(e['id'])}</td><td>{esc(e['kind'])}</td>"
+        f"<td>{esc(e['detail'])}</td>"
+        f"<td>{(esc(e['created_at']) or '')[:19]}</td>"
+        "</tr>"
+        for e in events
+    ) or '<tr><td colspan="4" class="dim">Sin eventos.</td></tr>'
+    disabled = "disabled" if follower["state"] == "deleted" else ""
+    return (
+        _HEAD.format(title="Participante", style=_STYLE)
+        + _admin_header(user, csrf, "participantes")
+        + '<div class="wrap">'
+        + notice
+        + '<div class="card"><h1>Participante #' + esc(follower["id"]) + "</h1>"
+        + "<table>"
+        + f"<tr><th>UID</th><td class='mono'>{esc(follower['uid']) or '(borrado)'}</td></tr>"
+        + f"<tr><th>Region declarada</th><td>{esc(follower['declared_region'])}</td></tr>"
+        + f"<tr><th>Region verificada</th><td>{esc(follower['verified_region']) or 'sin verificar'}</td></tr>"
+        + f"<tr><th>Apodo</th><td>{esc(follower['nickname']) or '-'}</td></tr>"
+        + f"<tr><th>Estado</th><td><span class='badge {esc(follower['state'])}'>"
+        + f"{esc(follower['state'])}</span></td></tr>"
+        + f"<tr><th>Validacion</th><td>{esc(follower['validation_state'])} "
+        + f"<span class='dim'>{esc(follower['validation_detail'])}</span></td></tr>"
+        + f"<tr><th>Consentimiento</th><td>{'si' if follower['consent_given'] else 'no'}"
+        + f" <span class='dim'>{esc(follower['consent_at']) or ''}</span></td></tr>"
+        + f"<tr><th>Ultimo contador observado</th><td>"
+        + f"{esc(follower['last_likes']) if follower['last_likes'] is not None else 'no disponible'}"
+        + f" <span class='dim'>{esc(follower['last_likes_source'])}</span></td></tr>"
+        + "</table></div>"
+        + '<div class="card"><h2>Acciones</h2><div class="row">'
+        + f'<form method="post" action="/admin/participantes/{esc(follower["id"])}/validate" style="flex:1 1 200px">'
+        + f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        + f'<button type="submit" {disabled}>Validar UID</button></form>'
+        + f'<form method="post" action="/admin/participantes/{esc(follower["id"])}/state" style="flex:1 1 200px">'
+        + f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        + f'<input type="hidden" name="state" value="'
+        + ("paused" if follower["state"] == "active" else "active") + '">'
+        + f'<button type="submit" class="ghost" {disabled}>'
+        + ("Pausar" if follower["state"] == "active" else "Reactivar")
+        + "</button></form></div>"
+        + '<div class="row" style="margin-top:10px">'
+        + f'<form method="post" action="/admin/participantes/{esc(follower["id"])}/revoke" style="flex:1 1 260px" '
+        + "onsubmit=\"return confirm('¿Retirar el consentimiento y borrar los datos "
+        + "de este participante? Esta accion no se puede deshacer.');\">"
+        + f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        + f'<button type="submit" class="danger" {disabled}>Retirar consentimiento y borrar</button>'
+        + "</form></div></div>"
+        + '<div class="card"><h2>Historial</h2><table><thead><tr><th>ID</th>'
+        + "<th>Tipo</th><th>Detalle</th><th>Fecha</th></tr></thead><tbody>"
+        + rows
+        + "</tbody></table></div>"
+        + '<div class="card"><a href="/admin/participantes">Volver a la lista</a></div>'
+        + "</div></body></html>"
+    )
+
+
+def admin_requests(
+    *, user: str, csrf: str, items: list[dict], error: str = ""
+) -> str:
+    notice = f'<div class="note bad">{esc(error)}</div>' if error else ""
+    if items:
+        rows = "".join(
+            "<tr>"
+            f"<td>{esc(i['id'])}</td>"
+            f"<td class='mono'>{esc(shorten_uid(i['uid']))}</td>"
+            f"<td>{esc(i['region'])}</td>"
+            f"<td><span class='badge {esc(i['status'])}'>{esc(i['status'])}</span></td>"
+            f"<td>{esc(i['provider'])}</td>"
+            f"<td class='right'>{'si' if i['is_confirmed'] else 'no'}</td>"
+            "</tr>"
+            for i in items
+        )
+        table = (
+            "<table><thead><tr><th>ID</th><th>UID</th><th>Region</th><th>Estado</th>"
+            "<th>Proveedor</th><th>Confirmado</th></tr></thead><tbody>"
+            + rows
+            + "</tbody></table>"
+        )
+    else:
+        table = '<div class="empty">No hay solicitudes registradas.</div>'
+    return (
+        _HEAD.format(title="Solicitudes", style=_STYLE)
+        + _admin_header(user, csrf, "solicitudes")
+        + '<div class="wrap">' + notice
+        + '<div class="card"><h1>Solicitudes recientes</h1>'
+        + '<p class="dim">Un estado de exito del proveedor no se muestra como '
+        "confirmado. Solo la verificacion independiente lo hace.</p>"
+        + table + "</div></div></body></html>"
+    )
+
+
+def error_page(*, title: str, message: str, status: int) -> str:
+    return (
+        _HEAD.format(title=title, style=_STYLE)
+        + _header(f"Error {status}")
+        + '<div class="wrap" style="max-width:520px"><div class="card">'
+        + f"<h1>{esc(title)}</h1><p class='dim'>{esc(message)}</p>"
+        + '<p><a href="/admin">Ir al panel</a> &middot; <a href="/portal">Portal</a></p>'
+        + "</div></div></body></html>"
+    )

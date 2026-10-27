@@ -84,6 +84,12 @@ def _restore_settings():
         "follower_retention_days",
         "admin_reads_per_hour",
         "admin_max_page_size",
+        "session_secret",
+        "session_ttl_seconds",
+        "session_cookie_secure",
+        "public_reads_per_hour",
+        "public_writes_per_hour",
+        "public_retention_days",
     ]
     snapshot = {k: getattr(settings, k) for k in keys}
     # Every test runs with a known pepper and dev environment unless it says
@@ -94,6 +100,9 @@ def _restore_settings():
     _set("admin_password", "test-admin-password")
     _set("admin_password_hash", "")
     _set("bootstrap_api_key", "")
+    # A stable session secret keeps signed cookies reproducible in tests.
+    _set("session_secret", "test-session-secret-not-a-real-secret-0123456789")
+    _set("session_cookie_secure", False)
     providers_module.reset_registry_for_tests()
     # The admin-read limiter counts per process, so clear it between tests or
     # a later test would inherit an earlier test's consumption.
@@ -144,3 +153,22 @@ def api_keys(session):
 def admin_creds():
     """HTTP Basic credentials for the admin panel."""
     return ("admin", "test-admin-password")
+
+
+@pytest.fixture()
+def admin_session(client):
+    """Log in to the panel and return ``(client, csrf_token)``.
+
+    Exercises the real cookie-login path, including CSRF token derivation.
+    """
+    from app.sessions import SESSION_COOKIE, csrf_token
+
+    r = client.post(
+        "/admin/login",
+        data={"username": "admin", "password": "test-admin-password"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303, r.text
+    token = client.cookies.get(SESSION_COOKIE)
+    assert token
+    return client, csrf_token(token)

@@ -221,6 +221,51 @@ class Settings:
         default_factory=lambda: _env_int("LIKES999_ADMIN_MAX_PAGE_SIZE", 100)
     )
 
+    # ------------------------------------------------------------------ #
+    # Admin panel sessions (cookie-based login/logout)
+    # ------------------------------------------------------------------ #
+    #: Secret used to sign admin session cookies and CSRF tokens. There is no
+    #: insecure default: when empty, an ephemeral per-process secret is
+    #: generated (sessions then do not survive a restart, which is fine for
+    #: development). Production refuses to start without it.
+    session_secret: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_SESSION_SECRET", "")
+    )
+
+    #: Admin session lifetime, in seconds. Short by default.
+    session_ttl_seconds: int = field(
+        default_factory=lambda: _env_int("LIKES999_SESSION_TTL", 3600)
+    )
+
+    #: True when session cookies should carry the ``Secure`` flag. On by
+    #: default outside development so a cookie is never sent over plain HTTP;
+    #: in development it is off so the panel works over local HTTP.
+    session_cookie_secure: bool = field(
+        default_factory=lambda: _env_bool(
+            "LIKES999_SESSION_COOKIE_SECURE",
+            os.environ.get("LIKES999_ENV", "dev").strip().lower() != "dev",
+        )
+    )
+
+    # ------------------------------------------------------------------ #
+    # Public portal (unauthenticated, per-IP limited)
+    # ------------------------------------------------------------------ #
+    #: Read requests (profile lookup, status check) per IP per rolling hour.
+    public_reads_per_hour: int = field(
+        default_factory=lambda: _env_int("LIKES999_PUBLIC_READS_PER_HOUR", 60)
+    )
+
+    #: Write requests (submission, consent, withdrawal) per IP per rolling hour.
+    public_writes_per_hour: int = field(
+        default_factory=lambda: _env_int("LIKES999_PUBLIC_WRITES_PER_HOUR", 20)
+    )
+
+    #: Days a withdrawn public submission's residual audit row is kept before it
+    #: is purged. Mirrors ``follower_retention_days``.
+    public_retention_days: int = field(
+        default_factory=lambda: _env_int("LIKES999_PUBLIC_RETENTION_DAYS", 30)
+    )
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
@@ -246,6 +291,20 @@ class Settings:
                 problems.append(
                     "LIKES999_DRY_RUN=false con el proveedor 'simulated' no tiene "
                     "sentido: el adaptador simulado nunca envia nada."
+                )
+            if not self.session_secret:
+                problems.append(
+                    "LIKES999_SESSION_SECRET es obligatorio en produccion: sin un "
+                    "secreto estable, las sesiones del panel no se pueden firmar."
+                )
+            elif len(self.session_secret) < 32:
+                problems.append(
+                    "LIKES999_SESSION_SECRET debe tener al menos 32 caracteres."
+                )
+            if not self.session_cookie_secure:
+                problems.append(
+                    "LIKES999_SESSION_COOKIE_SECURE debe estar activo en produccion: "
+                    "la cookie de sesion no debe viajar por HTTP sin cifrar."
                 )
         return problems
 

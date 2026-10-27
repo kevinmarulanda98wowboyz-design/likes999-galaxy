@@ -362,7 +362,8 @@ class TestAdminPanel:
         )
         r = client.get("/admin", auth=admin_creds)
         assert r.status_code == 200
-        assert "KEVIN" in r.text
+        assert "LIKES" in r.text
+        assert "GALAXY" in r.text
         assert "Panel de administracion" in r.text
 
     def test_admin_never_claims_confirmation_without_evidence(self, client, admin_creds):
@@ -372,5 +373,21 @@ class TestAdminPanel:
             headers=auth(client, "operator"),
         )
         r = client.get("/admin", auth=admin_creds)
-        assert "simulado" in r.text
+        # Dry-run mode must be stated plainly, and the panel must say that a
+        # confirmed figure needs evidence.
+        assert "SIMULACION" in r.text
         assert "evidencia" in r.text.lower()
+
+    def test_admin_panel_escapes_stored_values(self, client, admin_creds):
+        """A malicious UID must not become live HTML in the panel (XSS fix)."""
+        client.post(
+            "/api/requests",
+            json={"uid": "<script>alert(1)</script>", "region": "BR"},
+            headers=auth(client, "operator"),
+        )
+        r = client.get("/admin/solicitudes", auth=admin_creds)
+        assert r.status_code == 200
+        # The dangerous sequence must never reach the page unescaped. The UID is
+        # also masked, so we assert on the escaped leading characters.
+        assert "<script>alert(1)</script>" not in r.text
+        assert "&lt;scr" in r.text

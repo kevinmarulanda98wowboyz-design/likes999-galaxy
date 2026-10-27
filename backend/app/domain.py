@@ -50,6 +50,56 @@ UNPROVEN_STATUSES = frozenset(
 )
 
 
+class PublicStatus(str, Enum):
+    """Status vocabulary shown to participants in the public portal.
+
+    This is a *presentation* vocabulary layered over the internal lifecycle. It
+    exists because the internal names (``solicitado``, ``simulado``) are not
+    meaningful to a participant, and because the portal must be able to say
+    "we have no authorized provider" explicitly rather than implying progress.
+
+    The mapping is one-way and total: every internal status maps to exactly one
+    public status, and no public status implies a confirmed delivery that the
+    internal state does not back.
+    """
+
+    #: Accepted and recorded; nothing has been dispatched.
+    RECIBIDA = "recibida"
+    #: Accepted and waiting for an authorized provider.
+    EN_COLA = "en_cola"
+    #: No authorized provider is configured/operational, so nothing can be sent.
+    NO_DISPONIBLE = "no_disponible"
+    #: A provider acknowledged the operation. Still not proof.
+    ENVIADA_PROVEEDOR = "enviada_por_proveedor"
+    #: Independently verified: likes were actually added.
+    CONFIRMADA = "confirmada"
+    #: Rejected by our own rules (validation, limits, dedup).
+    RECHAZADA = "rechazada"
+    #: The operation failed.
+    ERROR = "error"
+
+
+#: Internal status -> public status. Total by construction.
+_PUBLIC_BY_INTERNAL: dict[str, PublicStatus] = {
+    RequestStatus.SIMULADO.value: PublicStatus.NO_DISPONIBLE,
+    RequestStatus.SOLICITADO.value: PublicStatus.EN_COLA,
+    RequestStatus.ENVIADO.value: PublicStatus.ENVIADA_PROVEEDOR,
+    RequestStatus.CONFIRMADO.value: PublicStatus.CONFIRMADA,
+    RequestStatus.NO_CONFIRMADO.value: PublicStatus.ENVIADA_PROVEEDOR,
+    RequestStatus.FALLIDO.value: PublicStatus.ERROR,
+    RequestStatus.RECHAZADO.value: PublicStatus.RECHAZADA,
+}
+
+
+def public_status_for(internal_status: str) -> PublicStatus:
+    """Map an internal status to the public vocabulary.
+
+    An unknown internal status is reported as ``ERROR`` rather than guessed: the
+    portal must never present an unrecognised state as success.
+    """
+    return _PUBLIC_BY_INTERNAL.get(internal_status, PublicStatus.ERROR)
+
+
 class ProviderOutcome(str, Enum):
     """What a provider adapter reported, before our verification step."""
 
@@ -83,6 +133,7 @@ class RequestSource(str, Enum):
     ADMIN_PANEL = "admin_panel"
     WHATSAPP_BOT = "whatsapp_bot"
     API_CLIENT = "api_client"
+    PUBLIC_PORTAL = "public_portal"
 
 
 class Role(str, Enum):

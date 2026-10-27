@@ -35,6 +35,32 @@ def _utcnow() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
 
 
+def check_bucket(bucket: str, limit: int) -> tuple[bool, int]:
+    """Record one hit in ``bucket`` and report whether it is allowed.
+
+    ``bucket`` is an opaque string the caller composes (e.g. ``admin:<client>``
+    or ``public-read:<ip>``). Separate prefixes give separate budgets.
+    Returns ``(allowed, retry_after_seconds)``; ``retry_after_seconds`` is 0 when
+    the call is allowed.
+    """
+    if limit <= 0:
+        return True, 0
+
+    now = _utcnow()
+    with _LOCK:
+        window = _HITS.setdefault(bucket, collections.deque())
+        cutoff = now - WINDOW
+        while window and window[0] < cutoff:
+            window.popleft()
+
+        if len(window) >= limit:
+            retry_after = int((window[0] + WINDOW - now).total_seconds()) + 1
+            return False, max(1, retry_after)
+
+        window.append(now)
+        return True, 0
+
+
 def check_admin_read(client_name: str, *, limit: int | None = None) -> tuple[bool, int]:
     """Record one administrative read and report whether it is allowed.
 
@@ -42,22 +68,19 @@ def check_admin_read(client_name: str, *, limit: int | None = None) -> tuple[boo
     when the call is allowed.
     """
     cap = settings.admin_reads_per_hour if limit is None else limit
-    if cap <= 0:
-        return True, 0
+    return check_bucket(f"admin-read:{client_name}", cap)
 
-    now = _utcnow()
-    with _LOCK:
-        window = _HITS.setdefault(client_name, collections.deque())
-        cutoff = now - WINDOW
-        while window and window[0] < cutoff:
-            window.popleft()
 
-        if len(window) >= cap:
-            retry_after = int((window[0] + WINDOW - now).total_seconds()) + 1
-            return False, max(1, retry_after)
+def check_public_read(ip: str, *, limit: int | None = None) -> tuple[bool, int]:
+    """Rate-limit an unauthenticated read (profile lookup, status check)."""
+    cap = settings.public_reads_per_hour if limit is None else limit
+    return check_bucket(f"public-read:{ip or 'sin-ip'}", cap)
 
-        window.append(now)
-        return True, 0
+
+def check_public_write(ip: str, *, limit: int | None = None) -> tuple[bool, int]:
+    """Rate-limit an unauthenticated write (submission, consent, withdrawal)."""
+    cap = settings.public_writes_per_hour if limit is None else limit
+    return check_bucket(f"public-write:{ip or 'sin-ip'}", cap)
 
 
 def reset_rate_limits_for_tests() -> None:

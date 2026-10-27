@@ -5,6 +5,12 @@
 **Entorno:** Debian 13 (trixie), Python 3.13.15, OpenJDK 21.0.12, Android SDK
 platform 35 / build-tools 35.0.0, Gradle 8.11.1, Docker 29.9.2.
 
+> **MISIÓN 4 (portal público + panel administrativo).** Se añadió el portal de
+> participantes y se reescribió el panel administrativo. **643 pruebas pasan**
+> (592 previas + 51 nuevas) y el smoke test cubre **63 comprobaciones** contra
+> un servidor real. Se corrigió un **XSS almacenado** confirmado en el panel
+> anterior. El envío real sigue **desactivado**. Ver `docs/MISION-4-PORTAL-ADMIN.md`.
+
 > **FASE GALAXY CORE (follower lab + verificacion + gateway).** Se añadieron
 > tres módulos: registro de seguidores voluntarios, motor de verificación con
 > procedencia de observaciones, y gateway de proveedores con capacidades

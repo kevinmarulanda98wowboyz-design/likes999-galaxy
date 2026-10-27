@@ -215,7 +215,7 @@ sería frágil y ya se corrigió una vez durante esta fase.
 
 | Suite | Pruebas |
 |---|---|
-| Backend | 326 (72 nuevas en esta fase) |
+| Backend | 328 (74 nuevas en esta fase) |
 | Android | 62 (27 nuevas en esta fase) |
 
 Las pruebas nuevas cubren: tolerancia de nombres de campo, inferencia de ranura,

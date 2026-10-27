@@ -9,11 +9,11 @@ Fecha de ejecución: 2026-10-27.
 
 | Suite | Pruebas | Fallos | Errores |
 |---|---|---|---|
-| Backend (`pytest`) | **326** | 0 | 0 |
+| Backend (`pytest`) | **328** | 0 | 0 |
 | Android (`testDebugUnitTest`) | **62** | 0 | 0 |
-| **Total** | **388** | **0** | **0** |
+| **Total** | **390** | **0** | **0** |
 
-En esta fase se añadieron **72 pruebas de backend** y **27 de Android**.
+En esta fase se añadieron **74 pruebas de backend** y **27 de Android**.
 La Fase 4 cerró con 232 y 35 respectivamente, así que ninguna prueba anterior se
 rompió.
 
@@ -21,7 +21,7 @@ rompió.
 
 ```bash
 cd backend && python -m pytest
-# 326 passed, 1 warning in 8.80s
+# 328 passed, 1 warning in 9.89s
 ```
 
 El único aviso es `StarletteDeprecationWarning` sobre `httpx` en el cliente de
@@ -50,6 +50,27 @@ También se encontraron y corrigieron dos fallos de importación en el código
 nuevo (`from ..catalog` fuera del paquete; falta de `normalize_region` en
 `main.py`). Ambos se detectaron ejecutando el código, no revisándolo.
 
+### Segundo fallo real: la ruta del catálogo dependía del directorio de trabajo
+
+Al probar la imagen Docker, el catálogo se servía bien dentro del contenedor,
+pero al arrancar `uvicorn` desde la raíz del repositorio el catálogo volvía
+**vacío** y `available: false`. La ruta configurada (`catalog/catalog.json`) es
+relativa a `backend/`, así que dependía de desde dónde se lanzara el proceso.
+
+Peor que el fallo era su síntoma: un catálogo vacío parece un problema de datos,
+no de directorio, así que habría costado entenderlo en producción. `from_file`
+ahora prueba la ruta tal cual y, si es relativa, también contra la raíz del
+paquete. Dos pruebas nuevas fijan el comportamiento (una por cada caso).
+
+### Smoke test ampliado
+
+`backend/scripts/smoke.sh` cubre ahora los endpoints GALAXY: catálogo
+disponible, búsqueda con resultados, objeto desconocido que **no** da `404` y
+llega con `known: false`, `401` sin credenciales, perfil con región, ambigüedad
+explícita sin región, campos no consultados sin valor, y una comprobación de que
+el explorador **no crea solicitudes** (compara `total_requests` de `/api/metrics`
+antes y después). 16 comprobaciones nuevas, todas en verde.
+
 ## 3. Android
 
 ```bash
@@ -59,7 +80,7 @@ cd android && ./gradlew :app:testDebugUnitTest
 
 | Archivo | Pruebas | Qué verifica |
 |---|---|---|
-| `GalaxyProfileTest.kt` | 23 | `FieldDto` (un valor desconocido nunca se muestra), vista previa del conjunto, estados de respuesta |
+| `GalaxyProfileTest.kt` | 19 | `FieldDto` (un valor desconocido nunca se muestra), vista previa del conjunto, estados de respuesta |
 | `GalaxyHttpTest.kt` | 8 | Peticiones reales contra `MockWebServer`: método, ruta, parámetros, cabecera `X-API-Key`, parseo |
 | Suites de Fase 4 | 31 | Sin cambios |
 
@@ -112,7 +133,24 @@ Esta es la razón por la que `image_url` es nullable y la app muestra un marcado
 "sin imagen" en lugar de sustituir el icono por otro: el CDN es de terceros y su
 cobertura no es del 100 %.
 
-## 6. Auditoría de secretos del APK (0.5.0)
+## 6. Verificación en contenedor Docker
+
+La imagen se construyó y se ejecutó de verdad (`docker build` + `docker run`),
+no solo se revisó el `Dockerfile`. Se encontró que el `Dockerfile` **no copiaba
+el catálogo**, así que la imagen arrancaba con `available: false`. Corregido con
+un `COPY backend/catalog ./catalog`.
+
+Verificación dentro del contenedor (puerto 18081, contenedor `healthy`):
+
+| Comprobación | Resultado |
+|---|---|
+| `GET /health` | `200`, contenedor `Up (healthy)` |
+| `GET /api/catalog/stats` | `available: true`, **30.588** objetos, `2025-09-06` |
+| `POST /api/profile` (BR) | `completa`, `is_real_data: false`, 13 piezas, 13 con imagen |
+| `ranks.matches.status` | `no_consultado` (no un cero) |
+| `GET /api/catalog/search?q=AK` | 482 resultados |
+
+## 7. Auditoría de secretos del APK (0.5.0)
 
 Inspección del ZIP del APK desplegado (`app-debug.apk`, 19.448.263 bytes):
 
@@ -129,7 +167,7 @@ Conclusión: **no hay ninguna credencial incrustada** y **no existe código de
 envío de likes**. La clave la introduce el operador en tiempo de ejecución y se
 guarda cifrada con `EncryptedSharedPreferences`.
 
-## 7. Verificación del bloqueo de envío
+## 8. Verificación del bloqueo de envío
 
 El invariante central sigue intacto. Estado del registro de proveedores:
 
@@ -146,7 +184,7 @@ Se añadió además una prueba (`test_catalog_endpoints_do_not_touch_like_reques
 que cuenta las filas de `like_requests` antes y después de llamar a los endpoints
 nuevos, y exige que no cambien. Los endpoints GALAXY no pueden crear solicitudes.
 
-## 8. Lo que esta fase **no** demuestra
+## 9. Lo que esta fase **no** demuestra
 
 - **No** se ha consultado ningún perfil real. No hay fuente real configurada; el
   único perfil que se ve es de ejemplo y se etiqueta como tal.

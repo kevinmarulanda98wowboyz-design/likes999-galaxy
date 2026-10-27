@@ -1,5 +1,5 @@
 # LIKES 999 - SHA-256 de los archivos finales
-# Generado: 2026-10-27T16:57:38Z
+# Generado: 2026-10-27T16:59:42Z
 # Regenerar con: bash scripts/hash-artifacts.sh
 #
 01cedab936681d7eef1c9d200b9b38fb1822b56f5abdb6ed2ce18ba49c9e4d75  .dockerignore
@@ -8,7 +8,7 @@ e2decc45b9097a5a4c6a814100021b973979ddfad72aea4775a67626d0494930  .github/workfl
 1b27b9334078b42bc5bc00c26e478d967638bc7d77b846756533bfd31e9d1272  .gitignore
 1ca21d0d4b4f58196afe48e598bf0ef57cacd57751b8e779ca60dd198162fc36  AGENTS.md
 968e6506439f60f572cd0bcbb1da56722f8a331e9d537b2fb9f0c795b7fbcdc5  Dockerfile
-06995aff0275bb5bc4c1b225807ade626b3d5e5cd7eca72e53f0de6cea935e08  README.md
+2d05593c67577d963c2440996b34ed57992a2f0e472a8a0ad195e002b022e504  README.md
 ea21bcc48df1f2bdcd54c449a60f1ef84e1cbc71ef2e2efb4c871eb0489fe4b7  SECURITY.md
 251ce736e3d488eb918f2c95537baaaa5d3427d5755c91eb9a4a6b094cb3558b  android/app/build.gradle.kts
 bd187e1d8e2b4e1a771ee5b1f4377013ee3c96bfa957da1b9571da30fb85b549  android/app/proguard-rules.pro
@@ -78,6 +78,7 @@ c5adff6b7c9105a659eb472e82fc0563d5ac5fa2b610bafefcd3e472584b7131  docker/verify-
 6c71eea6b3e7d118e31433d08717c2a73e4c0986e3e3daf8aa5dd9a9f0799983  docs/BUILD.md
 7100fc7ff5fc22bc4060cf4dc33eb0ea04f6d3a024424293702015a30180b1cc  docs/LEGACYC7-RESEARCH.md
 5566f766e169ca7cbdc4c3e09fddb5faa9246ec46d5bfd184b1c252da28707a4  docs/LIMITATIONS.md
+6d6d0b8cd13cacad897b26212c26de5068642a233d8d83df28595d8940c8d0f1  docs/PHASE4-REPORT.md
 ae406098715f8e57a813b19c6360e4437cfb1a35f8a86e5b1f610d4fa946ed5a  docs/PROVIDER-AUDIT.md
 8bac92ce507add88acc72fd90e23bc2479e30ca87aba464f7c35519fe19176b1  docs/PROVIDER-AUTHORIZATION.md
 5763f4bddd08496f0180d838d7be44bcf816f061f1f8d85f4cc36dfca2155a08  docs/PROVIDERS.md
@@ -95,8 +96,8 @@ fcb3dd5a72f4fc5957031a78edf5001155c9aaeef102881acd66167bdc43deb3  docs/archive/p
 a4e298fa4efef94e0fb466bf78b1341c82a3d841d9cc596a9acf045835136700  docs/archive/phase-1/TEST-RESULTS.md
 308964b28eac6e7657febcbfae6da67643da68b2860fcdd8e59497b6d6063eb8  docs/evidence/resolve-matrix.json
 38147602dc0ff374f86b5cb07d4cd842a1ee005928d38d4711085380d6efb944  docs/evidence/resolve-matrix.md
-028e229fe9092d2b55cbc87a2185e3ae93014989c3ff34c7f4fb156eafc36782  scripts/build-dist.py
+6a3f033db21e6b5a2a5cf6aec24cd224dfda36920b011bd3aa8d6ce1eba216c3  scripts/build-dist.py
 d351323d196d8825e931d9cb54ede49bc7efcbc226af57f460c97836ab79036f  scripts/hash-artifacts.sh
-8d50466ac823e61af1dda5ea2da3090d9ed23dafbc2a46fc7ef5f56910ac5a9a  scripts/serve-dist.py
+1270a5fa2c756f6b4552e2abd8d06411b7a5457b00390b3531ec45f400b83fb8  scripts/serve-dist.py
 #
 3917eeb98d7ef9d51a4a9544eff95ab8fc54b56d9889cf49905d30cfa74b65fe  android/app/build/outputs/apk/debug/app-debug.apk

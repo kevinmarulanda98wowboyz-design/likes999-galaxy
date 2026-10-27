@@ -162,7 +162,14 @@ def _check_limits(session: Session, uid: str, region: str, client_ip: str) -> tu
 
 
 def _record_rejection(
-    session: Session, uid: str, region: str, client_ip: str, code: str, message: str
+    session: Session,
+    uid: str,
+    region: str,
+    client_ip: str,
+    code: str,
+    message: str,
+    actor: str = "",
+    source: RequestSource = RequestSource.API_CLIENT,
 ) -> LikeRequest:
     provider = None
     try:
@@ -175,8 +182,9 @@ def _record_rejection(
         status=RequestStatus.RECHAZADO.value,
         provider=provider.key if provider else settings.active_provider,
         provider_version=provider.version if provider else "",
-        source=RequestSource.API_CLIENT.value,
+        source=source.value,
         client_ip=client_ip,
+        actor=actor,
         error_code=code,
         error_message=message,
     )
@@ -196,6 +204,7 @@ def submit_request(
     client_ip: str = "",
     source: RequestSource = RequestSource.API_CLIENT,
     force_dry_run: bool | None = None,
+    actor: str = "",
 ) -> SubmitResult:
     """Run the full pipeline for one like request."""
 
@@ -214,6 +223,8 @@ def submit_request(
             client_ip=client_ip,
             code=exc.code,
             message=exc.message,
+            actor=actor,
+            source=source,
         )
         return SubmitResult(
             request=req,
@@ -225,7 +236,9 @@ def submit_request(
     # 2. Limits and dedup.
     code, message = _check_limits(session, norm_uid, norm_region, client_ip)
     if code:
-        req = _record_rejection(session, norm_uid, norm_region, client_ip, code, message)
+        req = _record_rejection(
+            session, norm_uid, norm_region, client_ip, code, message, actor=actor, source=source
+        )
         return SubmitResult(request=req, accepted=False, rejection_code=code, rejection_message=message)
 
     dry_run = settings.dry_run if force_dry_run is None else force_dry_run
@@ -241,6 +254,7 @@ def submit_request(
         source=source.value,
         requested_amount=norm_amount,
         client_ip=client_ip,
+        actor=actor,
     )
     session.add(req)
     session.flush()

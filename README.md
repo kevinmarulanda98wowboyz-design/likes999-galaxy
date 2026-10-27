@@ -19,6 +19,8 @@ Free Fire por UID, con foco en LATAM/Brasil.
 |---|---|
 | `backend/` | API FastAPI + SQLite + capa de proveedores + pruebas |
 | `android/` | App Android nativa (Kotlin + Jetpack Compose) |
+| `SECURITY.md` | Modelo de seguridad, roles, gestión de secretos |
+| `.env.example` | Plantilla de variables de entorno (sin valores reales) |
 | `docs/RESEARCH.md` | Informe de investigación y bloqueo técnico |
 | `docs/PROVIDERS.md` | Tabla comparativa de proveedores evaluados |
 | `docs/BUILD.md` | Instrucciones de compilación y firma |
@@ -45,30 +47,56 @@ Un `HTTP 200` o un `success: true` del proveedor **nunca** producen
 
 ## Arranque rápido (local)
 
+Primero configura los secretos. **Nunca los subas al repositorio.**
+
+```bash
+cp .env.example .env && chmod 600 .env
+# genera un pepper fuerte y pégalo en .env como LIKES999_API_KEY_PEPPER
+python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+# genera el hash de la contraseña del panel y pégalo como LIKES999_ADMIN_PASSWORD_HASH
+cd backend && python -c "from app.security import hash_password; print(hash_password('TU_PASSWORD'))"
+```
+
+Arranque:
+
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r backend/requirements.txt
 cd backend
+set -a && . ../.env && set +a      # carga las variables de entorno
 uvicorn app.main:app --reload
 # API:   http://127.0.0.1:8000
 # Docs:  http://127.0.0.1:8000/docs
-# Panel: http://127.0.0.1:8000/admin
+# Panel: http://127.0.0.1:8000/admin   (HTTP Basic)
 ```
+
+Sin credenciales, las rutas de datos devuelven `401`. Detalles en `SECURITY.md`.
 
 ## Arranque con Docker
 
+El compose **no** trae valores por defecto para los secretos: si falta el
+pepper, `docker compose config` falla a propósito.
+
 ```bash
+export LIKES999_API_KEY_PEPPER="$(python3 -c 'import secrets;print(secrets.token_urlsafe(48))')"
+export LIKES999_ADMIN_PASSWORD_HASH='pbkdf2_sha256$...'
 docker compose up --build
 # Panel: http://127.0.0.1:8000/admin
 ```
 
+El puerto se publica solo en `127.0.0.1`. No lo expongas a Internet mientras
+`docs/LIMITATIONS.md` mantenga riesgos críticos abiertos.
+
 ## Pruebas
 
 ```bash
-# Backend
+# Backend (131 pruebas)
 cd backend && python -m pytest
 
-# Android (requiere JDK 17+ y el SDK de Android)
+# Smoke test HTTP end-to-end (arranca uvicorn y comprueba auth + dry-run)
+bash backend/scripts/smoke.sh
+
+# Android (29 pruebas; requiere JDK 17+ y el SDK de Android)
 cd android && ./gradlew :app:testDebugUnitTest
 ```
 
@@ -83,9 +111,18 @@ Detalles de firma para release: `docs/BUILD.md`.
 
 ## Seguridad
 
-- El APK **no contiene secretos**; solo habla con tu backend.
+- El APK **no contiene secretos**. La clave del backend la introduce el operador
+  en tiempo de ejecución y se guarda cifrada (EncryptedSharedPreferences con
+  clave en el Android Keystore). No se registra en logs.
+- Todas las rutas de datos exigen autenticación: clave API (`X-API-Key`) para la
+  API y HTTP Basic para el panel. Sin credenciales: `401`; rol insuficiente: `403`.
+- Autorización por roles `viewer` < `operator` < `admin`.
+- Las claves API se guardan solo como `HMAC-SHA256` con pepper; nunca en claro.
 - El backend **no guarda contraseñas** de Free Fire, solo el UID (dato público),
   la región y metadatos de la operación.
 - Los payloads de proveedor se redactan antes de persistirse.
 - Modo simulación por defecto (`LIKES999_DRY_RUN=true`).
+- En `production` el arranque se rechaza si faltan secretos obligatorios.
 - No se implementa evasión de autenticación, CAPTCHA ni controles antiabuso.
+
+Modelo completo, roles y gestión de secretos: `SECURITY.md`.

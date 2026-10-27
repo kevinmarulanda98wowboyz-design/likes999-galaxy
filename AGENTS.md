@@ -22,16 +22,42 @@ Estados válidos: `solicitado`, `enviado`, `simulado`, `confirmado`,
 
 - `backend/app/domain.py` — enums de estado/región y modelo ORM.
 - `backend/app/validation.py` — validación de UID/región/cantidad y `redact`.
+- `backend/app/security.py` — claves API (HMAC-SHA256 + pepper), roles, hash de
+  contraseña (PBKDF2) y dependencias de FastAPI.
+- `backend/app/config.py` — ajustes y `validate_for_environment()` (rechazo de
+  arranque inseguro en `production`).
 - `backend/app/service.py` — orquestación, dedup, límites, auditoría.
 - `backend/app/providers/` — adaptadores. Registro en `__init__.py`.
 - `backend/app/main.py` — API FastAPI + panel `/admin`.
 - `android/` — app Kotlin + Compose. El APK no contiene secretos.
+- `docker/verify-startup.sh` — verifica arranque normal y rechazo en producción.
+- `scripts/hash-artifacts.sh` — regenera `docs/SHA256SUMS.txt`.
+
+## Autenticación (Fase 1)
+
+- Rutas de datos: clave API en `X-API-Key` o `Authorization: Bearer`.
+- Sin credenciales → `401`; rol insuficiente → `403`.
+- Roles: `viewer` (leer) < `operator` (crear solicitudes) < `admin` (clientes).
+- Panel `/admin`: HTTP Basic.
+- Las claves API se guardan solo como `HMAC-SHA256(pepper, clave)`; la clave en
+  claro se muestra una sola vez.
+- La app Android pide la clave en tiempo de ejecución y la guarda cifrada
+  (`EncryptedSharedPreferences` + Keystore). Nunca va en el APK ni en logs.
+
+## Secretos (nunca al repositorio)
+
+`.env` está en `.gitignore`. Usa `.env.example` como plantilla. En `production`
+son obligatorios `LIKES999_API_KEY_PEPPER` y las credenciales del panel. Ver
+`SECURITY.md`.
 
 ## Comandos
 
 ```bash
 # Backend: tests
 cd backend && python -m pytest
+
+# Backend: smoke test (autodetecta el venv)
+bash backend/scripts/smoke.sh
 
 # Backend: correr
 cd backend && uvicorn app.main:app --reload
@@ -41,6 +67,12 @@ cd android && ./gradlew :app:testDebugUnitTest
 
 # Android: compilar APK debug
 cd android && ./gradlew :app:assembleDebug
+
+# Docker: verificar arranque (3 modos)
+bash docker/verify-startup.sh
+
+# Hashes de artefactos
+bash scripts/hash-artifacts.sh
 ```
 
 Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.

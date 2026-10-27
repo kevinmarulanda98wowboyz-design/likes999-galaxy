@@ -29,8 +29,12 @@ docker compose up --build      # API en http://127.0.0.1:8000
 
 ### Variables de entorno
 
+Copia `.env.example` a `.env` (ignorado por git) y rellena los valores. Ver
+`SECURITY.md` para el modelo completo.
+
 | Variable | Por defecto | Descripción |
 |---|---|---|
+| `LIKES999_ENV` | `dev` | `dev` o `production`. En `production` se exige configuración segura |
 | `LIKES999_DATABASE_URL` | `sqlite:///./likes999.db` | DSN de SQLAlchemy |
 | `LIKES999_ALLOWED_REGIONS` | `BR,SAC,US,NA` | Allowlist de regiones |
 | `LIKES999_PROVIDER` | `simulated` | Adaptador activo |
@@ -39,6 +43,21 @@ docker compose up --build      # API en http://127.0.0.1:8000
 | `LIKES999_MAX_PER_UID_PER_DAY` | `5` | Límite por UID/24h |
 | `LIKES999_MAX_PER_IP_PER_HOUR` | `30` | Límite por IP/hora |
 | `LIKES999_MAX_GLOBAL_PER_HOUR` | `200` | Límite global/hora |
+
+**Obligatorias en `production`** (el arranque se rechaza si faltan):
+
+| Variable | Descripción |
+|---|---|
+| `LIKES999_API_KEY_PEPPER` | Pepper del HMAC de las claves API. Mínimo 16 caracteres |
+| `LIKES999_ADMIN_PASSWORD_HASH` | Hash PBKDF2 de la contraseña del panel (preferido) |
+| `LIKES999_ADMIN_PASSWORD` | Alternativa en claro (solo desarrollo) |
+| `LIKES999_BOOTSTRAP_API_KEY` | Opcional: clave API inicial, formato `k999_<prefijo>_<secreto>` |
+
+Genera el hash del panel así:
+
+```bash
+cd backend && python -c "from app.security import hash_password; print(hash_password('TU_PASSWORD'))"
+```
 
 > `LIKES999_DRY_RUN=true` es el valor seguro y por defecto. Cambiarlo solo tiene
 > efecto si además existe un adaptador de proveedor real y revisado.
@@ -65,11 +84,25 @@ La app apunta por defecto a `http://10.0.2.2:8000` (host visto desde el emulador
 de Android). En un dispositivo físico, cambia la URL en la pantalla principal a
 la IP de tu backend.
 
+### Configurar la clave API en la app
+
+El APK **no incluye** ninguna clave. Al abrir la app:
+
+1. En la tarjeta "Clave de API", pega la clave del backend
+   (`k999_<prefijo>_<secreto>`), creada con `POST /api/clients` o la de arranque.
+2. Pulsa guardar. La clave se cifra con `EncryptedSharedPreferences` (clave
+   maestra en el Android Keystore) y no se vuelve a mostrar completa.
+3. Mientras no haya clave válida, la app bloquea el envío antes de tocar la red.
+
+Si el backend responde `401`, la app muestra que la clave falta o es inválida.
+Si responde `403`, muestra que el rol no permite la operación.
+
 ### Pruebas unitarias Android
 
 ```bash
 cd android && ./gradlew :app:testDebugUnitTest
 # Reporte: app/build/reports/tests/testDebugUnitTest/index.html
+# 29 pruebas (ApiKeyHandlingTest, ApiAuthHttpTest, LikesRepositoryTest)
 ```
 
 ## Firma de la versión de lanzamiento (procedimiento seguro)

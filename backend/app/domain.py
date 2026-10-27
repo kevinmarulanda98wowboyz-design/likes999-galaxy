@@ -79,3 +79,36 @@ class RequestSource(str, Enum):
     ADMIN_PANEL = "admin_panel"
     WHATSAPP_BOT = "whatsapp_bot"
     API_CLIENT = "api_client"
+
+
+class Role(str, Enum):
+    """Authorization roles for API clients.
+
+    Roles are ordered by privilege: ``viewer`` < ``operator`` < ``admin``.
+    Endpoints declare the minimum role they require.
+    """
+
+    #: Read-only: may look up requests and metrics, may not submit.
+    VIEWER = "viewer"
+    #: May submit like requests and read the results of its own traffic.
+    OPERATOR = "operator"
+    #: Full access, including listing/creating/revoking API clients.
+    ADMIN = "admin"
+
+
+#: Privilege ordering used for "at least this role" checks.
+_ROLE_RANK: dict[str, int] = {
+    Role.VIEWER.value: 10,
+    Role.OPERATOR.value: 20,
+    Role.ADMIN.value: 30,
+}
+
+
+def role_rank(role: str) -> int:
+    """Numeric rank of a role; unknown roles rank below everything."""
+    return _ROLE_RANK.get(role, 0)
+
+
+def role_at_least(role: str, minimum: Role) -> bool:
+    """True when ``role`` is at least as privileged as ``minimum``."""
+    return role_rank(role) >= role_rank(minimum.value)

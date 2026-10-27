@@ -32,6 +32,7 @@ class LikeRequestOut(BaseModel):
     error_code: str
     error_message: str
     response_excerpt: str
+    actor: str = ""
     is_confirmed: bool
     created_at: str | None
     updated_at: str | None
@@ -80,3 +81,28 @@ class HealthOut(BaseModel):
     provider: str
     dry_run: bool
     database: str
+
+
+class ApiClientIn(BaseModel):
+    name: str = Field(..., min_length=3, max_length=64)
+    role: str = Field("operator", description="viewer | operator | admin")
+
+
+class ApiClientOut(BaseModel):
+    """Public view of a client. Never includes the key or its hash."""
+
+    id: int
+    name: str
+    role: str
+    key_prefix: str
+    active: bool
+    created_at: str | None
+    last_used_at: str | None
+    revoked_at: str | None
+
+
+class ApiClientCreated(BaseModel):
+    """Returned exactly once, at creation time, with the plaintext key."""
+
+    client: ApiClientOut
+    api_key: str = Field(..., description="Se muestra una sola vez. No se almacena.")

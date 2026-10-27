@@ -19,6 +19,8 @@ jobs:
       - name: Run tests
         working-directory: backend
         run: python -m pytest -q
+      - name: Smoke test (auth + dry-run over real HTTP)
+        run: PYTHON=python bash backend/scripts/smoke.sh
 
   android:
     name: Android unit tests

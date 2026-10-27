@@ -71,6 +71,10 @@ class LikeRequest(Base):
     client_ip: Mapped[str] = mapped_column(String(64), default="")
     idempotency_key: Mapped[str] = mapped_column(String(64), default="", index=True)
 
+    #: Name of the authenticated API client that created this request. Lets us
+    #: attribute traffic without storing the client's key.
+    actor: Mapped[str] = mapped_column(String(64), default="")
+
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
@@ -114,9 +118,52 @@ class LikeRequest(Base):
             "error_code": self.error_code,
             "error_message": self.error_message,
             "response_excerpt": self.response_excerpt,
+            "actor": self.actor,
             "is_confirmed": self.is_confirmed,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class ApiClient(Base):
+    """An authenticated API consumer.
+
+    Only the HMAC digest of the key is stored (``key_hash``); the plaintext
+    secret is shown exactly once at creation time and never persisted.
+    """
+
+    __tablename__ = "api_clients"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    name: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    role: Mapped[str] = mapped_column(String(16), default="operator")
+
+    #: Public, non-secret identifier embedded in the key prefix (``k999_<prefix>``).
+    key_prefix: Mapped[str] = mapped_column(String(16), unique=True, index=True)
+    #: HMAC-SHA256(pepper, secret) hex digest. Never the secret itself.
+    key_hash: Mapped[str] = mapped_column(String(64), index=True)
+
+    active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    last_used_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    revoked_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    def to_dict(self) -> dict:
+        """Serialize without ever exposing ``key_hash`` or any secret."""
+        return {
+            "id": self.id,
+            "name": self.name,
+            "role": self.role,
+            "key_prefix": self.key_prefix,
+            "active": self.active,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "last_used_at": self.last_used_at.isoformat() if self.last_used_at else None,
+            "revoked_at": self.revoked_at.isoformat() if self.revoked_at else None,
         }
 
 
@@ -158,6 +205,27 @@ SessionLocal = sessionmaker(bind=_engine, autoflush=False, expire_on_commit=Fals
 
 def init_db() -> None:
     Base.metadata.create_all(bind=_engine)
+    _apply_lightweight_migrations()
+
+
+def _apply_lightweight_migrations() -> None:
+    """Add columns introduced after a database was first created.
+
+    SQLite has no ``ADD COLUMN IF NOT EXISTS``; we introspect and add what is
+    missing. This keeps an existing phase-1 database usable without a full
+    migration tool, which would be overkill for a prototype.
+    """
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(_engine)
+    if "like_requests" not in inspector.get_table_names():
+        return
+    existing = {col["name"] for col in inspector.get_columns("like_requests")}
+    additions = {"actor": "VARCHAR(64) DEFAULT ''"}
+    for column, ddl in additions.items():
+        if column not in existing:
+            with _engine.begin() as conn:
+                conn.execute(text(f"ALTER TABLE like_requests ADD COLUMN {column} {ddl}"))
 
 
 def get_session() -> Iterator[Session]:

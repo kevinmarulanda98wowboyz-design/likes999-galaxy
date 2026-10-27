@@ -1,5 +1,8 @@
 package com.kevin999.likes.data
 
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -33,18 +36,43 @@ interface LikesApi {
 
 object ApiFactory {
     /**
-     * Builds the Retrofit client. No API key or secret is embedded: the Android
-     * app talks only to our own backend, which holds any provider credentials.
+     * Builds the Retrofit client.
+     *
+     * No API key or secret is embedded in the APK: the key is supplied at
+     * runtime by the operator and attached per request. Our own backend holds
+     * any provider credentials, never the app.
+     *
+     * The key is added as an `X-API-Key` header and is **not** logged: logging
+     * is restricted to BASIC level (method + URL), which never prints headers.
      */
-    fun create(baseUrl: String, enableLogging: Boolean = false): LikesApi {
+    fun create(
+        baseUrl: String,
+        apiKeyProvider: () -> String? = { null },
+        enableLogging: Boolean = false,
+    ): LikesApi {
         val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
 
         val logging = HttpLoggingInterceptor().apply {
+            // BASIC logs request/response lines only. HEADERS/BODY could leak the
+            // API key, so those levels are never used here.
             level = if (enableLogging) HttpLoggingInterceptor.Level.BASIC
             else HttpLoggingInterceptor.Level.NONE
         }
 
+        val authInterceptor = Interceptor { chain ->
+            val key = apiKeyProvider()?.trim()
+            val request = if (key.isNullOrEmpty()) {
+                chain.request()
+            } else {
+                chain.request().newBuilder()
+                    .header("X-API-Key", key)
+                    .build()
+            }
+            chain.proceed(request)
+        }
+
         val client = OkHttpClient.Builder()
+            .addInterceptor(authInterceptor)
             .addInterceptor(logging)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
@@ -53,8 +81,18 @@ object ApiFactory {
         return Retrofit.Builder()
             .baseUrl(normalized)
             .client(client)
-            .addConverterFactory(MoshiConverterFactory.create())
+            .addConverterFactory(MoshiConverterFactory.create(moshi()))
             .build()
             .create(LikesApi::class.java)
     }
+
+    /**
+     * Moshi needs an adapter for every `@JsonClass(generateAdapter = true)` type.
+     * This project does not run the KSP code generator, so the reflective
+     * [KotlinJsonAdapterFactory] is registered explicitly. Without it, every
+     * request fails with "Unable to create @Body converter".
+     */
+    private fun moshi(): Moshi = Moshi.Builder()
+        .addLast(KotlinJsonAdapterFactory())
+        .build()
 }

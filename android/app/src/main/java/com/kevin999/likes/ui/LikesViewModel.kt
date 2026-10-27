@@ -4,7 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kevin999.likes.BuildConfig
 import com.kevin999.likes.data.ApiFactory
+import com.kevin999.likes.data.ApiKeyStore
+import com.kevin999.likes.data.ApiKeyValidator
 import com.kevin999.likes.data.HealthDto
+import com.kevin999.likes.data.InMemoryApiKeyStore
 import com.kevin999.likes.data.LikeRequestDto
 import com.kevin999.likes.data.LikesRepository
 import com.kevin999.likes.data.ProviderDto
@@ -27,19 +30,76 @@ data class UiState(
     val history: List<LikeRequestDto> = emptyList(),
     val lastMessage: String? = null,
     val lastMessageIsError: Boolean = false,
+    //: True when a key is stored. The key itself is never held in UI state.
+    val hasApiKey: Boolean = false,
+    //: Masked key for display only (never the full secret).
+    val apiKeyMasked: String = "",
+    //: Set when the backend rejected our credentials; clears on a new key.
+    val authError: String? = null,
 )
 
-class LikesViewModel : ViewModel() {
+class LikesViewModel(
+    private val keyStore: ApiKeyStore = InMemoryApiKeyStore(),
+) : ViewModel() {
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
+    // The key is read lazily per request from the store; it never lives in state.
     private var repository: LikesRepository =
-        LikesRepository(ApiFactory.create(BuildConfig.DEFAULT_API_BASE_URL))
+        LikesRepository(ApiFactory.create(BuildConfig.DEFAULT_API_BASE_URL, apiKeyProvider = { keyStore.load() }))
+
+    init {
+        refreshApiKeyState()
+    }
+
+    private fun refreshApiKeyState() {
+        val stored = keyStore.load()
+        _state.update {
+            it.copy(
+                hasApiKey = !stored.isNullOrBlank(),
+                apiKeyMasked = ApiKeyValidator.mask(stored),
+            )
+        }
+    }
 
     fun onBackendUrlChange(value: String) {
         _state.update { it.copy(backendUrl = value) }
-        repository = LikesRepository(ApiFactory.create(value))
+        repository = LikesRepository(ApiFactory.create(value, apiKeyProvider = { keyStore.load() }))
+    }
+
+    /**
+     * Validates and stores the API key. Blank input clears it. The key is never
+     * copied into [UiState] and never logged.
+     */
+    fun onApiKeySubmit(rawKey: String): Boolean {
+        val reason = ApiKeyValidator.reason(rawKey)
+        if (reason != null) {
+            _state.update { it.copy(lastMessage = reason, lastMessageIsError = true) }
+            return false
+        }
+        keyStore.save(rawKey)
+        refreshApiKeyState()
+        _state.update {
+            it.copy(
+                lastMessage = "Clave de API guardada de forma segura.",
+                lastMessageIsError = false,
+                authError = null,
+            )
+        }
+        return true
+    }
+
+    fun onApiKeyClear() {
+        keyStore.clear()
+        refreshApiKeyState()
+        _state.update {
+            it.copy(
+                lastMessage = "Clave de API eliminada.",
+                lastMessageIsError = false,
+                authError = null,
+            )
+        }
     }
 
     fun onUidChange(value: String) {
@@ -59,10 +119,31 @@ class LikesViewModel : ViewModel() {
         viewModelScope.launch {
             _state.update { it.copy(busy = true) }
             repository.health().onSuccess { h -> _state.update { it.copy(health = h) } }
-            repository.providers().onSuccess { p -> _state.update { it.copy(providers = p) } }
-            repository.history().onSuccess { h -> _state.update { it.copy(history = h) } }
+            repository.providers()
+                .onSuccess { p -> _state.update { it.copy(providers = p) } }
+                .onFailure { t ->
+                    _state.update {
+                        it.copy(authError = authErrorFor(t) ?: it.authError)
+                    }
+                }
+            repository.history()
+                .onSuccess { h -> _state.update { it.copy(history = h) } }
+                .onFailure { t ->
+                    _state.update {
+                        it.copy(authError = authErrorFor(t) ?: it.authError)
+                    }
+                }
             _state.update { it.copy(busy = false) }
         }
+    }
+
+    /** Maps an authentication/authorization failure to a user-facing banner. */
+    private fun authErrorFor(error: Throwable): String? = when {
+        error is retrofit2.HttpException && error.code() == 401 ->
+            "Clave de API ausente o rechazada. Configura una clave valida."
+        error is retrofit2.HttpException && error.code() == 403 ->
+            "La clave no tiene permisos suficientes para esta operacion."
+        else -> null
     }
 
     fun submit() {
@@ -71,6 +152,15 @@ class LikesViewModel : ViewModel() {
         if (uid.isEmpty()) {
             _state.update {
                 it.copy(lastMessage = "Introduce un UID.", lastMessageIsError = true)
+            }
+            return
+        }
+        if (!current.hasApiKey) {
+            _state.update {
+                it.copy(
+                    lastMessage = "Configura primero la clave de API del backend.",
+                    lastMessageIsError = true,
+                )
             }
             return
         }
@@ -99,6 +189,24 @@ class LikesViewModel : ViewModel() {
                         it.copy(
                             lastMessage = "Rechazado (${outcome.code}): ${outcome.message}",
                             lastMessageIsError = true,
+                        )
+                    }
+                }
+                is SubmitOutcome.Unauthorized -> {
+                    _state.update {
+                        it.copy(
+                            lastMessage = outcome.message,
+                            lastMessageIsError = true,
+                            authError = outcome.message,
+                        )
+                    }
+                }
+                is SubmitOutcome.Forbidden -> {
+                    _state.update {
+                        it.copy(
+                            lastMessage = outcome.message,
+                            lastMessageIsError = true,
+                            authError = outcome.message,
                         )
                     }
                 }

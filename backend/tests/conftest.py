@@ -2,6 +2,9 @@
 
 Each test gets an isolated SQLite file so persistence can be asserted without
 cross-test contamination.
+
+Security fixtures issue real API clients so tests exercise the actual
+authentication path rather than bypassing it.
 """
 
 from __future__ import annotations
@@ -18,11 +21,27 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import db as db_module  # noqa: E402
 from app import providers as providers_module  # noqa: E402
 from app.config import settings  # noqa: E402
+from app.db import ApiClient  # noqa: E402
+from app.domain import Role  # noqa: E402
+from app.security import generate_api_key  # noqa: E402
+
+#: Test-only pepper so key hashing is exercised without real secrets.
+TEST_PEPPER = "test-pepper-not-a-real-secret"
 
 
 def _set(setting_name: str, value: object) -> None:
     """Override a field on the frozen settings singleton for one test."""
     object.__setattr__(settings, setting_name, value)
+
+
+def make_client(session, name: str, role: Role) -> str:
+    """Create an API client row and return its plaintext key."""
+    full_key, prefix, key_hash = generate_api_key()
+    session.add(
+        ApiClient(name=name, role=role.value, key_prefix=prefix, key_hash=key_hash)
+    )
+    session.commit()
+    return full_key
 
 
 @pytest.fixture()
@@ -54,8 +73,23 @@ def _restore_settings():
         "max_requests_per_ip_per_hour",
         "max_requests_global_per_hour",
         "allowed_regions",
+        "api_key_pepper",
+        "bootstrap_api_key",
+        "admin_username",
+        "admin_password",
+        "admin_password_hash",
+        "environment",
+        "expose_database_dsn",
     ]
     snapshot = {k: getattr(settings, k) for k in keys}
+    # Every test runs with a known pepper and dev environment unless it says
+    # otherwise; admin credentials are set so the panel is reachable.
+    _set("api_key_pepper", TEST_PEPPER)
+    _set("environment", "dev")
+    _set("admin_username", "admin")
+    _set("admin_password", "test-admin-password")
+    _set("admin_password_hash", "")
+    _set("bootstrap_api_key", "")
     providers_module.reset_registry_for_tests()
     yield
     for k, v in snapshot.items():
@@ -82,3 +116,23 @@ def make_provider():
         return provider
 
     return _make
+
+
+@pytest.fixture()
+def api_keys(session):
+    """Issue one key per role and return ``{role: key}``."""
+
+    def _make():
+        return {
+            "viewer": make_client(session, "test-viewer", Role.VIEWER),
+            "operator": make_client(session, "test-operator", Role.OPERATOR),
+            "admin": make_client(session, "test-admin", Role.ADMIN),
+        }
+
+    return _make
+
+
+@pytest.fixture()
+def admin_creds():
+    """HTTP Basic credentials for the admin panel."""
+    return ("admin", "test-admin-password")

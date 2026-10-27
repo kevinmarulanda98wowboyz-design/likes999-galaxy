@@ -29,15 +29,58 @@ def _env_list(name: str, default: list[str]) -> list[str]:
     return [item.strip().upper() for item in raw.split(",") if item.strip()]
 
 
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.environ.get(name)
+    if raw is None or raw == "":
+        return default
+    return raw.strip().lower() not in {"0", "false", "no", "off"}
+
+
 @dataclass(frozen=True)
 class Settings:
     app_name: str = "LIKES 999"
-    version: str = "0.1.0"
+    version: str = "0.2.0"
+
+    #: ``dev`` or ``production``. In production, security-critical settings are
+    #: mandatory and the process refuses to start without them.
+    environment: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_ENV", "dev").strip().lower()
+    )
 
     database_url: str = field(
         default_factory=lambda: os.environ.get(
             "LIKES999_DATABASE_URL", "sqlite:///./likes999.db"
         )
+    )
+
+    #: Secret pepper used to HMAC-hash API keys before storage. Mandatory in
+    #: production: without it a database leak would expose keys directly.
+    api_key_pepper: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_API_KEY_PEPPER", "")
+    )
+
+    #: Optional bootstrap admin key, used once on startup when no client exists.
+    #: Intended for first boot and CI; rotate it immediately afterwards.
+    bootstrap_api_key: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_BOOTSTRAP_API_KEY", "")
+    )
+
+    #: Admin panel credentials. The password may be given as a PBKDF2 hash
+    #: (``pbkdf2_sha256$...``) or, less preferably, as plaintext.
+    admin_username: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_ADMIN_USERNAME", "admin")
+    )
+    admin_password: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_ADMIN_PASSWORD", "")
+    )
+    admin_password_hash: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_ADMIN_PASSWORD_HASH", "")
+    )
+
+    #: Allow the health endpoint to reveal the database DSN. Off by default so a
+    #: production probe does not leak internal topology.
+    expose_database_dsn: bool = field(
+        default_factory=lambda: _env_bool("LIKES999_EXPOSE_DATABASE_DSN", False)
     )
 
     #: Region allowlist. Uppercase ISO-ish codes as used by the game/providers.
@@ -87,6 +130,39 @@ class Settings:
     uid_max_length: int = field(
         default_factory=lambda: _env_int("LIKES999_UID_MAX_LENGTH", 12)
     )
+
+    #: Minimum length of an issued API key secret part.
+    api_key_min_length: int = field(
+        default_factory=lambda: _env_int("LIKES999_API_KEY_MIN_LENGTH", 32)
+    )
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+    def validate_for_environment(self) -> list[str]:
+        """Return a list of fatal configuration problems for this environment."""
+        problems: list[str] = []
+        if self.is_production:
+            if not self.api_key_pepper:
+                problems.append(
+                    "LIKES999_API_KEY_PEPPER es obligatorio en produccion: sin el, "
+                    "un volcado de la base de datos expondria las claves API."
+                )
+            elif len(self.api_key_pepper) < 16:
+                problems.append("LIKES999_API_KEY_PEPPER debe tener al menos 16 caracteres.")
+            if not (self.admin_password_hash or self.admin_password):
+                problems.append(
+                    "Define LIKES999_ADMIN_PASSWORD_HASH (preferido) o "
+                    "LIKES999_ADMIN_PASSWORD: el panel de administracion no puede "
+                    "quedar sin credenciales en produccion."
+                )
+            if self.dry_run is False and self.active_provider == "simulated":
+                problems.append(
+                    "LIKES999_DRY_RUN=false con el proveedor 'simulated' no tiene "
+                    "sentido: el adaptador simulado nunca envia nada."
+                )
+        return problems
 
 
 settings = Settings()

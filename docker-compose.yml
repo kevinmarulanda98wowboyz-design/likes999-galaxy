@@ -3,9 +3,11 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: likes999-backend:0.1.0
+    image: likes999-backend:0.2.0
     ports:
-      - "8000:8000"
+      # Bind to loopback only. Do NOT expose this port to the Internet while
+      # any critical risk in docs/LIMITATIONS.md remains open.
+      - "127.0.0.1:8000:8000"
     environment:
       # Simulation is the safe default. Do not flip this unless a real,
       # authorized provider adapter has been added and reviewed.
@@ -13,6 +15,17 @@ services:
       LIKES999_PROVIDER: "simulated"
       LIKES999_ALLOWED_REGIONS: "BR,SAC,US,NA"
       LIKES999_DATABASE_URL: "sqlite:////data/likes999.db"
+
+      # --- Required secrets ---------------------------------------------
+      # There are NO default values on purpose. Supply them from a .env file
+      # that is never committed, or from your platform's secret manager.
+      # See .env.example and SECURITY.md.
+      LIKES999_ENV: "${LIKES999_ENV:-production}"
+      LIKES999_API_KEY_PEPPER: "${LIKES999_API_KEY_PEPPER:?define LIKES999_API_KEY_PEPPER}"
+      LIKES999_ADMIN_PASSWORD_HASH: "${LIKES999_ADMIN_PASSWORD_HASH:-}"
+      LIKES999_ADMIN_PASSWORD: "${LIKES999_ADMIN_PASSWORD:-}"
+      LIKES999_BOOTSTRAP_API_KEY: "${LIKES999_BOOTSTRAP_API_KEY:-}"
+      LIKES999_ADMIN_USERNAME: "${LIKES999_ADMIN_USERNAME:-admin}"
     volumes:
       - likes999-data:/data
     restart: unless-stopped

@@ -1,27 +1,43 @@
 """FastAPI application for LIKES 999.
 
 Exposes:
-* health and provider metadata
-* like request submission (single)
-* request lookup and audit trail
-* aggregate metrics and a small HTML admin panel
+* health (public, minimal) and provider metadata (authenticated)
+* like request submission (single) — requires the ``operator`` role
+* request lookup and audit trail — requires the ``viewer`` role
+* aggregate metrics — requires the ``viewer`` role
+* client administration — requires the ``admin`` role
+* an HTML admin panel protected with HTTP Basic
+
+Authentication is mandatory on every data endpoint. Two independent schemes
+exist on purpose:
+
+* **API keys** (``X-API-Key`` or ``Authorization: Bearer``) for programmatic
+  clients; only an HMAC digest is stored (see ``app/security.py``).
+* **HTTP Basic** for the browser admin panel, using a PBKDF2 password hash.
 
 No secret is ever returned to clients; provider payloads are redacted before
-storage.
+storage, and API keys are only echoed back once, at creation time.
 """
 
 from __future__ import annotations
 
-from fastapi import Depends, FastAPI, Query, Request
+import datetime as dt
+import logging
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from . import db as db_module
 from .config import settings
-from .db import AuditEvent, LikeRequest, get_session, init_db
-from .domain import RequestSource
+from .db import ApiClient, AuditEvent, LikeRequest, get_session, init_db
+from .domain import RequestSource, Role
 from .providers import list_providers
 from .schemas import (
+    ApiClientCreated,
+    ApiClientIn,
+    ApiClientOut,
     AuditEventOut,
     HealthOut,
     LikeRequestIn,
@@ -30,14 +46,50 @@ from .schemas import (
     ProviderOut,
     SubmitResponse,
 )
+from .security import (
+    ensure_bootstrap_admin,
+    generate_api_key,
+    require_admin_credentials,
+    require_client,
+    require_role,
+)
 from .service import submit_request
 
-app = FastAPI(title=f"{settings.app_name} API", version=settings.version)
+logger = logging.getLogger("likes999")
+
+app = FastAPI(
+    title=f"{settings.app_name} API",
+    version=settings.version,
+    description=(
+        "Plataforma de gestion y auditoria de solicitudes de likes por UID. "
+        "Todas las rutas de datos requieren autenticacion."
+    ),
+)
 
 
 @app.on_event("startup")
 def _startup() -> None:
+    # Refuse to run an insecure production deployment.
+    problems = settings.validate_for_environment()
+    if problems:
+        detail = " | ".join(problems)
+        logger.error("Configuracion insegura: %s", detail)
+        raise RuntimeError(f"Configuracion insegura para el entorno: {detail}")
+
     init_db()
+
+    # Resolve the session factory at call time: tests rebind the engine, so a
+    # module-level import would keep pointing at a stale engine.
+    session = db_module.SessionLocal()
+    try:
+        created = ensure_bootstrap_admin(session)
+        if created:
+            logger.warning(
+                "Cliente admin de arranque creado. Guarda la clave en un gestor de "
+                "secretos; no se volvera a mostrar. Rota con POST /api/clients."
+            )
+    finally:
+        session.close()
 
 
 def _client_ip(request: Request) -> str:
@@ -47,27 +99,44 @@ def _client_ip(request: Request) -> str:
     return request.client.host if request.client else ""
 
 
+# --------------------------------------------------------------------------- #
+# Public
+# --------------------------------------------------------------------------- #
 @app.get("/health", response_model=HealthOut)
 def health() -> HealthOut:
+    """Liveness probe. Reveals no secrets and no internal topology by default."""
     return HealthOut(
         status="ok",
         app=settings.app_name,
         version=settings.version,
         provider=settings.active_provider,
         dry_run=settings.dry_run,
-        database=settings.database_url,
+        database=settings.database_url if settings.expose_database_dsn else "<oculto>",
     )
 
 
+# --------------------------------------------------------------------------- #
+# Authenticated: metadata
+# --------------------------------------------------------------------------- #
 @app.get("/api/providers", response_model=list[ProviderOut])
-def providers() -> list[ProviderOut]:
+def providers(_: ApiClient = Depends(require_role(Role.VIEWER))) -> list[ProviderOut]:
     return [ProviderOut(**p.describe()) for p in list_providers()]
 
 
+@app.get("/api/whoami", response_model=ApiClientOut)
+def whoami(client: ApiClient = Depends(require_client)) -> ApiClientOut:
+    """Return the caller's own identity (never its key)."""
+    return ApiClientOut(**client.to_dict())
+
+
+# --------------------------------------------------------------------------- #
+# Authenticated: like requests
+# --------------------------------------------------------------------------- #
 @app.post("/api/requests", response_model=SubmitResponse)
 def create_request(
     payload: LikeRequestIn,
     request: Request,
+    client: ApiClient = Depends(require_role(Role.OPERATOR)),
     session: Session = Depends(get_session),
 ) -> SubmitResponse:
     result = submit_request(
@@ -77,6 +146,7 @@ def create_request(
         amount=payload.amount,
         client_ip=_client_ip(request),
         source=RequestSource.API_CLIENT,
+        actor=client.name,
     )
     return SubmitResponse(
         accepted=result.accepted,
@@ -88,6 +158,7 @@ def create_request(
 
 @app.get("/api/requests", response_model=list[LikeRequestOut])
 def list_requests(
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
     session: Session = Depends(get_session),
     uid: str | None = Query(None),
     region: str | None = Query(None),
@@ -106,17 +177,23 @@ def list_requests(
 
 
 @app.get("/api/requests/{request_id}", response_model=LikeRequestOut)
-def get_request(request_id: int, session: Session = Depends(get_session)) -> LikeRequestOut:
+def get_request(
+    request_id: int,
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
+    session: Session = Depends(get_session),
+) -> LikeRequestOut:
     row = session.get(LikeRequest, request_id)
     if row is None:
-        from fastapi import HTTPException
-
         raise HTTPException(status_code=404, detail="Solicitud no encontrada.")
     return LikeRequestOut(**row.to_dict())
 
 
 @app.get("/api/requests/{request_id}/events", response_model=list[AuditEventOut])
-def get_events(request_id: int, session: Session = Depends(get_session)) -> list[AuditEventOut]:
+def get_events(
+    request_id: int,
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
+    session: Session = Depends(get_session),
+) -> list[AuditEventOut]:
     rows = (
         session.execute(
             select(AuditEvent).where(AuditEvent.request_id == request_id).order_by(AuditEvent.id)
@@ -128,7 +205,79 @@ def get_events(request_id: int, session: Session = Depends(get_session)) -> list
 
 
 @app.get("/api/metrics", response_model=MetricsOut)
-def metrics(session: Session = Depends(get_session)) -> MetricsOut:
+def metrics(
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
+    session: Session = Depends(get_session),
+) -> MetricsOut:
+    return _compute_metrics(session)
+
+
+# --------------------------------------------------------------------------- #
+# Authenticated: client administration (admin only)
+# --------------------------------------------------------------------------- #
+def _client_out(client: ApiClient) -> ApiClientOut:
+    return ApiClientOut(**client.to_dict())
+
+
+@app.get("/api/clients", response_model=list[ApiClientOut])
+def list_clients(
+    _: ApiClient = Depends(require_role(Role.ADMIN)),
+    session: Session = Depends(get_session),
+) -> list[ApiClientOut]:
+    rows = session.execute(select(ApiClient).order_by(ApiClient.id)).scalars().all()
+    return [_client_out(c) for c in rows]
+
+
+@app.post("/api/clients", response_model=ApiClientCreated, status_code=201)
+def create_client(
+    payload: ApiClientIn,
+    _: ApiClient = Depends(require_role(Role.ADMIN)),
+    session: Session = Depends(get_session),
+) -> ApiClientCreated:
+    valid_roles = {r.value for r in Role}
+    if payload.role not in valid_roles:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Rol invalido. Permitidos: {', '.join(sorted(valid_roles))}.",
+        )
+    if session.execute(
+        select(ApiClient).where(ApiClient.name == payload.name)
+    ).scalar_one_or_none():
+        raise HTTPException(status_code=409, detail="Ya existe un cliente con ese nombre.")
+
+    full_key, prefix, key_hash = generate_api_key()
+    client = ApiClient(
+        name=payload.name,
+        role=payload.role,
+        key_prefix=prefix,
+        key_hash=key_hash,
+    )
+    session.add(client)
+    session.commit()
+    session.refresh(client)
+    return ApiClientCreated(client=_client_out(client), api_key=full_key)
+
+
+@app.post("/api/clients/{client_id}/revoke", response_model=ApiClientOut)
+def revoke_client(
+    client_id: int,
+    _: ApiClient = Depends(require_role(Role.ADMIN)),
+    session: Session = Depends(get_session),
+) -> ApiClientOut:
+    client = session.get(ApiClient, client_id)
+    if client is None:
+        raise HTTPException(status_code=404, detail="Cliente no encontrado.")
+    client.active = False
+    client.revoked_at = dt.datetime.now(dt.timezone.utc)
+    session.commit()
+    session.refresh(client)
+    return _client_out(client)
+
+
+# --------------------------------------------------------------------------- #
+# Metrics helper (shared by API and panel)
+# --------------------------------------------------------------------------- #
+def _compute_metrics(session: Session) -> MetricsOut:
     total = int(session.execute(select(func.count(LikeRequest.id))).scalar() or 0)
     status_rows = session.execute(
         select(LikeRequest.status, func.count(LikeRequest.id)).group_by(LikeRequest.status)
@@ -160,6 +309,9 @@ def metrics(session: Session = Depends(get_session)) -> MetricsOut:
     )
 
 
+# --------------------------------------------------------------------------- #
+# Admin panel (HTTP Basic)
+# --------------------------------------------------------------------------- #
 _ADMIN_HTML = """<!doctype html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -182,9 +334,11 @@ _ADMIN_HTML = """<!doctype html>
  .enviado,.solicitado{{background:#3a2a4a;color:#c084fc}}
  .fallido,.rechazado{{background:#4a1a1a;color:#f87171}}
  .note{{background:#2a1f10;border-left:3px solid #f5a623;padding:10px 14px;border-radius:4px;margin-bottom:20px;font-size:13px}}
+ .sec{{background:#102a1a;border-left:3px solid #4ade80;padding:10px 14px;border-radius:4px;margin-bottom:20px;font-size:13px}}
 </style></head><body>
 <header><h1>KEVIN<span>999</span> - Likes Engine - Panel de administracion</h1></header>
 <div class="wrap">
+ <div class="sec">Sesion autenticada como <b>{user}</b>. Acceso protegido por HTTP Basic.</div>
  <div class="note">Modo: <b>{mode}</b>. Proveedor activo: <b>{provider}</b>.
  Ninguna fila se muestra como entrega confirmada salvo que exista evidencia
  verificada de contador antes/despues.</div>
@@ -197,8 +351,11 @@ _ADMIN_HTML = """<!doctype html>
 
 
 @app.get("/admin", response_class=HTMLResponse)
-def admin_panel(session: Session = Depends(get_session)) -> HTMLResponse:
-    m = metrics(session)
+def admin_panel(
+    user: str = Depends(require_admin_credentials),
+    session: Session = Depends(get_session),
+) -> HTMLResponse:
+    m = _compute_metrics(session)
     rows = (
         session.execute(select(LikeRequest).order_by(LikeRequest.id.desc()).limit(100))
         .scalars()
@@ -234,6 +391,7 @@ def admin_panel(session: Session = Depends(get_session)) -> HTMLResponse:
         )
 
     html = _ADMIN_HTML.format(
+        user=user,
         mode="SIMULACION (dry-run)" if settings.dry_run else "ENVIO REAL HABILITADO",
         provider=settings.active_provider,
         cards=cards,

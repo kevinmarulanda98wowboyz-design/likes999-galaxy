@@ -28,13 +28,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kevin999.likes.data.LikeRequestDto
@@ -51,7 +56,14 @@ import com.kevin999.likes.ui.theme.StatusSimulated
 import com.kevin999.likes.ui.theme.StatusUnconfirmed
 
 @Composable
-fun LikesScreen(vm: LikesViewModel = viewModel()) {
+fun LikesScreen(
+    viewModelFactory: ViewModelProvider.Factory? = null,
+    vm: LikesViewModel = if (viewModelFactory != null) {
+        viewModel(factory = viewModelFactory)
+    } else {
+        viewModel()
+    },
+) {
     val state by vm.state.collectAsStateWithLifecycle()
 
     Surface(color = KevinBlack, modifier = Modifier.fillMaxSize()) {
@@ -63,6 +75,9 @@ fun LikesScreen(vm: LikesViewModel = viewModel()) {
         ) {
             Header(dryRun = state.health?.dryRun)
             Spacer(Modifier.height(16.dp))
+
+            ApiKeyCard(state = state, vm = vm)
+            Spacer(Modifier.height(12.dp))
 
             RequestForm(state = state, vm = vm)
             Spacer(Modifier.height(12.dp))
@@ -103,6 +118,62 @@ private fun Header(dryRun: Boolean?) {
             null -> "Estado del backend desconocido"
         }
         Text(mode, color = KevinMuted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun ApiKeyCard(state: UiState, vm: LikesViewModel) {
+    var draft by rememberSaveable { mutableStateOf("") }
+
+    Card(colors = CardDefaults.cardColors(containerColor = KevinSurface)) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Acceso al backend", color = KevinAmber, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "La clave se guarda cifrada en este dispositivo y nunca se incluye en el APK ni en los registros.",
+                color = KevinMuted,
+                fontSize = 11.sp,
+            )
+            Spacer(Modifier.height(8.dp))
+
+            val status = if (state.hasApiKey) {
+                "Clave configurada: ${state.apiKeyMasked}"
+            } else {
+                "Sin clave configurada: no se puede consultar ni enviar."
+            }
+            Text(status, color = KevinText, fontSize = 12.sp)
+
+            state.authError?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(it, color = StatusFailed, fontSize = 12.sp)
+            }
+
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                label = { Text("Clave de API (k999_...)") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = { if (vm.onApiKeySubmit(draft)) draft = "" },
+                    colors = ButtonDefaults.buttonColors(containerColor = KevinAmber),
+                ) {
+                    Text("Guardar clave", color = KevinBlack)
+                }
+                Button(
+                    onClick = { draft = ""; vm.onApiKeyClear() },
+                    colors = ButtonDefaults.buttonColors(containerColor = KevinSurfaceAlt),
+                ) {
+                    Text("Eliminar clave", color = KevinText)
+                }
+            }
+        }
     }
 }
 

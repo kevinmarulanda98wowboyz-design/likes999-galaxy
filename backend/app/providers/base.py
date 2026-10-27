@@ -17,6 +17,7 @@ import abc
 from dataclasses import dataclass, field
 
 from ..domain import ProviderOutcome
+from .capabilities import NO_CAPABILITIES, ProviderCapabilities
 
 
 @dataclass
@@ -95,6 +96,12 @@ class LikeProvider(abc.ABC):
     #: this outright, so ``register`` rejects any adapter that sets it.
     requires_player_password: bool = False
 
+    #: Explicit self-declaration of what this provider can do, in which
+    #: regions, with which packages. Defaults to "nothing", so a new adapter is
+    #: inert until its author states what it supports. See
+    #: ``app/providers/capabilities.py``.
+    capabilities: "ProviderCapabilities" = NO_CAPABILITIES
+
     @abc.abstractmethod
     def read_counter(self, uid: str, region: str) -> CounterReading:
         """Return the current like counter. Raises ``ProviderError`` on failure."""
@@ -109,6 +116,24 @@ class LikeProvider(abc.ABC):
         return ``ProviderOutcome.SIMULADO``.
         """
 
+    def declared_capabilities(self) -> "ProviderCapabilities":
+        """The capability declaration, with ``regions`` kept in sync.
+
+        Adapters historically declared regions via the ``regions`` class
+        attribute. To avoid a silent behaviour change, an adapter that sets
+        ``regions`` but leaves ``capabilities`` empty gets its regions copied
+        across. Capabilities themselves are **never** inferred: only the
+        provider's own declaration counts.
+        """
+        caps = self.capabilities
+        if not caps.regions and self.regions:
+            return ProviderCapabilities(
+                capabilities=caps.capabilities,
+                regions=tuple(self.regions),
+                packages=caps.packages,
+            )
+        return caps
+
     def describe(self) -> dict:
         return {
             "key": self.key,
@@ -121,4 +146,5 @@ class LikeProvider(abc.ABC):
             "authorized": self.authorized,
             "authorization_reference": self.authorization_reference,
             "requires_player_password": self.requires_player_password,
+            "capabilities": self.declared_capabilities().to_dict(),
         }

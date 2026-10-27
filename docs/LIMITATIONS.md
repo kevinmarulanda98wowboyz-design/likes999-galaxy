@@ -202,3 +202,44 @@
   (automatización de usuario o «self-bot»), ni se extraerán tokens, cookies o
   sesiones.
 - No se presentará un resultado simulado como si fueran likes reales.
+
+## Fase GALAXY CORE (2026-10-27)
+
+22. **`validation_state` de un seguidor nunca pasa a `validado`.** No existe
+    ninguna fuente autorizada que valide que un UID existe. Todos los registros
+    quedan en `pendiente`; no se marca `validado` por optimismo.
+23. **`verified_region` permanece siempre vacío.** Es la columna que un lector
+    autorizado debería rellenar. Sin él, un seguidor solo tiene región
+    **declarada**, y el sistema no la promueve a verificada.
+24. **El motor de verificación no tiene entrada real.** `app/verification.py`
+    está implementado y probado con 16 pruebas, pero la fuente que debería
+    alimentarlo (una lectura de contador autorizada e independiente) no existe.
+    Hasta entonces, todo resultado real es `no_verificable` o `inconcluso`.
+    **No se ha inventado un endpoint para tapar este hueco.**
+25. **`INDEPENDENT_SOURCES = {PROFILE_READ, MANUAL}`** es una decisión de
+    diseño, no una medición. `MANUAL` cuenta como independiente porque lo aporta
+    una persona, pero una captura de pantalla puede falsificarse. El sistema no
+    puede distinguirlo; queda registrado como limitación, no como garantía.
+26. **No hay adaptador para ningún proveedor real.** `app/providers/template.py`
+    sigue siendo un esqueleto sin endpoints. El gateway
+    (`capabilities.py` + `gateway.py`) está listo para gobernar un adaptador,
+    pero no hay ninguno que gobernar.
+27. **La clasificación de errores es una tabla mantenida a mano.** Un código que
+    no figure en `_ERROR_CLASSES` se trata como `PERMANENTE`, que es el sesgo
+    seguro, pero significa que un error transitorio nuevo no se reintentaría.
+    Preferible a lo contrario.
+28. **No hay rate limiting en el gateway HTTP.** Los límites de negocio existen
+    dentro de `submit_request`, pero no un middleware que corte antes de parsear
+    el cuerpo de la petición.
+29. **La IP se toma de `X-Forwarded-For` sin verificar el proxy.** Sin un proxy
+    de confianza delante, un cliente puede falsificar su IP y evadir el límite
+    por IP. Los límites por UID y global siguen aplicando.
+30. **SQLite no es adecuado para producción concurrente.** El prototipo lo usa;
+    `database_url` es configurable, pero no se ha probado contra PostgreSQL.
+31. **La app Android no tiene UI para Follower Lab ni para verificación.** La
+    API está lista y probada; la interfaz no existe todavía. No se modificó el
+    APK en esta fase.
+32. **No hay pruebas de carga.** No se midió el comportamiento bajo
+    concurrencia; SQLite lo limitaría de todos modos.
+33. **No se ha auditado el APK con herramientas de decompilación** (p. ej.
+    MobSF). Se revisó el código fuente Kotlin; el binario no.

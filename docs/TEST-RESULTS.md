@@ -5,6 +5,12 @@
 **Entorno:** Debian 13 (trixie), Python 3.13.15, OpenJDK 21.0.12, Android SDK
 platform 35 / build-tools 35.0.0, Gradle 8.11.1, Docker 29.9.2.
 
+> **FASE GALAXY CORE (follower lab + verificacion + gateway).** Se añadieron
+> tres módulos: registro de seguidores voluntarios, motor de verificación con
+> procedencia de observaciones, y gateway de proveedores con capacidades
+> explícitas. **459 pruebas pasan** (369 previas + 90 nuevas) y el smoke test
+> cubre 74 comprobaciones. El envío real sigue **desactivado**. Ver §9 al final.
+
 **Resumen (Fase 4):** 232 pruebas de backend, 27/27 comprobaciones de smoke,
 35 pruebas de Android, 16 casos de la matriz del resolutor y 8 comprobaciones de
 arranque Docker. Todas en verde.
@@ -523,3 +529,115 @@ Requiere `sudo` en este entorno; es una limitación del sandbox, no del proyecto
 - **No** se ha conectado un bot real de WhatsApp. Solo se probó su lógica de
   decisión y su endpoint de simulación.
 - **No** se ha probado ningún UID de terceros: solo sintéticos.
+
+---
+
+## 9. Fase GALAXY CORE — resultados
+
+**Fecha:** 2026-10-27. Ejecutado sobre el código de esta fase.
+
+### 9.1 Suite completa
+
+```
+$ cd backend && ../.venv/bin/python -m pytest -p no:warnings
+459 passed in 19.61s
+```
+
+| Suite | Resultado |
+|---|---|
+| Pruebas totales | **459 passed** |
+| Nuevas en esta fase | **90** |
+| Preexistentes | **369** (todas siguen pasando) |
+| Fallos preexistentes | **0** |
+
+### 9.2 Pruebas nuevas por archivo
+
+| Archivo | Pruebas | Módulo |
+|---|---|---|
+| `test_acceptance_scenarios.py` | 30 | Los 20 escenarios obligatorios |
+| `test_gateway.py` | 22 | Provider Gateway |
+| `test_followers.py` | 22 | Follower Lab |
+| `test_verification.py` | 16 | Verification Engine |
+
+### 9.3 Los 20 escenarios obligatorios
+
+Todos en `tests/test_acceptance_scenarios.py`, numerados según la misión.
+
+| # | Escenario | Prueba | Qué comprueba |
+|---|---|---|---|
+| 1 | UID inválido | `test_scenario_01_invalid_uid` | `accepted=false`, `uid_invalido`, estado `rechazado` |
+| 2 | Región ambigua | `test_scenario_02_ambiguous_region_returns_candidates_not_a_guess` | `region=None`, varias candidatas, sin adivinar |
+| 2b | Región no admitida | `test_scenario_02b_unsupported_region_code_is_rejected` | `region_no_soportada` |
+| 3 | Perfil inexistente | `test_scenario_03_unknown_uid_is_not_found_not_invented` | `no_encontrado`, sin datos inventados |
+| 4 | Fuente no disponible | `test_scenario_04_*` | `no_confirmado`; `no_verificable` |
+| 5 | Datos obsoletos | `test_scenario_05_stale_observation_blocks_confirmation` | Observación vieja → no confirma |
+| 6 | Contrato incompleto | `test_scenario_06_provider_declaring_no_capabilities_is_refused` | Sin capacidades → todo denegado |
+| 7 | Región no admitida (proveedor) | `test_scenario_07_provider_region_mismatch_is_refused` | `US` denegado si solo declara `BR` |
+| 8 | Proveedor real sin autorización | `test_scenario_08_*` | `dispatch_allowed=False`; pipeline rechaza |
+| 9 | Autorización sin referencia | `test_scenario_09_authorization_without_reference_is_blocked` | `False`, motivo «referencia» |
+| 10 | Proveedor que pide contraseña | `test_scenario_10_password_demanding_provider_is_rejected_at_registration` | `proveedor_prohibido` |
+| 11 | HTTP 200 sin entrega verificada | `test_scenario_11_http_200_does_not_confirm` | `http_status=200` y aun así `no_confirmado` |
+| 12 | Incremento calculado por el proveedor | `test_scenario_12_*` | `confirmed=False`, `inconcluso` |
+| 13 | Solicitud duplicada | `test_scenario_13_*` | Cooldown; observación duplicada → 409 |
+| 14 | Timeout con resultado desconocido | `test_scenario_14_timeout_marks_the_request_failed_not_confirmed` | `fallido`, no confirmado |
+| 15 | Reintento potencialmente duplicado | `test_scenario_15_uncertain_error_is_never_auto_retried` | `INCIERTO` → nunca reintenta |
+| 16 | Precio no publicado | `test_scenario_16_*` | `known=False` |
+| 17 | Cuota insuficiente | `test_scenario_17_*` | `fallido`; límite diario por UID |
+| 18 | Retirada del consentimiento | `test_scenario_18_*` | Borrado real, `404`, fuera de listados |
+| 19 | Fallo de persistencia | `test_scenario_19_persistence_failure_does_not_confirm` | La excepción se propaga; nada se declara exitoso |
+| 20 | Saltarse fail-closed | `test_scenario_20_*` | Dry-run off + no autorizado → rechazado |
+
+### 9.4 Prueba explícita: ninguna ruta de error habilita el envío real
+
+```python
+# test_scenario_20_dry_run_off_with_unauthorized_provider_cannot_dispatch
+set_setting("dry_run", False)          # se apaga la simulacion
+register(TemplateLikeProvider())       # proveedor con efectos reales
+result = submit_request(...)
+assert result.accepted is False
+assert result.request.status == "rechazado"
+
+# test_scenario_20b_default_configuration_still_has_no_real_provider
+assert [p.key for p in list_providers()] == ["simulated"]
+assert all(p.performs_real_side_effects is False for p in list_providers())
+```
+
+### 9.5 Smoke test
+
+```
+$ bash scripts/smoke.sh
+74 comprobaciones, todas ok
+SMOKE OK
+```
+
+Secciones nuevas: 12) Follower Lab, 13) Verification Engine, 14) Provider
+Gateway. Cada módulo de solo lectura se verifica comparando `total_requests`
+antes y después: ninguno crea solicitudes.
+
+Ejecutado **3 veces seguidas** para confirmar repetibilidad. La primera versión
+usaba un puerto fijo y fallaba si quedaba un servidor huérfano; ahora el script
+pide un puerto libre al sistema operativo.
+
+### 9.6 Seguridad
+
+```
+$ pip-audit -r requirements.txt
+No known vulnerabilities found
+
+$ bandit -r app
+Total lines of code: 6238
+Low: 1   Medium: 0   High: 0
+```
+
+El hallazgo B311 (`simulated.py:25`) es intencional: `random` determinista para
+contadores reproducibles. Detalle en `docs/SECURITY-REVIEW.md`.
+
+### 9.7 Lo que la Fase GALAXY **no** demuestra
+
+- **No** se ha enviado ningún like real. Sigue sin haber proveedor autorizado.
+- **No** existe una fuente real de verificación: el motor está probado con
+  observaciones inyectadas. Su entrada real no existe todavía.
+- **No** se ha modificado el APK ni probado en dispositivo en esta fase.
+- **No** hay pruebas de carga ni de concurrencia.
+- **No** se ha validado ningún UID real: `validation_state` queda en `pendiente`
+  porque no hay fuente autorizada que valide.

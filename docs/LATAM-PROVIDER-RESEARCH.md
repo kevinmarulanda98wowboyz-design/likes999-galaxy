@@ -447,3 +447,52 @@ gh api /repos/AmericanCracks/Daily-Likes-FreeFire/contents/README.md
 # NUNCA ejecutar en esta fase:
 #   /sendlikes, /add-auto (Frifas, host muerto), ni ningún endpoint de envío
 ```
+
+---
+
+## Clasificación formal de candidatos
+
+La misión pide clasificar cada candidato en `candidate`, `blocked`, `rejected` o
+`verified_for_integration`, con criterios de transición. Definición aplicada:
+
+| Clase | Significado | Criterios de transición |
+|---|---|---|
+| **`verified_for_integration`** | Cumple los requisitos documentados para integrar. **No implica** que se haya demostrado una entrega | Requiere: API documentada, autorización de automatización por escrito, regiones BR/LATAM declaradas y **en funcionamiento**, precio publicado, verificación independiente disponible, tratamiento de UID documentado |
+| **`candidate`** | Sigue vivo y podría llegar a cumplir | → `verified_for_integration` si responde por escrito a las preguntas pendientes; → `rejected` si niega la autorización o no cubre la región |
+| **`blocked`** | Técnicamente viable pero **no se puede avanzar** sin algo que falta (autorización, precio, verificación) | → `candidate` cuando se obtenga el elemento que falta |
+| **`rejected`** | Viola una regla dura: credenciales ajenas, internals de Garena, host muerto o datos ficticios | No hay transición: se descarta |
+
+### Tabla
+
+| Candidato | Clase | Motivo |
+|---|---|---|
+| **FFDEV** (`fflikes.freefire.dev` + `ffinfo.site`) | **`blocked`** | BR/SAC/NA **caídos** en el sitio vivo. Tiene verificación independiente (`ffinfo.site`) pero no API pública ni autorización. → `candidate` si BR vuelve y responden a las preguntas |
+| **LikesFF Global** (`likesff.com.br`) | **`blocked`** | Vivo, cubre BR, publica precios, pero **no tiene API** y sus términos exigen autorización expresa para automatizar. → `candidate` si conceden autorización por escrito |
+| `Yojanxznk/API-LIKES-FREEFIRE` | **`rejected`** | Pool de tokens ajenos (`token_br.json`, `token_ind_visit.json`) |
+| `marcobatistan12-hub/free-fire-like-api` | **`rejected`** | Internals de Garena + contraseña de cuenta invitado + `client_secret` |
+| `Black4445e/free-api-like-freefire` | **`rejected`** | Cuentas invitado con contraseña |
+| `Boubarad` / `mrjackff` | **`rejected`** | Cuentas invitado |
+| Frifas (`hubsdev.com`) | **`rejected`** | Host muerto (NXDOMAIN) |
+| `nyckson06/likesff-v2` (`rexapi.com.br`) | **`rejected`** | Host muerto (NXDOMAIN) |
+| `silvereszno7/api-free-fire-likes` | **`rejected`** | Datos simulados |
+| `josevijuzen-source/freefire-like-api` | **`rejected`** | Juguete en memoria |
+| `User090807/freefire-like-bot-discord` | **`rejected`** | Su propio README dice que no es ejecutable |
+| `freefire-dev/FF_Likes` | **`rejected`** | Solo README e imágenes, sin código |
+
+**Ningún candidato alcanza `verified_for_integration`.** Los dos únicos vivos y
+legítimos (FFDEV y LikesFF Global) están `blocked` por autorización o por
+región caída. Eso es exactamente lo que mantiene el envío real desactivado.
+
+### Qué haría falta para mover algo a `verified_for_integration`
+
+Por orden de valor:
+
+1. **FFDEV responde que BR, SAC y NA vuelven**, y confirma por escrito que
+   permite la automatización, con precio y API documentada.
+2. **LikesFF Global autoriza por escrito** la automatización y publica una API.
+3. **Una fuente de verificación independiente y autorizada** (cualquiera de los
+   dos sirve): resolvería el bloqueante que descalificó a EMON AXC y permitiría
+   que el motor de verificación funcione con datos reales.
+
+Ninguna de las tres se ha obtenido. **No se ha contactado a nadie** en esta
+fase: enviar mensajes no formaba parte del alcance.

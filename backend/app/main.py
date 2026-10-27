@@ -34,7 +34,7 @@ from .config import settings
 from .db import ApiClient, AuditEvent, LikeRequest, get_session, init_db
 from .domain import RequestSource, Role
 from .galaxy import get_galaxy_service
-from .providers import active_resolver, list_providers
+from .providers import active_resolver, get_provider, list_providers
 from .schemas import (
     ApiClientCreated,
     ApiClientIn,
@@ -47,16 +47,29 @@ from .schemas import (
     DiscordSimulateOut,
     EquippedItemOut,
     FieldOut,
+    FollowerEventOut,
+    FollowerIn,
+    FollowerOut,
+    FollowerPageOut,
+    FollowerStateIn,
+    FollowerStatsOut,
+    GatewayEstimateIn,
+    GatewayEstimateOut,
     HealthOut,
     LikeRequestIn,
     LikeRequestOut,
     MetricsOut,
+    ObservationIn,
+    ObservationOut,
     ProfileFullOut,
     ProfileOut,
     ProfileRequestIn,
     ProfileResponseOut,
     ProviderOut,
     ResolveRequestIn,
+    VerificationPolicyOut,
+    VerificationRequestIn,
+    VerificationResultOut,
     ResolveResponse,
     ResultCardIn,
     ResultCardOut,
@@ -661,6 +674,282 @@ def revoke_client(
     session.commit()
     session.refresh(client)
     return _client_out(client)
+
+
+# --------------------------------------------------------------------------- #
+# FOLLOWER LAB (voluntary registry)
+# --------------------------------------------------------------------------- #
+@app.post("/api/followers", response_model=FollowerOut, status_code=201)
+def create_follower(
+    payload: FollowerIn,
+    session: Session = Depends(get_session),
+    client: ApiClient = Depends(require_role(Role.OPERATOR)),
+) -> FollowerOut:
+    """Register a voluntary participant.
+
+    Requires explicit consent. The only identifier stored is the public UID;
+    no password, cookie or session is ever requested or kept.
+    """
+    from .followers import FollowerError, register_follower
+
+    try:
+        follower = register_follower(
+            session,
+            uid=payload.uid,
+            region=payload.region,
+            consent=payload.consent,
+            nickname=payload.nickname,
+            consent_reference=payload.consent_reference,
+            actor=client.name,
+        )
+    except FollowerError as exc:
+        status_code = 409 if exc.code == "seguidor_duplicado" else 400
+        raise HTTPException(status_code=status_code, detail={"code": exc.code, "message": exc.message})
+    return FollowerOut(**follower.to_dict())
+
+
+@app.get("/api/followers", response_model=FollowerPageOut)
+def list_followers_endpoint(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=100),
+    state: str = Query("", max_length=16),
+    region: str = Query("", max_length=8),
+    uid: str = Query("", max_length=32),
+    session: Session = Depends(get_session),
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
+) -> FollowerPageOut:
+    """Paginated, filterable listing. Deleted records are never returned."""
+    from .followers import FollowerError, list_followers
+
+    try:
+        result = list_followers(
+            session, page=page, page_size=page_size, state=state, region=region, uid=uid
+        )
+    except FollowerError as exc:
+        raise HTTPException(status_code=400, detail={"code": exc.code, "message": exc.message})
+    return FollowerPageOut(**result.to_dict())
+
+
+@app.get("/api/followers/stats", response_model=FollowerStatsOut)
+def follower_stats(
+    session: Session = Depends(get_session),
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
+) -> FollowerStatsOut:
+    from .followers import stats
+
+    return FollowerStatsOut(**stats(session))
+
+
+@app.get("/api/followers/{follower_id}", response_model=FollowerOut)
+def get_follower_endpoint(
+    follower_id: int,
+    session: Session = Depends(get_session),
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
+) -> FollowerOut:
+    from .followers import get_follower
+
+    follower = get_follower(session, follower_id)
+    if follower is None or follower.state == "deleted":
+        raise HTTPException(status_code=404, detail="Seguidor no encontrado.")
+    return FollowerOut(**follower.to_dict())
+
+
+@app.post("/api/followers/{follower_id}/state", response_model=FollowerOut)
+def set_follower_state(
+    follower_id: int,
+    payload: FollowerStateIn,
+    session: Session = Depends(get_session),
+    client: ApiClient = Depends(require_role(Role.OPERATOR)),
+) -> FollowerOut:
+    """Pause or resume a follower. Deletion goes through consent withdrawal."""
+    from .followers import FollowerError, get_follower, set_state
+
+    follower = get_follower(session, follower_id)
+    if follower is None or follower.state == "deleted":
+        raise HTTPException(status_code=404, detail="Seguidor no encontrado.")
+    try:
+        follower = set_state(session, follower, payload.state, actor=client.name)
+    except FollowerError as exc:
+        raise HTTPException(status_code=400, detail={"code": exc.code, "message": exc.message})
+    return FollowerOut(**follower.to_dict())
+
+
+@app.delete("/api/followers/{follower_id}", response_model=FollowerOut)
+def withdraw_follower_consent(
+    follower_id: int,
+    session: Session = Depends(get_session),
+    client: ApiClient = Depends(require_role(Role.OPERATOR)),
+) -> FollowerOut:
+    """Withdraw consent and erase the record's data.
+
+    Kept as a row in ``deleted`` state so the withdrawal is auditable and the
+    UID can be registered again later, but every data field is cleared and the
+    record disappears from all listings.
+    """
+    from .followers import FollowerError, get_follower, withdraw_consent
+
+    follower = get_follower(session, follower_id)
+    if follower is None or follower.state == "deleted":
+        raise HTTPException(status_code=404, detail="Seguidor no encontrado.")
+    try:
+        follower = withdraw_consent(session, follower, actor=client.name)
+    except FollowerError as exc:
+        raise HTTPException(status_code=400, detail={"code": exc.code, "message": exc.message})
+    return FollowerOut(**follower.to_dict())
+
+
+@app.get("/api/followers/{follower_id}/events", response_model=list[FollowerEventOut])
+def follower_events_endpoint(
+    follower_id: int,
+    limit: int = Query(100, ge=1, le=500),
+    session: Session = Depends(get_session),
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
+) -> list[FollowerEventOut]:
+    from .followers import follower_events, get_follower
+
+    follower = get_follower(session, follower_id)
+    if follower is None:
+        raise HTTPException(status_code=404, detail="Seguidor no encontrado.")
+    return [FollowerEventOut(**e.to_dict()) for e in follower_events(session, follower_id, limit=limit)]
+
+
+# --------------------------------------------------------------------------- #
+# LIKE VERIFICATION ENGINE
+# --------------------------------------------------------------------------- #
+@app.post("/api/verification/observations", response_model=ObservationOut, status_code=201)
+def record_observation_endpoint(
+    payload: ObservationIn,
+    session: Session = Depends(get_session),
+    client: ApiClient = Depends(require_role(Role.OPERATOR)),
+) -> ObservationOut:
+    """Store a counter reading, with its provenance.
+
+    A reading whose ``source`` is ``provider_dispatch`` is accepted and stored
+    (for audit) but the comparison engine will never let it confirm a
+    delivery. Unknown sources are rejected outright.
+    """
+    from .verification_service import VerificationError, record_observation
+
+    try:
+        uid = normalize_uid(payload.uid)
+    except ValidationError as exc:
+        raise HTTPException(status_code=400, detail={"code": exc.code, "message": exc.message})
+
+    try:
+        row = record_observation(
+            session,
+            uid=uid,
+            region=(payload.region or "").strip().upper()[:8],
+            likes=payload.likes,
+            source=payload.source,
+            source_detail=payload.source_detail,
+            request_id=payload.request_id,
+            partial=payload.partial,
+        )
+    except VerificationError as exc:
+        status_code = 409 if exc.code == "observacion_duplicada" else 400
+        raise HTTPException(status_code=status_code, detail={"code": exc.code, "message": exc.message})
+    return ObservationOut(**row.to_dict())
+
+
+@app.get("/api/verification/observations", response_model=list[ObservationOut])
+def observation_history_endpoint(
+    uid: str = Query(..., max_length=32),
+    limit: int = Query(50, ge=1, le=200),
+    session: Session = Depends(get_session),
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
+) -> list[ObservationOut]:
+    from .verification_service import history
+
+    return [ObservationOut(**r.to_dict()) for r in history(session, uid=uid, limit=limit)]
+
+
+@app.post("/api/verification/evaluate", response_model=VerificationResultOut)
+def evaluate_verification(
+    payload: VerificationRequestIn,
+    session: Session = Depends(get_session),
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
+) -> VerificationResultOut:
+    """Compare two stored observations and return an honest verdict.
+
+    ``confirmed`` is true only for a measured increase between two independent
+    readings. A provider's own reading yields ``inconcluso``, never
+    ``confirmado``.
+    """
+    from .verification_service import VerificationError, evaluate_request
+
+    try:
+        uid = normalize_uid(payload.uid)
+    except ValidationError as exc:
+        raise HTTPException(status_code=400, detail={"code": exc.code, "message": exc.message})
+
+    try:
+        result = evaluate_request(
+            session, uid=uid, before_id=payload.before_id, after_id=payload.after_id
+        )
+    except VerificationError as exc:
+        raise HTTPException(status_code=404, detail={"code": exc.code, "message": exc.message})
+    data = result.to_dict()
+    return VerificationResultOut(
+        verdict=data["verdict"],
+        confirmed=data["confirmed"],
+        delta=data["delta"],
+        before=data["before"],
+        after=data["after"],
+        reasons=data["reasons"],
+    )
+
+
+@app.get("/api/verification/policy", response_model=VerificationPolicyOut)
+def verification_policy(
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
+) -> VerificationPolicyOut:
+    from .verification_service import describe_engine
+
+    return VerificationPolicyOut(**describe_engine())
+
+
+# --------------------------------------------------------------------------- #
+# PROVIDER GATEWAY (capabilities + cost, read-only)
+# --------------------------------------------------------------------------- #
+@app.post("/api/gateway/estimate", response_model=GatewayEstimateOut)
+def gateway_estimate(
+    payload: GatewayEstimateIn,
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
+) -> GatewayEstimateOut:
+    """Report capabilities and cost for a hypothetical request.
+
+    Read-only: it performs no dispatch and spends nothing. It exists so a
+    client can see, before anything happens, whether a region is supported, a
+    price is known and a delivery could ever be confirmed.
+    """
+    from .providers.capabilities import Capability
+    from .providers.gateway import (
+        can_confirm,
+        check_capability,
+        check_region,
+        estimate_cost,
+    )
+
+    provider = get_provider(settings.active_provider)
+    caps = provider.declared_capabilities()
+    cost = estimate_cost(caps, payload.amount, package_code=payload.package_code)
+    region_check = (
+        check_region(caps, payload.region) if payload.region else None
+    )
+    return GatewayEstimateOut(
+        provider=provider.key,
+        cost=cost.to_dict(),
+        region_check=region_check.to_dict() if region_check else {"checked": False},
+        dispatch_check=check_capability(
+            caps, Capability.DISPATCH, what="envio de likes"
+        ).to_dict(),
+        can_confirm=can_confirm(caps).to_dict(),
+        note=(
+            "Solo lectura: no se envia nada ni se consume cuota. Un proveedor que "
+            "no declara una capacidad o una region se considera no compatible."
+        ),
+    )
 
 
 # --------------------------------------------------------------------------- #

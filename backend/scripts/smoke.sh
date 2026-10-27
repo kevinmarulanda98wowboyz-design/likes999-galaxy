@@ -8,7 +8,7 @@
 # Uso:  backend/scripts/smoke.sh [puerto]
 set -u
 
-PORT="${1:-18099}"
+PORT="${1:-}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # Prefer the project virtualenv: the system python3 usually lacks FastAPI.
 if [ -n "${PYTHON:-}" ]; then
@@ -19,6 +19,11 @@ elif [ -x "$ROOT/.venv/bin/python" ]; then
   PY="$ROOT/.venv/bin/python"
 else
   PY="python3"
+fi
+# With no explicit port, ask the OS for a free one. A fixed default collides
+# with a leftover server from an earlier run and produces confusing failures.
+if [ -z "$PORT" ]; then
+  PORT="$("$PY" -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
 fi
 TMP="$(mktemp -d)"
 DB="$TMP/smoke.db"
@@ -137,5 +142,46 @@ curl -s -o /dev/null "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d
 curl -s -o /dev/null "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"1","status":"confirmado","likes_before":1,"likes_after":2}' "http://127.0.0.1:$PORT/api/discord/result-card"
 DREQS_AFTER="$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/metrics" | jq_get '["total_requests"]')"
 check "Discord no crea solicitudes" "$DREQS_BEFORE" "$DREQS_AFTER"
+
+echo "12) FOLLOWER LAB: consentimiento, dedup y borrado"
+check "sin consentimiento = 400" "400" "$(curl -s -o /dev/null -w '%{http_code}' "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"555000111","region":"BR","consent":false}' "http://127.0.0.1:$PORT/api/followers")"
+FOL_ID="$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"555000111","region":"BR","consent":true}' "http://127.0.0.1:$PORT/api/followers" | jq_get '["id"]')"
+check "registro con consentimiento = id" "True" "$([ -n "$FOL_ID" ] && [ "$FOL_ID" != "None" ] && echo True || echo False)"
+check "consentimiento registrado" "True" "$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/followers/$FOL_ID" | jq_get '["consent_given"]')"
+check "region declarada guardada" "BR" "$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/followers/$FOL_ID" | jq_get '["declared_region"]')"
+check "region verificada NO se inventa" "" "$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/followers/$FOL_ID" | jq_get '["verified_region"]')"
+check "duplicado = 409" "409" "$(curl -s -o /dev/null -w '%{http_code}' "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"555000111","region":"BR","consent":true}' "http://127.0.0.1:$PORT/api/followers")"
+check "region no soportada = 400" "400" "$(curl -s -o /dev/null -w '%{http_code}' "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"555000222","region":"MARS","consent":true}' "http://127.0.0.1:$PORT/api/followers")"
+check "retirada de consentimiento = deleted" "deleted" "$(curl -s "${AUTH[@]}" -X DELETE "http://127.0.0.1:$PORT/api/followers/$FOL_ID" | jq_get '["state"]')"
+check "tras retirada = 404" "404" "$(curl -s -o /dev/null -w '%{http_code}' "${AUTH[@]}" "http://127.0.0.1:$PORT/api/followers/$FOL_ID")"
+
+echo "13) LIKE VERIFICATION ENGINE: procedencia y confirmacion"
+OBS1="$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"555000333","region":"BR","likes":1000,"source":"profile_read"}' "http://127.0.0.1:$PORT/api/verification/observations" | jq_get '["id"]')"
+OBS2="$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"555000333","region":"BR","likes":1150,"source":"profile_read"}' "http://127.0.0.1:$PORT/api/verification/observations" | jq_get '["id"]')"
+check "observacion duplicada = 409" "409" "$(curl -s -o /dev/null -w '%{http_code}' "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"555000333","region":"BR","likes":1000,"source":"profile_read"}' "http://127.0.0.1:$PORT/api/verification/observations")"
+check "fuente desconocida = 400" "400" "$(curl -s -o /dev/null -w '%{http_code}' "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"555000333","likes":5,"source":"inventada"}' "http://127.0.0.1:$PORT/api/verification/observations")"
+check "dos lecturas independientes confirman" "True" "$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d "{\"uid\":\"555000333\",\"before_id\":$OBS1,\"after_id\":$OBS2}" "http://127.0.0.1:$PORT/api/verification/evaluate" | jq_get '["confirmed"]')"
+check "delta medido correcto" "150" "$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d "{\"uid\":\"555000333\",\"before_id\":$OBS1,\"after_id\":$OBS2}" "http://127.0.0.1:$PORT/api/verification/evaluate" | jq_get '["delta"]')"
+P1="$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"555000444","region":"BR","likes":500,"source":"provider_dispatch"}' "http://127.0.0.1:$PORT/api/verification/observations" | jq_get '["id"]')"
+P2="$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"555000444","region":"BR","likes":700,"source":"provider_dispatch"}' "http://127.0.0.1:$PORT/api/verification/observations" | jq_get '["id"]')"
+check "el proveedor NO puede confirmar" "False" "$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d "{\"uid\":\"555000444\",\"before_id\":$P1,\"after_id\":$P2}" "http://127.0.0.1:$PORT/api/verification/evaluate" | jq_get '["confirmed"]')"
+check "el proveedor da inconcluso" "inconcluso" "$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d "{\"uid\":\"555000444\",\"before_id\":$P1,\"after_id\":$P2}" "http://127.0.0.1:$PORT/api/verification/evaluate" | jq_get '["verdict"]')"
+check "sin observaciones = no_verificable" "no_verificable" "$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"555000555"}' "http://127.0.0.1:$PORT/api/verification/evaluate" | jq_get '["verdict"]')"
+# La verificacion es de solo lectura: no debe crear solicitudes de likes.
+VREQS_BEFORE="$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/metrics" | jq_get '["total_requests"]')"
+curl -s -o /dev/null "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"uid":"555000666","likes":10,"source":"manual"}' "http://127.0.0.1:$PORT/api/verification/observations"
+VREQS_AFTER="$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/metrics" | jq_get '["total_requests"]')"
+check "verificacion no crea solicitudes" "$VREQS_BEFORE" "$VREQS_AFTER"
+
+echo "14) PROVIDER GATEWAY: capacidades explicitas y coste (solo lectura)"
+check "gateway estimate responde" "simulated" "$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"amount":100,"region":"BR"}' "http://127.0.0.1:$PORT/api/gateway/estimate" | jq_get '["provider"]')"
+check "region declarada se acepta" "True" "$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"amount":100,"region":"BR"}' "http://127.0.0.1:$PORT/api/gateway/estimate" | jq_get '["region_check"]["allowed"]')"
+check "region NO declarada se rechaza" "False" "$(curl -s "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"amount":100,"region":"MARS"}' "http://127.0.0.1:$PORT/api/gateway/estimate" | jq_get '["region_check"]["allowed"]')"
+check "sin clave = 401" "401" "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"amount":100}' "http://127.0.0.1:$PORT/api/gateway/estimate")"
+# El gateway es de solo lectura: no debe crear solicitudes.
+GREQS_BEFORE="$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/metrics" | jq_get '["total_requests"]')"
+curl -s -o /dev/null "${AUTH[@]}" -X POST -H 'Content-Type: application/json' -d '{"amount":100,"region":"BR"}' "http://127.0.0.1:$PORT/api/gateway/estimate"
+GREQS_AFTER="$(curl -s "${AUTH[@]}" "http://127.0.0.1:$PORT/api/metrics" | jq_get '["total_requests"]')"
+check "gateway no crea solicitudes" "$GREQS_BEFORE" "$GREQS_AFTER"
 
 if [ "$fail" -eq 0 ]; then echo "SMOKE OK"; else echo "SMOKE FAILED"; exit 1; fi

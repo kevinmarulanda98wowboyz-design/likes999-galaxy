@@ -31,8 +31,28 @@ Estados válidos: `solicitado`, `enviado`, `simulado`, `confirmado`,
   - `providers/profile.py` — resolutores de perfil/región (solo lectura).
   - `providers/region_map.py` — mapeo región↔clúster, **de terceros y de baja
     confianza**; solo sirve para razonar sobre ambigüedad.
+  - `providers/capabilities.py` — **Fase GALAXY.** Declaración explícita de
+    capacidades, regiones y paquetes. **Nada es compatible por defecto**: una
+    capacidad no declarada no existe; una lista de regiones vacía significa
+    "ninguna", nunca "todas".
+  - `providers/gateway.py` — **Fase GALAXY.** Política: comprobación de
+    capacidades y región, estimación de coste, clasificación de errores y
+    política de reintentos. Regla clave: un error `INCIERTO` (p. ej. timeout)
+    **nunca** se reintenta automáticamente; un código desconocido se clasifica
+    como `PERMANENTE`, no como inofensivo.
   - `providers/template.py` — esqueleto para un futuro proveedor legítimo:
     **sin endpoints y deshabilitado**; no puede hacer una petición.
+- `backend/app/followers.py` — **Fase GALAXY.** Follower Lab: registro de
+  seguidores voluntarios. Consentimiento explícito obligatorio y revocable,
+  borrado real de datos, dedup por (uid, región), paginación con tope de 100.
+  Nunca pide contraseña, cookie ni sesión. Nunca deduce región.
+- `backend/app/verification.py` — **Fase GALAXY.** Motor de verificación (lógica
+  pura). Distingue procedencia de cada lectura: solo `PROFILE_READ` y `MANUAL`
+  son independientes. `PROVIDER_DISPATCH` se guarda pero **nunca confirma**.
+  Veredictos: `confirmado`, `sin_cambio`, `descenso`, `inconcluso`,
+  `no_verificable`.
+- `backend/app/verification_service.py` — **Fase GALAXY.** Persistencia de
+  observaciones, supresión de duplicados y evaluación por ids.
 - `backend/app/main.py` — API FastAPI + panel `/admin`.
 - `backend/app/whatsapp.py` — **Fase 4.** Parser/planificador/respuesta puros del
   comando `/like UID` del bot. Sin red ni base de datos. Nunca inventa región.

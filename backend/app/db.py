@@ -191,6 +191,161 @@ class AuditEvent(Base):
         }
 
 
+class Follower(Base):
+    """A voluntarily registered participant (FOLLOWER LAB).
+
+    Privacy posture: the only identifier stored is the public in-game UID. No
+    password, cookie, session token or personal data is ever requested or kept.
+    ``declared_region`` is what the person told us; ``verified_region`` is what
+    an authorized read-only source confirmed. They are separate columns on
+    purpose so the two are never confused.
+
+    Consent is recorded with a timestamp and can be withdrawn, which deletes
+    the row (see ``app/followers.py``).
+    """
+
+    __tablename__ = "followers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    uid: Mapped[str] = mapped_column(String(32), index=True)
+    #: What the participant said. Uppercase, from our allowlist.
+    declared_region: Mapped[str] = mapped_column(String(8), default="", index=True)
+    #: What an authorized source confirmed. Empty until confirmed; never guessed.
+    verified_region: Mapped[str] = mapped_column(String(8), default="")
+
+    nickname: Mapped[str] = mapped_column(String(64), default="")
+
+    #: UID validation state: pendiente | validado | invalido | no_encontrado.
+    validation_state: Mapped[str] = mapped_column(String(24), default="pendiente")
+    validation_detail: Mapped[str] = mapped_column(String(200), default="")
+
+    #: active | paused | deleted. Withdrawal sets ``deleted`` and clears consent.
+    state: Mapped[str] = mapped_column(String(16), default="active", index=True)
+
+    #: Consent is explicit and timestamped; there is no default "true".
+    consent_given: Mapped[bool] = mapped_column(default=False)
+    consent_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    consent_reference: Mapped[str] = mapped_column(String(64), default="")
+
+    #: Last counter value *observed* (never declared by a provider) and where.
+    last_likes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_likes_source: Mapped[str] = mapped_column(String(64), default="")
+    last_observed_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
+    )
+
+    __table_args__ = (
+        Index("ix_followers_uid_region", "uid", "declared_region"),
+    )
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "uid": self.uid,
+            "declared_region": self.declared_region,
+            "verified_region": self.verified_region,
+            "nickname": self.nickname,
+            "validation_state": self.validation_state,
+            "validation_detail": self.validation_detail,
+            "state": self.state,
+            "consent_given": self.consent_given,
+            "consent_at": self.consent_at.isoformat() if self.consent_at else None,
+            "last_likes": self.last_likes,
+            "last_likes_source": self.last_likes_source,
+            "last_observed_at": (
+                self.last_observed_at.isoformat() if self.last_observed_at else None
+            ),
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class FollowerEvent(Base):
+    """Append-only history of relevant changes to a follower record."""
+
+    __tablename__ = "follower_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    follower_id: Mapped[int] = mapped_column(ForeignKey("followers.id"), index=True)
+
+    kind: Mapped[str] = mapped_column(String(32))
+    detail: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "follower_id": self.follower_id,
+            "kind": self.kind,
+            "detail": self.detail,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class CounterObservation(Base):
+    """A stored counter reading (LIKE VERIFICATION ENGINE).
+
+    Deliberately keeps the *source* of every value. A reading produced by the
+    same provider that dispatched likes is stored as ``provider_dispatch`` and
+    can never be used to confirm anything.
+    """
+
+    __tablename__ = "counter_observations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    uid: Mapped[str] = mapped_column(String(32), index=True)
+    region: Mapped[str] = mapped_column(String(8), default="")
+
+    likes: Mapped[int] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(String(32), index=True)
+    source_detail: Mapped[str] = mapped_column(String(128), default="")
+
+    #: Link to the request this observation helps evaluate, when applicable.
+    request_id: Mapped[int | None] = mapped_column(
+        ForeignKey("like_requests.id"), nullable=True, index=True
+    )
+
+    validity: Mapped[str] = mapped_column(String(16), default="valida")
+    notes: Mapped[str] = mapped_column(Text, default="")
+
+    #: Set when this row has already been used as a baseline, to prevent a
+    #: single reading from being counted twice in different comparisons.
+    used_as_baseline_for: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    observed_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    __table_args__ = (
+        Index("ix_observations_uid_source_observed", "uid", "source", "observed_at"),
+    )
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "uid": self.uid,
+            "region": self.region,
+            "likes": self.likes,
+            "source": self.source,
+            "source_detail": self.source_detail,
+            "request_id": self.request_id,
+            "validity": self.validity,
+            "notes": self.notes,
+            "observed_at": self.observed_at.isoformat() if self.observed_at else None,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
 _engine = create_engine(
     settings.database_url,
     echo=False,

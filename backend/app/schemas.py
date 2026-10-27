@@ -346,3 +346,138 @@ class ResultCardOut(BaseModel):
     likes_before: int | None = None
     likes_after: int | None = None
     likes_added: int | None = None
+
+
+# --------------------------------------------------------------------------- #
+# FOLLOWER LAB
+# --------------------------------------------------------------------------- #
+class FollowerIn(BaseModel):
+    """Registration of a voluntary participant.
+
+    ``consent`` must be an explicit ``true``. There is no default: a client
+    that forgets it gets a 4xx rather than an accidental registration.
+    """
+
+    uid: str | int = Field(..., description="UID publico de Free Fire.")
+    region: str = Field(..., description="Region declarada por el participante.")
+    consent: bool = Field(False, description="Debe ser true; no hay valor por defecto.")
+    nickname: str = Field("", max_length=64, description="Opcional. No es dato personal obligatorio.")
+    consent_reference: str = Field("", max_length=64)
+
+
+class FollowerOut(BaseModel):
+    id: int
+    uid: str
+    declared_region: str
+    verified_region: str
+    nickname: str
+    validation_state: str
+    validation_detail: str
+    state: str
+    consent_given: bool
+    consent_at: str | None
+    last_likes: int | None
+    last_likes_source: str
+    last_observed_at: str | None
+    created_at: str | None
+    updated_at: str | None
+
+
+class FollowerPageOut(BaseModel):
+    items: list[FollowerOut]
+    total: int
+    page: int
+    page_size: int
+    pages: int
+
+
+class FollowerStateIn(BaseModel):
+    state: str = Field(..., description="active | paused")
+
+
+class FollowerEventOut(BaseModel):
+    id: int
+    follower_id: int
+    kind: str
+    detail: str
+    created_at: str | None
+
+
+class FollowerStatsOut(BaseModel):
+    active: int
+    paused: int
+    deleted: int
+    allowed_regions: list[str]
+
+
+# --------------------------------------------------------------------------- #
+# LIKE VERIFICATION ENGINE
+# --------------------------------------------------------------------------- #
+class ObservationIn(BaseModel):
+    """One counter reading submitted for storage.
+
+    ``source`` must be one of the known sources. A reading attributed to the
+    dispatching provider is stored but can never confirm a delivery.
+    """
+
+    uid: str | int
+    region: str = ""
+    likes: int = Field(..., ge=0, le=100_000_000)
+    source: str = Field(..., description="profile_read | provider_dispatch | manual | simulated")
+    source_detail: str = Field("", max_length=128)
+    request_id: int | None = None
+    partial: bool = False
+
+
+class ObservationOut(BaseModel):
+    id: int
+    uid: str
+    region: str
+    likes: int
+    source: str
+    source_detail: str
+    request_id: int | None
+    validity: str
+    notes: str
+    observed_at: str | None
+    created_at: str | None
+
+
+class VerificationRequestIn(BaseModel):
+    uid: str | int
+    before_id: int | None = None
+    after_id: int | None = None
+
+
+class VerificationResultOut(BaseModel):
+    verdict: str
+    confirmed: bool
+    delta: int | None
+    before: dict | None = None
+    after: dict | None = None
+    reasons: list[str]
+
+
+class VerificationPolicyOut(BaseModel):
+    policy: dict
+    independent_sources: list[str]
+    duplicate_window_seconds: int
+    note: str
+
+
+# --------------------------------------------------------------------------- #
+# PROVIDER GATEWAY
+# --------------------------------------------------------------------------- #
+class GatewayEstimateIn(BaseModel):
+    amount: int = Field(..., ge=1, le=1000)
+    region: str = Field("", description="Opcional; si se indica, se comprueba.")
+    package_code: str = Field("", max_length=64)
+
+
+class GatewayEstimateOut(BaseModel):
+    provider: str
+    cost: dict
+    region_check: dict
+    dispatch_check: dict
+    can_confirm: dict
+    note: str

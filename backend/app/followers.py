@@ -1,0 +1,300 @@
+"""FOLLOWER LAB: voluntary participant registry.
+
+Design posture
+--------------
+* **Consent is required and revocable.** A record cannot be created without an
+  explicit ``consent`` flag; withdrawal sets the record to ``deleted`` and
+  clears the consent fields, and the row is then hidden from every listing.
+* **Minimum data.** The only identifier kept is the public in-game UID. No
+  password, cookie, session or personal data is requested or stored.
+* **Declared vs verified region are different things.** The user's declaration
+  is never promoted to a verified region by inference.
+* **No guessing regions.** A region must come from the allowlist; the service
+  never fills one in.
+* **Bounded queries.** Every listing is paginated and capped, with an optional
+  filter, so a large table cannot be walked in one request.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from dataclasses import dataclass
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from .config import settings
+from .db import Follower, FollowerEvent
+from .validation import ValidationError, normalize_region, normalize_uid
+
+#: Hard ceiling on page size, independent of what a client asks for.
+MAX_PAGE_SIZE = 100
+DEFAULT_PAGE_SIZE = 25
+
+#: Allowed states.
+STATES = ("active", "paused", "deleted")
+
+
+def _utcnow() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
+class FollowerError(Exception):
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+@dataclass
+class FollowerPage:
+    items: list[Follower]
+    total: int
+    page: int
+    page_size: int
+
+    def to_dict(self) -> dict:
+        return {
+            "items": [f.to_dict() for f in self.items],
+            "total": self.total,
+            "page": self.page,
+            "page_size": self.page_size,
+            "pages": (self.total + self.page_size - 1) // self.page_size if self.page_size else 0,
+        }
+
+
+def _event(session: Session, follower: Follower, kind: str, detail: str = "") -> None:
+    session.add(FollowerEvent(follower_id=follower.id, kind=kind, detail=detail))
+
+
+def _clamp_page(page: object, page_size: object) -> tuple[int, int]:
+    try:
+        p = int(page)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        p = 1
+    try:
+        size = int(page_size)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        size = DEFAULT_PAGE_SIZE
+    p = max(1, p)
+    size = max(1, min(MAX_PAGE_SIZE, size))
+    return p, size
+
+
+def register_follower(
+    session: Session,
+    *,
+    uid: object,
+    region: object,
+    consent: object,
+    nickname: object = "",
+    consent_reference: str = "",
+    actor: str = "",
+) -> Follower:
+    """Create a follower record.
+
+    Raises :class:`FollowerError` for anything that should be a clean 4xx:
+    missing consent, bad UID, unsupported region, or a duplicate.
+    """
+    if consent is not True:
+        # Accept only an explicit boolean True; "yes"/1 are not consent.
+        raise FollowerError(
+            "consentimiento_requerido",
+            "Se requiere consentimiento explicito para registrar un seguidor.",
+        )
+
+    try:
+        norm_uid = normalize_uid(uid)
+    except ValidationError as exc:
+        raise FollowerError(exc.code, exc.message)
+
+    try:
+        norm_region = normalize_region(region)
+    except ValidationError as exc:
+        raise FollowerError(exc.code, exc.message)
+
+    # Deduplicate on (uid, declared_region), ignoring deleted records so a
+    # withdrawn participant can register again later if they wish.
+    existing = session.execute(
+        select(Follower).where(
+            Follower.uid == norm_uid,
+            Follower.declared_region == norm_region,
+            Follower.state != "deleted",
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        raise FollowerError(
+            "seguidor_duplicado",
+            f"Ya existe un seguidor activo con UID {norm_uid} en la region {norm_region}.",
+        )
+
+    follower = Follower(
+        uid=norm_uid,
+        declared_region=norm_region,
+        nickname=str(nickname or "")[:64],
+        state="active",
+        consent_given=True,
+        consent_at=_utcnow(),
+        consent_reference=str(consent_reference or "")[:64],
+        validation_state="pendiente",
+    )
+    session.add(follower)
+    session.flush()
+    _event(session, follower, "registrado", f"region declarada {norm_region}")
+    session.commit()
+    return follower
+
+
+def get_follower(session: Session, follower_id: int) -> Follower | None:
+    return session.get(Follower, follower_id)
+
+
+def list_followers(
+    session: Session,
+    *,
+    page: object = 1,
+    page_size: object = DEFAULT_PAGE_SIZE,
+    state: str = "",
+    region: str = "",
+    uid: str = "",
+) -> FollowerPage:
+    """Paginated listing with optional filters. Never returns deleted rows."""
+    p, size = _clamp_page(page, page_size)
+
+    conditions = [Follower.state != "deleted"]
+    if state:
+        if state not in STATES:
+            raise FollowerError("estado_invalido", f"Estado desconocido: {state}.")
+        conditions.append(Follower.state == state)
+    if region:
+        conditions.append(Follower.declared_region == str(region).strip().upper())
+    if uid:
+        # Partial match on digits only; the column is indexed on uid.
+        conditions.append(Follower.uid.like(f"%{str(uid).strip()}%"))
+
+    total = session.execute(
+        select(func.count(Follower.id)).where(*conditions)
+    ).scalar() or 0
+
+    rows = (
+        session.execute(
+            select(Follower)
+            .where(*conditions)
+            .order_by(Follower.id.desc())
+            .offset((p - 1) * size)
+            .limit(size)
+        )
+        .scalars()
+        .all()
+    )
+    return FollowerPage(items=list(rows), total=total, page=p, page_size=size)
+
+
+def set_state(session: Session, follower: Follower, state: str, *, actor: str = "") -> Follower:
+    """Change a follower's state (active/paused). Deleting goes via withdraw."""
+    if state not in ("active", "paused"):
+        raise FollowerError(
+            "estado_invalido",
+            "Solo se puede pasar a 'active' o 'paused'; para eliminar, retira el consentimiento.",
+        )
+    if follower.state == "deleted":
+        raise FollowerError(
+            "seguidor_eliminado",
+            "El registro fue eliminado por retirada de consentimiento y no puede reactivarse.",
+        )
+    previous = follower.state
+    follower.state = state
+    follower.updated_at = _utcnow()
+    _event(session, follower, f"estado:{previous}->{state}", actor)
+    session.commit()
+    return follower
+
+
+def withdraw_consent(session: Session, follower: Follower, *, actor: str = "") -> Follower:
+    """Withdraw consent and erase the record's data.
+
+    The row is kept in ``deleted`` state (so the UID can be re-registered and
+    so the deletion itself is auditable) but every data field is cleared and
+    the record is excluded from all listings.
+    """
+    _event(session, follower, "consentimiento_retirado", actor)
+    follower.consent_given = False
+    follower.consent_at = None
+    follower.consent_reference = ""
+    follower.nickname = ""
+    follower.verified_region = ""
+    follower.validation_state = "pendiente"
+    follower.validation_detail = "Registro eliminado por retirada de consentimiento."
+    follower.last_likes = None
+    follower.last_likes_source = ""
+    follower.last_observed_at = None
+    follower.state = "deleted"
+    follower.updated_at = _utcnow()
+    session.commit()
+    return follower
+
+
+def record_observation(
+    session: Session,
+    follower: Follower,
+    *,
+    likes: int,
+    source: str,
+    observed_at: dt.datetime | None = None,
+) -> Follower:
+    """Update the last *observed* counter for a follower.
+
+    Only an observed value from a named source may be stored; a provider's
+    self-reported number must never be passed here.
+    """
+    if follower.state == "deleted":
+        raise FollowerError(
+            "seguidor_eliminado", "No se registran observaciones de un registro eliminado."
+        )
+    if not isinstance(likes, int) or isinstance(likes, bool) or likes < 0:
+        raise FollowerError("contador_invalido", "El contador debe ser un entero no negativo.")
+    if not source:
+        raise FollowerError(
+            "fuente_requerida",
+            "Toda observacion debe indicar su fuente; no se guardan valores sin procedencia.",
+        )
+    follower.last_likes = likes
+    follower.last_likes_source = str(source)[:64]
+    follower.last_observed_at = observed_at or _utcnow()
+    follower.updated_at = _utcnow()
+    _event(session, follower, "observacion", f"{likes} desde {source}")
+    session.commit()
+    return follower
+
+
+def follower_events(session: Session, follower_id: int, *, limit: int = 100) -> list[FollowerEvent]:
+    limit = max(1, min(500, int(limit)))
+    return list(
+        session.execute(
+            select(FollowerEvent)
+            .where(FollowerEvent.follower_id == follower_id)
+            .order_by(FollowerEvent.id.desc())
+            .limit(limit)
+        )
+        .scalars()
+        .all()
+    )
+
+
+def stats(session: Session) -> dict:
+    """Small aggregate for the admin panel; excludes deleted records."""
+    active = session.execute(
+        select(func.count(Follower.id)).where(Follower.state == "active")
+    ).scalar() or 0
+    paused = session.execute(
+        select(func.count(Follower.id)).where(Follower.state == "paused")
+    ).scalar() or 0
+    deleted = session.execute(
+        select(func.count(Follower.id)).where(Follower.state == "deleted")
+    ).scalar() or 0
+    return {
+        "active": active,
+        "paused": paused,
+        "deleted": deleted,
+        "allowed_regions": list(settings.allowed_regions),
+    }

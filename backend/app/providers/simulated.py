@@ -17,6 +17,7 @@ import time
 
 from ..domain import ProviderOutcome
 from .base import CounterReading, DispatchResult, LikeProvider, ProviderError
+from .capabilities import Capability, Package, ProviderCapabilities
 
 
 def _seeded_rng(uid: str, region: str) -> random.Random:
@@ -31,6 +32,35 @@ class SimulatedProvider(LikeProvider):
     supports_reading = True
     supports_dispatch = True
     regions = ("BR", "SAC", "US", "NA")
+
+    #: What the simulation *models*. This is a test double, so the declaration
+    #: describes the fake provider's shape, not a real service's promises. The
+    #: counters it exposes are in-memory and cost nothing; ``INDEPENDENT_
+    #: VERIFICATION`` is declared because ``read_counter`` and ``request_likes``
+    #: are separate operations here, which is exactly the shape the pipeline's
+    #: before/after logic needs to be exercised. It is a simulation of
+    #: independence, not real evidence.
+    capabilities = ProviderCapabilities(
+        capabilities=frozenset(
+            {
+                Capability.READ_COUNTER,
+                Capability.DISPATCH,
+                Capability.REGION_DETECTION,
+                Capability.UID_VALIDATION,
+                Capability.PACKAGE_CATALOG,
+                Capability.COST_ESTIMATE,
+                Capability.STATUS_QUERY,
+                Capability.IDEMPOTENCY,
+                Capability.INDEPENDENT_VERIFICATION,
+            }
+        ),
+        regions=("BR", "SAC", "US", "NA"),
+        packages=(
+            Package(code="sim-100", likes=100, price_minor=0, currency="SIM"),
+            Package(code="sim-500", likes=500, price_minor=0, currency="SIM"),
+            Package(code="sim-1000", likes=1000, price_minor=0, currency="SIM"),
+        ),
+    )
 
     #: Injected failure modes for tests. One of:
     #: None, "timeout", "reject", "error", "no_change", "read_unavailable".

@@ -11,6 +11,7 @@ import com.kevin999.likes.data.InMemoryApiKeyStore
 import com.kevin999.likes.data.LikeRequestDto
 import com.kevin999.likes.data.LikesRepository
 import com.kevin999.likes.data.ProviderDto
+import com.kevin999.likes.data.ProfileDto
 import com.kevin999.likes.data.SubmitOutcome
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +37,12 @@ data class UiState(
     val apiKeyMasked: String = "",
     //: Set when the backend rejected our credentials; clears on a new key.
     val authError: String? = null,
+    //: Result of the last read-only profile lookup, if any.
+    val profile: ProfileDto? = null,
+    //: True while a profile lookup is in flight.
+    val resolving: Boolean = false,
+    //: True when the backend could not pin a single region code.
+    val regionAmbiguous: Boolean = false,
 )
 
 class LikesViewModel(
@@ -105,6 +112,74 @@ class LikesViewModel(
     fun onUidChange(value: String) {
         // Digits only: the backend rejects anything else anyway.
         _state.update { it.copy(uid = value.filter { c -> c.isDigit() }) }
+    }
+
+    /**
+     * Resolves the current UID to a profile and region via the read-only
+     * backend endpoint.
+     *
+     * On a conclusive result the region field is filled in automatically. On an
+     * ambiguous result the field is left untouched and the candidate regions
+     * are surfaced, so the operator picks one deliberately instead of the app
+     * guessing.
+     */
+    fun resolveProfile() {
+        val uid = _state.value.uid.trim()
+        if (uid.isEmpty()) {
+            _state.update {
+                it.copy(lastMessage = "Introduce un UID.", lastMessageIsError = true)
+            }
+            return
+        }
+        if (!_state.value.hasApiKey) {
+            _state.update {
+                it.copy(
+                    lastMessage = "Configura primero la clave de API del backend.",
+                    lastMessageIsError = true,
+                )
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _state.update { it.copy(resolving = true, lastMessage = null) }
+            repository.resolve(uid)
+                .onSuccess { response ->
+                    val p = response.profile
+                    val message = buildString {
+                        append("Resolucion: ${p.status}")
+                        if (!p.nickname.isNullOrBlank()) append(" | ${p.nickname}")
+                        if (p.likesVerified && p.likes != null) {
+                            append(" | ${p.likes} likes (medidos)")
+                        } else {
+                            append(" | contador no verificado")
+                        }
+                    }
+                    _state.update {
+                        it.copy(
+                            profile = p,
+                            resolving = false,
+                            // Only adopt the region when it is a single code.
+                            region = p.region ?: it.region,
+                            regionAmbiguous = p.region == null,
+                            lastMessage = message,
+                            lastMessageIsError = false,
+                        )
+                    }
+                }
+                .onFailure { t ->
+                    _state.update {
+                        it.copy(
+                            resolving = false,
+                            regionAmbiguous = false,
+                            lastMessage = "No se pudo resolver el perfil: " +
+                                (t.message ?: "error desconocido"),
+                            lastMessageIsError = true,
+                            authError = authErrorFor(t) ?: it.authError,
+                        )
+                    }
+                }
+        }
     }
 
     fun onRegionChange(value: String) {

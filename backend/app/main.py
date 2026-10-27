@@ -33,7 +33,7 @@ from . import db as db_module
 from .config import settings
 from .db import ApiClient, AuditEvent, LikeRequest, get_session, init_db
 from .domain import RequestSource, Role
-from .providers import list_providers
+from .providers import active_resolver, list_providers
 from .schemas import (
     ApiClientCreated,
     ApiClientIn,
@@ -43,7 +43,10 @@ from .schemas import (
     LikeRequestIn,
     LikeRequestOut,
     MetricsOut,
+    ProfileOut,
     ProviderOut,
+    ResolveRequestIn,
+    ResolveResponse,
     SubmitResponse,
 )
 from .security import (
@@ -54,6 +57,7 @@ from .security import (
     require_role,
 )
 from .service import submit_request
+from .validation import ValidationError, normalize_uid
 
 logger = logging.getLogger("likes999")
 
@@ -121,6 +125,47 @@ def health() -> HealthOut:
 @app.get("/api/providers", response_model=list[ProviderOut])
 def providers(_: ApiClient = Depends(require_role(Role.VIEWER))) -> list[ProviderOut]:
     return [ProviderOut(**p.describe()) for p in list_providers()]
+
+
+@app.post("/api/resolve", response_model=ResolveResponse)
+def resolve_profile(
+    payload: ResolveRequestIn,
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
+) -> ResolveResponse:
+    """Resolve a UID to a profile and region, using the active read-only resolver.
+
+    This endpoint never sends likes and never mutates anything. It exists so a
+    client can implement "type only a UID": it returns the nickname and like
+    counter when known, and an explicit uncertainty status when the region
+    cannot be pinned to a single code.
+
+    Requires only the ``viewer`` role: reading a public profile is not a
+    privileged operation, unlike dispatching a like request.
+    """
+    from .providers.profile import ProfileResult, ResolutionStatus
+
+    try:
+        uid = normalize_uid(payload.uid)
+    except ValidationError as exc:
+        # A malformed UID is a normal outcome for this endpoint, not a server
+        # error: report it with the same status vocabulary the resolver uses.
+        invalid = ProfileResult(
+            uid=str(payload.uid)[:32],
+            status=ResolutionStatus.UID_INVALIDO,
+            source="validation",
+            detail=exc.message,
+        )
+        return ResolveResponse(
+            resolved=False,
+            profile=ProfileOut(**invalid.to_dict(), resolver="validation"),
+        )
+
+    resolver = active_resolver()
+    result = resolver.resolve(uid)
+    return ResolveResponse(
+        resolved=result.is_conclusive,
+        profile=ProfileOut(**result.to_dict(), resolver=resolver.key),
+    )
 
 
 @app.get("/api/whoami", response_model=ApiClientOut)

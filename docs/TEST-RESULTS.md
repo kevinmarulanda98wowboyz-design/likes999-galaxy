@@ -1,12 +1,12 @@
 # Resultados de pruebas y evidencias
 
 **Fecha de ejecución:** 2026-10-27
-**Versión:** backend 0.2.0 · APK 0.2.0 (versionCode 2)
+**Versión:** backend 0.3.0 · APK 0.3.0 (versionCode 3)
 **Entorno:** Debian 13 (trixie), Python 3.13.15, OpenJDK 21.0.12, Android SDK
 platform 35 / build-tools 35.0.0, Gradle 8.11.1, Docker 29.9.2.
 
-**Resumen:** 131 pruebas de backend, 19/19 comprobaciones de smoke, 29 pruebas de
-Android y 8 comprobaciones de arranque Docker. Todas en verde.
+**Resumen (Fase 2):** 166 pruebas de backend, 26/26 comprobaciones de smoke,
+32 pruebas de Android y 8 comprobaciones de arranque Docker. Todas en verde.
 
 ---
 
@@ -21,7 +21,7 @@ cd backend && python -m pytest
 Resultado:
 
 ```
-131 passed, 1 warning in ~4s
+166 passed, 1 warning in ~6s
 ```
 
 Cobertura por área (archivos en `backend/tests/`):
@@ -30,8 +30,10 @@ Cobertura por área (archivos en `backend/tests/`):
 |---|---|
 | `test_validation.py` | UID (dígitos, longitud, cero iniciales, rechazo de credenciales), región (allowlist), cantidad, y redacción de secretos en JSON y texto. |
 | `test_service.py` | Semántica de estados, deduplicación, límites por UID/IP/global, persistencia en SQLite tras reinicio, cadena de auditoría, no almacenamiento de credenciales. |
-| `test_api.py` | Endpoints HTTP reales (health, providers, requests, events, metrics, admin) con TestClient. |
+| `test_api.py` | Endpoints HTTP reales (health, providers, requests, events, metrics, admin, **resolve**) con TestClient. |
 | `test_security.py` | Clave API obligatoria, cabeceras `X-API-Key` y `Bearer`, hash HMAC-SHA256 con pepper, roles `viewer`/`operator`/`admin` (401 sin credenciales, 403 con rol insuficiente), HTTP Basic del panel y rechazo de arranque inseguro en `production`. |
+| `test_profile_resolution.py` | **Fase 2.** Mapa de regiones (incluida la marca `INFERRED_REGIONS` para SAC)/clústeres, estados del resolutor (`resuelta`/`ambigua`/`no_encontrado`/`uid_invalido`/`indeterminada`), ambigüedad del clúster US, resolutor remoto deshabilitado por defecto, errores de red/HTTP y selección segura del resolutor activo. |
+| `test_resolve_integration.py` | **Fase 2.** Seam resolución → envío: una región resuelta fuera de la allowlist se rechaza honestamente; las regiones LATAM nunca son resolubles de forma concluyente; el resolutor no crea filas. |
 
 La advertencia es de Starlette (`httpx` deprecado en `TestClient`); no afecta al
 resultado.
@@ -58,7 +60,7 @@ Comando (autodetecta el virtualenv):
 bash backend/scripts/smoke.sh
 ```
 
-Resultado: **19/19 comprobaciones OK** (`SMOKE OK`).
+Resultado: **26/26 comprobaciones OK** (`SMOKE OK`).
 
 ```
 1) /health (publico)
@@ -84,6 +86,14 @@ Resultado: **19/19 comprobaciones OK** (`SMOKE OK`).
 6) Gestion de clientes (admin)
   ok   crear cliente = 201
   ok   listar clientes = 200
+7) POST /api/resolve (solo UID, solo lectura)
+  ok   resolve sin clave = 401
+  ok   perfil resuelto
+  ok   region unica = IND
+  ok   perfil ambiguo no fija region
+  ok   perfil ambiguo reporta estado
+  ok   UID invalido en resolve
+  ok   UID desconocido
 SMOKE OK
 ```
 
@@ -124,6 +134,47 @@ Rechazos comprobados por HTTP:
 | Segunda solicitud idéntica | `accepted=false`, `duplicado_en_espera` |
 | UID `"abc"` | `accepted=false`, `uid_invalido` |
 | Región `"ZZ"` | `accepted=false`, `region_no_soportada` |
+
+### Resolución de perfil por UID (Fase 2)
+
+`POST /api/resolve` con solo el UID. Respuesta de un perfil concluyente:
+
+```json
+{
+  "resolved": true,
+  "profile": {
+    "uid": "200000002", "status": "resuelta", "nickname": "IndiaPlayer",
+    "region": "IND", "likes": 555, "source": "offline-catalog:1.0.0",
+    "candidate_regions": ["IND"],
+    "detail": "Perfil encontrado en el cluster 'ind'.",
+    "likes_verified": true, "resolver": "offline-catalog"
+  }
+}
+```
+
+Respuesta de un perfil ambiguo (clúster de las Américas) — **la región queda en
+`null` a propósito**:
+
+```json
+{
+  "resolved": false,
+  "profile": {
+    "uid": "100000001", "status": "ambigua", "nickname": "JugadorBR",
+    "region": null, "likes": 1234, "source": "offline-catalog:1.0.0",
+    "candidate_regions": ["BR", "LATAM", "NA", "SAC", "US"],
+    "detail": "El perfil esta en el cluster 'us', que agrupa varias regiones (...). No se puede fijar una sola sin que la aporte el usuario.",
+    "likes_verified": true, "resolver": "offline-catalog"
+  }
+}
+```
+
+| Entrada | `status` | `region` |
+|---|---|---|
+| `200000002` | `resuelta` | `IND` |
+| `100000001` | `ambigua` | `null` (+ 5 candidatas) |
+| `abc` | `uid_invalido` | `null` |
+| `999999999` | `no_encontrado` | `null` |
+| sin clave API | `401` | — |
 
 Cadena de auditoría de la solicitud 1 (`GET /api/requests/1/events`):
 
@@ -219,7 +270,9 @@ uses-permission: android.permission.INTERNET
 uses-permission: android.permission.ACCESS_NETWORK_STATE
 ```
 
-SHA-256 del APK: `8f1c5b745799c0c59b45410e8a55600f622c8e013dd2e27c081ec3bbeb6ebd17`
+SHA-256 del APK (v0.3.0):
+`7bd756e8ffac96768ed198e466a890b9526f1e9a70eda171adfea9821d2e20a3`
+(reproducible con `bash scripts/hash-artifacts.sh`).
 
 ### Pruebas unitarias Android
 
@@ -227,13 +280,13 @@ SHA-256 del APK: `8f1c5b745799c0c59b45410e8a55600f622c8e013dd2e27c081ec3bbeb6ebd
 cd android && ./gradlew :app:testDebugUnitTest
 ```
 
-Resultado: **29 pruebas, 0 fallos, 0 errores** (`BUILD SUCCESSFUL`).
+Resultado: **32 pruebas, 0 fallos, 0 errores** (`BUILD SUCCESSFUL`).
 
 | Clase | Pruebas | Qué verifica |
 |---|---|---|
 | `ApiKeyHandlingTest` | 18 | Validación del formato (`k999_<prefijo>_<secreto>`): clave válida, vacía, prefijo incorrecto, partes insuficientes, secreto corto. El mensaje de error y el `mask` nunca exponen la clave. Almacén: ida y vuelta, borrado, recorte de espacios, guardar en blanco limpia. ViewModel: arranca sin clave, rechaza clave inválida sin guardarla, la clave en claro nunca entra en el estado de UI, y un envío sin clave se bloquea antes de tocar la red. |
 | `ApiAuthHttpTest` | 7 | Contra un `MockWebServer` real: la clave se envía como cabecera `X-API-Key`, se omite si no hay clave, `401`→`Unauthorized`, `403`→`Forbidden`, el mensaje de error nunca repite la clave, `500`→`NetworkError` con el código. |
-| `LikesRepositoryTest` | 4 | Dry-run aceptado no confirmado; rechazo del backend propagado; fallo de red nunca clasificado como éxito; solicitud confirmada expone antes/después y delta. |
+| `LikesRepositoryTest` | 7 | Dry-run aceptado no confirmado; rechazo del backend propagado; fallo de red nunca clasificado como éxito; solicitud confirmada expone antes/después y delta. **Fase 2:** un perfil resuelto lleva una región única; un perfil ambiguo deja `region = null` y expone candidatas; un fallo de resolución se propaga como fallo, nunca como perfil. |
 
 > **Bug real encontrado y corregido en esta fase.** `ApiAuthHttpTest` se colgaba
 > de forma indefinida. Un volcado de hilos mostró el bloqueo en

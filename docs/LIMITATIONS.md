@@ -1,20 +1,29 @@
 # Limitaciones, riesgos y tareas pendientes
 
+**Actualizado:** 2026-10-27 (Fase 2).
+
 ## Limitaciones (por diseño)
 
 1. **No se envían likes reales.** No existe un proveedor autorizado; el envío
    está desactivado y solo hay un adaptador simulado. Ver `docs/RESEARCH.md`.
-2. **No se deduce la región de un UID.** No hay un algoritmo público verificado
-   para mapear UID → servidor; la región se pide explícitamente.
-3. **La verificación requiere un proveedor que sepa leer.** Sin una lectura de
+2. **La región de un UID no siempre se puede deducir.** El resolutor de Fase 2
+   identifica el perfil y el clúster, pero los códigos de envío permitidos
+   (`BR, SAC, US, NA`) comparten clúster: la región exacta **debe** elegirla el
+   operador. Ante ambigüedad el sistema reporta `ambigua` con candidatas, nunca
+   una región por defecto. Ver `docs/REGION-DETECTION.md`.
+3. **El catálogo de perfiles por defecto es offline y de prueba.** El resolutor
+   activo (`offline-catalog`) es determinista y sin red; sus datos no son
+   perfiles reales. Un resolutor remoto (`remote-http`) está disponible pero
+   deshabilitado por defecto y sin credenciales configuradas.
+4. **La verificación requiere un proveedor que sepa leer.** Sin una lectura de
    contador independiente, el estado máximo alcanzable es `no_confirmado`.
-4. **Límites y cooldown son en proceso/BD.** En un despliegue con varias
+5. **Límites y cooldown son en proceso/BD.** En un despliegue con varias
    instancias habría que mover el control de límites a un almacén compartido
    (Redis) para que sea global de verdad.
-5. **Sin pruebas instrumentadas (Android) ni en dispositivo físico en esta
-   sesión.** Se compiló el APK y se ejecutaron las 29 pruebas unitarias; la
+6. **Sin pruebas instrumentadas (Android) ni en dispositivo físico en esta
+   sesión.** Se compiló el APK y se ejecutaron las 32 pruebas unitarias; la
    instalación en un dispositivo concreto no se pudo verificar aquí.
-6. **La clave API vive en el dispositivo del operador.** El APK no lleva
+7. **La clave API vive en el dispositivo del operador.** El APK no lleva
    secretos y el almacén está cifrado con el Keystore, pero un dispositivo
    comprometido (root, malware con el Keystore desbloqueado) sigue siendo un
    vector. Mitigación: claves de rol mínimo y rotación periódica.

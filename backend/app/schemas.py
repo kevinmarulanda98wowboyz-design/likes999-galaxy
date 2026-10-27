@@ -63,6 +63,39 @@ class ProviderOut(BaseModel):
     regions: list[str]
 
 
+class ResolveRequestIn(BaseModel):
+    """The only input the end user is meant to provide: a UID."""
+
+    uid: str | int = Field(..., description="UID numerico de Free Fire.")
+
+
+class ProfileOut(BaseModel):
+    """Result of resolving a UID to a profile and region.
+
+    ``status`` is one of: resuelta, ambigua, indeterminada, no_encontrado,
+    uid_invalido, error. ``region`` is only set when the answer is a single
+    confirmed code; otherwise it is null and ``candidate_regions`` lists the
+    possibilities. Clients must render ``region=null`` as "unknown", never as a
+    default region.
+    """
+
+    uid: str
+    status: str
+    nickname: str | None = None
+    region: str | None = None
+    likes: int | None = None
+    source: str
+    candidate_regions: list[str]
+    detail: str
+    likes_verified: bool
+    resolver: str
+
+
+class ResolveResponse(BaseModel):
+    resolved: bool
+    profile: ProfileOut
+
+
 class MetricsOut(BaseModel):
     total_requests: int
     by_status: dict[str, int]

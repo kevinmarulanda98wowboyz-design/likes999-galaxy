@@ -67,3 +67,36 @@ data class HealthDto(
     @Json(name = "dry_run") val dryRun: Boolean,
     val database: String,
 )
+
+/** Request body sent to POST /api/resolve. The only input is the UID. */
+@JsonClass(generateAdapter = true)
+data class ResolvePayload(
+    val uid: String,
+)
+
+/**
+ * Mirrors the backend `ProfileOut` schema.
+ *
+ * `region` is null whenever the backend could not pin a single code. Callers
+ * must render null as "region desconocida", never substitute a default.
+ */
+@JsonClass(generateAdapter = true)
+data class ProfileDto(
+    val uid: String,
+    val status: String,
+    val nickname: String? = null,
+    val region: String? = null,
+    val likes: Int? = null,
+    val source: String = "",
+    @Json(name = "candidate_regions") val candidateRegions: List<String> = emptyList(),
+    val detail: String = "",
+    @Json(name = "likes_verified") val likesVerified: Boolean = false,
+    val resolver: String = "",
+)
+
+/** Mirrors the backend `ResolveResponse` schema. */
+@JsonClass(generateAdapter = true)
+data class ResolveResponseDto(
+    val resolved: Boolean,
+    val profile: ProfileDto,
+)

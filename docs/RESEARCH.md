@@ -68,25 +68,34 @@ sobre el mecanismo se basan en la naturaleza pública de esos proyectos
 
 ## 3. Análisis de los candidatos del encargo
 
-Los siguientes son los candidatos listados por el usuario. El estado se clasifica
-según lo observable en la documentación pública y el conocimiento general del
-ecosistema; **no se ha verificado ningún envío real**.
+Los siguientes son los candidatos listados por el usuario, más los cinco
+repositorios indicados para la Fase 2. **Fueron clonados y auditados** el
+2026-10-27. El resultado se clasifica así:
 
-| Candidato | Tipo | ¿Código de envío auditable? | Estado | Notas |
+- **Auditado** — leímos el código y verificamos qué hace.
+- **Reportado** — afirmado por la fuente, no comprobado por nosotros.
+- **No verificado** — sin evidencia.
+
+Ninguna auditoría de código cambia la conclusión de fondo: **el envío no está
+autorizado por Garena**, por lo que ningún candidato es integrable como
+proveedor.
+
+| Candidato | Tipo | ¿Código de envío real? | Hallazgo de la auditoría | Confianza |
 |---|---|---|---|---|
-| `likesff.com.br` | Sitio comercial (BR) | No aplicable (servicio web) | Reportado activo por la fuente del encargo | Revendedor de likes; sin API pública documentada. Requiere interacción web. |
-| `github.com/nyckson06/likesff-v2` | Repositorio | Por verificar en el propio repo | No verificado | Proyecto de terceros; su presencia no implica licencia de uso ni de Garena. |
-| `github.com/freefire-dev/FF_Likes` | Repositorio | Por verificar | No verificado | Idem. |
-| `api.freefirelike.com` | API comercial | No público | No verificado | Requiere credenciales de pago; sin ToS públicos que autoricen reventa/integración. |
-| `github.com/Boubarad/free-api-like-freefire` | Repositorio | Por verificar | No verificado | Idem. |
-| `github.com/mrjackff/FreeFire-Like-API` | Repositorio | Por verificar | No verificado | Idem. |
+| `likesff.com.br` | Sitio comercial (BR) | No aplicable (servicio web) | Revendedor de likes; sin API pública documentada. Requiere interacción web. | Reportado |
+| `nyckson06/likesff-v2` | Repositorio | **No** | Solo `README.md` + `LICENSE`. Sin código. Licencia **MIT** (`comunidade7x`). El README menciona al dev `@Regiis7x` — pista hacia "Legacy7" (§4). | Auditado |
+| `suyogdubey/free-api-like2` | Repositorio | **No utilizable** | Copia parcial de otro repo: falta el paquete `app/` que `wsgi.py` importa. No arranca. | Auditado |
+| `mrjackff/FreeFire-Like-API` | Repositorio | **Sí, pero inseguro e inservible** | Servidor Flask real. 51 pares de credenciales de cuentas de invitado **comprometidas** en `config/*.json`, clave AES/IV incrustada en `crypto_utils.py`, y depende de `jwt-maker.vercel.app` que hoy devuelve **HTTP 402**. Envía UID+contraseña a un tercero. **No se reproduce ni se integra.** | Auditado |
+| `Boubarad/free-api-like-freefire` | Repositorio | **Sí, pero inseguro e inservible** | Misma familia que el anterior (créditos `t.me/nopethug`, autor `paulafredo`). 35 pares de credenciales comprometidas, misma clave AES incrustada. **No se reproduce ni se integra.** | Auditado |
+| `freefire-dev/FF_Likes` | Repositorio | **No** | Solo `README.md` + imágenes; apunta a un sitio externo `fflikes.freefire.dev`. Sin código. | Auditado |
+| `CebolinhaWiz/free-fire-api` | Repositorio | **Sí, pero es un revendedor de pago** | Documentación de una API de terceros de pago (`free-fire-data.vercel.app`, clave por Telegram). Su README mapea los clústeres (ver §5) y **su propio aviso dice que los ejemplos no son reales**. No se integra. | Auditado |
+| `api.freefirelike.com` | API comercial | No público | Requiere credenciales de pago; sin ToS públicos que autoricen integración. | No verificado |
 | **"Legacy7" / "Legacy 7"** | **No identificado** | — | **No identificado** | Ver §4. |
 
-> **Advertencia de exactitud.** No afirmamos que estos proyectos contengan o no
-> código funcional: eso requeriría clonarlos y auditarlos, y el resultado de esa
-> auditoría no cambiaría la conclusión de fondo (el envío no es autorizado por
-> Garena). Cualquier afirmación de "funciona" o "está caído" sería especulación,
-> y el encargo prohíbe explícitamente inventarla.
+> **Advertencia de exactitud.** Las filas marcadas "Auditado" reflejan lo que
+> encontramos leyendo los repositorios. No afirmamos que un servicio de terceros
+> "funcione" o "esté caído" salvo cuando lo comprobamos directamente (como el
+> HTTP 402 de `jwt-maker.vercel.app`). No se reproducen credenciales halladas.
 
 ### 3.1 Cómo distinguir consulta de envío
 
@@ -108,6 +117,14 @@ con una lectura independiente, nunca con la respuesta del envío.
 **Estado: no identificado con certeza.** El usuario lo recuerda por ese nombre,
 pero no se ha podido determinar de forma fiable a qué sitio o proyecto exacto
 corresponde. No se asume que ningún servicio de nombre parecido sea el correcto.
+
+**Única pista encontrada.** Al auditar `nyckson06/likesff-v2` (Fase 2), su README
+menciona el contacto de desarrollo **`@Regiis7x`** y su `LICENSE` es
+**MIT, © 2025 `comunidade7x`**. "Comunidade7x" / "Regiis7x" es el parecido más
+cercano a "Legacy7" que hallamos, pero **no es prueba** de que sea el mismo
+servicio: es un alias de desarrollador/comunidad, no necesariamente el nombre de
+un servicio. No se ha verificado ningún vínculo más allá de la semejanza del
+texto.
 
 Riesgos a considerar si se localiza un candidato con ese nombre:
 
@@ -135,6 +152,21 @@ región para esta operación**. Por eso el sistema:
 - Valida contra una allowlist (por defecto `BR, SAC, US, NA`).
 - No deduce el servidor de un UID: no existe un algoritmo público verificado
   para mapear UID → región sin consultar al servicio correspondiente.
+
+**Hallazgo de Fase 2 (limitación estructural).** El README de
+`CebolinhaWiz/free-fire-api` (revendedor de una API de pago, sin licencia y con
+su propio aviso de que sus ejemplos no son reales) agrupa los códigos por clúster
+de servidor. Según esa fuente —de baja confianza— `BR`, `US`, `NA` y `LATAM`
+comparten el clúster `client.us.freefiremobile.com`. Consecuencia directa:
+sondear un UID puede revelar el clúster, pero **no** permite elegir entre esos
+códigos. Por eso el resolutor devuelve `ambigua` con candidatas en lugar de una
+región, y la app pide al operador que elija. Ver `docs/REGION-DETECTION.md`.
+
+> **Corrección de exactitud.** La fuente lista `BR, US, NA, LATAM`, **no** `SAC`.
+> `SAC` figura en nuestra allowlist pero ningún documento que hayamos leído lo
+> sitúa en un clúster; lo agrupamos con el clúster US como **suposición
+> etiquetada** (`INFERRED_REGIONS` en `region_map.py`), nunca como dato
+> confirmado.
 
 **No se debe asumir** que un código que funciona en Brasil funcione en Colombia
 o en toda LATAM. Cada proveedor deberá documentar sus propios códigos si algún

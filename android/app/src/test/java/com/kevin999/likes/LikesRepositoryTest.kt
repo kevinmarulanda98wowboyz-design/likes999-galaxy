@@ -7,6 +7,9 @@ import com.kevin999.likes.data.LikesApi
 import com.kevin999.likes.data.LikesRepository
 import com.kevin999.likes.data.LikeRequestPayload
 import com.kevin999.likes.data.ProviderDto
+import com.kevin999.likes.data.ProfileDto
+import com.kevin999.likes.data.ResolvePayload
+import com.kevin999.likes.data.ResolveResponseDto
 import com.kevin999.likes.data.HealthDto
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -35,6 +38,8 @@ class LikesRepositoryTest {
     private inner class FakeApi(
         private val response: SubmitResponseDto? = null,
         private val throwOnSubmit: Boolean = false,
+        private val resolveResponse: ResolveResponseDto? = null,
+        private val throwOnResolve: Boolean = false,
     ) : LikesApi {
         override suspend fun health() = HealthDto("ok", "LIKES 999", "0.1.0", "simulated", true, "sqlite")
         override suspend fun providers() = listOf(
@@ -43,6 +48,10 @@ class LikesRepositoryTest {
         override suspend fun submit(payload: LikeRequestPayload): SubmitResponseDto {
             if (throwOnSubmit) throw RuntimeException("boom")
             return response!!
+        }
+        override suspend fun resolve(payload: ResolvePayload): ResolveResponseDto {
+            if (throwOnResolve) throw RuntimeException("boom")
+            return resolveResponse!!
         }
         override suspend fun listRequests(limit: Int, region: String?) = emptyList<LikeRequestDto>()
         override suspend fun getRequest(id: Long) = sample(id, "simulado", confirmed = false)
@@ -95,5 +104,60 @@ class LikesRepositoryTest {
         assertEquals(100, request.likesBefore)
         assertEquals(130, request.likesAfter)
         assertEquals(30, request.likesAdded)
+    }
+
+    // ------------------------------------------------------------------ //
+    // Phase 2: profile/region resolution
+    // ------------------------------------------------------------------ //
+
+    @Test
+    fun `resolved profile carries a single region`() = runTest {
+        val dto = ResolveResponseDto(
+            resolved = true,
+            profile = ProfileDto(
+                uid = "200000002",
+                status = "resuelta",
+                nickname = "IndiaPlayer",
+                region = "IND",
+                likes = 555,
+                source = "offline-catalog:1.0.0",
+                candidateRegions = listOf("IND"),
+                likesVerified = true,
+            ),
+        )
+        val repo = LikesRepository(FakeApi(resolveResponse = dto))
+        val profile = repo.resolve("200000002").getOrThrow().profile
+        assertEquals("resuelta", profile.status)
+        assertEquals("IND", profile.region)
+        assertEquals(true, profile.likesVerified)
+    }
+
+    @Test
+    fun `ambiguous profile has no region and lists candidates`() = runTest {
+        val dto = ResolveResponseDto(
+            resolved = false,
+            profile = ProfileDto(
+                uid = "100000001",
+                status = "ambigua",
+                nickname = "JugadorBR",
+                region = null,
+                likes = 1234,
+                source = "offline-catalog:1.0.0",
+                candidateRegions = listOf("BR", "LATAM", "NA", "SAC", "US"),
+                likesVerified = true,
+            ),
+        )
+        val repo = LikesRepository(FakeApi(resolveResponse = dto))
+        val profile = repo.resolve("100000001").getOrThrow().profile
+        assertEquals("ambigua", profile.status)
+        // The app must not substitute a default region.
+        assertEquals(null, profile.region)
+        assertTrue(profile.candidateRegions.contains("BR"))
+    }
+
+    @Test
+    fun `resolve network failure is surfaced as a failure, not a profile`() = runTest {
+        val repo = LikesRepository(FakeApi(throwOnResolve = true))
+        assertTrue(repo.resolve("123456789").isFailure)
     }
 }

@@ -16,13 +16,34 @@ Clasificación usada (ver `docs/RESEARCH.md`, §2):
 | Proveedor / proyecto | Tipo | API pública | Código de envío auditable | Regiones | Estado | Licencia / ToS | Confianza |
 |---|---|---|---|---|---|---|---|
 | `likesff.com.br` | Revendedor web (BR) | No documentada | No aplica (SaaS cerrado) | BR (reportado) | Reportado activo | ToS del sitio; no autoriza integración ni lo respalda Garena | Baja |
-| `nyckson06/likesff-v2` | Repo de tercero | — | No verificado | No verificado | No verificado | Sin revisar | Baja |
-| `freefire-dev/FF_Likes` | Repo de tercero | — | No verificado | No verificado | No verificado | Sin revisar | Baja |
+| `nyckson06/likesff-v2` | Repo de tercero | — | **No** (solo README) | — | Plantilla | **MIT** (`comunidade7x`) | Auditado |
+| `suyogdubey/free-api-like2` | Repo de tercero | — | **No** (falta el paquete `app/`) | — | Roto | Sin licencia | Auditado |
+| `freefire-dev/FF_Likes` | Repo de tercero | — | **No** (solo README + imágenes) | — | Documentación | Sin licencia | Auditado |
+| `CebolinhaWiz/free-fire-api` | Repo de tercero | Revende una API de pago | **Sí, de pago** (clave por Telegram) | Mapeo de clústeres (baja confianza) | Revendedor | Sin licencia; su README avisa de que los ejemplos no son reales | Auditado |
 | `api.freefirelike.com` | API comercial | Sí, con credenciales de pago | No | No documentado | No verificado | Sin ToS públicos de reventa | Baja |
-| `Boubarad/free-api-like-freefire` | Repo de tercero | — | No verificado | No verificado | No verificado | Sin revisar | Baja |
-| `mrjackff/FreeFire-Like-API` | Repo de tercero | — | No verificado | No verificado | No verificado | Sin revisar | Baja |
+| `Boubarad/free-api-like-freefire` | Repo de tercero | — | **Sí, pero inseguro e inservible** | No documentado | **Comprometido** (credenciales y clave AES públicas) | Sin licencia | Auditado |
+| `mrjackff/FreeFire-Like-API` | Repo de tercero | — | **Sí, pero inseguro e inservible** | No documentado | **Caído** (dependencia externa con HTTP 402) | Sin licencia | Auditado |
 | **"Legacy7" / "Legacy 7"** | **No identificado** | — | — | — | — | — | **Ninguna** |
 | **`simulated` (este proyecto)** | Adaptador interno | Sí (local) | Sí, es el propio código | BR, SAC, US, NA | Activo | Código propio del repo | **Alta** |
+
+### Detalle del hallazgo crítico: la familia `mrjackff` / `Boubarad`
+
+Son los **únicos** candidatos con código de envío real, y precisamente por eso
+son los más peligrosos. La auditoría (2026-10-27) encontró:
+
+- **`mrjackff/FreeFire-Like-API`**: 51 pares de credenciales de cuentas de
+  invitado de terceros en `config/*.json`; clave AES y su IV incrustados en
+  `crypto_utils.py` (`key = b'...'`, `iv = b'...'`); dependencia de
+  `jwt-maker.vercel.app`, que hoy responde **HTTP 402**.
+- **`Boubarad/free-api-like-freefire`**: 35 pares de credenciales; la **misma**
+  clave AES incrustada; créditos a `t.me/nopethug` y autoría de `paulafredo`
+  (misma familia). Envía a `*/LikeProfile` con cuentas de invitado.
+- Ambos **envían UID + contraseña** del jugador a un tercero, lo que rompe el
+  requisito de "sin contraseña" del encargo.
+
+Conclusión: **no se reproducen, no se integran y no se usan como referencia de
+endpoints**. Solo se documentan como evidencia negativa. Los pares de
+credenciales hallados **no se copian** a este proyecto en ninguna forma.
 
 ## Criterios que debe cumplir un proveedor para poder integrarse
 

@@ -24,6 +24,13 @@ interface LikesApi {
     @POST("api/requests")
     suspend fun submit(@Body payload: LikeRequestPayload): SubmitResponseDto
 
+    /**
+     * Read-only profile/region lookup. Sends only the UID and never changes
+     * any state on the backend.
+     */
+    @POST("api/resolve")
+    suspend fun resolve(@Body payload: ResolvePayload): ResolveResponseDto
+
     @GET("api/requests")
     suspend fun listRequests(
         @Query("limit") limit: Int = 50,

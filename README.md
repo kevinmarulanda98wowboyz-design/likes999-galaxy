@@ -13,6 +13,28 @@ Free Fire por UID, con foco en LATAM/Brasil.
 > deduplicación, auditoría, panel de administración, API y app Android. Está
 > preparado para enchufar un proveedor legítimo el día que exista uno.
 
+## Resolución por UID (Fase 2)
+
+La app permite introducir **solo el UID**: `POST /api/resolve` identifica el
+perfil (nick y contador de likes, cuando se pueden medir) y el clúster de
+servidor, y devuelve un **estado de certeza explícito** en lugar de una región
+adivinada.
+
+| `status` | Significado | `region` |
+|---|---|---|
+| `resuelta` | Perfil hallado y el clúster corresponde a un único código. | El código. |
+| `ambigua` | Perfil hallado, pero el clúster agrupa varios códigos. | `null` + `candidate_regions`. |
+| `no_encontrado` | El UID no existe en lo consultable. | `null` |
+| `uid_invalido` | UID mal formado; no se consultó nada. | `null` |
+| `indeterminada` | No se pudo consultar (offline, error). | `null` |
+
+**Por qué esto importa.** Los códigos que el sistema puede usar para enviar
+(`BR, SAC, US, NA`) pertenecen todos al mismo clúster de servidores. Sondear un
+UID puede decirnos "está en el clúster de las Américas", pero **nunca** puede
+decidir por sí solo si es BR, US, NA o SAC. Por eso, ante un perfil ambiguo, la
+app pide al operador que elija la región con un toque; no la inventa. Ver
+`docs/REGION-DETECTION.md`.
+
 ## Contenido
 
 | Ruta | Qué es |
@@ -23,6 +45,7 @@ Free Fire por UID, con foco en LATAM/Brasil.
 | `.env.example` | Plantilla de variables de entorno (sin valores reales) |
 | `docs/RESEARCH.md` | Informe de investigación y bloqueo técnico |
 | `docs/PROVIDERS.md` | Tabla comparativa de proveedores evaluados |
+| `docs/REGION-DETECTION.md` | Cómo (y hasta dónde) se detecta la región desde un UID |
 | `docs/BUILD.md` | Instrucciones de compilación y firma |
 | `docs/TEST-RESULTS.md` | Resultados de pruebas con evidencias |
 | `docs/LIMITATIONS.md` | Limitaciones, riesgos y tareas pendientes |
@@ -90,13 +113,13 @@ El puerto se publica solo en `127.0.0.1`. No lo expongas a Internet mientras
 ## Pruebas
 
 ```bash
-# Backend (131 pruebas)
+# Backend (166 pruebas)
 cd backend && python -m pytest
 
-# Smoke test HTTP end-to-end (arranca uvicorn y comprueba auth + dry-run)
+# Smoke test HTTP end-to-end (arranca uvicorn y comprueba auth + dry-run + resolve)
 bash backend/scripts/smoke.sh
 
-# Android (29 pruebas; requiere JDK 17+ y el SDK de Android)
+# Android (32 pruebas; requiere JDK 17+ y el SDK de Android)
 cd android && ./gradlew :app:testDebugUnitTest
 ```
 

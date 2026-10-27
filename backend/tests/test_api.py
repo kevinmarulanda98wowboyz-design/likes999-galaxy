@@ -122,6 +122,75 @@ class TestRoleAuthorization:
         assert r.status_code == 200
 
 
+class TestResolveEndpoint:
+    """``POST /api/resolve`` — read-only profile/region lookup."""
+
+    def test_resolve_requires_authentication(self, client):
+        r = client.post("/api/resolve", json={"uid": "100000001"})
+        assert r.status_code == 401
+
+    def test_viewer_may_resolve_a_profile(self, client):
+        r = client.post(
+            "/api/resolve", json={"uid": "200000002"}, headers=auth(client, "viewer")
+        )
+        assert r.status_code == 200
+        body = r.json()
+        assert body["resolved"] is True
+        assert body["profile"]["status"] == "resuelta"
+        assert body["profile"]["region"] == "IND"
+        assert body["profile"]["nickname"] == "IndiaPlayer"
+
+    def test_ambiguous_profile_reports_no_region(self, client):
+        r = client.post(
+            "/api/resolve", json={"uid": "100000001"}, headers=auth(client, "viewer")
+        )
+        assert r.status_code == 200
+        body = r.json()
+        assert body["resolved"] is False
+        assert body["profile"]["status"] == "ambigua"
+        # Must not default to BR.
+        assert body["profile"]["region"] is None
+        assert "BR" in body["profile"]["candidate_regions"]
+
+    def test_unknown_uid_reports_no_encontrado(self, client):
+        r = client.post(
+            "/api/resolve", json={"uid": "999999999"}, headers=auth(client, "viewer")
+        )
+        assert r.status_code == 200
+        body = r.json()
+        assert body["resolved"] is False
+        assert body["profile"]["status"] == "no_encontrado"
+
+    def test_malformed_uid_reports_uid_invalido(self, client):
+        r = client.post(
+            "/api/resolve", json={"uid": "abc"}, headers=auth(client, "viewer")
+        )
+        assert r.status_code == 200
+        body = r.json()
+        assert body["resolved"] is False
+        assert body["profile"]["status"] == "uid_invalido"
+
+    def test_resolve_never_returns_secrets(self, client):
+        r = client.post(
+            "/api/resolve", json={"uid": "200000002"}, headers=auth(client, "viewer")
+        )
+        body = r.json()["profile"]
+        # The profile payload has a fixed shape with no credential fields.
+        assert set(body) == {
+            "uid",
+            "status",
+            "nickname",
+            "region",
+            "likes",
+            "source",
+            "candidate_regions",
+            "detail",
+            "likes_verified",
+            "resolver",
+        }
+        assert "password" not in r.text.lower()
+
+
 class TestCreateRequest:
     def test_dry_run_request(self, client):
         r = client.post(

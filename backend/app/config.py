@@ -39,7 +39,7 @@ def _env_bool(name: str, default: bool) -> bool:
 @dataclass(frozen=True)
 class Settings:
     app_name: str = "LIKES 999"
-    version: str = "0.2.0"
+    version: str = "0.3.0"
 
     #: ``dev`` or ``production``. In production, security-critical settings are
     #: mandatory and the process refuses to start without them.
@@ -129,6 +129,25 @@ class Settings:
     )
     uid_max_length: int = field(
         default_factory=lambda: _env_int("LIKES999_UID_MAX_LENGTH", 12)
+    )
+
+    #: Which read-only profile resolver is active. ``offline-catalog`` is the
+    #: only one that works out of the box; ``remote-http`` stays inert until
+    #: both a base URL and an API key are supplied.
+    profile_resolver: str = field(
+        default_factory=lambda: os.environ.get(
+            "LIKES999_PROFILE_RESOLVER", "offline-catalog"
+        )
+    )
+
+    #: Base URL of a read-only profile service, if one is ever verified.
+    profile_api_base_url: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_PROFILE_API_BASE_URL", "")
+    )
+
+    #: API key for that service. Never logged, never returned to clients.
+    profile_api_key: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_PROFILE_API_KEY", "")
     )
 
     #: Minimum length of an issued API key secret part.

@@ -83,4 +83,13 @@ echo "6) Gestion de clientes (admin)"
 check "crear cliente = 201" "201" "$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$PORT/api/clients" -H 'Content-Type: application/json' "${AUTH[@]}" -d '{"name":"smoke-bot","role":"operator"}')"
 check "listar clientes = 200" "200" "$(curl -s -o /dev/null -w '%{http_code}' "${AUTH[@]}" "http://127.0.0.1:$PORT/api/clients")"
 
+echo "7) POST /api/resolve (solo UID, solo lectura)"
+check "resolve sin clave = 401" "401" "$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$PORT/api/resolve" -H 'Content-Type: application/json' -d '{"uid":"200000002"}')"
+check "perfil resuelto" "resuelta" "$(curl -s -X POST "http://127.0.0.1:$PORT/api/resolve" -H 'Content-Type: application/json' "${AUTH[@]}" -d '{"uid":"200000002"}' | jq_get '["profile"]["status"]')"
+check "region unica = IND" "IND" "$(curl -s -X POST "http://127.0.0.1:$PORT/api/resolve" -H 'Content-Type: application/json' "${AUTH[@]}" -d '{"uid":"200000002"}' | jq_get '["profile"]["region"]')"
+check "perfil ambiguo no fija region" "None" "$(curl -s -X POST "http://127.0.0.1:$PORT/api/resolve" -H 'Content-Type: application/json' "${AUTH[@]}" -d '{"uid":"100000001"}' | jq_get '["profile"]["region"]')"
+check "perfil ambiguo reporta estado" "ambigua" "$(curl -s -X POST "http://127.0.0.1:$PORT/api/resolve" -H 'Content-Type: application/json' "${AUTH[@]}" -d '{"uid":"100000001"}' | jq_get '["profile"]["status"]')"
+check "UID invalido en resolve" "uid_invalido" "$(curl -s -X POST "http://127.0.0.1:$PORT/api/resolve" -H 'Content-Type: application/json' "${AUTH[@]}" -d '{"uid":"abc"}' | jq_get '["profile"]["status"]')"
+check "UID desconocido" "no_encontrado" "$(curl -s -X POST "http://127.0.0.1:$PORT/api/resolve" -H 'Content-Type: application/json' "${AUTH[@]}" -d '{"uid":"999999999"}' | jq_get '["profile"]["status"]')"
+
 if [ "$fail" -eq 0 ]; then echo "SMOKE OK"; else echo "SMOKE FAILED"; exit 1; fi

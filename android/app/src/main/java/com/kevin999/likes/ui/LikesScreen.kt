@@ -200,6 +200,25 @@ private fun RequestForm(state: UiState, vm: LikesViewModel) {
             )
             Spacer(Modifier.height(10.dp))
 
+            Button(
+                onClick = vm::resolveProfile,
+                enabled = !state.busy && !state.resolving,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = KevinSurfaceAlt),
+            ) {
+                Text("Detectar perfil y region", color = KevinText)
+            }
+
+            state.profile?.let { p ->
+                Spacer(Modifier.height(10.dp))
+                ProfilePanel(
+                    profile = p,
+                    ambiguous = state.regionAmbiguous,
+                    onPickRegion = vm::onRegionChange,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+
             Row {
                 OutlinedTextField(
                     value = state.region,
@@ -340,5 +359,71 @@ private fun StatusBadge(status: String) {
             .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
         Text(status, color = color, fontSize = 11.sp)
+    }
+}
+
+/**
+ * Read-only profile panel.
+ *
+ * It deliberately shows the like counter only when the backend actually
+ * measured it (``likesVerified``). An unknown region is rendered as
+ * "desconocida", never as a default code.
+ */
+@Composable
+private fun ProfilePanel(
+    profile: com.kevin999.likes.data.ProfileDto,
+    ambiguous: Boolean,
+    onPickRegion: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(KevinSurfaceAlt, RoundedCornerShape(10.dp))
+            .padding(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Perfil", color = KevinAmber, fontSize = 13.sp)
+            Spacer(Modifier.width(8.dp))
+            StatusBadge(status = profile.status)
+        }
+        Spacer(Modifier.height(6.dp))
+
+        if (!profile.nickname.isNullOrBlank()) {
+            Text("Nick: ${profile.nickname}", color = KevinText, fontSize = 13.sp)
+        }
+
+        val regionLabel = profile.region ?: "desconocida"
+        Text("Region: $regionLabel", color = KevinText, fontSize = 13.sp)
+
+        if (profile.likesVerified && profile.likes != null) {
+            Text("Likes actuales: ${profile.likes}", color = KevinText, fontSize = 13.sp)
+        } else {
+            Text("Likes actuales: no medidos", color = KevinMuted, fontSize = 13.sp)
+        }
+
+        if (ambiguous && profile.candidateRegions.isNotEmpty()) {
+            Text(
+                "Region ambigua. Toca la que corresponda antes de enviar:",
+                color = StatusUnconfirmed,
+                fontSize = 12.sp,
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                profile.candidateRegions.forEach { candidate ->
+                    Button(
+                        onClick = { onPickRegion(candidate) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = KevinSurface,
+                        ),
+                    ) {
+                        Text(candidate, color = KevinAmber, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        if (profile.detail.isNotBlank()) {
+            Text(profile.detail, color = KevinMuted, fontSize = 11.sp)
+        }
+        Text("Fuente: ${profile.source}", color = KevinMuted, fontSize = 11.sp)
     }
 }

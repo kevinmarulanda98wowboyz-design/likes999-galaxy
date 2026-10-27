@@ -17,8 +17,9 @@ cd "$ROOT"
   find . \
     \( -path ./.git -o -path ./.venv -o -path ./.agent_tmp \) -prune -o \
     \( -path ./android/.gradle -o -path ./android/build -o -path ./android/.kotlin -o -path ./android/app/build \) -prune -o \
+    \( -path ./backend/.pytest_cache -o -path ./dist \) -prune -o \
     -type f -print |
-  grep -vE '\.pyc$|__pycache__|/\.gradle/|/build/|\.db$|\.apk$|SHA256SUMS\.txt$|\.env$' |
+  grep -vE '\.pyc$|__pycache__|/\.gradle/|/build/|\.db$|\.apk$|SHA256SUMS\.txt$|\.env$|local\.properties$' |
   sort |
   xargs sha256sum 2>/dev/null | sed 's|\./||'
 

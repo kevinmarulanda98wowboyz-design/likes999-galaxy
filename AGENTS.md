@@ -28,6 +28,9 @@ Estados válidos: `solicitado`, `enviado`, `simulado`, `confirmado`,
   arranque inseguro en `production`).
 - `backend/app/service.py` — orquestación, dedup, límites, auditoría.
 - `backend/app/providers/` — adaptadores. Registro en `__init__.py`.
+  - `providers/profile.py` — resolutores de perfil/región (solo lectura).
+  - `providers/region_map.py` — mapeo región↔clúster, **de terceros y de baja
+    confianza**; solo sirve para razonar sobre ambigüedad.
 - `backend/app/main.py` — API FastAPI + panel `/admin`.
 - `android/` — app Kotlin + Compose. El APK no contiene secretos.
 - `docker/verify-startup.sh` — verifica arranque normal y rechazo en producción.
@@ -43,6 +46,23 @@ Estados válidos: `solicitado`, `enviado`, `simulado`, `confirmado`,
   claro se muestra una sola vez.
 - La app Android pide la clave en tiempo de ejecución y la guarda cifrada
   (`EncryptedSharedPreferences` + Keystore). Nunca va en el APK ni en logs.
+
+## Resolución por UID (Fase 2)
+
+`POST /api/resolve` (y `GET /api/resolve?uid=...`) es **solo lectura** y requiere
+rol `viewer`. Devuelve `{resolved, profile:{status, region, candidate_regions,
+likes, likes_verified, source, ...}}`.
+
+- Estados: `resuelta` (región única), `ambigua` (clúster con varios códigos →
+  `region=null` + candidatas), `no_encontrado`, `uid_invalido`, `indeterminada`.
+- **Nunca** se rellena una región por defecto. Un UID mal formado se resuelve a
+  `uid_invalido`, no a un `500`.
+- Regla clave: `BR`, `SAC`, `US` y `NA` comparten clúster, así que una sonda
+  **no puede** elegir entre ellos. La app pide al operador que elija. No
+  "arreglar" esto devolviendo una región adivinada.
+- El resolutor activo es `offline-catalog` (sin red). `remote-http` existe pero
+  está deshabilitado y **cae** en `offline-catalog` si la clave es desconocida.
+- Ver `docs/REGION-DETECTION.md`.
 
 ## Secretos (nunca al repositorio)
 

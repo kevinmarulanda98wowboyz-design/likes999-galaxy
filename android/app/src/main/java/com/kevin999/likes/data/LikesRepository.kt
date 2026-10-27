@@ -51,6 +51,10 @@ class LikesRepository(private val api: LikesApi) {
 
     suspend fun providers(): Result<List<ProviderDto>> = runCatching { api.providers() }
 
+    /** Read-only profile/region lookup. Performs no dispatch. */
+    suspend fun resolve(uid: String): Result<ResolveResponseDto> =
+        runCatching { api.resolve(ResolvePayload(uid = uid)) }
+
     suspend fun history(limit: Int = 50, region: String? = null): Result<List<LikeRequestDto>> =
         runCatching { api.listRequests(limit = limit, region = region) }
 

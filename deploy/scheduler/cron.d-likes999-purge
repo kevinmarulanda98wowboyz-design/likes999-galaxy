@@ -1,0 +1,26 @@
+# Plantilla OPCIONAL de /etc/cron.d para la purga de retencion de LIKES 999.
+#
+# NO se instala sola. Copiala a /etc/cron.d/ solo si el operador quiere
+# programarla en ESTE host. Este entorno de desarrollo NO tiene cron activo,
+# asi que aqui no se ejecutaria nada.
+#
+# Antes de usarla, sustituye:
+#   <USUARIO>        usuario que ejecuta el backend (dueno del archivo .db)
+#   <RUTA_BACKEND>   ruta absoluta a la carpeta backend/
+#   <RUTA_VENV_PY>   ruta absoluta al interprete del venv (con fastapi/sqlalchemy)
+#
+# Formato cron.d: minuto hora dia-mes mes dia-semana usuario comando
+#
+# Este ejemplo: todos los dias a las 03:30 (hora local del host).
+# La salida se anexa a un log del operador. El runner no imprime datos
+# personales: solo conteos, tiempos y tipo de error.
+#
+# Comprobacion del ultimo resultado:
+#   cd <RUTA_BACKEND> && <RUTA_VENV_PY> scripts/run_purge.py --status
+#
+# Desactivar: borra este archivo de /etc/cron.d/ (o comenta la linea).
+
+SHELL=/bin/sh
+PATH=/usr/local/bin:/usr/bin:/bin
+
+30 3 * * * <USUARIO> cd <RUTA_BACKEND> && <RUTA_VENV_PY> scripts/run_purge.py >> /var/log/likes999-purge.log 2>&1

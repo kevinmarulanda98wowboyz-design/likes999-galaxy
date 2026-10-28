@@ -95,6 +95,13 @@ participantes, sin envío real todavía). No es una obligación legal.
 | Una vez al día, si el servicio queda en marcha | Copia manual (o programada **por el operador**, no en esta misión) |
 | Antes de cualquier cambio de esquema o actualización | Copia + verificación |
 
+> **Relación con la purga de retención (Misión 14).** La purga elimina datos
+> personales de la **base activa** pasado su plazo; **no toca las copias**. Una
+> copia antigua puede contener datos que ya se borraron de la base viva, por eso
+> §6 manda eliminar las copias vencidas. La purga se ejecuta con
+> `backend/scripts/run_purge.py` (ver `docs/MISION-14-RESULTADO.md`); es
+> independiente del procedimiento de copias.
+
 Conservación propuesta para la beta privada:
 
 - **Últimos 7 días: conservar todas las copias.**

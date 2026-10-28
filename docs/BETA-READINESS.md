@@ -140,8 +140,12 @@ punto no bloquea. Si se pretende entregar likes reales, **bloquea por completo**
 4. **Definir la identidad del responsable** (`LIKES999_PRIVACY_CONTROLLER`,
    `LIKES999_PRIVACY_CONTACT`) y revisar `/privacidad` (Misión 13). Sin esto, la
    página lo declara pendiente y la beta pública queda bloqueada.
-5. **Programar la purga de retención** (`POST /api/public/purge`) o dejar
-   registrado que se ejecuta a mano.
+5. **Ejecutar o programar la purga de retención** con
+   `python backend/scripts/run_purge.py` (manual) o instalando una plantilla de
+   `deploy/scheduler/` (programada). Ver `docs/MISION-14-RESULTADO.md`. En el
+   entorno de desarrollo **no hay planificador activo**: si no se instala uno, la
+   purga se ejecuta a mano. Previsualiza antes con `--dry-run` y comprueba el
+   último resultado con `--status`.
 6. **Primera ronda con datos 100% sintéticos**, con el operador presente.
 
 ## 8. Qué falta antes de abrir al público

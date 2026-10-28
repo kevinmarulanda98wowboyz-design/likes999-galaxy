@@ -410,8 +410,10 @@ def privacy_page(
       <td>Se eliminan pasado su plazo de retencion (por defecto, 30 dias).</td></tr>
  </table>
  <p class="dim">Los plazos concretos dependen de la configuracion del operador. La
- purga se ejecuta con una tarea programada; mientras no este activa, el operador la
- ejecuta manualmente.</p>
+ eliminacion se realiza mediante un proceso de purga que el operador puede lanzar
+ manualmente o programar en su propio servidor. <strong>Este servicio no afirma que
+ dicha programacion este activa</strong>: mientras no lo este, el operador ejecuta la
+ purga a mano. En ningun caso la purga elimina datos antes de que venza su plazo.</p>
 </div>
 <div class="card">
  <h2>7. Que puede y que no puede hacer la plataforma hoy</h2>

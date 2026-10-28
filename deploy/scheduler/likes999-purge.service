@@ -1,0 +1,52 @@
+# Plantilla OPCIONAL de systemd service para la purga de retencion.
+#
+# NO se instala ni se habilita sola. Copiala a /etc/systemd/system/ solo si el
+# operador quiere programarla con el timer (ver likes999-purge.timer) en ESTE
+# host. Este entorno de desarrollo NO tiene systemd activo, asi que aqui no se
+# ejecutaria nada.
+#
+# Antes de usar, sustituye:
+#   <USUARIO>       usuario que ejecuta el backend (dueno del archivo .db)
+#   <GRUPO>         su grupo
+#   <RUTA_BACKEND>  ruta absoluta a la carpeta backend/
+#   <RUTA_VENV_PY>  ruta absoluta al interprete del venv
+#
+# Despues:
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now likes999-purge.timer
+#
+# Comprobar:
+#   systemctl status likes999-purge.timer
+#   systemctl list-timers likes999-purge.timer
+#   journalctl -u likes999-purge.service -n 50
+#   cd <RUTA_BACKEND> && <RUTA_VENV_PY> scripts/run_purge.py --status
+
+[Unit]
+Description=LIKES 999 - purga de retencion de datos (una sola vez)
+Documentation=file://<RUTA_BACKEND>/../deploy/scheduler/README.md
+# No arrancar antes de que el sistema de archivos este listo (SQLite local).
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=<USUARIO>
+Group=<GRUPO>
+WorkingDirectory=<RUTA_BACKEND>
+Environment=LIKES999_ENV=production
+# La retencion se toma del entorno del backend. Ajusta o quita estas lineas
+# segun la politica real. 0 DESACTIVA la regla correspondiente.
+# Environment=LIKES999_PUBLIC_RETENTION_DAYS=30
+# Environment=LIKES999_REQUEST_RETENTION_DAYS=30
+# Environment=LIKES999_OBSERVATION_RETENTION_DAYS=30
+ExecStart=<RUTA_VENV_PY> scripts/run_purge.py
+
+# Endurecimiento basico: el servicio solo necesita escribir su base y su estado.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=<RUTA_BACKEND>
+
+# Si el runner falla (codigo != 0) systemd lo registra; no lo reintenta solo
+# porque un fallo real necesita revision. Ajusta si prefieres reintentos.
+Restart=no

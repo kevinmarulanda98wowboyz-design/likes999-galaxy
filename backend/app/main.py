@@ -1095,6 +1095,7 @@ def _compute_metrics(session: Session) -> MetricsOut:
 
 @app.post("/api/public/purge", response_model=dict)
 def purge_public_submissions(
+    dry_run: bool = False,
     session: Session = Depends(get_session),
     client: ApiClient = Depends(require_role(Role.ADMIN)),
 ) -> dict:
@@ -1104,12 +1105,18 @@ def purge_public_submissions(
     never-withdrawn, past their window), internal request rows and their audit
     events, and stored counter readings. Idempotent: running it twice removes
     nothing the second time.
+
+    With ``?dry_run=true`` nothing is deleted: the response counts what a real
+    run *would* remove and sets ``dry_run: true``. Use it to preview before a
+    real purge. The read-only preview holds the database write lock only for the
+    count, so it is safe to run against a live database.
     """
     from .privacy import purge_expired_data
 
-    report = purge_expired_data(session)
+    report = purge_expired_data(session, dry_run=dry_run)
     logger.info(
-        "Purga de retencion ejecutada por %s: %s",
+        "Purga de retencion %s solicitada por %s: %s",
+        "(simulacion)" if dry_run else "ejecutada",
         client.name,
         report.to_dict(),
     )

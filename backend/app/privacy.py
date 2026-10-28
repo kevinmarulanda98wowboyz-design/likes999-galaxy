@@ -44,9 +44,13 @@ class PurgeReport:
     public_submissions: int = 0
     like_requests: int = 0
     counter_observations: int = 0
+    #: True when the run only *counted* what would be removed. The counts are
+    #: then the candidates, and nothing was deleted or committed.
+    dry_run: bool = False
 
     def to_dict(self) -> dict:
         return {
+            "dry_run": self.dry_run,
             "public_submissions": self.public_submissions,
             "like_requests": self.like_requests,
             "counter_observations": self.counter_observations,
@@ -159,7 +163,11 @@ def erase_submission(session: Session, row: PublicSubmission) -> None:
 # Retention
 # --------------------------------------------------------------------------- #
 def purge_public_submissions(
-    session: Session, *, retention_days: int | None = None, now: dt.datetime | None = None
+    session: Session,
+    *,
+    retention_days: int | None = None,
+    now: dt.datetime | None = None,
+    dry_run: bool = False,
 ) -> int:
     """Delete portal submissions past their retention window.
 
@@ -171,6 +179,8 @@ def purge_public_submissions(
       was never withdrawn does not live forever.
 
     ``retention_days=0`` disables purging. Idempotent: a second run finds nothing.
+    With ``dry_run=True`` the matching rows are counted but not deleted and the
+    transaction is rolled back, so a preview has no side effect.
     """
     days = settings.public_retention_days if retention_days is None else retention_days
     if days <= 0:
@@ -194,13 +204,21 @@ def purge_public_submissions(
     )
     if not ids:
         return 0
+    if dry_run:
+        # Nothing is written; roll back so the read-only preview leaves no trace.
+        session.rollback()
+        return len(ids)
     session.execute(delete(PublicSubmission).where(PublicSubmission.id.in_(ids)))
     session.commit()
     return len(ids)
 
 
 def purge_like_requests(
-    session: Session, *, retention_days: int | None = None, now: dt.datetime | None = None
+    session: Session,
+    *,
+    retention_days: int | None = None,
+    now: dt.datetime | None = None,
+    dry_run: bool = False,
 ) -> int:
     """Delete internal request rows past their window, with their children.
 
@@ -213,7 +231,8 @@ def purge_like_requests(
       (they have their own retention);
     * ``counter_observations`` referencing it keep the reading but lose the link.
 
-    Idempotent. ``retention_days=0`` disables purging.
+    Idempotent. ``retention_days=0`` disables purging. ``dry_run=True`` counts
+    the candidates and rolls back without touching anything.
     """
     days = settings.request_retention_days if retention_days is None else retention_days
     if days <= 0:
@@ -226,6 +245,9 @@ def purge_like_requests(
     )
     if not ids:
         return 0
+    if dry_run:
+        session.rollback()
+        return len(ids)
     from .db import AuditEvent
 
     session.execute(delete(AuditEvent).where(AuditEvent.request_id.in_(ids)))
@@ -245,12 +267,17 @@ def purge_like_requests(
 
 
 def purge_counter_observations(
-    session: Session, *, retention_days: int | None = None, now: dt.datetime | None = None
+    session: Session,
+    *,
+    retention_days: int | None = None,
+    now: dt.datetime | None = None,
+    dry_run: bool = False,
 ) -> int:
     """Delete stored counter readings past their window.
 
     A reading carries a UID, so it is bounded independently of any request.
-    Idempotent. ``retention_days=0`` disables purging.
+    Idempotent. ``retention_days=0`` disables purging. ``dry_run=True`` counts
+    the candidates and rolls back without touching anything.
     """
     days = (
         settings.observation_retention_days if retention_days is None else retention_days
@@ -265,12 +292,17 @@ def purge_counter_observations(
     )
     if not ids:
         return 0
+    if dry_run:
+        session.rollback()
+        return len(ids)
     session.execute(delete(CounterObservation).where(CounterObservation.id.in_(ids)))
     session.commit()
     return len(ids)
 
 
-def purge_expired_data(session: Session, *, now: dt.datetime | None = None) -> PurgeReport:
+def purge_expired_data(
+    session: Session, *, now: dt.datetime | None = None, dry_run: bool = False
+) -> PurgeReport:
     """Apply every retention rule once and report what was removed.
 
     Order matters: requests are purged after submissions so a submission that is
@@ -278,15 +310,19 @@ def purge_expired_data(session: Session, *, now: dt.datetime | None = None) -> P
     disappeared. Any failure is logged with the category and re-raised so the
     caller (and the operator) sees that a purge did not complete, instead of a
     silent partial run.
+
+    ``dry_run=True`` counts what each rule *would* remove and deletes nothing; the
+    report's ``dry_run`` flag is set so a consumer can never mistake a preview for
+    a real purge.
     """
-    report = PurgeReport()
+    report = PurgeReport(dry_run=dry_run)
     for label, fn in (
         ("public_submissions", purge_public_submissions),
         ("like_requests", purge_like_requests),
         ("counter_observations", purge_counter_observations),
     ):
         try:
-            count = fn(session, now=now)
+            count = fn(session, now=now, dry_run=dry_run)
         except Exception:
             session.rollback()
             logger.exception("Fallo al purgar %s; no se completo la retencion.", label)

@@ -182,6 +182,33 @@
     - **Honestidad.** El texto del portal ya no promete una purga inexistente:
       coincide con el comportamiento real.
 
+11h. **Purga programada y preparación operativa (Misión 14).** Informe en
+    `docs/MISION-14-RESULTADO.md`.
+    - **No hay planificador activo en este entorno.** No existe un servicio
+      residente que purgue: PID 1 es el agente y no hay `cron`, `systemd`, `at`
+      ni `anacron`. La purga se ejecuta **a mano** con
+      `backend/scripts/run_purge.py`. Las plantillas de `deploy/scheduler/` son
+      **opcionales** y el operador debe instalarlas en su propio host.
+    - **Una sola purga a la vez.** El runner toma un bloqueo `flock` no
+      bloqueante; las ejecuciones solapadas salen con código `2`. El kernel
+      libera el bloqueo si el proceso muere.
+    - **El estado no lleva datos personales.** El archivo de estado (permisos
+      `0600`, escritura atómica) guarda solo conteos, tiempos, ventanas de
+      retención y el *tipo* de error, nunca un UID, IP, token ni contenido de
+      filas.
+    - **`0` desactiva, no borra todo.** `LIKES999_PUBLIC_RETENTION_DAYS`,
+      `LIKES999_REQUEST_RETENTION_DAYS` y `LIKES999_OBSERVATION_RETENTION_DAYS`
+      a `0` desactivan su regla. Verificado.
+    - **`--dry-run` no cambia nada.** Cuenta lo que se borraría y hace rollback;
+      el informe devuelto lleva `dry_run: true` para no confundirlo con una purga
+      real. También disponible como `POST /api/public/purge?dry_run=true`.
+    - **La purga no toca las copias de seguridad.** Una copia antigua puede
+      contener datos ya borrados de la base viva; por eso `docs/BACKUP-POLICY.md`
+      §6 manda eliminar las copias vencidas.
+    - **Evidencia y regresiones.** `backend/scripts/verify_m14_purge.py`
+      (reproducible, base desechable) y `backend/tests/test_m14_purge_runner.py`
+      (23 pruebas). Suite completa: 745 pasan.
+
 ## Limitaciones de la fase GALAXY (explorador de perfiles)
 
 11. **No hay proveedor de perfiles reales configurado.** La fuente por defecto es

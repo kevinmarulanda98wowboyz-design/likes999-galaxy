@@ -1,0 +1,15 @@
+# Plantilla OPCIONAL de crontab de usuario para la purga de retencion.
+#
+# NO se instala sola. Anadela con "crontab -e" del usuario que ejecuta el
+# backend, en ESTE host, solo si el operador quiere programarla. Este entorno de
+# desarrollo NO tiene cron activo, asi que aqui no se ejecutaria nada.
+#
+# Sustituye <RUTA_BACKEND> y <RUTA_VENV_PY> por rutas absolutas reales.
+#
+# Todos los dias a las 03:30, con log propio. El runner no imprime datos
+# personales (solo conteos, tiempos y tipo de error).
+#
+# Comprobar:   cd <RUTA_BACKEND> && <RUTA_VENV_PY> scripts/run_purge.py --status
+# Desactivar:  elimina esta linea con "crontab -e".
+
+30 3 * * * cd <RUTA_BACKEND> && <RUTA_VENV_PY> scripts/run_purge.py >> "$HOME/likes999-purge.log" 2>&1

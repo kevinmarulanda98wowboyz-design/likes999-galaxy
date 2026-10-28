@@ -1,0 +1,35 @@
+# Plantilla OPCIONAL de systemd timer para la purga de retencion.
+#
+# NO se instala ni se habilita sola. Copiala a /etc/systemd/system/ junto con
+# likes999-purge.service, solo si el operador quiere programarla en ESTE host.
+# Este entorno de desarrollo NO tiene systemd activo, asi que aqui no se
+# ejecutaria nada.
+#
+# Activar:
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now likes999-purge.timer
+#
+# Comprobar:
+#   systemctl status likes999-purge.timer
+#   systemctl list-timers likes999-purge.timer
+#
+# Desactivar (reversible):
+#   sudo systemctl disable --now likes999-purge.timer
+#   sudo rm /etc/systemd/system/likes999-purge.{service,timer}
+#   sudo systemctl daemon-reload
+
+[Unit]
+Description=LIKES 999 - programacion diaria de la purga de retencion
+
+[Timer]
+# Todos los dias a las 03:30. Anade la zona si el host no la tiene fijada.
+OnCalendar=*-*-* 03:30:00
+# Reparte la ejecucion si hay varias maquinas para no coincidir exactamente.
+RandomizedDelaySec=15m
+# Si el host estaba apagado a esa hora, ejecutala al arrancar despues.
+Persistent=true
+# El timer no es un servicio persistente: no tiene sentido "arrancarlo" ya.
+Unit=likes999-purge.service
+
+[Install]
+WantedBy=timers.target

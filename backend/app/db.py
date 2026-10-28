@@ -8,6 +8,7 @@ also appended to ``AuditEvent`` so history cannot be silently rewritten.
 from __future__ import annotations
 
 import datetime as dt
+import logging
 from typing import Iterator
 
 from sqlalchemy import (
@@ -18,6 +19,7 @@ from sqlalchemy import (
     String,
     Text,
     create_engine,
+    event,
     text,
 )
 from sqlalchemy.orm import (
@@ -30,6 +32,16 @@ from sqlalchemy.orm import (
 )
 
 from .config import settings
+
+logger = logging.getLogger(__name__)
+
+#: Name of the partial unique index that makes ``idempotency_key`` authoritative
+#: at the database level. Kept in a constant so the model, the migration and the
+#: tests all agree on one spelling.
+IDEMPOTENCY_INDEX_NAME = "uq_requests_idempotency_key"
+
+#: How long a blocked writer waits for a lock before SQLite gives up, in ms.
+SQLITE_BUSY_TIMEOUT_MS = 5000
 
 
 def _utcnow() -> dt.datetime:
@@ -70,6 +82,10 @@ class LikeRequest(Base):
     response_excerpt: Mapped[str] = mapped_column(Text, default="")
 
     client_ip: Mapped[str] = mapped_column(String(64), default="")
+    #: Caller-supplied idempotency key. Scope is *global* across all requests:
+    #: a key identifies one operation, whoever sends it. An empty string means
+    #: "no key supplied" and is explicitly excluded from the uniqueness
+    #: constraint below, because there can be many keyless requests.
     idempotency_key: Mapped[str] = mapped_column(String(64), default="", index=True)
 
     #: Name of the authenticated API client that created this request. Lets us
@@ -87,6 +103,18 @@ class LikeRequest(Base):
 
     __table_args__ = (
         Index("ix_requests_uid_region_created", "uid", "region", "created_at"),
+        # Uniqueness of the idempotency key lives in the database, not in a
+        # process lock, so it holds across connections *and* across workers.
+        # The index is partial: rows with an empty key are keyless requests and
+        # must not collide with each other. SQLite and PostgreSQL both support
+        # partial indexes with this exact predicate.
+        Index(
+            IDEMPOTENCY_INDEX_NAME,
+            "idempotency_key",
+            unique=True,
+            sqlite_where=text("idempotency_key != ''"),
+            postgresql_where=text("idempotency_key != ''"),
+        ),
     )
 
     @property
@@ -442,14 +470,73 @@ class PublicSubmission(Base):
         }
 
 
-_engine = create_engine(
-    settings.database_url,
-    echo=False,
-    future=True,
-    connect_args={"check_same_thread": False}
-    if settings.database_url.startswith("sqlite")
-    else {},
-)
+def _build_engine(database_url: str):
+    """Create an engine, hardening SQLite against concurrent writers.
+
+    ``busy_timeout`` makes a blocked writer wait for the lock instead of
+    failing instantly with "database is locked". See :func:`_harden_sqlite` and
+    :func:`begin_immediate` for how the admission path serialises.
+    """
+    is_sqlite = database_url.startswith("sqlite")
+    engine = create_engine(
+        database_url,
+        echo=False,
+        future=True,
+        connect_args={"check_same_thread": False} if is_sqlite else {},
+    )
+    if is_sqlite:
+        _harden_sqlite(engine)
+    return engine
+
+
+def _harden_sqlite(engine) -> None:
+    """Give SQLite a bounded wait for the write lock.
+
+    We deliberately keep pysqlite's default isolation behaviour: plain
+    ``SELECT`` runs in autocommit and holds no lock, while DML starts an
+    implicit transaction. That matters because the API-key authentication path
+    does a read followed by a small write; forcing every transaction to
+    ``BEGIN IMMEDIATE`` would make its read hold the write lock and deadlock
+    under concurrency. The admission section opts into ``BEGIN IMMEDIATE``
+    explicitly through :func:`begin_immediate`.
+    """
+
+    @event.listens_for(engine, "connect")
+    def _on_connect(dbapi_conn, _record):  # pragma: no cover - driver callback
+        cur = dbapi_conn.cursor()
+        try:
+            cur.execute(f"PRAGMA busy_timeout = {SQLITE_BUSY_TIMEOUT_MS}")
+        finally:
+            cur.close()
+
+
+def begin_immediate(session: Session) -> None:
+    """Start an ``IMMEDIATE`` transaction for a read-then-write section.
+
+    SQLite's default transaction is deferred: the write lock is taken at the
+    first write, so two transactions can both read "no duplicate yet" and then
+    both try to write. ``BEGIN IMMEDIATE`` takes the write lock up front, which
+    serialises the section across connections *and* across processes.
+
+    Any transaction already open on the session (for example the read done by
+    API-key authentication) is ended first: SQLite has no nested ``BEGIN``, and
+    the admission section owns its transaction. With pysqlite's default
+    isolation a read-only statement holds no lock, so ending it discards no
+    work.
+
+    A no-op on non-SQLite backends, where ``BEGIN IMMEDIATE`` does not exist.
+    """
+    if session.get_bind().dialect.name != "sqlite":
+        return
+    if session.in_transaction():
+        session.rollback()
+    conn = session.connection()
+    # Take the write lock now, before the first read of the section, so the
+    # read and the insert that follows it are covered by one lock.
+    conn.exec_driver_sql("BEGIN IMMEDIATE")
+
+
+_engine = _build_engine(settings.database_url)
 
 SessionLocal = sessionmaker(bind=_engine, autoflush=False, expire_on_commit=False)
 
@@ -460,23 +547,88 @@ def init_db() -> None:
 
 
 def _apply_lightweight_migrations() -> None:
-    """Add columns introduced after a database was first created.
+    """Add columns and indexes introduced after a database was first created.
 
-    SQLite has no ``ADD COLUMN IF NOT EXISTS``; we introspect and add what is
-    missing. This keeps an existing phase-1 database usable without a full
-    migration tool, which would be overkill for a prototype.
+    SQLite has no ``ADD COLUMN IF NOT EXISTS`` and ``CREATE INDEX`` must be
+    issued by hand for an existing table, so we introspect and add what is
+    missing. This keeps an existing database usable without a full migration
+    tool, which would be overkill for a prototype.
+
+    Every step here is idempotent: running ``init_db`` twice is a no-op.
     """
-    from sqlalchemy import inspect, text
+    from sqlalchemy import inspect
 
     inspector = inspect(_engine)
     if "like_requests" not in inspector.get_table_names():
         return
+
     existing = {col["name"] for col in inspector.get_columns("like_requests")}
     additions = {"actor": "VARCHAR(64) DEFAULT ''"}
     for column, ddl in additions.items():
         if column not in existing:
             with _engine.begin() as conn:
                 conn.execute(text(f"ALTER TABLE like_requests ADD COLUMN {column} {ddl}"))
+
+    _ensure_idempotency_unique_index()
+
+
+def _ensure_idempotency_unique_index() -> None:
+    """Create the partial unique index on ``idempotency_key`` if missing.
+
+    Refuses to proceed when the existing data would violate it: duplicates are
+    reported (as counts and salted hashes, never as raw keys) and the caller is
+    told to resolve them. No rows are ever deleted or rewritten here.
+    """
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    if IDEMPOTENCY_INDEX_NAME in {ix["name"] for ix in inspector.get_indexes("like_requests")}:
+        return  # already present; re-running is a no-op
+
+    duplicates = _find_duplicate_idempotency_keys()
+    if duplicates:
+        preview = ", ".join(
+            f"{digest} (x{count})" for digest, count in duplicates[:10]
+        )
+        raise RuntimeError(
+            "No se puede crear el indice unico de idempotencia: existen "
+            f"{len(duplicates)} clave(s) duplicada(s) en like_requests. "
+            "Resuelve los duplicados manualmente; la migracion no borra datos. "
+            f"Claves (huella SHA-256, no el valor): {preview}"
+        )
+
+    with _engine.begin() as conn:
+        conn.execute(
+            text(
+                f"CREATE UNIQUE INDEX IF NOT EXISTS {IDEMPOTENCY_INDEX_NAME} "
+                "ON like_requests (idempotency_key) "
+                "WHERE idempotency_key != ''"
+            )
+        )
+    logger.info("Creado indice unico parcial %s", IDEMPOTENCY_INDEX_NAME)
+
+
+def _find_duplicate_idempotency_keys() -> list[tuple[str, int]]:
+    """Return ``(sha256_prefix, count)`` for each duplicated non-empty key.
+
+    The raw key is never returned, so a conflict report cannot leak whatever a
+    caller chose to send as an idempotency key.
+    """
+    import hashlib
+
+    with _engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT idempotency_key, COUNT(*) AS n FROM like_requests "
+                "WHERE idempotency_key != '' "
+                "GROUP BY idempotency_key HAVING COUNT(*) > 1"
+            )
+        ).all()
+    out: list[tuple[str, int]] = []
+    for key, count in rows:
+        digest = hashlib.sha256(str(key).encode("utf-8")).hexdigest()[:12]
+        out.append((digest, int(count)))
+    return out
 
 
 def get_session() -> Iterator[Session]:
@@ -490,12 +642,5 @@ def get_session() -> Iterator[Session]:
 def reset_engine(database_url: str) -> None:
     """Rebind the engine. Used by tests to point at a throwaway database."""
     global _engine, SessionLocal
-    _engine = create_engine(
-        database_url,
-        echo=False,
-        future=True,
-        connect_args={"check_same_thread": False}
-        if database_url.startswith("sqlite")
-        else {},
-    )
+    _engine = _build_engine(database_url)
     SessionLocal = sessionmaker(bind=_engine, autoflush=False, expire_on_commit=False)

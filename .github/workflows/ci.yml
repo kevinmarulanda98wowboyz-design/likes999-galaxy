@@ -5,6 +5,11 @@ on:
     branches: ["**"]
   pull_request:
 
+# Least privilege: this workflow only reads the repository. It does not push,
+# comment or deploy, so no write scope is granted to GITHUB_TOKEN.
+permissions:
+  contents: read
+
 jobs:
   backend:
     name: Backend tests
@@ -21,6 +26,22 @@ jobs:
         run: python -m pytest -q
       - name: Smoke test (auth + dry-run over real HTTP)
         run: PYTHON=python bash backend/scripts/smoke.sh
+
+  security:
+    name: Security scan (Bandit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install dependencies
+        # Includes bandit (declared in requirements-dev.txt). No --exit-zero:
+        # the gate script sets an explicit policy and fails the job on any
+        # MEDIUM/HIGH finding or any new LOW finding.
+        run: pip install -r backend/requirements-dev.txt
+      - name: Bandit gate
+        run: python backend/scripts/bandit_gate.py
 
   android:
     name: Android unit tests

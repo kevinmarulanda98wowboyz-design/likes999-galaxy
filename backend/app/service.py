@@ -22,10 +22,11 @@ import threading
 from dataclasses import dataclass
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .config import settings
-from .db import LikeRequest, AuditEvent
+from .db import LikeRequest, AuditEvent, begin_immediate
 from .domain import (
     ProviderOutcome,
     RequestSource,
@@ -61,10 +62,14 @@ def _utcnow() -> dt.datetime:
 #: count existing rows and then insert a new one. Under concurrency (two
 #: workers, or two threads in one process) both callers can read the same
 #: count, both pass, and both insert, which duplicates a request and defeats
-#: the cooldown. The in-memory rate limiter does not cover this path, so we
-#: take a process-wide lock around the critical section. It is the same
-#: honest backstop as ``ratelimit``: correct for one process, and the
-#: documented next step is a database-level constraint or a shared store.
+#: the cooldown.
+#:
+#: This lock is now only an *optimisation*, not the guarantee. The database is
+#: the authority: ``BEGIN IMMEDIATE`` (see ``db._harden_sqlite``) serialises the
+#: read-then-write section across connections and processes, and the partial
+#: unique index on ``idempotency_key`` rejects a duplicate outright. The lock
+#: stays because it avoids a retry under load and keeps a single process from
+#: contending with itself, but correctness no longer depends on it.
 _DISPATCH_LOCK = threading.Lock()
 
 
@@ -248,11 +253,18 @@ def submit_request(
             rejection_message=str(exc),
         )
 
-    # Everything from the idempotency lookup to the insert is read-then-write
-    # and must be atomic, or two concurrent callers both read "no prior" and
-    # both insert. The lock is released before the network dispatch below so a
-    # slow provider cannot serialise the whole service.
+    # Everything from the idempotency lookup to the insert is read-then-write.
+    # Two independent guarantees keep it correct:
+    #   * ``begin_immediate`` takes SQLite's write lock up front, so concurrent
+    #     admissions serialise across connections *and* processes;
+    #   * the partial unique index on ``idempotency_key`` rejects a duplicate
+    #     outright if anything still slips through.
+    # The process lock below is a cheap extra so one process does not contend
+    # with itself. It is taken *before* the database lock so a thread never
+    # holds the write lock while waiting on the process lock. Correctness does
+    # not depend on it.
     with _DISPATCH_LOCK:
+        begin_immediate(session)
         # 0. Idempotency: a repeated key returns the original request untouched.
         #    Checked before validation so a retry of a malformed request is also
         #    collapsed rather than recorded twice.
@@ -262,6 +274,10 @@ def submit_request(
                 select(LikeRequest).where(LikeRequest.idempotency_key == idem)
             ).scalars().first()
             if prior is not None:
+                # Release the IMMEDIATE write lock before returning; nothing
+                # was written, so this just closes the transaction. With
+                # ``expire_on_commit=False`` the returned row stays usable.
+                session.commit()
                 return SubmitResult(
                     request=prior,
                     accepted=False,
@@ -344,13 +360,36 @@ def submit_request(
             idempotency_key=idem,
         )
         session.add(req)
-        session.flush()
-        _add_event(session, req, RequestStatus.SOLICITADO.value, "Solicitud validada y aceptada.")
-        # Commit *inside* the lock. A flush alone is invisible to another
-        # connection, so the next caller would still read the old counts and
-        # admit a duplicate. Committing here makes the row visible to the
-        # dedup/limit queries that the following caller runs under the lock.
-        session.commit()
+        try:
+            session.flush()
+            _add_event(
+                session, req, RequestStatus.SOLICITADO.value, "Solicitud validada y aceptada."
+            )
+            # Commit *inside* the lock. A flush alone is invisible to another
+            # connection, so the next caller would still read the old counts and
+            # admit a duplicate. Committing here makes the row visible to the
+            # dedup/limit queries that the following caller runs under the lock.
+            session.commit()
+        except IntegrityError:
+            # The partial unique index is the authority, not the process lock.
+            # This fires when another process (which the lock cannot see) won
+            # the race for the same key. Roll back and return the winner, the
+            # same result a sequential duplicate would produce.
+            session.rollback()
+            prior = session.execute(
+                select(LikeRequest).where(LikeRequest.idempotency_key == idem)
+            ).scalars().first()
+            if prior is None:
+                raise
+            return SubmitResult(
+                request=prior,
+                accepted=False,
+                rejection_code="idempotencia_duplicada",
+                rejection_message=(
+                    "Ya existe una solicitud con esta clave de idempotencia; "
+                    "se devuelve la original."
+                ),
+            )
 
     # 4. Read counter before (best effort).
     before = None

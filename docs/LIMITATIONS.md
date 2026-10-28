@@ -1,6 +1,6 @@
 # Limitaciones, riesgos y tareas pendientes
 
-**Actualizado:** 2026-10-28 (Misión 6).
+**Actualizado:** 2026-10-28 (Misión 7).
 
 ## Limitaciones (por diseño)
 
@@ -34,9 +34,13 @@
    reales que no esté autorizado y acreditado, incluso con
    `LIKES999_DRY_RUN=false`. El esqueleto `providers/template.py` no tiene
    endpoints y está fuera del registro por defecto.
-6. **Límites y cooldown son en proceso/BD.** En un despliegue con varias
-   instancias habría que mover el control de límites a un almacén compartido
-   (Redis) para que sea global de verdad.
+6. **Los límites de tasa por IP siguen en memoria.** La *idempotencia* y el
+   *cooldown* ya son correctos entre procesos (Misión 7: índice único +
+   `BEGIN IMMEDIATE`), pero el limitador de tasa por IP es por proceso y no se
+   comparte entre instancias. En un despliegue con varias instancias hace falta
+   un almacén común (Redis) para que sea global de verdad. Nota adicional: SQLite
+   serializa todas las admisiones con `BEGIN IMMEDIATE`; es correcto y suficiente
+   para el prototipo, pero para producción corresponde PostgreSQL.
 7. **Sin pruebas instrumentadas (Android) ni en dispositivo físico en esta
    sesión.** Se compiló el APK y se ejecutaron las 35 pruebas unitarias; la
    instalación en un dispositivo concreto no se pudo verificar aquí.
@@ -63,10 +67,12 @@
 | Retención de la IP tras retirar el consentimiento | **Cerrado** | `withdraw` borra `client_ip`. §D-M5-1 |
 | Desbordamiento del panel en móvil | **Cerrado** | `.row > * { min-width: 0 }`; auditoría a 360/390/400 px sin desbordamiento. §D-M5-5 |
 | El compose no arranca en producción | **Cerrado** | `LIKES999_SESSION_SECRET` exigida en `docker-compose.yml`. §D-M5-6 |
-| Solicitudes duplicadas por reintento concurrente | **Cerrado** | Candado `_DISPATCH_LOCK` + commit dentro del candado. Ver `docs/MISION-6-ESTABILIZACION.md` §D-M6-1 |
-| Cooldown y límites eludidos en concurrencia | **Cerrado** | El mismo candado cubre comprobar+insertar. §D-M6-2 |
-| `idempotency_key` sin restricción única en BD | Medio | Mitigado por el candado; añadir índice único es la siguiente defensa |
-| `bandit` no se ejecuta en CI | Bajo | Añadir al workflow |
+| Solicitudes duplicadas por reintento concurrente | **Cerrado** | Índice único parcial `uq_requests_idempotency_key` + `BEGIN IMMEDIATE`. Verificado entre procesos. Ver `docs/MISION-7-INTEGRIDAD-TRANSACCIONAL.md` §D-M7-1 |
+| Cooldown y límites eludidos en concurrencia | **Cerrado** | `begin_immediate` serializa comprobar+insertar entre conexiones y procesos. §D-M7-1 |
+| `idempotency_key` sin restricción única en BD | **Cerrado** | Índice único parcial con predicado `idempotency_key != ''`. §D-M7-1 |
+| `bandit` no se ejecuta en CI | **Cerrado** | Job `security` en `.github/workflows/ci.yml` con gate propio (`scripts/bandit_gate.py`). §D-M7-4 |
+| Candado en memoria no cruza procesos | **Cerrado** | La garantía vive en la BD; el candado pasa a ser solo optimización. §D-M7-1 |
+| Migración del índice sobre datos con duplicados | **Cerrado** | La migración se detiene con error y huellas SHA-256, sin borrar filas. §D-M7-2 |
 
 ## Tareas pendientes
 
@@ -90,6 +96,10 @@
    esta sesión por no haber un dispositivo conectado.
 7. **Firma de release** con el procedimiento de `docs/BUILD.md`.
 8. **CI** que ejecute `pytest`, el smoke test y `gradlew test` en cada push.
+   **Hecho en parte (Misión 7):** el workflow ejecuta tests, smoke y `gradlew`,
+   y añade un job `security` con el gate de Bandit. No se ha visto correr en
+   GitHub porque este clon no tiene remoto. Ver
+   `docs/MISION-7-INTEGRIDAD-TRANSACCIONAL.md` §D-M7-4.
 9. **Adaptador real del bot de WhatsApp.** La lógica de decisión (`/like UID`)
    está implementada y probada en `backend/app/whatsapp.py`, con endpoint de
    simulación. Falta el transporte (sesión de WhatsApp) y el despliegue; ver

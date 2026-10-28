@@ -10,5 +10,7 @@
 # - websockets:  drives headless Chromium over CDP for scripts/mobile_audit.py
 -r requirements.txt
 
-bandit>=1.7
+# Pinned to a major range: the CI gate depends on Bandit's finding set, so a
+# surprise major upgrade must be a deliberate change, not an automatic one.
+bandit>=1.7,<2.0
 websockets>=12.0

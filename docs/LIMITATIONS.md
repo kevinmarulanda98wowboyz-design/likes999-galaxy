@@ -120,6 +120,12 @@
     pero la prueba con personas reales no se ha ejecutado: requiere que la
     persona operadora autorice el grupo. Pendiente también automatizar el
     respaldo (ver 7b) y cerrar los puntos de §7.2 antes de ampliar el grupo.
+11c. **Auditoría de la Misión 9.** Informe en `docs/MISION-9-AUDITORIA.md`.
+    Corregidos dos problemas de gravedad media: el respaldo se creaba legible
+    por otros usuarios (ahora 600/700) y no había restauración reproducible
+    (ahora `backup_db.py --restore`, que nunca sobrescribe un archivo). Sigue
+    pendiente la prueba en un dispositivo Android físico: este entorno no tiene
+    JDK, SDK ni `adb`, y esa prueba no se simula.
 
 ## Limitaciones de la fase GALAXY (explorador de perfiles)
 

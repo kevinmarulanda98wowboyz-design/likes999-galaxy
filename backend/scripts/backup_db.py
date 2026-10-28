@@ -93,9 +93,16 @@ def _tables(path: str) -> set[str]:
 def make_backup(db_path: str, out_dir: str) -> str:
     if not os.path.exists(db_path):
         raise SystemExit(f"No existe la base de datos: {db_path}")
-    os.makedirs(out_dir, exist_ok=True)
+    # A backup holds UIDs, which are personal data. Keep the directory and the
+    # file private: mode 700/600, so other local users cannot read them.
+    os.makedirs(out_dir, mode=0o700, exist_ok=True)
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
     dest = os.path.join(out_dir, f"likes999-{stamp}.db")
+
+    # Create the file with restrictive permissions before SQLite opens it, so it
+    # is never briefly world-readable.
+    fd = os.open(dest, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    os.close(fd)
 
     source = sqlite3.connect(db_path)
     target = sqlite3.connect(dest)
@@ -122,6 +129,57 @@ def make_backup(db_path: str, out_dir: str) -> str:
     return dest
 
 
+def restore(backup_path: str, dest_path: str) -> int:
+    """Restore a verified backup into a *new* database file.
+
+    Deliberately refuses to write to an existing path. Restoring is the one
+    operation that can destroy the live database, so the safe default is to
+    never touch an existing file: the operator restores to a fresh path, checks
+    it, and only then swaps it in with the server stopped. This makes a failed
+    restore harmless to the original database.
+
+    Returns 0 on success.
+    """
+    if not os.path.exists(backup_path):
+        print(f"No existe el respaldo: {backup_path}")
+        return 1
+
+    # Never overwrite: an existing destination is almost always the live DB.
+    if os.path.exists(dest_path):
+        print(f"El destino ya existe y NO se sobrescribe: {dest_path}")
+        print("Elige una ruta nueva (por ejemplo, ./restore/likes999.db).")
+        return 1
+
+    # Refuse to restore from a backup that does not verify.
+    ok, detail = _integrity_ok(backup_path)
+    missing = EXPECTED_TABLES - _tables(backup_path)
+    if not ok or missing:
+        print(f"El respaldo no es valido (integrity={detail}, faltan={sorted(missing)}).")
+        print("No se restaura nada.")
+        return 1
+
+    os.makedirs(os.path.dirname(os.path.abspath(dest_path)), mode=0o700, exist_ok=True)
+    source = sqlite3.connect(backup_path)
+    target = sqlite3.connect(dest_path)
+    try:
+        source.backup(target)
+    finally:
+        target.close()
+        source.close()
+
+    # Verify what we just wrote, not just the source.
+    ok2, detail2 = _integrity_ok(dest_path)
+    if not ok2:
+        print(f"La restauracion no verifica: {detail2}")
+        return 1
+
+    print(f"Restauracion completada: {dest_path}")
+    print(f"  integrity_check: {detail2}")
+    print("El destino es un archivo NUEVO; la base original no se ha tocado.")
+    print("Para usarlo: deten el backend y apunta LIKES999_DATABASE_URL al nuevo archivo.")
+    return 0
+
+
 def verify(path: str) -> int:
     if not os.path.exists(path):
         print(f"No existe el archivo: {path}")
@@ -146,16 +204,26 @@ def main() -> int:
     ap.add_argument("--db", help="Ruta del archivo .db (por defecto, del DSN de entorno).")
     ap.add_argument("--out", default="./backups", help="Directorio de destino de los respaldos.")
     ap.add_argument("--verify", help="Solo verifica un respaldo existente y sale.")
+    ap.add_argument("--restore", help="Respaldo a restaurar (nunca sobrescribe).")
+    ap.add_argument("--dest", help="Ruta NUEVA donde restaurar (con --restore).")
     args = ap.parse_args()
 
     if args.verify:
         return verify(args.verify)
 
+    if args.restore:
+        if not args.dest:
+            print("--restore requiere --dest con una ruta NUEVA.")
+            return 2
+        return restore(args.restore, args.dest)
+
     db_path = _resolve_db_path(args.db)
     make_backup(db_path, args.out)
     print()
-    print("Para restaurar: deten el backend y copia el archivo de respaldo sobre")
-    print(f"  {db_path}")
+    print("Para restaurar (sin tocar la base actual):")
+    print(f"  python scripts/backup_db.py --restore <respaldo.db> --dest ./restore/likes999.db")
+    print("Comprueba el archivo restaurado y solo entonces cambia el DSN, con el")
+    print("backend detenido. La restauracion NUNCA sobrescribe un archivo existente.")
     print("Conserva el respaldo en un lugar cifrado: contiene UIDs (dato personal).")
     return 0
 

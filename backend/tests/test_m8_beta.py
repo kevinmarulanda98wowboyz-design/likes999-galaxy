@@ -133,3 +133,90 @@ class TestBackup:
 
         assert backup_db.verify(dest) == 0
 
+
+
+class TestBackupPermissions:
+    """A backup holds UIDs, so it must not be world-readable (Mission 9)."""
+
+    def test_backup_file_is_not_world_readable(self, tmp_path):
+        import os
+        import stat
+
+        src = tmp_path / "src.db"
+        _make_db(src)
+        dest = backup_db.make_backup(str(src), str(tmp_path / "out"))
+        mode = stat.S_IMODE(os.stat(dest).st_mode)
+        assert mode & 0o077 == 0, f"permisos demasiado abiertos: {oct(mode)}"
+
+    def test_backup_directory_is_not_world_readable(self, tmp_path):
+        import os
+        import stat
+
+        src = tmp_path / "src.db"
+        _make_db(src)
+        out = tmp_path / "out"
+        backup_db.make_backup(str(src), str(out))
+        mode = stat.S_IMODE(os.stat(out).st_mode)
+        assert mode & 0o077 == 0, f"permisos demasiado abiertos: {oct(mode)}"
+
+
+class TestRestore:
+    def test_restore_creates_a_new_file_and_preserves_rows(self, tmp_path):
+        src = tmp_path / "src.db"
+        _make_db(src)
+        bk = backup_db.make_backup(str(src), str(tmp_path / "out"))
+        dest = tmp_path / "restore" / "copy.db"
+        assert backup_db.restore(bk, str(dest)) == 0
+        con = sqlite3.connect(dest)
+        try:
+            count = con.execute("SELECT COUNT(*) FROM like_requests").fetchone()[0]
+        finally:
+            con.close()
+        assert count == 1
+
+    def test_restore_never_overwrites_an_existing_destination(self, tmp_path):
+        """The critical safety property: the live DB must survive a bad call."""
+        src = tmp_path / "src.db"
+        _make_db(src)
+        bk = backup_db.make_backup(str(src), str(tmp_path / "out"))
+
+        live = tmp_path / "live.db"
+        live.write_bytes(b"live database bytes that must not change")
+        before = live.read_bytes()
+
+        assert backup_db.restore(bk, str(live)) == 1
+        assert live.read_bytes() == before
+
+    def test_restore_refuses_a_corrupt_backup(self, tmp_path):
+        bad = tmp_path / "bad.db"
+        bad.write_bytes(b"not a sqlite database" * 100)
+        dest = tmp_path / "restore" / "copy.db"
+        assert backup_db.restore(str(bad), str(dest)) == 1
+        assert not dest.exists()
+
+    def test_restore_refuses_a_missing_backup(self, tmp_path):
+        dest = tmp_path / "restore" / "copy.db"
+        assert backup_db.restore(str(tmp_path / "absent.db"), str(dest)) == 1
+        assert not dest.exists()
+
+    def test_restore_refuses_a_backup_missing_expected_tables(self, tmp_path):
+        partial = tmp_path / "partial.db"
+        con = sqlite3.connect(partial)
+        try:
+            con.execute("CREATE TABLE unrelated (id INTEGER)")
+            con.commit()
+        finally:
+            con.close()
+        dest = tmp_path / "restore" / "copy.db"
+        assert backup_db.restore(str(partial), str(dest)) == 1
+        assert not dest.exists()
+
+    def test_original_source_is_untouched_by_restore(self, tmp_path):
+        """Restoring must not modify the backup it reads from either."""
+        src = tmp_path / "src.db"
+        _make_db(src)
+        bk = backup_db.make_backup(str(src), str(tmp_path / "out"))
+        before = Path(bk).read_bytes()
+        backup_db.restore(bk, str(tmp_path / "restore" / "copy.db"))
+        assert Path(bk).read_bytes() == before
+

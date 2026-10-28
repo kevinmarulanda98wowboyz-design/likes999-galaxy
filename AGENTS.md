@@ -67,6 +67,9 @@ Estados válidos: `solicitado`, `enviado`, `simulado`, `confirmado`,
 - `scripts/serve-dist.py` — regenera `dist/serve/` y sirve la página de descargas.
 - `backend/scripts/resolve-matrix.py` — matriz de pruebas del resolutor
   (solo lectura, con servicio simulado local) → `docs/evidence/`.
+- `backend/scripts/backup_db.py` — respaldo en caliente de SQLite (permisos
+  600/700) y restauración a una ruta **nueva** (`--restore`/`--dest`, nunca
+  sobrescribe). Ver `docs/MISION-9-AUDITORIA.md`.
 
 ## Autenticación (Fase 1)
 

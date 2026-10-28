@@ -141,6 +141,23 @@
     detuvieron** con `kill` dirigido; sus bases en `/tmp` no se borraron. No se
     habilitó el envío real ni se desplegó nada. Pendiente: prueba física en el
     Redmi 15C (sin cambios).
+11f. **Validación operativa desde Android (Misión 12).** Informe en
+    `docs/MISION-12-VALIDACION-ANDROID.md`. Se añadió
+    `backend/scripts/run_test_server.sh` (lanzador de prueba en red local con
+    secretos efímeros y `DRY_RUN=true`). El host de vista previa del entorno se
+    descartó: es **público y sin autenticación** (verificado leyéndolo desde un
+    servicio externo). La validación del flujo en un servidor real pasó
+    (consentimiento, token, aislamiento, consulta, retirada). **Hallazgos de
+    privacidad, sin corregir en esta misión:**
+    **(F1)** la retirada de consentimiento vacía `public_submissions` pero **no**
+    toca `like_requests`, que conserva `uid` y `client_ip`, y **no existe purga**
+    para esa tabla; **(F2)** un envío duplicado crea una fila `active` en
+    `public_submissions` que conserva `uid`+IP y emite un token nuevo, y como la
+    purga solo borra filas `deleted`, nunca se elimina; **(F3)** no hay página de
+    privacidad ni datos de contacto. La causa raíz de F1 y F2 es que la
+    retención solo alcanza a `public_submissions` con `state='deleted'`. La
+    prueba física en el Redmi 15C sigue pendiente (sin dispositivo en el
+    entorno).
 
 ## Limitaciones de la fase GALAXY (explorador de perfiles)
 

@@ -32,6 +32,12 @@ bloqueado por diseño.
 *(teléfono, asistido)* — los comandos se ejecutan en el equipo; el teléfono solo
 abre el navegador.
 
+> **Atajo (Misión 12).** En lugar de exportar las variables a mano, puedes usar
+> `bash scripts/run_test_server.sh`. Genera secretos aleatorios de un solo uso,
+> usa una base desechable en `/tmp`, fuerza `DRY_RUN=true` con el proveedor
+> `simulado` y **muestra la URL exacta** para escribir en el teléfono. Detalles
+> en `docs/MISION-12-VALIDACION-ANDROID.md` §4.
+
 ```bash
 cd backend
 
@@ -150,7 +156,10 @@ tokens aleatorios devuelven 404. El token propio solo muestra su propio UID.
 - [ ] El token ya **no** muestra la solicitud (404). El registro se ha borrado.
 
 *(automática)* — verificado: tras la retirada, `uid`, `region` y `client_ip`
-quedan vacíos y el estado pasa a `deleted`.
+quedan vacíos y el estado pasa a `deleted`. **Matiz (Misión 12):** eso aplica a
+la fila del portal (`public_submissions`). El registro de auditoría
+`like_requests` **conserva** `uid` y `client_ip` y no tiene purga; ver hallazgo
+F1 en `docs/MISION-12-VALIDACION-ANDROID.md` §6.1.
 
 ---
 

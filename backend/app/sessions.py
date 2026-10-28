@@ -29,6 +29,7 @@ import base64
 import hashlib
 import hmac
 import secrets
+import threading
 import time
 
 from .config import settings
@@ -40,6 +41,29 @@ CSRF_FIELD = "csrf_token"
 
 #: Per-process fallback secret. Regenerated on every process start.
 _EPHEMERAL_SECRET = secrets.token_bytes(32)
+
+#: Tokens revoked by logout, as ``sha256(token) -> expiry_epoch``.
+#:
+#: The session itself stays stateless (nothing is written to the database), but
+#: without this a logged-out token remained valid until it expired, so a stolen
+#: cookie survived the victim's logout. This registry closes that window for the
+#: life of the process. It is deliberately the same in-process backstop the rate
+#: limiter uses, with the same documented limitation: it is not shared across
+#: workers and does not survive a restart. Entries are pruned once the token
+#: would have expired anyway, so the set stays bounded by the session TTL.
+_REVOKED: dict[str, float] = {}
+_REVOKED_LOCK = threading.Lock()
+
+
+def _token_digest(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _prune_revoked(now: float) -> None:
+    expired = [digest for digest, exp in _REVOKED.items() if exp <= now]
+    for digest in expired:
+        _REVOKED.pop(digest, None)
+
 
 
 def _secret() -> bytes:
@@ -74,8 +98,9 @@ def create_session(username: str, *, ttl_seconds: int | None = None) -> str:
 def verify_session(token: str | None) -> str | None:
     """Return the username when ``token`` is a valid, unexpired session.
 
-    Returns ``None`` for anything else: absent, malformed, badly signed or
-    expired. The caller cannot distinguish those cases, which is intentional.
+    Returns ``None`` for anything else: absent, malformed, badly signed,
+    expired, or revoked by a prior logout. The caller cannot distinguish those
+    cases, which is intentional.
     """
     if not token or "." not in token:
         return None
@@ -94,9 +119,43 @@ def verify_session(token: str | None) -> str | None:
         expiry = int(expiry_s)
     except ValueError:
         return None
-    if expiry < int(time.time()):
+    now = int(time.time())
+    if expiry < now:
         return None
+    with _REVOKED_LOCK:
+        _prune_revoked(now)
+        if _token_digest(token) in _REVOKED:
+            return None
     return username
+
+
+def revoke_session(token: str | None) -> None:
+    """Revoke ``token`` so it cannot be replayed after logout.
+
+    The token's own expiry is recorded, so the entry is pruned once the token
+    would have expired anyway and the registry does not grow without bound. A
+    malformed or already-invalid token is ignored: there is nothing to revoke.
+    """
+    if not token or "." not in token:
+        return
+    encoded, _, signature = token.rpartition(".")
+    try:
+        payload = _b64d(encoded).decode("utf-8")
+    except (ValueError, TypeError):
+        return
+    if not hmac.compare_digest(signature, _sign(payload)):
+        return
+    parts = payload.split("|")
+    if len(parts) != 3:
+        return
+    try:
+        expiry = int(parts[1])
+    except ValueError:
+        return
+    now = int(time.time())
+    with _REVOKED_LOCK:
+        _prune_revoked(now)
+        _REVOKED[_token_digest(token)] = float(expiry)
 
 
 def csrf_token(session_token: str) -> str:
@@ -111,3 +170,9 @@ def verify_csrf(session_token: str, presented: str | None) -> bool:
     if not presented:
         return False
     return hmac.compare_digest(csrf_token(session_token), presented)
+
+
+def reset_revocations_for_tests() -> None:
+    """Clear the revoked-token registry. Test-only helper; not part of the API."""
+    with _REVOKED_LOCK:
+        _REVOKED.clear()

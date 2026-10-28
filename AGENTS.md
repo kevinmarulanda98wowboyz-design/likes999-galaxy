@@ -80,6 +80,12 @@ Estados válidos: `solicitado`, `enviado`, `simulado`, `confirmado`,
   en `?token=...` no debe quedar en disco), y añade `X-Frame-Options: DENY` y una
   CSP restrictiva a cada respuesta. Ver `docs/MISION-17-PRUEBA-FISICA-REDMI.md`,
   `docs/MISION-18-KIT-REDMI-TERMUX.md` y `docs/MISSION19_AUDIT.md`.
+- `app/sessions.py` — sesiones del panel firmadas (stateless) **con revocación en
+  memoria** al cerrar sesión (`revoke_session`; `verify_session` la comprueba). Es
+  un backstop por proceso: no se comparte entre workers ni sobrevive a un
+  reinicio. El backend aplica cabeceras de seguridad a **todas** sus respuestas
+  (`_security_headers` en `app/main.py`: `X-Frame-Options`, CSP restrictiva,
+  `nosniff`, `Referrer-Policy`). Ver `docs/MISSION20_ADMIN_AUDIT.md`.
 - `scripts/serve-dist.py` — regenera `dist/serve/` y sirve la página de descargas.
 - `backend/scripts/resolve-matrix.py` — matriz de pruebas del resolutor
   (solo lectura, con servicio simulado local) → `docs/evidence/`.

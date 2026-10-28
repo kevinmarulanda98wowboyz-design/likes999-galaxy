@@ -95,6 +95,7 @@ from .sessions import (
     SESSION_COOKIE,
     create_session,
     csrf_token,
+    revoke_session,
     verify_csrf,
     verify_session,
 )
@@ -206,6 +207,40 @@ async def _test_mode_local_only(request: Request, call_next):
                 media_type="text/plain; charset=utf-8",
             )
     return await call_next(request)
+
+
+#: Security headers applied to every backend response. The panel and the public
+#: pages render server-side HTML with no external scripts or stylesheets (the
+#: style block is inline, there is no ``<script>``), so a restrictive policy is
+#: free to apply. ``frame-ancestors 'none'`` plus ``X-Frame-Options`` blocks
+#: clickjacking of the login form; ``form-action 'self'`` stops an injected form
+#: from posting credentials elsewhere. API/JSON responses are unaffected by CSP
+#: but still benefit from the nosniff/referrer headers.
+_SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": (
+        "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; "
+        "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+    ),
+}
+
+
+@app.middleware("http")
+async def _security_headers(request: Request, call_next):
+    """Attach hardening headers to every response.
+
+    Registered after the test-mode guard so it wraps the whole app: a 403 from
+    that guard, a redirect from the panel, a JSON API reply and an HTML page all
+    leave with the same headers.
+    """
+    response = await call_next(request)
+    for name, value in _SECURITY_HEADERS.items():
+        # setdefault semantics: never clobber a header a handler set on purpose.
+        if name not in response.headers:
+            response.headers[name] = value
+    return response
 
 
 def admin_read_guard(
@@ -663,7 +698,7 @@ def create_request(
 
 @app.get("/api/requests", response_model=list[LikeRequestOut])
 def list_requests(
-    _: ApiClient = Depends(require_role(Role.VIEWER)),
+    _: ApiClient = Depends(admin_read_guard),
     session: Session = Depends(get_session),
     uid: str | None = Query(None),
     region: str | None = Query(None),
@@ -684,7 +719,7 @@ def list_requests(
 @app.get("/api/requests/{request_id}", response_model=LikeRequestOut)
 def get_request(
     request_id: int,
-    _: ApiClient = Depends(require_role(Role.VIEWER)),
+    _: ApiClient = Depends(admin_read_guard),
     session: Session = Depends(get_session),
 ) -> LikeRequestOut:
     row = session.get(LikeRequest, request_id)
@@ -696,7 +731,7 @@ def get_request(
 @app.get("/api/requests/{request_id}/events", response_model=list[AuditEventOut])
 def get_events(
     request_id: int,
-    _: ApiClient = Depends(require_role(Role.VIEWER)),
+    _: ApiClient = Depends(admin_read_guard),
     session: Session = Depends(get_session),
 ) -> list[AuditEventOut]:
     rows = (
@@ -711,7 +746,7 @@ def get_events(
 
 @app.get("/api/metrics", response_model=MetricsOut)
 def metrics(
-    _: ApiClient = Depends(require_role(Role.VIEWER)),
+    _: ApiClient = Depends(admin_read_guard),
     session: Session = Depends(get_session),
 ) -> MetricsOut:
     return _compute_metrics(session)
@@ -1008,7 +1043,7 @@ def observation_history_endpoint(
     uid: str = Query(..., max_length=32),
     limit: int = Query(50, ge=1, le=200),
     session: Session = Depends(get_session),
-    _: ApiClient = Depends(require_role(Role.VIEWER)),
+    _: ApiClient = Depends(admin_read_guard),
 ) -> list[ObservationOut]:
     from .verification_service import history
 
@@ -1521,6 +1556,9 @@ def admin_logout(
     token = request.cookies.get(SESSION_COOKIE) or ""
     if not _csrf_ok(token, csrf_token):
         raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+    # Revoke the token server-side: deleting the cookie only tells this browser
+    # to forget it. Without this a captured cookie stayed valid until expiry.
+    revoke_session(token)
     response = RedirectResponse(url="/admin/login", status_code=303)
     response.delete_cookie(SESSION_COOKIE, path="/admin")
     return response

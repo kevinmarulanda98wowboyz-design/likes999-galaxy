@@ -35,6 +35,8 @@ privacidad y recuperación (H-M9-1 y H-M9-2). Ambos están cubiertos por pruebas
 ### 1.1 Commit y rama
 
 - Commit inicial de la misión: `932ac57` (Misión 8).
+- Commit final: el HEAD de `master` al cierre de la misión (el commit que
+  introduce este informe). Se lee con `git log -1 --format=%H`.
 - Rama: `master`. Sin remotos configurados (`git remote -v` vacío).
 - Árbol limpio al inicio (`git status --porcelain` = 0 líneas).
 - `932ac57` presente en el historial: confirmado.
@@ -336,6 +338,15 @@ mostrar siempre el estado real: hoy, `no_disponible` / `simulado`.
 | H-M9-4 | Informativa | Panel sin `<meta viewport>` (980 px) y enlaces de 18 px | Documentado; no bloquea |
 
 No se encontraron vulnerabilidades de gravedad alta.
+
+### 6.1 Observaciones del entorno (no son hallazgos del proyecto)
+
+- Este entorno tiene **dos procesos `uvicorn` residuales** de misiones
+  anteriores (puertos 18091 y 18801), arrancados antes de esta auditoría. No los
+  inició esta misión y **no se han terminado** para no interferir con trabajo
+  previo. Se recomienda al operador detenerlos.
+- No hay JDK, Android SDK ni `adb`, por lo que la compilación e instalación del
+  APK en un dispositivo físico no se han podido hacer aquí.
 
 ---
 

@@ -64,6 +64,14 @@ Estados válidos: `solicitado`, `enviado`, `simulado`, `confirmado`,
 - `docker/verify-startup.sh` — verifica arranque normal y rechazo en producción.
 - `scripts/hash-artifacts.sh` — regenera `docs/SHA256SUMS.txt`.
 - `scripts/build-dist.py` — empaqueta las tres entregas en `dist/`.
+- `scripts/build-termux-package.py` — empaqueta el portal mínimo para Android
+  (`dist/LIKES999-termux-portal.zip`); lista explícita, sin admin ni secretos.
+- `backend/scripts/portal_server.py` — servidor del **portal público** para
+  Termux/Android. Usa `http.server` de la biblioteca estándar y solo SQLAlchemy
+  (sin FastAPI ni pydantic, que no tienen rueda para Bionic). Fuerza `dry_run` y
+  el proveedor `simulated`; solo registra rutas públicas (`/admin`, `/api`,
+  `/docs` devuelven 404 porque no existen en ese proceso). Ver
+  `docs/MISION-17-PRUEBA-FISICA-REDMI.md`.
 - `scripts/serve-dist.py` — regenera `dist/serve/` y sirve la página de descargas.
 - `backend/scripts/resolve-matrix.py` — matriz de pruebas del resolutor
   (solo lectura, con servicio simulado local) → `docs/evidence/`.

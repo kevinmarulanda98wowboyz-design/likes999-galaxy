@@ -203,6 +203,12 @@ cd backend && python -m pytest
 # Backend: smoke test (autodetecta el venv)
 bash backend/scripts/smoke.sh
 
+# Backend: validacion end-to-end (levanta su propio servidor y BD temporal)
+cd backend && python scripts/e2e_validate.py
+
+# Backend: auditoria de desbordamiento en movil (Chromium por CDP)
+cd backend && python scripts/mobile_audit.py http://127.0.0.1:8000 [cookie]
+
 # Backend: correr
 cd backend && uvicorn app.main:app --reload
 

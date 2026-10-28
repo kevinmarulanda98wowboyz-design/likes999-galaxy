@@ -376,3 +376,16 @@ No iniciar la Misión 12 automáticamente.
 - **¿Sigue bloqueado para beta?** **Sí.** Falta la prueba física y cerrar los
   criterios de `docs/BETA-READINESS.md`.
 - **Commit final y árbol:** ver §12 (commit de cierre, árbol limpio).
+
+---
+
+## 12. Commit final
+
+| Dato | Valor |
+|---|---|
+| Commit de la misión | `9d9ff5c08e785b167e07fd71e82a82266341d606` |
+| Rama | `master` |
+| Árbol tras el commit | limpio (0 cambios) |
+| Remoto | ninguno (sin `push`, sin despliegue) |
+| HEAD previo | `60b3b51` (Misión 10) |
+

@@ -1,6 +1,6 @@
 # Limitaciones, riesgos y tareas pendientes
 
-**Actualizado:** 2026-10-27 (Misión 5).
+**Actualizado:** 2026-10-28 (Misión 6).
 
 ## Limitaciones (por diseño)
 
@@ -63,6 +63,10 @@
 | Retención de la IP tras retirar el consentimiento | **Cerrado** | `withdraw` borra `client_ip`. §D-M5-1 |
 | Desbordamiento del panel en móvil | **Cerrado** | `.row > * { min-width: 0 }`; auditoría a 360/390/400 px sin desbordamiento. §D-M5-5 |
 | El compose no arranca en producción | **Cerrado** | `LIKES999_SESSION_SECRET` exigida en `docker-compose.yml`. §D-M5-6 |
+| Solicitudes duplicadas por reintento concurrente | **Cerrado** | Candado `_DISPATCH_LOCK` + commit dentro del candado. Ver `docs/MISION-6-ESTABILIZACION.md` §D-M6-1 |
+| Cooldown y límites eludidos en concurrencia | **Cerrado** | El mismo candado cubre comprobar+insertar. §D-M6-2 |
+| `idempotency_key` sin restricción única en BD | Medio | Mitigado por el candado; añadir índice único es la siguiente defensa |
+| `bandit` no se ejecuta en CI | Bajo | Añadir al workflow |
 
 ## Tareas pendientes
 

@@ -154,6 +154,15 @@ def create_submission(
     )
 
     request = result.request
+    # The pre-check above races under concurrency: two callers can both pass it
+    # and reach submit_request, where the lock collapses the second one. Mirror
+    # that outcome here so a retry never yields a second public row.
+    if result.rejection_code == "idempotencia_duplicada":
+        raise PublicError(
+            "idempotencia_duplicada",
+            "Ya existe una solicitud con esta clave. Conserva el token original.",
+            409,
+        )
     token = _new_token()
     public = public_status_for(request.status)
     if public == "no_disponible" and not has_authorized_provider():

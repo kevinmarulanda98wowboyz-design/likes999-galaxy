@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import threading
 from dataclasses import dataclass
 
 from sqlalchemy import func, select
@@ -52,6 +53,19 @@ class SubmitResult:
 
 def _utcnow() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
+
+
+#: Serialises the "read limits, then insert" section of ``submit_request``.
+#:
+#: The idempotency lookup and every rate-limit check are read-then-write: they
+#: count existing rows and then insert a new one. Under concurrency (two
+#: workers, or two threads in one process) both callers can read the same
+#: count, both pass, and both insert, which duplicates a request and defeats
+#: the cooldown. The in-memory rate limiter does not cover this path, so we
+#: take a process-wide lock around the critical section. It is the same
+#: honest backstop as ``ratelimit``: correct for one process, and the
+#: documented next step is a database-level constraint or a shared store.
+_DISPATCH_LOCK = threading.Lock()
 
 
 def _add_event(session: Session, req: LikeRequest, to_status: str, detail: str = "") -> None:
@@ -210,58 +224,6 @@ def submit_request(
 ) -> SubmitResult:
     """Run the full pipeline for one like request."""
 
-    # 0. Idempotency: a repeated key returns the original request untouched.
-    #    Checked before validation so a retry of a malformed request is also
-    #    collapsed rather than recorded twice.
-    idem = str(idempotency_key or "").strip()[:64]
-    if idem:
-        prior = session.execute(
-            select(LikeRequest).where(LikeRequest.idempotency_key == idem)
-        ).scalars().first()
-        if prior is not None:
-            return SubmitResult(
-                request=prior,
-                accepted=False,
-                rejection_code="idempotencia_duplicada",
-                rejection_message=(
-                    "Ya existe una solicitud con esta clave de idempotencia; "
-                    "se devuelve la original."
-                ),
-            )
-
-    # 1. Validate.
-    try:
-        norm_uid = normalize_uid(uid)
-        norm_region = normalize_region(region)
-        norm_amount = normalize_amount(amount)
-    except ValidationError as exc:
-        # Record the attempt for abuse auditing, with values truncated to the
-        # column sizes so malformed input cannot break persistence.
-        req = _record_rejection(
-            session,
-            uid=str(uid)[:32] if uid is not None else "",
-            region=str(region).upper()[:8] if region else "",
-            client_ip=client_ip,
-            code=exc.code,
-            message=exc.message,
-            actor=actor,
-            source=source,
-        )
-        return SubmitResult(
-            request=req,
-            accepted=False,
-            rejection_code=exc.code,
-            rejection_message=exc.message,
-        )
-
-    # 2. Limits and dedup.
-    code, message = _check_limits(session, norm_uid, norm_region, client_ip)
-    if code:
-        req = _record_rejection(
-            session, norm_uid, norm_region, client_ip, code, message, actor=actor, source=source
-        )
-        return SubmitResult(request=req, accepted=False, rejection_code=code, rejection_message=message)
-
     dry_run = settings.dry_run if force_dry_run is None else force_dry_run
     try:
         provider = get_provider(settings.active_provider)
@@ -271,8 +233,8 @@ def submit_request(
         # escape as a 500.
         req = _record_rejection(
             session,
-            norm_uid,
-            norm_region,
+            str(uid)[:32] if uid is not None else "",
+            str(region).upper()[:8] if region else "",
             client_ip,
             "proveedor_no_configurado",
             str(exc),
@@ -286,45 +248,109 @@ def submit_request(
             rejection_message=str(exc),
         )
 
-    # Phase 3 safety gate: a *real* side effect requires an explicitly
-    # authorized adapter with a verifiable reference. Fail closed. The gate
-    # only applies when we are actually about to send something.
-    if not dry_run:
-        allowed, reason = dispatch_allowed(provider)
-        if not allowed:
+    # Everything from the idempotency lookup to the insert is read-then-write
+    # and must be atomic, or two concurrent callers both read "no prior" and
+    # both insert. The lock is released before the network dispatch below so a
+    # slow provider cannot serialise the whole service.
+    with _DISPATCH_LOCK:
+        # 0. Idempotency: a repeated key returns the original request untouched.
+        #    Checked before validation so a retry of a malformed request is also
+        #    collapsed rather than recorded twice.
+        idem = str(idempotency_key or "").strip()[:64]
+        if idem:
+            prior = session.execute(
+                select(LikeRequest).where(LikeRequest.idempotency_key == idem)
+            ).scalars().first()
+            if prior is not None:
+                return SubmitResult(
+                    request=prior,
+                    accepted=False,
+                    rejection_code="idempotencia_duplicada",
+                    rejection_message=(
+                        "Ya existe una solicitud con esta clave de idempotencia; "
+                        "se devuelve la original."
+                    ),
+                )
+
+        # 1. Validate.
+        try:
+            norm_uid = normalize_uid(uid)
+            norm_region = normalize_region(region)
+            norm_amount = normalize_amount(amount)
+        except ValidationError as exc:
+            # Record the attempt for abuse auditing, with values truncated to the
+            # column sizes so malformed input cannot break persistence.
             req = _record_rejection(
                 session,
-                norm_uid,
-                norm_region,
-                client_ip,
-                "proveedor_no_autorizado",
-                reason,
+                uid=str(uid)[:32] if uid is not None else "",
+                region=str(region).upper()[:8] if region else "",
+                client_ip=client_ip,
+                code=exc.code,
+                message=exc.message,
                 actor=actor,
                 source=source,
             )
             return SubmitResult(
                 request=req,
                 accepted=False,
-                rejection_code="proveedor_no_autorizado",
-                rejection_message=reason,
+                rejection_code=exc.code,
+                rejection_message=exc.message,
             )
 
-    # 3. Persist as solicitado.
-    req = LikeRequest(
-        uid=norm_uid,
-        region=norm_region,
-        status=RequestStatus.SOLICITADO.value,
-        provider=provider.key,
-        provider_version=provider.version,
-        source=source.value,
-        requested_amount=norm_amount,
-        client_ip=client_ip,
-        actor=actor,
-        idempotency_key=idem,
-    )
-    session.add(req)
-    session.flush()
-    _add_event(session, req, RequestStatus.SOLICITADO.value, "Solicitud validada y aceptada.")
+        # 2. Limits and dedup.
+        code, message = _check_limits(session, norm_uid, norm_region, client_ip)
+        if code:
+            req = _record_rejection(
+                session, norm_uid, norm_region, client_ip, code, message, actor=actor, source=source
+            )
+            return SubmitResult(
+                request=req, accepted=False, rejection_code=code, rejection_message=message
+            )
+
+        # Phase 3 safety gate: a *real* side effect requires an explicitly
+        # authorized adapter with a verifiable reference. Fail closed. The gate
+        # only applies when we are actually about to send something.
+        if not dry_run:
+            allowed, reason = dispatch_allowed(provider)
+            if not allowed:
+                req = _record_rejection(
+                    session,
+                    norm_uid,
+                    norm_region,
+                    client_ip,
+                    "proveedor_no_autorizado",
+                    reason,
+                    actor=actor,
+                    source=source,
+                )
+                return SubmitResult(
+                    request=req,
+                    accepted=False,
+                    rejection_code="proveedor_no_autorizado",
+                    rejection_message=reason,
+                )
+
+        # 3. Persist as solicitado.
+        req = LikeRequest(
+            uid=norm_uid,
+            region=norm_region,
+            status=RequestStatus.SOLICITADO.value,
+            provider=provider.key,
+            provider_version=provider.version,
+            source=source.value,
+            requested_amount=norm_amount,
+            client_ip=client_ip,
+            actor=actor,
+            idempotency_key=idem,
+        )
+        session.add(req)
+        session.flush()
+        _add_event(session, req, RequestStatus.SOLICITADO.value, "Solicitud validada y aceptada.")
+        # Commit *inside* the lock. A flush alone is invisible to another
+        # connection, so the next caller would still read the old counts and
+        # admit a duplicate. Committing here makes the row visible to the
+        # dedup/limit queries that the following caller runs under the lock.
+        session.commit()
 
     # 4. Read counter before (best effort).
     before = None

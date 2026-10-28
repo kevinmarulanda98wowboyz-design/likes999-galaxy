@@ -15,6 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main
+from app import db as db_module
 from app import providers as providers_module
 from app.config import settings
 from app.domain import Role
@@ -534,3 +535,81 @@ class TestSessionsModule:
         assert csrf_token(a) != csrf_token(b)
         assert verify_csrf(a, csrf_token(a))
         assert not verify_csrf(a, csrf_token(b))
+
+
+class TestConcurrentAdmission:
+    """Regression tests for the read-then-write races in ``submit_request``.
+
+    Before the ``_DISPATCH_LOCK`` fix, eight concurrent callers sharing an
+    idempotency key produced eight rows, and eight concurrent callers on the
+    same uid+region all passed the cooldown. These tests reproduce that shape
+    with real threads against the real database (no mocks).
+    """
+
+    def _race(self, workers, fn):
+        import threading
+
+        results: list = []
+        lock = threading.Lock()
+
+        def run():
+            s = db_module.SessionLocal()
+            try:
+                value = fn(s)
+            finally:
+                s.close()
+            with lock:
+                results.append(value)
+
+        threads = [threading.Thread(target=run) for _ in range(workers)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        return results
+
+    def test_concurrent_same_idempotency_key_yields_one_row(self, temp_db, set_setting):
+        set_setting("dry_run", True)
+        providers_module.reset_registry_for_tests()
+        from sqlalchemy import func, select
+
+        from app import service
+        from app.db import LikeRequest
+
+        key = "race-key-1"
+        codes = self._race(
+            8,
+            lambda s: service.submit_request(
+                s, uid="199000001", region="BR", amount=1,
+                client_ip="10.0.0.1", idempotency_key=key,
+            ).rejection_code,
+        )
+
+        s = db_module.SessionLocal()
+        try:
+            n = s.execute(
+                select(func.count()).select_from(LikeRequest).where(
+                    LikeRequest.idempotency_key == key
+                )
+            ).scalar()
+        finally:
+            s.close()
+        assert n == 1, f"se esperaba 1 fila, hubo {n}"
+        assert codes.count("") == 1
+        assert codes.count("idempotencia_duplicada") == 7
+
+    def test_concurrent_same_uid_and_region_respects_cooldown(self, temp_db, set_setting):
+        set_setting("dry_run", True)
+        set_setting("dedup_cooldown_seconds", 3600)
+        providers_module.reset_registry_for_tests()
+        from app import service
+
+        codes = self._race(
+            8,
+            lambda s: service.submit_request(
+                s, uid="199000777", region="BR", amount=1, client_ip="10.0.0.9"
+            ).rejection_code,
+        )
+        accepted = [c for c in codes if c == ""]
+        assert len(accepted) == 1, f"se esperaba 1 aceptada, hubo {len(accepted)}: {codes}"
+        assert all(c in ("", "duplicado_en_espera") for c in codes)

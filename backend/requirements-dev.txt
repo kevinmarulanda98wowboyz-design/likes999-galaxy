@@ -1,0 +1,14 @@
+# Development, auditing and mobile-audit tooling.
+#
+# These are NOT installed in the production image (see Dockerfile, which only
+# installs requirements.txt). They exist so the audit scripts in this repo can
+# be reproduced from a clean checkout:
+#
+#   pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+#
+# - bandit:      static security scan (scripts/audit, CI)
+# - websockets:  drives headless Chromium over CDP for scripts/mobile_audit.py
+-r requirements.txt
+
+bandit>=1.7
+websockets>=12.0

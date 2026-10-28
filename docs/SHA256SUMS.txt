@@ -1,5 +1,5 @@
 # LIKES 999 - SHA-256 de los archivos finales
-# Generado: 2026-10-28T16:12:16Z
+# Generado: 2026-10-28T16:27:50Z
 # Regenerar con: bash scripts/hash-artifacts.sh
 #
 01cedab936681d7eef1c9d200b9b38fb1822b56f5abdb6ed2ce18ba49c9e4d75  .dockerignore
@@ -189,6 +189,7 @@ ed6120cd6d3965d5c13b4c11d45ea369338b2bc3209dae6d61b710e77ffe322d  docs/MISSION19
 b3d4bd3e97dcb051b418d986dfd8f34daeaa1037da28cd14d836659742cedc58  docs/MISSION20_TEST_REPORT.md
 7013e96f56d4530c38b2dee7840f731501a390d51f828157c21f31e48b9bee75  docs/MISSION21_HARDENING.md
 c4d24ac5e2b207ff87fea5007645cae7acf9a3e4dcbd8816938d8af945da61a2  docs/MISSION21_TEST_REPORT.md
+7673f3d95efdebd0e11316fcac9eeb67961a0a0c4ca6218af6358361b9c657be  docs/MISSION22_PURGE_REPORT.md
 e731f23f5eb2987d60f6eaf648e30d73821ac618794ab66b4a12dfffc50a87ca  docs/MISSION22_RELEASE_AUDIT.md
 68773b7bacf59612ce2e852f8421674237d52dcd440ce62a4449cb274d478a4c  docs/MISSION22_RELEASE_TEST_REPORT.md
 94ddaf596c4ced9c0f40edbef3c96ab13906da38a4d8edd1148eb88ec5def0c3  docs/PHASE4-REPORT.md
@@ -223,6 +224,6 @@ ba267600ab35476c4dbd7675a802bb001899262ab24d7c128061dc208e1db55a  packaging/term
 6a3f033db21e6b5a2a5cf6aec24cd224dfda36920b011bd3aa8d6ce1eba216c3  scripts/build-dist.py
 3ae0d8829ef0d70032e10a8909f24559656ecf0a147fc0eeba7a7825e885ddd8  scripts/build-termux-package.py
 2489bd4c7cd3b1c90ed5a263c72cc4b35c8336848b33bccd1bdb37a60eda9a30  scripts/hash-artifacts.sh
-893ceea8392e511ddf7cc1d516af8f49814a979740969636d0804596553f2e2e  scripts/serve-dist.py
+d2bad0b12ae780c6cc099bc6368c7159587c6113491c2ee1efdcd94f9caef663  scripts/serve-dist.py
 #
 f1a81a228ce943e63105e07f9e70bfb70b6537936f2032d1dfcfee94a87b42cc  android/app/build/outputs/apk/debug/app-debug.apk

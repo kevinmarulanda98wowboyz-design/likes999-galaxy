@@ -50,6 +50,8 @@ MEASURE_JS = r"""
     overflowingElements: over.slice(0, 8),
     smallTapTargets: small.slice(0, 8),
     forms: document.querySelectorAll('form').length,
+    title: document.title || '',
+    bodyLen: (document.body && document.body.innerText || '').trim().length,
   });
 })()
 """
@@ -119,6 +121,15 @@ def main() -> int:
         for width in WIDTHS:
             for path in PATHS:
                 data = asyncio.run(_cdp_measure(ws_url, base + path, width, cookie))
+                # A page that never loaded (wrong port, proxy error, connection
+                # refused) has an empty body; reporting "OK" for it would be a
+                # false pass, so a blank body counts as a failure.
+                loaded = bool(data.get("bodyLen", 0)) and bool(data.get("forms", 0))
+                if not loaded:
+                    failures += 1
+                    print(f"[{width}px] {path:22s} SIN CARGAR "
+                          f"title={data.get('title','')!r} forms={data.get('forms',0)}")
+                    continue
                 status = "OK" if not data["horizontalOverflow"] else "OVERFLOW"
                 if data["horizontalOverflow"]:
                     failures += 1

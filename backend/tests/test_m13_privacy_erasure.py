@@ -146,6 +146,68 @@ class TestF1WithdrawalErasesEverywhere:
         assert pub.uid == "" and pub.state == "deleted"
         assert _count_uid_anywhere(session, "900000105") == 0
 
+    def test_withdrawal_erases_region_and_results_too(self, client, session):
+        """M15: the promise lists region and results, not only UID and IP.
+
+        Before this fix ``like_requests`` kept ``region`` and the
+        ``likes_before/after/added`` counts after a withdrawal, so the row still
+        matched a region filter and a withdrawn participant's confirmed likes
+        still fed ``confirmed_likes_total``. The region is personal data under
+        the stated policy and the counts are the operation's result.
+        """
+        token = _token(_submit(client, uid="900000107", region="BR").text)
+        req = session.execute(select(LikeRequest)).scalars().first()
+        req.likes_before = 100
+        req.likes_after = 130
+        req.likes_added = 30
+        req.status = "confirmado"
+        session.commit()
+
+        assert client.post("/portal/retirar", data={"token": token}).status_code == 200
+        session.expire_all()
+
+        for row in session.execute(select(LikeRequest)).scalars().all():
+            assert row.uid == ""
+            assert row.region == ""
+            assert row.likes_before is None
+            assert row.likes_after is None
+            assert row.likes_added is None
+            # The status is kept so aggregate status metrics still work.
+            assert row.status != ""
+
+    def test_withdrawal_erases_observation_region(self, client, session):
+        """A stored counter reading loses its UID *and* its region."""
+        _submit(client, uid="900000108", region="SAC")
+        req = session.execute(select(LikeRequest)).scalars().first()
+        record_observation(
+            session,
+            uid="900000108",
+            region="SAC",
+            likes=250,
+            source="profile_read",
+            request_id=req.id,
+        )
+        token = _token(
+            client.post(
+                "/portal/solicitud",
+                data={"uid": "900000109", "region": "SAC", "consent": "true"},
+            ).text
+        )
+        req2 = (
+            session.execute(select(LikeRequest).order_by(LikeRequest.id.desc()))
+            .scalars()
+            .first()
+        )
+        obs = session.execute(select(CounterObservation)).scalars().first()
+        obs.request_id = req2.id
+        session.commit()
+
+        assert client.post("/portal/retirar", data={"token": token}).status_code == 200
+        session.expire_all()
+        obs = session.execute(select(CounterObservation)).scalars().first()
+        assert obs.uid == ""
+        assert obs.region == ""
+
 
 # --------------------------------------------------------------------------- #
 # F2: a rejected duplicate leaves no personal data and no token

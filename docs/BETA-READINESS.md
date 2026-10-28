@@ -1,7 +1,7 @@
 # Preparación para la beta privada — LIKES 999 GALAXY
 
 Fecha: 2026-10-28
-Commit de referencia: `0c1e40c` (más los documentos de esta misión).
+Commit de referencia: `be82673` (base M14; más los documentos de esta misión).
 Estado del envío real: **bloqueado** (único proveedor `simulated`).
 
 Este documento responde a una sola pregunta: **¿podemos invitar ya a

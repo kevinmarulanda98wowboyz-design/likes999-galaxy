@@ -83,9 +83,20 @@ def _erase_request(session: Session, request_id: int | None) -> None:
 def _blank_request_fields(req: LikeRequest) -> None:
     req.uid = ""
     req.client_ip = ""
+    # The declared region is listed as personal data in the withdrawal promise
+    # (``/privacidad`` and the consent text), so it is cleared with the UID. The
+    # row keeps ``status`` so aggregate status/latency metrics still work, but no
+    # longer matches a region filter or a same-uid+region dedup lookup.
+    req.region = ""
     req.response_excerpt = ""
     req.error_message = ""
     req.idempotency_key = ""
+    # The results of the operation belong to the participant too: the promise
+    # says the counts are erased from every table. A withdrawn participant's
+    # confirmed likes therefore drop out of ``confirmed_likes_total``.
+    req.likes_before = None
+    req.likes_after = None
+    req.likes_added = None
 
 
 def erase_submission(session: Session, row: PublicSubmission) -> None:
@@ -94,8 +105,10 @@ def erase_submission(session: Session, row: PublicSubmission) -> None:
     Covers the portal row, the internal request it produced, *and* any other
     internal request row the same participant created for the same UID from the
     same client IP (for example a rejected duplicate attempt), plus any counter
-    observation linked to those requests. The caller owns the commit, so the
-    whole erasure lands as one transaction or not at all.
+    observation linked to those requests. Every field the withdrawal promise
+    lists — UID, declared region, IP and the operation results — is cleared. The
+    caller owns the commit, so the whole erasure lands as one transaction or not
+    at all.
     """
     uid = row.uid
     client_ip = row.client_ip
@@ -144,13 +157,15 @@ def erase_submission(session: Session, row: PublicSubmission) -> None:
         session.execute(
             update(CounterObservation)
             .where(CounterObservation.request_id.in_(linked_ids))
-            .values(uid="")
+            .values(uid="", region="")
         )
     # A reading stored for this UID but not linked to a request is still the
     # participant's, so it is blanked by UID too.
     if uid:
         session.execute(
-            update(CounterObservation).where(CounterObservation.uid == uid).values(uid="")
+            update(CounterObservation)
+            .where(CounterObservation.uid == uid)
+            .values(uid="", region="")
         )
 
     # The token hash is kept on purpose: it is a one-way hash of a secret only

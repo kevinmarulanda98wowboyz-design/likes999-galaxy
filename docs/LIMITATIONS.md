@@ -133,6 +133,14 @@
     Android, decisión del operador sobre copias, hoja de invitación y detener
     dos procesos `uvicorn` residuales de misiones anteriores (puertos 18091 y
     18801, solo loopback, `DRY_RUN=true`, bases en `/tmp`).
+11e. **Auditoría de producto y web (Misión 11).** Informe en
+    `docs/MISION-11-RESULTADO.md`. Se añadió una página de inicio pública en
+    `/`, se muestra el motivo real cuando una solicitud es rechazada, y una
+    navegación de navegador sin sesión va al formulario de login en lugar del
+    JSON 401. **Los dos procesos `uvicorn` residuales (PID 52605 y 68323) se
+    detuvieron** con `kill` dirigido; sus bases en `/tmp` no se borraron. No se
+    habilitó el envío real ni se desplegó nada. Pendiente: prueba física en el
+    Redmi 15C (sin cambios).
 
 ## Limitaciones de la fase GALAXY (explorador de perfiles)
 

@@ -85,6 +85,10 @@ text-decoration:none;color:var(--txt)}
 .token{background:#0f141d;border:1px dashed var(--accent);border-radius:9px;
 padding:12px;font-size:13px}
 .empty{text-align:center;color:var(--dim);padding:26px 12px}
+.btn{display:inline-block;text-align:center;background:var(--accent);color:#12161f;
+font-weight:700;padding:12px 16px;border-radius:9px;text-decoration:none;
+margin-top:12px}
+.btn.sec{background:transparent;color:var(--txt);border:1px solid var(--line)}
 @media(max-width:640px){.wrap{padding:12px}th:nth-child(n+5),td:nth-child(n+5){display:none}}
 """
 
@@ -203,6 +207,7 @@ def portal_submission(
     created_at: str,
     confirmed: bool,
     provider: str = "",
+    rejection_reason: str = "",
 ) -> str:
     def _n(value: int | None) -> str:
         return esc(value) if value is not None else "no disponible"
@@ -215,16 +220,30 @@ def portal_submission(
         "de que se hayan anadido likes. Un estado de exito del proveedor "
         'no cuenta como prueba.</div>'
     )
+    # A rejected submission is not a success: say why, in the participant's own
+    # words, instead of leaving them with a token and no explanation.
+    if status == "rechazada":
+        reason = rejection_reason or (
+            "No se pudo registrar la solicitud. Intentalo de nuevo mas tarde."
+        )
+        heading = "Solicitud no aceptada"
+        intro = (
+            '<div class="note bad"><strong>Tu solicitud no fue aceptada.</strong> '
+            f"{esc(reason)}</div>"
+        )
+    else:
+        heading = "Solicitud registrada"
+        intro = confirmed_note
     return (
-        _HEAD.format(title="Solicitud registrada", style=_STYLE)
-        + _header("Solicitud registrada")
+        _HEAD.format(title=heading, style=_STYLE)
+        + _header(heading)
         + '<div class="wrap">'
-        + '<div class="card"><h1>Solicitud registrada</h1>'
+        + f'<div class="card"><h1>{esc(heading)}</h1>'
         + '<div class="token"><div class="dim">Token de seguimiento</div>'
         + f'<div class="mono">{esc(token)}</div></div>'
         + '<p class="dim">Guardalo ahora. No volvera a mostrarse y es la unica '
         "forma de consultar o retirar la solicitud.</p></div>"
-        + confirmed_note
+        + intro
         + '<div class="card"><h2>Detalle</h2><table>'
         + f"<tr><th>UID</th><td class='mono'>{esc(uid)}</td></tr>"
         + f"<tr><th>Region</th><td>{esc(region)}</td></tr>"
@@ -569,4 +588,52 @@ def error_page(*, title: str, message: str, status: int) -> str:
         + f"<h1>{esc(title)}</h1><p class='dim'>{esc(message)}</p>"
         + '<p><a href="/admin">Ir al panel</a> &middot; <a href="/portal">Portal</a></p>'
         + "</div></div></body></html>"
+    )
+
+
+def landing(*, provider_available: bool, allowed_regions: list[str]) -> str:
+    """Public home page. Explains what the platform does *today*.
+
+    It never promises a delivery: while no authorized provider exists, the page
+    says so and offers only the tracking/registration flow that actually works.
+    """
+    regions = ", ".join(esc(r) for r in allowed_regions)
+    if provider_available:
+        availability = (
+            '<div class="note ok">Hay un proveedor autorizado y operativo. '
+            "Puedes registrar tu solicitud.</div>"
+        )
+    else:
+        availability = (
+            '<div class="note">Servicio no disponible para entregar likes: no hay '
+            "ningun proveedor autorizado. Puedes registrar y seguir tu solicitud en "
+            "modo de prueba; no se enviara ningun like.</div>"
+        )
+    return (
+        _HEAD.format(title="LIKES 999 GALAXY", style=_STYLE)
+        + _header("Inicio")
+        + '<div class="wrap">'
+        + '<div class="card"><h1>LIKES 999 GALAXY</h1>'
+        + "<p class='dim'>Plataforma para <strong>registrar y seguir</strong> "
+        "solicitudes de likes de Free Fire usando tu UID publico. No pedimos tu "
+        "contrasena ni codigos de acceso.</p>"
+        + availability
+        + '<div class="row" style="margin-top:6px">'
+        + '<a class="btn" href="/portal">Registrar una solicitud</a>'
+        + '<a class="btn sec" href="/portal/consulta">Consultar mi solicitud</a>'
+        + "</div></div>"
+        + '<div class="card"><h2>Como funciona</h2><ul class="dim">'
+        + "<li><strong>1.</strong> Registras tu UID y tu region y aceptas el "
+        "consentimiento.</li>"
+        + "<li><strong>2.</strong> Recibes un token privado, la unica forma de "
+        "consultar o retirar tu solicitud.</li>"
+        + "<li><strong>3.</strong> Puedes consultar el estado real en cualquier "
+        "momento. Nunca mostramos una entrega como confirmada sin evidencia de "
+        "contador antes/despues.</li>"
+        + "<li><strong>4.</strong> Puedes retirar el consentimiento y tus datos se "
+        "borran.</li>"
+        + "</ul></div>"
+        + '<div class="card"><h2>Regiones disponibles</h2>'
+        + f"<p class='dim'>{regions}</p></div>"
+        + "</div></body></html>"
     )

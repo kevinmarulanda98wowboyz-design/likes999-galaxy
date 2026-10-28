@@ -1143,9 +1143,23 @@ def _public_limit(request: Request, *, write: bool) -> HTMLResponse | None:
     )
 
 
+@app.get("/", response_class=HTMLResponse)
+def landing_endpoint(request: Request) -> HTMLResponse:
+    """Public home page: what the platform does today, honestly."""
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    return HTMLResponse(
+        views.landing(
+            provider_available=public_portal.has_authorized_provider(),
+            allowed_regions=list(settings.allowed_regions),
+        )
+    )
+
+
 @app.get("/portal", response_class=HTMLResponse)
 def portal_home_endpoint(request: Request) -> HTMLResponse:
-    """Public landing page: how to submit, and what is stored."""
+    """Public portal: how to submit, and what is stored."""
     limited = _public_limit(request, write=False)
     if limited is not None:
         return limited
@@ -1205,6 +1219,7 @@ def portal_submit_endpoint(
             created_at=(row.created_at.isoformat() if row.created_at else "")[:19],
             confirmed=row.status == PublicStatus.CONFIRMADA.value,
             provider=row.provider,
+            rejection_reason=row.error_message,
         )
     )
 
@@ -1250,6 +1265,7 @@ def portal_status_endpoint(
             created_at=(row.created_at.isoformat() if row.created_at else "")[:19],
             confirmed=row.status == PublicStatus.CONFIRMADA.value,
             provider=row.provider,
+            rejection_reason=row.error_message,
         )
     )
 
@@ -1285,6 +1301,20 @@ def portal_withdraw_endpoint(
 # --------------------------------------------------------------------------- #
 # Admin panel: signed session cookie (browser) or HTTP Basic (automation)
 # --------------------------------------------------------------------------- #
+class PanelLoginRequired(Exception):
+    """Raised when a browser navigation reaches the panel without a session.
+
+    Not an error: the caller is simply redirected to the login form. Non-browser
+    clients (scripts, tests) keep receiving the JSON 401 from
+    :func:`require_admin_credentials`, so the API contract is unchanged.
+    """
+
+
+@app.exception_handler(PanelLoginRequired)
+async def _panel_login_required(request: Request, exc: PanelLoginRequired) -> Response:
+    return RedirectResponse(url="/admin/login", status_code=303)
+
+
 def _panel_user(
     request: Request,
     credentials: HTTPBasicCredentials | None = Depends(basic_auth),
@@ -1298,6 +1328,10 @@ def _panel_user(
     user = verify_session(request.cookies.get(SESSION_COOKIE))
     if user:
         return user
+    # A browser navigation (Accept: text/html) that has no session is sent to
+    # the login form instead of the raw JSON 401, which is unusable on a phone.
+    if "text/html" in request.headers.get("accept", ""):
+        raise PanelLoginRequired()
     return require_admin_credentials(credentials)
 
 

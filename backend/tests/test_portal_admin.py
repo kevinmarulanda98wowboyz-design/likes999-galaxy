@@ -626,3 +626,100 @@ class TestConcurrentAdmission:
         accepted = [c for c in codes if c == ""]
         assert len(accepted) == 1, f"se esperaba 1 aceptada, hubo {len(accepted)}: {codes}"
         assert all(c in ("", "duplicado_en_espera") for c in codes)
+
+
+# =========================================================================== #
+# Mission 11: product audit fixes
+# =========================================================================== #
+class TestMission11Landing:
+    """A public home page exists and never promises a delivery."""
+
+    def test_root_returns_html_home(self, client):
+        r = client.get("/")
+        assert r.status_code == 200
+        assert "text/html" in r.headers["content-type"]
+        assert "LIKES 999 GALAXY" in r.text
+
+    def test_home_links_to_registration_and_tracking(self, client):
+        r = client.get("/")
+        assert 'href="/portal"' in r.text
+        assert 'href="/portal/consulta"' in r.text
+
+    def test_home_says_service_is_unavailable_without_provider(self, client):
+        """The honest state: no authorized provider means no delivery."""
+        r = client.get("/")
+        assert "Servicio no disponible" in r.text
+        assert "no se enviara ningun like" in r.text
+
+    def test_home_never_claims_a_confirmed_delivery(self, client):
+        r = client.get("/")
+        assert "Entrega confirmada" not in r.text
+
+    def test_home_lists_allowed_regions(self, client):
+        r = client.get("/")
+        for region in settings.allowed_regions:
+            assert region in r.text
+
+    def test_home_has_no_password_field(self, client):
+        r = client.get("/")
+        assert 'type="password"' not in r.text
+
+
+class TestMission11RejectedSubmissionIsHonest:
+    """A duplicate submission must show why it was not accepted."""
+
+    def test_duplicate_submission_shows_the_reason(self, client, set_setting):
+        set_setting("dedup_cooldown_seconds", 900)
+        first = client.post(
+            "/portal/solicitud",
+            data={"uid": "100000901", "region": "BR", "consent": "true"},
+        )
+        assert first.status_code == 200
+        second = client.post(
+            "/portal/solicitud",
+            data={"uid": "100000901", "region": "BR", "consent": "true"},
+        )
+        assert second.status_code == 200
+        # It must not look like a success.
+        assert "Solicitud registrada" not in second.text
+        assert "no fue aceptada" in second.text
+        assert "Espera" in second.text
+        # And it must not claim a delivery.
+        assert "Entrega confirmada" not in second.text
+
+    def test_rejected_submission_still_shows_the_status_badge(self, client, set_setting):
+        set_setting("dedup_cooldown_seconds", 900)
+        client.post(
+            "/portal/solicitud",
+            data={"uid": "100000902", "region": "BR", "consent": "true"},
+        )
+        second = client.post(
+            "/portal/solicitud",
+            data={"uid": "100000902", "region": "BR", "consent": "true"},
+        )
+        assert "rechazada" in second.text
+
+
+class TestMission11PanelBrowserRedirect:
+    """A browser without a session goes to the login form, not raw JSON."""
+
+    def test_browser_navigation_redirects_to_login(self, client):
+        r = client.get("/admin", headers={"Accept": "text/html"}, follow_redirects=False)
+        assert r.status_code == 303
+        assert r.headers["location"] == "/admin/login"
+
+    def test_script_client_still_gets_json_401(self, client):
+        """Non-browser callers keep the documented 401 contract."""
+        r = client.get("/admin", headers={"Accept": "*/*"})
+        assert r.status_code == 401
+
+    def test_default_test_client_still_gets_401(self, client):
+        """httpx sends ``*/*`` by default; behaviour must not change."""
+        assert client.get("/admin").status_code == 401
+
+    def test_participant_page_redirects_for_a_browser(self, client):
+        r = client.get(
+            "/admin/participantes", headers={"Accept": "text/html"}, follow_redirects=False
+        )
+        assert r.status_code == 303
+        assert r.headers["location"] == "/admin/login"

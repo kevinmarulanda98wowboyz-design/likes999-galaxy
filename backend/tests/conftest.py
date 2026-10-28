@@ -50,6 +50,13 @@ def temp_db(tmp_path):
     db_file = tmp_path / "test_likes999.db"
     db_module.reset_engine(f"sqlite:///{db_file}")
     db_module.init_db()
+    # The shared rate-limit/revocation tables now live in the database, so clear
+    # them *after* the engine points at this throwaway file. Doing it here (and
+    # never in the autouse fixture) guarantees no test ever deletes rows from a
+    # real database.
+    from app import shared_state
+
+    shared_state.reset_shared_state_for_tests()
     yield db_file
     db_module.reset_engine("sqlite:///:memory:")
 
@@ -112,14 +119,15 @@ def _restore_settings():
     _set("session_secret", "test-session-secret-not-a-real-secret-0123456789")
     _set("session_cookie_secure", False)
     providers_module.reset_registry_for_tests()
-    # The admin-read limiter counts per process, so clear it between tests or
-    # a later test would inherit an earlier test's consumption.
-    ratelimit_module.reset_rate_limits_for_tests()
+    # Clear only the in-process fallbacks here. The shared tables are cleared by
+    # the ``temp_db`` fixture, after the engine points at a throwaway database,
+    # so this autouse fixture can never delete rows from a real database.
+    ratelimit_module.reset_rate_limits_for_tests(shared=False)
     yield
     for k, v in snapshot.items():
         _set(k, v)
     providers_module.reset_registry_for_tests()
-    ratelimit_module.reset_rate_limits_for_tests()
+    ratelimit_module.reset_rate_limits_for_tests(shared=False)
 
 
 @pytest.fixture()

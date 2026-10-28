@@ -240,6 +240,18 @@ async def _security_headers(request: Request, call_next):
         # setdefault semantics: never clobber a header a handler set on purpose.
         if name not in response.headers:
             response.headers[name] = value
+
+    # HSTS is emitted only when the app itself sees the request arrive over
+    # HTTPS and the operator opted in (``hsts_max_age_seconds > 0``). It is
+    # never sent on plain HTTP: browsers ignore it there, and a wrong max-age
+    # could pin a broken HTTPS for its whole duration. The scheme is read from
+    # the ASGI scope, not from a client-supplied header, so a spoofed
+    # ``X-Forwarded-Proto`` cannot turn it on.
+    if settings.hsts_max_age_seconds > 0 and request.url.scheme == "https":
+        value = f"max-age={settings.hsts_max_age_seconds}"
+        if settings.hsts_include_subdomains:
+            value += "; includeSubDomains"
+        response.headers.setdefault("Strict-Transport-Security", value)
     return response
 
 
@@ -1560,7 +1572,16 @@ def admin_logout(
     # to forget it. Without this a captured cookie stayed valid until expiry.
     revoke_session(token)
     response = RedirectResponse(url="/admin/login", status_code=303)
-    response.delete_cookie(SESSION_COOKIE, path="/admin")
+    # Match the attributes the cookie was set with (path/domain decide which
+    # cookie is cleared; the rest keep the deletion cookie consistent and avoid
+    # leaving a duplicate).
+    response.delete_cookie(
+        SESSION_COOKIE,
+        path="/admin",
+        httponly=True,
+        samesite="lax",
+        secure=settings.session_cookie_secure,
+    )
     return response
 
 

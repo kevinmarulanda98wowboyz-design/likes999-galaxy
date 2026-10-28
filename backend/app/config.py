@@ -255,6 +255,27 @@ class Settings:
     )
 
     # ------------------------------------------------------------------ #
+    # HTTP Strict Transport Security
+    # ------------------------------------------------------------------ #
+    #: ``max-age`` for the ``Strict-Transport-Security`` header, in seconds.
+    #: **0 disables it (the default).** HSTS must only be sent when the panel is
+    #: actually served over HTTPS: sending it over plain HTTP is ignored by
+    #: browsers and, worse, a wrong max-age pins a broken HTTPS for its duration.
+    #: Even when this is non-zero, the header is emitted *only* on responses the
+    #: app itself sees arrive over HTTPS (see ``_security_headers``), so enabling
+    #: it cannot affect a local HTTP deployment.
+    hsts_max_age_seconds: int = field(
+        default_factory=lambda: _env_int("LIKES999_HSTS_MAX_AGE", 0)
+    )
+
+    #: Add ``includeSubDomains`` to the HSTS header. Off by default: it forces
+    #: HTTPS on every subdomain, which is a commitment the operator must make
+    #: deliberately.
+    hsts_include_subdomains: bool = field(
+        default_factory=lambda: _env_bool("LIKES999_HSTS_INCLUDE_SUBDOMAINS", False)
+    )
+
+    # ------------------------------------------------------------------ #
     # Public portal (unauthenticated, per-IP limited)
     # ------------------------------------------------------------------ #
     #: Read requests (profile lookup, status check) per IP per rolling hour.
@@ -375,6 +396,12 @@ class Settings:
                 problems.append(
                     "LIKES999_TEST_MODE no puede estar activo en produccion: restringe "
                     "el panel a loopback y no debe usarse con datos reales."
+                )
+            if self.hsts_max_age_seconds > 0 and not self.session_cookie_secure:
+                problems.append(
+                    "LIKES999_HSTS_MAX_AGE esta activo pero "
+                    "LIKES999_SESSION_COOKIE_SECURE no: HSTS solo tiene sentido "
+                    "cuando el panel se sirve por HTTPS."
                 )
         return problems
 

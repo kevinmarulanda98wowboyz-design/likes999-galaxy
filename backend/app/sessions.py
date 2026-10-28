@@ -28,11 +28,15 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import logging
 import secrets
 import threading
 import time
 
 from .config import settings
+from . import shared_state
+
+logger = logging.getLogger(__name__)
 
 #: Name of the session cookie.
 SESSION_COOKIE = "likes999_session"
@@ -44,13 +48,12 @@ _EPHEMERAL_SECRET = secrets.token_bytes(32)
 
 #: Tokens revoked by logout, as ``sha256(token) -> expiry_epoch``.
 #:
-#: The session itself stays stateless (nothing is written to the database), but
-#: without this a logged-out token remained valid until it expired, so a stolen
-#: cookie survived the victim's logout. This registry closes that window for the
-#: life of the process. It is deliberately the same in-process backstop the rate
-#: limiter uses, with the same documented limitation: it is not shared across
-#: workers and does not survive a restart. Entries are pruned once the token
-#: would have expired anyway, so the set stays bounded by the session TTL.
+#: The authoritative record now lives in the shared database (``RevokedSession``,
+#: see :mod:`app.shared_state`), so a revocation is visible to every worker and
+#: survives a restart. This in-process set is only a *fallback* for the case
+#: where that database write fails: it keeps the common single-process case
+#: correct even then, but it sees only revocations made in this process. It is
+#: never the primary store.
 _REVOKED: dict[str, float] = {}
 _REVOKED_LOCK = threading.Lock()
 
@@ -122,10 +125,21 @@ def verify_session(token: str | None) -> str | None:
     now = int(time.time())
     if expiry < now:
         return None
+    digest = _token_digest(token)
+    # Fast path: a revocation made in this process.
     with _REVOKED_LOCK:
         _prune_revoked(now)
-        if _token_digest(token) in _REVOKED:
+        if digest in _REVOKED:
             return None
+    # Authoritative path: the shared table, so a logout in another worker (or a
+    # previous run) is honoured too. If the database is unreachable we fall back
+    # to the in-process set rather than locking everyone out; the caller has
+    # already needed the database for anything else it does with the session.
+    try:
+        if shared_state.is_session_revoked(digest, now=now):
+            return None
+    except Exception:  # pragma: no cover - defensive
+        logger.warning("No se pudo comprobar la revocacion de sesion en la base.")
     return username
 
 
@@ -153,9 +167,20 @@ def revoke_session(token: str | None) -> None:
     except ValueError:
         return
     now = int(time.time())
+    digest = _token_digest(token)
+    # Authoritative: the shared table, so the revocation is visible to every
+    # worker and survives a restart.
+    try:
+        shared_state.revoke_session_digest(digest, expiry)
+    except Exception:  # pragma: no cover - defensive
+        logger.warning(
+            "No se pudo persistir la revocacion de sesion; se aplica solo en este "
+            "proceso hasta que la base vuelva a estar disponible."
+        )
+    # Fallback for this process (and the case the write above failed).
     with _REVOKED_LOCK:
         _prune_revoked(now)
-        _REVOKED[_token_digest(token)] = float(expiry)
+        _REVOKED[digest] = float(expiry)
 
 
 def csrf_token(session_token: str) -> str:
@@ -172,7 +197,14 @@ def verify_csrf(session_token: str, presented: str | None) -> bool:
     return hmac.compare_digest(csrf_token(session_token), presented)
 
 
-def reset_revocations_for_tests() -> None:
-    """Clear the revoked-token registry. Test-only helper; not part of the API."""
+def reset_revocations_for_tests(*, shared: bool = True) -> None:
+    """Clear the revoked-token registry. Test-only.
+
+    ``shared=True`` (default) also clears the shared database table; use it only
+    once the engine points at a throwaway database. ``shared=False`` clears just
+    the in-process set, which is safe at any time.
+    """
     with _REVOKED_LOCK:
         _REVOKED.clear()
+    if shared:
+        shared_state.reset_shared_state_for_tests()

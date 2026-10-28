@@ -80,12 +80,21 @@ Estados válidos: `solicitado`, `enviado`, `simulado`, `confirmado`,
   en `?token=...` no debe quedar en disco), y añade `X-Frame-Options: DENY` y una
   CSP restrictiva a cada respuesta. Ver `docs/MISION-17-PRUEBA-FISICA-REDMI.md`,
   `docs/MISION-18-KIT-REDMI-TERMUX.md` y `docs/MISSION19_AUDIT.md`.
-- `app/sessions.py` — sesiones del panel firmadas (stateless) **con revocación en
-  memoria** al cerrar sesión (`revoke_session`; `verify_session` la comprueba). Es
-  un backstop por proceso: no se comparte entre workers ni sobrevive a un
-  reinicio. El backend aplica cabeceras de seguridad a **todas** sus respuestas
+- `app/sessions.py` — sesiones del panel firmadas (stateless) **con revocación
+  persistente** al cerrar sesión (`revoke_session`; `verify_session` la
+  comprueba). La revocación se guarda como SHA-256 del token en la tabla
+  `revoked_sessions`, así que es visible para todos los workers y sobrevive a un
+  reinicio; el registro en memoria queda solo como respaldo si la base falla. El
+  backend aplica cabeceras de seguridad a **todas** sus respuestas
   (`_security_headers` en `app/main.py`: `X-Frame-Options`, CSP restrictiva,
-  `nosniff`, `Referrer-Policy`). Ver `docs/MISSION20_ADMIN_AUDIT.md`.
+  `nosniff`, `Referrer-Policy`, y HSTS **solo** bajo HTTPS si el operador lo
+  activa). Ver `docs/MISSION20_ADMIN_AUDIT.md` y `docs/MISSION21_HARDENING.md`.
+- `app/shared_state.py` — estado compartido y persistente (M21): revocación de
+  sesión y contadores de rate limit, en la base de datos que ya usa el backend
+  (sin Redis ni servicio nuevo). El incremento es un UPSERT atómico. Ver
+  `docs/MISSION21_HARDENING.md`.
+- `app/ratelimit.py` — límite por cliente/IP sobre `shared_state` (con respaldo
+  por proceso si la base no está disponible).
 - `scripts/serve-dist.py` — regenera `dist/serve/` y sirve la página de descargas.
 - `backend/scripts/resolve-matrix.py` — matriz de pruebas del resolutor
   (solo lectura, con servicio simulado local) → `docs/evidence/`.

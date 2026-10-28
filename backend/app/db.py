@@ -470,6 +470,47 @@ class PublicSubmission(Base):
         }
 
 
+class RevokedSession(Base):
+    """A session token that logout invalidated (M21).
+
+    Sessions stay stateless and signed; this table is the *shared* record that a
+    specific token was closed, so a captured cookie cannot be replayed after the
+    victim logs out. It lives in the same database the application already uses,
+    so the revocation is visible to every worker and survives a restart, which
+    the previous in-process set did not.
+
+    Only the SHA-256 of the token is stored, never the token itself, so a leak of
+    this table cannot be replayed as a session. ``expires_at`` mirrors the token's
+    own expiry so rows can be pruned once the token would have expired anyway.
+    """
+
+    __tablename__ = "revoked_sessions"
+
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires_at: Mapped[int] = mapped_column(Integer, index=True)
+    revoked_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class RateLimitCounter(Base):
+    """A fixed-window request counter (M21).
+
+    Replaces the in-process sliding window that was reset by every restart and
+    multiplied by the number of workers. One row per ``(bucket, window_start)``;
+    the window is one hour, aligned to the epoch, so the row set is bounded by
+    the number of active buckets per hour and old rows are pruned.
+
+    The bucket string is caller-composed (``admin-read:<client>``,
+    ``admin-login:<ip>``, ``public-read:<ip>`` ...). No IP or client name beyond
+    that opaque string is stored.
+    """
+
+    __tablename__ = "rate_limit_counters"
+
+    bucket: Mapped[str] = mapped_column(String(160), primary_key=True)
+    window_start: Mapped[int] = mapped_column(Integer, primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, default=0)
+
+
 def _build_engine(database_url: str):
     """Create an engine, hardening SQLite against concurrent writers.
 

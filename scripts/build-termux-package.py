@@ -45,6 +45,7 @@ APP_MODULES = [
     "app/public_portal.py",
     "app/ratelimit.py",
     "app/service.py",
+    "app/shared_state.py",
     "app/validation.py",
     "app/views.py",
 ]

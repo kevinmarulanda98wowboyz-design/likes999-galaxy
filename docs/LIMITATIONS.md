@@ -126,6 +126,13 @@
     (ahora `backup_db.py --restore`, que nunca sobrescribe un archivo). Sigue
     pendiente la prueba en un dispositivo Android físico: este entorno no tiene
     JDK, SDK ni `adb`, y esa prueba no se simula.
+11d. **Cierre y preparación (Misión 10).** Informe en `docs/MISION-10-CIERRE.md`.
+    Documentos nuevos: `docs/BACKUP-POLICY.md` (política de copias, sin
+    automatizar), `docs/ANDROID-TEST-CHECKLIST.md` (Redmi 15C, sin ejecutar) y
+    `docs/BETA-READINESS.md`. No se modificó código. Pendientes: prueba física
+    Android, decisión del operador sobre copias, hoja de invitación y detener
+    dos procesos `uvicorn` residuales de misiones anteriores (puertos 18091 y
+    18801, solo loopback, `DRY_RUN=true`, bases en `/tmp`).
 
 ## Limitaciones de la fase GALAXY (explorador de perfiles)
 

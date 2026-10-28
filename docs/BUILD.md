@@ -43,6 +43,14 @@ Copia `.env.example` a `.env` (ignorado por git) y rellena los valores. Ver
 | `LIKES999_MAX_PER_UID_PER_DAY` | `5` | Límite por UID/24h |
 | `LIKES999_MAX_PER_IP_PER_HOUR` | `30` | Límite por IP/hora |
 | `LIKES999_MAX_GLOBAL_PER_HOUR` | `200` | Límite global/hora |
+| `LIKES999_PUBLIC_READS_PER_HOUR` | `60` | Lecturas del portal público por IP/hora |
+| `LIKES999_PUBLIC_WRITES_PER_HOUR` | `20` | Escrituras del portal público por IP/hora |
+| `LIKES999_ADMIN_LOGIN_ATTEMPTS_PER_HOUR` | `20` | Intentos de login del panel por IP/hora (0 desactiva) |
+| `LIKES999_PUBLIC_RETENTION_DAYS` | `30` | Días que se conserva la fila de auditoría de una solicitud retirada |
+| `LIKES999_TRUST_FORWARDED_FOR` | `false` | Confiar en `X-Forwarded-For` para la IP del cliente (solo tras un proxy propio) |
+| `LIKES999_ENABLE_API_DOCS` | según entorno | Servir `/docs`, `/redoc` y `/openapi.json` (off en producción) |
+| `LIKES999_SESSION_TTL` | `3600` | Duración de la sesión del panel, en segundos |
+| `LIKES999_SESSION_COOKIE_SECURE` | on fuera de dev | Flag `Secure` de la cookie de sesión |
 
 **Obligatorias en `production`** (el arranque se rechaza si faltan):
 
@@ -51,6 +59,7 @@ Copia `.env.example` a `.env` (ignorado por git) y rellena los valores. Ver
 | `LIKES999_API_KEY_PEPPER` | Pepper del HMAC de las claves API. Mínimo 16 caracteres |
 | `LIKES999_ADMIN_PASSWORD_HASH` | Hash PBKDF2 de la contraseña del panel (preferido) |
 | `LIKES999_ADMIN_PASSWORD` | Alternativa en claro (solo desarrollo) |
+| `LIKES999_SESSION_SECRET` | Firma las cookies de sesión del panel y los CSRF. Mínimo 32 caracteres |
 | `LIKES999_BOOTSTRAP_API_KEY` | Opcional: clave API inicial, formato `k999_<prefijo>_<secreto>` |
 
 Genera el hash del panel así:

@@ -41,7 +41,8 @@ LIKES999_API_KEY_PEPPER="smoke-pepper-not-a-real-secret" \
 LIKES999_BOOTSTRAP_API_KEY="$BOOTSTRAP_KEY" \
 LIKES999_ADMIN_USERNAME="$ADMIN_USER" \
 LIKES999_ADMIN_PASSWORD="$ADMIN_PASS" \
-  "$PY" -m uvicorn app.main:app --host 127.0.0.1 --port "$PORT" >"$LOG" 2>&1 &
+LIKES999_ENABLE_API_DOCS=false \
+  "$PY" -m uvicorn app.main:app --host 127.0.0.1 --port "$PORT" --no-proxy-headers >"$LOG" 2>&1 &
 SERVER_PID=$!
 trap 'kill "$SERVER_PID" 2>/dev/null' EXIT
 
@@ -219,5 +220,42 @@ XSSPAGE="$TMP/xss.html"
 curl -s -b "$TMP/acj.txt" -o "$XSSPAGE" "http://127.0.0.1:$PORT/admin/solicitudes"
 check "sin script crudo en el panel" "False" "$(grep -q '<script>alert(1)</script>' "$XSSPAGE" && echo True || echo False)"
 check "valor escapado presente" "True" "$(grep -q '&lt;scr' "$XSSPAGE" && echo True || echo False)"
+
+echo "17) DEFENSAS ANADIDAS EN MISION 5"
+# Limite de intentos de login (D-M5-2).
+LOGIN_BLOCKED="False"
+for i in $(seq 1 25); do
+  code="$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$PORT/admin/login" \
+    --data-urlencode "username=$ADMIN_USER" --data-urlencode "password=wrong$i")"
+  if [ "$code" = "429" ]; then LOGIN_BLOCKED="True"; break; fi
+done
+check "el login limita los intentos fallidos" "True" "$LOGIN_BLOCKED"
+
+# Una IP falsificada no debe reiniciar el contador (D-M5-3).
+check "X-Forwarded-For falsificado no evade el limite" "429" \
+  "$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$PORT/admin/login" \
+     -H 'X-Forwarded-For: 10.9.9.9' --data-urlencode "username=$ADMIN_USER" --data-urlencode 'password=wrong')"
+
+# La documentacion interactiva no debe estar servida (D-M5-4).
+check "openapi.json no expuesto = 404" "404" "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/openapi.json")"
+check "/docs no expuesto = 404" "404" "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/docs")"
+
+# La retirada debe borrar tambien la IP del cliente (D-M5-1).
+P2="$(curl -s -X POST "http://127.0.0.1:$PORT/portal/solicitud" \
+  --data-urlencode 'uid=100000002' --data-urlencode 'region=BR' --data-urlencode 'consent=true')"
+PTOKEN2="$("$PY" -c "import re,html;t='''$P2''';m=re.search(r'class=\"mono\">([^<]+)</div>',t);print(html.unescape(m.group(1)).strip() if m else '')")"
+curl -s -o /dev/null -X POST "http://127.0.0.1:$PORT/portal/retirar" --data-urlencode "token=$PTOKEN2"
+check "UID borrado tras la retirada" "0" \
+  "$("$PY" -c "
+import sqlite3
+c=sqlite3.connect('$DB')
+n=c.execute(\"select count(*) from public_submissions where uid!=''\").fetchone()[0]
+print(n)")"
+check "IP borrada tras la retirada" "0" \
+  "$("$PY" -c "
+import sqlite3
+c=sqlite3.connect('$DB')
+n=c.execute(\"select count(*) from public_submissions where state='deleted' and client_ip!=''\").fetchone()[0]
+print(n)")"
 
 if [ "$fail" -eq 0 ]; then echo "SMOKE OK"; else echo "SMOKE FAILED"; exit 1; fi

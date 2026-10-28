@@ -98,7 +98,13 @@ from .sessions import (
     verify_session,
 )
 from .service import submit_request
-from .ratelimit import check_admin_read, check_bucket, check_public_read, check_public_write
+from .ratelimit import (
+    check_admin_read,
+    check_bucket,
+    check_login_attempt,
+    check_public_read,
+    check_public_write,
+)
 from .validation import ValidationError, normalize_region, normalize_uid
 
 logger = logging.getLogger("likes999")
@@ -110,6 +116,9 @@ app = FastAPI(
         "Plataforma de gestion y auditoria de solicitudes de likes por UID. "
         "Todas las rutas de datos requieren autenticacion."
     ),
+    docs_url="/docs" if settings.enable_api_docs else None,
+    redoc_url="/redoc" if settings.enable_api_docs else None,
+    openapi_url="/openapi.json" if settings.enable_api_docs else None,
 )
 
 
@@ -139,9 +148,18 @@ def _startup() -> None:
 
 
 def _client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    """Best-effort source IP for rate limiting.
+
+    ``X-Forwarded-For`` is only honoured when ``trust_forwarded_for`` is on,
+    which must be set only when a reverse proxy we control rewrites the header.
+    Exposed directly to the internet, an attacker can send any value in that
+    header, and trusting it would hand them a fresh rate-limit bucket per
+    request.
+    """
+    if settings.trust_forwarded_for:
+        forwarded = request.headers.get("x-forwarded-for", "")
+        if forwarded:
+            return forwarded.split(",")[0].strip()
     return request.client.host if request.client else ""
 
 
@@ -1329,14 +1347,27 @@ def admin_login_page(message: str = Query("", max_length=200)) -> HTMLResponse:
 
 @app.post("/admin/login", response_class=HTMLResponse)
 def admin_login_submit(
+    request: Request,
     username: str = Form(""),
     password: str = Form(""),
 ) -> Response:
     """Verify credentials and start a signed session.
 
     The failure message is deliberately generic and never echoes the supplied
-    username or password.
+    username or password. Attempts are capped per source IP so the endpoint
+    cannot be brute-forced at network speed.
     """
+    allowed, retry = check_login_attempt(_client_ip(request))
+    if not allowed:
+        logger.warning("Limite de intentos de login alcanzado desde %s", _client_ip(request))
+        return HTMLResponse(
+            views.admin_login(
+                message=f"Demasiados intentos. Reintenta en {retry} segundos.",
+                message_kind="bad",
+            ),
+            status_code=429,
+        )
+
     expected_user = settings.admin_username
     stored = settings.admin_password_hash or settings.admin_password
     user_ok = hmac.compare_digest(expected_user, username)

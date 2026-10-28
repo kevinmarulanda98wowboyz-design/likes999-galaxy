@@ -221,6 +221,13 @@ class Settings:
         default_factory=lambda: _env_int("LIKES999_ADMIN_MAX_PAGE_SIZE", 100)
     )
 
+    #: Failed (and successful) admin login attempts per source IP per rolling
+    #: hour. Without this the login endpoint can be brute-forced at network
+    #: speed. 0 disables the cap.
+    admin_login_attempts_per_hour: int = field(
+        default_factory=lambda: _env_int("LIKES999_ADMIN_LOGIN_ATTEMPTS_PER_HOUR", 20)
+    )
+
     # ------------------------------------------------------------------ #
     # Admin panel sessions (cookie-based login/logout)
     # ------------------------------------------------------------------ #
@@ -264,6 +271,24 @@ class Settings:
     #: is purged. Mirrors ``follower_retention_days``.
     public_retention_days: int = field(
         default_factory=lambda: _env_int("LIKES999_PUBLIC_RETENTION_DAYS", 30)
+    )
+
+    #: Honour ``X-Forwarded-For`` when deriving the client IP for rate limits.
+    #: Off by default: the header is attacker-controlled unless a reverse proxy
+    #: we operate always overwrites it. Turn on only behind such a proxy.
+    trust_forwarded_for: bool = field(
+        default_factory=lambda: _env_bool("LIKES999_TRUST_FORWARDED_FOR", False)
+    )
+
+    #: Serve the interactive API docs (``/docs``, ``/redoc``) and the OpenAPI
+    #: schema (``/openapi.json``). They are unauthenticated and enumerate every
+    #: route, including the admin panel's, so they are off in production and on
+    #: elsewhere unless explicitly overridden.
+    enable_api_docs: bool = field(
+        default_factory=lambda: _env_bool(
+            "LIKES999_ENABLE_API_DOCS",
+            os.environ.get("LIKES999_ENV", "dev").strip().lower() != "production",
+        )
     )
 
     @property

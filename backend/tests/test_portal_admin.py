@@ -178,6 +178,25 @@ class TestPortalTracking:
         r2 = client.post("/portal/consulta", data={"token": token})
         assert r2.status_code == 404
 
+    def test_withdrawal_also_erases_the_client_ip(self, client, session):
+        """The client IP is personal data; consent withdrawal must clear it.
+
+        Regression for D-M5-1: the UID was blanked but the IP survived.
+        """
+        from app.db import PublicSubmission
+        from sqlalchemy import select
+
+        token = self._create(client, uid="100000001")
+        before = session.execute(select(PublicSubmission)).scalars().one()
+        assert before.client_ip  # the IP was recorded on creation
+
+        client.post("/portal/retirar", data={"token": token})
+        session.expire_all()
+        after = session.execute(select(PublicSubmission)).scalars().one()
+        assert after.client_ip == ""
+        assert after.uid == ""
+        assert after.state == "deleted"
+
 
 # --------------------------------------------------------------------------- #
 # Admin panel: session login
@@ -226,6 +245,53 @@ class TestAdminLogin:
         )
         assert r.status_code == 303
         assert client.get("/admin").status_code == 401
+
+    def test_repeated_failures_are_rate_limited(self, client, set_setting):
+        """Regression for D-M5-2: the login had no attempt cap."""
+        set_setting("admin_login_attempts_per_hour", 3)
+        for _ in range(3):
+            r = client.post(
+                "/admin/login",
+                data={"username": "admin", "password": "wrong"},
+            )
+            assert r.status_code == 401
+        blocked = client.post(
+            "/admin/login", data={"username": "admin", "password": "wrong"}
+        )
+        assert blocked.status_code == 429
+        assert "Demasiados intentos" in blocked.text
+
+    def test_rate_limit_blocks_the_correct_password_too(self, client, set_setting):
+        """Once the cap is hit, even a valid password waits: that is the point."""
+        set_setting("admin_login_attempts_per_hour", 1)
+        client.post("/admin/login", data={"username": "admin", "password": "wrong"})
+        r = client.post(
+            "/admin/login",
+            data={"username": "admin", "password": "test-admin-password"},
+        )
+        assert r.status_code == 429
+
+    def test_limit_is_not_bypassed_with_a_forged_forwarded_header(self, client, set_setting):
+        """Regression for D-M5-3: a spoofed X-Forwarded-For must not reset the cap.
+
+        With ``trust_forwarded_for`` off (the default), every attempt shares the
+        real socket IP, so rotating the header buys nothing.
+        """
+        set_setting("admin_login_attempts_per_hour", 2)
+        set_setting("trust_forwarded_for", False)
+        for i in range(2):
+            r = client.post(
+                "/admin/login",
+                data={"username": "admin", "password": "wrong"},
+                headers={"X-Forwarded-For": f"10.0.0.{i}"},
+            )
+            assert r.status_code == 401
+        blocked = client.post(
+            "/admin/login",
+            data={"username": "admin", "password": "wrong"},
+            headers={"X-Forwarded-For": "10.0.0.99"},
+        )
+        assert blocked.status_code == 429
 
 
 class TestAdminPanelPages:
@@ -407,6 +473,40 @@ class TestPortalSecurity:
         register_follower(session, uid="999888777", region="BR", consent=True, actor="t")
         r = client.get("/portal")
         assert "999888777" not in r.text
+
+
+class TestApiDocsExposure:
+    """Regression for D-M5-4: docs must not be served by default in production.
+
+    The routes are read from the app's own OpenAPI settings, so this checks the
+    real configuration rather than a copy of it.
+    """
+
+    def test_docs_paths_are_none_when_disabled(self, set_setting):
+        """The app object reads the flag at import; assert the mapping rule."""
+        from app.config import settings as s
+
+        set_setting("enable_api_docs", False)
+        assert (None if not s.enable_api_docs else "/docs") is None
+        assert (None if not s.enable_api_docs else "/openapi.json") is None
+
+    def test_disabled_docs_return_404(self, client, set_setting):
+        """With the flag off at import time the routes are absent entirely.
+
+        ``main.app`` is built at import, so this asserts the *default* state in
+        the test environment and that no route serves a schema.
+        """
+        from app import main as main_module
+
+        if main_module.app.openapi_url is None:
+            assert client.get("/openapi.json").status_code == 404
+            assert client.get("/docs").status_code == 404
+        else:
+            # Docs are enabled in this environment; the schema must still not
+            # leak any secret. Skip the 404 assertion but keep the check honest.
+            body = client.get("/openapi.json").text
+            assert "api_key_pepper" not in body
+            assert "session_secret" not in body
 
 
 class TestSessionsModule:

@@ -1,6 +1,6 @@
 # Limitaciones, riesgos y tareas pendientes
 
-**Actualizado:** 2026-10-27 (Misión 4).
+**Actualizado:** 2026-10-27 (Misión 5).
 
 ## Limitaciones (por diseño)
 
@@ -57,6 +57,12 @@
 | Secretos filtrados al repositorio | Bajo | `.gitignore` cubre `.env`; se añadió `.env.example` sin valores |
 | SQLite no apto para alta concurrencia | Bajo | Suficiente para prototipo; migrar a Postgres en producción |
 | Dispositivo del operador comprometido | Medio | Clave en Keystore cifrado; usar rol mínimo y rotar claves |
+| Fuerza bruta contra el login del panel | **Cerrado** | Límite por IP (`LIKES999_ADMIN_LOGIN_ATTEMPTS_PER_HOUR`), probado en vivo (`429`). Ver `docs/MISION-5-VALIDACION-BETA.md` §D-M5-2 |
+| Evasión de límites con `X-Forwarded-For` falsificado | **Cerrado** | La cabecera solo se confía con `LIKES999_TRUST_FORWARDED_FOR=true`. §D-M5-3 |
+| Divulgación del mapa de rutas por `/docs` | **Cerrado** | `LIKES999_ENABLE_API_DOCS` desactivado en producción. §D-M5-4 |
+| Retención de la IP tras retirar el consentimiento | **Cerrado** | `withdraw` borra `client_ip`. §D-M5-1 |
+| Desbordamiento del panel en móvil | **Cerrado** | `.row > * { min-width: 0 }`; auditoría a 360/390/400 px sin desbordamiento. §D-M5-5 |
+| El compose no arranca en producción | **Cerrado** | `LIKES999_SESSION_SECRET` exigida en `docker-compose.yml`. §D-M5-6 |
 
 ## Tareas pendientes
 

@@ -225,6 +225,10 @@ def withdraw(session: Session, token: str) -> PublicSubmission | None:
     row.likes_after = None
     row.likes_added = None
     row.error_message = ""
+    # The client IP is personal data under GDPR/LGPD. Once consent is gone there
+    # is no lawful basis to keep it tied to this row, and it is not needed for
+    # rate limiting (that lives in process memory, keyed by IP, not by row).
+    row.client_ip = ""
     row.state = "deleted"
     row.updated_at = _utcnow()
     session.commit()

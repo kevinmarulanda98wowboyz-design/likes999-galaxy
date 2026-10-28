@@ -28,6 +28,11 @@ _STYLE = """
 body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,
 -apple-system,Segoe UI,Roboto,sans-serif}
 a{color:var(--accent)}
+/* WCAG 2.5.8: interactive targets should be at least 24x24 CSS pixels.
+   Inline links inside cards and the header were rendering at 18-23px tall. */
+header a,.card>a{display:inline-block;min-height:24px;line-height:24px}
+input[type=checkbox]{width:24px;height:24px;min-width:24px;padding:0;
+flex:0 0 auto;margin-top:1px}
 header{background:linear-gradient(90deg,#111623,#1a2233);padding:14px 18px;
 border-bottom:2px solid var(--accent);display:flex;align-items:center;
 justify-content:space-between;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
@@ -69,7 +74,10 @@ border-radius:6px;font-size:13px;margin-bottom:12px}
 .dim{color:var(--dim)}
 .right{text-align:right}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.row>*{flex:1 1 auto}
+/* min-width:0 lets flex children shrink below their content width. Without it
+   a long <select> or button label forces the whole row wider than the screen. */
+.row>*{flex:1 1 auto;min-width:0}
+.row input,.row select,.row button,.row form{max-width:100%}
 .pager{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:12px}
 .pager a,.pager span{padding:8px 12px;border:1px solid var(--line);border-radius:8px;
 text-decoration:none;color:var(--txt)}
@@ -90,7 +98,7 @@ def _header(subtitle: str, *, links: str = "") -> str:
     return (
         f'<header><div class="brand">LIKES <i>999</i> <u>GALAXY</u></div>'
         f'<div class="dim" style="font-size:13px">{esc(subtitle)}</div>'
-        f'<div class="row" style="flex:0 0 auto">{links}</div></header>'
+        f'<div class="row" style="flex:0 1 auto;min-width:0">{links}</div></header>'
     )
 
 
@@ -290,7 +298,7 @@ def _admin_header(user: str, csrf: str, active: str) -> str:
         return f'<a href="{esc(href)}" style="{style}">{esc(label)}</a>'
 
     links = (
-        '<div class="row" style="gap:14px;flex:0 0 auto;align-items:center">'
+        '<div class="row" style="gap:14px;flex:1 1 auto;align-items:center;min-width:0">'
         + link("/admin", "Resumen", "resumen")
         + link("/admin/participantes", "Participantes", "participantes")
         + link("/admin/solicitudes", "Solicitudes", "solicitudes")

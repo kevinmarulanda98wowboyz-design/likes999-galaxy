@@ -83,6 +83,17 @@ def check_public_write(ip: str, *, limit: int | None = None) -> tuple[bool, int]
     return check_bucket(f"public-write:{ip or 'sin-ip'}", cap)
 
 
+def check_login_attempt(ip: str, *, limit: int | None = None) -> tuple[bool, int]:
+    """Rate-limit admin login attempts, per source IP.
+
+    A login endpoint with no cap lets an attacker try passwords as fast as the
+    network allows. This is the same in-memory backstop as the other limits: it
+    slows brute force down, it does not make the password itself stronger.
+    """
+    cap = settings.admin_login_attempts_per_hour if limit is None else limit
+    return check_bucket(f"admin-login:{ip or 'sin-ip'}", cap)
+
+
 def reset_rate_limits_for_tests() -> None:
     """Clear all counters. Test-only helper; not part of the API."""
     with _LOCK:

@@ -51,7 +51,14 @@ APP_MODULES = [
 
 EXTRA = [
     ("backend/scripts/portal_server.py", "portal_server.py"),
+    ("backend/scripts/portal_selftest.py", "portal_selftest.py"),
     ("packaging/termux/README.txt", "README.txt"),
+    ("packaging/termux/install.sh", "install.sh"),
+    ("packaging/termux/start.sh", "start.sh"),
+    ("packaging/termux/status.sh", "status.sh"),
+    ("packaging/termux/selftest.sh", "selftest.sh"),
+    ("packaging/termux/stop.sh", "stop.sh"),
+    ("packaging/termux/cleanup.sh", "cleanup.sh"),
 ]
 
 #: Never ship these, even if a path above were wrong.
@@ -82,11 +89,29 @@ def build() -> tuple[Path, list[tuple[str, str]]]:
 
     entries.sort(key=lambda e: e[0])
 
+    # Manifest of contents and hashes, generated from the very bytes we ship, so
+    # it can never list a stale hash. Uses the path *inside* the package, not the
+    # bare filename: two packages can both contain an ``__init__.py``, and a
+    # basename would make the manifest ambiguous. Written last so it is not
+    # listed in itself.
+    prefix = "likes999-termux-portal/"
+    manifest_lines = [
+        "# LIKES 999 GALAXY - contenido del paquete de prueba (Termux/Android)",
+        f"# Archivos: {len(entries)}",
+        "# Verifica con:  sha256sum -c MANIFEST.txt",
+        "#",
+    ]
+    for arc, data in entries:
+        manifest_lines.append(f"{sha256(data)}  {arc[len(prefix):]}")
+    manifest_bytes = ("\n".join(manifest_lines) + "\n").encode("utf-8")
+    entries.append(("likes999-termux-portal/MANIFEST.txt", manifest_bytes))
+
     with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as zf:
         for arc, data in entries:
             info = zipfile.ZipInfo(arc, date_time=(2026, 10, 28, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
+            # Shell scripts must be executable once extracted on the phone.
+            info.external_attr = (0o755 if arc.endswith(".sh") else 0o644) << 16
             zf.writestr(info, data)
 
     manifest = [(arc, sha256(data)) for arc, data in entries]

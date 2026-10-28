@@ -25,11 +25,11 @@ not registered, so they cannot be reached.
 
 Security properties (enforced here, not by convention)
 ------------------------------------------------------
-* Binds ``127.0.0.1`` only; refuses any other host unless ``--allow-lan`` is
-  given, and refuses ``--allow-lan`` when ``--admin`` is requested (there is no
-  admin here anyway).
-* Forces ``LIKES999_DRY_RUN=true`` and the ``simulated`` provider, and exits if
-  the environment would enable a real send.
+* Binds ``127.0.0.1`` only, with no opt-out: any other host is refused. The
+  mobile test server must never expose a public interface.
+* Forces ``LIKES999_DRY_RUN=true`` and the ``simulated`` provider. It overrides
+  the environment rather than trusting it, so no shell setting can enable a real
+  send.
 * Uses a disposable SQLite file under a temporary directory.
 * Applies the same public rate limits as the full app.
 * Registers no admin, API or docs route.
@@ -58,9 +58,6 @@ from pathlib import Path
 # at import time.
 # --------------------------------------------------------------------------- #
 ALLOWED_REGIONS_DEFAULT = "BR,SAC,US,NA"
-
-#: Host value that binds every interface. Used only behind ``--allow-lan``.
-ALL_INTERFACES = "0.0.0.0"  # nosec B104 - constant, bound only via --allow-lan
 
 
 def _configure_environment(db_path: str) -> None:
@@ -131,6 +128,8 @@ class PortalApp:
                 title="Demasiadas solicitudes",
                 message=f"Has superado el limite temporal. Reintenta en {retry} segundos.",
                 status=429,
+                show_admin_link=False,
+                test_notice=True,
             ),
         )
 
@@ -296,6 +295,8 @@ def _make_handler(app: PortalApp):
                     title="No encontrado",
                     message="Esta ruta no existe en el servidor de prueba publico.",
                     status=404,
+                    show_admin_link=False,
+                    test_notice=True,
                 ),
             )
 
@@ -338,11 +339,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--db", default="")
-    parser.add_argument(
-        "--allow-lan",
-        action="store_true",
-        help="bind 0.0.0.0 (public pages only; there is no admin surface here)",
-    )
     args = parser.parse_args(argv)
 
     # The backend package lives one level up from scripts/. Running this file
@@ -351,18 +347,14 @@ def main(argv: list[str] | None = None) -> int:
     if str(backend_root) not in sys.path:
         sys.path.insert(0, str(backend_root))
 
+    # Loopback only, with no opt-out. The mobile test server must never bind a
+    # public interface: exposing it would contradict the whole point of running
+    # the test locally on the phone.
     host = args.host
-    lan_bound = False
-    if args.allow_lan:
-        # nosec B104 - binding all interfaces is opt-in via --allow-lan and only
-        # ever exposes the public portal; there is no admin surface in this
-        # process to leak. Default remains loopback-only.
-        host = ALL_INTERFACES
-        lan_bound = True
-    elif host not in ("127.0.0.1", "::1", "localhost"):
+    if host not in ("127.0.0.1", "::1", "localhost"):
         raise SystemExit(
-            "Refusing non-loopback host. Use --allow-lan to expose the public "
-            "portal to the LAN explicitly."
+            "Refusing non-loopback host. This test server listens on 127.0.0.1 "
+            "only; there is no option to expose it."
         )
 
     db_path = args.db or str(Path(tempfile.gettempdir()) / "likes999-termux.db")
@@ -389,11 +381,6 @@ def main(argv: list[str] | None = None) -> int:
         + sep + "\n"
     )
     sys.stderr.write(banner)
-    if lan_bound:
-        sys.stderr.write(
-            " AVISO: abierto a la LAN. Cualquier dispositivo de la misma red\n"
-            " puede abrir el PORTAL PUBLICO. No hay panel que exponer.\n"
-        )
 
     httpd = ThreadingHTTPServer((host, args.port), handler)
     try:

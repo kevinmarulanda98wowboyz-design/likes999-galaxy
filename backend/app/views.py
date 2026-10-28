@@ -89,6 +89,11 @@ padding:12px;font-size:13px}
 font-weight:700;padding:12px 16px;border-radius:9px;text-decoration:none;
 margin-top:12px}
 .btn.sec{background:transparent;color:var(--txt);border:1px solid var(--line)}
+/* Visible, always-on notice that this is a test build. Large enough to read on
+   a phone, contrasting enough not to be missed, but not an error colour. */
+.testbar{background:#2a2410;border-bottom:1px solid #6b5a12;color:#ffd764;
+font-size:13px;font-weight:600;text-align:center;padding:8px 12px;line-height:1.35}
+.testbar strong{color:#ffe9a3}
 @media(max-width:640px){.wrap{padding:12px}th:nth-child(n+5),td:nth-child(n+5){display:none}}
 """
 
@@ -97,12 +102,21 @@ _HEAD = """<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="color-scheme" content="dark"><title>{title}</title>
 <style>{style}</style></head><body>"""
 
+#: Shown on every public page of the test build. Real dispatch is disabled, so
+#: the interface must say so where nobody can miss it.
+_TEST_NOTICE = (
+    '<div class="testbar" role="status">'
+    "<strong>Modo de prueba:</strong> no se envian likes reales. "
+    "No hay ningun proveedor autorizado.</div>"
+)
 
-def _header(subtitle: str, *, links: str = "") -> str:
+
+def _header(subtitle: str, *, links: str = "", test_notice: bool = False) -> str:
     return (
         f'<header><div class="brand">LIKES <i>999</i> <u>GALAXY</u></div>'
         f'<div class="dim" style="font-size:13px">{esc(subtitle)}</div>'
         f'<div class="row" style="flex:0 1 auto;min-width:0">{links}</div></header>'
+        + (_TEST_NOTICE if test_notice else "")
     )
 
 
@@ -128,6 +142,8 @@ def portal_home(
             '<div class="note">Envio real deshabilitado: no hay ningun proveedor '
             "autorizado y operativo. Puedes registrar tu solicitud en modo de prueba; "
             "no se enviara ningun like y no se te cobrara nada.</div>"
+            '<div class="note"><strong>Estado del proveedor:</strong> '
+            "No disponible; no hay proveedor autorizado.</div>"
         )
     tracking_block = ""
     if last_token:
@@ -140,7 +156,7 @@ def portal_home(
     return (
         _HEAD.format(title="LIKES 999 GALAXY", style=_STYLE)
         + _header(
-            "Portal de participantes",
+            "Portal de participantes", test_notice=True,
             links='<a href="/portal/consulta">Consultar estado</a> '
             '<a href="/privacidad">Privacidad</a>',
         )
@@ -239,7 +255,7 @@ def portal_submission(
         intro = confirmed_note
     return (
         _HEAD.format(title=heading, style=_STYLE)
-        + _header(heading)
+        + _header(heading, test_notice=True)
         + '<div class="wrap">'
         + f'<div class="card"><h1>{esc(heading)}</h1>'
         + '<div class="token"><div class="dim">Token de seguimiento</div>'
@@ -267,7 +283,7 @@ def portal_status_form(message: str = "", message_kind: str = "") -> str:
     notice = f'<div class="note {esc(message_kind)}">{esc(message)}</div>' if message else ""
     return (
         _HEAD.format(title="Consultar estado", style=_STYLE)
-        + _header("Consultar estado")
+        + _header("Consultar estado", test_notice=True)
         + '<div class="wrap">'
         + notice
         + """
@@ -336,7 +352,7 @@ def privacy_page(
 
     return (
         _HEAD.format(title="Privacidad - LIKES 999 GALAXY", style=_STYLE)
-        + _header("Privacidad", links='<a href="/portal">Registrar solicitud</a>')
+        + _header("Privacidad", links='<a href="/portal">Registrar solicitud</a>', test_notice=True)
         + '<div class="wrap">'
         + '<div class="card"><h1>Privacidad y tratamiento de datos</h1>'
         + delivery
@@ -454,7 +470,7 @@ def portal_rejection(message: str = "", message_kind: str = "bad") -> str:
     reason = message or "No se pudo registrar la solicitud. Intentalo de nuevo mas tarde."
     return (
         _HEAD.format(title="Solicitud no aceptada", style=_STYLE)
-        + _header("Solicitud no aceptada")
+        + _header("Solicitud no aceptada", test_notice=True)
         + '<div class="wrap">'
         + '<div class="card"><h1>Solicitud no aceptada</h1>'
         + f'<div class="note {esc(message_kind)}"><strong>Tu solicitud no fue '
@@ -753,13 +769,21 @@ def admin_requests(
     )
 
 
-def error_page(*, title: str, message: str, status: int) -> str:
+def error_page(*, title: str, message: str, status: int,
+               show_admin_link: bool = True, test_notice: bool = False) -> str:
+    # The public/mobile server has no admin panel, so its error pages must not
+    # advertise one. Admin callers keep the default link.
+    links = (
+        '<p><a href="/admin">Ir al panel</a> &middot; <a href="/portal">Portal</a></p>'
+        if show_admin_link
+        else '<p><a href="/portal">Volver al portal</a></p>'
+    )
     return (
         _HEAD.format(title=title, style=_STYLE)
-        + _header(f"Error {status}")
+        + _header(f"Error {status}", test_notice=test_notice)
         + '<div class="wrap" style="max-width:520px"><div class="card">'
         + f"<h1>{esc(title)}</h1><p class='dim'>{esc(message)}</p>"
-        + '<p><a href="/admin">Ir al panel</a> &middot; <a href="/portal">Portal</a></p>'
+        + links
         + "</div></div></body></html>"
     )
 
@@ -784,7 +808,7 @@ def landing(*, provider_available: bool, allowed_regions: list[str]) -> str:
         )
     return (
         _HEAD.format(title="LIKES 999 GALAXY", style=_STYLE)
-        + _header("Inicio")
+        + _header("Inicio", test_notice=True)
         + '<div class="wrap">'
         + '<div class="card"><h1>LIKES 999 GALAXY</h1>'
         + "<p class='dim'>Plataforma para <strong>registrar y seguir</strong> "

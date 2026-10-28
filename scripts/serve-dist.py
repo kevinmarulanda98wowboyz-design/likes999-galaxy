@@ -37,6 +37,7 @@ ARTIFACTS = [
     ("app-debug.apk", "app-debug.apk"),
     ("LIKES999-proyecto-completo.zip", "LIKES999-proyecto-completo.zip"),
     ("LIKES999-informe-seguridad.zip", "LIKES999-informe-seguridad.zip"),
+    ("LIKES999-termux-portal.zip", "LIKES999-termux-portal.zip"),
 ]
 
 #: Documentos legibles que se copian desde docs/ (nombre en dist/, origen)
@@ -50,6 +51,7 @@ DOCS = [
     ("WHATSAPP-INTEGRATION.md", ROOT / "docs/WHATSAPP-INTEGRATION.md"),
     ("PROVIDER-AUTHORIZATION.md", ROOT / "docs/PROVIDER-AUTHORIZATION.md"),
     ("SHA256SUMS.txt", ROOT / "docs/SHA256SUMS.txt"),
+    ("TERMUX-README.txt", ROOT / "packaging/termux/README.txt"),
 ]
 
 
@@ -114,7 +116,9 @@ def build() -> dict[str, str]:
     apk_hash = hashes["app-debug.apk"]
     proj_hash = hashes["LIKES999-proyecto-completo.zip"]
     info_hash = hashes["LIKES999-informe-seguridad.zip"]
+    termux_hash = hashes["LIKES999-termux-portal.zip"]
     apk_mb = _size((SERVE / "app-debug.apk").stat().st_size)
+    termux_kb = _size((SERVE / "LIKES999-termux-portal.zip").stat().st_size)
 
     def doc_link(name: str) -> str:
         return (
@@ -162,21 +166,29 @@ def build() -> dict[str, str]:
   <span class="badge">ENVIO REAL DESACTIVADO</span> No existe proveedor autorizado.</div>
 
   <div class="card">
-    <h2>1. APK de depuracion</h2>
+    <h2>1. Kit de prueba para Redmi / Termux (sin PC)</h2>
+    <p>Portal completo que se ejecuta EN TU TELEFONO con Termux ({termux_kb}). Se abre en el navegador en
+    <code>http://127.0.0.1:8000/</code>. Incluye instalador, arranque, estado, pruebas y limpieza. No envia likes reales.</p>
+    <a class="btn" href="LIKES999-termux-portal.zip" download>Descargar LIKES999-termux-portal.zip</a>
+    <div class="hash">SHA-256: {termux_hash}</div>
+  </div>
+
+  <div class="card">
+    <h2>2. APK de depuracion</h2>
     <p>app-debug.apk ({apk_mb}) - listo para instalar en Android. No incluye ninguna clave.</p>
     <a class="btn" href="app-debug.apk" download>Descargar app-debug.apk</a>
     <div class="hash">SHA-256: {apk_hash}</div>
   </div>
 
   <div class="card">
-    <h2>2. Proyecto completo</h2>
+    <h2>3. Proyecto completo</h2>
     <p>Backend, app Android, Docker, documentacion, pruebas y scripts. Sin <code>.env</code>, sin bases de datos, sin claves.</p>
     <a class="btn" href="LIKES999-proyecto-completo.zip" download>Descargar proyecto (.zip)</a>
     <div class="hash">SHA-256: {proj_hash}</div>
   </div>
 
   <div class="card">
-    <h2>3. Informe de pruebas y seguridad</h2>
+    <h2>4. Informe de pruebas y seguridad</h2>
     <p>Informe de Fase 4, SECURITY.md, TEST-RESULTS.md, LIMITATIONS.md, investigacion y guias.</p>
     <a class="btn" href="LIKES999-informe-seguridad.zip" download>Descargar informe (.zip)</a>
     <div class="hash">SHA-256: {info_hash}</div>
@@ -190,6 +202,7 @@ def build() -> dict[str, str]:
     {doc_link("PROVIDER-AUTHORIZATION.md")}
     {doc_link("SHA256SUMS.txt")}
     {doc_link("SHA256SUMS-entrega.txt")}
+    {doc_link("TERMUX-README.txt")}
   </div>
 
   <div class="card warn">

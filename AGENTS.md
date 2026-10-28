@@ -65,13 +65,19 @@ Estados válidos: `solicitado`, `enviado`, `simulado`, `confirmado`,
 - `scripts/hash-artifacts.sh` — regenera `docs/SHA256SUMS.txt`.
 - `scripts/build-dist.py` — empaqueta las tres entregas en `dist/`.
 - `scripts/build-termux-package.py` — empaqueta el portal mínimo para Android
-  (`dist/LIKES999-termux-portal.zip`); lista explícita, sin admin ni secretos.
+  (`dist/LIKES999-termux-portal.zip`); lista explícita, sin admin ni secretos,
+  `.sh` ejecutables y `MANIFEST.txt` con hashes por ruta relativa.
+- `packaging/termux/` — kit del operador: `README.txt` (español), `install.sh`,
+  `start.sh`, `status.sh`, `selftest.sh`, `stop.sh`, `cleanup.sh`.
+- `backend/scripts/portal_selftest.py` — pruebas funcionales por HTTP real
+  (solo biblioteca estándar); usable en Termux sin pytest.
 - `backend/scripts/portal_server.py` — servidor del **portal público** para
   Termux/Android. Usa `http.server` de la biblioteca estándar y solo SQLAlchemy
   (sin FastAPI ni pydantic, que no tienen rueda para Bionic). Fuerza `dry_run` y
-  el proveedor `simulated`; solo registra rutas públicas (`/admin`, `/api`,
-  `/docs` devuelven 404 porque no existen en ese proceso). Ver
-  `docs/MISION-17-PRUEBA-FISICA-REDMI.md`.
+  el proveedor `simulated`; escucha **solo** en `127.0.0.1` (sin `--allow-lan`);
+  solo registra rutas públicas (`/admin`, `/api`, `/docs` dan 404 porque no
+  existen). Ver `docs/MISION-17-PRUEBA-FISICA-REDMI.md` y
+  `docs/MISION-18-KIT-REDMI-TERMUX.md`.
 - `scripts/serve-dist.py` — regenera `dist/serve/` y sirve la página de descargas.
 - `backend/scripts/resolve-matrix.py` — matriz de pruebas del resolutor
   (solo lectura, con servicio simulado local) → `docs/evidence/`.

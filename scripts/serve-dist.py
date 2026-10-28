@@ -60,6 +60,8 @@ DOCS = [
     ("MISSION20_TEST_REPORT.md", ROOT / "docs/MISSION20_TEST_REPORT.md"),
     ("MISSION21_HARDENING.md", ROOT / "docs/MISSION21_HARDENING.md"),
     ("MISSION21_TEST_REPORT.md", ROOT / "docs/MISSION21_TEST_REPORT.md"),
+    ("MISSION22_RELEASE_AUDIT.md", ROOT / "docs/MISSION22_RELEASE_AUDIT.md"),
+    ("MISSION22_RELEASE_TEST_REPORT.md", ROOT / "docs/MISSION22_RELEASE_TEST_REPORT.md"),
 ]
 
 
@@ -219,6 +221,8 @@ def build() -> dict[str, str]:
     {doc_link("MISSION20_TEST_REPORT.md")}
     {doc_link("MISSION21_HARDENING.md")}
     {doc_link("MISSION21_TEST_REPORT.md")}
+    {doc_link("MISSION22_RELEASE_AUDIT.md")}
+    {doc_link("MISSION22_RELEASE_TEST_REPORT.md")}
   </div>
 
   <div class="card warn">

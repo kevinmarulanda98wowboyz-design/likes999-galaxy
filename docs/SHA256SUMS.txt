@@ -1,5 +1,5 @@
 # LIKES 999 - SHA-256 de los archivos finales
-# Generado: 2026-10-28T00:06:05Z
+# Generado: 2026-10-28T00:06:42Z
 # Regenerar con: bash scripts/hash-artifacts.sh
 #
 01cedab936681d7eef1c9d200b9b38fb1822b56f5abdb6ed2ce18ba49c9e4d75  .dockerignore
@@ -10,7 +10,7 @@ e2decc45b9097a5a4c6a814100021b973979ddfad72aea4775a67626d0494930  .github/workfl
 37dc88ef9a0abeddbe81053a6dd8fdfb13afb613045ea1eb4a5c815a74a3bde4  .pytest_cache/CACHEDIR.TAG
 73fd6fccdd802c419a6b2d983d6c3173b7da97558ac4b589edec2dfe443db9ad  .pytest_cache/README.md
 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945  .pytest_cache/v/cache/nodeids
-c57ad36bbe512512c31d830bbe79ae2902ec4a92874c01569ccd097968e8986a  AGENTS.md
+b5c85ce01497e27a372a94ac3993d653c731edcac0d1a1ed61db2f1d3bbcc9ab  AGENTS.md
 9231713e87af3922841b632fb3fef9f12ff030754d812881e20d9ee92e1f0922  Dockerfile
 bfd1a6cd25ceeb9bb03e13a8ca268719a76fbcbf421adb7a6c36b711bfe5af24  README.md
 ea21bcc48df1f2bdcd54c449a60f1ef84e1cbc71ef2e2efb4c871eb0489fe4b7  SECURITY.md

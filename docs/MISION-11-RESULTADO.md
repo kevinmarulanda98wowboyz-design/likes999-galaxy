@@ -383,7 +383,9 @@ No iniciar la Misión 12 automáticamente.
 
 | Dato | Valor |
 |---|---|
-| Commit de la misión | `9d9ff5c08e785b167e07fd71e82a82266341d606` |
+| Commit de contenido de la misión | `9d9ff5c08e785b167e07fd71e82a82266341d606` |
+| Commit de registro del informe | `a00aaeab12c05515efacc865b031499953174abb` |
+| HEAD final de la rama | el último commit de `master` (incluye solo la actualización de este informe) |
 | Rama | `master` |
 | Árbol tras el commit | limpio (0 cambios) |
 | Remoto | ninguno (sin `push`, sin despliegue) |

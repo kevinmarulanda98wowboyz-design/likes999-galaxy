@@ -87,6 +87,7 @@ def _restore_settings():
         "admin_login_attempts_per_hour",
         "trust_forwarded_for",
         "enable_api_docs",
+        "test_mode",
         "session_secret",
         "session_ttl_seconds",
         "session_cookie_secure",

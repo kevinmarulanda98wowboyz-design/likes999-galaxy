@@ -311,6 +311,15 @@ class Settings:
         default_factory=lambda: _env_bool("LIKES999_TRUST_FORWARDED_FOR", False)
     )
 
+    #: Test-only hardening. When true, only loopback clients may reach the admin
+    #: panel and the data API; the public portal stays reachable from the LAN.
+    #: ``scripts/run_test_server.sh`` enables it so a phone on the same Wi-Fi can
+    #: exercise the public flow without exposing administration. Never enable it
+    #: in production (see :meth:`validate_for_environment`).
+    test_mode: bool = field(
+        default_factory=lambda: _env_bool("LIKES999_TEST_MODE", False)
+    )
+
     #: Serve the interactive API docs (``/docs``, ``/redoc``) and the OpenAPI
     #: schema (``/openapi.json``). They are unauthenticated and enumerate every
     #: route, including the admin panel's, so they are off in production and on
@@ -361,6 +370,11 @@ class Settings:
                 problems.append(
                     "LIKES999_SESSION_COOKIE_SECURE debe estar activo en produccion: "
                     "la cookie de sesion no debe viajar por HTTP sin cifrar."
+                )
+            if self.test_mode:
+                problems.append(
+                    "LIKES999_TEST_MODE no puede estar activo en produccion: restringe "
+                    "el panel a loopback y no debe usarse con datos reales."
                 )
         return problems
 

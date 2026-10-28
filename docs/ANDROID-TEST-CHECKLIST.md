@@ -53,8 +53,16 @@ export LIKES999_ADMIN_PASSWORD="admin-de-prueba"
 export LIKES999_DATABASE_URL="sqlite:////tmp/likes999-prueba.db"
 
 # 0.0.0.0 para que el teléfono lo alcance por la red local.
+# Con LIKES999_TEST_MODE=true, el portal se abre desde el teléfono pero /admin
+# y /api quedan restringidos a loopback (solo este equipo).
+export LIKES999_TEST_MODE=true
 ../.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
+
+> **Atajo recomendado (Misión 16).** `bash scripts/run_test_server.sh` ya hace
+> todo esto de forma segura: por defecto escucha en `127.0.0.1`, y para abrir a
+> la LAN usa `LIKES999_TEST_BIND=0.0.0.0`, que activa el modo de prueba y deja
+> `/admin` y `/api` solo en loopback. Ver `docs/MISION-16-VALIDACION-WEB-ANDROID.md`.
 
 Comprobar en el equipo:
 
@@ -155,11 +163,12 @@ tokens aleatorios devuelven 404. El token propio solo muestra su propio UID.
 
 - [ ] El token ya **no** muestra la solicitud (404). El registro se ha borrado.
 
-*(automática)* — verificado: tras la retirada, `uid`, `region` y `client_ip`
-quedan vacíos y el estado pasa a `deleted`. **Matiz (Misión 12):** eso aplica a
-la fila del portal (`public_submissions`). El registro de auditoría
-`like_requests` **conserva** `uid` y `client_ip` y no tiene purga; ver hallazgo
-F1 en `docs/MISION-12-VALIDACION-ANDROID.md` §6.1.
+*(automática)* — verificado: tras la retirada, `uid`, `region`, `client_ip` y los
+resultados (`likes_before/after/added`) quedan vacíos y el estado pasa a
+`deleted`. La fila de auditoría `like_requests` se conserva solo con `status`
+(para métricas agregadas), sin UID, sin región y sin resultados. Corregido en la
+Misión 15 (hallazgo F-M15-1 en `docs/MISION-15-AUDITORIA-BETA.md`); antes
+sobrevivían `region` y los contadores.
 
 ---
 
@@ -191,7 +200,8 @@ confirma que `/portal` y `/portal/consulta` no desbordan a 360/390/400 px. Esto
 
 *(teléfono, asistido)*
 
-1. En el equipo, localiza el proceso del servidor de prueba:
+1. En el equipo, localiza el proceso del servidor de prueba (usa el puerto que
+   hayas elegido; aquí 8000):
 
    ```bash
    pgrep -af "uvicorn app.main:app --host 0.0.0.0 --port 8000"

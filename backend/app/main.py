@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hmac
+import ipaddress
 import logging
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request
@@ -161,6 +162,50 @@ def _client_ip(request: Request) -> str:
         if forwarded:
             return forwarded.split(",")[0].strip()
     return request.client.host if request.client else ""
+
+
+def _is_loopback(host: str) -> bool:
+    """True only for addresses that cannot come from another device.
+
+    A host that is not a parseable IP (for example the ``testclient`` sentinel
+    used by ``TestClient``) is treated as *not* loopback, so the test-mode
+    restriction fails closed.
+    """
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+#: Paths that must never be reachable from another device in test mode. The
+#: admin panel and the data API carry other people's data or credentials; the
+#: docs enumerate every route. The public portal (``/``, ``/portal``,
+#: ``/privacidad``, ``/health``) is intentionally left reachable from the LAN so
+#: a phone can exercise it.
+_TEST_MODE_LOCAL_PREFIXES = ("/admin", "/api", "/docs", "/redoc", "/openapi.json")
+
+
+@app.middleware("http")
+async def _test_mode_local_only(request: Request, call_next):
+    """In test mode, refuse non-loopback access to admin, API and docs.
+
+    ``scripts/run_test_server.sh`` binds to the LAN so a phone can open the
+    public portal. That same bind would otherwise expose the admin panel to
+    every device on the Wi-Fi. This middleware closes that gap: the public
+    pages stay reachable, everything privileged is loopback-only. It is off
+    unless ``LIKES999_TEST_MODE`` is set, and production rejects that flag.
+    """
+    if settings.test_mode and request.url.path.startswith(_TEST_MODE_LOCAL_PREFIXES):
+        if not _is_loopback(_client_ip(request)):
+            return Response(
+                content=(
+                    "Acceso restringido: en modo de prueba, el panel y la API "
+                    "solo se pueden abrir desde el propio equipo (loopback)."
+                ),
+                status_code=403,
+                media_type="text/plain; charset=utf-8",
+            )
+    return await call_next(request)
 
 
 def admin_read_guard(

@@ -7,20 +7,24 @@
 #   * genera secretos aleatorios de un solo uso (no se reutilizan en produccion),
 #   * usa una base SQLite desechable en /tmp,
 #   * fuerza LIKES999_DRY_RUN=true y el proveedor simulado,
-#   * escucha en la red local y muestra la URL exacta para el telefono.
+#   * activa LIKES999_TEST_MODE: el portal es alcanzable desde la LAN, pero el
+#     panel /admin, la API /api y la documentacion solo desde loopback,
+#   * escucha en 127.0.0.1 por defecto (no visible desde el telefono) y muestra
+#     la URL exacta para el telefono solo si se abre a la LAN a proposito.
 #
 # Uso:
-#   bash scripts/run_test_server.sh              # puerto 8000, toda la LAN
+#   bash scripts/run_test_server.sh              # puerto 8000, solo este equipo
 #   bash scripts/run_test_server.sh 8080         # otro puerto
-#   LIKES999_TEST_BIND=127.0.0.1 bash scripts/run_test_server.sh
+#   LIKES999_TEST_BIND=0.0.0.0 bash scripts/run_test_server.sh   # abrir a la LAN
 #
-# ADVERTENCIA: mientras escucha en 0.0.0.0, cualquier dispositivo de la MISMA
-# red Wi-Fi puede abrir el portal. Usa una red de confianza y detenlo al
+# ADVERTENCIA: con LIKES999_TEST_BIND=0.0.0.0, cualquier dispositivo de la MISMA
+# red Wi-Fi puede abrir el PORTAL PUBLICO. El panel /admin y la API NO, porque
+# LIKES999_TEST_MODE los limita a loopback. Usa una red de confianza y detenlo al
 # terminar (Ctrl+C). Nunca lo dejes corriendo en una red publica.
 set -u
 
 PORT="${1:-8000}"
-BIND="${LIKES999_TEST_BIND:-0.0.0.0}"
+BIND="${LIKES999_TEST_BIND:-127.0.0.1}"
 DB="${LIKES999_TEST_DB:-/tmp/likes999-prueba.db}"
 
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -52,10 +56,12 @@ echo "=============================================================="
 echo " Envio real:        DESACTIVADO (dry-run, proveedor simulado)"
 echo " Base de datos:     $DB (desechable; borrala al terminar)"
 echo " Escuchando en:     $BIND:$PORT"
+echo " Panel /admin:      solo desde loopback (LIKES999_TEST_MODE)"
 echo "--------------------------------------------------------------"
 echo " Usuario del panel: admin"
 echo " Clave del panel:   $ADMIN_PASS"
 echo "   (se muestra solo aqui; no se guarda en ningun archivo)"
+echo "   (usala en ESTE equipo: el panel no se abre desde el telefono)"
 echo "--------------------------------------------------------------"
 
 # IP(s) de la red local para escribir en el telefono. Solo tienen sentido si
@@ -72,13 +78,16 @@ case "$BIND" in
     fi
     ;;
   *)
-    echo " Escuchando solo en $BIND: no es alcanzable desde el telefono."
+    echo " Escuchando solo en $BIND: el telefono NO puede alcanzarlo."
     echo " Usa esta URL en este mismo equipo: http://$BIND:$PORT/"
+    echo " Para probar desde el telefono (misma red Wi-Fi):"
+    echo "   LIKES999_TEST_BIND=0.0.0.0 bash scripts/run_test_server.sh $PORT"
+    echo "   (el portal sera alcanzable; /admin y /api seguiran solo en loopback)"
     ;;
 esac
 echo "--------------------------------------------------------------"
 echo " Portal:  /portal     Consulta: /portal/consulta"
-echo " Panel:   /admin      (pedira usuario y clave de arriba)"
+echo " Panel:   /admin      (solo desde ESTE equipo; pedira usuario y clave)"
 echo " Deten:   Ctrl+C      Luego: rm -f $DB"
 echo "=============================================================="
 echo
@@ -95,5 +104,7 @@ export LIKES999_ADMIN_USERNAME="admin"
 export LIKES999_ADMIN_PASSWORD="$ADMIN_PASS"
 export LIKES999_ENABLE_API_DOCS=false
 export LIKES999_TRUST_FORWARDED_FOR=false
+# Panel, API y docs solo desde loopback; el portal publico si es alcanzable.
+export LIKES999_TEST_MODE=true
 
 exec "$PY" -m uvicorn app.main:app --host "$BIND" --port "$PORT"

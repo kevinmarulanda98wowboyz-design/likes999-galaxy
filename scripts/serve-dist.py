@@ -52,6 +52,8 @@ DOCS = [
     ("PROVIDER-AUTHORIZATION.md", ROOT / "docs/PROVIDER-AUTHORIZATION.md"),
     ("SHA256SUMS.txt", ROOT / "docs/SHA256SUMS.txt"),
     ("TERMUX-README.txt", ROOT / "packaging/termux/README.txt"),
+    ("MISION-18-KIT-REDMI-TERMUX.md", ROOT / "docs/MISION-18-KIT-REDMI-TERMUX.md"),
+    ("MISION-17-PRUEBA-FISICA-REDMI.md", ROOT / "docs/MISION-17-PRUEBA-FISICA-REDMI.md"),
 ]
 
 
@@ -203,6 +205,8 @@ def build() -> dict[str, str]:
     {doc_link("SHA256SUMS.txt")}
     {doc_link("SHA256SUMS-entrega.txt")}
     {doc_link("TERMUX-README.txt")}
+    {doc_link("MISION-18-KIT-REDMI-TERMUX.md")}
+    {doc_link("MISION-17-PRUEBA-FISICA-REDMI.md")}
   </div>
 
   <div class="card warn">

@@ -47,7 +47,7 @@ def http(method: str, url: str, data: dict | None = None):
     body = urllib.parse.urlencode(data).encode() if data is not None else None
     req = urllib.request.Request(url, data=body, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=10) as r:
+        with urllib.request.urlopen(req, timeout=10) as r:  # nosec B310 - URL loopback fija (127.0.0.1)
             return r.status, r.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode("utf-8", "replace")
@@ -62,11 +62,11 @@ def token_of(page: str) -> str:
     return html.unescape(m.group(1)).strip()
 
 
-def rows(db: str, query: str):
+def rows(db: str, query: str, params: tuple = ()):
     con = sqlite3.connect(db)
     con.row_factory = sqlite3.Row
     try:
-        return [dict(r) for r in con.execute(query)]
+        return [dict(r) for r in con.execute(query, params)]
     finally:
         con.close()
 
@@ -107,7 +107,7 @@ def main() -> int:
     try:
         for _ in range(60):
             try:
-                urllib.request.urlopen(f"{base}/health", timeout=1)
+                urllib.request.urlopen(f"{base}/health", timeout=1)  # nosec B310 - URL loopback fija (127.0.0.1)
                 break
             except Exception:
                 time.sleep(0.5)
@@ -170,7 +170,10 @@ def main() -> int:
         check("duplicado no se anuncia como exito", False, "Solicitud registrada" in page_b)
 
         dup_rows = rows(
-            db, f"select uid, state from public_submissions where uid = '{dup_uid}'")
+            db,
+            "select uid, state from public_submissions where uid = ?",
+            (dup_uid,),
+        )
         print(f"     filas del UID duplicado: {dup_rows}")
         check("una sola fila para el UID", 1, len(dup_rows))
         check("la fila es la aceptada (active)", "active", dup_rows[0]["state"])
@@ -210,7 +213,7 @@ def _post_with_key(url: str, data: dict, key: str):
         url, data=body, method="POST", headers={"X-API-Key": key}
     )
     try:
-        with urllib.request.urlopen(req, timeout=10) as r:
+        with urllib.request.urlopen(req, timeout=10) as r:  # nosec B310 - URL loopback fija (127.0.0.1)
             return r.status, r.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode("utf-8", "replace")

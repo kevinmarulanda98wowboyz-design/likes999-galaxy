@@ -158,7 +158,7 @@ def start_backend(db_path: Path, **extra: str) -> tuple[subprocess.Popen, int, s
     )
     for _ in range(80):
         try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=2) as r:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=2) as r:  # nosec B310 - URL loopback fija (127.0.0.1)
                 if r.status == 200:
                     return proc, port, log.name
         except Exception:
@@ -176,7 +176,7 @@ def call_resolve(port: int, uid: str) -> dict:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with urllib.request.urlopen(req, timeout=30) as r:  # nosec B310 - URL loopback fija (127.0.0.1)
             return {"http": r.status, "body": json.loads(r.read().decode())}
     except urllib.error.HTTPError as exc:
         try:

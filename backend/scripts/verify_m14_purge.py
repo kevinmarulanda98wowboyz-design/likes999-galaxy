@@ -103,9 +103,15 @@ s.commit(); s.close()
 def _counts(db_path) -> dict:
     con = sqlite3.connect(str(db_path))
     try:
+        # Explicit statements per table: no name is interpolated, so there is no
+        # string-built SQL to audit.
         return {
-            t: con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
-            for t in ("like_requests", "public_submissions", "counter_observations", "audit_events")
+            "like_requests": con.execute("SELECT COUNT(*) FROM like_requests").fetchone()[0],
+            "public_submissions": con.execute(
+                "SELECT COUNT(*) FROM public_submissions").fetchone()[0],
+            "counter_observations": con.execute(
+                "SELECT COUNT(*) FROM counter_observations").fetchone()[0],
+            "audit_events": con.execute("SELECT COUNT(*) FROM audit_events").fetchone()[0],
         }
     finally:
         con.close()

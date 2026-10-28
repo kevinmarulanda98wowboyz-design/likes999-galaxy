@@ -76,8 +76,10 @@ Estados válidos: `solicitado`, `enviado`, `simulado`, `confirmado`,
   (sin FastAPI ni pydantic, que no tienen rueda para Bionic). Fuerza `dry_run` y
   el proveedor `simulated`; escucha **solo** en `127.0.0.1` (sin `--allow-lan`);
   solo registra rutas públicas (`/admin`, `/api`, `/docs` dan 404 porque no
-  existen). Ver `docs/MISION-17-PRUEBA-FISICA-REDMI.md` y
-  `docs/MISION-18-KIT-REDMI-TERMUX.md`.
+  existen). Registra solo la **ruta** en el log, nunca la query string (un token
+  en `?token=...` no debe quedar en disco), y añade `X-Frame-Options: DENY` y una
+  CSP restrictiva a cada respuesta. Ver `docs/MISION-17-PRUEBA-FISICA-REDMI.md`,
+  `docs/MISION-18-KIT-REDMI-TERMUX.md` y `docs/MISSION19_AUDIT.md`.
 - `scripts/serve-dist.py` — regenera `dist/serve/` y sirve la página de descargas.
 - `backend/scripts/resolve-matrix.py` — matriz de pruebas del resolutor
   (solo lectura, con servicio simulado local) → `docs/evidence/`.

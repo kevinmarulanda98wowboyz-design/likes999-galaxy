@@ -282,6 +282,17 @@ def _make_handler(app: PortalApp):
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
+            # The portal has no scripts and loads nothing external: every page is
+            # self-contained (inline <style>, no <script>, no <img>). A deny-all
+            # CSP is therefore free to apply and blocks clickjacking and any
+            # injected markup from fetching or executing anything.
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'none'; style-src 'unsafe-inline'; "
+                "img-src 'self' data:; form-action 'self'; "
+                "base-uri 'none'; frame-ancestors 'none'",
+            )
             self.end_headers()
             if self.command != "HEAD":
                 self.wfile.write(raw)
@@ -329,7 +340,12 @@ def _make_handler(app: PortalApp):
             self._send(code, body)
 
         def log_message(self, fmt, *args):  # quieter, no PII
-            sys.stderr.write(f"[portal] {self._ip()} {self.command} {self.path}\n")
+            # Log the path only, never the query string: a tracking token can
+            # arrive as ``?token=...`` on a mistyped or prefilled URL, and writing
+            # it to the log file would persist a credential in plaintext. The
+            # route and method are enough to diagnose a problem.
+            path = urllib.parse.urlparse(self.path).path
+            sys.stderr.write(f"[portal] {self._ip()} {self.command} {path}\n")
 
     return Handler
 

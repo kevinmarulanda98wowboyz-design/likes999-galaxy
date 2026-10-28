@@ -104,7 +104,7 @@ def main() -> int:
         for _ in range(40):
             try:
                 # The page-level target is the one that exposes Runtime/DOM.
-                with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=1) as r:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=1) as r:  # nosec B310 - URL loopback fija (127.0.0.1)
                     targets = json.load(r)
                 pages = [t for t in targets if t.get("type") == "page"]
                 if pages:

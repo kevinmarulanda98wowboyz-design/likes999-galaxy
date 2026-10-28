@@ -54,6 +54,8 @@ DOCS = [
     ("TERMUX-README.txt", ROOT / "packaging/termux/README.txt"),
     ("MISION-18-KIT-REDMI-TERMUX.md", ROOT / "docs/MISION-18-KIT-REDMI-TERMUX.md"),
     ("MISION-17-PRUEBA-FISICA-REDMI.md", ROOT / "docs/MISION-17-PRUEBA-FISICA-REDMI.md"),
+    ("MISSION19_AUDIT.md", ROOT / "docs/MISSION19_AUDIT.md"),
+    ("MISSION19_TEST_REPORT.md", ROOT / "docs/MISSION19_TEST_REPORT.md"),
 ]
 
 
@@ -207,6 +209,8 @@ def build() -> dict[str, str]:
     {doc_link("TERMUX-README.txt")}
     {doc_link("MISION-18-KIT-REDMI-TERMUX.md")}
     {doc_link("MISION-17-PRUEBA-FISICA-REDMI.md")}
+    {doc_link("MISSION19_AUDIT.md")}
+    {doc_link("MISSION19_TEST_REPORT.md")}
   </div>
 
   <div class="card warn">

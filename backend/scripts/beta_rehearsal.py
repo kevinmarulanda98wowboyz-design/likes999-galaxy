@@ -149,7 +149,7 @@ def main() -> int:
     try:
         for _ in range(60):
             try:
-                urllib.request.urlopen(f"{base}/health", timeout=1)
+                urllib.request.urlopen(f"{base}/health", timeout=1)  # nosec B310 - URL loopback fija (127.0.0.1)
                 break
             except Exception:
                 time.sleep(0.5)

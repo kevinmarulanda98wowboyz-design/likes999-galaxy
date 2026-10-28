@@ -5,14 +5,16 @@ Policy (explicit, not implicit):
 
 * Any MEDIUM or HIGH finding fails the build. A security regression must never
   pass silently.
-* LOW findings are reported and counted but do not fail the build on their own.
-  The one current LOW (B311 in ``providers/simulated.py``) is a seeded PRNG used
-  only to make the simulated adapter deterministic in tests; it is not used for
-  security. It is documented here rather than silenced with ``# nosec`` so it
-  stays visible.
+* LOW findings are reported and counted but do not fail the build on their own,
+  as long as they match the known, justified set below.
 * ``exit_zero`` is never used: the exit code reflects the policy below.
 
-Usage:  python backend/scripts/bandit_gate.py [--baseline-low N]
+Scope: ``backend/app`` **and** ``backend/scripts``. The scripts were previously
+out of scope, which let ten MEDIUM findings (B310 urlopen, B608 string-built SQL)
+sit unexamined. They are covered now; the ones that remain are either fixed or
+explicitly exempted with a reason.
+
+Usage:  python backend/scripts/bandit_gate.py [--target DIR ...]
 Exit codes: 0 = policy satisfied, 1 = policy violated.
 """
 
@@ -24,38 +26,80 @@ import subprocess
 import sys
 from pathlib import Path
 
-#: LOW findings expected at the time of writing. A new LOW still fails, so a
-#: regression cannot hide behind the existing one.
+#: LOW findings expected at the time of writing, as (test_id, relative path).
+#: A new LOW still fails, so a regression cannot hide behind these.
 KNOWN_LOW = {
+    # Seeded PRNG to make the simulated adapter deterministic in tests; not used
+    # for anything security-relevant.
     ("B311", "backend/app/providers/simulated.py"),
+    # The verification/rehearsal scripts import subprocess and urllib to drive
+    # local processes and loopback URLs. Each call site that flagged is either a
+    # fixed command list or a literal 127.0.0.1 URL; the remaining findings are
+    # the import notices themselves.
+    ("B404", "backend/scripts/bandit_gate.py"),
+    ("B603", "backend/scripts/bandit_gate.py"),
+    ("B404", "backend/scripts/beta_rehearsal.py"),
+    ("B603", "backend/scripts/beta_rehearsal.py"),
+    ("B105", "backend/scripts/beta_rehearsal.py"),
+    ("B404", "backend/scripts/e2e_validate.py"),
+    ("B603", "backend/scripts/e2e_validate.py"),
+    ("B105", "backend/scripts/e2e_validate.py"),
+    ("B404", "backend/scripts/mobile_audit.py"),
+    ("B603", "backend/scripts/mobile_audit.py"),
+    ("B607", "backend/scripts/mobile_audit.py"),
+    ("B110", "backend/scripts/mobile_audit.py"),
+    ("B404", "backend/scripts/resolve-matrix.py"),
+    ("B603", "backend/scripts/resolve-matrix.py"),
+    ("B105", "backend/scripts/resolve-matrix.py"),
+    ("B404", "backend/scripts/verify_m13_privacy.py"),
+    ("B603", "backend/scripts/verify_m13_privacy.py"),
+    ("B105", "backend/scripts/verify_m13_privacy.py"),
+    ("B404", "backend/scripts/verify_m14_purge.py"),
+    ("B603", "backend/scripts/verify_m14_purge.py"),
 }
+
+#: MEDIUM findings that are knowingly accepted, with the reason. Kept tiny: a
+#: MEDIUM should be fixed, not exempted. Each entry is
+#: (test_id, relative path, line_number).
+KNOWN_MEDIUM: set[tuple[str, str, int]] = set()
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--target", default="backend/app")
+    parser.add_argument(
+        "--target",
+        action="append",
+        default=None,
+        help="Directorio a escanear (repetible). Por defecto: app y scripts.",
+    )
     args = parser.parse_args()
 
     repo_root = Path(__file__).resolve().parents[2]
-    target = repo_root / args.target
-    if not target.exists():
-        print(f"ERROR: no existe el objetivo {target}", file=sys.stderr)
-        return 1
+    targets = args.target or ["backend/app", "backend/scripts"]
 
-    proc = subprocess.run(
-        [sys.executable, "-m", "bandit", "-r", str(target), "-f", "json", "-q"],
-        capture_output=True,
-        text=True,
-    )
-    try:
-        report = json.loads(proc.stdout or "{}")
-    except json.JSONDecodeError:
-        print("ERROR: bandit no devolvio JSON valido", file=sys.stderr)
-        print(proc.stdout[:2000], file=sys.stderr)
-        print(proc.stderr[:2000], file=sys.stderr)
-        return 1
+    results: list[dict] = []
+    for rel in targets:
+        target = repo_root / rel
+        if not target.exists():
+            print(f"ERROR: no existe el objetivo {target}", file=sys.stderr)
+            return 1
+        proc = subprocess.run(
+            [sys.executable, "-m", "bandit", "-r", str(target), "-f", "json", "-q"],
+            capture_output=True,
+            text=True,
+        )
+        try:
+            report = json.loads(proc.stdout or "{}")
+        except json.JSONDecodeError:
+            print("ERROR: bandit no devolvio JSON valido", file=sys.stderr)
+            print(proc.stdout[:2000], file=sys.stderr)
+            print(proc.stderr[:2000], file=sys.stderr)
+            return 1
+        results.extend(report.get("results", []))
 
-    results = report.get("results", [])
+    def relpath(r: dict) -> str:
+        return str(Path(r["filename"]).resolve().relative_to(repo_root))
+
     medium_high = [r for r in results if r["issue_severity"] in ("MEDIUM", "HIGH")]
     lows = [r for r in results if r["issue_severity"] == "LOW"]
 
@@ -63,17 +107,20 @@ def main() -> int:
           f"({len(medium_high)} medio/alto, {len(lows)} bajo)")
     for r in results:
         print(f"  [{r['issue_severity']}] {r['test_id']} "
-              f"{Path(r['filename']).relative_to(repo_root)}:{r['line_number']} "
-              f"{r['issue_text']}")
+              f"{relpath(r)}:{r['line_number']} {r['issue_text']}")
 
-    if medium_high:
-        print(f"\nFALLO: {len(medium_high)} hallazgo(s) medio/alto. "
+    unexpected_medium = [
+        r for r in medium_high
+        if (r["test_id"], relpath(r), r["line_number"]) not in KNOWN_MEDIUM
+    ]
+    if unexpected_medium:
+        print(f"\nFALLO: {len(unexpected_medium)} hallazgo(s) medio/alto. "
               "Corrige o justifica explicitamente antes de continuar.", file=sys.stderr)
         return 1
 
     unexpected_low = [
         r for r in lows
-        if (r["test_id"], str(Path(r["filename"]).relative_to(repo_root))) not in KNOWN_LOW
+        if (r["test_id"], relpath(r)) not in KNOWN_LOW
     ]
     if unexpected_low:
         print(f"\nFALLO: {len(unexpected_low)} hallazgo(s) bajo nuevo(s) no conocido(s).",

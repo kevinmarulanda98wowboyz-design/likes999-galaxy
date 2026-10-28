@@ -147,17 +147,40 @@
     secretos efímeros y `DRY_RUN=true`). El host de vista previa del entorno se
     descartó: es **público y sin autenticación** (verificado leyéndolo desde un
     servicio externo). La validación del flujo en un servidor real pasó
-    (consentimiento, token, aislamiento, consulta, retirada). **Hallazgos de
-    privacidad, sin corregir en esta misión:**
-    **(F1)** la retirada de consentimiento vacía `public_submissions` pero **no**
-    toca `like_requests`, que conserva `uid` y `client_ip`, y **no existe purga**
-    para esa tabla; **(F2)** un envío duplicado crea una fila `active` en
-    `public_submissions` que conserva `uid`+IP y emite un token nuevo, y como la
-    purga solo borra filas `deleted`, nunca se elimina; **(F3)** no hay página de
-    privacidad ni datos de contacto. La causa raíz de F1 y F2 es que la
-    retención solo alcanza a `public_submissions` con `state='deleted'`. La
-    prueba física en el Redmi 15C sigue pendiente (sin dispositivo en el
-    entorno).
+    (consentimiento, token, aislamiento, consulta, retirada). Hallazgos de
+    privacidad F1, F2 y F3, **corregidos en la Misión 13** (ver 11g). La prueba
+    física en el Redmi 15C sigue pendiente (sin dispositivo en el entorno).
+
+11g. **Borrado y retención de datos personales (Misión 13).** Informe en
+    `docs/MISION-13-PRIVACIDAD-RETENCION.md`. Se corrigieron los tres hallazgos
+    de la Misión 12:
+    - **(F1) Retirada con borrado real en todas las tablas.** `withdraw()` ahora
+      delega en `app.privacy.erase_submission()`, que vacía la fila del portal,
+      la fila de `like_requests` ligada a la solicitud y **cualquier otra fila
+      de `like_requests` del mismo UID e IP** (incluidos intentos duplicados
+      rechazados), y anonimiza las `counter_observations` de ese UID. Es
+      transaccional e idempotente. Verificado: tras retirar, ninguna tabla
+      contiene el UID ni la IP (`scripts/verify_m13_privacy.py`).
+    - **(F2) Un rechazo no crea fila ni token.** Un envío duplicado (o cualquier
+      rechazo por límite/validación) ya no crea una fila `active` en
+      `public_submissions` ni emite un token; devuelve un estado HTTP honesto
+      (429 para el límite, 409 para la clave de idempotencia, 400 para
+      validación) y una página "Solicitud no aceptada". La carrera concurrente
+      sigue colapsando a una sola fila.
+    - **(F3) Página de privacidad pública** en `/privacidad`, enlazada desde el
+      portal y la portada: qué datos se recopilan, para qué, qué es obligatorio,
+      el token y el acceso privado, qué ocurre al retirar, plazos de retención y
+      el estado real de entrega. **No inventa** identidad legal: sin
+      `LIKES999_PRIVACY_CONTROLLER` y `LIKES999_PRIVACY_CONTACT` muestra un
+      marcador explícito y deja constancia de que la beta pública queda
+      bloqueada.
+    - **Retención ampliada.** `POST /api/public/purge` (rol admin) aplica ahora
+      tres reglas: `public_submissions` (retiradas **y** activas caducadas),
+      `like_requests` (con sus `audit_events`) y `counter_observations`. Nuevas
+      variables: `LIKES999_REQUEST_RETENTION_DAYS` y
+      `LIKES999_OBSERVATION_RETENTION_DAYS` (por defecto 30, `0` desactiva).
+    - **Honestidad.** El texto del portal ya no promete una purga inexistente:
+      coincide con el comportamiento real.
 
 ## Limitaciones de la fase GALAXY (explorador de perfiles)
 

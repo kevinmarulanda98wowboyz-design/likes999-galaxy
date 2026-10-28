@@ -73,7 +73,10 @@ class TestPortalHome:
         r = client.get("/portal")
         assert "Que datos guardamos y para que" in r.text
         assert "solo para aplicar" in r.text
-        assert "se borran al retirar el consentimiento" in r.text
+        # Mission 13: the promise now matches the real behaviour (erasure across
+        # every table, not only the portal row).
+        assert "se borran tu UID, tu region, tu IP" in r.text
+        assert 'href="/privacidad"' in r.text
 
 
 class TestPortalSubmission:
@@ -166,9 +169,14 @@ class TestPortalTracking:
         assert r.status_code == 404
 
     def test_token_is_not_predictable(self, client):
-        """Two submissions for the same UID must not yield related tokens."""
-        t1 = self._create(client)
-        t2 = self._create(client)
+        """Two submissions must not yield related tokens.
+
+        Mission 13: a second submission for the *same* UID+region is now rejected
+        (dedup) and yields no token, so we use two distinct UIDs to get two real
+        tokens.
+        """
+        t1 = self._create(client, uid="100000001")
+        t2 = self._create(client, uid="100000002")
         assert t1 != t2
         assert len(t1) >= 40
 
@@ -666,7 +674,12 @@ class TestMission11Landing:
 
 
 class TestMission11RejectedSubmissionIsHonest:
-    """A duplicate submission must show why it was not accepted."""
+    """A duplicate submission must show why it was not accepted.
+
+    Mission 13 tightened this: a rejected duplicate is not a success, creates no
+    row and issues no token, and reports an honest HTTP status (429 for the
+    dedup cooldown).
+    """
 
     def test_duplicate_submission_shows_the_reason(self, client, set_setting):
         set_setting("dedup_cooldown_seconds", 900)
@@ -679,15 +692,22 @@ class TestMission11RejectedSubmissionIsHonest:
             "/portal/solicitud",
             data={"uid": "100000901", "region": "BR", "consent": "true"},
         )
-        assert second.status_code == 200
+        # The cooldown is a rate limit, so the status is honest.
+        assert second.status_code == 429
         # It must not look like a success.
         assert "Solicitud registrada" not in second.text
         assert "no fue aceptada" in second.text
         assert "Espera" in second.text
         # And it must not claim a delivery.
         assert "Entrega confirmada" not in second.text
+        # And it must not hand out a tracking token.
+        assert "Token de seguimiento" not in second.text
 
-    def test_rejected_submission_still_shows_the_status_badge(self, client, set_setting):
+    def test_rejected_duplicate_creates_no_row_and_no_token(self, client, session, set_setting):
+        from sqlalchemy import func, select
+
+        from app.db import PublicSubmission
+
         set_setting("dedup_cooldown_seconds", 900)
         client.post(
             "/portal/solicitud",
@@ -697,7 +717,12 @@ class TestMission11RejectedSubmissionIsHonest:
             "/portal/solicitud",
             data={"uid": "100000902", "region": "BR", "consent": "true"},
         )
-        assert "rechazada" in second.text
+        assert second.status_code == 429
+        # Exactly one portal row: the rejected attempt left nothing behind.
+        count = session.execute(
+            select(func.count()).select_from(PublicSubmission)
+        ).scalar()
+        assert count == 1
 
 
 class TestMission11PanelBrowserRedirect:

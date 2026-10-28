@@ -273,6 +273,37 @@ class Settings:
         default_factory=lambda: _env_int("LIKES999_PUBLIC_RETENTION_DAYS", 30)
     )
 
+    #: Days a ``like_requests`` row is kept before it is purged, whatever its
+    #: status. This is the retention for the internal request log, which holds a
+    #: UID and the client IP. A withdrawn submission's row has its identifying
+    #: fields blanked immediately; this window bounds the residual row.
+    request_retention_days: int = field(
+        default_factory=lambda: _env_int("LIKES999_REQUEST_RETENTION_DAYS", 30)
+    )
+
+    #: Days a ``counter_observations`` row (a stored counter reading, which
+    #: carries a UID) is kept before it is purged. Independent of the request
+    #: log because a reading can exist without a request.
+    observation_retention_days: int = field(
+        default_factory=lambda: _env_int("LIKES999_OBSERVATION_RETENTION_DAYS", 30)
+    )
+
+    # ------------------------------------------------------------------ #
+    # Privacy page: data controller identity
+    # ------------------------------------------------------------------ #
+    #: Name of the data controller shown on the privacy page. Empty by default
+    #: on purpose: the page must never invent a legal identity. While empty, the
+    #: page shows an explicit placeholder and public beta approval stays blocked.
+    privacy_controller_name: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_PRIVACY_CONTROLLER", "").strip()
+    )
+
+    #: Contact (email or other channel) for privacy requests. Empty by default;
+    #: see ``privacy_controller_name``. The operator must fill and review it.
+    privacy_controller_contact: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_PRIVACY_CONTACT", "").strip()
+    )
+
     #: Honour ``X-Forwarded-For`` when deriving the client IP for rate limits.
     #: Off by default: the header is attacker-controlled unless a reverse proxy
     #: we operate always overwrites it. Turn on only behind such a proxy.

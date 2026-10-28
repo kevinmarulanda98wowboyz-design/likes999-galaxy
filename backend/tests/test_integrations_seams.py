@@ -90,15 +90,22 @@ class TestPublicRetention:
         future = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=3650)
         assert public_portal.purge_expired(session, retention_days=0, now=future) == 0
 
-    def test_active_rows_are_never_purged(self, client, session):
+    def test_active_rows_are_purged_once_past_the_window(self, client, session):
+        """Mission 13: an active (never-withdrawn) submission must not live forever.
+
+        Inside the window it is kept; past it, the retention purge removes it.
+        """
         from app import public_portal
 
         client.post(
             "/portal/solicitud",
             data={"uid": "100000001", "region": "US", "consent": "true"},
         )
-        future = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=3650)
-        assert public_portal.purge_expired(session, retention_days=30, now=future) == 0
+        # Inside the window: nothing is purged.
+        assert public_portal.purge_expired(session, retention_days=30) == 0
+        # Past the window: the active row is removed too.
+        future = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=31)
+        assert public_portal.purge_expired(session, retention_days=30, now=future) == 1
 
     def test_token_is_not_stored_in_plaintext(self, client, session):
         """The database must hold only the hash of the token."""

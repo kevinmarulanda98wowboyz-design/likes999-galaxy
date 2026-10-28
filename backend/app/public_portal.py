@@ -31,10 +31,10 @@ import datetime as dt
 import hashlib
 import secrets
 
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .config import settings
+from . import privacy
 from .db import PublicSubmission
 from .domain import RequestSource, public_status_for
 from .service import submit_request
@@ -67,6 +67,21 @@ def _hash_token(token: str) -> str:
 
 def _new_token() -> str:
     return secrets.token_urlsafe(TOKEN_BYTES)
+
+
+def _rejection_status(code: str) -> int:
+    """HTTP status that faithfully reflects a rejection reason.
+
+    A limit or cooldown is ``429``, a repeated idempotency key is ``409``, a
+    missing authorized provider is ``503``; anything else is a plain ``400``.
+    """
+    if code in {"duplicado_en_espera", "limite_uid", "limite_ip", "limite_global"}:
+        return 429
+    if code == "idempotencia_duplicada":
+        return 409
+    if code in {"proveedor_no_autorizado", "proveedor_no_configurado"}:
+        return 503
+    return 400
 
 
 def has_authorized_provider() -> bool:
@@ -163,10 +178,18 @@ def create_submission(
             "Ya existe una solicitud con esta clave. Conserva el token original.",
             409,
         )
+    # A rejected submission is not a success. It must not create a portal row
+    # (which would keep the UID and IP alive outside any withdrawal) and must not
+    # mint a tracking token for a request that was never accepted.
+    if not result.accepted:
+        raise PublicError(
+            result.rejection_code or "solicitud_rechazada",
+            result.rejection_message or "La solicitud no fue aceptada.",
+            _rejection_status(result.rejection_code),
+        )
+
     token = _new_token()
     public = public_status_for(request.status)
-    if public == "no_disponible" and not has_authorized_provider():
-        public = "no_disponible"
 
     row = PublicSubmission(
         token_hash=_hash_token(token),
@@ -216,53 +239,27 @@ def get_by_token(session: Session, token: str) -> PublicSubmission | None:
 
 
 def withdraw(session: Session, token: str) -> PublicSubmission | None:
-    """Withdraw consent for a submission: blank the UID, mark it deleted.
+    """Withdraw consent: erase every personal field tied to this submission.
 
-    Returns the row on success, or ``None`` when the token is unknown. The row
-    is kept (with no identifying data) so the withdrawal stays auditable, and is
-    purged after ``public_retention_days``.
+    Delegates to :func:`app.privacy.erase_submission`, which clears the portal
+    row *and* the internal request row *and* any linked counter reading, as one
+    transaction. Returns the row on success, or ``None`` when the token is
+    unknown. Idempotent: a repeated withdrawal leaves the same erased state.
     """
     row = get_by_token(session, token)
     if row is None:
         return None
-    row.uid = ""
-    row.declared_region = ""
-    row.consent_given = False
-    row.consent_at = None
-    row.consent_reference = ""
-    row.likes_before = None
-    row.likes_after = None
-    row.likes_added = None
-    row.error_message = ""
-    # The client IP is personal data under GDPR/LGPD. Once consent is gone there
-    # is no lawful basis to keep it tied to this row, and it is not needed for
-    # rate limiting (that lives in process memory, keyed by IP, not by row).
-    row.client_ip = ""
-    row.state = "deleted"
-    row.updated_at = _utcnow()
+    privacy.erase_submission(session, row)
     session.commit()
     return row
 
 
 def purge_expired(session: Session, *, retention_days: int | None = None, now=None) -> int:
-    """Delete withdrawn submissions past the retention window.
+    """Delete portal submissions past the retention window.
 
-    Mirrors ``followers.purge_expired_deleted``. ``retention_days=0`` disables.
+    Thin wrapper over :func:`app.privacy.purge_public_submissions` so the portal
+    keeps one retention rule, defined in one place. ``retention_days=0`` disables.
     """
-    days = settings.public_retention_days if retention_days is None else retention_days
-    if days <= 0:
-        return 0
-    cutoff = (now or _utcnow()) - dt.timedelta(days=days)
-    ids = list(
-        session.execute(
-            select(PublicSubmission.id).where(
-                PublicSubmission.state == "deleted",
-                PublicSubmission.updated_at < cutoff,
-            )
-        ).scalars().all()
+    return privacy.purge_public_submissions(
+        session, retention_days=retention_days, now=now
     )
-    if not ids:
-        return 0
-    session.execute(delete(PublicSubmission).where(PublicSubmission.id.in_(ids)))
-    session.commit()
-    return len(ids)

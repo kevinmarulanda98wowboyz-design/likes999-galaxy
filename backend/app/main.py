@@ -1098,18 +1098,22 @@ def purge_public_submissions(
     session: Session = Depends(get_session),
     client: ApiClient = Depends(require_role(Role.ADMIN)),
 ) -> dict:
-    """Apply the retention policy to withdrawn public submissions.
+    """Apply the full retention policy across every table that holds a UID.
 
-    Requires the ``admin`` role. Only rows already marked ``deleted`` (their UID
-    was blanked on withdrawal) and older than the retention window are removed.
+    Requires the ``admin`` role. Covers portal submissions (withdrawn *and*
+    never-withdrawn, past their window), internal request rows and their audit
+    events, and stored counter readings. Idempotent: running it twice removes
+    nothing the second time.
     """
-    purged = public_portal.purge_expired(session)
+    from .privacy import purge_expired_data
+
+    report = purge_expired_data(session)
     logger.info(
-        "Purga de portal publico ejecutada por %s: %d registros eliminados.",
+        "Purga de retencion ejecutada por %s: %s",
         client.name,
-        purged,
+        report.to_dict(),
     )
-    return {"purged": purged}
+    return report.to_dict()
 
 
 # --------------------------------------------------------------------------- #
@@ -1157,6 +1161,25 @@ def landing_endpoint(request: Request) -> HTMLResponse:
     )
 
 
+@app.get("/privacidad", response_class=HTMLResponse)
+def privacy_endpoint(request: Request) -> HTMLResponse:
+    """Public privacy page. Explains what is stored, why, and for how long.
+
+    The view itself shows an explicit placeholder when the controller's identity
+    is missing, so nothing is invented here.
+    """
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    return HTMLResponse(
+        views.privacy_page(
+            controller_name=settings.privacy_controller_name,
+            controller_contact=settings.privacy_controller_contact,
+            provider_available=public_portal.has_authorized_provider(),
+        )
+    )
+
+
 @app.get("/portal", response_class=HTMLResponse)
 def portal_home_endpoint(request: Request) -> HTMLResponse:
     """Public portal: how to submit, and what is stored."""
@@ -1195,13 +1218,22 @@ def portal_submit_endpoint(
             idempotency_key=idempotency_key,
         )
     except public_portal.PublicError as exc:
+        # A rejection never yields a token. Validation errors (400) keep the
+        # registration form; everything else (limits, dedup, provider gate) gets
+        # the explicit "not accepted" page so the result is never mistaken for a
+        # success.
+        if exc.status_code == 400:
+            return HTMLResponse(
+                views.portal_home(
+                    allowed_regions=list(settings.allowed_regions),
+                    provider_available=public_portal.has_authorized_provider(),
+                    message=exc.message,
+                    message_kind="bad",
+                ),
+                status_code=exc.status_code,
+            )
         return HTMLResponse(
-            views.portal_home(
-                allowed_regions=list(settings.allowed_regions),
-                provider_available=public_portal.has_authorized_provider(),
-                message=exc.message,
-                message_kind="bad",
-            ),
+            views.portal_rejection(message=exc.message),
             status_code=exc.status_code,
         )
 

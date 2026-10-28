@@ -19,10 +19,10 @@ Una copia es una fotografía completa de la base SQLite. Contiene, entre otras:
 | --- | --- | --- |
 | `public_submissions` | `uid`, `declared_region`, `client_ip`, estado, `token_hash` | **Datos personales**: UID e IP son identificables |
 | `followers` | registro de participantes (UID y metadatos) | **Datos personales** |
-| `like_requests` | solicitudes y sus resultados | Puede incluir UID |
-| `counter_observations` | contadores antes/después | Puede incluir UID |
+| `like_requests` | solicitudes y sus resultados | **Datos personales**: UID e IP (borrados al retirar el consentimiento; el resto, purgado por retención) |
+| `counter_observations` | contadores antes/después | **Datos personales**: UID (borrado al retirar; el resto, purgado por retención) |
 | `api_clients` | `key_prefix`, `key_hash` (HMAC con pepper) | Credenciales **no reversibles** |
-| `audit_events` | ids internos y cambios de estado | Sin UID ni IP (verificado en Misión 9) |
+| `audit_events` | ids internos y cambios de estado | Sin UID ni IP (verificado en Misión 9); se eliminan con su solicitud |
 
 Puntos importantes, comprobados en la auditoría de la Misión 9:
 
@@ -31,9 +31,14 @@ Puntos importantes, comprobados en la auditoría de la Misión 9:
   no reversible).
 - `key_hash` es un HMAC con el *pepper* del servidor: sin el pepper no es
   reutilizable.
-- Un UID retirado se borra de la fila activa, pero **puede seguir presente en
-  copias antiguas**. Esto es normal y hay que gestionarlo por la vía de la
-  retención de copias (§3), no reescribiendo copias.
+- Un UID retirado se borra **de todas las tablas** (portal, `like_requests` y
+  `counter_observations`), pero **puede seguir presente en copias antiguas**.
+  Esto es normal y hay que gestionarlo por la vía de la retención de copias
+  (§3), no reescribiendo copias.
+- La retención activa (Misión 13) alcanza a `public_submissions` (retiradas y
+  activas caducadas), `like_requests` (con sus `audit_events`) y
+  `counter_observations`. Una copia no debe sobrevivir mucho más que esos datos:
+  ver el plazo de retención de copias en §4.
 
 Conclusión: **una copia debe tratarse como material con datos personales.** No
 es un archivo inocuo.

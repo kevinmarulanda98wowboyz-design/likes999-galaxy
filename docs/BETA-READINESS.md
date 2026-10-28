@@ -97,8 +97,13 @@ Android. Es el requisito de mayor peso que queda abierto.
 ## 5. Información clara para voluntarios
 
 **Parcial.** El portal ya explica su propósito y para qué se guarda cada dato
-(Misión 8). Falta una hoja breve de invitación que el voluntario lea **antes**
+(Misión 8), y existe una **página de privacidad pública** en `/privacidad`
+(Misión 13). Falta una hoja breve de invitación que el voluntario lea **antes**
 de participar.
+
+La página de privacidad **no inventa** la identidad del responsable: mientras no
+se definan `LIKES999_PRIVACY_CONTROLLER` y `LIKES999_PRIVACY_CONTACT`, muestra un
+marcador explícito y advierte de que la beta pública queda bloqueada.
 
 Contenido que debe tener esa hoja (a redactar por el operador):
 
@@ -132,7 +137,12 @@ punto no bloquea. Si se pretende entregar likes reales, **bloquea por completo**
 2. **Confirmar la política de copias** (`docs/BACKUP-POLICY.md`) y decidir si se
    programa o se hace manual.
 3. **Redactar la hoja de invitación** (§5).
-4. **Primera ronda con datos 100% sintéticos**, con el operador presente.
+4. **Definir la identidad del responsable** (`LIKES999_PRIVACY_CONTROLLER`,
+   `LIKES999_PRIVACY_CONTACT`) y revisar `/privacidad` (Misión 13). Sin esto, la
+   página lo declara pendiente y la beta pública queda bloqueada.
+5. **Programar la purga de retención** (`POST /api/public/purge`) o dejar
+   registrado que se ejecuta a mano.
+6. **Primera ronda con datos 100% sintéticos**, con el operador presente.
 
 ## 8. Qué falta antes de abrir al público
 
@@ -150,9 +160,10 @@ Además de lo anterior (ver también `docs/LIMITATIONS.md` y
 
 ## 9. Decisión
 
-**Beta privada: BLOQUEADA** hasta completar §7.1–§7.3 (teléfono, política de
-copias confirmada, hoja de invitación). Es una decisión conservadora: el
-software está listo; falta la comprobación humana y una decisión operativa.
+**Beta privada: BLOQUEADA** hasta completar §7.1–§7.4 (teléfono, política de
+copias confirmada, hoja de invitación, identidad del responsable). Es una decisión
+conservadora: el software está listo; falta la comprobación humana y una decisión
+operativa.
 
 El envío real seguirá bloqueado. No se conectan proveedores, WhatsApp, anuncios
 ni servicios externos. No se recopilan UIDs reales. No se invita ni se despliega

@@ -141,7 +141,8 @@ def portal_home(
         _HEAD.format(title="LIKES 999 GALAXY", style=_STYLE)
         + _header(
             "Portal de participantes",
-            links='<a href="/portal/consulta">Consultar estado</a>',
+            links='<a href="/portal/consulta">Consultar estado</a> '
+            '<a href="/privacidad">Privacidad</a>',
         )
         + '<div class="wrap">'
         + notice
@@ -186,10 +187,12 @@ def portal_home(
   limites de abuso. La IP tambien se borra al retirar el consentimiento.</li>
  </ul>
  <p class="dim">No guardamos contrasenas, tokens de sesion ni codigos de
- acceso. Los datos se borran al retirar el consentimiento y el registro residual
- de auditoria se purga pasado el plazo de retencion configurado (por defecto,
- 30 dias). El token de seguimiento se guarda solo como hash: nadie puede leerlo
- de la base de datos.</p>
+ acceso. Al retirar el consentimiento se borran tu UID, tu region, tu IP y los
+ resultados de <strong>todas</strong> las tablas donde aparezcan; el token deja de
+ funcionar al instante. Se conserva un registro residual de auditoria sin datos
+ personales durante un plazo limitado, tras el cual se elimina por completo. El
+ token de seguimiento se guarda solo como hash: nadie puede leerlo de la base de
+ datos. <a href="/privacidad">Ver la pagina de privacidad</a>.</p>
 </div>
 </div></body></html>"""
     )
@@ -290,6 +293,174 @@ def portal_status_form(message: str = "", message_kind: str = "") -> str:
 </div>
 <div class="card"><a href="/portal">Volver al inicio</a></div>
 </div></body></html>"""
+    )
+
+
+def privacy_page(
+    *,
+    controller_name: str,
+    controller_contact: str,
+    provider_available: bool,
+) -> str:
+    """Public privacy page. Explains, in plain Spanish, what is stored and why.
+
+    Honesty rules applied here: it never invents a legal identity, never claims a
+    delivery the system cannot make, and shows an explicit placeholder while the
+    controller's details are missing.
+    """
+    if controller_name and controller_contact:
+        controller = (
+            f"<p><strong>Responsable del tratamiento:</strong> {esc(controller_name)}"
+            f"<br><strong>Contacto:</strong> {esc(controller_contact)}</p>"
+        )
+    else:
+        # Never invent identity or contact. Make the gap explicit and block beta.
+        controller = (
+            '<div class="note bad"><strong>Informacion del responsable pendiente.</strong> '
+            "El operador del servicio todavia no ha completado el nombre y el contacto "
+            "del responsable del tratamiento. Mientras falten, esta pagina no puede "
+            "considerarse completa y <strong>la beta publica queda bloqueada</strong>.</div>"
+        )
+
+    if provider_available:
+        delivery = (
+            '<div class="note ok">Hay un proveedor autorizado y operativo.</div>'
+        )
+    else:
+        delivery = (
+            '<div class="note">Este sistema <strong>no ofrece entrega confirmada de '
+            "likes</strong> mientras no exista una integracion autorizada. Hoy no hay "
+            "ningun proveedor autorizado: puedes registrar y seguir tu solicitud en modo "
+            "de prueba, pero no se enviara ningun like.</div>"
+        )
+
+    return (
+        _HEAD.format(title="Privacidad - LIKES 999 GALAXY", style=_STYLE)
+        + _header("Privacidad", links='<a href="/portal">Registrar solicitud</a>')
+        + '<div class="wrap">'
+        + '<div class="card"><h1>Privacidad y tratamiento de datos</h1>'
+        + delivery
+        + controller
+        + "</div>"
+        + """
+<div class="card">
+ <h2>1. Que datos recopilamos</h2>
+ <ul class="dim">
+  <li><strong>Tu UID publico de Free Fire</strong> (obligatorio): es el identificador
+  de jugador que tu mismo escribes. Nunca pedimos tu contrasena ni un codigo de
+  acceso, y no los almacenamos.</li>
+  <li><strong>La region que declaras</strong> (obligatorio): la eliges tu de una lista.
+  Es lo que dices, no una region verificada.</li>
+  <li><strong>La fecha y hora del intento</strong> (obligatorio, automatico): para
+  ordenar y auditar la solicitud.</li>
+  <li><strong>La direccion IP del intento</strong> (obligatorio, automatico): solo
+  para aplicar limites de abuso. Se borra al retirar el consentimiento.</li>
+  <li><strong>El estado y los resultados medidos</strong> de la solicitud, si existen
+  (obligatorio, automatico): para que puedas comprobar que se hizo y que no se
+  inventan cantidades.</li>
+ </ul>
+ <p class="dim">No recopilamos contrasenas, cookies de terceros, datos de pago ni
+ datos de salud. No usamos tus datos para publicidad.</p>
+</div>
+<div class="card">
+ <h2>2. Para que se usa cada dato</h2>
+ <ul class="dim">
+  <li><strong>UID y region</strong>: identificar y mostrar el estado de tu solicitud.</li>
+  <li><strong>Fecha</strong>: ordenar, auditar y aplicar la retencion.</li>
+  <li><strong>IP</strong>: unicamente limitar abuso (frecuencia de peticiones).</li>
+  <li><strong>Estado y resultados</strong>: que puedas comprobar el resultado real.</li>
+ </ul>
+</div>
+<div class="card">
+ <h2>3. Datos obligatorios y opcionales</h2>
+ <p class="dim">Para registrar una solicitud son obligatorios el UID, la region y el
+ consentimiento. La IP y la fecha se registran automaticamente. No hay campos
+ opcionales que afecten a la privacidad: no pedimos nada mas.</p>
+</div>
+<div class="card">
+ <h2>4. El token y el acceso privado</h2>
+ <p class="dim">Al registrar tu solicitud recibes un <strong>token de seguimiento</strong>.
+ Es un valor aleatorio que se muestra <strong>una sola vez</strong>. En la base de datos
+ solo se guarda su <strong>hash</strong> (no el token), asi que nadie puede leerlo de
+ alli. El token es la unica forma de consultar tu solicitud o retirar tu
+ consentimiento: <strong>no se puede consultar por UID</strong>, porque eso permitiria
+ ver el historial de otras personas. Guarda el token y no lo compartas.</p>
+</div>
+<div class="card">
+ <h2>5. Que ocurre al retirar el consentimiento</h2>
+ <p class="dim">Si retiras el consentimiento con tu token, el sistema
+ <strong>borra inmediatamente</strong> tu UID, tu region, tu IP y los resultados de
+ todas las tablas donde aparezcan (no solo de la ficha del portal). El token deja de
+ funcionar al instante. Se conserva, sin ningun dato personal, un registro residual
+ de auditoria durante un plazo limitado, tras el cual se elimina por completo. La
+ retirada no se puede deshacer.</p>
+</div>
+<div class="card">
+ <h2>6. Cuanto tiempo se conservan los datos</h2>
+ <table>
+  <tr><th>Categoria</th><td><strong>Plazo</strong></td></tr>
+  <tr><th>Datos personales tras retirar el consentimiento</th>
+      <td>Se borran al instante. El registro residual (sin datos personales) se
+      elimina pasado el plazo de retencion.</td></tr>
+  <tr><th>Solicitudes que no retiras</th>
+      <td>Se eliminan pasado el plazo de retencion configurado (por defecto, 30 dias).</td></tr>
+  <tr><th>Registro interno de solicitudes</th>
+      <td>Se elimina pasado su plazo de retencion (por defecto, 30 dias).</td></tr>
+  <tr><th>Lecturas de contador</th>
+      <td>Se eliminan pasado su plazo de retencion (por defecto, 30 dias).</td></tr>
+ </table>
+ <p class="dim">Los plazos concretos dependen de la configuracion del operador. La
+ purga se ejecuta con una tarea programada; mientras no este activa, el operador la
+ ejecuta manualmente.</p>
+</div>
+<div class="card">
+ <h2>7. Que puede y que no puede hacer la plataforma hoy</h2>
+ <ul class="dim">
+  <li><strong>Puede</strong>: registrar tu solicitud con tu consentimiento, darte un
+  token, mostrarte su estado y borrar tus datos cuando lo pidas.</li>
+  <li><strong>No puede</strong>: entregar likes confirmados. No hay proveedor
+  autorizado. Nunca mostramos una cantidad estimada como si fuera una entrega.</li>
+  <li><strong>No puede</strong> consultar tu historial por UID ni ver las solicitudes
+  de otras personas.</li>
+ </ul>
+</div>
+<div class="card">
+ <h2>8. Como solicitar informacion, retirada o eliminacion</h2>
+ <p class="dim">Para retirar tu consentimiento y borrar tus datos, usa
+ <a href="/portal/consulta">la pagina de consulta</a> con tu token: la retirada es
+ inmediata. Para cualquier otra solicitud de acceso, rectificacion o supresion,
+ usa el contacto del responsable indicado arriba. Mientras ese contacto no este
+ completado, no hay un canal definido y la beta publica permanece bloqueada.</p>
+</div>
+<div class="card">
+ <h2>9. Informacion pendiente del responsable</h2>
+ <p class="dim">El responsable del tratamiento y su contacto deben ser completados
+ y revisados por el operador antes de cualquier uso publico. Esta pagina no inventa
+ esa informacion ni afirma cumplimiento normativo.</p>
+</div>
+<div class="card"><a href="/portal">Volver al inicio</a></div>
+</div></body></html>"""
+    )
+
+
+def portal_rejection(message: str = "", message_kind: str = "bad") -> str:
+    """A rejected submission: explain why, and never hand out a token.
+
+    A rejected request was not accepted, so there is nothing to track. Showing a
+    tracking token here would imply a queued request that does not exist.
+    """
+    reason = message or "No se pudo registrar la solicitud. Intentalo de nuevo mas tarde."
+    return (
+        _HEAD.format(title="Solicitud no aceptada", style=_STYLE)
+        + _header("Solicitud no aceptada")
+        + '<div class="wrap">'
+        + '<div class="card"><h1>Solicitud no aceptada</h1>'
+        + f'<div class="note {esc(message_kind)}"><strong>Tu solicitud no fue '
+        "aceptada.</strong> " + esc(reason) + "</div>"
+        + '<p class="dim">No se ha creado ninguna solicitud y no se ha emitido '
+        "ningun token de seguimiento, porque la peticion no fue aceptada.</p></div>"
+        + '<div class="card"><a href="/portal">Volver al formulario</a></div>'
+        + "</div></body></html>"
     )
 
 
@@ -621,6 +792,7 @@ def landing(*, provider_available: bool, allowed_regions: list[str]) -> str:
         + '<div class="row" style="margin-top:6px">'
         + '<a class="btn" href="/portal">Registrar una solicitud</a>'
         + '<a class="btn sec" href="/portal/consulta">Consultar mi solicitud</a>'
+        + '<a class="btn sec" href="/privacidad">Privacidad</a>'
         + "</div></div>"
         + '<div class="card"><h2>Como funciona</h2><ul class="dim">'
         + "<li><strong>1.</strong> Registras tu UID y tu region y aceptas el "

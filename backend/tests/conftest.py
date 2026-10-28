@@ -93,6 +93,10 @@ def _restore_settings():
         "public_reads_per_hour",
         "public_writes_per_hour",
         "public_retention_days",
+        "request_retention_days",
+        "observation_retention_days",
+        "privacy_controller_name",
+        "privacy_controller_contact",
     ]
     snapshot = {k: getattr(settings, k) for k in keys}
     # Every test runs with a known pepper and dev environment unless it says

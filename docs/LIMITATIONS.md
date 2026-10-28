@@ -1,6 +1,6 @@
 # Limitaciones, riesgos y tareas pendientes
 
-**Actualizado:** 2026-10-28 (Misión 7).
+**Actualizado:** 2026-10-28 (Misión 8).
 
 ## Limitaciones (por diseño)
 
@@ -43,7 +43,16 @@
    para el prototipo, pero para producción corresponde PostgreSQL.
 7. **Sin pruebas instrumentadas (Android) ni en dispositivo físico en esta
    sesión.** Se compiló el APK y se ejecutaron las 35 pruebas unitarias; la
-   instalación en un dispositivo concreto no se pudo verificar aquí.
+   instalación en un dispositivo concreto no se pudo verificar aquí. La Misión 8
+   tampoco pudo probarlo: sigue pendiente el procedimiento de
+   `docs/ANDROID-DEVICE-TESTING.md`.
+7b. **Copia de seguridad y retención (Misión 8).** Ya existe un procedimiento de
+   respaldo en caliente y verificación (`backend/scripts/backup_db.py`), probado
+   con escritura concurrente. Lo que **no** existe todavía es su automatización:
+   nadie programa el respaldo; lo lanza el operador. Para una beta más grande
+   hace falta una tarea programada y una política de conservación (cuántos
+   respaldos se guardan y cuánto tiempo), y borrar los respaldos cuando caduque
+   la retención, porque contienen UIDs. Ver `docs/MISION-8-BETA-PRIVADA.md`.
 8. **La clave API vive en el dispositivo del operador.** El APK no lleva
    secretos y el almacén está cifrado con el Keystore, pero un dispositivo
    comprometido (root, malware con el Keystore desbloqueado) sigue siendo un
@@ -106,6 +115,11 @@
    `docs/WHATSAPP-INTEGRATION.md`.
 10. **Autorización de un proveedor real.** Única vía: permiso escrito de Garena.
     Estado y fuentes en `docs/PROVIDER-AUTHORIZATION.md`.
+11b. **Prueba privada con voluntarios (Misión 8).** El procedimiento está listo
+    (`backend/scripts/beta_rehearsal.py` y `docs/MISION-8-BETA-PRIVADA.md` §5),
+    pero la prueba con personas reales no se ha ejecutado: requiere que la
+    persona operadora autorice el grupo. Pendiente también automatizar el
+    respaldo (ver 7b) y cerrar los puntos de §7.2 antes de ampliar el grupo.
 
 ## Limitaciones de la fase GALAXY (explorador de perfiles)
 

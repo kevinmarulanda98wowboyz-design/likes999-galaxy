@@ -62,6 +62,19 @@ class TestPortalHome:
         r = client.get("/portal")
         assert 'type="password"' not in r.text
 
+    def test_portal_states_the_purpose_of_the_registration(self, client):
+        """Mission 8: the participant must see what the form is for."""
+        r = client.get("/portal")
+        assert "registrar y seguir una" in r.text
+        assert "No es un servicio de entrega" in r.text
+
+    def test_portal_explains_why_each_datum_is_collected(self, client):
+        """Mission 8: purpose limitation must be visible, not just implied."""
+        r = client.get("/portal")
+        assert "Que datos guardamos y para que" in r.text
+        assert "solo para aplicar" in r.text
+        assert "se borran al retirar el consentimiento" in r.text
+
 
 class TestPortalSubmission:
     def test_creates_submission_and_shows_token_once(self, client):

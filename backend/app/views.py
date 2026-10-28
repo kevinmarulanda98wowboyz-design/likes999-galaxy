@@ -145,6 +145,10 @@ def portal_home(
         + """
 <div class="card">
  <h1>Solicitar likes (modo de prueba)</h1>
+ <p class="dim">Este formulario sirve para <strong>registrar y seguir una
+ solicitud de prueba</strong> con tu UID publico, y para que puedas comprobar el
+ estado de tu propio registro. No es un servicio de entrega de likes: hoy no hay
+ ningun proveedor autorizado, asi que no se enviara nada.</p>
  <p class="dim">Introduce tu UID publico de Free Fire. Nunca te pediremos tu
  contrasena ni un codigo de acceso.</p>
  <form method="post" action="/portal/solicitud">
@@ -168,15 +172,20 @@ def portal_home(
  </form>
 </div>
 <div class="card">
- <h2>Que datos guardamos</h2>
+ <h2>Que datos guardamos y para que</h2>
  <ul class="dim">
-  <li>Tu UID publico y la region que declaras.</li>
-  <li>El estado de la solicitud y sus resultados medidos, si existen.</li>
-  <li>La fecha y la direccion IP del intento, para limites de abuso.</li>
+  <li><strong>Tu UID publico y la region que declaras</strong>: para identificar
+  la solicitud y mostrar su estado. Se borran al retirar el consentimiento.</li>
+  <li><strong>El estado de la solicitud y sus resultados medidos, si existen</strong>:
+  para que puedas comprobar que se hizo y que no se inventan cantidades.</li>
+  <li><strong>La fecha y la direccion IP del intento</strong>: solo para aplicar
+  limites de abuso. La IP tambien se borra al retirar el consentimiento.</li>
  </ul>
  <p class="dim">No guardamos contrasenas, tokens de sesion ni codigos de
  acceso. Los datos se borran al retirar el consentimiento y el registro residual
- de auditoria se purga pasado el plazo de retencion.</p>
+ de auditoria se purga pasado el plazo de retencion configurado (por defecto,
+ 30 dias). El token de seguimiento se guarda solo como hash: nadie puede leerlo
+ de la base de datos.</p>
 </div>
 </div></body></html>"""
     )

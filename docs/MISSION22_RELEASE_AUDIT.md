@@ -152,25 +152,42 @@ No son un secreto que filtrar; se documentan por transparencia.
   objetos del juego (30 588 ítems: id, nombre, categoría, rareza, icono). Sin
   datos personales. Está por debajo del límite de 100 MB de GitHub.
 
-### 3.5 Datos de contacto de terceros (punto a decidir)
+**`catalog.json`: origen, licencia y necesidad (verificado).**
 
-En la documentación de investigación (`docs/LEGACYC7-RESEARCH.md`,
-`docs/LATAM-PROVIDER-RESEARCH.md`, `docs/PROVIDER-AUDIT.md`,
-`docs/PHASE4-REPORT.md`) aparecen datos de contacto de proveedores obtenidos de
-**fuentes públicas** (RDAP `.br`, webs de los proveedores):
+| Aspecto | Detalle |
+| --- | --- |
+| Origen | `jinix6/ItemID` (datos crudos), normalizados con `backend/scripts/import-catalog.py` |
+| Licencia de la fuente | MIT **con condiciones** (no comercial, marca intacta, atribución) |
+| Versión / build | `2025-09-06`, construido 2026-10-27; `content_sha256` en `catalog.manifest.json` |
+| Necesidad funcional | **Sí**: lo consume `app/galaxy.py` → `app/catalog.py` (`ItemCatalog`) para el explorador de perfiles (`/api/catalog/*`). Sin él, esa función queda `available=false` |
+| Contenido | **Solo metadatos**. No incluye imágenes ni código de terceros; los iconos se referencian por URL (`LIKES999_ICON_CDN_BASE`) y **no se redistribuyen** |
+| Atribución | El manifiesto guarda `source`, `source_sha256` y `license`, de modo que la redistribución puede llevar la atribución exigida |
 
-* correos como `flame@freefire.dev`, `support@freefire.dev`,
-  `contato@likesff.com.br`;
-* un correo personal de contacto registral (`<correo personal redactado>`) y un número
-  de WhatsApp (`wa.me/5586…`), ambos del registro público del dominio;
-* un nombre de titular registral.
+Conclusión: se **conserva**. Es necesario para la aplicación y su licencia lo
+permite para uso no comercial con atribución, que el manifiesto ya registra. No
+se redistribuyen activos de imagen.
 
-No son secretos ni credenciales, y provienen de registros públicos. Aun así son
-datos de terceros: el repositorio es **privado**, lo que limita la exposición.
-**Decisión pendiente del usuario**: ¿se publican tal cual (son fuentes públicas y
-el repo es privado) o se redactan parcialmente antes del push? Mi recomendación:
-publicar tal cual, porque son datos registrales públicos y el repo es privado,
-pero queda a criterio del usuario.
+### 3.5 Datos de contacto de terceros — redactados
+
+En la documentación de investigación aparecían datos de contacto obtenidos de
+**fuentes públicas** (RDAP `.br`, webs de los proveedores). Por indicación del
+usuario se redactaron **solo los datos personales identificativos**, conservando
+la evidencia técnica (fechas, infraestructura, conclusiones).
+
+Redactado (sustituido por marcadores) en `docs/LEGACYC7-RESEARCH.md`,
+`docs/PHASE4-REPORT.md`, `docs/PROVIDER-AUDIT.md` y `docs/RESEARCH.md`:
+
+* correo personal de contacto registral → `<correo personal redactado>`;
+* número de WhatsApp del titular → `<número redactado>`;
+* nombre del titular registral → `<titular registral>`.
+
+Conservado (contactos **comerciales/organizativos** de proveedores, no datos
+personales; son el canal legítimo para pedir autorización de integración):
+`flame@freefire.dev`, `support@freefire.dev`, `contato@likesff.com.br` y los
+Discord de cada proveedor.
+
+Verificación: `git grep` sobre el árbol confirma **0 apariciones** del correo
+personal, del número y del nombre del titular.
 
 ---
 
@@ -227,9 +244,13 @@ el token escrito en el repositorio.
 1. **Aprobación explícita del push.** Requisito de la misión.
 2. **Nombre de la rama remota**: `main` (recomendado) o
    `release/m22-publication`.
-3. **Datos de contacto de terceros** (§3.5): publicar tal cual o redactar.
-4. **`catalog.json` de 7.4 MB**: publicar tal cual (recomendado, está bajo el
-   límite) o dejar fuera del repo.
+3. ~~**Datos de contacto de terceros**~~ **Resuelto**: redactados los datos
+   personales identificativos (§3.5); se conservan los contactos comerciales de
+   proveedor.
+4. **`catalog.json` de 7.4 MB**: se conserva. Es necesario para el explorador de
+   perfiles (`/api/catalog/*`); sin él la función queda `available=false`. Es
+   solo metadatos de objetos del juego, sin datos personales ni código de
+   terceros con licencia restrictiva (ver §3.4 y el informe de pruebas).
 
 Ninguno de estos pendientes impide técnicamente la publicación; son elecciones
 del usuario.

@@ -62,6 +62,20 @@ services:
       - key: LIKES999_SANDBOX_DISPATCH_ENABLED
         value: "false"
 
+      # --- Commercial plans / payment gateway (M75) ------------------------
+      # The /planes page publishes the tiers and limits from app.plans. The
+      # "Elegir plan" buttons only link to the gateway when BOTH this switch is
+      # on AND a delivery provider with written permission exists. Because real
+      # dispatch is disabled, checkout stays off and no charge can occur. Keep
+      # "false" until delivery is genuinely possible.
+      - key: LIKES999_PAYMENTS_ENABLED
+        value: "false"
+      # Base URL of the PayPal checkout; the plan code is appended. Left empty
+      # in the repository on purpose: it is a business value the operator sets
+      # in the Dashboard (sync: false), never a committed secret.
+      - key: LIKES999_PAYPAL_BASE_URL
+        sync: false
+
       # --- Security --------------------------------------------------------
       # Off in production by design; declared explicitly so an operator cannot
       # flip it by accident in the Dashboard and think it is the default.

@@ -36,6 +36,7 @@ from . import api_versioning
 from . import db as db_module
 from . import galaxy_page
 from . import galaxy_web
+from . import plans_page
 from . import public_portal
 from . import views
 from .config import settings
@@ -2196,6 +2197,22 @@ def public_profile_page(request: Request) -> HTMLResponse:
             source_key=get_galaxy_service().source.key,
             is_real_source=bool(get_galaxy_service().source.returns_real_data),
         )
+    )
+
+
+@app.get("/planes", response_class=HTMLResponse)
+def plans_endpoint(request: Request) -> HTMLResponse:
+    """Public pricing page (M75). Static HTML, no inline script.
+
+    It publishes the official tiers and limits from ``app.plans`` (one source of
+    truth) and only links to the payment gateway when the delivery is real and
+    authorized. Otherwise the buttons are inert and the page says so.
+    """
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    return HTMLResponse(
+        plans_page.plans_page(nonce=getattr(request.state, "csp_nonce", ""))
     )
 
 

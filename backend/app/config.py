@@ -549,6 +549,26 @@ class Settings:
         )
     )
 
+    # ------------------------------------------------------------------ #
+    # Commercial plans and payment gateway (M75)
+    # ------------------------------------------------------------------ #
+    #: Master switch for the payment buttons on ``/planes``. Off by default.
+    #: Even when on, a button only links to the gateway if an *authorized*
+    #: delivery provider exists (see ``app.plans.checkout_enabled``): charging
+    #: for a delivery the system cannot perform is not a feature.
+    payments_enabled: bool = field(
+        default_factory=lambda: _env_bool("LIKES999_PAYMENTS_ENABLED", False)
+    )
+
+    #: Base URL of the PayPal checkout, e.g. ``https://paypal.me/likesgalaxy999``.
+    #: The plan code is appended as a path segment. Empty means "no gateway",
+    #: and the buttons stay inert.
+    payments_paypal_base_url: str = field(
+        default_factory=lambda: os.environ.get(
+            "LIKES999_PAYPAL_BASE_URL", ""
+        ).strip().rstrip("/")
+    )
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"

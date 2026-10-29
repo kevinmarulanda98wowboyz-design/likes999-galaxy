@@ -313,8 +313,13 @@ Reglas de esta fase que **no** hay que "arreglar":
 - **Limitaciones del plan gratuito (no ocultar):** suspensión a los 15 min de
   inactividad y **sistema de archivos efímero** (SQLite se pierde al reiniciar).
   Postgres queda pendiente (`PostgresRepository` no implementado).
-- **No ejecutado:** M73 no desplegó nada (sin commit/push/merge/deploy).
+- **No ejecutado por el agente:** M73 no desplegó nada (sin commit/push/merge/deploy).
   Ver `docs/MISSION73_DEPLOYMENT_CONFIG.md`.
+- **Publicado en GitHub (M74):** commit `bb4ea21` en `main` del repositorio
+  **privado** `kevinmarulanda98wowboyz-design/likes999-galaxy` (240 archivos).
+  Antes del push: 2091 pruebas en verde, Bandit rc=0, *boot check* OK, cero
+  secretos en el árbol. El despliegue en Render **lo inicia el usuario**
+  (paso a paso en `docs/MISSION74_GITHUB_PUSH.md`).
 
 ## Secretos (nunca al repositorio)
 

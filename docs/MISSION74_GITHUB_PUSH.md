@@ -206,15 +206,22 @@ prefieres que despliegue sólo cuando pase el CI, cambia en `render.yaml`
 
 | Elemento | Valor |
 |---|---|
-| Commit publicado | `bb4ea211cd9462c7a8923ce6f3d57624fb5473e9` |
+| Commit publicado (consolidado) | `bb4ea211cd9462c7a8923ce6f3d57624fb5473e9` |
+| SHA-256 de este informe | ver la línea `docs/MISSION74_GITHUB_PUSH.md` en `docs/SHA256SUMS.txt` |
 | Rama remota | `main` (repositorio **privado**) |
 | Rama local | `feature/galaxy-profile-intelligence` (siguiendo `origin/main`) |
-| Árbol de trabajo | limpio (tras el commit de este documento) |
+| Árbol de trabajo | limpio (tras el commit de este documento, `dry_run=true`, `simulated`) |
 | Pruebas | 2091 passed |
 | Bandit | rc=0 |
 | Despacho real | **DESHABILITADO** |
 | Secretos en el repo | **ninguno** |
 | Despliegue en Render | **no ejecutado** (lo inicia el usuario) |
+
+El push se hizo en **dos commits** sobre `main`, para separar el código de la
+documentación: `bb4ea21` (código + despliegue M67–M74) y uno posterior con este
+informe, `AGENTS.md` y `SHA256SUMS.txt`. Ambos son *fast-forward*, sin reescritura
+de historial ni fuerza. El tip exacto se comprueba con
+`git ls-remote <remote> refs/heads/main`.
 
 ---
 

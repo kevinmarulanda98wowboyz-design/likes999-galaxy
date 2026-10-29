@@ -14,6 +14,7 @@ import com.kevin999.likes.data.CatalogSearchDto
 import com.kevin999.likes.data.CatalogStatsDto
 import com.kevin999.likes.data.ResolvePayload
 import com.kevin999.likes.data.ResolveResponseDto
+import com.kevin999.likes.data.ScanPayload
 import com.kevin999.likes.data.HealthDto
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
@@ -71,6 +72,8 @@ class LikesRepositoryTest {
             return resolveResponse!!
         }
         override suspend fun profile(payload: ProfileRequestPayload) =
+            throw UnsupportedOperationException("no usado en este test")
+        override suspend fun scan(payload: ScanPayload) =
             throw UnsupportedOperationException("no usado en este test")
         override suspend fun catalogSearch(
             query: String,

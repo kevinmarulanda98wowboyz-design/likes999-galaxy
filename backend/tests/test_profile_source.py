@@ -305,3 +305,288 @@ class TestHttpSource:
 
         self._source(handler).fetch("1", "BR")
         assert methods == ["GET"]
+
+
+# --------------------------------------------------------------------------- #
+# Mission 27 — new documented fields and the requested/returned region split
+# --------------------------------------------------------------------------- #
+class TestNewDocumentedFields:
+    """Fields the documented shape carries that we now surface.
+
+    Each is parsed only when present; absence stays "not queried" rather than
+    being filled with a default, so the UI never shows a value nobody returned.
+    """
+
+    def _payload(self, **basic_extra):
+        basic = dict(DOCUMENTED_PAYLOAD["basicInfo"])
+        basic.update(basic_extra)
+        payload = dict(DOCUMENTED_PAYLOAD)
+        payload["basicInfo"] = basic
+        return payload
+
+    def test_prime_privilege_is_parsed_when_present(self):
+        fetch = parse_documented_profile(
+            "1", self._payload(primePrivilegeDetail="Prime_Level_2"), source_key="t"
+        )
+        assert fetch.profile.prime_privilege.value == "Prime_Level_2"
+        assert fetch.profile.prime_privilege.status.value == "disponible"
+
+    def test_prime_privilege_absent_is_not_invented(self):
+        fetch = parse_documented_profile("1", DOCUMENTED_PAYLOAD, source_key="t")
+        assert fetch.profile.prime_privilege.value is None
+        assert fetch.profile.prime_privilege.status.value == "ausente"
+
+    def test_show_rank_flags_are_parsed_verbatim(self):
+        fetch = parse_documented_profile(
+            "1", self._payload(showRank=1, showBrRank=1, showCsRank=0), source_key="t"
+        )
+        r = fetch.profile
+        assert r.show_br_rank.value == 1
+        assert r.show_cs_rank.value == 0
+        assert r.show_rank.value == 1
+
+    def test_missing_show_flags_stay_absent_not_hidden(self):
+        """A flag we did not receive must not be read as "hidden" (0).
+
+        The section was queried and came back without the flag, so the honest
+        status is ``ausente`` — not ``no_consultado`` (nobody asked) and not a
+        fabricated ``0`` that a client could read as "player hides their rank".
+        """
+        fetch = parse_documented_profile("1", DOCUMENTED_PAYLOAD, source_key="t")
+        assert fetch.profile.show_br_rank.status.value == "ausente"
+        assert fetch.profile.show_br_rank.value is None
+
+    def test_credit_score_is_parsed_when_present(self):
+        payload = dict(DOCUMENTED_PAYLOAD)
+        payload["creditScoreInfo"] = {"creditScore": 92}
+        fetch = parse_documented_profile("1", payload, source_key="t")
+        assert fetch.profile.credit_score.value == 92
+        assert fetch.profile.sections["credito"] == "disponible"
+
+    def test_credit_section_absent_is_not_queried(self):
+        fetch = parse_documented_profile("1", DOCUMENTED_PAYLOAD, source_key="t")
+        assert fetch.profile.credit_score.status.value == "no_consultado"
+        assert fetch.profile.sections["credito"] == "no_consultado"
+
+
+class TestRequestedVsReturnedRegion:
+    """The region asked for and the region returned are separate facts."""
+
+    def test_requested_region_recorded_alongside_returned(self):
+        fetch = parse_documented_profile(
+            "1", DOCUMENTED_PAYLOAD, source_key="t", region_hint="BR"
+        )
+        # The payload says SG; the caller asked BR. Both are kept.
+        assert fetch.profile.region.value == "SG"
+        assert fetch.requested_region == "BR"
+
+    def test_mismatch_is_flagged_not_resolved(self):
+        fetch = parse_documented_profile(
+            "1", DOCUMENTED_PAYLOAD, source_key="t", region_hint="BR"
+        )
+        assert fetch.region_mismatch is True
+        # Neither value is overwritten by the other.
+        assert fetch.profile.region.value == "SG"
+        assert fetch.requested_region == "BR"
+
+    def test_match_is_not_flagged(self):
+        fetch = parse_documented_profile(
+            "1", DOCUMENTED_PAYLOAD, source_key="t", region_hint="SG"
+        )
+        assert fetch.region_mismatch is False
+
+    def test_no_requested_region_means_no_mismatch(self):
+        fetch = parse_documented_profile("1", DOCUMENTED_PAYLOAD, source_key="t")
+        assert fetch.requested_region is None
+        assert fetch.region_mismatch is False
+
+    def test_region_hint_used_only_when_payload_silent(self):
+        fetch = parse_documented_profile(
+            "1", {"basicInfo": {"nickname": "X"}}, source_key="t", region_hint="BR"
+        )
+        assert fetch.profile.region.value == "BR"
+        assert fetch.region_mismatch is False
+
+    def test_fetch_to_dict_carries_both_regions(self):
+        fetch = parse_documented_profile(
+            "1", DOCUMENTED_PAYLOAD, source_key="t", region_hint="BR"
+        )
+        d = fetch.to_dict()
+        assert d["region"] == "SG"
+        assert d["requested_region"] == "BR"
+        assert d["region_mismatch"] is True
+
+
+class TestHttpSourceAuthErrors:
+    """A credential failure is reported as such, distinct from "not found"."""
+
+    def _source(self, handler):
+        transport = httpx.MockTransport(handler)
+        return HttpProfileSource(
+            base_url="https://api.example.invalid",
+            api_key="test-key",
+            client=httpx.Client(transport=transport),
+        )
+
+    @pytest.mark.parametrize("code", [401, 403])
+    def test_auth_failure_is_reported_with_status(self, code):
+        fetch = self._source(lambda r: httpx.Response(code)).fetch("1", "BR")
+        assert fetch.status is ProfileFetchStatus.ERROR
+        assert fetch.http_status == code
+        assert str(code) in fetch.detail
+
+    def test_successful_fetch_records_requested_region(self):
+        fetch = self._source(lambda r: httpx.Response(200, json=DOCUMENTED_PAYLOAD)).fetch(
+            "1", "BR"
+        )
+        assert fetch.requested_region == "BR"
+        assert fetch.region_mismatch is True  # payload says SG
+
+
+# --------------------------------------------------------------------------- #
+# Mission 28 — real-source honesty: status handling and the meaning of "real"
+# --------------------------------------------------------------------------- #
+class TestIsRealDataRequiresAProfile:
+    """A real adapter that fails must not produce a "real data" answer.
+
+    ``returns_real_data`` describes the adapter's *capability*. Whether an
+    answer is real depends on a usable profile having actually come back. These
+    tests pin that distinction so a 403/timeout/404 can never be shown as real.
+    """
+
+    def _source(self, handler, **kwargs):
+        transport = httpx.MockTransport(handler)
+        return HttpProfileSource(
+            base_url="https://api.example.invalid",
+            api_key="test-key",
+            client=httpx.Client(transport=transport),
+            **kwargs,
+        )
+
+    def test_successful_fetch_has_a_real_profile(self):
+        fetch = self._source(lambda r: httpx.Response(200, json=DOCUMENTED_PAYLOAD)).fetch(
+            "1", "BR"
+        )
+        assert fetch.has_real_profile is True
+
+    @pytest.mark.parametrize("code", [400, 401, 403, 429, 500, 503])
+    def test_error_responses_have_no_real_profile(self, code):
+        fetch = self._source(lambda r: httpx.Response(code)).fetch("1", "BR")
+        assert fetch.has_real_profile is False
+
+    def test_not_found_has_no_real_profile(self):
+        fetch = self._source(lambda r: httpx.Response(404)).fetch("1", "BR")
+        assert fetch.status is ProfileFetchStatus.NO_ENCONTRADO
+        assert fetch.has_real_profile is False
+
+    def test_network_failure_has_no_real_profile(self):
+        def handler(request):
+            raise httpx.ConnectError("boom")
+
+        fetch = self._source(handler).fetch("1", "BR")
+        assert fetch.has_real_profile is False
+
+    def test_invalid_json_has_no_real_profile(self):
+        fetch = self._source(
+            lambda r: httpx.Response(200, content=b"<html>nope</html>")
+        ).fetch("1", "BR")
+        assert fetch.has_real_profile is False
+
+    def test_sample_source_never_claims_a_real_profile_contract(self):
+        # The offline sample source is honest about being a sample: the flag it
+        # exposes is False, so callers cannot present its data as real.
+        src = OfflineSampleProfileSource()
+        assert src.returns_real_data is False
+
+
+class TestHttpStatusHandling:
+    """Every documented failure mode maps to its own, non-crashing outcome."""
+
+    def _source(self, handler, **kwargs):
+        transport = httpx.MockTransport(handler)
+        return HttpProfileSource(
+            base_url="https://api.example.invalid",
+            api_key="test-key",
+            client=httpx.Client(transport=transport),
+            **kwargs,
+        )
+
+    def test_bad_request_is_an_error_not_not_found(self):
+        fetch = self._source(lambda r: httpx.Response(400)).fetch("1", "BR")
+        assert fetch.status is ProfileFetchStatus.ERROR
+        assert fetch.http_status == 400
+        assert "400" in fetch.detail
+
+    def test_timeout_is_error_not_not_found(self):
+        def handler(request):
+            raise httpx.ReadTimeout("slow")
+
+        fetch = self._source(handler).fetch("1", "BR")
+        # A timeout must never be read as "the UID does not exist".
+        assert fetch.status is ProfileFetchStatus.ERROR
+        assert fetch.status is not ProfileFetchStatus.NO_ENCONTRADO
+
+    def test_server_error_is_error(self):
+        fetch = self._source(lambda r: httpx.Response(503)).fetch("1", "BR")
+        assert fetch.status is ProfileFetchStatus.ERROR
+        assert fetch.http_status == 503
+
+    def test_missing_region_does_not_call_out(self):
+        calls = []
+
+        def handler(request):  # pragma: no cover - must not be reached
+            calls.append(request)
+            return httpx.Response(200, json=DOCUMENTED_PAYLOAD)
+
+        fetch = self._source(handler).fetch("1", "")
+        assert fetch.status is ProfileFetchStatus.NO_CONSULTADO
+        assert calls == []
+
+    def test_request_uses_documented_path_and_auth_header(self):
+        seen = {}
+
+        def handler(request):
+            seen["url"] = str(request.url)
+            seen["key"] = request.headers.get("x-api-key")
+            seen["ua"] = request.headers.get("user-agent")
+            return httpx.Response(200, json=DOCUMENTED_PAYLOAD)
+
+        self._source(handler, user_agent="MyApp/1.0 (+https://example.invalid)").fetch(
+            "1", "BR"
+        )
+        assert "/info?" in seen["url"]
+        assert "uid=1" in seen["url"]
+        assert "region=br" in seen["url"]
+        assert seen["key"] == "test-key"
+        assert seen["ua"] == "MyApp/1.0 (+https://example.invalid)"
+
+    def test_api_key_never_leaks_into_the_result(self):
+        fetch = self._source(
+            lambda r: httpx.Response(200, json=DOCUMENTED_PAYLOAD)
+        ).fetch("1", "BR")
+        # Nothing the caller can see may contain the credential.
+        blob = json.dumps(fetch.to_dict(), ensure_ascii=False)
+        assert "test-key" not in blob
+
+
+class TestDocumentedRegions:
+    """The provider documents sg/ind/br; we record that without enforcing it."""
+
+    def test_documented_region_codes_are_exposed(self):
+        assert set(HttpProfileSource.documented_regions) == {"sg", "ind", "br"}
+
+    def test_undocumented_region_is_not_rejected_locally(self):
+        # The provider has answered a 'br' query with a profile whose region is
+        # 'US'. We must not refuse a region ourselves; the provider decides.
+        transport = httpx.MockTransport(
+            lambda r: httpx.Response(200, json=DOCUMENTED_PAYLOAD)
+        )
+        src = HttpProfileSource(
+            base_url="https://api.example.invalid",
+            api_key="k",
+            client=httpx.Client(transport=transport),
+        )
+        fetch = src.fetch("1", "US")
+        assert fetch.requested_region == "US"
+        # The payload says SG, so the mismatch is reported, not hidden.
+        assert fetch.region_mismatch is True

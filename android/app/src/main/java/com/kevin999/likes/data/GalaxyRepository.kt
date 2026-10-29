@@ -97,6 +97,15 @@ class GalaxyRepository(private val api: LikesApi) {
     suspend fun profile(uid: String, region: String?): Result<ProfileResponseDto> =
         runCatching { api.profile(ProfileRequestPayload(uid = uid, region = region)) }
 
+    /**
+     * Scans a UID into the flat view (M69). Read-only, no credential.
+     *
+     * Distinct from [profile]: this is the compact projection the premium
+     * client renders, with an explicit region status and no dispatch vocabulary.
+     */
+    suspend fun scan(uid: String, region: String? = null): Result<ProfileScanDto> =
+        runCatching { api.scan(ScanPayload(uid = uid, region = region)) }
+
     /** Searches the catalog. Read-only. */
     suspend fun search(
         query: String = "",

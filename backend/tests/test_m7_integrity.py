@@ -155,10 +155,12 @@ def test_direct_duplicate_insert_is_rejected(temp_db, session, set_setting):
                 text(
                     "INSERT INTO like_requests (uid, region, status, provider, "
                     "provider_version, source, requested_amount, provider_outcome, "
-                    "verification_outcome, error_code, error_message, response_excerpt, "
+                    "verification_outcome, provider_request_id, reported_likes, "
+                    "evidence_kind, provenance, "
+                    "error_code, error_message, response_excerpt, "
                     "client_ip, idempotency_key, actor, created_at, updated_at) "
                     "VALUES ('600000001','BR','solicitado','simulated','1','api_client',1,"
-                    "'','','','','','','m7-direct','',datetime('now'),datetime('now'))"
+                    "'','','',NULL,'none','','','','','','m7-direct','',datetime('now'),datetime('now'))"
                 )
             )
     assert "UNIQUE" in str(exc.value).upper()
@@ -275,10 +277,12 @@ def test_constraint_survives_database_reopen(temp_db, set_setting):
                 text(
                     "INSERT INTO like_requests (uid, region, status, provider, "
                     "provider_version, source, requested_amount, provider_outcome, "
-                    "verification_outcome, error_code, error_message, response_excerpt, "
+                    "verification_outcome, provider_request_id, reported_likes, "
+                    "evidence_kind, provenance, "
+                    "error_code, error_message, response_excerpt, "
                     "client_ip, idempotency_key, actor, created_at, updated_at) "
                     "VALUES ('1','BR','solicitado','simulated','1','api_client',1,"
-                    "'','','','','','','m7-reopen','',datetime('now'),datetime('now'))"
+                    "'','','',NULL,'none','','','','','','m7-reopen','',datetime('now'),datetime('now'))"
                 )
             )
     assert "UNIQUE" in str(exc.value).upper()
@@ -338,6 +342,9 @@ def test_migration_on_valid_history_preserves_rows(tmp_path):
     assert IDEMPOTENCY_INDEX_NAME in indexes
     columns = {c["name"] for c in inspect(db_module._engine).get_columns("like_requests")}
     assert "actor" in columns  # the older column migration also ran
+    # Columns added by the HyperLikes-contract mission migrate too.
+    assert "provider_request_id" in columns
+    assert "reported_likes" in columns
     with db_module._engine.connect() as conn:
         assert conn.execute(text("SELECT COUNT(*) FROM like_requests")).scalar() == 3
 

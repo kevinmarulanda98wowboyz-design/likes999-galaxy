@@ -16,7 +16,19 @@ import random
 import time
 
 from ..domain import ProviderOutcome
-from .base import CounterReading, DispatchResult, LikeProvider, ProviderError
+from .base import (
+    STATUS_INCONCLUSIVE,
+    STATUS_INVALID_RESPONSE,
+    STATUS_RATE_LIMITED,
+    STATUS_SERVER_ERROR,
+    STATUS_SIMULATED_SUCCESS,
+    CounterReading,
+    DispatchResult,
+    LikeProvider,
+    ProviderError,
+    ResponseResult,
+    StatusQueryResult,
+)
 from .capabilities import Capability, Package, ProviderCapabilities
 
 
@@ -85,6 +97,9 @@ class SimulatedProvider(LikeProvider):
         #: many likes. ``None`` means "apply the full requested amount".
         self.delta_applied = delta_applied
         self._counters: dict[tuple[str, str], int] = {}
+        #: Accepted operations, keyed by the opaque request id returned to the
+        #: caller. Lets ``query_status`` answer without re-dispatching.
+        self._operations: dict[str, dict] = {}
 
     def _counter(self, uid: str, region: str) -> int:
         key = (uid, region)
@@ -111,7 +126,13 @@ class SimulatedProvider(LikeProvider):
         )
 
     def request_likes(
-        self, uid: str, region: str, amount: int, *, dry_run: bool
+        self,
+        uid: str,
+        region: str,
+        amount: int,
+        *,
+        dry_run: bool,
+        operation_id: str = "",
     ) -> DispatchResult:
         start = time.perf_counter()
         self._sleep()
@@ -168,6 +189,18 @@ class SimulatedProvider(LikeProvider):
         key = (uid, region)
         self._counters[key] = self._counter(uid, region) + applied
 
+        # A stable, opaque operation id so the audit trail and any status query
+        # can refer to this same operation instead of a re-sent one.
+        request_id = hashlib.sha256(
+            f"sim:{uid}:{region}:{self._counter(uid, region)}".encode()
+        ).hexdigest()[:16]
+        self._operations[request_id] = {
+            "uid": uid,
+            "region": region,
+            "requested_amount": amount,
+            "applied_amount": applied,
+        }
+
         return DispatchResult(
             outcome=ProviderOutcome.ACEPTADO,
             http_status=200,
@@ -179,6 +212,124 @@ class SimulatedProvider(LikeProvider):
                 "requested_amount": amount,
                 "applied_amount": applied,
                 "success": True,
+                "request_id": request_id,
             },
             requested_amount=amount,
+            provider_request_id=request_id,
+            # The provider's *claim*. The pipeline still measures independently.
+            reported_likes=applied,
+        )
+
+    def query_status(self, request_id: str) -> StatusQueryResult:
+        """Read-only lookup of an operation this simulation already accepted."""
+        self._sleep()
+        op = self._operations.get(request_id)
+        if op is None:
+            return StatusQueryResult(
+                request_id=request_id,
+                state="desconocido",
+                detail="La simulacion no registro ninguna operacion con ese id.",
+                raw_response={"simulated": True, "known": False},
+            )
+        return StatusQueryResult(
+            request_id=request_id,
+            state="aceptado",
+            detail="Operacion aceptada por la simulacion (sin efecto real).",
+            reported_likes=op.get("applied_amount"),
+            http_status=200,
+            latency_ms=0,
+            raw_response={"simulated": True, "known": True, **op},
+        )
+
+    # ------------------------------------------------------------------ #
+    # M64: adaptador binario de laboratorio
+    # ------------------------------------------------------------------ #
+    def lab_response(
+        self,
+        uid: str,
+        region: str,
+        amount: int,
+        *,
+        dry_run: bool = True,
+    ) -> ResponseResult:
+        """Produce un :class:`ResponseResult` a partir de un mensaje binario.
+
+        El mensaje se codifica con el **esquema de laboratorio** de
+        :mod:`app.guest_protocol` (un formato de pruebas definido por nosotros,
+        no el protocolo real de Garena) y se vuelve a decodificar. Si la
+        decodificacion falla, el resultado es ``INVALID_RESPONSE``: no se
+        interpreta un binario roto como un exito.
+
+        Nunca contacta con el juego. Una respuesta satisfactoria es
+        ``SIMULATED_SUCCESS`` con ``simulated=true`` y ``confirmed=false``.
+        """
+        from ..guest_protocol import LIKE_SCHEMA, decode_message, encode_message
+
+        # --- respuesta binaria sintetica y reproducible ------------------ #
+        # Se modela un mensaje de respuesta con los mismos tipos de campo que
+        # el esquema de laboratorio (varint + string), no un protocolo real.
+        response_schema = {
+            1: ("code", 0),        # varint: codigo interno de la respuesta
+            2: ("detail", 2),      # string: mensaje normalizado
+        }
+        mode = self.fail_mode
+        if mode == "timeout":
+            return ResponseResult(
+                status=STATUS_INCONCLUSIVE,
+                message="El proveedor simulado no respondio a tiempo.",
+                simulated=True, confirmed=False, retryable=True,
+                raw={"simulated": True, "mode": mode},
+            )
+        if mode == "error":
+            internal_code, detail = 502, "error simulado del proveedor"
+            status, http, retryable = STATUS_SERVER_ERROR, 502, True
+        elif mode == "reject":
+            internal_code, detail = 429, "cuota simulada excedida"
+            status, http, retryable = STATUS_RATE_LIMITED, 429, True
+        elif mode == "read_unavailable":
+            internal_code, detail = 503, "lectura no disponible"
+            status, http, retryable = STATUS_SERVER_ERROR, 503, True
+        elif dry_run:
+            internal_code, detail = 0, "simulado (dry-run)"
+            status, http, retryable = STATUS_SIMULATED_SUCCESS, None, False
+        else:
+            internal_code, detail = 0, "aceptado por la simulacion"
+            status, http, retryable = STATUS_SIMULATED_SUCCESS, 200, False
+
+        try:
+            blob = encode_message(response_schema, {"code": internal_code, "detail": detail})
+            decoded = decode_message(blob, response_schema)
+            raw_code = decoded.get("code", response_schema, 0)
+            raw_detail = decoded.get("detail", response_schema, b"")
+            provider_code = str(raw_code)
+            message = (
+                raw_detail.decode("utf-8", errors="replace")
+                if isinstance(raw_detail, (bytes, bytearray))
+                else str(raw_detail)
+            )
+        except Exception as exc:  # noqa: BLE001 - un binario roto no es un exito
+            return ResponseResult(
+                status=STATUS_INVALID_RESPONSE,
+                message=f"respuesta binaria ilegible: {type(exc).__name__}",
+                simulated=True, confirmed=False, retryable=False,
+                raw={"simulated": True, "mode": mode},
+            )
+
+        return ResponseResult(
+            status=status,
+            message=message,
+            http_status=http,
+            provider_code=provider_code,
+            confirmed=False,       # una simulacion nunca confirma
+            simulated=True,
+            retryable=retryable,
+            raw={
+                "simulated": True,
+                "mode": mode,
+                "uid": uid,
+                "region": region,
+                "requested_amount": amount,
+                "wire_bytes": len(blob),
+                "wire_schema_fields": sorted(LIKE_SCHEMA),
+            },
         )

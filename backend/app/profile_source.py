@@ -31,6 +31,7 @@ from .player_profile import (
     FieldStatus,
     MISSING,
     PlayerProfile,
+    ProfileErrorCode,
     ProfileFetch,
     ProfileFetchStatus,
     Slot,
@@ -48,6 +49,7 @@ SECTION_RANKS = "ranks"
 SECTION_CLAN = "clan"
 SECTION_PET = "mascota"
 SECTION_EQUIPMENT = "equipamiento"
+SECTION_CREDIT = "credito"
 
 
 class ProfileSourceError(Exception):
@@ -55,6 +57,19 @@ class ProfileSourceError(Exception):
         super().__init__(message)
         self.code = code
         self.message = message
+
+
+def _is_timeout(exc: BaseException) -> bool:
+    """Best-effort check for a timeout across HTTP libraries.
+
+    We do not import httpx here (it is optional), so the check is by class name
+    and the standard ``TimeoutError``. A timeout is worth naming separately
+    because it is transient and the caller may retry, unlike a refused
+    credential.
+    """
+    if isinstance(exc, TimeoutError):
+        return True
+    return any("timeout" in klass.__name__.lower() for klass in type(exc).__mro__)
 
 
 class ProfileSource(abc.ABC):
@@ -119,6 +134,46 @@ def _strip_prefix(raw: object, prefix: str) -> object:
     return text or MISSING
 
 
+def _provider_error_envelope(payload: dict) -> tuple[str, str] | None:
+    """Detect a provider *error* body served with an HTTP 200 status.
+
+    A 2xx only means the transport succeeded. Providers in this ecosystem
+    (Free Fire Community API among them) answer some failures with ``200`` and a
+    body like ``{"success": false, "error": "...", "code": "AUTH_001"}``. Parsing
+    such a body as a profile would surface an empty, invented profile — exactly
+    what the pipeline must never do. We turn it into an explicit error instead.
+
+    Returns ``(error_code, message)`` when the body is an error envelope, or
+    ``None`` when it looks like a real profile payload.
+    """
+    if payload.get("success") is True or payload.get("status") == "success":
+        return None
+    if payload.get("success") is not False and "error" not in payload:
+        return None
+    if not any(key in payload for key in ("error", "code", "message", "detail")):
+        return None
+    # A real profile always carries an identifiable player section.
+    if any(key in payload for key in ("basicInfo", "basic_info", "accountId", "nickname")):
+        return None
+
+    raw_code = str(payload.get("code") or payload.get("error") or "").upper()
+    if "AUTH" in raw_code or "401" in raw_code or "403" in raw_code:
+        code = ProfileErrorCode.AUTENTICACION.value
+    elif "429" in raw_code or "LIMIT" in raw_code or "RATE" in raw_code:
+        code = ProfileErrorCode.LIMITE_ALCANZADO.value
+    elif "NOT_FOUND" in raw_code or "404" in raw_code or "NOT FOUND" in raw_code:
+        code = ProfileErrorCode.NO_ENCONTRADO.value
+    else:
+        code = ProfileErrorCode.FUENTE_ERROR.value
+
+    message = str(
+        payload.get("message")
+        or payload.get("error")
+        or "El servicio respondio con un error en el cuerpo."
+    )
+    return code, message[:300]
+
+
 def parse_documented_profile(
     uid: str,
     payload: object,
@@ -136,7 +191,19 @@ def parse_documented_profile(
         return ProfileFetch(
             uid=uid,
             status=ProfileFetchStatus.ERROR,
+            error_code=ProfileErrorCode.RESPUESTA_MALFORMADA.value,
             detail="La respuesta del perfil no tiene la forma esperada.",
+        )
+
+    envelope = _provider_error_envelope(payload)
+    if envelope is not None:
+        code, message = envelope
+        return ProfileFetch(
+            uid=uid,
+            status=ProfileFetchStatus.ERROR,
+            error_code=code,
+            requested_region=region_hint or None,
+            detail=message,
         )
 
     basic = pick(payload, "basicInfo", "basic_info", default=MISSING)
@@ -156,11 +223,44 @@ def parse_documented_profile(
         fetched_at=dt.datetime.now(dt.timezone.utc),
     )
 
+    # The account id the service *reported*, kept apart from the one we asked
+    # for. Overwriting ``uid`` with the requested value (as before) destroyed
+    # the only evidence that could catch a service answering about a different
+    # account, so it is preserved here instead.
+    #
+    # The *issuer* is recorded too. A Free Fire account id and a linked social
+    # account id are different identifiers from different namespaces; treating
+    # one as the other is exactly the confusion this mission hunts. The game's
+    # own id always wins when present; a social-only payload is labelled with
+    # its issuer so it can never masquerade as a Free Fire UID.
+    reported = pick(basic, "accountId", "account_id", "uid", default=MISSING)
+    if reported is not MISSING and reported is not None and str(reported).strip():
+        profile.reported_uid = str(reported).strip()[:32]
+        profile.reported_uid_issuer = "free_fire"
+    else:
+        social_id = pick(
+            social,
+            "facebookId",
+            "facebook_id",
+            "fbId",
+            "fb_id",
+            "openId",
+            "open_id",
+            default=MISSING,
+        )
+        if social_id is not MISSING and social_id is not None and str(social_id).strip():
+            profile.reported_uid = str(social_id).strip()[:32]
+            profile.reported_uid_issuer = "facebook"
+
     # --- basic -------------------------------------------------------- #
     nickname = pick(basic, "nickname", "PlayerNickname", "name")
     profile.nickname = _field(nickname)
-    region_value = pick(basic, "region", "server", default=region_hint or MISSING)
-    profile.region = _field(region_value)
+    # The region the *service returned* is the primary value; ``region_hint``
+    # (what the caller asked for) is only a fallback when the payload is silent,
+    # and it is recorded separately so a mismatch is visible, never hidden.
+    region_value = pick(basic, "region", "server", default=MISSING)
+    profile.region = _field(region_value if region_value is not MISSING else (region_hint or MISSING))
+    profile.requested_region = _field(region_hint or MISSING)
     profile.level = _field(pick_int(basic, "level"))
     profile.exp = _field(pick_int(basic, "exp", "experience"))
     likes = pick_int(basic, "liked", "Likes", "likes")
@@ -172,6 +272,9 @@ def parse_documented_profile(
         _epoch_to_iso(pick(basic, "lastLoginAt", "last_login_at"))
     )
     profile.release_version = _field(pick(basic, "releaseVersion", "release_version"))
+    profile.prime_privilege = _field(
+        pick(basic, "primePrivilegeDetail", "prime_privilege_detail")
+    )
 
     # --- social ------------------------------------------------------- #
     profile.signature = _field(pick(social, "signature", "sign"))
@@ -187,6 +290,11 @@ def parse_documented_profile(
     profile.cs_points = _field(pick_int(basic, "csRankingPoints", "csPoints"))
     profile.cs_max_rank = _field(pick_int(basic, "csMaxRank"))
     profile.season_id = _field(pick_int(basic, "seasonId", "season_id"))
+    # Presentation flags: the game returns whether the player shows each rank.
+    # We surface them verbatim; a missing flag is "not queried", not "hidden".
+    profile.show_rank = _field(pick(basic, "showRank"))
+    profile.show_br_rank = _field(pick(basic, "showBrRank"))
+    profile.show_cs_rank = _field(pick(basic, "showCsRank"))
     # The profile endpoint does not expose match statistics. Marking them
     # ``no_consultado`` (not ``ausente``) is the honest distinction: nobody
     # asked for them yet.
@@ -235,6 +343,19 @@ def parse_documented_profile(
         profile.pet_skin_id = _field(pick(pet, "skinId"))
         profile.pet_skill_id = _field(pick(pet, "selectedSkillId"))
 
+    # --- credit score ------------------------------------------------- #
+    # Only present when the service returns ``creditScoreInfo``. When the whole
+    # section is missing we mark it "not queried" (nobody asked), matching how
+    # clan and pet are handled, rather than "absent" (asked, came back empty).
+    credit = pick(payload, "creditScoreInfo", "credit_score_info", default=MISSING)
+    credit = credit if isinstance(credit, dict) else {}
+    if not credit:
+        profile.credit_score = _not_queried(
+            "El payload no incluye seccion de credito."
+        )
+    else:
+        profile.credit_score = _field(pick_int(credit, "creditScore", "credit_score"))
+
     # --- equipment ---------------------------------------------------- #
     profile.equipped = _build_equipped(profile, profile_info, pet, catalog)
 
@@ -250,6 +371,7 @@ def parse_documented_profile(
         status=status,
         profile=profile,
         region=str(region_value) if isinstance(region_value, str) else None,
+        requested_region=region_hint or None,
         detail="Perfil normalizado desde el payload documentado.",
     )
 
@@ -373,6 +495,9 @@ def _section_status(
             if profile.equipped
             else FieldStatus.AUSENTE.value
         ),
+        # Credit is a whole section the payload may or may not carry, so it is
+        # "not queried" (not "absent") when the payload had no creditScoreInfo.
+        SECTION_CREDIT: worst(profile.credit_score),
     }
 
 
@@ -405,6 +530,10 @@ _SAMPLE_PAYLOAD: dict = {
         "title": 904090025,
         "releaseVersion": "OB53",
         "weaponSkinShows": [907193902, 912037001],
+        "primePrivilegeDetail": "Prime_Level_2",
+        "showRank": 1,
+        "showBrRank": 1,
+        "showCsRank": 0,
     },
     "profileInfo": {
         "avatarId": 102000022,
@@ -429,6 +558,7 @@ _SAMPLE_PAYLOAD: dict = {
         "signature": "Demo",
         "rankShow": "RankShow_BR",
     },
+    "creditScoreInfo": {"creditScore": 92},
 }
 
 
@@ -460,7 +590,11 @@ class OfflineSampleProfileSource(ProfileSource):
             basic["region"] = region
         payload["basicInfo"] = basic
         fetch = parse_documented_profile(
-            uid, payload, source_key=f"{self.key}:{self.version}", catalog=self._catalog
+            uid,
+            payload,
+            source_key=f"{self.key}:{self.version}",
+            region_hint=region,
+            catalog=self._catalog,
         )
         fetch.detail = (
             "Datos de EJEMPLO de la fuente offline; no son el perfil real de este UID."
@@ -484,6 +618,13 @@ class HttpProfileSource(ProfileSource):
     returns_real_data = True
     requires_region = True
 
+    #: Region codes the audited provider documents for its ``/info`` endpoint
+    #: (``sg``, ``ind``, ``br``). We do not enforce this list: the provider has
+    #: been observed answering a ``br`` query with a profile whose own region is
+    #: ``US``, so the request region and the profile region are different facts
+    #: and only the latter is authoritative. Kept here as documentation.
+    documented_regions = ("sg", "ind", "br")
+
     def __init__(
         self,
         base_url: str = "",
@@ -493,6 +634,7 @@ class HttpProfileSource(ProfileSource):
         client=None,
         timeout: float = 10.0,
         user_agent: str = "LIKES999/0.4 (+https://example.invalid/likes999)",
+        max_response_bytes: int = 512_000,
     ) -> None:
         self.base_url = (base_url or "").rstrip("/")
         self._api_key = api_key or ""
@@ -500,6 +642,10 @@ class HttpProfileSource(ProfileSource):
         self._client = client
         self._timeout = timeout
         self._user_agent = user_agent
+        #: Reject a provider body larger than this before parsing it. A profile
+        #: is a few KB; the ceiling exists so a broken or hostile provider cannot
+        #: make us buffer an unbounded response.
+        self.max_response_bytes = max(1024, int(max_response_bytes))
 
     @property
     def configured(self) -> bool:
@@ -510,6 +656,7 @@ class HttpProfileSource(ProfileSource):
             return ProfileFetch(
                 uid=uid,
                 status=ProfileFetchStatus.NO_CONSULTADO,
+                error_code=ProfileErrorCode.FUENTE_NO_CONFIGURADA.value,
                 detail=(
                     "La fuente HTTP no esta configurada. No hay ningun servicio de "
                     "perfil verificado y autorizado activo; ver docs/PROVIDER-AUTHORIZATION.md."
@@ -519,6 +666,7 @@ class HttpProfileSource(ProfileSource):
             return ProfileFetch(
                 uid=uid,
                 status=ProfileFetchStatus.NO_CONSULTADO,
+                error_code=ProfileErrorCode.REGION_REQUERIDA.value,
                 detail=(
                     "La fuente HTTP exige la region como parametro; no puede "
                     "detectarla por si sola."
@@ -529,37 +677,110 @@ class HttpProfileSource(ProfileSource):
         try:
             response = self._get(uid, region)
         except Exception as exc:  # noqa: BLE001 - any transport failure is "unknown"
+            # A timeout is a *transient* outcome, not a permanent one: the caller
+            # may retry later. Anything else transport-shaped is equally
+            # non-committal about the profile, so it is classified the same way
+            # but named for what it is.
+            code = (
+                ProfileErrorCode.TIMEOUT.value
+                if _is_timeout(exc)
+                else ProfileErrorCode.ERROR_TEMPORAL.value
+            )
             return ProfileFetch(
                 uid=uid,
                 status=ProfileFetchStatus.ERROR,
+                error_code=code,
+                requested_region=region or None,
                 detail=f"Fallo de red al consultar el perfil: {type(exc).__name__}.",
             )
         latency_ms = int((time.monotonic() - started) * 1000)
         status = getattr(response, "status_code", 0)
 
+        if status == 400:
+            return ProfileFetch(
+                uid=uid,
+                status=ProfileFetchStatus.ERROR,
+                error_code=ProfileErrorCode.SOLICITUD_INVALIDA.value,
+                http_status=status,
+                latency_ms=latency_ms,
+                requested_region=region or None,
+                detail=(
+                    "El servicio rechazo la solicitud por invalida (HTTP 400): "
+                    "revisa el UID y el codigo de region."
+                ),
+            )
         if status == 404:
             return ProfileFetch(
                 uid=uid,
                 status=ProfileFetchStatus.NO_ENCONTRADO,
+                error_code=ProfileErrorCode.NO_ENCONTRADO.value,
                 http_status=status,
                 latency_ms=latency_ms,
+                requested_region=region or None,
                 detail="El servicio no encontro el UID en esa region.",
+            )
+        if status in (401, 403):
+            # Authentication/authorization failure. Distinct from "not found":
+            # the UID may well exist, but we were not allowed to look it up.
+            return ProfileFetch(
+                uid=uid,
+                status=ProfileFetchStatus.ERROR,
+                error_code=ProfileErrorCode.AUTENTICACION.value,
+                http_status=status,
+                latency_ms=latency_ms,
+                requested_region=region or None,
+                detail=(
+                    "El servicio rechazo la credencial de consulta "
+                    f"(HTTP {status}). Revisa la configuracion de la clave."
+                ),
             )
         if status == 429:
             return ProfileFetch(
                 uid=uid,
                 status=ProfileFetchStatus.ERROR,
+                error_code=ProfileErrorCode.LIMITE_ALCANZADO.value,
                 http_status=status,
                 latency_ms=latency_ms,
+                requested_region=region or None,
                 detail="El servicio aplico un limite de peticiones (HTTP 429).",
+            )
+        if status in (500, 502, 503, 504):
+            return ProfileFetch(
+                uid=uid,
+                status=ProfileFetchStatus.ERROR,
+                error_code=ProfileErrorCode.ERROR_TEMPORAL.value,
+                http_status=status,
+                latency_ms=latency_ms,
+                requested_region=region or None,
+                detail=f"El servicio respondio HTTP {status} (error temporal).",
             )
         if status != 200:
             return ProfileFetch(
                 uid=uid,
                 status=ProfileFetchStatus.ERROR,
+                error_code=ProfileErrorCode.FUENTE_ERROR.value,
                 http_status=status,
                 latency_ms=latency_ms,
+                requested_region=region or None,
                 detail=f"El servicio respondio HTTP {status}.",
+            )
+
+        # Bound the body before parsing: a hostile or broken provider must not be
+        # able to make us buffer an unbounded response. The limit is generous
+        # (a profile is a few KB), so a legitimate profile is never truncated.
+        body = getattr(response, "content", b"")
+        if isinstance(body, (bytes, bytearray)) and len(body) > self.max_response_bytes:
+            return ProfileFetch(
+                uid=uid,
+                status=ProfileFetchStatus.ERROR,
+                error_code=ProfileErrorCode.RESPUESTA_EXCESIVA.value,
+                http_status=status,
+                latency_ms=latency_ms,
+                requested_region=region or None,
+                detail=(
+                    "La respuesta del servicio excede el tamano maximo aceptado "
+                    f"({self.max_response_bytes} bytes)."
+                ),
             )
 
         try:
@@ -568,8 +789,10 @@ class HttpProfileSource(ProfileSource):
             return ProfileFetch(
                 uid=uid,
                 status=ProfileFetchStatus.ERROR,
+                error_code=ProfileErrorCode.RESPUESTA_MALFORMADA.value,
                 http_status=status,
                 latency_ms=latency_ms,
+                requested_region=region or None,
                 detail="Respuesta no interpretable como JSON.",
             )
 
@@ -582,6 +805,7 @@ class HttpProfileSource(ProfileSource):
         )
         fetch.http_status = status
         fetch.latency_ms = latency_ms
+        fetch.requested_region = region or None
         return fetch
 
     def _get(self, uid: str, region: str):

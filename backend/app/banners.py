@@ -1,0 +1,128 @@
+"""LIKES999 GALAXY — discreet, non-intrusive sponsor slots (M72).
+
+Why this module exists
+----------------------
+The public console can host advertising, but a gaming landing page loses its
+audience the moment it looks like a pop-up farm. So every slot here obeys the
+same contract:
+
+* **In normal flow.** No ``position:fixed``, no overlay, no ``z-index`` above
+  the content, no modal, no auto-open. A slot is a styled block that scrolls
+  with the page. If it were removed, nothing else would move.
+* **No network.** No external image, no CDN, no iframe, no third-party script.
+  Icons are inline SVG. This keeps the page's CSP at ``default-src 'none'`` and
+  keeps a sponsor from becoming a tracking beacon on a page that handles UIDs.
+* **Labelled.** A paid slot carries the word *Patrocinado*; an empty slot says
+  *Espacio disponible* instead of pretending to be a promotion.
+* **Honest.** No slot claims a delivery, a discount that does not exist or a
+  partnership that is not signed. Copy that cannot be verified does not ship.
+
+Swap in a real advertiser by editing :data:`SLOTS` — no markup changes needed.
+"""
+
+from __future__ import annotations
+
+from .html import esc
+
+#: Inline icon set. Kept tiny and stroke-based so it inherits ``currentColor``
+#: and adds no request. Each entry is a full ``<svg>`` string.
+_ICON = {
+    "shield": (
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" '
+        'stroke="currentColor" stroke-width="2" aria-hidden="true">'
+        '<path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/></svg>'
+    ),
+    "bolt": (
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" '
+        'stroke="currentColor" stroke-width="2" aria-hidden="true">'
+        '<path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg>'
+    ),
+    "chat": (
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" '
+        'stroke="currentColor" stroke-width="2" aria-hidden="true">'
+        '<path d="M21 12a8 8 0 01-8 8H7l-4 3V12a8 8 0 018-8h2a8 8 0 018 8z"/></svg>'
+    ),
+    "book": (
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" '
+        'stroke="currentColor" stroke-width="2" aria-hidden="true">'
+        '<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z"/><path d="M8 7h7"/></svg>'
+    ),
+}
+
+#: Slot definitions. ``paid`` controls the label: a paid slot is marked
+#: *Patrocinado* (required by advertising disclosure rules); an unsponsored
+#: house slot is marked *Espacio disponible* so it is never mistaken for an ad.
+SLOTS: dict[str, dict] = {
+    "top": {
+        "paid": False,
+        "icon": "bolt",
+        "title": "Espacio publicitario disponible",
+        "text": (
+            "Banner no intrusivo para marcas de LATAM. Sin pop-ups, sin "
+            "seguimiento y sin tapar el contenido."
+        ),
+        "href": "",
+        "cta": "",
+    },
+    "mid": {
+        "paid": False,
+        "icon": "shield",
+        "title": "Tu marca aqui, sin molestar",
+        "text": (
+            "Espacios reservados a partners verificados. Nunca cubrimos la "
+            "tarjeta del jugador ni interrumpimos una consulta."
+        ),
+        "href": "",
+        "cta": "",
+    },
+}
+
+#: House links for the footer social bar. These are internal, public pages of
+#: this same site: no third-party profile is claimed to exist.
+SOCIAL_LINKS: tuple[tuple[str, str, str], ...] = (
+    ("book", "Como funciona", "/portal"),
+    ("chat", "Consulta publica", "/consulta"),
+    ("shield", "Privacidad", "/privacidad"),
+)
+
+
+def slot_html(key: str, *, class_extra: str = "") -> str:
+    """Render one sponsor slot.
+
+    An unknown key renders nothing: a typo must not produce a half-drawn box on
+    a production page. The returned markup is escaped by construction.
+    """
+    slot = SLOTS.get(key)
+    if slot is None:
+        return ""
+    label = "Patrocinado" if slot.get("paid") else "Espacio disponible"
+    icon = _ICON.get(str(slot.get("icon", "")), "")
+    title = esc(slot.get("title", ""))
+    text = esc(slot.get("text", ""))
+    href = str(slot.get("href", "") or "")
+    cta = esc(slot.get("cta", ""))
+
+    body = (
+        f'<p class="stitle">{icon}<span>{title}</span></p>'
+        f'<p class="stext">{text}</p>'
+    )
+    # A link is only rendered when the advertiser actually supplied one. An
+    # empty href would create a dead, focusable control.
+    if href and cta:
+        body += f'<p class="scta"><a href="{esc(href)}">{cta}</a></p>'
+
+    extra = f" {esc(class_extra)}" if class_extra else ""
+    return (
+        f'<aside class="slot{extra}" role="complementary" '
+        f'aria-label="{esc(label)}">'
+        f'<span class="slabel">{esc(label)}</span>{body}</aside>'
+    )
+
+
+def social_bar_html() -> str:
+    """The footer social/navigation bar (a *barra social*, not an ad)."""
+    links = "".join(
+        f'<a href="{esc(href)}">{_ICON.get(icon, "")}<span>{esc(label)}</span></a>'
+        for icon, label, href in SOCIAL_LINKS
+    )
+    return f'<nav class="social" aria-label="Enlaces del sitio">{links}</nav>'

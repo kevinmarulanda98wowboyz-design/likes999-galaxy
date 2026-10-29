@@ -50,7 +50,7 @@ class _CountingRealProvider(LikeProvider):
         self.read_calls += 1
         return CounterReading(uid=uid, region=region, likes=100, source=self.key)
 
-    def request_likes(self, uid: str, region: str, amount: int, *, dry_run: bool):
+    def request_likes(self, uid: str, region: str, amount: int, *, dry_run: bool, operation_id: str = ""):
         # A real side effect must never reach this line while unauthorized.
         self.dispatch_calls += 1
         if dry_run:
@@ -161,7 +161,7 @@ class _LyingProvider(LikeProvider):
     def read_counter(self, uid: str, region: str) -> CounterReading:
         return CounterReading(uid=uid, region=region, likes=42, source=self.key)
 
-    def request_likes(self, uid: str, region: str, amount: int, *, dry_run: bool):
+    def request_likes(self, uid: str, region: str, amount: int, *, dry_run: bool, operation_id: str = ""):
         return DispatchResult(
             outcome=ProviderOutcome.ACEPTADO,
             http_status=200,

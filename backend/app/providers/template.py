@@ -41,6 +41,89 @@ from ..domain import ProviderOutcome
 from .base import CounterReading, DispatchResult, LikeProvider, ProviderError
 
 
+#: Transport failures and the code the gateway maps them to. Every one of
+#: these is classified as ``ErrorClass.INCIERTO`` by
+#: :mod:`app.providers.gateway`: the request may or may not have reached the
+#: provider, so the outcome is unknown and must never be retried
+#: automatically, reported as success, or reported as a confirmed rejection.
+_TRANSPORT_ERROR_CODES: dict[str, str] = {
+    "TimeoutException": "timeout",
+    "ConnectTimeout": "timeout",
+    "ReadTimeout": "timeout",
+    "WriteTimeout": "timeout",
+    "PoolTimeout": "timeout",
+    "ConnectError": "conexion_interrumpida",
+    "ReadError": "conexion_interrumpida",
+    "WriteError": "conexion_interrumpida",
+    "RemoteProtocolError": "conexion_interrumpida",
+    "TransportError": "conexion_interrumpida",
+}
+
+
+def classify_transport_error(exc: BaseException) -> str:
+    """Map a transport exception to the provider error code for it.
+
+    Matching is by class *name* walked up the MRO, so the adapter keeps working
+    whether or not ``httpx`` is importable and does not pin a version. Anything
+    unrecognised becomes ``conexion_interrumpida`` — also uncertain — because an
+    unknown transport failure is never safe to treat as a clean no-op.
+    """
+    for cls in type(exc).__mro__:
+        code = _TRANSPORT_ERROR_CODES.get(cls.__name__)
+        if code is not None:
+            return code
+    return "conexion_interrumpida"
+
+
+def classify_error_body(payload: dict) -> tuple[str, str] | None:
+    """Detect a provider *error* body served with a 2xx status.
+
+    A 2xx only means the transport succeeded. Providers in this ecosystem
+    (Free Fire like/quota services among them) answer some failures with ``200``
+    and a body like ``{"success": false, "error": "AUTH_001"}`` or
+    ``{"ok": false, "error": "Key requerida"}``. Treating such a body as an
+    accepted dispatch would record a confirmed-looking outcome for an operation
+    the provider actually refused — exactly the failure mode this project
+    forbids. This turns it into an explicit rejection instead.
+
+    Returns ``(error_code, message)`` when the body is an error envelope, or
+    ``None`` when it looks like a genuine success payload.
+
+    Kept as a module function (not a method) so it can be unit-tested directly
+    and reused by any adapter that speaks this family of contracts.
+    """
+    # Explicit success flags win: some payloads carry both a flag and an
+    # informational "error": "" field. A true flag is not an error envelope.
+    if payload.get("success") is True or payload.get("ok") is True:
+        return None
+    if payload.get("status") == "success":
+        return None
+
+    flagged_false = payload.get("success") is False or payload.get("ok") is False
+    has_error_field = "error" in payload
+    if not flagged_false and not has_error_field:
+        return None
+
+    raw_code = str(
+        payload.get("code") or payload.get("error") or payload.get("error_code") or ""
+    ).upper()
+    if "AUTH" in raw_code or "401" in raw_code or "403" in raw_code or "KEY" in raw_code:
+        code = "no_autorizado"
+    elif "429" in raw_code or "LIMIT" in raw_code or "RATE" in raw_code or "QUOTA" in raw_code:
+        code = "cuota_excedida"
+    elif "NOT_FOUND" in raw_code or "404" in raw_code or "INVALID" in raw_code:
+        code = "uid_invalido"
+    else:
+        code = "proveedor_error"
+
+    message = str(
+        payload.get("message")
+        or payload.get("error")
+        or "El proveedor respondio con un error en el cuerpo."
+    )
+    return code, message[:300]
+
+
 class TemplateLikeProvider(LikeProvider):
     """A real-shape adapter that stays inert until explicitly configured.
 
@@ -116,7 +199,16 @@ class TemplateLikeProvider(LikeProvider):
                 "La plantilla de proveedor no tiene URL, clave ni rutas "
                 "definidas; no hay ningun endpoint documentado que consultar.",
             )
-        payload = self._read_counter_http(uid, region)
+        try:
+            payload = self._read_counter_http(uid, region)
+        except ProviderError:
+            raise
+        except Exception as exc:  # transport failure on a read: nothing was changed
+            raise ProviderError(
+                classify_transport_error(exc),
+                "El transporte fallo durante la lectura del contador; no se "
+                "modifico nada y no se pudo obtener el valor.",
+            ) from exc
         likes = payload.get("likes")
         if not isinstance(likes, int):
             raise ProviderError(
@@ -144,7 +236,13 @@ class TemplateLikeProvider(LikeProvider):
     # Dispatch
     # ------------------------------------------------------------------ #
     def request_likes(
-        self, uid: str, region: str, amount: int, *, dry_run: bool
+        self,
+        uid: str,
+        region: str,
+        amount: int,
+        *,
+        dry_run: bool,
+        operation_id: str = "",
     ) -> DispatchResult:
         # Dry-run never touches the network, whatever the configuration.
         if dry_run:
@@ -169,7 +267,26 @@ class TemplateLikeProvider(LikeProvider):
             )
 
         start = time.perf_counter()
-        response = self._dispatch_http(uid, region, amount)
+        try:
+            response = self._dispatch_http(uid, region, amount)
+        except ProviderError:
+            raise
+        except Exception as exc:  # transport failure: outcome is unknown
+            latency = int((time.perf_counter() - start) * 1000)
+            code = classify_transport_error(exc)
+            return DispatchResult(
+                outcome=ProviderOutcome.ERROR,
+                http_status=None,
+                latency_ms=latency,
+                error_code=code,
+                error_message=(
+                    "El transporte fallo durante el envio; el resultado es "
+                    "incierto (la operacion pudo o no haber llegado al "
+                    "proveedor). No se reintenta automaticamente."
+                ),
+                raw_response={"provider": self.key, "transport_error": code},
+                requested_amount=amount,
+            )
         latency = int((time.perf_counter() - start) * 1000)
         status = getattr(response, "status_code", 0)
         payload = self._parse_json(response, tolerate_errors=True)
@@ -205,14 +322,48 @@ class TemplateLikeProvider(LikeProvider):
                 requested_amount=amount,
             )
 
-        # A 2xx means the provider *accepted* the operation. It is not proof
-        # that likes were added; the pipeline's before/after step decides that.
+        # A 2xx only means the transport succeeded. Some providers in this
+        # ecosystem answer a *failure* with 200 and an error body
+        # (``{"success": false, "error": "AUTH_001"}``). Parsing that as an
+        # accepted dispatch would record a confirmed-looking outcome for an
+        # operation the provider refused, so an error envelope is surfaced as an
+        # explicit rejection here, before anything is treated as accepted.
+        envelope = classify_error_body(payload)
+        if envelope is not None:
+            code, message = envelope
+            return DispatchResult(
+                outcome=ProviderOutcome.RECHAZADO,
+                http_status=status,
+                latency_ms=latency,
+                error_code=code,
+                error_message=message,
+                raw_response={"provider": self.key, "error_body": True},
+                requested_amount=amount,
+            )
+
+        # A genuine 2xx means the provider *accepted* the operation. It is not
+        # proof that likes were added; the pipeline's before/after step decides
+        # that. We surface the provider's own request id and its *claim*
+        # separately, so the claim can never be mistaken for a measurement.
+        request_id = str(
+            payload.get("request_id")
+            or payload.get("id")
+            or payload.get("requestId")
+            or ""
+        )
+        reported = payload.get("likes_enviados")
+        if reported is None:
+            reported = payload.get("likes_sent")
+        if not isinstance(reported, int):
+            reported = None
         return DispatchResult(
             outcome=ProviderOutcome.ACEPTADO,
             http_status=status,
             latency_ms=latency,
             raw_response={"provider": self.key, "accepted": True, **payload},
             requested_amount=amount,
+            provider_request_id=request_id,
+            reported_likes=reported,
         )
 
     def _dispatch_http(self, uid: str, region: str, amount: int):

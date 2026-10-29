@@ -36,6 +36,18 @@ def _env_bool(name: str, default: bool) -> bool:
     return raw.strip().lower() not in {"0", "false", "no", "off"}
 
 
+def _env_list_raw(name: str, default: list[str]) -> list[str]:
+    """Like :func:`_env_list` but preserves case.
+
+    Host names are case-insensitive but are stored lowercased, and uppercasing
+    them here would silently produce a list that never matches a real host.
+    """
+    raw = os.environ.get(name)
+    if raw is None or raw.strip() == "":
+        return list(default)
+    return [item.strip().lower() for item in raw.split(",") if item.strip()]
+
+
 @dataclass(frozen=True)
 class Settings:
     app_name: str = "LIKES 999"
@@ -103,6 +115,80 @@ class Settings:
         not in {"0", "false", "no"}
     )
 
+    # ------------------------------------------------------------------ #
+    # Real dispatch provider (opt-in, fail-closed)
+    # ------------------------------------------------------------------ #
+    #: Base URL of a *real* dispatch provider. Empty means none is configured,
+    #: and the ``template`` adapter stays inert (it cannot make a request).
+    provider_base_url: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_PROVIDER_BASE_URL", "")
+    )
+
+    #: API key for that provider. Injected from the environment only; never
+    #: logged, never returned to clients, never bundled into the APK.
+    provider_api_key: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_PROVIDER_API_KEY", "")
+    )
+
+    #: Path that reads the like counter, e.g. ``/api/v1/check``.
+    provider_read_path: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_PROVIDER_READ_PATH", "")
+    )
+
+    #: Path that requests a like delivery, e.g. ``/api/v1/like``.
+    provider_dispatch_path: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_PROVIDER_DISPATCH_PATH", "")
+    )
+
+    #: Regions the provider's own documentation says it serves, uppercase.
+    #: Empty means "unknown", which the gateway reads as "cannot do it".
+    provider_regions: list[str] = field(
+        default_factory=lambda: _env_list("LIKES999_PROVIDER_REGIONS", [])
+    )
+
+    #: Where the *written* authorization for real side effects is recorded (a
+    #: contract clause, ticket id, or URL). Required before any real dispatch:
+    #: an authorization nobody can point at is not an authorization.
+    provider_authorization_reference: str = field(
+        default_factory=lambda: os.environ.get(
+            "LIKES999_PROVIDER_AUTHORIZATION_REFERENCE", ""
+        )
+    )
+
+    #: Timeout, in seconds, for a dispatch request.
+    provider_timeout_seconds: float = field(
+        default_factory=lambda: float(
+            os.environ.get("LIKES999_PROVIDER_TIMEOUT", "15")
+        )
+    )
+
+    # ------------------------------------------------------------------ #
+    # Controlled real-dispatch sandbox (M69)
+    # ------------------------------------------------------------------ #
+    #: Enables the *controlled* dispatch mode: a real network request is made,
+    #: but only to an operator-designated sandbox whose host must also appear in
+    #: ``sandbox_allowed_hosts``. Off by default. This is deliberately a
+    #: *separate* switch from ``dry_run`` so enabling the sandbox can never, on
+    #: its own, point traffic at an arbitrary host.
+    sandbox_dispatch_enabled: bool = field(
+        default_factory=lambda: _env_bool("LIKES999_SANDBOX_DISPATCH_ENABLED", False)
+    )
+
+    #: Host allowlist for the controlled sandbox. A sandbox dispatch is refused
+    #: unless the target host is listed here **exactly**. An empty list means no
+    #: host is allowed, so enabling the switch alone changes nothing.
+    sandbox_allowed_hosts: list[str] = field(
+        default_factory=lambda: _env_list_raw("LIKES999_SANDBOX_ALLOWED_HOSTS", [])
+    )
+
+    #: Allow the sandbox to resolve to a loopback/private address. Off by
+    #: default: a real sandbox normally has a public host name, and permitting
+    #: private ranges would turn the sandbox into an SSRF primitive against the
+    #: host's own network. Turn on only for a local sandbox you control.
+    sandbox_allow_private_hosts: bool = field(
+        default_factory=lambda: _env_bool("LIKES999_SANDBOX_ALLOW_PRIVATE_HOSTS", False)
+    )
+
     #: Minimum seconds between two accepted requests for the same (uid, region).
     dedup_cooldown_seconds: int = field(
         default_factory=lambda: _env_int("LIKES999_DEDUP_COOLDOWN_SECONDS", 900)
@@ -148,6 +234,18 @@ class Settings:
     #: API key for that service. Never logged, never returned to clients.
     profile_api_key: str = field(
         default_factory=lambda: os.environ.get("LIKES999_PROFILE_API_KEY", "")
+    )
+
+    #: User-Agent sent to the profile service. The audited provider runs a
+    #: firewall that rejects requests whose User-Agent looks like a generic
+    #: HTTP library (``axios``, ``python-requests``, ``bot``...) with HTTP 403.
+    #: The default is already a compliant, app-style UA; operators configuring
+    #: a real provider should point it at their own deployment URL.
+    profile_api_user_agent: str = field(
+        default_factory=lambda: os.environ.get(
+            "LIKES999_PROFILE_API_USER_AGENT",
+            "LIKES999/0.4 (+https://likesgalaxy.ianai.blitz.cloud)",
+        )
     )
 
     #: Timeout, in seconds, for a read-only profile lookup. Kept short so a
@@ -288,6 +386,105 @@ class Settings:
         default_factory=lambda: _env_int("LIKES999_PUBLIC_WRITES_PER_HOUR", 20)
     )
 
+    # --- Webhooks B2B (M63) ------------------------------------------------ #
+    #: Master switch. False by default so a test cannot cause egress by accident.
+    #: With it false, deliveries are recorded as ``omitida_deshabilitado``.
+    webhooks_enabled: bool = field(
+        default_factory=lambda: _env_bool("LIKES999_WEBHOOKS_ENABLED", False)
+    )
+
+    #: SQLite file for subscriptions and deliveries. Separate from the main DB
+    #: so a webhook write can never block a request transaction.
+    webhooks_db_path: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_WEBHOOKS_DB", "")
+    )
+
+    #: Per-delivery HTTP timeout, seconds.
+    webhook_timeout_seconds: float = field(
+        default_factory=lambda: float(os.environ.get("LIKES999_WEBHOOK_TIMEOUT_SECONDS", "5"))
+    )
+
+    #: Bounded retries for a single delivery (technical recovery only).
+    webhook_max_attempts: int = field(
+        default_factory=lambda: _env_int("LIKES999_WEBHOOK_MAX_ATTEMPTS", 3)
+    )
+
+    #: Replay window for inbound signature verification, seconds.
+    webhook_replay_window_seconds: int = field(
+        default_factory=lambda: _env_int("LIKES999_WEBHOOK_REPLAY_WINDOW_SECONDS", 300)
+    )
+
+    # --- Fase B: persistencia y cooldown (M64) ----------------------------- #
+    #: Backend de persistencia. Solo ``sqlite`` esta implementado; ``postgres``
+    #: selecciona un adaptador que falla de forma explicita. Nunca se cambia de
+    #: base de datos en silencio.
+    database_type: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_DATABASE_TYPE", "sqlite").strip().lower()
+    )
+
+    #: Carpeta de los almacenes de la cola y del cooldown (tasks.db, cooldowns.db).
+    state_home: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_STATE_HOME", "")
+    )
+
+    #: Cooldown por UID, en segundos. 24 h por defecto.
+    target_cooldown_seconds: int = field(
+        default_factory=lambda: _env_int("LIKES999_TARGET_COOLDOWN_SECONDS", 24 * 60 * 60)
+    )
+
+    # --- Fase D: rate limiting por IP, fachada comercial (M66) ------------- #
+    #: Peticiones permitidas por IP en cada ventana de ``rate_limit_window_seconds``
+    #: sobre ``POST /api/orders``. Es una politica inicial configurable, **no** una
+    #: garantia de proteccion absoluta. 0 desactiva el limite.
+    orders_per_ip_per_window: int = field(
+        default_factory=lambda: _env_int("LIKES999_ORDERS_PER_IP_PER_WINDOW", 5)
+    )
+
+    #: Peticiones permitidas por IP y ventana sobre las operaciones sensibles de
+    #: administracion (rotacion de API Key y renovacion de licencia).
+    sensitive_per_ip_per_window: int = field(
+        default_factory=lambda: _env_int("LIKES999_SENSITIVE_PER_IP_PER_WINDOW", 3)
+    )
+
+    #: Peticiones permitidas por IP y ventana sobre la recepcion del webhook de
+    #: WhatsApp (GET y POST). Protege el procesamiento de mensajes.
+    whatsapp_webhook_per_ip_per_window: int = field(
+        default_factory=lambda: _env_int("LIKES999_WHATSAPP_WEBHOOK_PER_IP_PER_WINDOW", 30)
+    )
+
+    #: Longitud de la ventana del rate limiter de M66, en segundos. Alineada al
+    #: epoch para que varios workers coincidan sin coordinarse.
+    rate_limit_window_seconds: int = field(
+        default_factory=lambda: _env_int("LIKES999_RATE_LIMIT_WINDOW_SECONDS", 60)
+    )
+
+    #: Tamano maximo del cuerpo del webhook POST de WhatsApp, en bytes. Un cuerpo
+    #: mayor se rechaza antes de verificar la firma.
+    whatsapp_max_body_bytes: int = field(
+        default_factory=lambda: _env_int("LIKES999_WHATSAPP_MAX_BODY_BYTES", 64 * 1024)
+    )
+
+    #: Token de verificacion del webhook GET (``hub.verify_token``). Vacio por
+    #: defecto: sin secreto configurado la verificacion **falla de forma segura**.
+    #: Nunca se registra ni se devuelve.
+    whatsapp_verify_token: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_WHATSAPP_VERIFY_TOKEN", "")
+    )
+
+    #: Secreto de aplicacion de Meta para verificar ``X-Hub-Signature-256`` del
+    #: webhook POST. Vacio por defecto: sin secreto, toda firma se rechaza.
+    whatsapp_app_secret: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_WHATSAPP_APP_SECRET", "")
+    )
+
+    #: Ventana de idempotencia del webhook, en segundos. Un evento cuyo id ya se
+    #: proceso dentro de esta ventana no vuelve a ejecutarse.
+    whatsapp_idempotency_window_seconds: int = field(
+        default_factory=lambda: _env_int(
+            "LIKES999_WHATSAPP_IDEMPOTENCY_WINDOW_SECONDS", 24 * 60 * 60
+        )
+    )
+
     #: Days a withdrawn public submission's residual audit row is kept before it
     #: is purged. Mirrors ``follower_retention_days``.
     public_retention_days: int = field(
@@ -402,6 +599,54 @@ class Settings:
                     "LIKES999_HSTS_MAX_AGE esta activo pero "
                     "LIKES999_SESSION_COOKIE_SECURE no: HSTS solo tiene sentido "
                     "cuando el panel se sirve por HTTPS."
+                )
+
+        # Applies in any environment: the persistence backend must be one we
+        # actually implement. Selecting postgres without an implementation must
+        # fail loudly here, never fall back to SQLite silently.
+        if self.database_type not in ("sqlite",):
+            problems.append(
+                f"LIKES999_DATABASE_TYPE={self.database_type!r} no esta implementado: "
+                "hoy solo se admite 'sqlite'. El adaptador de PostgreSQL existe como "
+                "hueco explicito y no se activa hasta tener implementacion y pruebas "
+                "propias; no se cambia de base de datos en silencio."
+            )
+
+        # Applies in any environment: an enabled real provider must be complete.
+        if self.active_provider == "template":
+            if not (
+                self.provider_base_url
+                and self.provider_api_key
+                and self.provider_read_path
+                and self.provider_dispatch_path
+            ):
+                problems.append(
+                    "LIKES999_PROVIDER=template exige LIKES999_PROVIDER_BASE_URL, "
+                    "LIKES999_PROVIDER_API_KEY, LIKES999_PROVIDER_READ_PATH y "
+                    "LIKES999_PROVIDER_DISPATCH_PATH: sin los cuatro, el adaptador "
+                    "no se construye y el envio real no es posible."
+                )
+            if self.dry_run is False and not self.provider_authorization_reference:
+                problems.append(
+                    "LIKES999_DRY_RUN=false con LIKES999_PROVIDER=template exige "
+                    "LIKES999_PROVIDER_AUTHORIZATION_REFERENCE: un envio real sin "
+                    "autorizacion escrita verificable no se permite."
+                )
+
+        # Applies in any environment: the controlled sandbox must never be
+        # enabled without a host allowlist, or "sandbox" would mean "any host".
+        if self.sandbox_dispatch_enabled and not self.sandbox_allowed_hosts:
+            problems.append(
+                "LIKES999_SANDBOX_DISPATCH_ENABLED=true exige "
+                "LIKES999_SANDBOX_ALLOWED_HOSTS: un sandbox sin lista de hosts "
+                "permitidos equivale a permitir cualquier destino."
+            )
+        if self.sandbox_dispatch_enabled and self.dry_run is False:
+            if not self.provider_authorization_reference:
+                problems.append(
+                    "Envio controlado (sandbox) con LIKES999_DRY_RUN=false exige "
+                    "LIKES999_PROVIDER_AUTHORIZATION_REFERENCE: ni el sandbox se "
+                    "usa sin autorizacion escrita verificable."
                 )
         return problems
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field, StrictBool
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
 
 class LikeRequestIn(BaseModel):
@@ -27,6 +27,10 @@ class LikeRequestOut(BaseModel):
     likes_added: int | None
     provider_outcome: str
     verification_outcome: str
+    provider_request_id: str = ""
+    reported_likes: int | None = None
+    evidence_kind: str = "none"
+    provenance: str = ""
     http_status: int | None
     latency_ms: int | None
     error_code: str
@@ -34,8 +38,25 @@ class LikeRequestOut(BaseModel):
     response_excerpt: str
     actor: str = ""
     is_confirmed: bool
+    reported_matches_measurement: bool | None = None
     created_at: str | None
     updated_at: str | None
+
+    @model_validator(mode="after")
+    def _derive_claim_comparison(self) -> "LikeRequestOut":
+        """Compare the provider's claim with our own measurement.
+
+        ``reported_matches_measurement`` stays ``None`` unless both a claim and
+        a measured delta exist, so "no data" is never silently rendered as
+        "the provider told the truth".
+        """
+        if self.reported_likes is None or self.likes_added is None:
+            self.reported_matches_measurement = None
+        else:
+            self.reported_matches_measurement = (
+                self.reported_likes == self.likes_added
+            )
+        return self
 
 
 class SubmitResponse(BaseModel):
@@ -43,6 +64,11 @@ class SubmitResponse(BaseModel):
     rejection_code: str = ""
     rejection_message: str = ""
     request: LikeRequestOut
+    #: Ordered, secret-free trace of this operation (see ``app.event_trace``).
+    trace: list[dict] = Field(default_factory=list)
+    #: Where the data came from: ``sample`` / ``cache`` / ``sandbox`` / ``real``.
+    #: Lets a client tell a simulated run from a real one without guessing.
+    provenance: str = ""
 
 
 class AuditEventOut(BaseModel):
@@ -157,6 +183,7 @@ class ProfileFullOut(BaseModel):
     cosmetics: dict[str, FieldOut]
     clan: dict[str, FieldOut]
     pet: dict[str, FieldOut]
+    credit: dict[str, FieldOut] = {}
     equipped: list[EquippedItemOut]
     sections: dict[str, str]
 
@@ -178,11 +205,160 @@ class ProfileResponseOut(BaseModel):
     is_real_data: bool
     source: str
     cache: dict = {}
+    #: Machine-readable reason when ``status`` is not a success. ``None`` on a
+    #: usable profile. Distinguishes a refused credential from a rate limit from
+    #: a timeout, which ``status`` alone cannot.
+    error_code: str | None = None
+    #: One-field answer to "is this a real player, a sample, or nothing?":
+    #: ``real_verificado`` | ``simulado`` | ``no_disponible``. A client should not
+    #: have to combine ``is_real_data`` and ``source`` to work this out.
+    data_status: str = "no_disponible"
     #: True when the region could not be pinned to a single code. The client
     #: must ask the operator to choose instead of guessing.
     region_ambiguous: bool = False
     candidate_regions: list[str] = []
+    #: The region code the caller asked for, when one was supplied. Kept apart
+    #: from ``region`` (what the service reported) so a mismatch is visible.
+    requested_region: str | None = None
+    #: True only when both regions are known and disagree. The client must show
+    #: a notice; it must never silently prefer one over the other.
+    region_mismatch: bool = False
     profile: ProfileFullOut | None = None
+
+
+class PublicProfileResponse(ProfileResponseOut):
+    """Response of the unauthenticated profile lookup.
+
+    Extends :class:`ProfileResponseOut` with an explicit ``region_status`` so the
+    public page can label the region as evidence-backed rather than guessed.
+    Subclassing keeps the private ``/api/profile`` contract untouched.
+
+    ``region_status`` is one of:
+
+    * ``confirmada``  — a resolver returned a single code for this UID;
+    * ``declarada``   — the caller supplied the region; it was not verified;
+    * ``ambigua``     — a cluster matched but holds several codes;
+    * ``desconocida`` — no evidence either way. Never rendered as a region.
+    """
+
+    region_status: str = "desconocida"
+    #: Human-readable explanation of where the region answer came from.
+    region_note: str = ""
+    #: ISO-8601 UTC instant the profile was consulted. Lets the page show when
+    #: the data was read instead of implying it is live.
+    consulted_at: str | None = None
+    #: Short label of the data origin (e.g. ``offline-sample``, ``remote-http``)
+    #: so a client can state the provenance without decoding ``source``.
+    data_origin: str = ""
+
+
+# --------------------------------------------------------------------------- #
+# UID scanner (M69)
+# --------------------------------------------------------------------------- #
+class ScanEquippedItemOut(BaseModel):
+    """One equipped item in a scan result."""
+
+    slot: str
+    item_id: str
+    name: str | None = None
+    category: str | None = None
+    rarity: str | None = None
+    catalog_known: bool = False
+    image_url: str | None = None
+
+
+class ProfileScanOut(BaseModel):
+    """Flat, read-only view of one Free Fire UID.
+
+    Designed for the premium client: the fields it needs in one place, and every
+    "unknown" explicit. A client must render ``region=null`` as "unknown" and
+    must not present a payload whose ``data_status`` is ``simulado`` as a real
+    player.
+    """
+
+    uid: str
+    region: str | None = None
+    region_status: str = "desconocida"
+    region_note: str = ""
+    candidate_regions: list[str] = []
+    found: bool = False
+    #: ``real_verificado`` | ``simulado`` | ``no_disponible``.
+    data_status: str = "no_disponible"
+    nickname: str | None = None
+    level: int | None = None
+    likes: int | None = None
+    #: BR/CS rank codes for the premium card. Absent key = the source did not
+    #: answer; the value ``oculto`` = the player hides that rank. Never ``0``.
+    ranks: dict[str, str] = {}
+    equipped: list[ScanEquippedItemOut] = []
+    sections: dict[str, str] = {}
+    source: str = ""
+    is_real_data: bool = False
+    detail: str = ""
+    error_code: str | None = None
+    cache: dict = {}
+    consulted_at: str | None = None
+
+
+class SandboxDispatchIn(BaseModel):
+    """Input for a controlled sandbox dispatch (M69).
+
+    Strict: unknown fields are rejected. The target URL is supplied by the
+    operator because the sandbox host is not a documented provider endpoint —
+    it is an operator-designated lab destination, and it must appear in
+    ``LIKES999_SANDBOX_ALLOWED_HOSTS``.
+    """
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    uid: str = Field(..., min_length=1, max_length=32, description="UID numerico de Free Fire.")
+    region: str = Field(..., min_length=2, max_length=8, description="BR | SAC | US | NA")
+    amount: int = Field(1, ge=0, le=1000, description="Likes a solicitar al sandbox.")
+    url: str = Field(
+        "", max_length=2048, description="URL del sandbox autorizado (debe estar en la lista blanca)."
+    )
+    idempotency_key: str = Field(
+        "", max_length=64, description="Clave de idempotencia opcional."
+    )
+
+
+class SandboxDispatchOut(BaseModel):
+    """Result of a controlled sandbox dispatch.
+
+    ``accepted`` is the sandbox's acknowledgement, never proof that likes were
+    added. ``confirmed`` is always ``false`` on this path: a single request
+    cannot confirm a delivery, and this endpoint never claims one.
+    """
+
+    outcome: str
+    accepted: bool = False
+    confirmed: bool = False
+    uid: str
+    region: str
+    requested_amount: int = 0
+    http_status: int | None = None
+    latency_ms: int | None = None
+    error_code: str = ""
+    error_message: str = ""
+    request_id: str = ""
+    reported_likes: int | None = None
+    uncertain: bool = False
+    dry_run: bool = True
+    target_host: str = ""
+    consulted_at: str | None = None
+    raw: dict = {}
+
+
+class SandboxStatusOut(BaseModel):
+    """Read-only view of the sandbox policy. Never reveals the transport."""
+
+    enabled: bool
+    dry_run: bool
+    allowed_hosts: list[str]
+    allow_private_hosts: bool
+    transport_configured: bool
+    ready_for_controlled_dispatch: bool
+    blocking_reason: str
 
 
 class CatalogItemOut(BaseModel):
@@ -250,6 +426,10 @@ class MetricsOut(BaseModel):
     unconfirmed_requests: int
     rejected_requests: int
     failed_requests: int
+    #: Requests whose outcome is unknown (transport failure / post-dispatch 5xx).
+    #: Kept apart from ``failed_requests`` because an uncertain operation may
+    #: have been delivered; counting it as a failure would misstate reality.
+    uncertain_requests: int = 0
     confirmed_likes_total: int
     avg_latency_ms: float | None
 
@@ -266,10 +446,82 @@ class HealthOut(BaseModel):
 class ApiClientIn(BaseModel):
     name: str = Field(..., min_length=3, max_length=64)
     role: str = Field("operator", description="viewer | operator | admin")
+    #: M65: optional license on creation. Empty values fall back to the
+    #: configured policy (plan ``VIP_ANUAL_2026``, 100 credits/day, no expiry).
+    plan_tier: str = Field("", max_length=32)
+    daily_limit: int = Field(0, ge=0, le=1_000_000)
+    #: Days of license counted from now. 0 means "no expiry set".
+    license_days: int = Field(0, ge=0, le=3650)
+
+
+class LicenseOrderIn(BaseModel):
+    """M65 order request. Strict: unknown fields are rejected.
+
+    ``model_config`` forbids extra keys so a caller cannot smuggle a
+    ``client_id``, ``plan_tier`` or ``daily_limit`` into the body and expect the
+    server to honour it: those always come from the authenticated context.
+    """
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    uid: str = Field(..., min_length=1, max_length=32, description="UID numerico de Free Fire.")
+    region: str = Field(..., min_length=2, max_length=8, description="BR | SAC | US | NA")
+    amount: int = Field(..., gt=0, le=1000, description="Creditos solicitados (positivo).")
+    idempotency_key: str = Field(
+        "", max_length=64, description="Clave de idempotencia opcional; misma clave = misma orden."
+    )
+
+
+class LicenseOrderOut(BaseModel):
+    """Response contract for an admitted (simulated) order.
+
+    ``simulated`` and ``confirmed`` are mandatory and always ``true``/``false``
+    for this engine: an accepted order is not a delivered like.
+    """
+
+    accepted: bool
+    order_id: int | None = None
+    task_id: str = ""
+    event_id: str = ""
+    code: str = ""
+    message: str = ""
+    reserved_today: int = 0
+    replayed: bool = False
+    simulated: bool = True
+    confirmed: bool = False
+    created_at: str | None = None
+
+
+class LicenseOut(BaseModel):
+    """Read-only license view for a client. No secrets."""
+
+    client_id: int
+    client_name: str
+    plan_tier: str
+    status: str
+    expires_at: str
+    daily_limit: int
+    reserved_today: int
+    remaining_today: int
+    quota_day: str
+
+
+class LicenseRenewIn(BaseModel):
+    """Explicit, authorized renewal. Never triggered by authentication."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    days: int = Field(365, gt=0, le=3650)
+    #: Whether to start from the current expiry (extend) or from now (reset).
+    extend: bool = True
 
 
 class ApiClientOut(BaseModel):
-    """Public view of a client. Never includes the key or its hash."""
+    """Public view of a client. Never includes the key or its hash.
+
+    M65 adds the license fields. ``likes_reserved_today`` is quota consumed by
+    accepted orders today; it is **not** a count of delivered likes.
+    """
 
     id: int
     name: str
@@ -279,6 +531,13 @@ class ApiClientOut(BaseModel):
     created_at: str | None
     last_used_at: str | None
     revoked_at: str | None
+    plan_tier: str = ""
+    license_status: str = "active"
+    daily_limit: int = 0
+    likes_reserved_today: int = 0
+    quota_day: str = ""
+    expires_at: str | None = None
+    updated_at: str | None = None
 
 
 class ApiClientCreated(BaseModel):

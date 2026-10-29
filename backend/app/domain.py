@@ -30,6 +30,11 @@ class RequestStatus(str, Enum):
     NO_CONFIRMADO = "no_confirmado"
     #: The operation failed at the provider or transport layer.
     FALLIDO = "fallido"
+    #: The outcome is genuinely unknown: a transport failure (timeout, dropped
+    #: connection) or a 5xx *after* the dispatch may or may not have reached the
+    #: provider. It is neither a confirmed failure nor a success, and it must
+    #: never be auto-retried (a retry could duplicate the operation).
+    INCIERTO = "incierto"
     #: Rejected by our own validation, limits or deduplication rules.
     RECHAZADO = "rechazado"
 
@@ -45,6 +50,7 @@ UNPROVEN_STATUSES = frozenset(
         RequestStatus.ENVIADO,
         RequestStatus.NO_CONFIRMADO,
         RequestStatus.FALLIDO,
+        RequestStatus.INCIERTO,
         RequestStatus.RECHAZADO,
     }
 )
@@ -71,6 +77,9 @@ class PublicStatus(str, Enum):
     NO_DISPONIBLE = "no_disponible"
     #: A provider acknowledged the operation. Still not proof.
     ENVIADA_PROVEEDOR = "enviada_por_proveedor"
+    #: The outcome is unknown: it may or may not have been delivered. Never a
+    #: success and never a confirmed failure.
+    INCIERTA = "incierta"
     #: Independently verified: likes were actually added.
     CONFIRMADA = "confirmada"
     #: Rejected by our own rules (validation, limits, dedup).
@@ -87,6 +96,7 @@ _PUBLIC_BY_INTERNAL: dict[str, PublicStatus] = {
     RequestStatus.CONFIRMADO.value: PublicStatus.CONFIRMADA,
     RequestStatus.NO_CONFIRMADO.value: PublicStatus.ENVIADA_PROVEEDOR,
     RequestStatus.FALLIDO.value: PublicStatus.ERROR,
+    RequestStatus.INCIERTO.value: PublicStatus.INCIERTA,
     RequestStatus.RECHAZADO.value: PublicStatus.RECHAZADA,
 }
 

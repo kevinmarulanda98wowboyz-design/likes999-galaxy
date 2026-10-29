@@ -254,6 +254,13 @@ class LikesViewModel(
                         } else {
                             append(" | sin evidencia de likes confirmados")
                         }
+                        append(" | ")
+                        append(
+                            VerificationLabels.summary(
+                                outcome.response.provenance.ifBlank { r.provenance },
+                                r.evidenceKind,
+                            )
+                        )
                     }
                     _state.update {
                         it.copy(lastMessage = message, lastMessageIsError = false)

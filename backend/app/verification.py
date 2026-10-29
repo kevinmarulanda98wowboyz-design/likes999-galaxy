@@ -175,6 +175,14 @@ class LikeVerificationEngine:
         """Return ``obs`` annotated with a validity judgement.
 
         Never mutates the input; returns a new :class:`Observation`.
+
+        This method judges a *single* reading, so it can only see structural
+        problems (negative, partial, stale). A plausible-jump check needs two
+        readings and therefore lives in :meth:`compare`, where the delta is
+        known. ``max_jump`` is accepted for backward compatibility and ignored
+        here: comparing a counter's absolute value against a jump limit would
+        flag every high-but-legitimate counter (counters above the limit are
+        ordinary), which is the opposite of what the policy means.
         """
         notes: list[str] = list(obs.notes)
         validity = obs.validity
@@ -198,13 +206,6 @@ class LikeVerificationEngine:
                 notes.append(
                     f"Observacion de hace {int(age)}s; el limite es {int(limit)}s."
                 )
-
-        jump_limit = max_jump if max_jump is not None else self.policy.max_plausible_jump
-        if validity is ObservationValidity.VALIDA and obs.likes > jump_limit:
-            validity = ObservationValidity.SOSPECHOSA
-            notes.append(
-                f"Valor {obs.likes} por encima del maximo plausible {jump_limit}."
-            )
 
         return Observation(
             uid=obs.uid,
@@ -245,6 +246,35 @@ class LikeVerificationEngine:
                 before=before,
                 after=after,
                 reasons=("Las observaciones son de UIDs distintos.",),
+            )
+
+        # Region is part of identity: a counter belongs to a (uid, region) pair.
+        # Comparing a BR reading with a US reading of the same numeric uid would
+        # compare two different servers' counters, so it is not comparable.
+        b_region = (before.region or "").strip().upper()
+        a_region = (after.region or "").strip().upper()
+        if b_region != a_region:
+            return VerificationResult(
+                verdict=VerificationVerdict.NO_VERIFICABLE,
+                before=before,
+                after=after,
+                reasons=(
+                    "Las observaciones pertenecen a regiones distintas; "
+                    "no son comparables.",
+                ),
+            )
+
+        # Ordering is part of comparability: a "before" that was actually read
+        # *after* the "after" cannot show an increase caused by the request.
+        if before.observed_at > after.observed_at:
+            return VerificationResult(
+                verdict=VerificationVerdict.NO_VERIFICABLE,
+                before=before,
+                after=after,
+                reasons=(
+                    "La lectura previa es posterior a la lectura final; "
+                    "el par esta fuera de orden y no es comparable.",
+                ),
             )
 
         b = self.assess(before, now=now, max_jump=max_plausible_jump)
@@ -293,6 +323,29 @@ class LikeVerificationEngine:
             )
 
         # delta > 0
+        # A jump is judged on the *increase*, not on the counter's absolute
+        # value: a legitimate counter can be far above the limit while the
+        # increase stays small. Only the delta can be implausible.
+        jump_limit = (
+            max_plausible_jump
+            if max_plausible_jump is not None
+            else self.policy.max_plausible_jump
+        )
+        if delta > jump_limit:
+            return VerificationResult(
+                verdict=VerificationVerdict.INCONCLUSO,
+                delta=delta,
+                before=b,
+                after=a,
+                reasons=tuple(
+                    reasons
+                    + [
+                        f"El aumento de {delta} supera el maximo plausible "
+                        f"{jump_limit}; no puede atribuirse a esta solicitud.",
+                    ]
+                ),
+            )
+
         blocking = [
             obs
             for obs in (b, a)

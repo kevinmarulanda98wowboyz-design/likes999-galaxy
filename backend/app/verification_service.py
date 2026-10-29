@@ -227,6 +227,43 @@ def evaluate_request(
     )
 
 
+def record_from_profile(
+    session: Session,
+    *,
+    fetch,
+    uid: str,
+    region: str = "",
+    returns_real_data: bool = True,
+    engine: LikeVerificationEngine | None = None,
+) -> CounterObservation:
+    """Persist a counter observation derived from a read-only profile fetch.
+
+    This is the legitimate, automatic half of the like mechanism: turning an
+    independent profile read into a stored reading. It refuses to store a
+    reading that could not confirm a delivery (no counter, sample source,
+    incomplete fetch), so the database never gains a value that would later be
+    mistaken for evidence.
+    """
+    from .counter_source import observe_counter
+
+    candidate = observe_counter(
+        fetch, uid=uid, region=region, returns_real_data=returns_real_data
+    )
+    if not candidate.eligible_for_confirmation:
+        raise VerificationError("lectura_no_elegible", candidate.reason)
+    return record_observation(
+        session,
+        uid=candidate.uid,
+        region=candidate.region,
+        likes=int(candidate.likes),
+        source=candidate.source,
+        source_detail=candidate.source_detail,
+        observed_at=candidate.observed_at,
+        partial=candidate.partial,
+        engine=engine,
+    )
+
+
 def describe_engine(engine: LikeVerificationEngine | None = None) -> dict:
     eng = engine or LikeVerificationEngine()
     return {
@@ -252,5 +289,6 @@ __all__ = [
     "evaluate_request",
     "history",
     "latest_for_source",
+    "record_from_profile",
     "record_observation",
 ]

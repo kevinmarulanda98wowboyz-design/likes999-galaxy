@@ -259,6 +259,12 @@ def _explain_unconfirmed(data: ResultCardData) -> str:
             "Se registro un envio, pero no hay evidencia medida de un aumento del "
             "contador. Un HTTP 200 no demuestra likes anadidos."
         )
+    if data.status == RequestStatus.INCIERTO.value:
+        return (
+            "El resultado es incierto: el envio pudo o no haber llegado al "
+            "proveedor (fallo de transporte). No se reintenta automaticamente "
+            "para no duplicar la operacion."
+        )
     if data.status == RequestStatus.FALLIDO.value:
         return "La solicitud fallo; no se entrego nada."
     if data.status == RequestStatus.RECHAZADO.value:

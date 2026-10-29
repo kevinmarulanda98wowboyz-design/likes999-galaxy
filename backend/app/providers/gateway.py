@@ -52,6 +52,7 @@ _ERROR_CLASSES: dict[str, ErrorClass] = {
     # Provably nothing happened: the request was rejected before acting.
     "cuota_excedida": ErrorClass.TRANSITORIO_SEGURO,
     "limite_uso": ErrorClass.TRANSITORIO_SEGURO,
+    "cola_llena": ErrorClass.TRANSITORIO_SEGURO,
     "no_autorizado": ErrorClass.PERMANENTE,
     "clave_invalida": ErrorClass.PERMANENTE,
     "uid_invalido": ErrorClass.PERMANENTE,
@@ -59,6 +60,9 @@ _ERROR_CLASSES: dict[str, ErrorClass] = {
     "pack_not_exist": ErrorClass.PERMANENTE,
     "proveedor_no_configurado": ErrorClass.PERMANENTE,
     "proveedor_no_autorizado": ErrorClass.PERMANENTE,
+    # No output mechanism is configured: nothing left the process, so this is a
+    # confirmed non-delivery, not an uncertain one.
+    "salida_no_configurada": ErrorClass.PERMANENTE,
     # The dangerous ones: the operation may or may not have taken effect.
     "timeout": ErrorClass.INCIERTO,
     "respuesta_no_interpretable": ErrorClass.INCIERTO,

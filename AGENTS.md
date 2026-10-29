@@ -61,6 +61,19 @@ Estados válidos: `solicitado`, `enviado`, `simulado`, `confirmado`,
   `whatsapp.py`; añade la tarjeta de resultado antes/después. Lógica pura, sin
   red, sin base de datos y sin acceso a la puerta de envío.
 - `android/` — app Kotlin + Compose. El APK no contiene secretos.
+- `render.yaml` — **M73.** *Blueprint* de Render para desplegar el backend
+  (plan gratuito, runtime Python nativo). `rootDir: backend`,
+  `healthCheckPath: /health`, `autoDeployTrigger: off`. Los secretos no viven
+  aquí: `LIKES999_API_KEY_PEPPER` y `LIKES999_SESSION_SECRET` por
+  `generateValue: true`; `LIKES999_ADMIN_PASSWORD_HASH` por `sync: false`. Los
+  invariantes (`production`, `dry_run`, `simulated`, docs cerrados, cookie
+  `Secure`) están declarados y probados. Ver `docs/MISSION73_DEPLOYMENT_CONFIG.md`.
+- `backend/scripts/render_secrets.py` — **M73.** Genera el hash del panel
+  (`--hash-only`, nunca imprime el texto plano) y valores aleatorios de pepper/
+  secreto de sesión (`--random-only`). Offline.
+- `backend/scripts/render_boot_check.sh` — **M73.** Verifica la configuración sin
+  desplegar: valida los invariantes del *Blueprint* y arranca el servicio con su
+  propio `startCommand`, sondeándolo por HTTP.
 - `docker/verify-startup.sh` — verifica arranque normal y rechazo en producción.
 - `scripts/hash-artifacts.sh` — regenera `docs/SHA256SUMS.txt`.
 - `scripts/build-dist.py` — empaqueta las tres entregas en `dist/`.
@@ -220,7 +233,88 @@ Reglas de esta fase que **no** hay que "arreglar":
    servicio verificado, el modo es composición de iconos y **siempre** lleva el
    aviso de que no es un render oficial.
 5. Los datos de ejemplo se etiquetan siempre (`is_real_data: false` + aviso).
+6. La región **solicitada** (`requested_region`) y la **devuelta** (`region`)
+   viajan en campos separados. Si difieren, `region_mismatch: true` y la página
+   muestra un aviso con ambas. **Nunca** sustituir una por la otra.
+7. Un flag que la fuente no devolvió **no** se lee como `0`/oculto. En el render
+   JS, comprobar `typeof x === "number" && x === 0`, nunca `Number(x) === 0`
+   (`Number(null)` es `0`).
+8. `prime_privilege` y `credit_score` son códigos crudos: se muestran sin
+   traducir porque su significado no está confirmado por documentación oficial.
 
+
+## Interfaz web premium y panel de vendedores (Fase M70)
+
+Dos superficies **HTML servido por FastAPI** (`HTMLResponse`), sin SPA ni Jinja2:
+el proyecto no tiene plantillas; el HTML se compone en Python puro con `esc()`.
+
+- `backend/app/galaxy_web.py` — módulo de presentación. `portal_page` (`/galaxy`),
+  `submission_page`, `vendors_login`, `vendors_panel`. CSS y emblema SVG en línea;
+  **una sola** etiqueta `<script nonce=...>` por página. En el cliente todo valor
+  dinámico se escribe con `textContent`/`setAttribute`, nunca `innerHTML`.
+- `POST /api/public/scan` — escaneo de UID de solo lectura (M69) para la consola;
+  límite público de lectura por IP; nunca envía likes ni filtra credenciales.
+- `GET/POST /vendedores*` — panel B2B del cliente autenticado por su propia API Key.
+
+Reglas de esta fase que **no** hay que "arreglar":
+
+1. **La clave nunca entra en la cookie.** El payload de sesión del vendedor es
+   `vendor:<prefijo>` (solo el prefijo público). La firma HMAC prueba que se emitió
+   tras verificar la clave; el servidor re-resuelve la fila por prefijo con
+   `client_by_prefix`. No meter el secreto en la cookie "para simplificar".
+2. **Cookie de vendedor con `Path=/vendedores`** para que no viaje a las páginas
+   públicas.
+3. La consola muestra `region=null` como "región ambigua/desconocida" con badge y
+   candidatas; **nunca** un código regional plausible. Ver regla 1 de GALAXY.
+4. Los "medidores" son visualización de conteos devueltos por el backend; no se
+   inventa ninguna escala ni se presenta una cantidad estimada como entregada.
+5. `admit_order` (panel de vendedor) **reserva** cuota; no confirma entrega. Toda
+   orden se marca "sin confirmar".
+
+
+## Pulido visual, banners no intrusivos y logística de publicación (Fase M72)
+
+- `backend/app/banners.py` — *slots* publicitarios y barra social. Contrato duro:
+  **en flujo normal** (sin `position:fixed/sticky`, sin *overlay*, sin `z-index`,
+  sin auto-apertura), **sin red** (SVG en línea, sin CDN/iframe/terceros) y
+  **etiquetados** (*Patrocinado* si `paid=True`, si no *Espacio disponible*). Un
+  *slot* pagado con `paid=False` sería publicidad encubierta: no lo hagas.
+- **Tarjeta de rango honesta.** `ProfileScanOut.ranks` (y `ScanResult.ranks`,
+  Android `ProfileScanDto.ranks`) es un mapa `{"br","cs"}` → código crudo. Una
+  clave **ausente** = el origen no respondió; el valor `"oculto"` = el jugador
+  oculta ese rango. **Nunca** `"0"`. El mapeo código→nombre de rango no está
+  confirmado: no se inventan etiquetas.
+- **Accesibilidad de las cajas.** Las cajas de equipamiento son `role="button"`
+  con `tabIndex=0`, se abren con `Enter`/`Espacio`; el modal cierra con `Esc` y
+  clic en el fondo, y mueve el foco al abrir.
+- **`GET /robots.txt`** — solo indexa las superficies públicas de solo lectura;
+  prohíbe `/admin`, `/vendedores`, `/api/`, `/docs`, `/redoc`, `/openapi.json`.
+  Es una convención de publicación, **no** un control de acceso.
+- **Metadatos sin host inventado.** `_head` emite `description`/`og:title`/
+  `og:description`/`og:type`, pero **no** `og:url`/`og:image` mientras el
+  despliegue no declare una URL pública base. Favicon como SVG *data URI*
+  (sin archivo ni petición).
+- **`/portal` no se tocó.** Toda la fase vive en `/galaxy`, `banners.py` y módulos
+  nuevos. Ver M72 (`docs/MISSION72_FINAL_POLISH.md`).
+
+
+## Despliegue (M73)
+
+- **Objetivo:** publicar el backend en Render, plan gratuito, desde GitHub.
+- **Cómo:** *Blueprint* `render.yaml` (runtime Python nativo, `rootDir: backend`).
+  El `Dockerfile` sigue válido; cambiar `runtime: python` → `runtime: docker`
+  para usarlo.
+- **Verificar sin desplegar:** `bash backend/scripts/render_boot_check.sh`
+  (valida los invariantes y arranca el servicio con su propio `startCommand`).
+- **Secretos:** `python backend/scripts/render_secrets.py` genera el hash del
+  panel y valores aleatorios; **nunca** imprime el texto plano. En la plataforma,
+  pepper y secreto de sesión van por `generateValue: true` y el hash por
+  `sync: false`. **Ningún** valor secreto vive en el repositorio.
+- **Limitaciones del plan gratuito (no ocultar):** suspensión a los 15 min de
+  inactividad y **sistema de archivos efímero** (SQLite se pierde al reiniciar).
+  Postgres queda pendiente (`PostgresRepository` no implementado).
+- **No ejecutado:** M73 no desplegó nada (sin commit/push/merge/deploy).
+  Ver `docs/MISSION73_DEPLOYMENT_CONFIG.md`.
 
 ## Secretos (nunca al repositorio)
 
@@ -240,6 +334,73 @@ bash backend/scripts/smoke.sh
 # Backend: validacion end-to-end (levanta su propio servidor y BD temporal)
 cd backend && python scripts/e2e_validate.py
 
+# Backend: observador forense de perfil (M52, solo lectura, no envia likes)
+cd backend && python -m scripts.profile_observer SELFTEST
+cd backend && python -m scripts.profile_observer START --uid UID --region BR --mode lab
+cd backend && python -m scripts.profile_observer STATUS   # MARK_START/SNAPSHOT/MARK_END/REPORT/STOP
+
+# Backend: evento Hyperlikes aportado por el usuario (M53, no envia nada)
+cd backend && python -m scripts.profile_observer RECORD_EVENT --text-file tarjeta.txt \
+    --source-ref "https://discord.com/channels/<guild>/<channel>" --provenance user_transcription
+
+# Backend: experimento controlado de un solo evento (M54; no envia nada)
+cd backend && python -m scripts.experiment start --dir /tmp/e1 --uid UID --region BR --mode real
+cd backend && python -m scripts.experiment event --dir /tmp/e1 --uid UID --text-file tarjeta.txt
+cd backend && python -m scripts.experiment close --dir /tmp/e1 --uid UID   # informe JSON+MD
+# --mode real se bloquea (exit 3) si no hay fuente de perfil autorizada; --mode lab ensaya el flujo
+
+# Backend: laboratorio de persistencia + button trace (M55; sintetico, sin red)
+cd backend && python -c "from app.persistence_lab import PersistenceLab; \
+l=PersistenceLab('/tmp/lab.sqlite'); l.seed(1000); print(l.press_button(86).to_dict())"
+# distingue escritura persistente de animacion/error/duplicado; todo etiquetado 'synthetic'
+
+# Motor de terminal (M59): CLI, cola persistente, agente de dispositivo
+cd backend && python -m scripts.galaxy_engine status    # modo, proveedor, cola (veredicto)
+cd backend && python -m scripts.galaxy_engine doctor    # comprobaciones; exit 3 si bloqueado
+cd backend && python -m scripts.galaxy_engine observe --uid U --region BR --mode lab
+cd backend && python -m scripts.android_agent diag       # hechos de dispositivo (solo lectura)
+# Empaquetado Termux (solo stdlib, deterministico):
+python scripts/build-termux-engine.py
+
+# Laboratorio de trafico (M60): analiza capturas y eventos, compara control/accion
+cd backend && python -m scripts.traffic_lab_cli analyze --pcap CAPTURA
+cd backend && python -m scripts.traffic_lab_cli compare --control A --action B --trial T --mark ISO:etiqueta
+cd backend && python -m scripts.traffic_lab_cli report  --json reports/trial_T.json
+# niveles: observado | correlacionado (nueva + marca) | probable (repetido) | no_demostrado
+
+# Causa raiz y sesion guiada (M61): clasifica discrepancias y registra ensayos
+cd backend && python -m scripts.galaxy_engine diagnose --session T
+cd backend && python -m scripts.galaxy_engine investigate --out ~/.likes999/investigation
+# session begin|capture|perfil_abierto|pulsacion_like|contador_actualizado|finish|cancel
+# declarado_por_usuario != observado; dedupe por paso; --resume continua sin duplicar
+
+# Video forensics y Player Info (M62B): lectura tipada y origen de la clave
+cd backend && python -m scripts.galaxy_engine player-info --fields   # REST no trae likes; TCP si
+cd backend && python -m scripts.galaxy_engine player-info --json '{"basicInfo":{"accountId":"1","nickname":"N","level":1,"region":"SG"}}'
+cd backend && python -m scripts.galaxy_engine key-origin --text "guest account files"  # que es la 'API key'
+cd backend && python -m scripts.galaxy_engine clan-method            # metodo del clan con nivel de evidencia
+
+# Inteligencia de proveedores (M62): catalogo con evidencia y normalizacion honesta
+cd backend && python -m scripts.galaxy_engine catalog            # catalogo con niveles y regiones
+cd backend && python -m scripts.galaxy_engine catalog --key hl_gaming
+cd backend && python -m scripts.galaxy_engine normalize --fields # significado de cada campo
+cd backend && python -m scripts.galaxy_engine normalize --json '{"Success":true,"Likes Added":219,"Likes Before":13143,"Likes After":13362,"UID":"7340922937","region":"VN"}'
+# con --before/--after/--before-independent/--after-independent el veredicto puede confirmar;
+# sin ellos el veredicto es no_confirmado (el proveedor no se califica a si mismo)
+
+# Backend: informe de preparacion de integracion (tecnico vs autorizacion; sin E/S)
+cd backend && python -c "from app.integration_readiness import assess_readiness as a; \
+import json; print(json.dumps(a().to_dict()['blocking_reason'], ensure_ascii=False))"
+
+# Backend: cadena de evidencia + clasificador M57 (local, sin red)
+cd backend && python -c "from app.observation_ledger import ObservationLedger as L, RecordKind as K; \
+o=L(uid='1',region='BR'); print(o.classify().state)"  # 6 estados: sin_datos/cambio_observado/...
+
+# Backend: analisis de wire-format de protocolo de invitado (M56; solo stdlib, sin red)
+cd backend && python -c "from app.guest_protocol import encode_message, UID_GENERATOR_SCHEMA as S; \
+print(encode_message(S, {'saturn_':1234567890,'garena':1}).hex())"
+# parser/encoder protobuf independiente; NO contiene red, endpoints ni credenciales
+
 # Backend: auditoria de desbordamiento en movil (Chromium por CDP)
 cd backend && python scripts/mobile_audit.py http://127.0.0.1:8000 [cookie]
 
@@ -257,6 +418,12 @@ bash docker/verify-startup.sh
 
 # Hashes de artefactos
 bash scripts/hash-artifacts.sh
+
+# Despliegue en Render: verificar la configuracion sin desplegar (M73)
+bash backend/scripts/render_boot_check.sh
+
+# Despliegue en Render: generar el hash del panel y valores aleatorios (M73)
+python backend/scripts/render_secrets.py
 
 # Empaquetar entregas y servir la pagina de descargas
 python scripts/build-dist.py
@@ -277,3 +444,313 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
 4. Toda operación que cambie estado debe dejar rastro en la tabla de eventos.
 5. Añadir pruebas para cada cambio de comportamiento; no usar mocks de lógica
    propia (sí se permite un proveedor simulado, que es código real).
+6. `is_real_data` es `True` solo si el adaptador *puede* devolver datos reales
+   **y** la respuesta trajo un perfil (`ProfileFetch.has_real_profile`). Un 403,
+   timeout o 404 de un adaptador real nunca se marca como dato real.
+7. La fuente de perfiles es independiente del proveedor de likes. `remote-http`
+   no abre socket si falta `LIKES999_PROFILE_API_BASE_URL` o la clave; el
+   Playground de Free Fire API Hub no emite clave y prohíbe producción.
+8. El proveedor auditado (Free Fire API Hub) documenta solo `sg`/`ind`/`br` y su
+   firewall rechaza con 403 los User-Agent de librería (FW_002). No imponer una
+   lista de regiones: la solicitada y la devuelta viajan separadas.
+9. El contador del perfil es la única fuente de verificación independiente
+   disponible. Un `HTTP 200` o `success:true` del canal de envío nunca confirma.
+   El puente `app/counter_source.py` solo produce observaciones elegibles si el
+   contador está `disponible`, es entero ≥0 y la fuente declara datos reales;
+   `to_observation()` devuelve `None` para un candidato no elegible (fail-closed).
+10. Parcialidad del *perfil* (faltan secciones) ≠ parcialidad del *contador*.
+    Se registran por separado (`partial` vs `fetch_partial`); solo `partial`
+    bloquea una confirmación.
+11. La escritura de likes no se autoriza por clave de API sino por token de
+    sesión de cuenta (protocolo `client*.freefiremobile.com/LikeProfile`). Usarlo
+    exige credenciales de terceros → vía prohibida; no implementar adaptadores
+    que dependan de sesiones de invitado.
+12. La independencia de la lectura se **declara**, nunca se asume. Un transporte
+    solo puede reclamar `INDEPENDENT_VERIFICATION` si el operador lo afirma **y**
+    la ruta de lectura del contador es distinta de la ruta de envío; si ambas
+    coinciden (mismo servicio), es un autorreporte y se refuta. Ver
+    `HttpJsonTransport.independent_reads` y `tests/test_m48_like_button_trace.py`.
+13. El resultado de una operación se clasifica en `sin_cambio`, `cambio_observado`,
+    `inconcluso`, `error` o `confirmado` mediante
+    `app/operation_verification.classify_operation_result`. Solo `confirmado`
+    lleva `causal=True`; un `cambio_observado` muestra el delta pero **no** lo
+    atribuye a la solicitud.
+14. Identidad, región y frescura son parte del contrato de comparación: dos
+    lecturas solo se comparan si coinciden uid **y** región, están **en orden**
+    (`before.observed_at <= after.observed_at`) y su antigüedad se mide desde
+    `fetched_at` (no desde el momento de interpretarlas). Ver M47.
+15. La identidad tiene **emisor**. Un `accountId` de Free Fire y un id de cuenta
+    social (p. ej. Facebook) son identificadores de espacios distintos:
+    `reported_uid` se acompaña de `reported_uid_issuer`. Una lectura cuyo emisor
+    no sea `free_fire` se **rechaza** (no se puede atribuir a un UID de juego),
+    aunque el número coincida. Una fuente que declara datos reales **debe**
+    reportar identidad Free Fire verificable; sin ella la lectura no es
+    confirmable (fail-closed). Un inicio de sesión o una vinculación **nunca**
+    es prueba de una operación de likes. Ver M49 y
+    `tests/test_m49_facebook_identity.py`.
+16. La causalidad exige **evidencia de un envío propio**. Un aumento medido
+    sobre dos lecturas independientes solo se confirma si existe un
+    `dispatch_ref` (id de solicitud/operación) que lo atribuya a nuestra
+    operación; sin él, el resultado es `cambio_observado` con `causal=False`.
+    Un contador que sube por un evento ajeno (otro jugador, cambio de la fuente
+    autoritativa) **nunca** es una entrega nuestra. Ver M50,
+    `app/operation_verification.classify_operation_result` y
+    `tests/test_m50_client_trace_lab.py`.
+17. Toda traza de cliente registra su **procedencia** explícita (`sample`,
+    `cache`, `sandbox`, `real`) mediante `app/event_trace.EventTracer`; la
+    procedencia de un run es el **eslabón más débil** visto, de modo que una
+    corrida que mezcla sandbox y real jamás se reporta como real. El detalle y
+    las etiquetas se redactan antes de guardarse: ninguna credencial entra en
+    una traza.
+18. La evidencia de un envío es **tipada** (`app/evidence.py`): `none`,
+    `caller_claim`, `provider_ack`, `signed`. Solo la evidencia **producida por
+    el proveedor** (`provider_ack`, o `signed` con firma verificada) puede
+    confirmar; una referencia que aporta el propio llamador es una *afirmación*,
+    nunca prueba. La evidencia debe referirse al mismo `uid` **y** `region` y
+    ser fresca (≤ `MAX_EVIDENCE_AGE_SECONDS`). Una aceptación sin identificador
+    del proveedor produce `NO_EVIDENCE`, jamás una referencia inventada. Un
+    `dispatch_ref` suelto se trata como `caller_claim` y no confirma. Ver M51,
+    `app/operation_verification.classify_operation_result` y
+    `tests/test_m51_evidence_chain.py`.
+19. Un valor controlado por el llamador **no puede forjar una línea de traza**.
+    `EventTracer` colapsa todo carácter de control **y** los separadores de
+    línea Unicode U+0085/U+2028/U+2029 (y U+FEFF): `str.splitlines()`, Java
+    `readLine` y muchos visores de log rompen en ellos, así que dejar solo la
+    corrección ASCII de CR/LF no bastaba (D51-2). Un evento `dispatch` registra
+    el estado que la operación **alcanzó de verdad**: una corrida simulada
+    **nunca** escribe `enviado` (D51-3). Ver M51 y
+    `tests/test_m51_evidence_chain.py`.
+20. El observador de perfil (`app/profile_observer.py`) es **solo lectura** y
+    **no confirma entregas**. Observar un contador que sube produce como máximo
+    `correlacion_temporal`; jamás `confirmado`. Los cinco hechos se informan por
+    separado (`cambio_observado`, `correlacion_temporal`, `evidencia_de_proveedor`,
+    `confirmacion_independiente`, `causalidad_no_demostrada`) y solo la evidencia
+    de proveedor válida (regla 18) más una fuente independiente autorizada pueden
+    elevar el veredicto. Un estado `ESPERANDO_PRUEBA` exige proceso vivo,
+    almacenamiento operativo **y** una lectura real válida; en modo laboratorio
+    el estado es `LABORATORIO_LISTO` y nunca se presenta como prueba real.
+    Ver M52, `app/temporal_correlation.py` y `tests/test_m52_profile_observer.py`.
+21. El registro forense (`app/forensic_store.py`) es **JSONL append-only y es la
+    única fuente de verdad**. Cada registro lleva `seq` monotónico, `prev_hash` y
+    `hash` encadenados; editar, reordenar o borrar una línea rompe la cadena y
+    `verify()` señala el primer registro roto. Una línea final truncada se
+    **cuarentena**, nunca se rellena ni se reescribe el historial. El saneado
+    colapsa los separadores de línea Unicode (regla 19) y redacta por **nombre
+    de clave** además de por forma, antes de calcular el hash. Ver M52,
+    `tests/test_m52_profile_observer.py` y `tests/test_m52_adversarial_evidence.py`.
+22. Un dato **sintético** (muestra, sandbox, fixture) no puede presentarse como
+    real: la procedencia (`real`, `cache`, `sample`, `sandbox`, `manual`) se
+    declara explícitamente y nunca se infiere del valor. La identidad se
+    comprueba en **cada** lectura (`reported_uid` + `reported_uid_issuer`) y un
+    perfil de otro UID o de otro emisor se rechaza. Un campo ausente es `None`,
+    **nunca** `0`. Ver M52, `app/profile_readings.py` y
+    `tests/test_m52_adversarial_evidence.py`.
+23. Una respuesta de proveedor se normaliza, pero solo se **confirma** con una
+    lectura de contador **independiente**. El chequeo de salto plausible se
+    aplica al **aumento** (delta), no al valor absoluto. Ver M62.
+24. "Player Info" tiene **dos fuentes que no se confunden**: `rest_profile`
+    (`/api/v1/info`) da identidad, nivel, rango y clan pero **no** contador de
+    likes; `tcp_profile` (`GetPlayerPersonalShow`) **sí** trae `AccountInfo.Likes`.
+    El tipo `PlayerInfo.carries_like_counter` lo impone: un perfil REST nunca se
+    toma por una medicion. Ver M62B, `app/providers/player_info.py`.
+25. Una "API key" se clasifica antes de usarse (`app/providers/key_provenance.py`):
+    interna, identificador de bot, comercial de proveedor, credencial de cuenta,
+    token de acceso externo o **grant de autorizacion**. Solo un
+    `authorization_grant` autoriza escribir datos de otro; ninguna fuente lo
+    aporta. Un token de acceso o una credencial de invitado es **apropiacion de
+    cuentas**: prohibido. Ver M62B.
+26. El **clan** no habilita ni alimenta likes en la evidencia revisada: es un
+    campo de perfil. Las "muchas cuentas" que si aparecen son un **pool de tokens
+    de invitado**, prohibido por usar credenciales de terceros. Ver M62B,
+    `app/providers/clan_method.py`.
+27. Los **resultados de una operacion** se nombran con una sola taxonomia de 8
+    estados (`app/result_taxonomy.py`), derivada de los clasificadores reales y
+    **nunca** de un segundo clasificador paralelo. Regla dura: un `aceptado` del
+    proveedor —o un 2xx, o `success: true`, o `before + declarado == after`— es
+    `aceptado_por_proveedor`, **no** una entrega. Solo una lectura **independiente**
+    con identidad y region coincidentes y evidencia real produce
+    `confirmado_independientemente`. Si lo medido contradice lo declarado, gana la
+    medicion (`discrepancia`). "Consultado pero incomparable" (p. ej. uid distinto)
+    es `inconcluso`, nunca `sin_datos`. Ver M62C, `tests/test_m62c_method_lab.py`.
+28. El **laboratorio de metodo** (`scripts/m62c_method_lab.py`) compone sandbox →
+    ruta de lectura → motor → libro sobre `127.0.0.1`, sin host externo, sin clave
+    y sin cuenta, y **nunca** envia likes. Todo adaptador futuro debe pasar sus 13
+    escenarios antes de considerarse. El libro forense se **niega a confirmar**
+    sobre fuentes no reales; el laboratorio lo demuestra en vez de forzarlo.
+    Ver M62C.
+29. El servicio que el usuario recordaba como **"Legacy7"** es **LegacyC7**
+    (`legacyc7.com.br`, tienda BR y bot LEGACYC7). No expone API, opera con
+    "contas bot" y su propio catalogo admite que la cantidad entregada varia;
+    ademas hoy responde 403 tras un reto de Cloudflare. No integrable. Ver
+    `docs/LEGACYC7-RESEARCH.md` y M62C.
+30. Los **webhooks B2B** (`app/webhooks.py`) estan **apagados por defecto**: con
+    `LIKES999_WEBHOOKS_ENABLED=false` el despachador **no abre red** y registra
+    cada entrega como `omitida_deshabilitado`. El invariante de dry-run se aplica
+    tambien al **egreso**. Antes de entregar, toda URL pasa `validate_webhook_url`
+    (SSRF): se bloquean loopback, privadas, link-local, metadatos y hosts cuyo DNS
+    resuelva a esas direcciones, y se **revalida en el momento del envio** para
+    cubrir DNS rebinding. Un `4xx` (salvo `429`) no se reintenta; un `2xx` no
+    confirma likes (el payload declara `confirmed`). El secreto de firma se
+    devuelve una sola vez y nunca aparece en el listado. Ver M63,
+    `tests/test_m63_webhooks.py`.
+31. El **entorno real** esta auditado en `docs/ENVIRONMENT_AUDIT.md`: contenedor
+    con Python 3.13 + FastAPI + SQLite (sin Alembic), Node 24, Docker 29 y
+    Compose v5, **sin PostgreSQL ni Redis**, 25 GB persistentes y procesos en
+    segundo plano. El hosting y los limites de CPU/memoria son **UNKNOWN** y no se
+    asumen. El nivel ejecutable hoy es el A; Postgres/Redis (B) no es ejecutable y
+    no se finge; el VPS (C) queda preparado, no contratado. Ver M63.
+32. **`COMPLETADA` en `task_queue` significa que el trabajo corrio dentro del
+    simulador, NO que una operacion externa este confirmada.** El evento
+    `order.completed` (M64) lleva siempre `simulated=true` y `confirmed=false` y
+    no incluye cantidad de likes acreditados. Un estado sin evento
+    (`cancelada`) no emite nada: no se inventa un evento.
+33. **Los eventos de pedido usan un transactional outbox real** (`app/order_events.py`,
+    tabla `order_events` en SQLite WAL): el evento se persiste **antes** de
+    entregarlo, de modo que la entrega sobrevive a un reinicio. El `event_id` se
+    deriva de `sha256(correlation_id:order_id:event)`, asi que emitir el mismo
+    estado no duplica nada. **El fallo de entrega de un webhook nunca propaga ni
+    re-ejecuta el trabajo de negocio.** Ver M64.
+34. **Solo SQLite esta implementado.** `LIKES999_DATABASE_TYPE` solo admite
+    `sqlite`; `postgres` selecciona `PostgresRepository`, que **lanza
+    `RepositoryNotImplemented`** en su constructor y en todos sus metodos, y
+    `validate_for_environment` lo rechaza en el arranque. **Nunca hay degradacion
+    silenciosa a SQLite.** Falta driver, migraciones y pruebas propias antes de
+    habilitar Postgres. Ver M64.
+35. **El cooldown por UID de 24 h es atomico** (`app/target_cooldown.py`):
+    `BEGIN IMMEDIATE` antes de leer, `ROLLBACK` si esta activo. Devuelve
+    `TARGET_COOLDOWN_ACTIVE` con segundos restantes. Guarda ISO-8601 UTC con
+    `+00:00` (SQLite no tiene `TIMESTAMP WITH TIME ZONE`) y **rechaza una fecha sin
+    zona**. Es proteccion propia contra duplicados, **no** garantia sobre
+    sanciones de terceros. Ver M64.
+36. **Las licencias son anuales y su politica temporal es UTC explicita**
+    (`app/licenses.py`, M65). Una licencia vence cuando `now_utc >= expires_at`
+    (el instante exacto ya cuenta como vencido). Hay **dos** politicas de fecha y
+    no se mezclan: `ensure_aware()` para **entrada externa** (una fecha sin zona
+    es un error) y `from_store()` para valores **leidos de SQLite** (SQLite
+    descarta la zona, asi que se interpreta como UTC; nunca se usa la zona local
+    del servidor). Una peticion **nunca** renueva la licencia: la renovacion es un
+    endpoint de admin explicito. El texto de expiracion
+    `TARGET_COOLDOWN_ACTIVE: Contrato Anual 2026 Expirado` es historico; el codigo
+    semantico real es `LICENSE_EXPIRED` (cabecera `X-License-Error`).
+37. **Las cuotas diarias se reservan DENTRO de la transaccion que acepta la
+    orden**, nunca en una dependencia FastAPI: reservar en la dependencia seria un
+    read-then-write sin proteccion y dos peticiones concurrentes podrian superar
+    el limite. El contador se llama `likes_reserved_today` y **no**
+    `likes_sent_today`: con el proveedor simulado no se envia nada. El plan y el
+    limite salen siempre del servidor, jamas del cuerpo HTTP (`extra="forbid"`).
+    Ver M65.
+38. **`SQLiteRepository.admit_order` es la orquestacion del motor** (M65): en una
+    sola transaccion SQLite valida → comprueba idempotencia → toma el cooldown del
+    UID → valida licencia y reserva cuota → persiste la orden → inserta el evento
+    `order.queued` en el outbox. La tarea real se encola **fuera** de esa
+    transaccion; si falla, la orden ya esta confirmada (fuente de verdad) y se
+    **compensa el cooldown**, informando `TASK_ENQUEUE_FAILED` (202). Misma clave
+    de idempotencia con contenido distinto → `IDEMPOTENCY_CONFLICT` (409). Ver M65.
+39. **La migracion de `api_clients` es ligera y no destructiva** (M65):
+    `_migrate_api_clients_license_columns()` añade columnas solo si faltan, nunca
+    borra ni reescribe datos, y es no-op al repetirse. **SQLite no puede añadir una
+    `CHECK` a una tabla existente sin reconstruirla** (y reconstruir reescribiria
+    datos), asi que las bases nuevas tienen las `CHECK` del modelo y las existentes
+    conservan la guarda en `licenses.py`. La diferencia es intencional. Ver M65.
+40. **Nada de esto entrega likes.** `confirmed=false` siempre; el despacho real
+    sigue deshabilitado. `POST /api/orders` devuelve `simulated=true` y
+    `confirmed=false`, y las pruebas comprueban que ninguna respuesta afirma una
+    entrega. Ver M65.
+41. **El rate limiter por IP (M66, `app/rate_limiter.py`) reutiliza el contador
+    atomico de `app/shared_state.py`** (`check_and_increment`, un solo
+    `INSERT ... ON CONFLICT ... RETURNING`), no una ventana deslizante en
+    memoria. Por eso el cupo es **compartido entre los workers de un mismo host**
+    (misma base SQLite) y **sobrevive a un reinicio**; **no** es un limite
+    distribuido entre hosts ni sustituye un WAF/CDN. La IP sale de
+    `main._client_ip`, que solo honra `X-Forwarded-For` si
+    `LIKES999_TRUST_FORWARDED_FOR=true` (por defecto `false`). Un `limit<=0`
+    desactiva el limite. Si la base falla se usa un respaldo **por proceso**
+    (documentado, es un debilitamiento real). El rechazo es siempre
+    `429 {code:"rate_limit_excedido"}` con cabecera `Retry-After`. `check_ip`
+    acepta un `now` inyectable para pruebas deterministas del reloj, y
+    `_maybe_prune` poda contra **ese mismo instante**. Ver M66.
+42. **La fachada de WhatsApp (M66, `app/whatsapp/`) solo RECIBE.** El envio real
+    de mensajes sigue deshabilitado: las respuestas van a
+    `RecordingReplySender`, que **registra** y no abre red. El webhook GET
+    (`hub.verify_token`) y el POST (`X-Hub-Signature-256`) son controles
+    **distintos**: el GET solo confirma la suscripcion. **Sin secreto
+    configurado, ambos fallan en cerrado** (403 / 401): no hay modo abierto. La
+    firma del POST se verifica sobre el **cuerpo crudo** (nunca reserializado).
+    Antes de ejecutar nada se aplican, en orden: limite por IP, tope de tamano
+    (`whatsapp_max_body_bytes`), `Content-Type` `application/json`, firma y
+    validacion Pydantic. Ver M66.
+43. **Un numero de WhatsApp no hereda permisos de una licencia** (M66,
+    `app/whatsapp/identity.py`). Solo un numero **vinculado explicitamente** por
+    un administrador (`POST /api/whatsapp/identities`) ejecuta comandos, y
+    siempre opera como el cliente vinculado: **nunca** puede elegir su propio
+    `client_id` ni enviar una API Key por chat. El numero se normaliza a solo
+    digitos antes de buscar. Ver M66.
+44. **El webhook es idempotente por id de mensaje del proveedor** (M66,
+    `app/whatsapp/idempotency.py`): el `event_id` se reserva con un `INSERT` cuya
+    clave primaria es el propio id, **antes** de ejecutar el comando, de modo que
+    un reenvio no crea una segunda orden ni consume cuota dos veces. Un evento
+    **sin** id fiable se rechaza: no se deduce identidad a partir del texto (dos
+    mensajes iguales son eventos distintos). No se guarda el texto ni el numero.
+    Ver M66.
+45. **El comando `LIKE` del bot usa el mismo servicio canonico que
+    `POST /api/orders`** (M66, `app/whatsapp/service.py`): llama a
+    `SQLiteRepository.admit_order` con `idempotency_key = event_id`. No existe una
+    segunda logica de creacion de ordenes. `STATUS` solo lee la licencia del
+    cliente vinculado. Una orden aceptada es `simulated=true` y
+    `confirmed=false`: el bot nunca afirma una entrega real. Ver M66.
+46. **`/api/v1` es el prefijo canonico; `/api` es legacy con aviso** (M67,
+    `app/api_versioning.py`). `ApiV1AliasMiddleware` (ASGI puro) reescribe
+    `/api/v1/<resto>` a `/api/<resto>` **antes del enrutado**; `/api/<resto>` sigue
+    funcionando pero la respuesta lleva
+    `Warning: 299 - "Endpoint legacy obsoleto, migre a /api/v1/"` y se registra una
+    traza en el logger `likes999.api_versioning`. Las rutas **no API** (`/portal`,
+    `/admin`, `/health`) nunca se tocan. El alias **no anade ni cambia endpoints**:
+    no aparece en `app.routes` (si en el esquema OpenAPI, espejado por
+    `add_v1_paths`). `install(app)` es idempotente. La traza guarda solo
+    metodo/path/reemplazo/status y el peer del socket: **nunca** cabeceras ni
+    cuerpo, para que ninguna API Key acabe en el log. Ver M67.
+47. **Alembic es la herramienta oficial de migracion** (M67, `backend/alembic/`).
+    La URL **no** se escribe en `alembic.ini` (lleva el marcador
+    `driver://unset`): `env.py` la resuelve en este orden `-x url=` →
+    `sqlalchemy.url` real del ini → `app.config.settings.database_url`. La logica
+    pura vive en `app/migration_support.py` porque `alembic/env.py` es un *script*
+    que Alembic ejecuta: importarlo dispararia una migracion. `render_as_batch` se
+    activa **solo** para SQLite. La revision inicial
+    (`fe59321a2cf2_initial_schema_m67`) refleja exactamente `Base.metadata`:
+    `compare_metadata` debe devolver `[]`. Ver M67.
+48. **Doble fuente de migracion, pendiente de unificar** (M67). `init_db()` sigue
+    usando `create_all` + `_apply_lightweight_migrations()`; Alembic aun **no**
+    esta conectado al arranque. Aplicar la revision inicial sobre una base ya
+    poblada exige `alembic stamp head` **manual y verificado** primero: no se marca
+    como migrado un esquema no comprobado. Unificar esto es trabajo de una mision
+    posterior. Ver M67.
+49. **Nada de esto entrega likes** (M67). La capa de versionado y las migraciones
+    no tocan el despacho: `dry_run=true`, proveedor `simulated`,
+    `ready_for_real_dispatch=false` y `webhooks_enabled=false` siguen vigentes y
+    hay pruebas que lo comprueban. Ver M67.
+50. **El despliegue en Render es infraestructura, no codigo nuevo** (M73). El
+    *Blueprint* `render.yaml` define **un** *web service* gratuito con
+    `rootDir: backend`, `runtime: python`, `PYTHON_VERSION=3.13.15` y
+    `healthCheckPath: /health`. Arranca con el mismo comando que el Dockerfile
+    usa implicitamente (`uvicorn app.main:app --host 0.0.0.0 --port $PORT`), **sin**
+    `--proxy-headers`. Los invariantes de despliegue son parte del archivo y hay
+    pruebas que los pinchan: `LIKES999_ENV=production`, `LIKES999_DRY_RUN=true`,
+    `LIKES999_PROVIDER=simulated`, `webhooks`/`sandbox` en `false`,
+    `ENABLE_API_DOCS=false`, `SESSION_COOKIE_SECURE=true`,
+    `TRUST_FORWARDED_FOR=false`, `TEST_MODE=false`. **Ningun valor secreto vive en
+    el repositorio**: el pepper y el secreto de sesion se generan en la plataforma
+    (`generateValue: true`) y el hash del panel se pide una vez (`sync: false`).
+    `autoDeployTrigger: off` → un push **no** despliega solo. Ver M73.
+51. **El plan gratuito de Render tiene dos limitaciones reales, no errores de
+    configuracion** (M73): (a) el servicio se **duerme a los 15 min** sin trafico
+    (~1 min en despertar); (b) el sistema de archivos es **efimero** y no admite
+    disco persistente, asi que la base SQLite **se pierde en cada reinicio o
+    redespliegue**. Se documentan y no se ocultan. La migracion a Render Postgres
+    queda pendiente porque `PostgresRepository` aun **no** esta implementado: hoy
+    declarar Postgres hace que el arranque lo rechace con un mensaje claro. Ver M73.
+52. **El despliegue no se ha ejecutado** (M73). No hubo commit/push/merge/deploy;
+    `render.yaml` y los scripts se verificaron **en local**, arrancando el servicio
+    con el `startCommand` del propio Blueprint y sondeandolo por HTTP
+    (`bash backend/scripts/render_boot_check.sh`). El generador de secretos
+    (`backend/scripts/render_secrets.py`) **nunca** imprime el texto plano: pide la
+    contrasena por `getpass` y solo emite el hash `pbkdf2_sha256$...`. Ver M73.

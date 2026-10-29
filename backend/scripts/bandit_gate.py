@@ -56,6 +56,18 @@ KNOWN_LOW = {
     ("B105", "backend/scripts/verify_m13_privacy.py"),
     ("B404", "backend/scripts/verify_m14_purge.py"),
     ("B603", "backend/scripts/verify_m14_purge.py"),
+    # The M52 observer CLI spawns its own monitor process. The command is a
+    # fixed argument list built from sys.executable plus literal flags and
+    # operator-provided UID/region strings; it never executes a shell and never
+    # runs anything the caller did not already control.
+    ("B404", "backend/scripts/profile_observer.py"),
+    ("B603", "backend/scripts/profile_observer.py"),
+    # The M59 Android agent runs only fixed, read-only system queries (``pm
+    # list packages``, ``getprop``, ``dumpsys package``, ``ps -A``) built from
+    # literal strings; it never executes a shell, never takes a command from the
+    # caller and never reads app data. The B404 is the import notice.
+    ("B404", "backend/app/android_agent.py"),
+    ("B603", "backend/app/android_agent.py"),
 }
 
 #: MEDIUM findings that are knowingly accepted, with the reason. Kept tiny: a

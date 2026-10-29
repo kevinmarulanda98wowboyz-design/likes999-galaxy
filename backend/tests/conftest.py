@@ -105,6 +105,14 @@ def _restore_settings():
         "observation_retention_days",
         "privacy_controller_name",
         "privacy_controller_contact",
+        "orders_per_ip_per_window",
+        "sensitive_per_ip_per_window",
+        "whatsapp_webhook_per_ip_per_window",
+        "rate_limit_window_seconds",
+        "whatsapp_max_body_bytes",
+        "whatsapp_verify_token",
+        "whatsapp_app_secret",
+        "whatsapp_idempotency_window_seconds",
     ]
     snapshot = {k: getattr(settings, k) for k in keys}
     # Every test runs with a known pepper and dev environment unless it says
@@ -123,11 +131,16 @@ def _restore_settings():
     # the ``temp_db`` fixture, after the engine points at a throwaway database,
     # so this autouse fixture can never delete rows from a real database.
     ratelimit_module.reset_rate_limits_for_tests(shared=False)
+    # M66 adds a separate per-process fallback bucket store; clear it too.
+    from app import rate_limiter as rate_limiter_module
+
+    rate_limiter_module.reset_for_tests(shared=False)
     yield
     for k, v in snapshot.items():
         _set(k, v)
     providers_module.reset_registry_for_tests()
     ratelimit_module.reset_rate_limits_for_tests(shared=False)
+    rate_limiter_module.reset_for_tests(shared=False)
 
 
 @pytest.fixture()

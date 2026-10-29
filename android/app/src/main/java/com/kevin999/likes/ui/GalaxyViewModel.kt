@@ -11,6 +11,7 @@ import com.kevin999.likes.data.GalaxyRepository
 import com.kevin999.likes.data.OutfitPreview
 import com.kevin999.likes.data.ProfileFullDto
 import com.kevin999.likes.data.ProfileResponseDto
+import com.kevin999.likes.data.ProfileScanDto
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -57,6 +58,10 @@ data class GalaxyUiState(
     val notice: String? = null,
     /** True while a previously successful profile is being refreshed. */
     val refreshing: Boolean = false,
+
+    // M69: the flat UID scan, shown alongside the full profile.
+    val scan: ProfileScanDto? = null,
+    val scanBusy: Boolean = false,
 )
 
 /**
@@ -168,6 +173,37 @@ class GalaxyViewModel(
 
     /** Re-runs the last lookup, bypassing any client-side reuse. */
     fun refreshProfile() = explore()
+
+    /**
+     * Runs the M69 flat scan for the current UID. Read-only.
+     *
+     * It is separate from [explore] on purpose: the scan never dispatches a like
+     * and never asks for a credential, so it can run without the full profile
+     * machinery. The region is passed as a hint only; the backend decides
+     * whether it can be confirmed.
+     */
+    fun scan() {
+        val current = _state.value
+        val uid = current.uid.trim()
+        if (uid.isEmpty()) {
+            _state.update { it.copy(error = UiError("Introduce un UID.", retryable = false)) }
+            return
+        }
+        if (!current.hasApiKey) {
+            _state.update {
+                it.copy(error = UiError("Configura la clave de API del backend.", retryable = false))
+            }
+            return
+        }
+        val region = current.region.trim().ifBlank { null }
+        viewModelScope.launch {
+            _state.update { it.copy(scanBusy = true, error = null) }
+            repository.scan(uid, region)
+                .onSuccess { result -> _state.update { it.copy(scan = result) } }
+                .onFailure { t -> applyFailure(t) }
+            _state.update { it.copy(scanBusy = false) }
+        }
+    }
 
     private fun applyProfile(response: ProfileResponseDto, requestedRegion: String?) {
         _state.update { state ->

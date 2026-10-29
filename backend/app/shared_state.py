@@ -143,7 +143,11 @@ def revoke_session_digest(digest: str, expires_at: int) -> None:
 # Rate limiting
 # --------------------------------------------------------------------------- #
 def check_and_increment(
-    bucket: str, limit: int, *, window_seconds: int = WINDOW_SECONDS
+    bucket: str,
+    limit: int,
+    *,
+    window_seconds: int = WINDOW_SECONDS,
+    now: int | None = None,
 ) -> tuple[bool, int]:
     """Atomically count one hit in ``bucket`` and report whether it is allowed.
 
@@ -151,13 +155,16 @@ def check_and_increment(
     allowed. The counter is incremented even when the call is refused, so the
     budget cannot be "reset" by hammering the endpoint.
 
+    ``now`` (Unix seconds) is injectable so tests can advance the clock
+    deterministically instead of sleeping. Production always uses the wall clock.
+
     Raises whatever the database raises: the caller owns the fallback policy.
     """
     if limit <= 0:
         return True, 0
 
-    now = int(time.time())
-    window_start = (now // window_seconds) * window_seconds
+    moment = int(time.time()) if now is None else int(now)
+    window_start = (moment // window_seconds) * window_seconds
     with db_module.SessionLocal() as session:
         count = session.execute(
             text(
@@ -171,9 +178,12 @@ def check_and_increment(
         ).scalar_one()
         session.commit()
 
-    _maybe_prune(time.time())
+    # Prune against the *same* instant the counter was written at, so an
+    # injected clock (tests) and the wall clock (production) stay consistent and
+    # a sweep can never delete rows that belong to the window just written.
+    _maybe_prune(moment)
 
     if count <= limit:
         return True, 0
-    retry = window_start + window_seconds - now
+    retry = window_start + window_seconds - moment
     return False, max(1, retry)

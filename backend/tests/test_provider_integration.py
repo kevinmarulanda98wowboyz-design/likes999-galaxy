@@ -230,3 +230,120 @@ def test_providers_endpoint_exposes_authorization_flags(temp_db, set_setting, ap
     assert entry["authorized"] is False
     assert entry["performs_real_side_effects"] is False
     assert entry["requires_player_password"] is False
+
+
+# --------------------------------------------------------------------------- #
+# Dispatch contract: request id, reported claim, status query
+# --------------------------------------------------------------------------- #
+def test_dispatch_result_carries_request_id_and_reported_claim():
+    """A dispatch exposes the provider's own id and its *claim* separately.
+
+    The claim is recorded, never trusted: nothing here moves a request to
+    confirmed. This pins that the two fields exist and are distinct concepts.
+    """
+    p = SimulatedProvider(base_latency_ms=0)
+    res = p.request_likes("123456789", "BR", 220, dry_run=False)
+    assert res.outcome == ProviderOutcome.ACEPTADO
+    assert res.provider_request_id, "a real-shape dispatch must expose an id"
+    assert res.reported_likes == 220
+    # The claim is echoed from the provider, not computed from the counter.
+    assert res.raw_response["request_id"] == res.provider_request_id
+
+
+def test_dry_run_reports_no_claim_and_no_request_id():
+    """In dry-run nothing happened, so there is no claim to record."""
+    p = SimulatedProvider(base_latency_ms=0)
+    res = p.request_likes("123456789", "BR", 220, dry_run=True)
+    assert res.outcome == ProviderOutcome.SIMULADO
+    assert res.provider_request_id == ""
+    assert res.reported_likes is None
+
+
+def test_status_query_is_read_only_and_finds_a_known_operation():
+    p = SimulatedProvider(base_latency_ms=0)
+    res = p.request_likes("123456789", "BR", 220, dry_run=False)
+    status = p.query_status(res.provider_request_id)
+    assert status.request_id == res.provider_request_id
+    assert status.state == "aceptado"
+    assert status.reported_likes == 220
+    # A read must not change the counter.
+    before = p.read_counter("123456789", "BR").likes
+    p.query_status(res.provider_request_id)
+    assert p.read_counter("123456789", "BR").likes == before
+
+
+def test_status_query_for_unknown_id_is_honest():
+    p = SimulatedProvider(base_latency_ms=0)
+    status = p.query_status("no-existe")
+    assert status.state == "desconocido"
+    assert status.reported_likes is None
+
+
+def test_status_query_fails_closed_when_not_declared():
+    """The contract's default fails closed unless STATUS_QUERY is declared."""
+    from app.providers.base import LikeProvider
+
+    class _NoStatus(LikeProvider):
+        key = "nostatus"
+        supports_reading = True
+        supports_dispatch = True
+
+        def read_counter(self, uid, region):
+            raise ProviderError("noop", "noop")
+
+        def request_likes(self, uid, region, amount, *, dry_run, operation_id=""):
+            raise ProviderError("noop", "noop")
+
+    with pytest.raises(ProviderError) as exc:
+        _NoStatus().query_status("x")
+    assert exc.value.code == "estado_no_soportado"
+
+
+def test_status_query_declared_but_unimplemented_is_explicit():
+    """Declaring STATUS_QUERY without implementing it is a loud error."""
+    from app.providers.base import LikeProvider
+    from app.providers.capabilities import Capability, ProviderCapabilities
+
+    class _Declared(LikeProvider):
+        key = "declared"
+        capabilities = ProviderCapabilities(
+            capabilities=frozenset({Capability.STATUS_QUERY}),
+            regions=("BR",),
+            packages=(),
+        )
+
+        def read_counter(self, uid, region):
+            raise ProviderError("noop", "noop")
+
+        def request_likes(self, uid, region, amount, *, dry_run, operation_id=""):
+            raise ProviderError("noop", "noop")
+
+    with pytest.raises(ProviderError) as exc:
+        _Declared().query_status("x")
+    assert exc.value.code == "estado_no_implementado"
+
+
+def test_template_accepts_success_without_a_claim():
+    """A provider that returns no amount is accepted with no claim, not zero."""
+    client = _FakeClient(
+        get_response=_FakeResponse(200, {"likes": 10}),
+        post_response=_FakeResponse(200, {"ok": True}),
+    )
+    p = _configured_template(client)
+    res = p.request_likes("123456789", "BR", 220, dry_run=False)
+    assert res.outcome == ProviderOutcome.ACEPTADO
+    assert res.reported_likes is None
+    assert res.provider_request_id == ""
+
+
+def test_template_surfaces_a_documented_claim():
+    client = _FakeClient(
+        get_response=_FakeResponse(200, {"likes": 10}),
+        post_response=_FakeResponse(
+            200, {"ok": True, "request_id": "abc123", "likes_enviados": 220}
+        ),
+    )
+    p = _configured_template(client)
+    res = p.request_likes("123456789", "BR", 220, dry_run=False)
+    assert res.provider_request_id == "abc123"
+    assert res.reported_likes == 220

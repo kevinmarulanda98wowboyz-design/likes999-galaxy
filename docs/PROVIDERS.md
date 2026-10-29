@@ -24,6 +24,7 @@ Clasificación usada (ver `docs/RESEARCH.md`, §2):
 | `Boubarad/free-api-like-freefire` | Repo de tercero | — | **Sí, pero inseguro e inservible** | No documentado | **Comprometido** (credenciales y clave AES públicas) | Sin licencia | Auditado |
 | `mrjackff/FreeFire-Like-API` | Repo de tercero | — | **Sí, pero inseguro e inservible** | No documentado | **Caído** (dependencia externa con HTTP 402) | Sin licencia | Auditado |
 | **`legacyc7.com.br` ("LegacyC7 Loja")** | Tienda BR (revendedor) | **No** (8 rutas probadas: 404) | No aplica (SaaS cerrado) | BR (reportado) | Activo (2026-10-27) | ToS de tienda; **no** autoriza integración; opera con "contas bot" | Auditado |
+| **`hyperlikesff.com` ("HyperLikes")** | Revendedor con **API documentada** | **Sí, documentada** (`/docs`), de pago por `key` | No aplica (SaaS cerrado, panel propio) | **US, NA, SAC, BR** (en `/terminos`) | Activo (2026-10-28) | ToS propios; **prohíben** el abuso y **no** autorizan reventa ni integración; no afiliado a Garena | Documentado |
 | **"Legacy7" / "Legacy 7"** | **No identificado con certeza** | — | — | — | — | — | **Candidato: LegacyC7** (confianza media) |
 | **`simulated` (este proyecto)** | Adaptador interno | Sí (local) | Sí, es el propio código | BR, SAC, US, NA | Activo | Código propio del repo | **Alta** |
 
@@ -50,6 +51,34 @@ son los más peligrosos. La auditoría (2026-10-27) encontró:
 Conclusión: **no se reproducen, no se integran y no se usan como referencia de
 endpoints**. Solo se documentan como evidencia negativa. Los pares de
 credenciales hallados **no se copian** a este proyecto en ninguna forma.
+
+### Detalle: `hyperlikesff.com` ("HyperLikes")
+
+Único candidato de la lista con **documentación pública de API**. Se auditó
+**solo en lectura** el 2026-10-28 (ver `docs/evidence/hyperlikesff-public-probe.md`
+y `docs/HYPERLIKESFF-RESEARCH.md`).
+
+- **Contrato declarado** en `/docs`: base `https://hyperlikesff.com/api/v1`;
+  `GET /api/v1/like?key=…&target=<UID>&region=…` (envío) y
+  `GET /api/v1/check?key=…` (consultar la key). Cada envío = **220 likes**; el
+  mismo UID se puede reusar cada **24 h**.
+- **Regiones** según `/terminos`: **US, NA, SAC y BR** únicamente. La home
+  afirma "todo el mundo", pero los términos lo acotan: se toma la fuente
+  restrictiva.
+- **Credencial**: una `key` de pago, con cupo diario según plan (25/50/100
+  envíos/día, 30 días). El conteo diario se reinicia a las 19:00 hora de
+  Colombia.
+- **Por qué NO se integra:** (1) es un servicio de reventa **no afiliado a
+  Garena** y sus términos **no autorizan** integración ni reventa; (2) prohíben
+  explícitamente el uso indebido de su API; (3) exige pago por adelantado y sus
+  términos excluyen reembolsos; (4) no hay evidencia independiente de entrega.
+  No cumple los cinco criterios de integración de esta página.
+
+> Nota de nombres: `hyperlikesff.com` **no** es el proyecto "HYPER LIKE APP"
+> (Discord `discord.gg/hyperultra`) documentado en `docs/HYPERLIKE-RESEARCH.md`.
+> Son dominios y comunidades distintos.
+
+
 
 ## Criterios que debe cumplir un proveedor para poder integrarse
 

@@ -39,6 +39,13 @@ interface LikesApi {
     @POST("api/profile")
     suspend fun profile(@Body payload: ProfileRequestPayload): ProfileResponseDto
 
+    /**
+     * Read-only UID scan (M69). Returns a flat profile view with an explicit
+     * region status. It never dispatches a like and carries no credential.
+     */
+    @POST("api/scan")
+    suspend fun scan(@Body payload: ScanPayload): ProfileScanDto
+
     /** Search the local item catalog. Read-only. */
     @GET("api/catalog/search")
     suspend fun catalogSearch(

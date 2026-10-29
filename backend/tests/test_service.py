@@ -79,21 +79,30 @@ class TestStatusSemantics:
 
 
 class TestProviderFailures:
-    def test_timeout_is_fallido(self, session, make_provider, set_setting):
+    def test_timeout_is_incierto_not_a_confirmed_failure(self, session, make_provider, set_setting):
+        # A timeout may or may not have reached the provider: recording it as a
+        # confirmed failure would overstate what we know.
         set_setting("dry_run", False)
         make_provider(fail_mode="timeout")
         result = _submit(session)
-        assert result.request.status == RequestStatus.FALLIDO.value
+        assert result.request.status == RequestStatus.INCIERTO.value
         assert result.request.error_code == "timeout"
+        assert result.request.is_confirmed is False
 
-    def test_upstream_error_is_fallido(self, session, make_provider, set_setting):
+    def test_upstream_error_is_incierto_not_a_confirmed_failure(
+        self, session, make_provider, set_setting
+    ):
+        # A 502 may have been produced after the side effect was applied.
         set_setting("dry_run", False)
         make_provider(fail_mode="error")
         result = _submit(session)
-        assert result.request.status == RequestStatus.FALLIDO.value
+        assert result.request.status == RequestStatus.INCIERTO.value
         assert result.request.http_status == 502
+        assert result.request.is_confirmed is False
 
     def test_quota_rejection_is_fallido(self, session, make_provider, set_setting):
+        # A rejection is a confirmed failure: the provider refused outright, so
+        # nothing was dispatched and the outcome is not uncertain.
         set_setting("dry_run", False)
         make_provider(fail_mode="reject")
         result = _submit(session)
@@ -235,7 +244,7 @@ class TestPersistenceAndAudit:
         class LeakyProvider(make_provider().__class__):
             key = "leaky"
 
-            def request_likes(self, uid, region, amount, *, dry_run):
+            def request_likes(self, uid, region, amount, *, dry_run, operation_id=""):
                 result = super().request_likes(uid, region, amount, dry_run=dry_run)
                 result.raw_response["api_key"] = "super-secret-key"
                 result.raw_response["password"] = "hunter2"

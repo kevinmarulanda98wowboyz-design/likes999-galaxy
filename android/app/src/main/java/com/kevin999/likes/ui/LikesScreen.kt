@@ -345,6 +345,17 @@ private fun HistoryRow(item: LikeRequestDto) {
                 "No confirmado (sin evidencia verificada)"
             }
             Text(evidence, color = KevinMuted, fontSize = 12.sp)
+            Text(
+                VerificationLabels.summary(item.provenance, item.evidenceKind),
+                color = KevinMuted,
+                fontSize = 11.sp,
+            )
+            if (item.reportedLikes != null && item.likesAdded != null) {
+                val agrees = item.reportedMatchesMeasurement == true
+                val claim = "Proveedor reporta ${item.reportedLikes}; medido ${item.likesAdded}" +
+                    if (agrees) " (coincide)" else " (no coincide)"
+                Text(claim, color = KevinMuted, fontSize = 11.sp)
+            }
             if (item.errorCode.isNotEmpty()) {
                 Text(
                     "Error: ${item.errorCode} - ${item.errorMessage}",
@@ -364,6 +375,7 @@ private fun StatusBadge(status: String) {
     val color = when (status) {
         "confirmado" -> StatusConfirmed
         "no_confirmado" -> StatusUnconfirmed
+        "incierto" -> StatusUnconfirmed
         "simulado" -> StatusSimulated
         "enviado", "solicitado" -> StatusInFlight
         else -> StatusFailed

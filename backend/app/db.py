@@ -8,10 +8,12 @@ also appended to ``AuditEvent`` so history cannot be silently rewritten.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import logging
 from typing import Iterator
 
 from sqlalchemy import (
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
@@ -74,6 +76,22 @@ class LikeRequest(Base):
     verification_outcome: Mapped[str] = mapped_column(String(24), default="")
     http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
     latency_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    #: The provider's own identifier for the operation, when it returns one.
+    #: Lets a support ticket or a status query refer to the *same* operation
+    #: instead of a re-sent one. Empty when the provider gave none.
+    provider_request_id: Mapped[str] = mapped_column(String(64), default="")
+    #: The amount the provider *claims* it delivered. A claim, never a
+    #: measurement: it is stored for audit and for the "provider says X, we
+    #: measured Y" comparison, and never moves a request to ``confirmado``.
+    reported_likes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    #: Strength of the dispatch evidence (see ``app.evidence.EvidenceKind``):
+    #: ``none`` / ``caller_claim`` / ``provider_ack`` / ``signed``. Stored so the
+    #: UI can say *why* a result is or is not confirmed, instead of guessing.
+    evidence_kind: Mapped[str] = mapped_column(String(24), default="none")
+    #: Where the data came from: ``sample`` / ``cache`` / ``sandbox`` / ``real``.
+    #: Stored per request so a simulated run can never be read as a real one.
+    provenance: Mapped[str] = mapped_column(String(16), default="")
 
     error_code: Mapped[str] = mapped_column(String(64), default="")
     error_message: Mapped[str] = mapped_column(Text, default="")
@@ -142,6 +160,10 @@ class LikeRequest(Base):
             "likes_added": self.likes_added,
             "provider_outcome": self.provider_outcome,
             "verification_outcome": self.verification_outcome,
+            "provider_request_id": self.provider_request_id,
+            "reported_likes": self.reported_likes,
+            "evidence_kind": self.evidence_kind,
+            "provenance": self.provenance,
             "http_status": self.http_status,
             "latency_ms": self.latency_ms,
             "error_code": self.error_code,
@@ -159,6 +181,13 @@ class ApiClient(Base):
 
     Only the HMAC digest of the key is stored (``key_hash``); the plaintext
     secret is shown exactly once at creation time and never persisted.
+
+    M65 extends this row into a **commercial license**: a plan tier, a daily
+    quota, the credits reserved so far today, and an explicit UTC expiry. The
+    daily counter is named ``likes_reserved_today`` on purpose: it counts
+    *quota consumed by an accepted order*, never confirmed likes. The simulated
+    engine confirms nothing, so a single counter must not be read as
+    "likes delivered".
     """
 
     __tablename__ = "api_clients"
@@ -174,12 +203,43 @@ class ApiClient(Base):
     key_hash: Mapped[str] = mapped_column(String(64), index=True)
 
     active: Mapped[bool] = mapped_column(default=True)
+
+    # --- M65: license ----------------------------------------------------- #
+    #: Commercial plan. Empty means "use the configured policy default".
+    plan_tier: Mapped[str] = mapped_column(String(32), default="")
+    #: License state: ``active`` / ``suspended`` / ``revoked``. ``expired`` is
+    #: derived from ``expires_at``, never stored, so it cannot drift.
+    license_status: Mapped[str] = mapped_column(String(16), default="active")
+    #: Maximum credits usable per UTC day. 0 means "use the policy default".
+    daily_limit: Mapped[int] = mapped_column(Integer, default=0)
+    #: Credits reserved by accepted orders during ``quota_day``. Not confirmed likes.
+    likes_reserved_today: Mapped[int] = mapped_column(Integer, default=0)
+    #: UTC date (``YYYY-MM-DD``) the counter above belongs to.
+    quota_day: Mapped[str] = mapped_column(String(10), default="")
+    #: UTC instant the license stops being valid. Null means "no expiry set".
+    expires_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
+    )
     last_used_at: Mapped[dt.datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
     revoked_at: Mapped[dt.datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+
+    # Integrity for freshly created databases. Existing databases keep working
+    # (``create_all`` never alters a table) and are enforced in
+    # ``app.licenses`` instead; that gap is documented, not hidden.
+    __table_args__ = (
+        CheckConstraint("daily_limit >= 0", name="ck_api_clients_daily_limit_non_negative"),
+        CheckConstraint(
+            "likes_reserved_today >= 0", name="ck_api_clients_reserved_non_negative"
+        ),
     )
 
     def to_dict(self) -> dict:
@@ -190,9 +250,54 @@ class ApiClient(Base):
             "role": self.role,
             "key_prefix": self.key_prefix,
             "active": self.active,
+            "plan_tier": self.plan_tier,
+            "license_status": self.license_status,
+            "daily_limit": self.daily_limit,
+            #: Quota consumed by accepted orders today. NOT confirmed likes.
+            "likes_reserved_today": self.likes_reserved_today,
+            "quota_day": self.quota_day,
+            "expires_at": self.expires_at.isoformat() if self.expires_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
             "last_used_at": self.last_used_at.isoformat() if self.last_used_at else None,
             "revoked_at": self.revoked_at.isoformat() if self.revoked_at else None,
+        }
+
+
+class OrderEventRow(Base):
+    """Persistent outbox row (M64 schema) written inside the order transaction.
+
+    This mirrors the table :class:`app.order_events.OutboxStore` creates, column
+    for column, so both can read the same file. The difference is *when* it is
+    written: this model is inserted through the caller's SQLAlchemy session, so
+    the ``order.queued`` event commits in the **same transaction** as the order
+    that produced it. ``OutboxStore`` remains the standalone, file-based writer
+    used by the M64 lab path.
+    """
+
+    __tablename__ = "order_events"
+
+    event_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    event: Mapped[str] = mapped_column(String(64), index=True)
+    correlation_id: Mapped[str] = mapped_column(String(64), index=True)
+    order_id: Mapped[str] = mapped_column(String(64), index=True)
+    at: Mapped[str] = mapped_column(String(40))
+    payload: Mapped[str] = mapped_column(Text, default="{}")
+    delivered: Mapped[int] = mapped_column(Integer, default=0)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    note: Mapped[str] = mapped_column(Text, default="")
+
+    def to_dict(self) -> dict:
+        return {
+            "event_id": self.event_id,
+            "event": self.event,
+            "correlation_id": self.correlation_id,
+            "order_id": self.order_id,
+            "at": self.at,
+            "payload": json.loads(self.payload or "{}"),
+            "delivered": bool(self.delivered),
+            "attempts": self.attempts,
+            "note": self.note,
         }
 
 
@@ -511,6 +616,55 @@ class RateLimitCounter(Base):
     count: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class WhatsappIdentity(Base):
+    """M66 — Vinculacion explicita entre un numero y un cliente autorizado.
+
+    Un numero de WhatsApp **no** hereda los permisos de una licencia por el mero
+    hecho de escribir al bot. Solo un numero registrado aqui (y con
+    ``active=True``) puede ejecutar comandos protegidos, y siempre opera como el
+    cliente al que esta vinculado: nunca puede elegir un ``client_id``.
+
+    No se guarda el numero completo en claro en ningun log; la columna almacena
+    el numero normalizado (solo digitos) porque es la clave de la vinculacion.
+    La vinculacion la crea un administrador; el bot no puede auto-vincularse.
+    """
+
+    __tablename__ = "whatsapp_identities"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    #: Numero normalizado (solo digitos, sin ``+`` ni espacios). Unico.
+    wa_number: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    #: Cliente al que queda vinculado este numero.
+    client_id: Mapped[int] = mapped_column(ForeignKey("api_clients.id"), index=True)
+    active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    revoked_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class WhatsappEvent(Base):
+    """M66 — Idempotencia de eventos del webhook de WhatsApp.
+
+    Los proveedores de mensajeria reenvian eventos. Se registra el ``event_id``
+    fiable del proveedor (``entry[].changes[].value.messages[].id``) **antes** de
+    ejecutar el comando, para que un reenvio no cree una segunda orden ni consuma
+    cuota dos veces.
+
+    No se guarda el texto del mensaje ni el numero: solo el id del evento, su
+    resultado y el instante. La clave primaria es el propio ``event_id``.
+    """
+
+    __tablename__ = "whatsapp_events"
+
+    event_id: Mapped[str] = mapped_column(String(160), primary_key=True)
+    #: ``procesado`` / ``rechazado`` / ``duplicado``.
+    outcome: Mapped[str] = mapped_column(String(16), default="")
+    #: Codigo de resultado del comando, sin datos personales.
+    result_code: Mapped[str] = mapped_column(String(48), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
 def _build_engine(database_url: str):
     """Create an engine, hardening SQLite against concurrent writers.
 
@@ -604,13 +758,60 @@ def _apply_lightweight_migrations() -> None:
         return
 
     existing = {col["name"] for col in inspector.get_columns("like_requests")}
-    additions = {"actor": "VARCHAR(64) DEFAULT ''"}
+    additions = {
+        "actor": "VARCHAR(64) DEFAULT ''",
+        "provider_request_id": "VARCHAR(64) DEFAULT ''",
+        "reported_likes": "INTEGER",
+        "evidence_kind": "VARCHAR(24) DEFAULT 'none'",
+        "provenance": "VARCHAR(16) DEFAULT ''",
+    }
     for column, ddl in additions.items():
         if column not in existing:
             with _engine.begin() as conn:
                 conn.execute(text(f"ALTER TABLE like_requests ADD COLUMN {column} {ddl}"))
 
     _ensure_idempotency_unique_index()
+    _migrate_api_clients_license_columns()
+
+
+#: Columns M65 adds to ``api_clients``. Each entry is ``(name, ddl)``; the DDL is
+#: applied with ``ALTER TABLE ... ADD COLUMN`` only when the column is missing,
+#: so running ``init_db`` twice is a no-op and existing rows are never touched.
+_API_CLIENT_LICENSE_COLUMNS: dict[str, str] = {
+    "plan_tier": "VARCHAR(32) DEFAULT ''",
+    "license_status": "VARCHAR(16) DEFAULT 'active'",
+    "daily_limit": "INTEGER DEFAULT 0",
+    "likes_reserved_today": "INTEGER DEFAULT 0",
+    "quota_day": "VARCHAR(10) DEFAULT ''",
+    "expires_at": "DATETIME",
+    "updated_at": "DATETIME",
+}
+
+
+def _migrate_api_clients_license_columns() -> None:
+    """Add the M65 license columns to an existing ``api_clients`` table.
+
+    Non-destructive and idempotent: it only adds missing columns, never drops or
+    rewrites one, and never touches a row's data. Databases created fresh by
+    ``create_all`` already have these columns, so this is a no-op there. The
+    ``CHECK`` constraints that guard the counters are declared on the model, so
+    fresh databases get them; SQLite cannot add a constraint to an existing
+    table without rebuilding it, and rebuilding would rewrite user data, so
+    existing databases keep the application-level guard in :mod:`app.licenses`
+    instead. That difference is documented in ``docs/MISSION65_LICENSES.md``.
+    """
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    if "api_clients" not in inspector.get_table_names():
+        return
+
+    existing = {col["name"] for col in inspector.get_columns("api_clients")}
+    for column, ddl in _API_CLIENT_LICENSE_COLUMNS.items():
+        if column not in existing:
+            with _engine.begin() as conn:
+                conn.execute(text(f"ALTER TABLE api_clients ADD COLUMN {column} {ddl}"))
+            logger.info("Migracion M65: anadida columna api_clients.%s", column)
 
 
 def _ensure_idempotency_unique_index() -> None:

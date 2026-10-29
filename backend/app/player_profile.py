@@ -264,6 +264,20 @@ class PlayerProfile:
     source: str = ""
     fetched_at: dt.datetime | None = None
 
+    #: The account id the *service reported* in its payload, when it differs
+    #: from the requested ``uid`` or when the payload carried one. Kept separate
+    #: from :attr:`uid` (what we asked for) so an identity mismatch is visible
+    #: and can block a reading, instead of being silently overwritten.
+    reported_uid: str = ""
+
+    #: Which issuer the reported account id belongs to. ``free_fire`` for the
+    #: game's own UID; a third-party issuer (e.g. ``facebook``) when the payload
+    #: only carried a linked social account id. This is what stops a Facebook
+    #: account id from being mistaken for a Free Fire UID: they are different
+    #: identifiers from different issuers, and a reading is only comparable when
+    #: both the value *and* the issuer match.
+    reported_uid_issuer: str = ""
+
     #: Basic information.
     nickname: Field = dc_field(default_factory=_not_queried)
     region: Field = dc_field(default_factory=_not_queried)
@@ -273,6 +287,9 @@ class PlayerProfile:
     account_created_at: Field = dc_field(default_factory=_not_queried)
     last_login_at: Field = dc_field(default_factory=_not_queried)
     release_version: Field = dc_field(default_factory=_not_queried)
+    #: Prime subscription detail, when the service exposes it. A raw code with
+    #: no confirmed catalog meaning; rendered as a secondary label.
+    prime_privilege: Field = dc_field(default_factory=_not_queried)
 
     #: Social.
     signature: Field = dc_field(default_factory=_not_queried)
@@ -288,6 +305,12 @@ class PlayerProfile:
     cs_points: Field = dc_field(default_factory=_not_queried)
     cs_max_rank: Field = dc_field(default_factory=_not_queried)
     season_id: Field = dc_field(default_factory=_not_queried)
+    #: Whether the profile *displays* each rank, from ``showRank``/``showBrRank``/
+    #: ``showCsRank``. These are presentation flags the game returns; we surface
+    #: them instead of guessing visibility.
+    show_rank: Field = dc_field(default_factory=_not_queried)
+    show_br_rank: Field = dc_field(default_factory=_not_queried)
+    show_cs_rank: Field = dc_field(default_factory=_not_queried)
     #: Match statistics. Only a source that exposes a stats endpoint can fill
     #: these; the profile endpoint does not, so they stay ``no_consultado``.
     matches: Field = dc_field(default_factory=_not_queried)
@@ -315,6 +338,14 @@ class PlayerProfile:
     pet_skin_id: Field = dc_field(default_factory=_not_queried)
     pet_skill_id: Field = dc_field(default_factory=_not_queried)
 
+    #: Credit score / reputation, only when the service returns it.
+    credit_score: Field = dc_field(default_factory=_not_queried)
+
+    #: The region the caller *asked for*, kept separate from :attr:`region`
+    #: (which is what the service returned). A mismatch is data, not noise: we
+    #: never silently overwrite one with the other.
+    requested_region: Field = dc_field(default_factory=_not_queried)
+
     #: Equipped cosmetics, enriched from the catalog when available.
     equipped: list[EquippedItem] = dc_field(default_factory=list)
 
@@ -326,15 +357,19 @@ class PlayerProfile:
             "uid": self.uid,
             "source": self.source,
             "fetched_at": self.fetched_at.isoformat() if self.fetched_at else None,
+            "reported_uid": self.reported_uid,
+            "reported_uid_issuer": self.reported_uid_issuer,
             "basic": {
                 "nickname": self.nickname.to_dict(),
                 "region": self.region.to_dict(),
+                "requested_region": self.requested_region.to_dict(),
                 "level": self.level.to_dict(),
                 "exp": self.exp.to_dict(),
                 "likes": self.likes.to_dict(),
                 "account_created_at": self.account_created_at.to_dict(),
                 "last_login_at": self.last_login_at.to_dict(),
                 "release_version": self.release_version.to_dict(),
+                "prime_privilege": self.prime_privilege.to_dict(),
             },
             "social": {
                 "signature": self.signature.to_dict(),
@@ -350,6 +385,9 @@ class PlayerProfile:
                 "cs_points": self.cs_points.to_dict(),
                 "cs_max_rank": self.cs_max_rank.to_dict(),
                 "season_id": self.season_id.to_dict(),
+                "show_rank": self.show_rank.to_dict(),
+                "show_br_rank": self.show_br_rank.to_dict(),
+                "show_cs_rank": self.show_cs_rank.to_dict(),
                 "matches": self.matches.to_dict(),
                 "wins": self.wins.to_dict(),
                 "kills": self.kills.to_dict(),
@@ -375,6 +413,9 @@ class PlayerProfile:
                 "pet_skin_id": self.pet_skin_id.to_dict(),
                 "pet_skill_id": self.pet_skill_id.to_dict(),
             },
+            "credit": {
+                "credit_score": self.credit_score.to_dict(),
+            },
             "equipped": [item.to_dict() for item in self.equipped],
             "sections": dict(self.sections),
         }
@@ -389,6 +430,52 @@ class ProfileFetchStatus(str, Enum):
     ERROR = "error"
 
 
+class ProfileErrorCode(str, Enum):
+    """Machine-readable reason a fetch did not yield a profile.
+
+    ``status`` alone is too coarse: "error" covers a refused credential, a rate
+    limit and a timeout, and a client that shows the same message for all three
+    tells the operator nothing actionable. This code is the finer half of the
+    pair ``(status, error_code)``, which together name one of the distinct
+    outcomes the mission requires us to keep apart.
+
+    It is ``None`` on a successful fetch (and on the "region ambiguous" case,
+    which is not an error but a request for the caller to choose).
+    """
+
+    FUENTE_NO_CONFIGURADA = "fuente_no_configurada"
+    UID_INVALIDO = "uid_invalido"
+    REGION_REQUERIDA = "region_requerida"
+    REGION_INVALIDA = "region_invalida"
+    SOLICITUD_INVALIDA = "solicitud_invalida"
+    NO_ENCONTRADO = "no_encontrado"
+    AUTENTICACION = "autenticacion"
+    LIMITE_ALCANZADO = "limite_alcanzado"
+    SATURADO = "saturado"
+    TIMEOUT = "timeout"
+    ERROR_TEMPORAL = "error_temporal"
+    RESPUESTA_MALFORMADA = "respuesta_malformada"
+    RESPUESTA_EXCESIVA = "respuesta_excesiva"
+    FUENTE_ERROR = "fuente_error"
+
+
+class ProfileDataStatus(str, Enum):
+    """What kind of data the response carries, in one field.
+
+    A client should not have to combine ``is_real_data`` with a source key to
+    answer "is this a real player, a sample, or nothing?" — that inference is
+    easy to get wrong. This is the single explicit answer.
+
+    * ``real_verificado`` — a real source returned a usable profile.
+    * ``simulado``        — the source is a development sample, labelled as such.
+    * ``no_disponible``   — no profile at all (error, not found, not configured).
+    """
+
+    REAL_VERIFICADO = "real_verificado"
+    SIMULADO = "simulado"
+    NO_DISPONIBLE = "no_disponible"
+
+
 @dataclass
 class ProfileFetch:
     """A fetch attempt: the profile (if any) plus how complete it is."""
@@ -400,6 +487,12 @@ class ProfileFetch:
     detail: str = ""
     http_status: int | None = None
     latency_ms: int | None = None
+    #: The region code the caller asked for, when one was supplied. Kept apart
+    #: from :attr:`region` (what the service reported) so a mismatch can be
+    #: surfaced instead of silently resolved.
+    requested_region: str | None = None
+    #: Finer reason for a non-success outcome; see :class:`ProfileErrorCode`.
+    error_code: str | None = None
 
     @property
     def found(self) -> bool:
@@ -408,13 +501,54 @@ class ProfileFetch:
             ProfileFetchStatus.PARCIAL,
         )
 
+    @property
+    def has_real_profile(self) -> bool:
+        """True only when a usable profile actually came back from the source.
+
+        Being *capable* of returning real data (``ProfileSource.returns_real_data``)
+        is not the same as having returned it. An authentication failure, a
+        timeout, a rate limit or a 404 leaves us with no profile at all, so the
+        answer must not be labelled real. This ties "real" to the response we
+        actually received, not to the adapter's intent.
+        """
+        return self.found and self.profile is not None
+
+    @property
+    def region_mismatch(self) -> bool:
+        """True only when both regions are known and disagree.
+
+        This is *evidence*, not an error: the game can answer a query sent to
+        one regional endpoint with a profile that lives on another. We report
+        the discrepancy rather than overwriting either value.
+        """
+        if not self.requested_region or not self.region:
+            return False
+        return self.requested_region.strip().upper() != self.region.strip().upper()
+
+    def data_status(self, *, returns_real_data: bool) -> str:
+        """Classify what this fetch carries, from the adapter's capability plus
+        whether a profile actually came back.
+
+        A real adapter that was refused, timed out or 404'd produced no profile,
+        so the answer is ``no_disponible`` — never ``real_verificado``. And a
+        sample adapter can never be ``real_verificado``, whatever it returned.
+        """
+        if self.profile is None:
+            return ProfileDataStatus.NO_DISPONIBLE.value
+        if returns_real_data and self.has_real_profile:
+            return ProfileDataStatus.REAL_VERIFICADO.value
+        return ProfileDataStatus.SIMULADO.value
+
     def to_dict(self) -> dict:
         return {
             "uid": self.uid,
             "status": self.status.value,
             "region": self.region,
+            "requested_region": self.requested_region,
+            "region_mismatch": self.region_mismatch,
             "detail": self.detail,
             "http_status": self.http_status,
             "latency_ms": self.latency_ms,
+            "error_code": self.error_code,
             "profile": self.profile.to_dict() if self.profile else None,
         }

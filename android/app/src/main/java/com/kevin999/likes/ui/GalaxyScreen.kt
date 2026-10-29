@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kevin999.likes.data.EquippedItemDto
+import com.kevin999.likes.data.ProfileScanDto
 import com.kevin999.likes.ui.theme.GalaxyColors
 
 /**
@@ -87,6 +88,13 @@ fun GalaxyScreen(vm: GalaxyViewModel) {
 
             state.notice?.let { notice ->
                 Banner(notice, GalaxyColors.Info)
+                Spacer(Modifier.height(12.dp))
+            }
+
+            // M69: the flat scan result, shown independently of the full
+            // profile. It is read-only and carries no delivery claim.
+            state.scan?.let { scan ->
+                ScanCard(scan)
                 Spacer(Modifier.height(12.dp))
             }
 
@@ -214,21 +222,138 @@ private fun SearchCard(state: GalaxyUiState, vm: GalaxyViewModel) {
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(12.dp))
-        Button(
-            onClick = vm::explore,
-            enabled = !state.busy,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = GalaxyColors.PurpleDeep),
-        ) {
-            if (state.busy) {
-                CircularProgressIndicator(
-                    color = GalaxyColors.TextPrimary,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.width(20.dp).height(20.dp),
-                )
-            } else {
-                Text("EXPLORAR PERFIL", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = vm::explore,
+                enabled = !state.busy,
+                modifier = Modifier.weight(1f).height(52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = GalaxyColors.PurpleDeep),
+            ) {
+                if (state.busy) {
+                    CircularProgressIndicator(
+                        color = GalaxyColors.TextPrimary,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.width(20.dp).height(20.dp),
+                    )
+                } else {
+                    Text("EXPLORAR PERFIL", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
             }
+            Button(
+                onClick = vm::scan,
+                enabled = !state.scanBusy,
+                modifier = Modifier.weight(1f).height(52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = GalaxyColors.SurfaceHigh),
+            ) {
+                if (state.scanBusy) {
+                    CircularProgressIndicator(
+                        color = GalaxyColors.Cyan,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.width(20.dp).height(20.dp),
+                    )
+                } else {
+                    Text("ESCANEAR UID", color = GalaxyColors.Cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Text(
+            "Escaneo: solo lectura. Nunca envia likes ni pide contrasena.",
+            color = GalaxyColors.TextMuted,
+            fontSize = 11.sp,
+        )
+    }
+}
+
+/**
+ * The M69 flat scan result.
+ *
+ * Every "unknown" is rendered as unknown: an unconfirmed region is never shown
+ * as a code, and a sample payload is labelled a demo. Nothing here is a delivery
+ * claim, so there is no "likes added" anywhere on this card.
+ */
+@Composable
+private fun ScanCard(scan: ProfileScanDto) {
+    GalaxyCard {
+        SectionTitle("Escaneo de UID")
+        Spacer(Modifier.height(6.dp))
+        Text(scan.uid, color = GalaxyColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Region: ${scan.regionLabel()}",
+            color = if (scan.hasConfirmedRegion) GalaxyColors.TextSecondary else GalaxyColors.Warning,
+            fontSize = 13.sp,
+        )
+        if (scan.regionNote.isNotBlank()) {
+            Text(scan.regionNote, color = GalaxyColors.TextMuted, fontSize = 11.sp)
+        }
+        if (scan.candidateRegions.isNotEmpty() && !scan.hasConfirmedRegion) {
+            Text(
+                "Candidatas: ${scan.candidateRegions.joinToString(", ")}",
+                color = GalaxyColors.TextMuted,
+                fontSize = 11.sp,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        if (!scan.found) {
+            Text(
+                scan.detail.ifBlank { "UID no encontrado o sin datos." },
+                color = GalaxyColors.Warning,
+                fontSize = 13.sp,
+            )
+        } else {
+            Text(
+                "Apodo: ${scan.nickname ?: "desconocido"}",
+                color = GalaxyColors.TextSecondary,
+                fontSize = 13.sp,
+            )
+            Text(
+                "Nivel: ${scan.level?.toString() ?: "desconocido"}",
+                color = GalaxyColors.TextSecondary,
+                fontSize = 13.sp,
+            )
+            Text(
+                "Likes: ${scan.likes?.toString() ?: "desconocido"}",
+                color = GalaxyColors.TextSecondary,
+                fontSize = 13.sp,
+            )
+            // Ranks (M72): always shown, so an absent or hidden rank is explicit
+            // rather than silently missing from the card.
+            Text(
+                "Rango BR: ${scan.rankLabel("br")}",
+                color = GalaxyColors.TextSecondary,
+                fontSize = 13.sp,
+            )
+            Text(
+                "Rango CS: ${scan.rankLabel("cs")}",
+                color = GalaxyColors.TextSecondary,
+                fontSize = 13.sp,
+            )
+            if (scan.equipped.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Equipamiento (${scan.equipped.size}):",
+                    color = GalaxyColors.TextSecondary,
+                    fontSize = 12.sp,
+                )
+                scan.equipped.take(8).forEach { item ->
+                    Text(
+                        "  ${item.slot}: ${item.name ?: item.itemId}",
+                        color = GalaxyColors.TextMuted,
+                        fontSize = 11.sp,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        // Provenance is always stated, so sample data can never pass as real.
+        Text(
+            if (scan.isRealData) "Datos: reales (fuente ${scan.source})."
+            else "Datos: DEMO (fuente ${scan.source}). No es el perfil real.",
+            color = if (scan.isRealData) GalaxyColors.TextMuted else GalaxyColors.Warning,
+            fontSize = 11.sp,
+        )
+        scan.consultedAt?.let {
+            Text("Consultado: $it", color = GalaxyColors.TextMuted, fontSize = 11.sp)
         }
     }
 }

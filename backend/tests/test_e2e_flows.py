@@ -283,7 +283,7 @@ def test_flow_k_timeout_is_not_retried(session, set_setting, temp_db):
     assert decision.requires_status_check is True
 
 
-def test_flow_k_timeout_request_fails_without_confirmation(client, set_setting):
+def test_flow_k_timeout_request_is_incierto_without_confirmation(client, set_setting):
     provider = SimulatedProvider(fail_mode="timeout", base_latency_ms=0)
     reset_registry_for_tests()
     register(provider)
@@ -291,7 +291,8 @@ def test_flow_k_timeout_request_fails_without_confirmation(client, set_setting):
     set_setting("dry_run", False)
     r = client.post("/api/requests", json={"uid": "123456789", "region": "BR", "amount": 10})
     req = r.json()["request"]
-    assert req["status"] == "fallido"
+    # A timeout is unknown, not a confirmed failure.
+    assert req["status"] == "incierto"
     assert req["is_confirmed"] is False
     assert req["error_code"] == "timeout"
 
@@ -316,7 +317,7 @@ def test_flow_l_provider_failure_never_confirms(client, set_setting):
     r = client.post("/api/requests", json={"uid": "123456789", "region": "BR", "amount": 10})
     req = r.json()["request"]
     assert req["is_confirmed"] is False
-    assert req["status"] in {"fallido", "no_confirmado"}
+    assert req["status"] in {"incierto", "no_confirmado"}
 
 
 # =========================================================================== #

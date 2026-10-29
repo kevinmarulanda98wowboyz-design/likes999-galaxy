@@ -13,13 +13,53 @@ different risk profiles.
 
 from __future__ import annotations
 
-from .base import CounterReading, DispatchResult, LikeProvider, ProviderError
+from .base import (
+    CounterReading,
+    DispatchResult,
+    LikeProvider,
+    ProviderError,
+    StatusQueryResult,
+)
+from .conformance import (
+    CONTRACT,
+    CheckResult,
+    ConformanceReport,
+    ContractField,
+    ProviderContract,
+    build_http_transport,
+    run_conformance,
+)
+from .native import (
+    DispatchTransport,
+    HttpJsonTransport,
+    Likes999NativeProvider,
+    NativeOperationState,
+    NullTransport,
+    TransportAccepted,
+    TransportError,
+)
 from .profile import (
     FAILED_STATUSES,
     OfflineCatalogResolver,
     ProfileResolver,
     ProfileResult,
     ResolutionStatus,
+)
+from .discovery import (
+    KINDS as DISCOVERY_KINDS,
+    LEVELS as DISCOVERY_LEVELS,
+    Evidence as DiscoveryEvidence,
+    ProviderRecord as DiscoveryRecord,
+    by_key as discovery_by_key,
+    catalog as discovery_catalog,
+    comparable as discovery_comparable,
+)
+from .response_schema import (
+    VERDICTS as RESPONSE_VERDICTS,
+    NormalizedResponse,
+    detect_shape,
+    explain_fields,
+    normalize,
 )
 from .remote_profile import RemoteProfileResolver
 from .simulated import SimulatedProvider
@@ -93,14 +133,109 @@ def dispatch_allowed(provider: LikeProvider) -> tuple[bool, str]:
     return (True, "")
 
 
+def build_configured_provider() -> LikeProvider | None:
+    """Build the real dispatch adapter from the environment, if configured.
+
+    This mirrors :func:`active_resolver`: the *values* (base URL, key, paths,
+    authorization reference) come from the environment, never from the
+    repository. Returns ``None`` when nothing real is configured, so the
+    registry keeps only ``simulated``.
+
+    Fail-closed by construction: the adapter is only returned when **all** of
+    base URL, key, read path and dispatch path are present. Even then it is
+    built with ``authorized`` set from the presence of an authorization
+    reference, and the pipeline's own ``dispatch_allowed`` gate still has the
+    final say. A missing authorization reference therefore yields an inert
+    adapter, never a live one.
+    """
+    from ..config import settings
+
+    if not (
+        settings.provider_base_url
+        and settings.provider_api_key
+        and settings.provider_read_path
+        and settings.provider_dispatch_path
+    ):
+        return None
+
+    provider = TemplateLikeProvider(
+        base_url=settings.provider_base_url,
+        api_key=settings.provider_api_key,
+        read_path=settings.provider_read_path,
+        dispatch_path=settings.provider_dispatch_path,
+        authorized=bool(settings.provider_authorization_reference),
+        authorization_reference=settings.provider_authorization_reference,
+        timeout=settings.provider_timeout_seconds,
+    )
+    if settings.provider_regions:
+        provider.regions = tuple(settings.provider_regions)
+    return provider
+
+
+def build_native_provider() -> LikeProvider | None:
+    """Build our own provider when the configuration asks for it.
+
+    Returns ``None`` unless ``LIKES999_PROVIDER=native``. Even then the provider
+    is built with an :class:`HttpJsonTransport` only when a base URL, a key and
+    both paths are configured; otherwise it is built with :class:`NullTransport`
+    and therefore *inert* (it refuses every real dispatch). The authorization
+    reference, as everywhere else, is what decides whether the pipeline's own
+    ``dispatch_allowed`` gate will let a real side effect through.
+    """
+    from ..config import settings
+
+    if settings.active_provider != "native":
+        return None
+
+    transport: DispatchTransport
+    if (
+        settings.provider_base_url
+        and settings.provider_api_key
+        and settings.provider_read_path
+        and settings.provider_dispatch_path
+    ):
+        transport = HttpJsonTransport(
+            base_url=settings.provider_base_url,
+            api_key=settings.provider_api_key,
+            read_path=settings.provider_read_path,
+            dispatch_path=settings.provider_dispatch_path,
+            regions=tuple(settings.provider_regions),
+            timeout=settings.provider_timeout_seconds,
+        )
+    else:
+        transport = NullTransport()
+
+    return Likes999NativeProvider(
+        transport,
+        authorized=bool(settings.provider_authorization_reference),
+        authorization_reference=settings.provider_authorization_reference,
+        regions=tuple(settings.provider_regions),
+    )
+
+
 def reset_registry_for_tests() -> None:
     _REGISTRY.clear()
     register(SimulatedProvider())
+    configured = build_configured_provider()
+    if configured is not None:
+        register(configured)
+    native = build_native_provider()
+    if native is not None:
+        register(native)
     reset_resolvers_for_tests()
 
 
-# Default registry: simulated only.
+# Default registry: simulated only, unless a real provider is configured from
+# the environment. The configured adapter is *registered* (so it can be listed
+# and selected) but stays inert until its authorization is documented and the
+# dry-run flag is lifted -- see ``dispatch_allowed``.
 register(SimulatedProvider())
+_configured = build_configured_provider()
+if _configured is not None:
+    register(_configured)
+_native = build_native_provider()
+if _native is not None:
+    register(_native)
 
 
 # --------------------------------------------------------------------------- #
@@ -167,8 +302,25 @@ __all__ = [
     "RemoteProfileResolver",
     "ResolutionStatus",
     "SimulatedProvider",
+    "StatusQueryResult",
     "TemplateLikeProvider",
     "active_resolver",
+    "build_configured_provider",
+    "build_native_provider",
+    "DispatchTransport",
+    "HttpJsonTransport",
+    "Likes999NativeProvider",
+    "NativeOperationState",
+    "NullTransport",
+    "TransportAccepted",
+    "TransportError",
+    "CONTRACT",
+    "CheckResult",
+    "ConformanceReport",
+    "ContractField",
+    "ProviderContract",
+    "build_http_transport",
+    "run_conformance",
     "dispatch_allowed",
     "get_provider",
     "get_resolver",
@@ -178,4 +330,16 @@ __all__ = [
     "register_resolver",
     "reset_registry_for_tests",
     "reset_resolvers_for_tests",
+    "DISCOVERY_KINDS",
+    "DISCOVERY_LEVELS",
+    "DiscoveryEvidence",
+    "DiscoveryRecord",
+    "discovery_by_key",
+    "discovery_catalog",
+    "discovery_comparable",
+    "RESPONSE_VERDICTS",
+    "NormalizedResponse",
+    "detect_shape",
+    "explain_fields",
+    "normalize",
 ]

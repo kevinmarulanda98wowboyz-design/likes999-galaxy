@@ -61,6 +61,7 @@ th{color:var(--dim);font-weight:600;font-size:12px;text-transform:uppercase}
 .badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700}
 .recibida,.en_cola{background:#1e3a5f;color:var(--info)}
 .enviada_por_proveedor{background:#3a2a4a;color:#c084fc}
+.incierta{background:#4a3a10;color:var(--warn)}
 .confirmada{background:#14432b;color:var(--ok)}
 .no_disponible{background:#4a3a10;color:var(--warn)}
 .rechazada,.error{background:#4a1a1a;color:var(--bad)}
@@ -157,7 +158,8 @@ def portal_home(
         _HEAD.format(title="LIKES 999 GALAXY", style=_STYLE)
         + _header(
             "Portal de participantes", test_notice=True,
-            links='<a href="/portal/consulta">Consultar estado</a> '
+            links='<a href="/consulta">Descubrir perfil</a> '
+            '<a href="/portal/consulta">Consultar estado</a> '
             '<a href="/privacidad">Privacidad</a>',
         )
         + '<div class="wrap">'
@@ -547,6 +549,7 @@ def admin_dashboard(
             ("Sin confirmar", metrics.get("unconfirmed_requests", 0)),
             ("Rechazadas", metrics.get("rejected_requests", 0)),
             ("Fallidas", metrics.get("failed_requests", 0)),
+            ("Inciertas", metrics.get("uncertain_requests", 0)),
             ("Likes confirmados", metrics.get("confirmed_likes_total", 0)),
         ]
     )
@@ -816,7 +819,8 @@ def landing(*, provider_available: bool, allowed_regions: list[str]) -> str:
         "contrasena ni codigos de acceso.</p>"
         + availability
         + '<div class="row" style="margin-top:6px">'
-        + '<a class="btn" href="/portal">Registrar una solicitud</a>'
+        + '<a class="btn" href="/consulta">Descubrir un perfil</a>'
+        + '<a class="btn sec" href="/portal">Registrar una solicitud</a>'
         + '<a class="btn sec" href="/portal/consulta">Consultar mi solicitud</a>'
         + '<a class="btn sec" href="/privacidad">Privacidad</a>'
         + "</div></div>"

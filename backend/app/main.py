@@ -25,20 +25,33 @@ import datetime as dt
 import hmac
 import ipaddress
 import logging
+import secrets
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from . import api_versioning
 from . import db as db_module
+from . import galaxy_page
+from . import galaxy_web
 from . import public_portal
 from . import views
 from .config import settings
 from .db import ApiClient, AuditEvent, LikeRequest, get_session, init_db
+from .dependencies import authenticated_client, licensed_client_context
 from .domain import PublicStatus, RequestSource, Role
 from .galaxy import get_galaxy_service
+from .licenses import (
+    ANNUAL_LICENSE_DAYS,
+    LicenseError,
+    annual_expiry,
+    license_view,
+)
 from .providers import active_resolver, get_provider, list_providers
+from .rate_limiter import check_orders, check_sensitive, check_whatsapp_webhook
+from .repository import make_repository
 from .schemas import (
     ApiClientCreated,
     ApiClientIn,
@@ -61,6 +74,10 @@ from .schemas import (
     GatewayEstimateIn,
     GatewayEstimateOut,
     HealthOut,
+    LicenseOrderIn,
+    LicenseOrderOut,
+    LicenseOut,
+    LicenseRenewIn,
     LikeRequestIn,
     LikeRequestOut,
     MetricsOut,
@@ -70,8 +87,14 @@ from .schemas import (
     ProfileOut,
     ProfileRequestIn,
     ProfileResponseOut,
+    ProfileScanOut,
+    PublicProfileResponse,
     ProviderOut,
     ResolveRequestIn,
+    SandboxDispatchIn,
+    SandboxDispatchOut,
+    SandboxStatusOut,
+    ScanEquippedItemOut,
     VerificationPolicyOut,
     VerificationRequestIn,
     VerificationResultOut,
@@ -89,7 +112,13 @@ from .security import (
     require_admin_credentials,
     require_client,
     require_role,
+    verify_api_key,
     verify_password,
+)
+from .whatsapp.schemas import (
+    WhatsappIdentityIn,
+    WhatsappIdentityOut,
+    WhatsappWebhookOut,
 )
 from .sessions import (
     SESSION_COOKIE,
@@ -108,6 +137,7 @@ from .ratelimit import (
     check_public_write,
 )
 from .validation import ValidationError, normalize_region, normalize_uid
+from .webhook_routes import router as webhook_router
 
 logger = logging.getLogger("likes999")
 
@@ -122,6 +152,13 @@ app = FastAPI(
     redoc_url="/redoc" if settings.enable_api_docs else None,
     openapi_url="/openapi.json" if settings.enable_api_docs else None,
 )
+
+# M63: webhooks B2B. Montado aparte; las rutas exigen clave de API.
+app.include_router(webhook_router)
+
+# M67: /api/v1 es el prefijo canonico. /api sigue respondiendo, pero con la
+# cabecera Warning de deprecacion y una traza de auditoria en el log.
+api_versioning.install(app)
 
 
 @app.on_event("startup")
@@ -165,6 +202,30 @@ def _client_ip(request: Request) -> str:
     return request.client.host if request.client else ""
 
 
+def _enforce_rate_limit(result: tuple[bool, int]) -> None:
+    """Raise HTTP 429 with a structured error and ``Retry-After`` when refused.
+
+    M66. Shared by every rate-limited endpoint so the refusal contract is
+    identical everywhere: a structured ``code``/``message`` detail plus a
+    ``Retry-After`` header when the wait is known.
+    """
+    allowed, retry_after = result
+    if allowed:
+        return
+    headers = {}
+    if retry_after and retry_after > 0:
+        headers["Retry-After"] = str(int(retry_after))
+    raise HTTPException(
+        status_code=429,
+        detail={
+            "code": "rate_limit_excedido",
+            "message": "Demasiadas peticiones. Intenta de nuevo mas tarde.",
+            "retry_after": int(retry_after or 0),
+        },
+        headers=headers,
+    )
+
+
 def _is_loopback(host: str) -> bool:
     """True only for addresses that cannot come from another device.
 
@@ -185,6 +246,13 @@ def _is_loopback(host: str) -> bool:
 #: a phone can exercise it.
 _TEST_MODE_LOCAL_PREFIXES = ("/admin", "/api", "/docs", "/redoc", "/openapi.json")
 
+#: Public API paths that stay reachable from the LAN in test mode, because the
+#: public page (served to a phone on the same Wi-Fi) calls them. They are
+#: unauthenticated, read-only and rate-limited by IP, so exposing them on a
+#: trusted local network adds no privileged surface. Everything else under
+#: ``/api`` remains loopback-only.
+_TEST_MODE_PUBLIC_API_PREFIXES = ("/api/public/",)
+
 
 @app.middleware("http")
 async def _test_mode_local_only(request: Request, call_next):
@@ -196,7 +264,11 @@ async def _test_mode_local_only(request: Request, call_next):
     pages stay reachable, everything privileged is loopback-only. It is off
     unless ``LIKES999_TEST_MODE`` is set, and production rejects that flag.
     """
-    if settings.test_mode and request.url.path.startswith(_TEST_MODE_LOCAL_PREFIXES):
+    path = request.url.path
+    privileged = path.startswith(_TEST_MODE_LOCAL_PREFIXES) and not path.startswith(
+        _TEST_MODE_PUBLIC_API_PREFIXES
+    )
+    if settings.test_mode and privileged:
         if not _is_loopback(_client_ip(request)):
             return Response(
                 content=(
@@ -209,22 +281,39 @@ async def _test_mode_local_only(request: Request, call_next):
     return await call_next(request)
 
 
-#: Security headers applied to every backend response. The panel and the public
-#: pages render server-side HTML with no external scripts or stylesheets (the
-#: style block is inline, there is no ``<script>``), so a restrictive policy is
-#: free to apply. ``frame-ancestors 'none'`` plus ``X-Frame-Options`` blocks
-#: clickjacking of the login form; ``form-action 'self'`` stops an injected form
-#: from posting credentials elsewhere. API/JSON responses are unaffected by CSP
-#: but still benefit from the nosniff/referrer headers.
+#: Security headers applied to every backend response. ``frame-ancestors
+#: 'none'`` plus ``X-Frame-Options`` blocks clickjacking of the login form;
+#: ``form-action 'self'`` stops an injected form from posting credentials
+#: elsewhere. API/JSON responses are unaffected by CSP but still benefit from the
+#: nosniff/referrer headers.
+#:
+#: The CSP itself is built per request (see ``_csp_header``) because the public
+#: profile page ships a single inline script, authorised by a per-response nonce
+#: rather than ``'unsafe-inline'``. Everything else stays deny-by-default.
 _SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
-    "Content-Security-Policy": (
-        "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; "
-        "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
-    ),
 }
+
+
+def _csp_header(nonce: str) -> str:
+    """Content-Security-Policy for one response.
+
+    ``script-src 'nonce-...'`` lets the one inline script of the public page run
+    without opening the door to injected scripts: only a tag carrying this
+    response's nonce executes. ``connect-src 'self'`` allows the page's ``fetch``
+    to reach our own API and nothing else. ``img-src`` allows our origin, inline
+    data URIs and the documented public icon CDN — no other remote host.
+    """
+    return (
+        "default-src 'none'; "
+        f"script-src 'nonce-{nonce}'; "
+        "style-src 'unsafe-inline'; "
+        "img-src 'self' data: https://cdn.jsdelivr.net; "
+        "connect-src 'self'; "
+        "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+    )
 
 
 @app.middleware("http")
@@ -235,11 +324,22 @@ async def _security_headers(request: Request, call_next):
     that guard, a redirect from the panel, a JSON API reply and an HTML page all
     leave with the same headers.
     """
+    # A fresh nonce per response. The public page reads it from the request state
+    # and stamps it on its single <script> tag, so no inline script can run
+    # without the matching header. ``getattr`` keeps this middleware callable
+    # with a bare request double in tests, which has no ``state``.
+    nonce = secrets.token_urlsafe(16)
+    state = getattr(request, "state", None)
+    if state is not None:
+        state.csp_nonce = nonce
+
     response = await call_next(request)
     for name, value in _SECURITY_HEADERS.items():
         # setdefault semantics: never clobber a header a handler set on purpose.
         if name not in response.headers:
             response.headers[name] = value
+    if "Content-Security-Policy" not in response.headers:
+        response.headers["Content-Security-Policy"] = _csp_header(nonce)
 
     # HSTS is emitted only when the app itself sees the request arrive over
     # HTTPS and the operator opted in (``hsts_max_age_seconds > 0``). It is
@@ -283,6 +383,32 @@ def admin_read_guard(
 # --------------------------------------------------------------------------- #
 # Public
 # --------------------------------------------------------------------------- #
+@app.get("/robots.txt", response_class=Response, include_in_schema=False)
+def robots_txt() -> Response:
+    """Crawler policy for the public site.
+
+    Only the two public, read-only surfaces are indexable. The admin panel, the
+    reseller panel and every API path are disallowed: they are either
+    credential-gated or they accept a UID, and neither belongs in a search
+    index. This is a publishing convention, not an access control — the real
+    control is authentication and the local-only test-mode gate.
+    """
+    body = (
+        "User-agent: *\n"
+        "Allow: /$\n"
+        "Allow: /galaxy\n"
+        "Allow: /consulta\n"
+        "Allow: /privacidad\n"
+        "Disallow: /admin\n"
+        "Disallow: /vendedores\n"
+        "Disallow: /api/\n"
+        "Disallow: /docs\n"
+        "Disallow: /redoc\n"
+        "Disallow: /openapi.json\n"
+    )
+    return Response(content=body, media_type="text/plain; charset=utf-8")
+
+
 @app.get("/health", response_model=HealthOut)
 def health() -> HealthOut:
     """Liveness probe. Reveals no secrets and no internal topology by default."""
@@ -354,6 +480,27 @@ def whoami(client: ApiClient = Depends(require_client)) -> ApiClientOut:
 # --------------------------------------------------------------------------- #
 # Authenticated: profile + catalog (Phase GALAXY)
 # --------------------------------------------------------------------------- #
+#: Map a validation error code to the profile error code that names the same
+#: outcome, so a malformed UID and an unsupported region are distinguishable in
+#: the response instead of both collapsing to a bare "error".
+_VALIDATION_ERROR_CODE = {
+    "uid_requerido": "uid_invalido",
+    "uid_invalido": "uid_invalido",
+    "uid_longitud_invalida": "uid_invalido",
+    "region_requerida": "region_requerida",
+    "region_invalida": "region_invalida",
+    "region_no_soportada": "region_invalida",
+}
+
+
+def _validation_error_code(exc) -> str:
+    from .player_profile import ProfileErrorCode
+
+    return _VALIDATION_ERROR_CODE.get(
+        getattr(exc, "code", ""), ProfileErrorCode.SOLICITUD_INVALIDA.value
+    )
+
+
 def _profile_response(
     uid: str,
     region: str,
@@ -402,6 +549,7 @@ def _profile_response(
             cosmetics={k: FieldOut(**v) for k, v in raw["cosmetics"].items()},
             clan={k: FieldOut(**v) for k, v in raw["clan"].items()},
             pet={k: FieldOut(**v) for k, v in raw["pet"].items()},
+            credit={k: FieldOut(**v) for k, v in raw.get("credit", {}).items()},
             equipped=equipped,
             sections=raw["sections"],
         )
@@ -413,12 +561,22 @@ def _profile_response(
         detail=fetch.detail,
         http_status=fetch.http_status,
         latency_ms=fetch.latency_ms,
-        # Sample data is never presented as a real player's profile.
-        is_real_data=bool(source.returns_real_data),
+        # "Real" requires two things: an adapter that can return real data AND a
+        # usable profile actually returned. A 403, timeout or 404 from a real
+        # adapter yields no profile, so the answer is not labelled real.
+        is_real_data=bool(source.returns_real_data and fetch.has_real_profile),
+        # The single-field classification, derived from the same two facts so it
+        # can never disagree with ``is_real_data``.
+        data_status=fetch.data_status(returns_real_data=source.returns_real_data),
+        error_code=fetch.error_code,
         source=source.key,
         cache=cache_info,
         region_ambiguous=region_ambiguous,
         candidate_regions=list(candidate_regions),
+        # Requested vs returned region travel separately so a mismatch is shown,
+        # never silently resolved in favour of either value.
+        requested_region=fetch.requested_region or (region or None),
+        region_mismatch=fetch.region_mismatch,
         profile=profile_out,
     )
 
@@ -438,7 +596,7 @@ def get_profile(
     Requires the ``viewer`` role: a public profile is not privileged data.
     """
     from .providers.profile import ResolutionStatus
-    from .player_profile import ProfileFetch, ProfileFetchStatus
+    from .player_profile import ProfileErrorCode, ProfileFetch, ProfileFetchStatus
 
     try:
         uid = normalize_uid(payload.uid)
@@ -446,6 +604,7 @@ def get_profile(
         invalid = ProfileFetch(
             uid=str(payload.uid)[:32],
             status=ProfileFetchStatus.ERROR,
+            error_code=_validation_error_code(exc),
             detail=exc.message,
         )
         return _profile_response(
@@ -458,7 +617,10 @@ def get_profile(
             region = normalize_region(payload.region)
         except ValidationError as exc:
             invalid = ProfileFetch(
-                uid=uid, status=ProfileFetchStatus.ERROR, detail=exc.message
+                uid=uid,
+                status=ProfileFetchStatus.ERROR,
+                error_code=_validation_error_code(exc),
+                detail=exc.message,
             )
             return _profile_response(
                 uid, "", invalid, {"hit": False, "ttl_seconds": 0}, get_galaxy_service().source
@@ -477,6 +639,7 @@ def get_profile(
             fetch = ProfileFetch(
                 uid=uid,
                 status=ProfileFetchStatus.NO_CONSULTADO,
+                error_code=ProfileErrorCode.REGION_REQUERIDA.value,
                 detail=(
                     "Region ambigua: el cluster agrupa varias regiones "
                     f"({', '.join(result.candidate_regions)}). Elige una antes de consultar."
@@ -495,6 +658,7 @@ def get_profile(
             fetch = ProfileFetch(
                 uid=uid,
                 status=ProfileFetchStatus.NO_ENCONTRADO,
+                error_code=ProfileErrorCode.NO_ENCONTRADO.value,
                 detail="El UID no existe en ninguna region que podamos consultar.",
             )
             return _profile_response(
@@ -503,6 +667,397 @@ def get_profile(
 
     fetch, cache_info = galaxy.fetch_profile(uid, region)
     return _profile_response(uid, region, fetch, cache_info, galaxy.source)
+
+
+@app.post("/api/public/profile", response_model=PublicProfileResponse)
+def public_profile(
+    request: Request,
+    payload: ProfileRequestIn,
+) -> PublicProfileResponse:
+    """Unauthenticated, read-only profile lookup by UID.
+
+    This is the public door to the same pipeline as ``/api/profile``, without an
+    API key: the product promise is "type only a UID". It stays safe because it
+
+    * is read-only and never dispatches anything (``dry_run``/``simulated`` are
+      irrelevant here — no provider is involved at all);
+    * is capped per source IP with the public read bucket, on top of the global
+      gate middleware;
+    * validates the UID strictly and echoes nothing but the validated value;
+    * never returns credentials, keys or DSNs;
+    * states the region honestly: ``confirmada`` only when a resolver returned a
+      single code, otherwise ``ambigua``/``desconocida``. It never guesses.
+
+    The region is resolved automatically. ``region`` in the request body is an
+    optional *fallback* for a human who already knows it; when supplied it is
+    labelled ``declarada`` (not verified), never ``confirmada``.
+    """
+    from .providers.profile import ResolutionStatus
+
+    allowed, retry_after = check_public_read(_client_ip(request))
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Demasiadas consultas. Reintenta en {retry_after} segundos.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    from .player_profile import ProfileErrorCode, ProfileFetch, ProfileFetchStatus
+
+    # --- UID validation: a malformed UID is a normal 200 with an honest status,
+    #     so the page can explain it without treating it as a server error.
+    try:
+        uid = normalize_uid(payload.uid)
+    except ValidationError as exc:
+        invalid = ProfileFetch(
+            uid=str(payload.uid)[:32],
+            status=ProfileFetchStatus.ERROR,
+            error_code=_validation_error_code(exc),
+            detail=exc.message,
+        )
+        return _public_profile_response(
+            uid=invalid.uid,
+            region="",
+            fetch=invalid,
+            cache_info={"hit": False, "ttl_seconds": 0},
+            source=get_galaxy_service().source,
+            region_status="desconocida",
+            region_note="UID invalido: no se consulto ninguna fuente.",
+        )
+
+    galaxy = get_galaxy_service()
+    region = ""
+    region_status = "desconocida"
+    region_note = ""
+    candidate_regions: tuple[str, ...] = ()
+
+    # --- Optional caller-supplied region (fallback only; never "confirmada").
+    if payload.region:
+        try:
+            region = normalize_region(payload.region)
+        except ValidationError as exc:
+            invalid = ProfileFetch(
+                uid=uid,
+                status=ProfileFetchStatus.ERROR,
+                error_code=_validation_error_code(exc),
+                detail=exc.message,
+            )
+            return _public_profile_response(
+                uid=uid,
+                region="",
+                fetch=invalid,
+                cache_info={"hit": False, "ttl_seconds": 0},
+                source=galaxy.source,
+                region_status="desconocida",
+                region_note=exc.message,
+            )
+        region_status = "declarada"
+        region_note = (
+            "Region indicada manualmente; no ha sido verificada por ninguna fuente."
+        )
+
+    # --- Automatic region detection.
+    if not region:
+        result = active_resolver().resolve(uid)
+        if result.status is ResolutionStatus.RESUELTA and result.region:
+            region = result.region
+            region_status = "confirmada"
+            region_note = (
+                "Region resuelta por una fuente de deteccion "
+                f"({result.source})."
+            )
+        elif result.status is ResolutionStatus.AMBIGUA:
+            # The region is genuinely ambiguous. If the active source can work
+            # without a region, we still fetch and show what it has, labelled
+            # "ambigua" — better than blocking the user on a code we cannot know.
+            if not galaxy.source.requires_region:
+                region_status = "ambigua"
+                region_note = result.detail
+                candidate_regions = result.candidate_regions
+            else:
+                return _public_profile_response(
+                    uid=uid,
+                    region="",
+                    fetch=ProfileFetch(
+                        uid=uid,
+                        status=ProfileFetchStatus.NO_CONSULTADO,
+                        error_code=ProfileErrorCode.REGION_REQUERIDA.value,
+                        detail=(
+                            "Region ambigua: el cluster agrupa varias regiones "
+                            f"({', '.join(result.candidate_regions)}). No se puede "
+                            "fijar una sola sin que la aporte el usuario."
+                        ),
+                    ),
+                    cache_info={"hit": False, "ttl_seconds": 0},
+                    source=galaxy.source,
+                    region_status="ambigua",
+                    region_note=result.detail,
+                    candidate_regions=result.candidate_regions,
+                )
+        elif result.status is ResolutionStatus.NO_ENCONTRADO:
+            return _public_profile_response(
+                uid=uid,
+                region="",
+                fetch=ProfileFetch(
+                    uid=uid,
+                    status=ProfileFetchStatus.NO_ENCONTRADO,
+                    error_code=ProfileErrorCode.NO_ENCONTRADO.value,
+                    detail="El UID no existe en ninguna fuente que podamos consultar.",
+                ),
+                cache_info={"hit": False, "ttl_seconds": 0},
+                source=galaxy.source,
+                region_status="desconocida",
+                region_note="No se pudo determinar la region a partir del UID.",
+            )
+        else:
+            # INDETERMINADA / ERROR / UID_INVALIDO: no evidence. Say so plainly
+            # and continue with an empty region; the source decides what it can do.
+            region_note = result.detail or (
+                "No se pudo determinar la region a partir del UID."
+            )
+
+    fetch, cache_info = galaxy.fetch_profile(uid, region)
+    return _public_profile_response(
+        uid=uid,
+        region=region,
+        fetch=fetch,
+        cache_info=cache_info,
+        source=galaxy.source,
+        region_status=region_status,
+        region_note=region_note,
+        candidate_regions=candidate_regions,
+    )
+
+
+def _public_profile_response(
+    *,
+    uid: str,
+    region: str,
+    fetch,
+    cache_info: dict,
+    source,
+    region_status: str,
+    region_note: str = "",
+    candidate_regions: tuple[str, ...] | list[str] = (),
+) -> PublicProfileResponse:
+    """Shape a public response, reusing the private shaper and adding the region
+    evidence fields. Delegating keeps both endpoints rendering identically."""
+    base = _profile_response(
+        uid,
+        region,
+        fetch,
+        cache_info,
+        source,
+        region_ambiguous=region_status == "ambigua",
+        candidate_regions=candidate_regions,
+    )
+    # A region we could not confirm must not surface as a code. The sample source
+    # carries a demo region inside its payload; without real evidence we drop it
+    # so no client can mistake it for a detected answer.
+    if region_status in ("ambigua", "desconocida") and not base.is_real_data:
+        base.region = None
+    # A mismatch between the region asked for and the region returned is data,
+    # not a bug: the service may answer a query sent to one endpoint with a
+    # profile that lives elsewhere. State it plainly instead of hiding it.
+    if base.region_mismatch:
+        region_note = (
+            (region_note + " " if region_note else "")
+            + f"El servicio devolvio la region '{base.region}' distinta de la "
+            f"solicitada '{base.requested_region}'. No se sustituye una por otra."
+        )
+    # When the data was read: the source's own timestamp if it gave one, else
+    # the moment we answered. Never left blank, so the page can always say when.
+    consulted_at = None
+    if base.profile is not None and base.profile.fetched_at:
+        consulted_at = base.profile.fetched_at
+    if not consulted_at:
+        consulted_at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    return PublicProfileResponse(
+        **base.model_dump(),
+        region_status=region_status,
+        region_note=region_note,
+        consulted_at=consulted_at,
+        data_origin=source.key,
+    )
+
+
+# --------------------------------------------------------------------------- #
+# M69: UID scanner (read-only) and controlled sandbox dispatch
+# --------------------------------------------------------------------------- #
+def _sandbox_status() -> SandboxStatusOut:
+    """Read-only view of the sandbox policy, derived from settings only."""
+    from .services.sandbox_dispatch import build_sandbox_dispatcher
+
+    dispatcher = build_sandbox_dispatcher()
+    # The HTTP surface never injects a transport: a dispatch through this API is
+    # refused by design, so it is never "ready". A transport only exists in the
+    # offline runbook (scripts/m69_controlled_dispatch.py).
+    transport_configured = False
+    ready = bool(
+        dispatcher.enabled
+        and dispatcher.allowed_hosts
+        and not settings.dry_run
+        and transport_configured
+    )
+    if not dispatcher.enabled:
+        reason = (
+            "El envio controlado esta deshabilitado "
+            "(LIKES999_SANDBOX_DISPATCH_ENABLED=false)."
+        )
+    elif not dispatcher.allowed_hosts:
+        reason = "No hay hosts permitidos (LIKES999_SANDBOX_ALLOWED_HOSTS vacio)."
+    elif settings.dry_run:
+        reason = (
+            "Todo lo verificable esta presente, pero LIKES999_DRY_RUN sigue "
+            "activo: el pipeline simula y no envia."
+        )
+    else:
+        reason = (
+            "Sandbox habilitado con lista de hosts; falta inyectar un transporte "
+            "real para que el envio controlado sea posible."
+        )
+    return SandboxStatusOut(
+        enabled=dispatcher.enabled,
+        dry_run=bool(settings.dry_run),
+        allowed_hosts=list(dispatcher.allowed_hosts),
+        allow_private_hosts=dispatcher.allow_private_hosts,
+        transport_configured=transport_configured,
+        ready_for_controlled_dispatch=ready,
+        blocking_reason=reason,
+    )
+
+
+@app.post("/api/scan", response_model=ProfileScanOut)
+def scan_profile(
+    payload: ProfileRequestIn,
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
+) -> ProfileScanOut:
+    """Read-only scan of a Free Fire UID.
+
+    Returns the flat view a premium client renders: nickname, level, region and
+    equipped cosmetics. It never dispatches a like, never sends a player
+    credential, and never guesses a region: an unconfirmed region is labelled
+    ``ambigua``/``desconocida`` with ``region=null``.
+    """
+    from .services.profile_scanner import ProfileScanner
+
+    result = ProfileScanner().scan(payload.uid, payload.region or "")
+    return ProfileScanOut(
+        uid=result.uid,
+        region=result.region,
+        region_status=result.region_status,
+        region_note=result.region_note,
+        candidate_regions=list(result.candidate_regions),
+        found=result.found,
+        data_status=result.data_status,
+        nickname=result.nickname,
+        level=result.level,
+        likes=result.likes,
+        equipped=[
+            ScanEquippedItemOut(**item.to_dict()) for item in result.equipped
+        ],
+        sections=result.sections,
+        source=result.source,
+        is_real_data=result.is_real_data,
+        detail=result.detail,
+        error_code=result.error_code,
+        cache=result.cache,
+        consulted_at=result.consulted_at,
+    )
+
+
+@app.get("/api/sandbox/status", response_model=SandboxStatusOut)
+def sandbox_status(
+    _: ApiClient = Depends(require_role(Role.VIEWER)),
+) -> SandboxStatusOut:
+    """Report whether a controlled dispatch is possible, and what blocks it.
+
+    Read-only and derived from configuration only. It never enables anything and
+    never reveals a credential or the transport.
+    """
+    return _sandbox_status()
+
+
+@app.post("/api/sandbox/dispatch", response_model=SandboxDispatchOut)
+def sandbox_dispatch(
+    payload: SandboxDispatchIn,
+    request: Request,
+    client: ApiClient = Depends(require_role(Role.ADMIN)),
+) -> SandboxDispatchOut:
+    """Attempt ONE controlled dispatch to an operator-designated sandbox.
+
+    This is the only endpoint that can make a real network write, and it is
+    fenced on every side:
+
+    * requires the ``admin`` role;
+    * ``LIKES999_DRY_RUN`` (default true) short-circuits to a no-op;
+    * the sandbox must be enabled *and* the target host allowlisted;
+    * the target must pass the SSRF guard;
+    * no transport is injected in the default deployment, so it refuses;
+    * ``confirmed`` is always ``false``: an acknowledgement is not a delivery.
+
+    It is rate-limited and audit-logged. It never claims a like was added.
+    """
+    from .services.sandbox_dispatch import build_sandbox_dispatcher
+
+    _enforce_rate_limit(check_sensitive(_client_ip(request)))
+
+    try:
+        uid = normalize_uid(payload.uid)
+        region = normalize_region(payload.region)
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": exc.code, "message": exc.message},
+        )
+
+    dispatcher = build_sandbox_dispatcher()
+    result = dispatcher.dispatch(
+        payload.url,
+        uid=uid,
+        region=region,
+        amount=int(payload.amount or 0),
+        operation_id=payload.idempotency_key,
+        dry_run=bool(settings.dry_run),
+    )
+
+    # Audit trail: name the actor, the target host and the outcome, never the
+    # body or any credential.
+    logger.warning(
+        "Sandbox dispatch: actor=%s uid=%s region=%s outcome=%s host=%s http=%s",
+        client.name,
+        uid,
+        region,
+        result.outcome.value,
+        dispatcher.evaluate_target(payload.url).host if payload.url else "",
+        result.http_status,
+    )
+
+    target_host = ""
+    if payload.url:
+        from urllib.parse import urlparse
+
+        target_host = (urlparse(payload.url).hostname or "").lower()
+
+    return SandboxDispatchOut(
+        outcome=result.outcome.value,
+        accepted=result.accepted,
+        confirmed=False,
+        uid=result.uid,
+        region=result.region,
+        requested_amount=result.requested_amount,
+        http_status=result.http_status,
+        latency_ms=result.latency_ms,
+        error_code=result.error_code,
+        error_message=result.error_message,
+        request_id=result.request_id,
+        reported_likes=result.reported_likes,
+        uncertain=result.uncertain,
+        dry_run=bool(settings.dry_run),
+        target_host=target_host,
+        consulted_at=result.consulted_at,
+        raw=result.raw,
+    )
 
 
 @app.get("/api/catalog/search", response_model=CatalogSearchOut)
@@ -600,6 +1155,158 @@ def whatsapp_simulate(
         would_dispatch=plan.would_dispatch,
         rejection_code=plan.rejection_code,
     )
+
+
+# --------------------------------------------------------------------------- #
+# M66: WhatsApp webhook facade (reception only; sending stays disabled)
+# --------------------------------------------------------------------------- #
+@app.get("/api/whatsapp/webhook")
+def whatsapp_webhook_verify(request: Request) -> Response:
+    """Meta's subscription handshake (``hub.mode``/``hub.verify_token``).
+
+    Confirms the caller knows the configured ``LIKES999_WHATSAPP_VERIFY_TOKEN``.
+    Without a configured token this **fails closed** (403): there is no open
+    mode. It does not authenticate POSTs; those carry a signature.
+
+    Rate-limited per source IP so the token cannot be brute-forced at network
+    speed.
+    """
+    from .whatsapp.handler import verify_subscription
+
+    _enforce_rate_limit(check_whatsapp_webhook(_client_ip(request)))
+    params = request.query_params
+    result = verify_subscription(
+        params.get("hub.mode"),
+        params.get("hub.verify_token"),
+        params.get("hub.challenge"),
+    )
+    if not result.ok:
+        raise HTTPException(status_code=403, detail="Verificacion rechazada.")
+    return Response(content=result.challenge, media_type="text/plain")
+
+
+@app.post("/api/whatsapp/webhook", response_model=WhatsappWebhookOut)
+async def whatsapp_webhook_receive(request: Request) -> WhatsappWebhookOut:
+    """Receive a Meta Cloud API event.
+
+    Security, in order:
+
+    1. Rate-limited per source IP.
+    2. Body read as **raw bytes** and bounded by ``whatsapp_max_body_bytes``.
+    3. ``Content-Type`` must be ``application/json``.
+    4. ``X-Hub-Signature-256`` must be a valid HMAC-SHA256 of the raw body.
+    5. The JSON is validated with Pydantic before anything runs.
+
+    A number with no active link executes nothing. Repeated events are ignored
+    (idempotency by provider message id). This endpoint **never** sends an
+    outbound message and never enables real dispatch: replies go to a recording
+    adapter, so ``simulated=true`` and ``confirmed=false`` always hold.
+    """
+    from pydantic import ValidationError as PydanticValidationError
+
+    from .whatsapp.client import RecordingReplySender
+    from .whatsapp.handler import body_too_large, content_type_ok, verify_post_signature
+    from .whatsapp.schemas import WhatsappWebhookIn
+    from .whatsapp.service import process_webhook
+
+    _enforce_rate_limit(check_whatsapp_webhook(_client_ip(request)))
+
+    body = await request.body()
+    if body_too_large(body):
+        raise HTTPException(status_code=413, detail="Cuerpo demasiado grande.")
+    if not content_type_ok(request.headers.get("content-type")):
+        raise HTTPException(status_code=415, detail="Content-Type no soportado.")
+    signature = request.headers.get("x-hub-signature-256")
+    if not verify_post_signature(body, signature):
+        raise HTTPException(status_code=401, detail="Firma invalida.")
+
+    try:
+        payload = WhatsappWebhookIn.model_validate_json(body)
+    except PydanticValidationError:
+        raise HTTPException(status_code=422, detail="Evento con formato invalido.") from None
+
+    session = db_module.SessionLocal()
+    try:
+        repo = make_repository(settings.database_type, session=session, home=_state_home())
+        sender = RecordingReplySender()
+        stats = process_webhook(session, repo, payload, sender)
+    finally:
+        session.close()
+
+    return WhatsappWebhookOut(
+        received=stats.received,
+        processed=stats.processed,
+        duplicated=stats.duplicated,
+        rejected=stats.rejected,
+        simulated=True,
+        confirmed=False,
+    )
+
+
+# --------------------------------------------------------------------------- #
+# M66: WhatsApp number -> client linkage (admin only)
+# --------------------------------------------------------------------------- #
+def _identity_out(row) -> WhatsappIdentityOut:
+    return WhatsappIdentityOut(
+        id=row.id,
+        wa_number=row.wa_number,
+        client_id=row.client_id,
+        active=bool(row.active),
+        created_at=row.created_at.isoformat() if row.created_at else None,
+        revoked_at=row.revoked_at.isoformat() if row.revoked_at else None,
+    )
+
+
+@app.post("/api/whatsapp/identities", response_model=WhatsappIdentityOut, status_code=201)
+def link_whatsapp_identity(
+    payload: WhatsappIdentityIn,
+    _: ApiClient = Depends(require_role(Role.ADMIN)),
+    session: Session = Depends(get_session),
+) -> WhatsappIdentityOut:
+    """Link a WhatsApp number to an authorized client (admin only).
+
+    A number does not inherit a license by writing to the bot: this explicit
+    linkage is the only way it becomes authorized, and it always operates as the
+    linked client. The bot itself cannot create or change a linkage.
+    """
+    from .whatsapp.identity import link_number, normalize_wa_number
+
+    if not normalize_wa_number(payload.wa_number):
+        raise HTTPException(status_code=422, detail="Numero de WhatsApp invalido.")
+    target = session.get(ApiClient, payload.client_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Cliente no encontrado.")
+    row = link_number(session, payload.wa_number, payload.client_id)
+    return _identity_out(row)
+
+
+@app.delete("/api/whatsapp/identities/{wa_number}", response_model=WhatsappIdentityOut)
+def unlink_whatsapp_identity(
+    wa_number: str,
+    _: ApiClient = Depends(require_role(Role.ADMIN)),
+    session: Session = Depends(get_session),
+) -> WhatsappIdentityOut:
+    """Revoke a number's linkage. The number stops executing commands at once."""
+    from .whatsapp.identity import find_identity, unlink_number
+
+    row = find_identity(session, wa_number)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Vinculacion no encontrada.")
+    unlink_number(session, wa_number)
+    session.refresh(row)
+    return _identity_out(row)
+
+
+@app.get("/api/whatsapp/identities", response_model=list[WhatsappIdentityOut])
+def list_whatsapp_identities(
+    _: ApiClient = Depends(require_role(Role.ADMIN)),
+    session: Session = Depends(get_session),
+) -> list[WhatsappIdentityOut]:
+    """List linkages (admin only). Never returns anything but the stored number."""
+    from .db import WhatsappIdentity
+
+    rows = session.execute(select(WhatsappIdentity).order_by(WhatsappIdentity.id)).scalars().all()
+    return [_identity_out(r) for r in rows]
 
 
 # --------------------------------------------------------------------------- #
@@ -705,6 +1412,8 @@ def create_request(
         rejection_code=result.rejection_code,
         rejection_message=result.rejection_message,
         request=LikeRequestOut(**result.request.to_dict()),
+        trace=list(result.trace),
+        provenance=result.provenance,
     )
 
 
@@ -771,6 +1480,16 @@ def _client_out(client: ApiClient) -> ApiClientOut:
     return ApiClientOut(**client.to_dict())
 
 
+def _state_home() -> str:
+    """Folder holding the queue/cooldown stores.
+
+    Defaults to the process working directory, matching the M64 lab path, and is
+    overridable with ``LIKES999_STATE_HOME``. Kept in one place so the order
+    endpoint and any future worker agree on where state lives.
+    """
+    return settings.state_home or "."
+
+
 @app.get("/api/clients", response_model=list[ApiClientOut])
 def list_clients(
     _: ApiClient = Depends(require_role(Role.ADMIN)),
@@ -798,11 +1517,18 @@ def create_client(
         raise HTTPException(status_code=409, detail="Ya existe un cliente con ese nombre.")
 
     full_key, prefix, key_hash = generate_api_key()
+    expires = None
+    if payload.license_days:
+        expires = annual_expiry(dt.datetime.now(dt.timezone.utc), days=payload.license_days)
     client = ApiClient(
         name=payload.name,
         role=payload.role,
         key_prefix=prefix,
         key_hash=key_hash,
+        plan_tier=payload.plan_tier,
+        daily_limit=payload.daily_limit,
+        expires_at=expires,
+        license_status="active",
     )
     session.add(client)
     session.commit()
@@ -824,6 +1550,142 @@ def revoke_client(
     session.commit()
     session.refresh(client)
     return _client_out(client)
+
+
+# --------------------------------------------------------------------------- #
+# M65: licensed orders, license management and key rotation
+# --------------------------------------------------------------------------- #
+@app.post("/api/orders", response_model=LicenseOrderOut)
+def create_order(
+    payload: LicenseOrderIn,
+    request: Request,
+    context: dict = Depends(licensed_client_context),
+) -> LicenseOrderOut:
+    """Admit a simulated order through the real lifecycle.
+
+    The whole admission — quota reservation, order row and the ``order.queued``
+    outbox event — happens in one SQLite transaction inside
+    :meth:`app.repository.SQLiteRepository.admit_order`, and then enqueues a real
+    ``TaskQueue`` task. The client's plan and quota come from the authenticated
+    context, never from the body.
+
+    The response always carries ``simulated=true`` and ``confirmed=false``: an
+    accepted order is not a delivered like.
+
+    M66: rate-limited per source IP. A refused request never reserves quota,
+    creates an order or touches a cooldown.
+    """
+    _enforce_rate_limit(check_orders(_client_ip(request)))
+    client: ApiClient = context["client"]
+    session: Session = context["session"]
+    repo = make_repository(settings.database_type, session=session, home=_state_home())
+
+    admission = repo.admit_order(
+        client=client,
+        uid=payload.uid,
+        region=payload.region,
+        amount=payload.amount,
+        idempotency_key=payload.idempotency_key,
+    )
+
+    if admission.code in ("IDEMPOTENCY_CONFLICT",):
+        raise HTTPException(
+            status_code=409,
+            detail={"code": admission.code, "message": admission.message},
+        )
+    if not admission.accepted and admission.http_status >= 400 and not admission.replayed:
+        raise HTTPException(
+            status_code=admission.http_status,
+            detail={"code": admission.code, "message": admission.message},
+        )
+
+    created_at = None
+    if admission.request is not None and admission.request.created_at:
+        created_at = admission.request.created_at.isoformat()
+
+    return LicenseOrderOut(
+        accepted=admission.accepted,
+        order_id=admission.request.id if admission.request else None,
+        task_id=admission.task.id if admission.task else "",
+        event_id=admission.event_id,
+        code=admission.code,
+        message=admission.message,
+        reserved_today=admission.reserved_today,
+        replayed=admission.replayed,
+        simulated=True,
+        confirmed=False,
+        created_at=created_at,
+    )
+
+
+@app.get("/api/license", response_model=LicenseOut)
+def get_own_license(
+    client: ApiClient = Depends(authenticated_client),
+) -> LicenseOut:
+    """The caller's own license view. Never another client's."""
+    return LicenseOut(**license_view(client).to_dict())
+
+
+@app.post("/api/clients/{client_id}/license/renew", response_model=ApiClientOut)
+def renew_license(
+    client_id: int,
+    payload: LicenseRenewIn,
+    request: Request,
+    _: ApiClient = Depends(require_role(Role.ADMIN)),
+    session: Session = Depends(get_session),
+) -> ApiClientOut:
+    """Explicit, admin-authorized renewal.
+
+    Never triggered by authentication: a request cannot extend a license.
+    ``extend=True`` continues from the current expiry (or from now if already
+    expired); ``extend=False`` restarts from now. Both are audited by storing the
+    resulting ``expires_at``.
+
+    M66: rate-limited per source IP.
+    """
+    _enforce_rate_limit(check_sensitive(_client_ip(request)))
+    client = session.get(ApiClient, client_id)
+    if client is None:
+        raise HTTPException(status_code=404, detail="Cliente no encontrado.")
+    now = dt.datetime.now(dt.timezone.utc)
+    base = now
+    if payload.extend and client.expires_at is not None:
+        current = client.expires_at
+        if current.tzinfo is None:
+            current = current.replace(tzinfo=dt.timezone.utc)
+        base = max(now, current)
+    client.expires_at = annual_expiry(base, days=payload.days)
+    if (client.license_status or "").lower() != "suspended":
+        client.license_status = "active"
+    session.commit()
+    session.refresh(client)
+    return _client_out(client)
+
+
+@app.post("/api/clients/{client_id}/rotate", response_model=ApiClientCreated)
+def rotate_client_key(
+    client_id: int,
+    request: Request,
+    _: ApiClient = Depends(require_role(Role.ADMIN)),
+    session: Session = Depends(get_session),
+) -> ApiClientCreated:
+    """Rotate a client's API key. The new key is shown once; the old one dies.
+
+    The old key is never logged or returned: rotating replaces ``key_prefix``
+    and ``key_hash`` in place, so the previous secret stops authenticating.
+
+    M66: rate-limited per source IP.
+    """
+    _enforce_rate_limit(check_sensitive(_client_ip(request)))
+    client = session.get(ApiClient, client_id)
+    if client is None:
+        raise HTTPException(status_code=404, detail="Cliente no encontrado.")
+    full_key, prefix, key_hash = generate_api_key()
+    client.key_prefix = prefix
+    client.key_hash = key_hash
+    session.commit()
+    session.refresh(client)
+    return ApiClientCreated(client=_client_out(client), api_key=full_key)
 
 
 # --------------------------------------------------------------------------- #
@@ -1050,6 +1912,58 @@ def record_observation_endpoint(
     return ObservationOut(**row.to_dict())
 
 
+@app.post(
+    "/api/verification/observations/from-profile",
+    response_model=ObservationOut,
+    status_code=201,
+)
+def record_observation_from_profile(
+    payload: ProfileRequestIn,
+    session: Session = Depends(get_session),
+    client: ApiClient = Depends(require_role(Role.OPERATOR)),
+) -> ObservationOut:
+    """Read a profile counter and store it as an independent observation.
+
+    This is the read-only half of the like mechanism made automatic: it fetches
+    the profile (GET only, no credentials), and stores the counter as a
+    ``profile_read`` observation for the verification engine. It refuses to store
+    anything from a sample/offline source, so a demo reading can never be
+    mistaken for evidence of a real delivery.
+    """
+    from .verification_service import VerificationError, record_from_profile
+
+    try:
+        uid = normalize_uid(payload.uid)
+    except ValidationError as exc:
+        raise HTTPException(status_code=400, detail={"code": exc.code, "message": exc.message})
+
+    galaxy = get_galaxy_service()
+    region = ""
+    if payload.region:
+        try:
+            region = normalize_region(payload.region)
+        except ValidationError as exc:
+            raise HTTPException(
+                status_code=400, detail={"code": exc.code, "message": exc.message}
+            )
+
+    fetch, _cache = galaxy.fetch_profile(uid, region)
+    try:
+        row = record_from_profile(
+            session,
+            fetch=fetch,
+            uid=uid,
+            region=region,
+            returns_real_data=galaxy.source.returns_real_data,
+        )
+    except VerificationError as exc:
+        status_code = 409 if exc.code == "observacion_duplicada" else 422
+        raise HTTPException(
+            status_code=status_code, detail={"code": exc.code, "message": exc.message}
+        )
+    return ObservationOut(**row.to_dict())
+
+
 @app.get("/api/verification/observations", response_model=list[ObservationOut])
 def observation_history_endpoint(
     uid: str = Query(..., max_length=32),
@@ -1180,6 +2094,7 @@ def _compute_metrics(session: Session) -> MetricsOut:
         unconfirmed_requests=by_status.get("no_confirmado", 0),
         rejected_requests=by_status.get("rechazado", 0),
         failed_requests=by_status.get("fallido", 0),
+        uncertain_requests=by_status.get("incierto", 0),
         confirmed_likes_total=confirmed_likes,
         avg_latency_ms=float(avg_latency) if avg_latency is not None else None,
     )
@@ -1256,6 +2171,30 @@ def landing_endpoint(request: Request) -> HTMLResponse:
         views.landing(
             provider_available=public_portal.has_authorized_provider(),
             allowed_regions=list(settings.allowed_regions),
+        )
+    )
+
+
+@app.get("/consulta", response_class=HTMLResponse)
+def public_profile_page(request: Request) -> HTMLResponse:
+    """Public profile lookup page: type a UID, no registration.
+
+    The page is static HTML plus one inline script (authorised by the CSP nonce)
+    that calls ``POST /api/public/profile``. Nothing secret is embedded: the
+    script knows only the same-origin path. The resolver's honest vocabulary is
+    reflected in the copy, so a region is never presented as confirmed when it
+    was only guessed.
+    """
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    nonce = getattr(request.state, "csp_nonce", "")
+    return HTMLResponse(
+        galaxy_page.public_profile_page(
+            nonce=nonce,
+            allowed_regions=list(settings.allowed_regions),
+            source_key=get_galaxy_service().source.key,
+            is_real_source=bool(get_galaxy_service().source.returns_real_data),
         )
     )
 
@@ -1427,6 +2366,369 @@ def portal_withdraw_endpoint(
             message_kind="ok",
         )
     )
+
+
+# --------------------------------------------------------------------------- #
+# M70 — Premium web interface: UID console + reseller (vendor) panel
+# --------------------------------------------------------------------------- #
+def _galaxy_uid_form(request: Request) -> dict:
+    """Shared view context for the premium UID console."""
+    galaxy = get_galaxy_service()
+    return {
+        "allowed_regions": list(settings.allowed_regions),
+        "source_key": galaxy.source.key,
+        "is_real_source": bool(galaxy.source.returns_real_data),
+        "provider_available": public_portal.has_authorized_provider(),
+    }
+
+
+@app.post("/api/public/scan", response_model=ProfileScanOut)
+def public_scan(
+    request: Request,
+    payload: ProfileRequestIn,
+) -> ProfileScanOut:
+    """Unauthenticated, read-only UID scan for the premium web console.
+
+    Same reasoning as ``/api/public/profile``: the product promise is "type only
+    a UID". It is read-only, per-IP limited by the public read bucket, and never
+    dispatches a like or leaks a credential. A malformed UID comes back with an
+    honest ``error_code``/``region_status`` rather than a 5xx.
+    """
+    allowed, retry_after = check_public_read(_client_ip(request))
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Demasiadas consultas. Reintenta en {retry_after} segundos.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    from .services.profile_scanner import ProfileScanner
+
+    result = ProfileScanner().scan(payload.uid, payload.region or "")
+    return ProfileScanOut(
+        uid=result.uid,
+        region=result.region,
+        region_status=result.region_status,
+        region_note=result.region_note,
+        candidate_regions=list(result.candidate_regions),
+        found=result.found,
+        data_status=result.data_status,
+        nickname=result.nickname,
+        level=result.level,
+        likes=result.likes,
+        ranks=result.ranks,
+        equipped=[ScanEquippedItemOut(**item.to_dict()) for item in result.equipped],
+        sections=result.sections,
+        source=result.source,
+        is_real_data=result.is_real_data,
+        detail=result.detail,
+        error_code=result.error_code,
+        cache=result.cache,
+        consulted_at=result.consulted_at,
+    )
+
+
+@app.get("/galaxy", response_class=HTMLResponse)
+def galaxy_console(request: Request) -> HTMLResponse:
+    """Premium public UID console (M70). Static HTML + one nonce-script."""
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    nonce = getattr(request.state, "csp_nonce", "")
+    return HTMLResponse(
+        galaxy_web.portal_page(nonce=nonce, **_galaxy_uid_form(request))
+    )
+
+
+@app.post("/galaxy/solicitud", response_class=HTMLResponse)
+def galaxy_submit_endpoint(
+    request: Request,
+    uid: str = Form(""),
+    region: str = Form(""),
+    consent: str = Form(""),
+    idempotency_key: str = Form(""),
+    session: Session = Depends(get_session),
+) -> HTMLResponse:
+    """Register a likes request from the premium console.
+
+    Reuses :func:`app.public_portal.create_submission`, so the 24 h per-UID
+    cooldown, the daily quotas and the dispatch gate all apply unchanged. A
+    rejection never mints a token and is shown as an explicit "not accepted".
+    """
+    limited = _public_limit(request, write=True)
+    if limited is not None:
+        return limited
+
+    try:
+        row, token = public_portal.create_submission(
+            session,
+            uid=uid,
+            region=region,
+            consent=_form_true(consent),
+            client_ip=_client_ip(request),
+            idempotency_key=idempotency_key,
+        )
+    except public_portal.PublicError as exc:
+        if exc.status_code == 400:
+            return HTMLResponse(
+                galaxy_web.portal_page(
+                    nonce=getattr(request.state, "csp_nonce", ""),
+                    message=exc.message,
+                    message_kind="bad",
+                    **_galaxy_uid_form(request),
+                ),
+                status_code=exc.status_code,
+            )
+        return HTMLResponse(
+            galaxy_web.submission_page(
+                uid=uid,
+                region=region,
+                status="rechazada",
+                likes_before=None,
+                likes_after=None,
+                likes_added=None,
+                created_at="",
+                confirmed=False,
+                rejection_reason=exc.message,
+            ),
+            status_code=exc.status_code,
+        )
+
+    return HTMLResponse(
+        galaxy_web.submission_page(
+            token=token,
+            uid=row.uid,
+            region=row.declared_region,
+            status=row.status,
+            likes_before=row.likes_before,
+            likes_after=row.likes_after,
+            likes_added=row.likes_added,
+            created_at=(row.created_at.isoformat() if row.created_at else "")[:19],
+            confirmed=row.status == PublicStatus.CONFIRMADA.value,
+            provider=row.provider,
+            rejection_reason=row.error_message,
+        )
+    )
+
+
+def _vendor_login_required() -> HTMLResponse:
+    return HTMLResponse(
+        galaxy_web.vendors_login(
+            message="Sesion requerida. Introduce tu API Key.",
+            message_kind="bad",
+        ),
+        status_code=401,
+    )
+
+
+#: Session cookie for the reseller panel. Path-scoped so it is only ever sent to
+#: ``/vendedores`` and never leaks to the public pages.
+_VENDOR_SESSION_COOKIE = "likes999_vendor"
+
+#: Prefix the vendor session carries. Only the *public* key prefix is stored —
+#: never the secret, which cannot be recovered from a signed cookie.
+_VENDOR_SUBJECT_PREFIX = "vendor:"
+
+
+def client_by_prefix(session: Session, prefix: str) -> ApiClient | None:
+    """Look up an active client by its public key prefix.
+
+    Only called with a prefix taken from a *signature-verified* session, so the
+    prefix is trusted: the HMAC on the cookie proves we issued it after a real
+    key check. This avoids ever putting the API key itself in the cookie.
+    """
+    if not prefix:
+        return None
+    client = session.execute(
+        select(ApiClient).where(ApiClient.key_prefix == prefix)
+    ).scalar_one_or_none()
+    if client is None or not client.active or client.revoked_at is not None:
+        return None
+    return client
+
+
+def _vendor_client(request: Request, session: Session) -> tuple[ApiClient | None, str]:
+    """Resolve the vendor's client row from the signed session cookie.
+
+    Returns ``(client, session_token)``. The cookie payload carries only
+    ``vendor:<prefix>``; the secret key never leaves the login request.
+    """
+    token = request.cookies.get(_VENDOR_SESSION_COOKIE) or ""
+    subject = verify_session(token)
+    if not subject or not subject.startswith(_VENDOR_SUBJECT_PREFIX):
+        return None, token
+    prefix = subject[len(_VENDOR_SUBJECT_PREFIX):]
+    return client_by_prefix(session, prefix), token
+
+
+@app.get("/vendedores", response_class=HTMLResponse)
+def vendors_panel_endpoint(
+    request: Request,
+    session: Session = Depends(get_session),
+) -> HTMLResponse:
+    """B2B reseller dashboard: license, quota and API key status.
+
+    Authenticated by the client's own API key via a signed session cookie
+    (path-scoped to ``/vendedores``). It shows only the authenticated client's
+    rows: an expired license still authenticates here so its countdown is
+    visible, but the reseller cannot reach another client's data.
+    """
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+
+    client, token_session = _vendor_client(request, session)
+    if client is None:
+        return _vendor_login_required()
+
+    return HTMLResponse(
+        galaxy_web.vendors_panel(
+            nonce=getattr(request.state, "csp_nonce", ""),
+            csrf=csrf_token(token_session),
+            license_view=license_view(client).to_dict(),
+            keys=_vendor_key_rows(session, client),
+            now_iso=dt.datetime.now(dt.timezone.utc).isoformat(),
+        )
+    )
+
+
+@app.post("/vendedores/login", response_class=HTMLResponse)
+def vendors_login_submit(
+    request: Request,
+    api_key: str = Form(""),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Start a vendor session from an API key.
+
+    The key is verified with HMAC and a constant-time compare; the failure
+    message is deliberately generic and never echoes the key. Attempts are
+    capped per source IP so the form cannot be brute-forced at network speed.
+    """
+    allowed, retry = check_login_attempt(_client_ip(request))
+    if not allowed:
+        logger.warning("Limite de intentos de vendedor alcanzado desde %s", _client_ip(request))
+        return HTMLResponse(
+            galaxy_web.vendors_login(
+                message=f"Demasiados intentos. Reintenta en {retry} segundos.",
+                message_kind="bad",
+            ),
+            status_code=429,
+        )
+
+    presented = api_key.strip()
+    client = verify_api_key(session, presented) if presented else None
+    if client is None:
+        return HTMLResponse(
+            galaxy_web.vendors_login(
+                message="Clave no valida.", message_kind="bad"
+            ),
+            status_code=401,
+        )
+
+    # The session carries only the public key *prefix* (``vendor:<prefix>``),
+    # never the secret: a signed cookie is readable by the holder, so putting the
+    # key there would disclose it. The prefix is enough to re-resolve the row,
+    # and the HMAC signature proves we issued it after a real key check.
+    token = create_session(f"{_VENDOR_SUBJECT_PREFIX}{client.key_prefix}")
+    response = RedirectResponse(url="/vendedores", status_code=303)
+    response.set_cookie(
+        _VENDOR_SESSION_COOKIE,
+        token,
+        max_age=settings.session_ttl_seconds,
+        httponly=True,
+        samesite="lax",
+        secure=settings.session_cookie_secure,
+        path="/vendedores",
+    )
+    return response
+
+
+@app.post("/vendedores/logout")
+def vendors_logout(
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+) -> Response:
+    """End a vendor session (CSRF-protected)."""
+    token = request.cookies.get(_VENDOR_SESSION_COOKIE) or ""
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+    revoke_session(token)
+    response = RedirectResponse(url="/vendedores", status_code=303)
+    response.delete_cookie(
+        _VENDOR_SESSION_COOKIE,
+        path="/vendedores",
+        httponly=True,
+        samesite="lax",
+        secure=settings.session_cookie_secure,
+    )
+    return response
+
+
+@app.post("/vendedores/orden", response_class=HTMLResponse)
+def vendors_order_endpoint(
+    request: Request,
+    uid: str = Form(""),
+    region: str = Form(""),
+    amount: int = Form(0),
+    csrf_presented: str = Form("", alias="csrf_token"),
+    session: Session = Depends(get_session),
+) -> HTMLResponse:
+    """Register a simulated likes order from the vendor panel.
+
+    Uses the real order lifecycle (:meth:`SQLiteRepository.admit_order`): 24 h
+    per-UID cooldown, license check and atomic quota reservation. The response
+    is always *simulated* and *unconfirmed* — an accepted order is not delivery.
+    """
+    limited = _public_limit(request, write=True)
+    if limited is not None:
+        return limited
+
+    client, token_session = _vendor_client(request, session)
+    if client is None:
+        return _vendor_login_required()
+    if not verify_csrf(token_session, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    repo = make_repository(settings.database_type, session=session, home=_state_home())
+    admission = repo.admit_order(
+        client=client,
+        uid=uid,
+        region=region,
+        amount=amount,
+        idempotency_key="",
+    )
+
+    message = admission.message or (
+        "Orden registrada." if admission.accepted else "La orden no fue aceptada."
+    )
+    return HTMLResponse(
+        galaxy_web.vendors_panel(
+            nonce=getattr(request.state, "csp_nonce", ""),
+            csrf=csrf_token(token_session),
+            license_view=license_view(client).to_dict(),
+            keys=_vendor_key_rows(session, client),
+            now_iso=dt.datetime.now(dt.timezone.utc).isoformat(),
+            message=message,
+            message_kind="ok" if admission.accepted else "bad",
+            last_order={
+                "accepted": admission.accepted,
+                "order_id": admission.request.id if admission.request else None,
+                "message": message,
+            },
+        ),
+        status_code=200 if admission.accepted else admission.http_status,
+    )
+
+
+def _vendor_key_rows(session: Session, client: ApiClient) -> list[dict]:
+    """The authenticated client's own key rows. Never another client's."""
+    return [
+        {
+            "key_prefix": client.key_prefix,
+            "active": bool(client.active) and client.revoked_at is None,
+            "last_used_at": client.last_used_at.isoformat() if client.last_used_at else "",
+        }
+    ]
 
 
 # --------------------------------------------------------------------------- #

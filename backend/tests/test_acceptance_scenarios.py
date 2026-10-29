@@ -296,7 +296,7 @@ def test_scenario_13b_duplicate_observation_is_rejected(session, client):
 # =========================================================================== #
 # 14. Timeout with an unknown result
 # =========================================================================== #
-def test_scenario_14_timeout_marks_the_request_failed_not_confirmed(
+def test_scenario_14_timeout_is_incierto_not_confirmed(
     session, set_setting, temp_db
 ):
     provider = SimulatedProvider(fail_mode="timeout", base_latency_ms=0)
@@ -304,7 +304,8 @@ def test_scenario_14_timeout_marks_the_request_failed_not_confirmed(
     set_setting("active_provider", provider.key)
     set_setting("dry_run", False)
     result = submit_request(session, uid="123456789", region="BR", amount=10, force_dry_run=False)
-    assert result.request.status == "fallido"
+    # The outcome is unknown: the send may or may not have reached the provider.
+    assert result.request.status == "incierto"
     assert result.request.is_confirmed is False
     assert result.request.error_code == "timeout"
 

@@ -29,7 +29,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .validation import ValidationError, normalize_region, normalize_uid
+from ..validation import ValidationError, normalize_region, normalize_uid
 
 #: Prefix accepted for a like command. Case-insensitive.
 COMMAND_PREFIX = "/like"

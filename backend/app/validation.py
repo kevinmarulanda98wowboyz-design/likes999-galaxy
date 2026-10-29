@@ -28,6 +28,15 @@ _KEYVALUE_RE = re.compile(
     re.IGNORECASE,
 )
 
+#: An auth scheme followed by its credential (``Bearer <token>``). The scheme
+#: word alone is not a secret, but the value after it is; masking only the
+#: scheme would leave the credential in place. This catches tokens shorter than
+#: :data:`_LONG_SECRET_RE`'s threshold, which would otherwise slip through.
+_AUTH_SCHEME_RE = re.compile(
+    r"(?P<scheme>\b(?:bearer|basic|token|apikey)\b)(?P<sep>\s+)(?P<value>[A-Za-z0-9._\-]+)",
+    re.IGNORECASE,
+)
+
 
 class ValidationError(Exception):
     def __init__(self, code: str, message: str) -> None:
@@ -112,6 +121,9 @@ def redact(value: object) -> object:
     if isinstance(value, str):
         if _SENSITIVE_KEY_RE.search(value):
             return "<redactado>"
+        value = _AUTH_SCHEME_RE.sub(
+            lambda m: f"{m.group('scheme')}{m.group('sep')}<redactado>", value
+        )
         return _LONG_SECRET_RE.sub("<redactado>", value)
     return value
 
@@ -128,7 +140,12 @@ def redact_text(text: str, limit: int = 2000) -> str:
     try:
         parsed = json.loads(text)
     except (ValueError, TypeError):
-        cleaned = _KEYVALUE_RE.sub(r"\g<prefix>\g<quote><redactado>\g<quote>", text)
+        # Auth-scheme first: ``Authorization: Bearer <token>`` would otherwise
+        # have its scheme consumed by the key/value pass, leaving the token.
+        cleaned = _AUTH_SCHEME_RE.sub(
+            lambda m: f"{m.group('scheme')}{m.group('sep')}<redactado>", text
+        )
+        cleaned = _KEYVALUE_RE.sub(r"\g<prefix>\g<quote><redactado>\g<quote>", cleaned)
         cleaned = _LONG_SECRET_RE.sub("<redactado>", cleaned)
     else:
         cleaned = json.dumps(redact(parsed), ensure_ascii=False)

@@ -270,6 +270,57 @@ footer.foot .inner{max-width:1160px;margin:0 auto;display:flex;gap:14px;
  box-shadow:0 12px 26px rgba(0,0,0,.45)}
 .item:focus-visible{outline:2px solid var(--vio2);outline-offset:2px}
 @media(max-width:640px){.slot{padding:14px 14px}.social a{padding:6px 11px}}
+
+/* ------------------------------------------------------------------------ */
+/* M75 — refinamiento visual. Bordes neon sutiles, tipografia nitida y una  */
+/* composicion mas calmada. Solo CSS: no anade recursos ni scripts.          */
+/* ------------------------------------------------------------------------ */
+/* Header mas compacto y minimalista. */
+.top .inner{padding:9px 16px;gap:12px}
+.emblem{width:38px;height:38px}
+.brand .nm{font-size:17px}
+.brand .sb{font-size:10px;letter-spacing:2.1px}
+nav.menu a{padding:7px 12px;font-size:12.5px}
+header.top{box-shadow:0 1px 0 rgba(230,193,105,.10),0 12px 34px -22px rgba(0,0,0,.9)}
+nav.menu a{transition:color .15s,background .15s,border-color .15s}
+nav.menu a.on{box-shadow:0 0 18px -8px rgba(230,193,105,.6)}
+.brand .nm{text-shadow:0 0 22px rgba(230,193,105,.16)}
+/* Hero mas ajustado: menos aire, mas foco. */
+.hero{padding:24px 8px 8px}
+/* Tarjeta de perfil: borde neon sutil y profundidad premium. */
+.pcard{padding:20px;border-radius:var(--r);border:1px solid var(--line2);
+ background:linear-gradient(180deg,rgba(24,27,42,.72),rgba(14,16,26,.72));
+ box-shadow:0 0 0 1px rgba(230,193,105,.07) inset,0 26px 60px -34px rgba(0,0,0,.95)}
+.pname{letter-spacing:-.4px}
+.avatar{box-shadow:0 0 0 2px rgba(230,193,105,.30),
+ 0 0 34px -12px rgba(230,193,105,.45),0 12px 30px rgba(0,0,0,.5)}
+/* Paneles y metricas: borde definido, brillo contenido. */
+.panel{box-shadow:var(--sh),0 0 0 1px rgba(230,193,105,.05) inset}
+.stat,.gauge{border-color:var(--line2);box-shadow:0 0 0 1px rgba(255,255,255,.02) inset}
+.stat .v{text-shadow:0 0 18px rgba(230,193,105,.26)}
+.gauge .ring{box-shadow:0 0 20px -8px rgba(230,193,105,.55)}
+/* Inventario: borde neon al pasar el cursor. */
+.item:hover{border-color:var(--gold3);
+ box-shadow:0 0 0 1px rgba(230,193,105,.22) inset,
+ 0 16px 34px -18px rgba(230,193,105,.35),0 14px 30px rgba(0,0,0,.5)}
+/* Modales: borde neon y entrada suave. */
+.modal .box{border-color:var(--gold3);
+ box-shadow:0 0 0 1px rgba(230,193,105,.14) inset,
+ 0 0 60px -18px rgba(230,193,105,.5),var(--sh)}
+.modal.on .box{animation:pop .16s ease-out}
+@keyframes pop{from{transform:translateY(6px) scale(.985);opacity:.6}to{transform:none;opacity:1}}
+/* Botones y foco: brillo contenido. */
+.btn{box-shadow:0 10px 30px -12px rgba(230,193,105,.55)}
+.btn.vio{box-shadow:0 10px 30px -12px rgba(139,107,255,.6)}
+.field input:focus{box-shadow:0 0 0 4px rgba(230,193,105,.16),
+ 0 0 30px -14px rgba(230,193,105,.7)}
+/* Slots de patrocinio: mas discretos aun, sin ganar protagonismo. */
+.slot:hover{border-color:var(--line2)}
+h2,.galhead h2{letter-spacing:.2px}
+@media(prefers-reduced-motion:reduce){
+ .modal.on .box{animation:none}
+ .item{transition:none}
+}
 """
 
 _EMBLEM = (

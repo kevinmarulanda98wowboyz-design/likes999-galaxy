@@ -1,12 +1,12 @@
 # MISSION 75 — Planes, pasarela de pago (fail-closed) e intervalos
 
-> **Estado:** implementado y verificado en local. **No** se ha hecho commit, push
-> ni despliegue. La rama `main` no se ha tocado.
+> **Estado:** implementado y verificado en local. La rama de trabajo es
+> `m75-planes-fail-closed`; `main` no se ha tocado desde ella.
 >
 > **Resumen en una frase:** se publica la pagina `/planes` con los tres planes
 > oficiales y sus limites exactos, con los botones de pago **cableados pero
-> inertes** hasta que exista entrega real autorizada; y se documentan los
-> intervalos y protecciones ya vigentes.
+> inertes** hasta que exista entrega real autorizada; y se cierra el cooldown
+> estricto de 24 h por UID en la via publica.
 
 ---
 
@@ -76,9 +76,29 @@ un secreto en el repositorio).
 
 ---
 
-## 2. Intervalos, cooldowns y protecciones (adicional de seguridad)
+## 2. Limpieza y refinamiento visual (`/galaxy` y consola)
 
-### 2.1 Punto unico de control
+Se ha añadido un bloque de refinamiento CSS (solo estilos: **no** añade recursos,
+fuentes, imagenes ni scripts) que da el acabado "Ultra HD" sin saturar la pagina:
+
+* **Header mas compacto y minimalista**: menor relleno, emblema mas pequeno,
+  navegacion mas discreta y un subrayado dorado sutil bajo la barra.
+* **Tarjetas con borde neon sutil**: la tarjeta de perfil, los paneles, las
+  metricas y el inventario ganan un filo dorado contenido y mayor profundidad.
+* **Modal impecable**: borde neon dorado, halo suave y una entrada breve, con
+  respeto por `prefers-reduced-motion`.
+* **Tipografia nitida**: `text-shadow` contenido en cifras y nombre para
+  mantener la legibilidad sobre fondos claros.
+
+Se ha conservado intacta la estructura que los tests fijan: los slots de
+patrocinio siguen en flujo normal (sin `position:fixed`, sin `z-index`) y el bar
+social sigue presente.
+
+---
+
+## 3. Intervalos, cooldowns y protecciones (adicional de seguridad)
+
+### 3.1 Punto unico de control
 
 Toda solicitud pasa por **`app.service.submit_request`**. No existe ninguna ruta
 de administracion que lo esquive: los unicos dos llamadores son
@@ -86,7 +106,26 @@ de administracion que lo esquive: los unicos dos llamadores son
 `public_portal.create_submission`. **El administrador no tiene una puerta
 trasera** para saltarse el cooldown.
 
-### 2.2 Valores vigentes
+### 3.2 Bloqueo estricto del cooldown de 24 h por UID
+
+La via publica anunciaba un cooldown de 24 h por UID, pero solo aplicaba la
+ventana corta de deduplicacion (uid+region, 900 s). Eso dejaba un hueco real:
+**cambiar de region permitia volver a enviar** el mismo UID dentro de la ventana.
+
+Corregido. `create_submission` pasa ahora `uid_cooldown_seconds =
+settings.target_cooldown_seconds` a `submit_request`, que lo evalua dentro de la
+misma seccion critica `BEGIN IMMEDIATE` que ya protegia la escritura:
+
+* el chequeo es **solo por UID**, de modo que cambiar la region no lo elude;
+* es **atomico**: dos llamadas concurrentes no pueden leer ambas "libre";
+* el rechazo devuelve **HTTP 429** con el codigo estable `TARGET_COOLDOWN_ACTIVE`;
+* un rechazo **no acuna token ni deja fila publica**;
+* no es un bloqueo global: otro UID distinto se sigue atendiendo.
+
+La ruta directa de la API (`submit_request` sin `uid_cooldown_seconds`) mantiene
+su comportamiento previo; solo la via publica aplica el cooldown estricto.
+
+### 3.3 Valores vigentes
 
 | Control | Variable | Valor por defecto |
 |---|---|---|
@@ -110,7 +149,7 @@ rango **0..1000**.
 > por UID y limite por IP. Si se desea un modelo de misiones por tramos, hay que
 > definirlo como funcionalidad nueva; no se ha inventado aqui.
 
-### 2.3 Aislamiento del despacho
+### 3.4 Aislamiento del despacho
 
 * `LIKES999_DRY_RUN=true` y `LIKES999_PROVIDER=simulated` por defecto.
 * El proveedor **falla cerrado**: sin transporte configurado rechaza todo envio
@@ -119,7 +158,7 @@ rango **0..1000**.
   host en lista blanca y `confirmed` es **siempre** `false`.
 * Una operacion incierta **nunca** se reintenta sola.
 
-### 2.4 Respuestas limpias
+### 3.5 Respuestas limpias
 
 * UID invalido → error controlado (no consulta nada).
 * UID no encontrado → estado explicito `no_encontrado`, no datos genericos.
@@ -128,34 +167,37 @@ rango **0..1000**.
 
 ---
 
-## 3. Verificacion
+## 4. Verificacion
 
 | Comprobacion | Resultado |
 |---|---|
-| Suite completa | **2107 passed**, 0 fallos (2091 previas + 16 nuevas) |
-| Pruebas nuevas M75 | 16 passed |
+| Suite completa | **2115 passed**, 0 fallos (2091 previas + 24 nuevas) |
+| Pruebas nuevas M75 (planes) | 16 passed |
+| Pruebas nuevas M75 (cooldown) | 8 passed |
 | Bandit | `rc=0`, sin hallazgos medio/alto |
 | Invariantes | `dry_run=True`, `simulated`, cobro inerte |
 
-Los 16 tests nuevos cubren: precios y limites exactos, etiqueta de "ilimitado",
-plan desconocido, cobro inerte por defecto, inerte con pagos encendidos pero sin
-proveedor, activo solo con las dos condiciones, ausencia de URL para plan
-inexistente, respuesta 200 de `/planes`, presencia de cifras, botones inertes por
-defecto, enlace visible solo con cobro activo, pagina autocontenida, CSP estricta
-y aislamiento intacto.
+Los 16 tests de planes cubren: precios y limites exactos, etiqueta de
+"ilimitado", plan desconocido, cobro inerte por defecto, inerte con pagos
+encendidos pero sin proveedor, activo solo con las dos condiciones, ausencia de
+URL para plan inexistente, respuesta 200 de `/planes`, presencia de cifras,
+botones inertes por defecto, enlace visible solo con cobro activo, pagina
+autocontenida, CSP estricta y aislamiento intacto.
+
+Los 8 tests de cooldown cubren: segundo envio del mismo UID rechazado con 429,
+cambio de region que **no** elude el cooldown, rafaga rechazada tras el primero,
+ausencia de bloqueo global, misma garantia en `/galaxy/solicitud`, rechazo sin
+fila publica, ventana gobernada por la configuracion y aislamiento intacto.
 
 ---
 
-## 4. Lo que NO se ha hecho, y por que
+## 5. Lo que NO se ha hecho, y por que
 
 * **No se ha enlazado un cobro activo.** Requiere entrega real autorizada.
-* **No se ha hecho commit ni push.** La instruccion pedia publicar directamente
-  en `main`, que despliega en produccion; con el cobro desactivado no procede
-  publicar sin revision.
 * **No se ha creado un sistema de misiones 110/55/55.** No existe en el codigo;
-  los intervalos vigentes se documentan en la seccion 2.
+  los intervalos vigentes se documentan en la seccion 3.
 
-## 5. Siguiente paso
+## 6. Siguiente paso
 
 1. Revisar esta rama y decidir si se fusiona.
 2. Cuando exista un proveedor autorizado: poner `LIKES999_PAYMENTS_ENABLED=true`

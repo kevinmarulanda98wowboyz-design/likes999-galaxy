@@ -160,11 +160,23 @@ def _failure_status(error_code: str, http_status: int | None = None) -> RequestS
     return RequestStatus.FALLIDO
 
 
-def _check_limits(session: Session, uid: str, region: str, client_ip: str) -> tuple[str, str]:
+def _check_limits(
+    session: Session,
+    uid: str,
+    region: str,
+    client_ip: str,
+    *,
+    uid_cooldown_seconds: int = 0,
+) -> tuple[str, str]:
     """Return ("", "") if allowed, else a (code, message) rejection pair.
 
     Only requests that were actually accepted (not rejected) count towards the
     limits, so a flood of invalid input cannot lock out legitimate users.
+
+    ``uid_cooldown_seconds`` > 0 adds the strict per-UID cooldown the public
+    route advertises: one accepted request per UID per window, whatever the
+    region. It runs inside the caller's ``BEGIN IMMEDIATE`` section, so two
+    concurrent callers cannot both read "free" and both write.
     """
     now = _utcnow()
     #: Every accepted request counts, whatever its final outcome. A request that
@@ -179,6 +191,26 @@ def _check_limits(session: Session, uid: str, region: str, client_ip: str) -> tu
         RequestStatus.FALLIDO.value,
         RequestStatus.INCIERTO.value,
     ]
+
+    # Strict per-UID cooldown (public route): UID-only, so changing the region
+    # cannot sidestep it. Checked first because it is the strongest control.
+    if uid_cooldown_seconds > 0:
+        uid_cutoff = now - dt.timedelta(seconds=uid_cooldown_seconds)
+        recent_uid = session.execute(
+            select(func.count(LikeRequest.id)).where(
+                LikeRequest.uid == uid,
+                LikeRequest.created_at >= uid_cutoff,
+                LikeRequest.status.in_(accepted_states),
+            )
+        ).scalar()
+        if recent_uid:
+            hours = uid_cooldown_seconds // 3600
+            return (
+                "TARGET_COOLDOWN_ACTIVE",
+                "Este UID ya tiene una solicitud reciente. "
+                f"Espera {hours} horas ({uid_cooldown_seconds} segundos). "
+                "(Proteccion propia contra duplicados y abuso.)",
+            )
 
     # Cooldown between two accepted requests for the same uid+region.
     if settings.dedup_cooldown_seconds > 0:
@@ -289,8 +321,15 @@ def submit_request(
     force_dry_run: bool | None = None,
     actor: str = "",
     idempotency_key: str = "",
+    uid_cooldown_seconds: int | None = None,
 ) -> SubmitResult:
-    """Run the full pipeline for one like request."""
+    """Run the full pipeline for one like request.
+
+    ``uid_cooldown_seconds`` overrides the strict per-UID cooldown for this
+    call. ``None`` (the default) means "no extra cooldown beyond the configured
+    dedup window", which keeps the direct API path unchanged. The public route
+    passes the configured 24 h value explicitly.
+    """
 
     dry_run = settings.dry_run if force_dry_run is None else force_dry_run
     try:
@@ -396,7 +435,13 @@ def submit_request(
             )
 
         # 2. Limits and dedup.
-        code, message = _check_limits(session, norm_uid, norm_region, client_ip)
+        code, message = _check_limits(
+            session,
+            norm_uid,
+            norm_region,
+            client_ip,
+            uid_cooldown_seconds=int(uid_cooldown_seconds or 0),
+        )
         if code:
             req = _record_rejection(
                 session, norm_uid, norm_region, client_ip, code, message, actor=actor, source=source

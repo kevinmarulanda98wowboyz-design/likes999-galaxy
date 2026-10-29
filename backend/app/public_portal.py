@@ -35,6 +35,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import privacy
+from .config import settings
 from .db import PublicSubmission
 from .domain import RequestSource, public_status_for
 from .service import submit_request
@@ -75,7 +76,13 @@ def _rejection_status(code: str) -> int:
     A limit or cooldown is ``429``, a repeated idempotency key is ``409``, a
     missing authorized provider is ``503``; anything else is a plain ``400``.
     """
-    if code in {"duplicado_en_espera", "limite_uid", "limite_ip", "limite_global"}:
+    if code in {
+        "duplicado_en_espera",
+        "limite_uid",
+        "limite_ip",
+        "limite_global",
+        "TARGET_COOLDOWN_ACTIVE",
+    }:
         return 429
     if code == "idempotencia_duplicada":
         return 409
@@ -156,7 +163,9 @@ def create_submission(
             )
 
     # Run the real pipeline. It validates again, applies limits and enforces the
-    # dispatch gate. dry_run is never taken from the request.
+    # dispatch gate. dry_run is never taken from the request. The strict 24 h
+    # per-UID cooldown is passed explicitly: the public route advertises it, so
+    # it must actually be enforced here and not only by the shorter dedup window.
     result = submit_request(
         session,
         uid=norm_uid,
@@ -166,6 +175,7 @@ def create_submission(
         source=RequestSource.PUBLIC_PORTAL,
         actor="public-portal",
         idempotency_key=f"pub-{idem}" if idem else "",
+        uid_cooldown_seconds=settings.target_cooldown_seconds,
     )
 
     request = result.request

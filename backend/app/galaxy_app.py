@@ -519,12 +519,14 @@ def _modals(*, payment_mode: str = "off") -> str:
     if payment_mode == "live":
         pay_badge = "Pasarela habilitada"
         pay_note = "Se abrira la pasarela de pago del plan elegido."
+        pay_label = "Pagar con PayPal"
     elif payment_mode == "sandbox":
         pay_badge = "PayPal Sandbox"
         pay_note = (
             "Credenciales de prueba detectadas: es un ensayo y no se cobra nada. "
             "El cobro real sigue cerrado hasta que exista un proveedor autorizado."
         )
+        pay_label = "Probar el cobro (ensayo)"
     else:
         pay_badge = "Pasarela simulada"
         pay_note = (
@@ -532,6 +534,7 @@ def _modals(*, payment_mode: str = "off") -> str:
             "real sigue cerrado hasta que exista un proveedor autorizado: la "
             "unica puerta es <code>checkout_enabled()</code>."
         )
+        pay_label = "Simular la suscripcion"
     return (
         # Video premiado. La barra avanza de verdad durante 5 s y solo entonces se
         # ejecuta la accion que el usuario pidio.
@@ -566,7 +569,7 @@ def _modals(*, payment_mode: str = "off") -> str:
         '<div class="payline"><span>Total</span><b id="pay-total">$0</b></div>'
         '<div class="row2">'
         '<button class="abtn ghost" id="pay-cancel" type="button">Cancelar</button>'
-        '<button class="abtn gold" id="pay-go" type="button">Pagar con PayPal</button>'
+        f'<button class="abtn gold" id="pay-go" type="button">{pay_label}</button>'
         "</div>"
         f'<p class="honest">{pay_note}</p>'
         "</div></div>"
@@ -1059,8 +1062,17 @@ _SCRIPT = r"""
        "respondio "+(resp.region||"sin region")+". Se muestran ambos datos."));
      result.appendChild(mm);
    }
-   if(resp.status==="no_consultado"){
-     setMsgRetry(resp.detail||"La consulta no se pudo realizar.","warn"); return;
+   /* El backend separa "no hay fuente conectada" de "el UID no existe". La
+      consola tiene que hacer lo mismo: decir "no encontrado" cuando no hay
+      fuente afirma que el jugador no existe, y eso no lo puede probar nadie. */
+   if(resp.error_code==="fuente_no_configurada"){
+     var f=el("div","appcard");
+     f.appendChild(el("h2",null,"Fuente sin conectar"));
+     f.appendChild(el("p","lead",resp.detail||
+       "No hay ninguna fuente de perfil autorizada conectada, asi que no se "+
+       "puede leer este UID. No se inventa un perfil."));
+     f.appendChild(provenance(resp));
+     result.appendChild(f); return;
    }
    /* La fuente respondio pero sin perfil utilizable: "datos insuficientes", que
       no es un error ni tampoco una ficha inventada. */
@@ -1071,12 +1083,6 @@ _SCRIPT = r"""
        "La fuente respondio pero no devolvio un perfil para este UID."));
      u.appendChild(provenance(resp));
      result.appendChild(u); return;
-   }
-   if(resp.status==="no_encontrado"){
-     var n=el("div","appcard");
-     n.appendChild(el("h2",null,"Perfil no encontrado"));
-     n.appendChild(el("p","lead",resp.detail||"El UID no existe en ninguna fuente consultable."));
-     result.appendChild(n); return;
    }
    if(!resp.found){
      var e=el("div","appcard");

@@ -121,6 +121,24 @@ class TestModalHonesto:
         body = client.get("/galaxy").text
         assert "checkout_enabled" in body or "proveedor autorizado" in body
 
+    def test_el_boton_no_anuncia_paypal_sin_pasarela(self, client, restore_payments):
+        """Un boton "Pagar con PayPal" sin PayPal configurado es una promesa falsa.
+
+        El rotulo del modal ya decia la verdad, pero el boton seguia anunciando
+        PayPal en los tres estados. Aqui se fija que el texto del boton siga al
+        estado real: sin credenciales no se menciona PayPal.
+        """
+        _set_sandbox("", "")
+        body = client.get("/galaxy").text
+        assert "Pagar con PayPal" not in body
+        assert "Simular la suscripcion" in body
+
+    def test_el_boton_nombra_paypal_solo_en_el_ensayo(self, client, restore_payments):
+        _set_sandbox("client-id-de-prueba", "client-secret-de-prueba")
+        body = client.get("/galaxy").text
+        assert "Probar el cobro (ensayo)" in body
+        assert "Pagar con PayPal" not in body
+
 
 # =========================================================================== #
 # 3. Despliegue automatico condicionado a la CI

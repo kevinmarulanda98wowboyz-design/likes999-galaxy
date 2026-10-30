@@ -73,3 +73,54 @@ class TestNoFabricatedIdentity:
         assert set(OfflineSampleProfileSource.DEMO_UIDS) == set(
             OfflineCatalogResolver.DEFAULT_CATALOG
         )
+
+
+class TestNoSourceIsNotAMissingPlayer:
+    """Sin fuente conectada, "no encontrado" es una afirmacion que nadie probo.
+
+    El backend ya los separa (``fuente_no_configurada`` vs ``no_encontrado``, ver
+    test_m32). La consola los mezclaba: pintaba "Perfil no encontrado" para
+    ambos, de modo que un UID real parecia inexistente cuando en realidad no
+    habia ninguna fuente que pudiera leerlo. Aqui se fija que la vista diga
+    "Fuente sin conectar" y no confunda las dos cosas.
+    """
+
+    def test_scan_reports_unconfigured_source_not_missing_uid(self, client):
+        """Con una fuente real sin credenciales, el codigo es ``fuente_no_configurada``.
+
+        La fuente por defecto en pruebas es la de ejemplo, que si conoce tres
+        UIDs: aqui se instala a proposito una fuente real sin URL ni clave, que
+        es el estado de produccion.
+        """
+        from app import galaxy as galaxy_module
+        from app.galaxy import GalaxyService, ProfileCache
+        from app.profile_source import HttpProfileSource
+
+        from tests.test_m32_profile_api_core import _catalog
+
+        galaxy_module.set_galaxy_service(
+            GalaxyService(
+                catalog=_catalog(),
+                source=HttpProfileSource(base_url="", api_key=""),
+                cache=ProfileCache(ttl_seconds=300),
+            )
+        )
+        try:
+            body = client.post("/api/public/scan", json={"uid": "123456789"}).json()
+            assert body["error_code"] == "fuente_no_configurada"
+            assert body["is_real_data"] is False
+            assert body["found"] is False
+        finally:
+            galaxy_module.set_galaxy_service(None)
+
+    def test_console_renders_the_unconfigured_source_state(self, client):
+        script = client.get("/galaxy").text
+        assert 'error_code==="fuente_no_configurada"' in script
+        assert "Fuente sin conectar" in script
+
+    def test_console_no_longer_reads_a_status_field_the_api_never_sends(self, client):
+        """``ProfileScanOut`` no tiene ``status``: leerlo era codigo muerto."""
+        from app.schemas import ProfileScanOut
+
+        assert "status" not in ProfileScanOut.model_fields
+        assert "resp.status" not in client.get("/galaxy").text

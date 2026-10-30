@@ -117,12 +117,14 @@ class TestConsoleLayout:
         assert 'rel="icon"' in body
         assert 'href="data:image/svg+xml,' in body
 
-    def test_console_still_declares_the_test_mode(self, client):
-        """El aviso ya no es una barra flotante, pero la consola sigue diciendo
-        la verdad donde el usuario actua: en la pantalla de Likes."""
+    def test_console_still_declares_no_real_dispatch(self, client):
+        """La consola dice la verdad donde el usuario actua, sin rotularse como
+        demo: no se envian likes reales porque no hay proveedor autorizado."""
         body = client.get("/galaxy").text
-        assert "Modo de prueba" in body
-        assert "no se envian likes reales" in body
+        assert "No se envian likes reales" in body
+        assert "proveedor autorizado" in body
+        assert "modo de prueba" not in body.lower()
+        assert "modo demo" not in body.lower()
 
     def test_console_ships_sharing_metadata(self, client):
         body = client.get("/galaxy").text

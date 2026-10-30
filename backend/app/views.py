@@ -49,7 +49,7 @@ def portal_home(
     if not provider_available:
         notice += (
             '<div class="note">Envio real deshabilitado: no hay ningun proveedor '
-            "autorizado y operativo. Puedes registrar tu solicitud en modo de prueba; "
+            "autorizado y operativo. Puedes registrar y seguir tu solicitud; "
             "no se enviara ningun like y no se te cobrara nada.</div>"
             '<div class="note"><strong>Estado del proveedor:</strong> '
             "No disponible; no hay proveedor autorizado.</div>"
@@ -75,9 +75,9 @@ def portal_home(
         + tracking_block
         + """
 <div class="card">
- <h1>Solicitar likes (modo de prueba)</h1>
+ <h1>Solicitar likes</h1>
  <p class="dim">Este formulario sirve para <strong>registrar y seguir una
- solicitud de prueba</strong> con tu UID publico, y para que puedas comprobar el
+ solicitud</strong> con tu UID publico, y para que puedas comprobar el
  estado de tu propio registro. No es un servicio de entrega de likes: hoy no hay
  ningun proveedor autorizado, asi que no se enviara nada.</p>
  <p class="dim">Introduce tu UID publico de Free Fire. Nunca te pediremos tu
@@ -163,11 +163,10 @@ def portal_submission(
     else:
         heading = "Solicitud registrada"
         intro = confirmed_note
-    # El aviso de modo de prueba vivia en la barra flotante que se retiro por
-    # ruido visual. Aqui sigue diciendo lo mismo, donde el participante acaba de
-    # actuar y no puede perderse entre el resto de la pagina.
+    # El aviso vivia en la barra flotante que se retiro por ruido visual. Aqui
+    # sigue diciendo lo mismo, donde el participante acaba de actuar.
     intro += (
-        '<div class="note"><strong>Modo de prueba.</strong> No se envian likes '
+        '<div class="note"><strong>Sin envio real.</strong> No se envian likes '
         "reales: no hay ningun proveedor autorizado en este despliegue.</div>"
     )
     return (
@@ -263,8 +262,8 @@ def privacy_page(
         delivery = (
             '<div class="note">Este sistema <strong>no ofrece entrega confirmada de '
             "likes</strong> mientras no exista una integracion autorizada. Hoy no hay "
-            "ningun proveedor autorizado: puedes registrar y seguir tu solicitud en modo "
-            "de prueba, pero no se enviara ningun like.</div>"
+            "ningun proveedor autorizado: puedes registrar y seguir tu solicitud, "
+            "pero no se enviara ningun like.</div>"
         )
 
     return (
@@ -721,8 +720,8 @@ def landing(*, provider_available: bool, allowed_regions: list[str]) -> str:
     else:
         availability = (
             '<div class="note">Servicio no disponible para entregar likes: no hay '
-            "ningun proveedor autorizado. Puedes registrar y seguir tu solicitud en "
-            "modo de prueba; no se enviara ningun like.</div>"
+            "ningun proveedor autorizado. Puedes registrar y seguir tu solicitud; "
+            "no se enviara ningun like.</div>"
         )
     return (
         chrome.head("LIKES 999 GALAXY")

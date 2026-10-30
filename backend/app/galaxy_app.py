@@ -15,9 +15,10 @@ Tres reglas del proyecto que esta maqueta respeta y conviene tener a la vista:
 * **Los anuncios no interrumpen.** Los espacios son bloques en el flujo normal
   (nunca ``position:fixed``), y el video premiado solo aparece cuando el usuario
   lo pide con un boton.
-* **La pasarela es una simulacion.** El modal de pago se rotula *DEMO* y no
-  llama a ninguna pasarela: ``checkout_enabled()`` sigue siendo la unica puerta
-  a un cobro real, y hoy esta cerrada.
+* **La pasarela es una simulacion.** El modal de pago se rotula con el estado
+  real del cobro (*Pasarela simulada* / *PayPal Sandbox*) y no llama a ninguna
+  pasarela: ``checkout_enabled()`` sigue siendo la unica puerta a un cobro
+  real, y hoy esta cerrada.
 """
 
 from __future__ import annotations
@@ -137,7 +138,6 @@ def _drawer() -> str:
         '<span class="sb">Galaxy Premium</span></div>'
         "<nav>"
         + item("gear", "Configuracion", "/portal")
-        + item("help", "Soporte", "/privacidad")
         + item("shield", "Terminos", "/privacidad")
         + item("bag", "Planes y recargas", "/planes")
         + item("crown", "Panel de vendedores", "/vendedores")
@@ -380,7 +380,7 @@ def _screen_likes(*, allowed_regions: list[str], provider_available: bool) -> st
         gate = (
             '<div class="note bad"><strong>Envio real deshabilitado.</strong> No hay '
             "ningun proveedor autorizado, asi que no se envian likes reales. Puedes "
-            "registrar la solicitud en modo de prueba para validar el flujo, el "
+            "registrar la solicitud para validar el flujo, el "
             "cooldown de 24 h y la cuota de tu licencia.</div>"
         )
     return (
@@ -405,7 +405,7 @@ def _screen_likes(*, allowed_regions: list[str], provider_available: bool) -> st
         '<button class="abtn" type="submit">Registrar solicitud</button>'
         "</form>"
         '<div class="appcard"><h2>Estado del despacho</h2>'
-        '<p class="lead">Modo de prueba: no se envian likes reales. Sin '
+        '<p class="lead">No se envian likes reales: no hay proveedor autorizado. Sin '
         "confirmacion: no hay evidencia verificada de que se "
         "hayan entregado likes. Un estado de exito del proveedor no es prueba de "
         "entrega; solo un contador antes/despues verificado lo confirmaria.</p>"
@@ -537,7 +537,7 @@ def _modals(*, payment_mode: str = "off") -> str:
         # ejecuta la accion que el usuario pidio.
         '<div class="ov" id="ov-ad" role="dialog" aria-modal="true" '
         'aria-labelledby="ad-title"><div class="card">'
-        '<span class="demo">Anuncio de ejemplo</span>'
+        '<span class="gate">Anuncio de ejemplo</span>'
         '<h3 id="ad-title">Anuncio premiado</h3>'
         '<p>Mira el anuncio completo para desbloquear la consulta. Se ejecuta sola al '
         "terminar.</p>"
@@ -557,7 +557,7 @@ def _modals(*, payment_mode: str = "off") -> str:
         # Pasarela de pago. El rotulo y la nota reflejan el estado real del cobro.
         '<div class="ov" id="ov-pay" role="dialog" aria-modal="true" '
         'aria-labelledby="pay-title"><div class="card">'
-        f'<span class="demo">{pay_badge}</span>'
+        f'<span class="gate">{pay_badge}</span>'
         '<h3 id="pay-title">Confirmar plan</h3>'
         '<p id="pay-sub">Revisa el resumen antes de continuar.</p>'
         '<div class="sp12"></div>'

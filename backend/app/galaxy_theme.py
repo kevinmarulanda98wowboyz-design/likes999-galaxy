@@ -1,9 +1,8 @@
 """LIKES999 GALAXY — tema visual de la consola movil.
 
-Una sola hoja de estilo para ``/galaxy``. Antes la consola cargaba
-``chrome.PREMIUM_STYLE`` *y* ``chrome.APP_STYLE`` en la misma pagina: las dos
-definian ``:root`` y compartian una quincena de selectores, asi que la paleta
-azul antigua pisaba a la nueva. Ese era el choque visual.
+Una sola hoja de estilo para ``/galaxy``. Cargar dos hojas con ``:root`` propio
+en la misma pagina dejaba que la paleta antigua pisara a la nueva: ese era el
+choque visual. Aqui solo entra esta.
 
 La paleta y la composicion salen del boceto aprobado ("Likes 999 Galaxy"):
 negro calido de fondo, acento ambar, tipografia condensada, bordes neon suaves
@@ -20,7 +19,7 @@ from .html import esc
 
 CONSOLE_CSS = r"""
 :root{
- --bg:#050508;--page:#0A0B0D;--header:#080A0C;--nav:#0B0E11;--nav-item:#12161A;
+ --bg:#0a0b0e;--page:#0A0B0D;--header:#080A0C;--nav:#0B0E11;--nav-item:#12161A;
  --card:#0F1215;--card2:#151A1E;--warm:#17110C;--warm2:#302012;
  --line:rgba(255,255,255,.14);--line2:rgba(255,255,255,.24);
  --primary:#FF9900;--primary2:#FFB326;--primary3:#FFD65C;--accent:#FFD84D;
@@ -288,7 +287,7 @@ svg{width:1em;height:1em;flex:0 0 auto}
  text-transform:uppercase;color:#231703;background:var(--grad-button);
  padding:4px 9px;border-radius:7px}
 .adslot .txt{line-height:1.4}
-.demo{display:inline-block;font-size:9.5px;font-weight:800;letter-spacing:.1em;
+.gate{display:inline-block;font-size:9.5px;font-weight:800;letter-spacing:.1em;
  text-transform:uppercase;color:#231703;background:var(--grad-button);
  padding:4px 9px;border-radius:7px}
 

@@ -345,6 +345,23 @@ Reglas de esta fase que **no** hay que "arreglar":
   solo había retocado tokens de color sobre el mismo layout.
 
 
+## Puerta de seguridad fail-closed (Fase M78)
+
+- **F-M78-1 — `bandit_gate.py` aprobaba sin ejecutar bandit.** El script hacía
+  `json.loads(proc.stdout or "{}")`: si bandit no estaba instalado (o moría),
+  stdout quedaba vacío, se parseaba como `{}` y el gate informaba
+  "0 hallazgos" con **exit 0**. Un escáner que certifica un árbol limpio sin
+  haberlo mirado. La puerta ahora **falla en cerrado**: sin salida de bandit, o
+  con `errors` en su informe (bandit sale 0 incluso con un objetivo ilegible),
+  devuelve 1. Hay pruebas en `tests/test_m19_bandit_gate.py::TestGateFailsClosed`.
+- **CI — el job "Backend tests" no instalaba bandit.** Solo usaba
+  `requirements.txt`, así que el gate corría sin su herramienta. Ahora instala
+  también `requirements-dev.txt`. Ese job llevaba en rojo desde M75/M76.
+- **CI — `setup-android@v3` instalaba el paquete `tools`, ya eliminado del SDK**
+  (`Failed to find package 'tools'`). Subido a `v4`, que instala solo
+  `platform-tools`. Fallaba en el setup, antes de cualquier prueba.
+
+
 ## Despliegue (M73)
 
 - **Objetivo:** publicar el backend en Render, plan gratuito, desde GitHub.

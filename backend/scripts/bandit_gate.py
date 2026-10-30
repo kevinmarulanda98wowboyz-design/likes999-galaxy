@@ -100,12 +100,38 @@ def main() -> int:
             capture_output=True,
             text=True,
         )
+        # Fail closed. If bandit is missing or died, ``stdout`` is empty; parsing
+        # that as ``{}`` would report "0 findings" and pass the gate — a security
+        # scan that certifies a clean tree without ever running. A gate must never
+        # approve in the absence of evidence.
+        stdout = (proc.stdout or "").strip()
+        if not stdout:
+            print(
+                "ERROR: bandit no produjo salida "
+                f"(exit {proc.returncode}); ¿esta instalado? "
+                "La puerta falla en cerrado y no aprueba sin haber escaneado.",
+                file=sys.stderr,
+            )
+            print(proc.stderr[:2000], file=sys.stderr)
+            return 1
         try:
-            report = json.loads(proc.stdout or "{}")
+            report = json.loads(stdout)
         except json.JSONDecodeError:
             print("ERROR: bandit no devolvio JSON valido", file=sys.stderr)
-            print(proc.stdout[:2000], file=sys.stderr)
+            print(stdout[:2000], file=sys.stderr)
             print(proc.stderr[:2000], file=sys.stderr)
+            return 1
+        # Bandit reports per-target read failures here instead of failing the
+        # process (it exits 0 even for a directory that does not exist). Treat
+        # any such error as a gate failure: an unscanned target is not a pass.
+        scan_errors = report.get("errors") or []
+        if scan_errors:
+            print(
+                f"ERROR: bandit no pudo escanear {len(scan_errors)} objetivo(s)",
+                file=sys.stderr,
+            )
+            for err in scan_errors:
+                print(f"  {err.get('filename')}: {err.get('reason')}", file=sys.stderr)
             return 1
         results.extend(report.get("results", []))
 

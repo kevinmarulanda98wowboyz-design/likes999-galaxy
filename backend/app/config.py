@@ -569,6 +569,38 @@ class Settings:
         ).strip().rstrip("/")
     )
 
+    # ------------------------------------------------------------------ #
+    # Advertising (M76) — Adsterra units, fail-closed and off by default.
+    # ------------------------------------------------------------------ #
+    #: Master switch for the third-party ad units. Off by default: while it is
+    #: off, the public pages render only the self-contained house slots from
+    #: ``app.banners`` and the CSP stays ``default-src 'none'``.
+    #:
+    #: Turning this on relaxes the Content-Security-Policy for exactly one host
+    #: (the ad network), which is a real trade-off on a page that handles UIDs.
+    #: That is why it is opt-in, documented, and never enabled by default.
+    ads_enabled: bool = field(
+        default_factory=lambda: _env_bool("LIKES999_ADS_ENABLED", False)
+    )
+
+    #: Full Adsterra invoke script URL, e.g.
+    #: ``https://pl12345678.profitableratecpm.com/ab12cd/invoke.js``. Empty
+    #: means "no ad network configured": even with ``ads_enabled`` on, no unit
+    #: is rendered (a half-configured ad must not draw a broken box).
+    ads_adsterra_invoke_url: str = field(
+        default_factory=lambda: os.environ.get(
+            "LIKES999_ADSTERRA_INVOKE_URL", ""
+        ).strip()
+    )
+
+    #: Container id Adsterra gave for the unit, e.g. ``ab12cd``. Empty is
+    #: treated the same as an empty invoke URL: nothing is rendered.
+    ads_adsterra_container: str = field(
+        default_factory=lambda: os.environ.get(
+            "LIKES999_ADSTERRA_CONTAINER", ""
+        ).strip()
+    )
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"

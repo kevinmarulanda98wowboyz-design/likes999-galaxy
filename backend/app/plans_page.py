@@ -18,6 +18,7 @@ Todos los valores dinamicos se insertan ya escapados con :func:`esc`.
 
 from __future__ import annotations
 
+from .ads import ad_unit_html
 from .html import esc
 from .plans import PLANS, checkout_enabled, checkout_url
 
@@ -26,6 +27,7 @@ _STYLE = """
  --bg:#07080c;--panel:#101319;--panel2:#151924;--line:#232a38;--line2:#2d3547;
  --gold:#d9b45b;--gold2:#f0d38a;--gold3:#8a6a25;--txt:#eef1f6;
  --dim:#98a2b3;--dim2:#6b7486;--ok:#7dd3a0;--warn:#f0c46b;
+ --neon:#5ff0dc;--neon2:#9df8ec;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -74,6 +76,11 @@ h1.title em{font-style:normal;color:var(--gold2)}
  box-shadow:0 0 0 1px rgba(255,255,255,.02) inset,0 18px 40px -28px rgba(0,0,0,.9)}
 .card.rec{border-color:var(--gold3);
  box-shadow:0 0 0 1px rgba(217,180,91,.25) inset,0 0 34px -14px rgba(217,180,91,.5)}
+/* M76 — cristal esmerilado y acento neon cian, como la referencia. */
+.card,.panel,.adslot{-webkit-backdrop-filter:blur(14px) saturate(140%);
+ backdrop-filter:blur(14px) saturate(140%)}
+nav.menu a.on{border-color:rgba(95,240,220,.45)}
+.tag{border:1px solid rgba(95,240,220,.35)}
 .tag{position:absolute;top:-11px;left:22px;font-size:10.5px;letter-spacing:1.6px;
  text-transform:uppercase;font-weight:800;color:#14110a;background:var(--gold2);
  padding:4px 10px;border-radius:999px}
@@ -109,6 +116,13 @@ td.n{color:var(--gold2);font-weight:700}
 .foot .inner{max-width:1120px;margin:0 auto;padding:16px;display:flex;gap:12px;
  flex-wrap:wrap;justify-content:space-between;color:var(--dim2);font-size:12.5px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* M76 — Adsterra unit. Same normal-flow, labelled, non-intrusive contract as
+   the house slots; only rendered when the operator opts in. */
+.adslot{position:relative;margin:20px 0;padding:16px 18px;border:1px dashed var(--line2);
+ border-radius:14px;background:rgba(255,255,255,.015);min-height:60px;display:grid;gap:6px}
+.adslot .slabel{position:absolute;top:-9px;left:14px;background:var(--bg);
+ border:1px solid var(--line2);border-radius:999px;padding:1px 9px;font-size:9.5px;
+ letter-spacing:.9px;text-transform:uppercase;color:var(--dim2)}
 """
 
 _EMBLEM = (
@@ -228,8 +242,9 @@ def plans_page(*, nonce: str) -> str:
         "</section>"
         + _notice(payments_on=payments_on)
         + f'<div class="grid">{cards}</div>'
+        + ad_unit_html(nonce=nonce)
         # comparison table
-        '<section class="panel"><h2>Comparativa detallada</h2>'
+        + '<section class="panel"><h2>Comparativa detallada</h2>'
         '<div style="overflow-x:auto"><table><thead><tr>'
         "<th>Plan</th><th>Precio</th><th>Likes/dia</th><th>Consultas UID</th>"
         "<th>Historial</th><th>Soporte</th></tr></thead>"

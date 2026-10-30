@@ -76,6 +76,22 @@ services:
       - key: LIKES999_PAYPAL_BASE_URL
         sync: false
 
+      # --- Publicidad (M76) -----------------------------------------------
+      # Unidades de Adsterra en las paginas publicas. Apagadas por defecto: con
+      # el interruptor en "false" las paginas solo muestran los slots propios de
+      # app.banners y la CSP se mantiene en `default-src 'none'`.
+      #
+      # Activar esto relaja la CSP para UN host (la red de anuncios), lo que es
+      # un compromiso real en una pagina que maneja UIDs. Por eso es opcional y
+      # no vive en el repositorio. Si el operador lo enciende, debe definir
+      # tambien la URL del script y el id del contenedor en el Dashboard.
+      - key: LIKES999_ADS_ENABLED
+        value: "false"
+      - key: LIKES999_ADSTERRA_INVOKE_URL
+        sync: false
+      - key: LIKES999_ADSTERRA_CONTAINER
+        sync: false
+
       # --- Security --------------------------------------------------------
       # Off in production by design; declared explicitly so an operator cannot
       # flip it by accident in the Dashboard and think it is the default.

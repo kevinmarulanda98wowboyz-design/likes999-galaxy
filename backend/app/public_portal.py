@@ -31,7 +31,7 @@ import datetime as dt
 import hashlib
 import secrets
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import privacy
@@ -106,6 +106,28 @@ def has_authorized_provider() -> bool:
         if allowed:
             return True
     return False
+
+
+def count_accepted_today(session: Session, uid: str, *, now=None) -> int:
+    """Accepted submissions for ``uid`` in the rolling 24 h window.
+
+    Counts the *portal* rows (the participant's own view of "today"), including
+    the one just created. Only ``active`` rows count: a withdrawn submission was
+    erased, so it must not inflate the figure. This is a presentation count — the
+    enforcing limit still lives in :func:`app.service._check_limits`.
+    """
+    if not uid:
+        return 0
+    moment = now or _utcnow()
+    cutoff = moment - dt.timedelta(hours=24)
+    count = session.execute(
+        select(func.count(PublicSubmission.id)).where(
+            PublicSubmission.uid == uid,
+            PublicSubmission.state == "active",
+            PublicSubmission.created_at >= cutoff,
+        )
+    ).scalar()
+    return int(count or 0)
 
 
 def create_submission(

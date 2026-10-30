@@ -34,6 +34,7 @@ Honesty rules the markup and the script both enforce
 
 from __future__ import annotations
 
+from .ads import ad_unit_html
 from .banners import slot_html, social_bar_html
 from .html import esc
 
@@ -45,6 +46,7 @@ _STYLE = r"""
  --bg:#05060b;--bg2:#0a0b14;--panel:rgba(18,20,32,.72);--panel2:rgba(24,27,42,.85);
  --line:#242a3f;--line2:#323a55;--gold:#e6c169;--gold2:#f7e2a6;--gold3:#9a7826;
  --vio:#8b6bff;--vio2:#b7a4ff;--cyan:#4fd1e5;
+ --neon:#5ff0dc;--neon2:#9df8ec;
  --txt:#eef1f8;--dim:#9aa4bd;--dim2:#6d7794;
  --ok:#3ddc97;--warn:#ffc24b;--bad:#ff6b8a;--info:#6ea8fe;
  --r:18px;--r-sm:12px;--sh:0 18px 50px rgba(0,0,0,.55);
@@ -317,6 +319,55 @@ nav.menu a.on{box-shadow:0 0 18px -8px rgba(230,193,105,.6)}
 /* Slots de patrocinio: mas discretos aun, sin ganar protagonismo. */
 .slot:hover{border-color:var(--line2)}
 h2,.galhead h2{letter-spacing:.2px}
+/* M76 — Adsterra unit: same normal-flow contract as the house slots. Only
+   rendered when the operator opts in; otherwise the markup is absent entirely. */
+.adslot{position:relative;background:linear-gradient(180deg,rgba(24,27,42,.68),rgba(16,18,30,.68));
+ border:1px dashed var(--line2);border-radius:var(--r-sm);padding:16px 18px;margin:18px 0;
+ display:grid;gap:6px;min-height:60px}
+.adslot .slabel{position:absolute;top:-9px;left:14px;background:var(--bg2);
+ border:1px solid var(--line2);border-radius:999px;padding:1px 9px;
+ font-size:9.5px;letter-spacing:.9px;text-transform:uppercase;color:var(--dim2)}
+/* M76 — result / status screen. A calm, high-contrast log: one row per fact,
+   each with its icon, and a prominent status flag. */
+.resultcard{position:relative;border:1px solid var(--line2);border-radius:var(--r);
+ padding:24px 22px;background:linear-gradient(180deg,rgba(24,27,42,.72),rgba(14,16,26,.72));
+ box-shadow:0 0 0 1px rgba(230,193,105,.08) inset,0 26px 60px -34px rgba(0,0,0,.95)}
+.rflag{display:inline-block;font-size:11px;letter-spacing:1.6px;text-transform:uppercase;
+ font-weight:800;padding:5px 12px;border-radius:999px;margin-bottom:12px}
+.rflag.ok{color:#06170f;background:linear-gradient(92deg,#8ff0c4,var(--ok));
+ box-shadow:0 0 24px -6px rgba(61,220,151,.7)}
+.rflag.warn{color:#1a1406;background:linear-gradient(92deg,var(--gold2),var(--gold));
+ box-shadow:0 0 20px -8px rgba(230,193,105,.7)}
+.rhead{font-size:26px;margin:0 0 14px;letter-spacing:-.4px;font-weight:800}
+.rows{display:grid;gap:10px;margin:16px 0 6px}
+.rrow{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:12px;
+ background:var(--panel2);border:1px solid var(--line2);border-radius:var(--r-sm);
+ padding:13px 15px}
+.ric{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;
+ border:1px solid var(--line2);background:rgba(230,193,105,.10);color:var(--gold2)}
+.ric svg{width:17px;height:17px}
+.rlabel{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--dim2);
+ font-weight:700}
+.rval{font-size:20px;font-weight:800;color:var(--gold2);font-family:ui-monospace,Menlo,Consolas,monospace}
+.rval.na{color:var(--dim2);font-size:14px;font-family:inherit}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:16px;padding-top:14px;
+ border-top:1px solid var(--line);font-size:12.5px;color:var(--dim2)}
+.meta b{color:var(--txt);font-weight:600}
+/* M76 — glassmorphism: cristal esmerilado en paneles y tarjetas, como la
+   referencia. Solo se intensifica el desenfoque ya presente; no se anade
+   ningun recurso, script ni fuente externa. */
+.panel,.resultcard,.pcard,.stat,.gauge,.slot,.adslot{
+ -webkit-backdrop-filter:blur(14px) saturate(140%);
+ backdrop-filter:blur(14px) saturate(140%)}
+header.top{-webkit-backdrop-filter:blur(14px) saturate(140%);
+ backdrop-filter:blur(14px) saturate(140%)}
+/* Acento neon cian en los bordes activos y el foco, junto al dorado. */
+nav.menu a.on{border-color:rgba(95,240,220,.45);
+ background:linear-gradient(180deg,rgba(95,240,220,.10),rgba(230,193,105,.06))}
+.field input:focus{border-color:var(--neon);
+ box-shadow:0 0 0 4px rgba(95,240,220,.16),0 0 30px -14px rgba(95,240,220,.7)}
+.chip.on{color:var(--neon2);border-color:rgba(95,240,220,.5);
+ background:rgba(95,240,220,.10)}
 @media(prefers-reduced-motion:reduce){
  .modal.on .box{animation:none}
  .item{transition:none}
@@ -392,6 +443,7 @@ def _header(*, active: str, right: str = "") -> str:
         '<span class="sb">Galaxy Premium</span></div></div>'
         '<nav class="menu" aria-label="Navegacion principal">'
         + nav("/galaxy", "Consola UID", "galaxy")
+        + nav("/planes", "Planes", "planes")
         + nav("/galaxy#likes", "Enviar likes", "likes")
         + nav("/vendedores", "Vendedores", "vendedores")
         + nav("/privacidad", "Privacidad", "privacidad")
@@ -767,6 +819,7 @@ def portal_page(
         # M72: a single quiet sponsor slot above the fold — in normal flow, so it
         # never covers the search box and never opens by itself.
         + slot_html("top")
+        + ad_unit_html(nonce=nonce)
         + '<section class="hero">'
         '<div class="kicker">UID Intelligence · LATAM</div>'
         '<h1 class="title">DESCUBRE <em>EL PERFIL</em></h1>'
@@ -823,6 +876,9 @@ def portal_page(
         "como no confirmado.</p>"
         "</section>"
         + tracking
+        # M76: the second ad unit sits in the waiting/result area, below the
+        # fold. In normal flow only — it never covers the form or the result.
+        + ad_unit_html(nonce=nonce)
         + '<section class="panel sq"><div class="galhead"><h2>Fuente de datos</h2></div>'
         f'<p class="dim small">Fuente de perfiles activa: <strong>{esc(source_key)}</strong>. '
         + (
@@ -857,31 +913,116 @@ def submission_page(
     token: str = "",
     provider: str = "",
     rejection_reason: str = "",
+    nickname: str = "",
+    requests_today: int = 0,
+    requests_limit: int = 0,
 ) -> str:
-    """Result of a likes request submitted from the premium console."""
+    """Result of a likes request submitted from the premium console.
+
+    The screen is a status/log view: it states, field by field, what the system
+    knows (nick, counter before/after, how many were added, the daily request
+    tally). It never turns a provider's ``success: true`` into a confirmed
+    delivery — only a measured ``before < after`` does that.
+    """
 
     def _n(value: int | None) -> str:
         return str(value) if value is not None else "no disponible"
 
+    def _icon(kind: str) -> str:
+        if kind == "nick":
+            return (
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+                'stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/>'
+                '<path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>'
+            )
+        if kind == "before":
+            return (
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+                'stroke-width="2" aria-hidden="true"><path d="M12 5v14"/>'
+                '<path d="M6 13l6 6 6-6"/></svg>'
+            )
+        if kind == "sent":
+            return (
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+                'stroke-width="2" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg>'
+            )
+        if kind == "after":
+            return (
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+                'stroke-width="2" aria-hidden="true"><path d="M12 19V5"/>'
+                '<path d="M6 11l6-6 6 6"/></svg>'
+            )
+        return (
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+            'stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/>'
+            '<path d="M12 7v5l3 3"/></svg>'
+        )
+
     if status == "rechazada":
-        heading = "Solicitud no aceptada"
+        headline = "Solicitud no aceptada"
+        flag_cls = "warn"
+        flag = "NO ACEPTADA"
         intro = (
             '<div class="note bad"><strong>Tu solicitud no fue aceptada.</strong> '
             f"{esc(rejection_reason or 'Intentalo de nuevo mas tarde.')}</div>"
         )
     elif confirmed:
-        heading = "Solicitud registrada"
+        headline = "Envio confirmado"
+        flag_cls = "ok"
+        flag = "SUCCESSFUL SEND!"
         intro = (
             '<div class="note ok">Entrega confirmada con evidencia de contador '
             "antes/despues.</div>"
         )
     else:
-        heading = "Solicitud registrada"
+        headline = "Solicitud registrada"
+        flag_cls = "warn"
+        flag = "SIN CONFIRMAR"
         intro = (
             '<div class="note">Sin confirmacion: no hay evidencia verificada de que se '
             "hayan anadido likes. Un estado de exito del proveedor no cuenta como prueba."
             "</div>"
         )
+
+    sent_value = _n(likes_added)
+    # A signed delta makes the change explicit, but only when a real amount was
+    # measured. An unknown amount stays "no disponible" — never "+0".
+    sent_badge = (
+        f'+{likes_added}'
+        if (likes_added is not None and likes_added > 0)
+        else sent_value
+    )
+
+    def row(icon: str, label: str, value: str, *, value_cls: str = "") -> str:
+        cls = f"rval {value_cls}".strip()
+        return (
+            '<div class="rrow">'
+            f'<span class="ric">{_icon(icon)}</span>'
+            f'<span class="rlabel">{esc(label)}</span>'
+            f'<span class="{cls}">{value}</span>'
+            "</div>"
+        )
+
+    nick_value = esc(nickname) if nickname else "no disponible"
+    nick_row = row("nick", "NICK", nick_value, value_cls="" if nickname else "na")
+    before_row = row(
+        "before", "BEFORE", _n(likes_before), value_cls="" if likes_before is not None else "na"
+    )
+    sent_row = row(
+        "sent", "SENT", sent_badge, value_cls="" if likes_added is not None else "na"
+    )
+    after_row = row(
+        "after", "AFTER", _n(likes_after), value_cls="" if likes_after is not None else "na"
+    )
+
+    limit_txt = str(requests_limit) if requests_limit else "?"
+    today_row = (
+        '<div class="rrow">'
+        f'<span class="ric">{_icon("clock")}</span>'
+        '<span class="rlabel">REQUESTS TODAY</span>'
+        f'<span class="rval">{requests_today}/{esc(limit_txt)}</span>'
+        "</div>"
+    )
 
     # A rejected request never mints a tracking token, so its page must not show
     # the empty "Token de seguimiento" block: that would imply a registration
@@ -889,28 +1030,36 @@ def submission_page(
     tracking_block = ""
     if token:
         tracking_block = (
-            '<div class="panel"><h1 style="margin:0 0 8px">' + esc(heading) + "</h1>"
-            '<div class="token"><div class="dim2 small">Token de seguimiento</div>'
-            f'<div class="mono">{esc(token)}</div></div>'
+            '<div class="panel"><div class="galhead"><h2>Token de seguimiento</h2></div>'
+            f'<div class="token mono">{esc(token)}</div>'
             '<p class="dim small">Guardalo ahora. No volvera a mostrarse.</p></div>'
         )
 
     return (
-        _head(heading)
+        _head(headline)
         + _header(active="likes")
         + '<div class="wrap">'
-        + tracking_block
+        + '<section class="resultcard">'
+        + f'<div class="rflag {flag_cls}">{esc(flag)}</div>'
+        + f'<h1 class="rhead">{esc(headline)}</h1>'
         + intro
-        + '<div class="panel"><div class="galhead"><h2>Detalle</h2></div><table>'
-        f"<tr><th>UID</th><td class='mono'>{esc(uid)}</td></tr>"
-        f"<tr><th>Region</th><td>{esc(region)}</td></tr>"
-        f"<tr><th>Estado</th><td><span class='badge {esc(status)}'>{esc(status)}</span></td></tr>"
-        f"<tr><th>Proveedor</th><td>{esc(provider) or 'ninguno'}</td></tr>"
-        f"<tr><th>Likes antes</th><td>{_n(likes_before)}</td></tr>"
-        f"<tr><th>Likes despues</th><td>{_n(likes_after)}</td></tr>"
-        f"<tr><th>Cantidad confirmada</th><td>{_n(likes_added)}</td></tr>"
-        f"<tr><th>Fecha</th><td>{esc(created_at)}</td></tr></table></div>"
-        '<div class="panel"><a class="btn sec" href="/galaxy">Volver a la consola</a> '
+        + '<div class="rows">'
+        + nick_row
+        + before_row
+        + sent_row
+        + after_row
+        + today_row
+        + "</div>"
+        + '<div class="meta">'
+        + f'<span>UID <b class="mono">{esc(uid)}</b></span>'
+        + f'<span>Region <b>{esc(region) or "sin region"}</b></span>'
+        + f'<span>Estado <b>{esc(status)}</b></span>'
+        + f'<span>Proveedor <b>{esc(provider) or "ninguno"}</b></span>'
+        + f'<span>Fecha <b>{esc(created_at) or "no disponible"}</b></span>'
+        + "</div>"
+        + "</section>"
+        + tracking_block
+        + '<div class="panel"><a class="btn sec" href="/galaxy">Volver a la consola</a> '
         '<a class="btn sec" href="/portal/consulta" style="margin-left:8px">Consultar estado</a>'
         "</div></div>"
         + _footer()

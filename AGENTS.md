@@ -954,3 +954,31 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
       "Anuncio de ejemplo" / "Video simulado" porque no hay ninguna red
       publicitaria conectada. Quitar ese rotulo no seria limpiar un demo, seria
       afirmar un patrocinio inexistente.
+
+59. **`checksPass` explica un despliegue que "no llega"** (M86, `04869aa`).
+    Tras un `git push origin main` correcto, `/cuenta` seguia dando 404 en
+    produccion mientras `/galaxy` respondia 200. La causa no era Render ni el
+    push: `render.yaml` usa `autoDeployTrigger: "checksPass"`, asi que Render
+    **espera** a que el workflow `CI` del commit termine en verde. Mientras el
+    run estaba `in_progress`, la version en vivo era la anterior. Antes de
+    depurar un despliegue, comprueba `gh run list`: si el CI del commit aun no
+    ha terminado, no hay nada roto; hay algo en cola.
+    * La confirmacion fiable es `GET /health`: devuelve `revision` (el SHA corto)
+      y `dry_run`/`provider`. Si `revision` no coincide con `git rev-parse HEAD`,
+      el despliegue aun no ha llegado, por mucho que el push sea correcto.
+    * `dry_run=true` y `provider=simulated` viajan en ese mismo `/health`, asi
+      que la comprobacion de aislamiento se hace en la misma peticion que la de
+      version.
+60. **El anuncio va donde el usuario ya esta esperando** (M86). El slot de
+    Adsterra se coloca junto al temporizador de cooldown, el unico momento en
+    que el usuario esta parado y un anuncio no compite con la accion principal.
+    Dos reglas que los tests fijan:
+    * Con la red sin configurar **no se renderiza ni el marco**: un anuncio a
+      medias no debe dejar un hueco vacio (`ads_ready()` gatea todo el markup).
+    * Cuando un envio esta listo no aparece ni temporizador ni anuncio: nada
+      entre el boton y el clic.
+    El reproductor de creditos es un **simulador honesto** de 20 s con barra y
+    cuenta atras; el aviso "Anuncio simulado" se mantiene porque no hay video
+    real. El cobro lo decide el servidor con un token de un solo uso, no el
+    temporizador del navegador: cerrar la pestana o adelantar el reloj no
+    acredita nada.

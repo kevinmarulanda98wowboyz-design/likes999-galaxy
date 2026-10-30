@@ -16,24 +16,7 @@ stored-XSS defect found in the old panel.
 from __future__ import annotations
 
 from . import chrome
-from .html import build_meta, esc, shorten_uid
-
-# --------------------------------------------------------------------------- #
-# Shared style. Inline and tiny: no CDN, no external font, no build step.
-# --------------------------------------------------------------------------- #
-_STYLE = chrome.PREMIUM_STYLE
-
-#: Head template for every admin/public page. ``{title}`` and ``{style}`` stay
-#: as format placeholders so the existing call sites keep working; the favicon
-#: and the build marker come from the shared chrome so every surface agrees.
-_HEAD = (
-    '<!doctype html><html lang="es"><head><meta charset="utf-8">'
-    '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
-    '<meta name="color-scheme" content="dark">'
-    f'<link rel="icon" href="{chrome.FAVICON}">'
-    + build_meta()
-    + '<title>{title}</title><style>{style}</style></head><body>'
-)
+from .html import esc, shorten_uid
 
 #: Shown on every public page of the test build. Real dispatch is disabled, so
 #: the interface must say so where nobody can miss it.
@@ -85,7 +68,7 @@ def portal_home(
             "solicitud. No lo compartas. No volvera a mostrarse.</p></div>"
         )
     return (
-        _HEAD.format(title="LIKES 999 GALAXY", style=_STYLE)
+        chrome.head("LIKES 999 GALAXY")
         + _header(
             "Portal de participantes", test_notice=True,
             links='<a href="/consulta">Descubrir perfil</a> '
@@ -186,7 +169,7 @@ def portal_submission(
         heading = "Solicitud registrada"
         intro = confirmed_note
     return (
-        _HEAD.format(title=heading, style=_STYLE)
+        chrome.head(heading)
         + _header(heading, test_notice=True)
         + '<div class="wrap">'
         + f'<div class="card"><h1>{esc(heading)}</h1>'
@@ -214,7 +197,7 @@ def portal_submission(
 def portal_status_form(message: str = "", message_kind: str = "") -> str:
     notice = f'<div class="note {esc(message_kind)}">{esc(message)}</div>' if message else ""
     return (
-        _HEAD.format(title="Consultar estado", style=_STYLE)
+        chrome.head("Consultar estado")
         + _header("Consultar estado", test_notice=True)
         + '<div class="wrap">'
         + notice
@@ -283,7 +266,7 @@ def privacy_page(
         )
 
     return (
-        _HEAD.format(title="Privacidad - LIKES 999 GALAXY", style=_STYLE)
+        chrome.head("Privacidad - LIKES 999 GALAXY")
         + _header("Privacidad", links='<a href="/portal">Registrar solicitud</a>', test_notice=True)
         + '<div class="wrap">'
         + '<div class="card"><h1>Privacidad y tratamiento de datos</h1>'
@@ -401,7 +384,7 @@ def portal_rejection(message: str = "", message_kind: str = "bad") -> str:
     """
     reason = message or "No se pudo registrar la solicitud. Intentalo de nuevo mas tarde."
     return (
-        _HEAD.format(title="Solicitud no aceptada", style=_STYLE)
+        chrome.head("Solicitud no aceptada")
         + _header("Solicitud no aceptada", test_notice=True)
         + '<div class="wrap">'
         + '<div class="card"><h1>Solicitud no aceptada</h1>'
@@ -420,7 +403,7 @@ def portal_rejection(message: str = "", message_kind: str = "bad") -> str:
 def admin_login(message: str = "", message_kind: str = "") -> str:
     notice = f'<div class="note {esc(message_kind)}">{esc(message)}</div>' if message else ""
     return (
-        _HEAD.format(title="Acceso administrativo", style=_STYLE)
+        chrome.head("Acceso administrativo")
         + _header("Acceso administrativo")
         + '<div class="wrap" style="max-width:420px">'
         + notice
@@ -492,7 +475,7 @@ def admin_dashboard(
         ]
     )
     return (
-        _HEAD.format(title="Panel", style=_STYLE)
+        chrome.head("Panel")
         + _admin_header(user, csrf, "resumen")
         + '<div class="wrap">'
         + f'<div class="note">Modo: <b>{esc(mode)}</b>. Proveedor activo: '
@@ -572,7 +555,7 @@ def admin_participants(
     )
 
     return (
-        _HEAD.format(title="Participantes", style=_STYLE)
+        chrome.head("Participantes")
         + _admin_header(user, csrf, "participantes")
         + '<div class="wrap">'
         + notice
@@ -620,7 +603,7 @@ def admin_participant_detail(
     ) or '<tr><td colspan="4" class="dim">Sin eventos.</td></tr>'
     disabled = "disabled" if follower["state"] == "deleted" else ""
     return (
-        _HEAD.format(title="Participante", style=_STYLE)
+        chrome.head("Participante")
         + _admin_header(user, csrf, "participantes")
         + '<div class="wrap">'
         + notice
@@ -692,7 +675,7 @@ def admin_requests(
     else:
         table = '<div class="empty">No hay solicitudes registradas.</div>'
     return (
-        _HEAD.format(title="Solicitudes", style=_STYLE)
+        chrome.head("Solicitudes")
         + _admin_header(user, csrf, "solicitudes")
         + '<div class="wrap">' + notice
         + '<div class="card"><h1>Solicitudes recientes</h1>'
@@ -712,7 +695,7 @@ def error_page(*, title: str, message: str, status: int,
         else '<p><a href="/portal">Volver al portal</a></p>'
     )
     return (
-        _HEAD.format(title=title, style=_STYLE)
+        chrome.head(title)
         + _header(f"Error {status}", test_notice=test_notice)
         + '<div class="wrap" style="max-width:520px"><div class="card">'
         + f"<h1>{esc(title)}</h1><p class='dim'>{esc(message)}</p>"
@@ -740,7 +723,7 @@ def landing(*, provider_available: bool, allowed_regions: list[str]) -> str:
             "modo de prueba; no se enviara ningun like.</div>"
         )
     return (
-        _HEAD.format(title="LIKES 999 GALAXY", style=_STYLE)
+        chrome.head("LIKES 999 GALAXY")
         + _header("Inicio", test_notice=True)
         + '<div class="wrap">'
         + '<div class="card"><h1>LIKES 999 GALAXY</h1>'

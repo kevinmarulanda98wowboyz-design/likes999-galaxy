@@ -37,6 +37,10 @@ class Plan:
     history: str
     support: str
     recommended: bool = False
+    #: Etiqueta corta que resume el plan en una linea, para la rejilla de tres
+    #: columnas de ``/galaxy``. Vive aqui, con el resto del plan, para que la
+    #: vista no tenga que mantener su propio diccionario de textos.
+    tagline: str = ""
 
     @property
     def uid_queries_label(self) -> str:
@@ -57,6 +61,7 @@ class Plan:
             "history": self.history,
             "support": self.support,
             "recommended": self.recommended,
+            "tagline": self.tagline,
         }
 
 
@@ -72,6 +77,7 @@ PLANS: tuple[Plan, ...] = (
         uid_queries_per_day=10,
         history="Historial basico",
         support="Soporte estandar",
+        tagline="Ideal para empezar",
     ),
     Plan(
         code="pro",
@@ -82,6 +88,7 @@ PLANS: tuple[Plan, ...] = (
         history="Historial completo",
         support="Soporte prioritario",
         recommended=True,
+        tagline="El equilibrio perfecto",
     ),
     Plan(
         code="elite",
@@ -91,6 +98,7 @@ PLANS: tuple[Plan, ...] = (
         uid_queries_per_day=None,
         history="Historial avanzado",
         support="Soporte 24/7",
+        tagline="Maximo rendimiento",
     ),
 )
 

@@ -40,7 +40,9 @@ Nuevo modulo `app/ads.py`. Contrato:
 
 * **Apagado por defecto.** Solo se renderiza una unidad si
   `LIKES999_ADS_ENABLED=true` **y** estan definidos la URL del script y el id del
-  contenedor. Cualquier pieza que falte no dibuja nada (nada de cajas vacias).
+  contenedor. Cualquier pieza que falte no dibuja nada (nada de cajas vacias): con
+  la funcion apagada no llega a la pagina ningun contenedor, script ni origen
+  remoto de anuncios.
 * **La CSP se relaja para exactamente un host.** Con los anuncios apagados la
   politica sigue siendo `default-src 'none'` y las paginas son identicas a las de
   antes. Con los anuncios encendidos solo se anade el host configurado a

@@ -95,7 +95,7 @@ def ad_unit_html(*, nonce: str = "", label: str = "Publicidad") -> str:
 
     The markup is a labelled ``<aside>`` in normal flow: a container the network
     fills, plus the invoke script. Nothing is rendered while the feature is off,
-    so the default page is byte-for-byte the pre-M76 page.
+    so no ad container, script or remote origin reaches the page.
     """
     if not ads_ready():
         return ""

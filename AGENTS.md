@@ -894,3 +894,18 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     ahora devuelve `NO_ENCONTRADO`/`no_encontrado`, igual que un 404 real, y las
     dos consolas coinciden siempre. Si se anade un UID de demo hay que anadirlo
     en **ambos** sitios: `DEMO_UIDS` y `OfflineCatalogResolver.DEFAULT_CATALOG`.
+55. **Una sola consola, en formato app movil** (M83). `backend/app/galaxy_app.py`
+    es la unica consola: `/galaxy` y `/consulta` sirven el **mismo** documento
+    (antes eran dos paginas distintas, `galaxy_page.py` y `galaxy_web.py`).
+    `galaxy_page.py` se retiro; `galaxy_web.py` conserva solo el adaptador de
+    `/vendedores` y delega cabecera y pie en `chrome`. La maqueta vive en
+    `chrome.APP_STYLE`, con la paleta que pidio el cliente: fondo azul grisaceo
+    (`--app-bg:#021825`, `--app-card:#081727`), acento menta (`--mint:#7bd7ba`)
+    y el oro (`--gd1/#F5A623`) reservado a dosis minima (el boton "Ver" y la
+    insignia de plan recomendado). La barra inferior es `position:fixed`; los
+    espacios publicitarios (`.slot`) siguen en el flujo, como exige M72.
+    `tests/test_m83_mobile_app.py` fija las tres pantallas, el anuncio premiado
+    (5 pasos de reloj real), el pago simulado y, sobre todo, los estados
+    honestos: procedencia, datos insuficientes, reintento, region no coincidente
+    y aviso de rango oculto. Un rango `oculto` se pinta atenuado, nunca en
+    blanco.

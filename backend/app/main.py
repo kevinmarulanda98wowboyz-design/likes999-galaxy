@@ -35,7 +35,7 @@ from sqlalchemy.orm import Session
 from . import ads
 from . import api_versioning
 from . import db as db_module
-from . import galaxy_page
+from . import galaxy_app
 from . import galaxy_web
 from . import plans_page
 from . import public_portal
@@ -2224,13 +2224,10 @@ def public_profile_page(request: Request) -> HTMLResponse:
     limited = _public_limit(request, write=False)
     if limited is not None:
         return limited
-    nonce = getattr(request.state, "csp_nonce", "")
     return HTMLResponse(
-        galaxy_page.public_profile_page(
-            nonce=nonce,
-            allowed_regions=list(settings.allowed_regions),
-            source_key=get_galaxy_service().source.key,
-            is_real_source=bool(get_galaxy_service().source.returns_real_data),
+        galaxy_app.app_shell(
+            nonce=getattr(request.state, "csp_nonce", ""),
+            **_galaxy_uid_form(request),
         )
     )
 
@@ -2511,7 +2508,7 @@ def galaxy_console(request: Request) -> HTMLResponse:
         return limited
     nonce = getattr(request.state, "csp_nonce", "")
     return HTMLResponse(
-        galaxy_web.portal_page(nonce=nonce, **_galaxy_uid_form(request))
+        galaxy_app.app_shell(nonce=nonce, **_galaxy_uid_form(request))
     )
 
 
@@ -2546,7 +2543,7 @@ def galaxy_submit_endpoint(
     except public_portal.PublicError as exc:
         if exc.status_code == 400:
             return HTMLResponse(
-                galaxy_web.portal_page(
+                galaxy_app.app_shell(
                     nonce=getattr(request.state, "csp_nonce", ""),
                     message=exc.message,
                     message_kind="bad",

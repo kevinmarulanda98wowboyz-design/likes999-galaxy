@@ -928,3 +928,29 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     build rojo nunca llega a produccion); lo que cambia es quien espera: la
     plataforma en vez de una persona. `scripts/render_boot_check.sh` y
     `tests/test_m73_render_deploy.py` fijan el nuevo valor.
+58. **Una sola identidad visual, y ningun aviso flotante** (M85, fusionado a
+    `main` en `d948602`). Tres sintomas —interfaces chocando, menus heredados,
+    restos de "demo"— tenian una sola causa: **el rediseno nunca llego a
+    `main`**. Su `galaxy_app.py` cargaba `PREMIUM_STYLE` *y* `APP_STYLE` en la
+    misma pagina, con dos bloques `:root` pisandose; `APP_STYLE` (10.6 KB) era
+    **codigo muerto** que nadie renderizaba. Antes de "borrar lo viejo", mira
+    que se sirve de verdad: `/privacidad`, `/portal` y `/vendedores` parecian
+    residuo pero son politica de privacidad, flujo real de WhatsApp y panel de
+    vendedores, con ~30 archivos de test encima. Se unifico su aspecto, no se
+    retiraron.
+    * `TESTBAR` ("Modo de prueba") ya no se inyecta como barra flotante en cada
+      cabecera. El aviso **no desaparece**: se mueve a la pantalla de Likes y al
+      portal, donde el usuario acaba de actuar. La propiedad de seguridad —decir
+      que no se envian likes reales— es la misma y los mismos tests la cubren.
+      Una purga de "demo" que calle esa verdad es una regresion, no una mejora.
+    * `PREMIUM_STYLE` pasa del azul `#8fb8f0` al fondo `#0a0b0e` con dorado
+      canonico `#e6c169`: asi `/planes`, `/privacidad`, `/portal` y `/vendedores`
+      dejan de parecer otra aplicacion. El azul no estaba fijado por ningun test,
+      que es justo por lo que sobrevivio tanto tiempo.
+    * `svg{width:1em;height:1em;flex:0 0 auto}` como base: un `<svg>` inline sin
+      tamano cae a los 300x150 del elemento reemplazado y desborda su tarjeta.
+      Esa es la causa de los iconos que "deformaban" el diseno.
+    * Lo que **si** sigue siendo honesto y no se toca: el modal de anuncio dice
+      "Anuncio de ejemplo" / "Video simulado" porque no hay ninguna red
+      publicitaria conectada. Quitar ese rotulo no seria limpiar un demo, seria
+      afirmar un patrocinio inexistente.

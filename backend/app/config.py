@@ -51,7 +51,19 @@ def _env_list_raw(name: str, default: list[str]) -> list[str]:
 @dataclass(frozen=True)
 class Settings:
     app_name: str = "LIKES 999"
-    version: str = "0.4.0"
+    version: str = "0.5.0"
+
+    #: Build identity of the running container. Render injects the deployed
+    #: commit as ``RENDER_GIT_COMMIT``; locally it is unset. ``/health``
+    #: publishes the short form so a stale deploy (the container serving an
+    #: older commit than ``main``) is visible in one request instead of
+    #: guessed from a byte-diff of the rendered HTML. A short SHA is not a
+    #: secret: it names public history, never a credential.
+    revision: str = field(
+        default_factory=lambda: (
+            os.environ.get("RENDER_GIT_COMMIT", "").strip()[:12] or "dev"
+        )
+    )
 
     #: ``dev`` or ``production``. In production, security-critical settings are
     #: mandatory and the process refuses to start without them.

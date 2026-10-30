@@ -362,8 +362,27 @@ Reglas de esta fase que **no** hay que "arreglar":
   `platform-tools`. Fallaba en el setup, antes de cualquier prueba.
 
 
-## Despliegue (M73)
+## Marcador de build y deploys obsoletos (Fase M79)
 
+- **F-M79-1 — `/health` publica `revision`.** `autoDeployTrigger` está en `"off"`,
+  así que mergear a `main` **no despliega**: hace falta pulsar **Manual Deploy**.
+  Cuando alguien olvida ese paso, el contenedor sigue sirviendo un commit viejo y
+  el síntoma ("veo el diseño anterior") es **indistinguible** de un problema de
+  caché. `revision` toma `RENDER_GIT_COMMIT` (lo inyecta Render) y lo publica en
+  forma corta; en local es `dev`. Comparar `revision` con `git rev-parse main`
+  responde "¿está sincronizado Render?" en una petición. Un SHA corto no es un
+  secreto: nombra historia pública, no credenciales.
+- **Cómo distinguir caché de deploy obsoleto:** si `/health` devuelve la
+  `revision` de `main`, el contenedor está al día y el problema es del cliente; si
+  devuelve otra, es un deploy pendiente. No hace falta comparar el HTML a mano.
+- **Caso real (M77).** `main` contenía M77 pero producción servía M76 byte a byte
+  (42 205 bytes, sin `Cache-Control`, sin `gxcard`). El diagnóstico previo
+  ("el deploy llegó") era **falso**: se había comparado el HTML contra `main` sin
+  aislar el commit desplegado. Lección: para decidir "¿qué está corriendo?",
+  comparar contra el commit, no contra una impresión del HTML.
+
+
+## Despliegue (M73)
 - **Objetivo:** publicar el backend en Render, plan gratuito, desde GitHub.
 - **Cómo:** *Blueprint* `render.yaml` (runtime Python nativo, `rootDir: backend`).
   El `Dockerfile` sigue válido; cambiar `runtime: python` → `runtime: docker`

@@ -441,11 +441,17 @@ def robots_txt() -> Response:
 
 @app.get("/health", response_model=HealthOut)
 def health() -> HealthOut:
-    """Liveness probe. Reveals no secrets and no internal topology by default."""
+    """Liveness probe. Reveals no secrets and no internal topology by default.
+
+    ``revision`` is the deployed commit (short form). It exists so an operator
+    can tell whether the running container is in sync with ``main``; without it
+    a stale deploy is indistinguishable from a caching problem.
+    """
     return HealthOut(
         status="ok",
         app=settings.app_name,
         version=settings.version,
+        revision=settings.revision,
         provider=settings.active_provider,
         dry_run=settings.dry_run,
         database=settings.database_url if settings.expose_database_dsn else "<oculto>",

@@ -438,6 +438,7 @@ class HealthOut(BaseModel):
     status: str
     app: str
     version: str
+    revision: str
     provider: str
     dry_run: bool
     database: str

@@ -20,7 +20,11 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install dependencies
-        run: pip install -r backend/requirements.txt
+        # requirements-dev adds bandit, which
+        # tests/test_m19_bandit_gate.py executes as a subprocess. Without it the
+        # gate now fails closed (it refuses to approve without scanning), so the
+        # backend job must install the dev requirements to run those tests.
+        run: pip install -r backend/requirements.txt -r backend/requirements-dev.txt
       - name: Run tests
         working-directory: backend
         run: python -m pytest -q
@@ -52,7 +56,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: android-actions/setup-android@v3
+      # v4 installs only ``platform-tools``. v3 also tried the deprecated
+      # ``tools`` package, which Google removed from the SDK repository, so the
+      # step died with "Failed to find package 'tools'" before any test ran.
+      - uses: android-actions/setup-android@v4
       - name: Run unit tests
         working-directory: android
         run: ./gradlew :app:testDebugUnitTest --no-daemon

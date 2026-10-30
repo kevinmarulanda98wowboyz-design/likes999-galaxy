@@ -345,8 +345,44 @@ Reglas de esta fase que **no** hay que "arreglar":
   solo había retocado tokens de color sobre el mismo layout.
 
 
-## Despliegue (M73)
+## Puerta de seguridad fail-closed (Fase M78)
 
+- **F-M78-1 — `bandit_gate.py` aprobaba sin ejecutar bandit.** El script hacía
+  `json.loads(proc.stdout or "{}")`: si bandit no estaba instalado (o moría),
+  stdout quedaba vacío, se parseaba como `{}` y el gate informaba
+  "0 hallazgos" con **exit 0**. Un escáner que certifica un árbol limpio sin
+  haberlo mirado. La puerta ahora **falla en cerrado**: sin salida de bandit, o
+  con `errors` en su informe (bandit sale 0 incluso con un objetivo ilegible),
+  devuelve 1. Hay pruebas en `tests/test_m19_bandit_gate.py::TestGateFailsClosed`.
+- **CI — el job "Backend tests" no instalaba bandit.** Solo usaba
+  `requirements.txt`, así que el gate corría sin su herramienta. Ahora instala
+  también `requirements-dev.txt`. Ese job llevaba en rojo desde M75/M76.
+- **CI — `setup-android@v3` instalaba el paquete `tools`, ya eliminado del SDK**
+  (`Failed to find package 'tools'`). Subido a `v4`, que instala solo
+  `platform-tools`. Fallaba en el setup, antes de cualquier prueba.
+
+
+## Marcador de build y deploys obsoletos (Fase M79)
+
+- **F-M79-1 — `/health` publica `revision`.** `autoDeployTrigger` está en `"off"`,
+  así que mergear a `main` **no despliega**: hace falta pulsar **Manual Deploy**.
+  Cuando alguien olvida ese paso, el contenedor sigue sirviendo un commit viejo y
+  el síntoma ("veo el diseño anterior") es **indistinguible** de un problema de
+  caché. `revision` toma `RENDER_GIT_COMMIT` (lo inyecta Render) y lo publica en
+  forma corta; en local es `dev`. Comparar `revision` con `git rev-parse main`
+  responde "¿está sincronizado Render?" en una petición. Un SHA corto no es un
+  secreto: nombra historia pública, no credenciales.
+- **Cómo distinguir caché de deploy obsoleto:** si `/health` devuelve la
+  `revision` de `main`, el contenedor está al día y el problema es del cliente; si
+  devuelve otra, es un deploy pendiente. No hace falta comparar el HTML a mano.
+- **Caso real (M77).** `main` contenía M77 pero producción servía M76 byte a byte
+  (42 205 bytes, sin `Cache-Control`, sin `gxcard`). El diagnóstico previo
+  ("el deploy llegó") era **falso**: se había comparado el HTML contra `main` sin
+  aislar el commit desplegado. Lección: para decidir "¿qué está corriendo?",
+  comparar contra el commit, no contra una impresión del HTML.
+
+
+## Despliegue (M73)
 - **Objetivo:** publicar el backend en Render, plan gratuito, desde GitHub.
 - **Cómo:** *Blueprint* `render.yaml` (runtime Python nativo, `rootDir: backend`).
   El `Dockerfile` sigue válido; cambiar `runtime: python` → `runtime: docker`

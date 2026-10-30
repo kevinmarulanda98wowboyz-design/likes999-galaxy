@@ -1,8 +1,28 @@
 # MISION 77 — Panel Centro Galaxy y política de caché
 
-Estado: rama `m77-galaxy-dashboard-cache` (PR sobre `main`).
+Estado: **mergeada en `main` (PR #2)**. Ver la corrección de la sección
+"Diagnóstico" más abajo: el deploy **no** había llegado.
 
-## Diagnóstico: el diseño nuevo sí estaba desplegado
+## Corrección (M79): el diagnóstico original era erróneo
+
+Este documento afirmaba que "el deploy llegó" y que el HTML en vivo era idéntico
+al de `main`. **Era falso.** Se comprobó comparando el HTML de producción con un
+render local de cada commit candidato:
+
+* El HTML en vivo (`likes999-galaxy.onrender.com/galaxy`, 42 205 bytes) es
+  **idéntico byte a byte a M76** (`1bc6df1`), normalizando solo el nonce CSP.
+* Producción **no** envía `Cache-Control` (el `no-store` de M77 no está) y
+  **no** contiene los marcadores `gxcard` / "Tu centro Galaxy" de M77.
+* `main` **sí** contiene M77 (`9a5f9c6` es ancestro de `c080410`).
+
+Conclusión: **`main` está adelantado al contenedor de Render**. El síntoma es un
+**deploy obsoleto**, no una caché de navegador. `autoDeployTrigger` está en
+`"off"`, así que el merge no despliega por sí solo: falta pulsar **Manual Deploy**.
+
+Para que esto deje de ser una conjetura, `/health` publica ahora `revision` (el
+commit desplegado). Ver M79 y `tests/test_api.py::test_health_reports_a_revision_marker`.
+
+## Diagnóstico original (conservado; su conclusión no era válida)
 
 Antes de tocar nada se comprobó contra producción. La evidencia descartó las dos
 hipótesis del reporte:
@@ -11,10 +31,8 @@ hipótesis del reporte:
   módulo (`app/galaxy_web.py`) y no existe ningún `.html` estático en el
   repositorio. `main` contiene la mision M76 completa (`ads.py`, `resultcard`,
   el enlace a Planes).
-* **El deploy llegó.** El HTML en vivo (`likes999-galaxy.onrender.com/galaxy`)
-  fue **idéntico byte a byte** al que produce el código en `main` tras
-  normalizar el nonce. La CSP en vivo ya era la nueva. `cf-cache-status:
-  DYNAMIC` (Cloudflare no cacheaba).
+* **El deploy llegó.** *(Afirmación errónea: ver la corrección de arriba. El HTML
+  en vivo coincide byte a byte con **M76**, no con `main`.)*
 
 Lo que faltaba era otra cosa, y eran **dos** cosas:
 

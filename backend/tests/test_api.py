@@ -7,6 +7,8 @@ cannot read or modify anything.
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -37,6 +39,24 @@ class TestHealthAndProviders:
         assert body["dry_run"] is True
         # The DSN must not leak by default.
         assert body["database"] == "<oculto>"
+
+    def test_health_reports_a_revision_marker(self, client):
+        """F-M79-1: /health names the deployed commit.
+
+        A stale Render container (running an older commit than ``main``) is
+        otherwise indistinguishable from a browser cache problem: the HTML
+        looks old either way. This marker makes the deploy state observable.
+        """
+        body = client.get("/health").json()
+        assert "revision" in body
+        assert isinstance(body["revision"], str)
+        assert body["revision"] != ""
+
+    def test_health_revision_is_not_a_secret_dump(self, client):
+        body = client.get("/health").json()
+        text = json.dumps(body).lower()
+        for forbidden in ("password", "pepper", "session", "token", "secret"):
+            assert forbidden not in text
 
     def test_providers_requires_authentication(self, client):
         assert client.get("/api/providers").status_code == 401

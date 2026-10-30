@@ -26,9 +26,11 @@ import hmac
 import ipaddress
 import logging
 import secrets
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -158,6 +160,14 @@ app = FastAPI(
 
 # M63: webhooks B2B. Montado aparte; las rutas exigen clave de API.
 app.include_router(webhook_router)
+
+# M75: recursos graficos del tema de la consola (emblema, portadas e
+# inventario). Son ficheros del propio despliegue servidos desde
+# ``app/static/design``; se cachean aparte del HTML y no abren ningun host
+# remoto, asi que la CSP sigue cerrada para todo lo externo.
+_DESIGN_DIR = Path(__file__).resolve().parent / "static" / "design"
+if _DESIGN_DIR.is_dir():
+    app.mount("/static/design", StaticFiles(directory=str(_DESIGN_DIR)), name="design")
 
 # M67: /api/v1 es el prefijo canonico. /api sigue respondiendo, pero con la
 # cabecera Warning de deprecacion y una traza de auditoria en el log.
@@ -2425,10 +2435,15 @@ def portal_withdraw_endpoint(
 def _galaxy_uid_form(request: Request) -> dict:
     """Shared view context for the premium UID console."""
     galaxy = get_galaxy_service()
+    source = galaxy.source
     return {
         "allowed_regions": list(settings.allowed_regions),
-        "source_key": galaxy.source.key,
-        "is_real_source": bool(galaxy.source.returns_real_data),
+        "source_key": source.key,
+        "is_real_source": bool(source.returns_real_data),
+        # A real source with no credentials answers ``fuente_no_configurada`` for
+        # every UID. The console must say "sin conectar" rather than advertise a
+        # live feed it cannot serve.
+        "source_ready": bool(source.configured),
         "provider_available": public_portal.has_authorized_provider(),
     }
 

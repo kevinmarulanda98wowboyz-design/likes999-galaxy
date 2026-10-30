@@ -62,6 +62,26 @@ services:
       - key: LIKES999_ALLOWED_REGIONS
         value: BR,SAC,US,NA
 
+      # --- Fuente de perfil: NO se sirve la demo en produccion -------------
+      # El defecto del codigo es la fuente de ejemplo (``offline-sample``), que
+      # responde datos de mentira para tres UIDs de prueba. Dejarla activa en
+      # produccion significa que la web ensena un perfil fabricado: justo lo que
+      # el proyecto prohibe. Aqui se pide la fuente real.
+      #
+      # Sin credenciales (LIKES999_PROFILE_API_BASE_URL/KEY, que el operador
+      # define en el Dashboard y nunca se guardan aqui), la fuente real queda
+      # inerte y la API responde ``fuente_no_configurada`` con el UID en
+      # blanco: "no hay fuente conectada", nunca un dato inventado. Es un
+      # despliegue honesto pero vacio hasta que el operador conecte un proveedor
+      # verificado y autorizado.
+      - key: LIKES999_PROFILE_SOURCE
+        value: remote-http
+      # El resolvedor de region sigue el mismo criterio que la fuente: pedir el
+      # remoto evita que la demo "sepa" regiones que ningun servicio real
+      # confirma. Sin credenciales reporta INDETERMINADA, no un valor supuesto.
+      - key: LIKES999_PROFILE_RESOLVER
+        value: remote-http
+
       # --- Dispatch stays disabled (fail-closed) ---------------------------
       - key: LIKES999_DRY_RUN
         value: "true"

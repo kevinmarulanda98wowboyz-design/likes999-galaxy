@@ -89,6 +89,17 @@ class ProfileSource(abc.ABC):
     def fetch(self, uid: str, region: str = "") -> ProfileFetch:
         """Return a normalized profile. Must not raise for expected failures."""
 
+    @property
+    def configured(self) -> bool:
+        """True when the source is ready to answer right now.
+
+        A remote source with no base URL/key is *real* by design but not
+        *usable*: it can only report ``fuente_no_configurada``. The two facts are
+        distinct, and a UI that conflates them would advertise a live profile
+        feed while serving nothing.
+        """
+        return True
+
     def describe(self) -> dict:
         return {
             "key": self.key,

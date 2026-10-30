@@ -118,7 +118,11 @@ class TestConsoleLayout:
         assert 'href="data:image/svg+xml,' in body
 
     def test_console_still_declares_the_test_mode(self, client):
-        assert "Modo de prueba" in client.get("/galaxy").text
+        """El aviso ya no es una barra flotante, pero la consola sigue diciendo
+        la verdad donde el usuario actua: en la pantalla de Likes."""
+        body = client.get("/galaxy").text
+        assert "Modo de prueba" in body
+        assert "no se envian likes reales" in body
 
     def test_console_ships_sharing_metadata(self, client):
         body = client.get("/galaxy").text

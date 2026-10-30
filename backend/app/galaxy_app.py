@@ -24,8 +24,19 @@ from __future__ import annotations
 
 from . import chrome
 from .banners import slot_html, social_bar_html
+from .galaxy_theme import CONSOLE_CSS
 from .html import esc
 from .plans import PLANS
+
+#: Recursos graficos locales de la consola (``app/static/design``). Son ficheros
+#: del propio despliegue: la CSP no necesita abrir ningun host remoto para
+#: pintarlos, y el servidor los cachea por separado del HTML.
+_ASSET_BASE = "/static/design"
+
+
+def _asset(name: str) -> str:
+    """Ruta de una imagen local del tema, sin depender del host actual."""
+    return f"{_ASSET_BASE}/{name}.webp"
 
 #: Trazos de los iconos, en un solo sitio. Cada uno es el ``d`` de un ``<path>``
 #: sobre un ``viewBox`` de 24x24, sin relleno: se hereda el color del contenedor.
@@ -42,6 +53,27 @@ _ICONS: dict[str, str] = {
     "check": "M4 12.5l5 5L20 6.5",
     "play": "M8 5.5v13l11-6.5-11-6.5Z",
     "bag": "M5 8h14l-1 12H6L5 8ZM9 8V6.5a3 3 0 0 1 6 0V8",
+    "bell": "M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M13.7 20a2 2 0 0 1-3.4 0",
+    "cart": "M3 4h2l2.4 11h10.2l2-7H6M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2M17 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2",
+    "spark": "M12 3l2 5.5L19.5 10 14 12l-2 5.5L10 12 4.5 10 10 8.5 12 3Z",
+    "chart": "M4 20V10M10 20V4M16 20v-7M22 20H2",
+    "shieldstar": "M12 3l7.5 3v5.5c0 4.3-3 8.2-7.5 9.5-4.5-1.3-7.5-5.2-7.5-9.5V6L12 3Zm0 5l1.4 2.8 3.1.4-2.2 2.2.5 3.1-2.8-1.5-2.8 1.5.5-3.1-2.2-2.2 3.1-.4L12 8Z",
+    "archive": "M3 7h18v3H3V7Zm1 3v10h16V10M9 13h6",
+    "star": "M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3Z",
+    "copy": "M9 9h10v10H9V9ZM5 15V5h10",
+    "ball": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-18v18M3.5 9h17M3.5 15h17",
+    "shirt": "M8 3l4 2 4-2 4 3-2.5 3-1.5-1v11H8V8L6.5 9 4 6l4-3Z",
+    "shoe": "M3 16h18v3H3v-3Zm2-6c2 .5 3 2 5 2.5S14 12 16 13h5l-3-3-3-1-1-2H9l-2 2-2 1Z",
+    "cap": "M3 15h18a9 9 0 0 0-9-6 9 9 0 0 0-9 6Zm4 0v2h10v-2",
+    "paw": "M8 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm8 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM5.5 14a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6Zm13 0a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6ZM12 21c3 0 5-1.6 5-3.6S15 13 12 13s-5 2.4-5 4.4S9 21 12 21Z",
+    "crosshair": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-13v8M8 12h8",
+    "backpack": "M7 8a5 5 0 0 1 10 0v12H7V8Zm3 4h4M9 20v-4h6v4",
+    "run": "M13 5a1.6 1.6 0 1 0 0-3.2A1.6 1.6 0 0 0 13 5Zm-1 3l-4 2 1 4-3 5M12 8l3 2 1 4 3 2M9 12h5",
+    "moto": "M5 18a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm14 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-14-3h4l3-6h5l2 6",
+    "users": "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm7 0a3 3 0 1 0 0-6M2 20a7 7 0 0 1 14 0M17 20a6 6 0 0 0-2-4.5",
+    "online": "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 20.5a7.5 7.5 0 0 1 15 0",
+    "arrow": "M9 6l6 6-6 6",
+    "discord": "M8 5c-2 0-4 3-4 7 0 3 1 5 3 5l1-2c-1 0-2-1-2-3 0-3 1-5 2-5s1 1 1 2h2c0-1 0-2 1-2s2 2 2 5c0 2-1 3-2 3l1 2c2 0 3-2 3-5 0-4-2-7-4-7-1 0-2 1-2 2h-2c0-1-1-2-2-2Z",
 }
 
 
@@ -59,33 +91,37 @@ def _svg(name: str, *, cls: str = "") -> str:
 # --------------------------------------------------------------------------- #
 # Chrome de la aplicacion
 # --------------------------------------------------------------------------- #
-def _appbar(*, source_key: str, is_real_source: bool) -> str:
-    """Cabecera compacta: menu, marca y el estado de la fuente.
+def _appbar(*, source_key: str, is_real_source: bool, source_ready: bool = True) -> str:
+    """Cabecera compacta: menu, emblema, marca y el estado de la fuente.
 
-    El indicador de la derecha dice la verdad: verde neon solo cuando hay una
-    fuente real; en gris cuando son datos de demostracion.
+    El indicador de la derecha dice la verdad, y son tres estados, no dos:
+    dorado cuando hay una fuente real **y** conectada; gris cuando el unico
+    catalogo es el de ejemplo; y un aviso ambar cuando la fuente es real pero
+    no tiene credenciales, porque entonces no devuelve ningun perfil. Decir
+    "En linea" en ese ultimo caso seria anunciar un servicio que no responde.
     """
-    if is_real_source:
+    if is_real_source and source_ready:
+        live = '<span class="live on"><span class="dot"></span>En linea</span>'
+    elif is_real_source:
         live = (
-            '<span class="live"><span class="dot"></span>En linea</span>'
+            '<span class="live warn"><span class="dot"></span>Sin conectar</span>'
         )
     else:
-        live = (
-            '<span class="live" style="color:#93a0b4;border-color:rgba(150,180,220,.2);'
-            'background:rgba(255,255,255,.03)"><span class="dot" '
-            'style="background:#93a0b4;box-shadow:none"></span>Demo</span>'
-        )
+        live = '<span class="live"><span class="dot"></span>Sin proveedor</span>'
     return (
         '<header class="appbar"><div class="row">'
-        f'<button class="burger" id="burger" type="button" '
-        f'aria-label="Abrir menu" aria-expanded="false" aria-controls="drawer">'
-        f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
-        f'stroke-linecap="round" aria-hidden="true"><path d="M3.5 6.5h17M3.5 12h17M3.5 17.5h17"/>'
-        f"</svg></button>"
-        '<span class="bname">LIKES <i>999</i> GALAXY</span>'
+        '<button class="burger" id="burger" type="button" '
+        'aria-label="Abrir menu" aria-expanded="false" aria-controls="drawer">'
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" aria-hidden="true"><path d="M3.5 6.5h17M3.5 12h17M3.5 17.5h17"/>'
+        "</svg></button>"
+        '<span class="bmark">'
+        f'<img src="{_asset("brand-logo-emblem")}" alt="" width="38" height="38" '
+        'decoding="async">'
+        '<span class="bt"><span class="bname">LIKES <i>999</i></span>'
+        '<span class="bsub">GALAXY</span></span></span>'
         + live
         + "</div></header>"
-        + chrome.TESTBAR
     )
 
 
@@ -140,35 +176,38 @@ def _tabbar() -> str:
 def _gx_tile(href: str, title: str, sub: str, icon: str) -> str:
     return (
         f'<a class="gxlink" href="{esc(href)}">'
-        f'<span class="gxi" aria-hidden="true">{icon}</span>'
+        f'<span class="gxi" aria-hidden="true">{_svg(icon)}</span>'
         f'<span><span class="gxlt">{esc(title)}</span>'
         f'<span class="gxls">{esc(sub)}</span></span></a>'
     )
 
 
-def _galaxy_center(*, is_real: bool, provider_available: bool) -> str:
+def _galaxy_center(*, is_real: bool, provider_available: bool,
+                   source_ready: bool = True) -> str:
     """Bloque "Tu centro Galaxy": cabecera, tres celdas y accesos directos.
 
     Cada cifra es un hecho que el backend conoce. El boceto anuncia recuentos
     ("5.830 usuarios", "49.921 likes hoy") para los que este despliegue no tiene
     fuente; inventarlos presentaria numeros fabricados como actividad real, que
     es justo lo que el proyecto rechaza.
+
+    La celda "Fuente" distingue *real pero sin conectar* de *real y operativa*:
+    una fuente real sin credenciales no es "Real" a secas, porque no devuelve
+    ningun perfil.
     """
-    source_v = "Real" if is_real else "Demo"
+    if is_real and source_ready:
+        source_v = "Real"
+    elif is_real:
+        source_v = "Sin conectar"
+    else:
+        source_v = "Ejemplo"
     gate_v = "Activo" if provider_available else "Deshabilitado"
     gate_cls = "neon" if provider_available else ""
-    ico = lambda p: (  # noqa: E731 — un cierre corto evita repetir el atributo
-        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" '
-        f'stroke="#9cc7e8" stroke-width="2" stroke-linejoin="round" '
-        f'aria-hidden="true">{p}</svg>'
-    )
     return (
         '<section class="gxcard" aria-label="Centro Galaxy">'
         '<div class="gxhead"><span class="gxav" aria-hidden="true">'
-        '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8fb8f0" '
-        'stroke-width="2" stroke-linejoin="round"><path d="M12 2l3 6 6 1-4.5 4.2L18 20'
-        'l-6-3.2L6 20l1.5-6.8L3 9l6-1z"/></svg>'
-        '</span><div><div class="gxt">Tu centro Galaxy</div>'
+        + _svg("spark") + "</span>"
+        '<div><div class="gxt">Tu centro Galaxy</div>'
         '<div class="gxs">Todo en un solo lugar</div></div></div>'
         '<div class="gxstats">'
         f'<div class="gxstat"><span class="k">Fuente</span>'
@@ -179,24 +218,20 @@ def _galaxy_center(*, is_real: bool, provider_available: bool) -> str:
         '<span class="v">24 h</span></div>'
         "</div>"
         '<div class="gxgrid">'
-        + _gx_tile("/consulta", "Consultar UID", "Ver perfil de jugador",
-                   ico('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2"/>'))
-        + _gx_tile("/galaxy#enviar", "Registrar solicitud", "Apoya a tu equipo",
-                   ico('<path d="M12 20s-7-4.6-7-9a4 4 0 017-2.6A4 4 0 0119 11'
-                       'c0 4.4-7 9-7 9z"/>'))
-        + _gx_tile("/vendedores", "Revendedores", "Tus API Keys y cuota",
-                   ico('<path d="M3 7h18v10H3z"/><path d="M3 11h18"/>'))
-        + _gx_tile("/planes", "Planes VIP", "Starter, Pro y Elite",
-                   ico('<path d="M3 8l4 3 5-7 5 7 4-3-2 11H5z"/>'))
+        + _gx_tile("/consulta", "Consultar UID", "Ver perfil de jugador", "user")
+        + _gx_tile("/galaxy#enviar", "Registrar solicitud", "Apoya a tu equipo", "heart")
+        + _gx_tile("/vendedores", "Revendedores", "Tus API Keys y cuota", "bag")
+        + _gx_tile("/planes", "Planes VIP", "Starter, Pro y Elite", "crown")
         + "</div></section>"
     )
+
 
 
 def _like_boost() -> str:
     """Limite del Like Boost: declarado y no operativo, sin boton de envio."""
     return (
         '<div class="appcard"><h2>Like Boost</h2>'
-        '<p class="lead" style="margin-top:6px">'
+        '<p class="lead">'
         '<span class="badge warn">No operativo</span> '
         "El despacho real esta deshabilitado. Para activarlo hace falta un proveedor "
         "autorizado, con documentacion publica, autorizacion registrada, regiones y "
@@ -205,34 +240,44 @@ def _like_boost() -> str:
 
 
 def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
-                   provider_available: bool) -> str:
-    note = (
-        "La fuente activa devuelve el perfil real del UID."
-        if is_real_source
-        else "La fuente activa es de demostracion: el perfil que veas es de ejemplo, "
-        "no el real de ese UID."
-    )
+                   provider_available: bool, source_ready: bool = True) -> str:
+    if is_real_source and source_ready:
+        note = "La fuente activa devuelve el perfil real del UID."
+    elif is_real_source:
+        note = ("La fuente real esta seleccionada pero sin conectar: no hay "
+                "credenciales configuradas, asi que ninguna consulta devolvera un "
+                "perfil. No se muestran datos de ejemplo.")
+    else:
+        note = ("La fuente activa es de demostracion: el perfil que veas es de ejemplo, "
+                "no el real de ese UID.")
     return (
         '<section class="screen active" id="scr-inicio" aria-label="Inicio">'
         '<div class="wrap-app">'
-        + slot_html("top")
-        + '<div class="hero-app">'
-        '<div class="kick">LATAM · Brasil · Global</div>'
-        '<h1>DESCUBRE <em>EL PERFIL</em></h1>'
-        "<p>Consulta el perfil de Free Fire por UID: nombre, nivel, rango BR y CS, "
-        "region y equipamiento.</p>"
-        "</div>"
-        '<div class="appcard glow">'
+        + _hero()
+        + '<nav class="quick" aria-label="Accesos rapidos">'
+        + _quick("#enviar", "heart", "Pedir<br>Likes", hot=True)
+        + _quick("#perfiles", "user", "Perfiles")
+        + _quick("#planes", "crown", "Planes")
+        + _quick("/vendedores", "cart", "Tienda", hot=True)
+        + "</nav>"
+        + _saldo()
+        + _galaxy_center(
+            is_real=is_real_source,
+            provider_available=provider_available,
+            source_ready=source_ready,
+        )
+        + _community()
+        + '<div class="appcard glow">'
+        '<h2>Consultar un UID</h2>'
         '<form id="uidform" class="field-app" autocomplete="off">'
         '<label class="sr" for="uid">UID del jugador</label>'
         '<input id="uid" name="uid" type="text" inputmode="numeric" pattern="[0-9]*" '
         'maxlength="20" placeholder="ID del jugador" aria-label="UID del jugador">'
-        '<button class="abtn gold2" id="go" type="submit" style="width:auto;flex:0 0 auto">'
-        "Ver</button>"
+        '<button class="abtn" id="go" type="submit">Ver</button>'
         "</form>"
-        f'<p class="lead" style="margin-top:11px">{esc(note)}</p>'
+        f'<p class="lead">{esc(note)}</p>'
         "</div>"
-        + _galaxy_center(is_real=is_real_source, provider_available=provider_available)
+        + slot_html("top")
         + '<div class="appcard">'
         '<div class="tiles">'
         '<div class="tile"><div class="k">Consultas hoy</div>'
@@ -240,16 +285,76 @@ def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
         '<div class="tile"><div class="k">Anuncios vistos</div>'
         '<div class="v count" id="c-ads">0</div></div>'
         "</div></div>"
-        '<button class="abtn gold" id="btn-likes" type="button">Ver perfil con anuncio</button>'
-        '<div style="height:9px"></div>'
+        '<button class="abtn" id="btn-likes" type="button">Ver perfil con anuncio</button>'
         '<button class="abtn ghost" id="btn-more" type="button">Consultar sin anuncio</button>'
-        '<div id="msg" class="banner" style="display:none;margin-top:13px" '
+        '<div id="msg" class="banner" style="display:none" '
         'role="status" aria-live="polite"></div>'
         "</div></section>"
     )
 
 
+def _hero() -> str:
+    """Portada del boceto: imagen a sangre, copy encima y la cinta BOOYAH."""
+    return (
+        '<article class="hero">'
+        f'<img src="{_asset("hero-banner-main")}" alt="Jugador de Free Fire en accion">'
+        '<span class="veil"></span>'
+        '<span class="tag-ff">FREE F<span>I</span>RE</span>'
+        '<span class="booyah">BOOYAH!</span>'
+        '<div class="copy">'
+        '<p class="kick">BIENVENIDO</p>'
+        "<h1>LIKES <span>999</span></h1>"
+        '<p class="sub">GALAXY</p>'
+        '<p class="txt">DESCUBRE el perfil de Free Fire por UID.</p>'
+        '<span class="pill">' + _svg("crown") + "Mas likes, mas beneficios</span>"
+        "</div></article>"
+    )
+
+
+def _quick(href: str, icon: str, label: str, *, hot: bool = False) -> str:
+    cls = "hot" if hot else ""
+    c = f' class="{cls}"' if cls else ""
+    return f'<a href="{esc(href)}"{c}>{_svg(icon)}<span class="lb">{label}</span></a>'
+
+
+def _saldo() -> str:
+    """Saldo del boceto. Cero real: no se inventa un importe."""
+    return (
+        '<section class="saldo" aria-labelledby="saldo-title">'
+        '<span class="wedge"></span>'
+        '<div class="l">'
+        '<span class="ic">' + _svg("crown") + "</span>"
+        "<div><p class=\"k\" id=\"saldo-title\">Tu saldo</p>"
+        '<p class="v"><span>$</span> 0.00</p></div>'
+        "</div>"
+        '<button id="btn-recharge" type="button">Recargar</button>'
+        "</section>"
+    )
+
+
+def _community() -> str:
+    """Tira de comunidad. Enlaza al portal publico, no a un Discord inventado."""
+    return (
+        '<a class="comm" href="/portal">'
+        '<span class="wedge"></span>'
+        '<span class="l">'
+        '<span class="ic">' + _svg("users") + "</span>"
+        '<span><span class="t">Unete a nuestra comunidad</span>'
+        '<span class="s">Participa, gana y se parte de algo grande.</span></span>'
+        "</span>"
+        '<span class="arw">' + _svg("arrow") + "</span>"
+        "</a>"
+    )
+
+
+
 def _screen_perfiles() -> str:
+    """Pantalla Perfiles: el resultado de la consulta vive en ``#result``.
+
+    La tarjeta de jugador, la tira de rangos y el inventario los pinta el script
+    a partir de la respuesta de ``/api/public/scan``; esta seccion solo aporta el
+    marco y el estado de carga, para que la pantalla nunca quede vacia.
+    """
     return (
         '<section class="screen" id="scr-perfiles" aria-label="Perfiles">'
         '<div class="wrap-app">'
@@ -260,6 +365,7 @@ def _screen_perfiles() -> str:
         '<div id="result"></div>'
         "</div></section>"
     )
+
 
 
 def _screen_likes(*, allowed_regions: list[str], provider_available: bool) -> str:
@@ -273,7 +379,7 @@ def _screen_likes(*, allowed_regions: list[str], provider_available: bool) -> st
     else:
         gate = (
             '<div class="note bad"><strong>Envio real deshabilitado.</strong> No hay '
-            "ningun proveedor autorizado, asi que no se enviara ningun like. Puedes "
+            "ningun proveedor autorizado, asi que no se envian likes reales. Puedes "
             "registrar la solicitud en modo de prueba para validar el flujo, el "
             "cooldown de 24 h y la cuota de tu licencia.</div>"
         )
@@ -285,31 +391,24 @@ def _screen_likes(*, allowed_regions: list[str], provider_available: bool) -> st
         "Nunca pedimos tu contrasena.</p></div>"
         + gate
         + '<form class="appcard" method="post" action="/galaxy/solicitud">'
-        '<label for="s_uid">UID de Free Fire</label>'
-        '<input id="s_uid" name="uid" inputmode="numeric" pattern="[0-9]*" '
-        'required placeholder="Solo numeros" autocomplete="off" '
-        'style="width:100%;padding:13px 14px;border-radius:13px;margin:6px 0 13px;'
-        'border:1px solid var(--app-line2);background:rgba(255,255,255,.04);'
-        'color:#eef3fa;font:inherit;min-height:48px">'
-        '<label for="s_region">Region</label>'
-        '<select id="s_region" name="region" required '
-        'style="width:100%;padding:13px 14px;border-radius:13px;margin:6px 0 13px;'
-        'border:1px solid var(--app-line2);background:rgba(255,255,255,.04);'
-        'color:#eef3fa;font:inherit;min-height:48px">'
-        '<option value="">Selecciona tu region</option>' + opts + "</select>"
-        '<label style="display:flex;gap:9px;align-items:flex-start;font-size:12.5px;'
-        'color:#c3ccda"><input type="checkbox" name="consent" value="true" required '
-        'style="margin-top:3px"><span>Acepto que se guarde mi UID y mi region para '
-        "registrar y mostrar el estado de esta solicitud. Puedo retirarla con mi "
-        "token.</span></label>"
-        '<div style="height:15px"></div>'
-        '<button class="abtn gold" type="submit">Registrar solicitud</button>'
+        '<label class="fld" for="s_uid">UID de Free Fire'
+        '<input class="inp" id="s_uid" name="uid" inputmode="numeric" pattern="[0-9]*" '
+        'required placeholder="Solo numeros" autocomplete="off"></label>'
+        '<label class="fld" for="s_region">Region'
+        '<select class="inp" id="s_region" name="region" required>'
+        '<option value="">Selecciona tu region</option>' + opts + "</select></label>"
+        '<label class="consent"><input type="checkbox" name="consent" value="true" '
+        "required><span>Acepto que se guarde mi UID y mi region para registrar y "
+        "mostrar el estado de esta solicitud. Puedo retirarla con mi token.</span>"
+        "</label>"
+        '<div class="sp12"></div>'
+        '<button class="abtn" type="submit">Registrar solicitud</button>'
         "</form>"
         '<div class="appcard"><h2>Estado del despacho</h2>'
-        '<p class="lead" style="margin-top:6px">Sin confirmacion: no hay evidencia '
-        "verificada de que se hayan entregado likes. Un estado de exito del proveedor "
-        "no es prueba de entrega; solo un contador antes/despues verificado lo "
-        "confirmaria.</p>"
+        '<p class="lead">Modo de prueba: no se envian likes reales. Sin '
+        "confirmacion: no hay evidencia verificada de que se "
+        "hayan entregado likes. Un estado de exito del proveedor no es prueba de "
+        "entrega; solo un contador antes/despues verificado lo confirmaria.</p>"
         '<p class="honest">El modulo de despacho real esta separado por adaptador. '
         "Para activarlo hace falta un proveedor autorizado con documentacion publica, "
         "autorizacion registrada, regiones y limites confirmados y una forma de "
@@ -327,7 +426,7 @@ def _screen_historial(*, last_token: str, last_uid: str, last_region: str,
     if not last_token:
         body = (
             '<div class="appcard"><h2>Sin solicitudes registradas</h2>'
-            '<p class="lead" style="margin-top:6px">Cuando registres una solicitud, su '
+            '<p class="lead">Cuando registres una solicitud, su '
             "estado aparecera aqui. Guardamos el token de seguimiento, no el historial "
             "completo: es la unica forma de consultar o retirar una peticion.</p></div>"
         )
@@ -335,9 +434,9 @@ def _screen_historial(*, last_token: str, last_uid: str, last_region: str,
         added = "no disponible" if last_likes_added is None else str(last_likes_added)
         body = (
             '<div class="appcard"><h2>Solicitud registrada</h2>'
-            '<p class="lead" style="margin-top:6px">Guardalo: el token no volvera a '
+            '<p class="lead">Guardalo: el token no volvera a '
             "mostrarse y es la unica forma de consultar o retirar la solicitud.</p>"
-            '<div style="height:12px"></div>'
+            '<div class="sp12"></div>'
             f'<div class="payline"><span>Token</span><b>{esc(last_token)}</b></div>'
             f'<div class="payline"><span>UID</span><b>{esc(last_uid)}</b></div>'
             f'<div class="payline"><span>Region</span>'
@@ -356,12 +455,18 @@ def _screen_historial(*, last_token: str, last_uid: str, last_region: str,
 
 
 def _screen_planes() -> str:
-    """Planes oficiales, leidos de la fuente unica (``app.plans``)."""
+    """Planes oficiales, leidos de la fuente unica (``app.plans``).
+
+    Los tres niveles van en una rejilla de tres columnas parejas, como el
+    boceto, para que la pantalla no crezca en una lista larga y se lea de un
+    vistazo. Cada tarjeta es un flex en columna y el boton lleva ``margin-top:auto``
+    para que los tres botones queden alineados aunque el texto varie.
+    """
     cards = []
     for plan in PLANS:
         feats = [
             f"{plan.likes_per_day:,} likes al dia".replace(",", "."),
-            f"Consultas de UID: {plan.uid_queries_label}",
+            f"Consultas: {plan.uid_queries_label}",
             plan.history,
             plan.support,
         ]
@@ -369,30 +474,37 @@ def _screen_planes() -> str:
             f"<li>{_svg('check')}<span>{esc(f)}</span></li>" for f in feats
         )
         rec = " rec" if plan.recommended else ""
+        ribbon = '<span class="ribbon">MAS POPULAR</span>' if plan.recommended else ""
         cards.append(
-            f'<div class="plan{rec}">'
+            f'<div class="plan{rec}">{ribbon}'
+            f'<div class="crown">{_svg("crown")}</div>'
             f'<div class="pn">{esc(plan.name)}</div>'
+            f'<div class="pd">{esc(plan.tagline)}</div>'
             f'<div class="pp">${plan.price_usd}<small> / mes</small></div>'
             f"<ul>{lis}</ul>"
-            f'<button class="abtn gold" type="button" data-plan="{esc(plan.code)}" '
-            f'data-name="{esc(plan.name)}" data-price="{plan.price_usd}">Elegir Plan</button>'
+            f'<button class="abtn" type="button" data-plan="{esc(plan.code)}" '
+            f'data-name="{esc(plan.name)}" data-price="{plan.price_usd}">Elegir plan</button>'
             "</div>"
         )
     return (
         '<section class="screen" id="scr-planes" aria-label="Planes">'
         '<div class="wrap-app">'
-        '<div class="hero-app" style="padding-bottom:6px">'
-        '<div class="kick">Membresias</div>'
-        "<h1>PLANES <em>GALAXY</em></h1>"
-        "<p>Elige el nivel que necesitas. El cobro real se activa solo cuando hay un "
-        "proveedor autorizado.</p></div>"
-        + "".join(cards)
-        + '<button class="abtn ghost" id="btn-recharge" type="button">Recargar saldo</button>'
-        '<p class="honest" style="margin:14px 0 0">Los precios y limites salen de '
-        "<code>app/plans.py</code>, la unica fuente de verdad. Los botones abren una "
-        "simulacion de pago: no se cobra nada mientras no haya proveedor autorizado."
-        "</p></div></section>"
+        '<div class="planhead">'
+        f'<img src="{_asset("hero-banner-planes")}" alt="">'
+        '<span class="veil"></span>'
+        '<div class="in">'
+        '<span class="bar"></span>'
+        "<h1>PLANES</h1><h2>GALAXY</h2>"
+        "<p>Elige el plan que mejor se adapte a tus necesidades.</p>"
+        '<span class="pill">' + _svg("crown") + "Mas popular</span>"
+        "</div></div>"
+        '<div class="planrow">' + "".join(cards) + "</div>"
+        '<p class="honest">Los precios y limites salen de <code>app/plans.py</code>, '
+        "la unica fuente de verdad. Los botones abren una simulacion de pago: no se "
+        "cobra nada mientras no haya un proveedor autorizado.</p>"
+        "</div></section>"
     )
+
 
 
 # --------------------------------------------------------------------------- #
@@ -448,7 +560,7 @@ def _modals(*, payment_mode: str = "off") -> str:
         f'<span class="demo">{pay_badge}</span>'
         '<h3 id="pay-title">Confirmar plan</h3>'
         '<p id="pay-sub">Revisa el resumen antes de continuar.</p>'
-        '<div style="height:13px"></div>'
+        '<div class="sp12"></div>'
         '<div class="payline"><span>Plan</span><b id="pay-plan">—</b></div>'
         '<div class="payline"><span>Periodo</span><b>1 mes</b></div>'
         '<div class="payline"><span>Total</span><b id="pay-total">$0</b></div>'
@@ -470,6 +582,30 @@ _SCRIPT = r"""
  var $=function(id){return document.getElementById(id);};
  var body=document.body;
  var REAL=body.getAttribute("data-real")==="1";
+ var READY=body.getAttribute("data-source-ready")==="1";
+
+ /* ---------------- iconos y recursos locales ---------------- */
+ /* El marcado los usa por nombre; aqui se resuelven a un <svg> inline, sin
+    peticion, para que la CSP no necesite abrir ningun host remoto. */
+ var ICON={
+   crown:'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4 3 5-7 5 7 4-3-2 11H5z"/></svg>',
+   star:'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3Z"/></svg>',
+   ball:'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3.5 9h17M3.5 15h17"/></svg>',
+   shirt:'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M8 3l4 2 4-2 4 3-2.5 3-1.5-1v11H8V8L6.5 9 4 6l4-3Z"/></svg>',
+   shoe:'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 16h18v3H3v-3Zm2-6c2 .5 3 2 5 2.5S14 12 16 13h5l-3-3-3-1-1-2H9l-2 2-2 1Z"/></svg>',
+   cap:'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 15h18a9 9 0 0 0-9-6 9 9 0 0 0-9 6Zm4 0v2h10v-2"/></svg>',
+   paw:'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M8 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm8 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM5.5 14a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6Zm13 0a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6ZM12 21c3 0 5-1.6 5-3.6S15 13 12 13s-5 2.4-5 4.4S9 21 12 21Z"/></svg>',
+   crosshair:'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',
+   backpack:'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 8a5 5 0 0 1 10 0v12H7V8Zm3 4h4M9 20v-4h6v4"/></svg>',
+   run:'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="3.5" r="1.6"/><path d="M12 8l-4 2 1 4-3 5M12 8l3 2 1 4 3 2M9 12h5"/></svg>',
+   moto:'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="15" r="3"/><circle cx="19" cy="15" r="3"/><path d="M5 15h4l3-6h5l2 6"/></svg>'
+ };
+ var ASSET={
+   shirt:"/static/design/inventory-item-jacket.webp",
+   cap:"/static/design/inventory-item-cap.webp",
+   backpack:"/static/design/inventory-item-backpack.webp",
+   moto:"/static/design/inventory-item-motorcycle.webp"
+ };
 
  /* ---------------- contadores en pantalla ---------------- */
  var nQ=0,nA=0;
@@ -670,21 +806,159 @@ _SCRIPT = r"""
    t.appendChild(v);
    return t;
  }
+ /* Tira de rangos del boceto: Likes, Rango BR y Rango CS en tres celdas. Un
+    rango oculto se rotula "Oculto" con su icono; una fuente que no contesta
+    deja la celda en "no disponible", nunca en cero. */
+ function ranksStrip(resp){
+   var rk=resp.ranks||{};
+   var s=el("div","ranks");
+   var mk=function(k,v){var d=el("div");d.appendChild(el("div","k",k));
+     d.appendChild(el("b",null,v));return d;};
+   s.appendChild(mk("Likes",resp.likes==null?"no disponible":String(resp.likes)));
+   s.appendChild(mk("Rango BR",fieldValue(rk,"br")));
+   var cs=el("div"); cs.appendChild(el("div","k","Rango CS"));
+   var v=fieldValue(rk,"cs");
+   if(v==="oculto"){
+     var h=el("b","hid");
+     h.innerHTML=ICON.crown; h.appendChild(document.createTextNode("Oculto"));
+     cs.appendChild(h);
+   } else { cs.appendChild(el("b",null,v)); }
+   s.appendChild(cs);
+   return s;
+ }
+ function monogram(name){
+   var s=String(name||"?").trim();
+   return s?s.charAt(0).toUpperCase():"?";
+ }
+ /* Ficha del jugador: avatar, apodo, UID, region y nivel. El avatar es un
+    monograma neutro: la fuente no devuelve la foto del jugador y poner una
+    ilustracion generica haria creer que es su personaje. */
+ function profileCard(resp){
+   var p=el("div","pcard");
+   p.appendChild(el("span","shape"));
+   var row=el("div","row");
+   var av=el("div","av");
+   var ph=el("div");
+   ph.style.cssText="width:100%;height:100%;border-radius:50%;display:grid;"+
+     "place-items:center;background:#141A20;font-family:var(--fcond);"+
+     "font-size:40px;font-weight:800;color:var(--primary)";
+   ph.textContent=monogram(resp.nickname);
+   av.appendChild(ph); row.appendChild(av);
+   var info=el("div","info");
+   var nm=el("div","nm");
+   nm.appendChild(document.createTextNode(resp.nickname||("UID "+String(resp.uid))));
+   var c=el("span"); c.innerHTML=ICON.crown; nm.appendChild(c);
+   info.appendChild(nm);
+   var uid=el("div","uid");
+   uid.appendChild(el("span",null,"UID: "+String(resp.uid)));
+   info.appendChild(uid);
+   info.appendChild(el("p","quote","Perfil consultado por UID en la fuente activa."));
+   var reg=el("div","region");
+   var ri=el("span","ic"); ri.innerHTML=ICON.ball; reg.appendChild(ri);
+   var rt=el("span");
+   rt.appendChild(document.createTextNode("Region"));
+   rt.appendChild(el("br"));
+   rt.appendChild(el("b",null,resp.region||"desconocida"));
+   reg.appendChild(rt); info.appendChild(reg);
+   row.appendChild(info); p.appendChild(row);
+   var lvl=el("span","lvl");
+   lvl.innerHTML=ICON.star;
+   lvl.appendChild(document.createTextNode("Nivel "+
+     (resp.level==null?"no disponible":String(resp.level))));
+   p.appendChild(lvl);
+   p.appendChild(ranksStrip(resp));
+   return p;
+ }
+ /* Categorias del inventario del boceto. El recuento sale de agrupar el
+    equipamiento que devolvio la fuente: no hay cifras de adorno. Las claves se
+    comparan con el ``slot`` (que es el dato fino: "torso", "zapatos",
+    "mascota"...) y, si no casa, con la ``category`` ancha ("CLOTHES", "PET"). */
+ var CATS=[
+   ["shirt","Ropa",["ropa","torso","piernas","camisa","traje","pantalon","shorts",
+     "singlet","outfit","shirt","jacket","top","cloth"]],
+   ["shoe","Zapatos",["zapato","shoe","sneaker","bota","boot","foot"]],
+   ["cap","Accesorios",["accesor","cap","hat","gorra","head","rostro","face",
+     "mascara","mask","gafa","glasses","bandana","paint"]],
+   ["paw","Mascotas",["mascota","pet","paw","animal"]],
+   ["crosshair","Armas",["arma","weapon","gun","rifle","pistol","skin"]],
+   ["backpack","Mochilas",["mochila","backpack","bag","paracaida","glider"]],
+   ["run","Emotes",["emote","baile","dance","gesto"]],
+   ["moto","Vehiculos",["vehic","moto","car","bike","jeep"]],
+ ];
+ function catOf(it){
+   var slot=String(it.slot||"").toLowerCase();
+   var cat=String(it.category||"").toLowerCase();
+   var name=String(it.name||"").toLowerCase();
+   /* Primera pasada: solo el ``slot`` y el nombre, que son el dato fino. Asi
+      "zapatos" cae en Zapatos aunque su categoria ancha diga CLOTHES; si
+      mirasemos la categoria primero, todo el vestuario caeria en Ropa. */
+   var fine=slot+" "+name;
+   for(var i=0;i<CATS.length;i++){
+     var keys=CATS[i][2];
+     for(var j=0;j<keys.length;j++){ if(fine.indexOf(keys[j])>=0) return i; }
+   }
+   /* Respaldo por la categoria ancha de la fuente, solo si el slot no dijo nada:
+      una prenda sin slot reconocible no debe quedarse fuera de la suma. */
+   if(cat.indexOf("cloth")>=0) return 0;
+   if(cat.indexOf("pet")>=0) return 3;
+   return -1;
+ }
+ function inventory(resp){
+   var eq=resp.equipped||[];
+   var counts=[0,0,0,0,0,0,0,0];
+   eq.forEach(function(it){var i=catOf(it); if(i>=0) counts[i]++;});
+   var box=el("div","appcard");
+   box.appendChild(el("h2",null,"Inventario"));
+   var grouped=counts.reduce(function(a,b){return a+b;},0);
+   box.appendChild(el("p","lead",eq.length
+     ? eq.length+" objetos devueltos por la fuente, agrupados por categoria."
+     : "La fuente no devolvio equipamiento para este UID."));
+   var g=el("div","inv");
+   CATS.forEach(function(c,i){
+     var a=el("article");
+     var ph=el("div","ph");
+     /* Solo hay foto local para cuatro categorias. En las demas se dibuja el
+        icono: repetir la foto de la mochila para "Emotes" haria creer que el
+        objeto es otro. */
+     if(ASSET[c[0]]){
+       var img=el("img");
+       img.src=ASSET[c[0]]; img.alt=""; img.loading="lazy";
+       ph.appendChild(img);
+     } else {
+       var ic0=el("span"); ic0.innerHTML=ICON[c[0]]||ICON.backpack;
+       ph.appendChild(ic0);
+     }
+     a.appendChild(ph);
+     var lb=el("div","lb");
+     var ic=el("span"); ic.innerHTML=ICON[c[0]]||""; lb.appendChild(ic);
+     lb.appendChild(document.createTextNode(c[1]));
+     lb.appendChild(el("br"));
+     lb.appendChild(el("b",null,String(counts[i])));
+     a.appendChild(lb); g.appendChild(a);
+   });
+   box.appendChild(g);
+   /* Los objetos que no casan con ninguna categoria del boceto no se esconden:
+      se dice cuantos quedaron fuera para que la suma cuadre con el total. */
+   if(eq.length&&grouped<eq.length){
+     box.appendChild(el("p","honest",(eq.length-grouped)+
+       " objetos (avatar, banner, titulo u otros) no pertenecen a las categorias "+
+       "del inventario y no se cuentan en la rejilla."));
+   }
+   return box;
+ }
  function tiles(resp){
    var wrap=el("div");
    var g=el("div","tiles");
-   var rk=resp.ranks||{};
-   g.appendChild(card("Rango BR",fieldValue(rk,"br")));
-   g.appendChild(card("Rango CS",fieldValue(rk,"cs")));
-   g.appendChild(card("Nivel",resp.level==null?"no disponible":String(resp.level)));
-   g.appendChild(card("Likes",resp.likes==null?"no disponible":String(resp.likes)));
    g.appendChild(card("Credito",
      resp.credit_score==null?"no disponible":String(resp.credit_score)));
+   g.appendChild(card("Nivel",
+     resp.level==null?"no disponible":String(resp.level)));
    wrap.appendChild(g);
    /* Visibilidad de rango: cuando una bandera dice "oculto" lo decimos, en vez
       de presentar un rango que el jugador oculta como si fuera publico. Una
       bandera ausente no cuenta como oculta: se compara con el numero 0
       explicito, nunca con un valor que falta. */
+   var rk=resp.ranks||{};
    var hidden=[];
    var brShow=rk.show_br_rank;
    var csShow=rk.show_cs_rank;
@@ -758,6 +1032,13 @@ _SCRIPT = r"""
      w.appendChild(document.createTextNode("La fuente activa devuelve datos de "+
        "ejemplo, no el perfil real de este UID."));
      result.appendChild(w);
+   }else if(!READY){
+     var nw=el("div","banner warn");
+     nw.appendChild(el("strong",null,"Fuente sin conectar. "));
+     nw.appendChild(document.createTextNode("La fuente real esta seleccionada pero "+
+       "no tiene credenciales: no se puede leer ningun perfil. No se muestran "+
+       "datos de ejemplo."));
+     result.appendChild(nw);
    }
    if(resp.region_status==="ambigua"){
      var rb=el("div","banner warn");
@@ -803,13 +1084,10 @@ _SCRIPT = r"""
      e.appendChild(el("p","lead",resp.detail||"No hay datos para este UID."));
      result.appendChild(e); return;
    }
-   var p=el("div","appcard");
-   p.appendChild(el("h2",null,resp.nickname||("UID "+String(resp.uid))));
-   p.appendChild(el("p","lead","UID "+String(resp.uid)+" · region "+
-     (resp.region||"desconocida")+" ("+String(resp.region_status||"")+")"));
-   var spacer=el("div"); spacer.style.height="12px"; p.appendChild(spacer);
-   p.appendChild(tiles(resp));
+   var p=profileCard(resp);
    result.appendChild(p);
+   result.appendChild(tiles(resp));
+   result.appendChild(inventory(resp));
    result.appendChild(gallery(resp));
    var pv=el("div","appcard");
    pv.appendChild(el("h2",null,"Procedencia"));
@@ -877,6 +1155,20 @@ _SCRIPT = r"""
    document.querySelectorAll("#tabbar button"),
    function(b){b.addEventListener("click",function(){go(b.getAttribute("data-go"));});}
  );
+
+ /* Los accesos rapidos del inicio son anclas (#enviar, #perfiles, #planes). Sin
+    un destino con ese id, el toque no abre nada: se mapean a su pantalla aqui.
+    Se lee el fragmento de la URL para no recargar la pagina. */
+ var HASH_SCREEN={inicio:"inicio",perfiles:"perfiles",likes:"likes",
+                  historial:"historial",planes:"planes",enviar:"likes"};
+ function applyHash(){
+   var h=(location.hash||"").replace("#","");
+   var s=HASH_SCREEN[h];
+   if(s) go(s);
+   if(drawer&&drawer.classList.contains("on")) closeDrawer();
+ }
+ if(location.hash) applyHash();
+ window.addEventListener("hashchange",applyHash);
 })();
 """
 
@@ -899,8 +1191,15 @@ def app_shell(
     last_status: str = "",
     last_likes_added: int | None = None,
     payment_mode: str = "off",
+    source_ready: bool = True,
 ) -> str:
-    """Devuelve el documento completo de la consola movil (``/galaxy``)."""
+    """Devuelve el documento completo de la consola movil (``/galaxy``).
+
+    ``source_ready`` separates "the active source is a real one" from "that
+    source can answer right now". A real source with no credentials is still
+    ``data-real="1"`` — it is not sample data — but it is not live either, so the
+    indicator must not claim it is.
+    """
     mode = "real" if is_real_source else "sample"
     notice = (
         f'<div class="note {esc(message_kind)}">{esc(message)}</div>' if message else ""
@@ -921,16 +1220,22 @@ def app_shell(
         '<meta property="og:type" content="website">'
         + chrome.build_meta()
         + "<title>LIKES999 GALAXY — Consola UID</title>"
-        f"<style>{chrome.PREMIUM_STYLE}{chrome.APP_STYLE}</style></head>"
+        f"<style>{CONSOLE_CSS}</style></head>"
         f'<body data-source="{esc(mode)}" data-real="{"1" if is_real_source else "0"}" '
-        f'data-source-key="{esc(source_key)}">'
-        + _appbar(source_key=source_key, is_real_source=is_real_source)
+        f'data-source-key="{esc(source_key)}" '
+        f'data-source-ready="{"1" if source_ready else "0"}">'
+        + _appbar(
+            source_key=source_key,
+            is_real_source=is_real_source,
+            source_ready=source_ready,
+        )
         + _drawer()
         + '<main id="app">'
         + _screen_inicio(
             allowed_regions=allowed_regions,
             is_real_source=is_real_source,
             provider_available=provider_available,
+            source_ready=source_ready,
         )
         + _screen_perfiles()
         + _screen_likes(

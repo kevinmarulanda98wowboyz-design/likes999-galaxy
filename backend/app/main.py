@@ -37,6 +37,7 @@ from . import api_versioning
 from . import db as db_module
 from . import galaxy_app
 from . import galaxy_web
+from . import plans
 from . import plans_page
 from . import public_portal
 from . import views
@@ -2227,6 +2228,7 @@ def public_profile_page(request: Request) -> HTMLResponse:
     return HTMLResponse(
         galaxy_app.app_shell(
             nonce=getattr(request.state, "csp_nonce", ""),
+            payment_mode=plans.payment_mode(),
             **_galaxy_uid_form(request),
         )
     )
@@ -2508,7 +2510,11 @@ def galaxy_console(request: Request) -> HTMLResponse:
         return limited
     nonce = getattr(request.state, "csp_nonce", "")
     return HTMLResponse(
-        galaxy_app.app_shell(nonce=nonce, **_galaxy_uid_form(request))
+        galaxy_app.app_shell(
+            nonce=nonce,
+            payment_mode=plans.payment_mode(),
+            **_galaxy_uid_form(request),
+        )
     )
 
 
@@ -2547,6 +2553,7 @@ def galaxy_submit_endpoint(
                     nonce=getattr(request.state, "csp_nonce", ""),
                     message=exc.message,
                     message_kind="bad",
+                    payment_mode=plans.payment_mode(),
                     **_galaxy_uid_form(request),
                 ),
                 status_code=exc.status_code,

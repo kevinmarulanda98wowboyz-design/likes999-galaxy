@@ -398,7 +398,28 @@ def _screen_planes() -> str:
 # --------------------------------------------------------------------------- #
 # Modales: anuncio premiado y pago
 # --------------------------------------------------------------------------- #
-def _modals() -> str:
+def _modals(*, payment_mode: str = "off") -> str:
+    """Modales de anuncio premiado y de pago.
+
+    ``payment_mode`` refleja el estado real del cobro (``off``/``sandbox``/
+    ``live``). El modal nunca promete un cobro que el backend no pueda hacer.
+    """
+    if payment_mode == "live":
+        pay_badge = "Pasarela habilitada"
+        pay_note = "Se abrira la pasarela de pago del plan elegido."
+    elif payment_mode == "sandbox":
+        pay_badge = "PayPal Sandbox"
+        pay_note = (
+            "Credenciales de prueba detectadas: es un ensayo y no se cobra nada. "
+            "El cobro real sigue cerrado hasta que exista un proveedor autorizado."
+        )
+    else:
+        pay_badge = "Pasarela simulada"
+        pay_note = (
+            "Esta ventana no llama a ninguna pasarela y no cobra nada. El cobro "
+            "real sigue cerrado hasta que exista un proveedor autorizado: la "
+            "unica puerta es <code>checkout_enabled()</code>."
+        )
     return (
         # Video premiado. La barra avanza de verdad durante 5 s y solo entonces se
         # ejecuta la accion que el usuario pidio.
@@ -421,10 +442,10 @@ def _modals() -> str:
         "ejecuta la consulta del UID; el despacho de likes sigue deshabilitado, asi "
         "que no se promete ninguna entrega.</p>"
         "</div></div>"
-        # Pasarela de pago simulada.
+        # Pasarela de pago. El rotulo y la nota reflejan el estado real del cobro.
         '<div class="ov" id="ov-pay" role="dialog" aria-modal="true" '
         'aria-labelledby="pay-title"><div class="card">'
-        '<span class="demo">Pasarela simulada</span>'
+        f'<span class="demo">{pay_badge}</span>'
         '<h3 id="pay-title">Confirmar plan</h3>'
         '<p id="pay-sub">Revisa el resumen antes de continuar.</p>'
         '<div style="height:13px"></div>'
@@ -435,9 +456,7 @@ def _modals() -> str:
         '<button class="abtn ghost" id="pay-cancel" type="button">Cancelar</button>'
         '<button class="abtn gold" id="pay-go" type="button">Pagar con PayPal</button>'
         "</div>"
-        '<p class="honest">Esta ventana no llama a ninguna pasarela y no cobra nada. '
-        "El cobro real sigue cerrado hasta que exista un proveedor autorizado: la "
-        "unica puerta es <code>checkout_enabled()</code>.</p>"
+        f'<p class="honest">{pay_note}</p>'
         "</div></div>"
     )
 
@@ -879,6 +898,7 @@ def app_shell(
     last_region: str = "",
     last_status: str = "",
     last_likes_added: int | None = None,
+    payment_mode: str = "off",
 ) -> str:
     """Devuelve el documento completo de la consola movil (``/galaxy``)."""
     mode = "real" if is_real_source else "sample"
@@ -928,7 +948,7 @@ def app_shell(
         + _tabbar()
         + notice
         + chrome.footer()
-        + _modals()
+        + _modals(payment_mode=payment_mode)
         + '<div class="ov" id="ov-item" role="dialog" aria-modal="true" '
         'aria-label="Detalle del objeto"><div class="card" id="modalbody"></div></div>'
         + f'<script nonce="{esc(nonce)}">{_SCRIPT}</script></body></html>'

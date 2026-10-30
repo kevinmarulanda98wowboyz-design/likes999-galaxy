@@ -92,9 +92,16 @@ class TestBlueprintShape:
     def test_build_command_installs_requirements(self):
         assert "requirements.txt" in _service()["buildCommand"]
 
-    def test_auto_deploy_is_off(self):
-        # A push to the branch must not deploy by itself.
-        assert _service()["autoDeployTrigger"] == "off"
+    def test_auto_deploy_waits_for_checks(self):
+        """Un push a `main` despliega **solo** si la CI esta verde.
+
+        Antes era ``off``: un push no desplegaba nunca. Ahora es ``checksPass``,
+        que delega la decision en los checks de GitHub (``.github/workflows/ci.yml``).
+        El invariante que se conserva es que un build rojo **no** llega a
+        produccion; lo que cambia es quien espera: la plataforma en vez de una
+        persona.
+        """
+        assert _service()["autoDeployTrigger"] == "checksPass"
 
     def test_python_version_is_fully_qualified_and_pinned_to_3_13(self):
         value = _env_map()["PYTHON_VERSION"]["value"]

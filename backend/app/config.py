@@ -581,6 +581,38 @@ class Settings:
         ).strip().rstrip("/")
     )
 
+    #: PayPal Sandbox API credentials. Read from the environment at startup,
+    #: never written to the repository or the logs. Accepts both the plain
+    #: names the operator asked for and the ``LIKES999_``-prefixed variants so
+    #: either spelling works.
+    #:
+    #: Presence of these values does **not** open the checkout: ``checkout_enabled``
+    #: still requires an authorized delivery provider, so no charge can occur
+    #: while real dispatch is disabled. They exist so a future sandbox flow has
+    #: its credentials plumbed, and so the app can report honestly whether the
+    #: sandbox is configured.
+    payments_paypal_client_id: str = field(
+        default_factory=lambda: (
+            os.environ.get("PAYPAL_CLIENT_ID")
+            or os.environ.get("LIKES999_PAYPAL_CLIENT_ID")
+            or ""
+        ).strip()
+    )
+    payments_paypal_client_secret: str = field(
+        default_factory=lambda: (
+            os.environ.get("PAYPAL_CLIENT_SECRET")
+            or os.environ.get("LIKES999_PAYPAL_CLIENT_SECRET")
+            or ""
+        ).strip()
+    )
+    #: PayPal REST base URL. Defaults to the sandbox host, never the live one:
+    #: the live endpoint has to be chosen on purpose.
+    payments_paypal_api_base: str = field(
+        default_factory=lambda: os.environ.get(
+            "PAYPAL_API_BASE", "https://api-m.sandbox.paypal.com"
+        ).strip().rstrip("/")
+    )
+
     # ------------------------------------------------------------------ #
     # Advertising (M76) — Adsterra units, fail-closed and off by default.
     # ------------------------------------------------------------------ #

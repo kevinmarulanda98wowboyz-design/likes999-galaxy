@@ -129,6 +129,34 @@ def checkout_url(code: str) -> str:
     return f"{settings.payments_paypal_base_url.rstrip('/')}/{plan.code}"
 
 
+def sandbox_configured() -> bool:
+    """True si hay credenciales de PayPal Sandbox en el entorno.
+
+    Es un diagnostico, **no** un interruptor: tener credenciales no habilita el
+    cobro (eso lo decide :func:`checkout_enabled`, que ademas exige un proveedor
+    autorizado). Sirve para que la interfaz diga la verdad sobre su estado.
+    """
+    return bool(
+        settings.payments_paypal_client_id
+        and settings.payments_paypal_client_secret
+    )
+
+
+def payment_mode() -> str:
+    """Estado del cobro, en una palabra, para mostrarlo sin ambiguedad.
+
+    ``live``  — cobro real habilitado (pasarela + proveedor autorizado).
+    ``sandbox`` — hay credenciales de PayPal Sandbox, pero la entrega no esta
+                  autorizada: se puede ensayar, nunca cobrar de verdad.
+    ``off``   — sin pasarela ni credenciales: el cobro esta cerrado.
+    """
+    if checkout_enabled():
+        return "live"
+    if sandbox_configured():
+        return "sandbox"
+    return "off"
+
+
 __all__ = [
     "Plan",
     "PLANS",
@@ -136,4 +164,6 @@ __all__ = [
     "checkout_enabled",
     "checkout_url",
     "provider_authorized",
+    "sandbox_configured",
+    "payment_mode",
 ]

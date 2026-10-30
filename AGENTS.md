@@ -883,3 +883,48 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     variante de la superficie publica: omite el enlace de envio de likes porque
     el despacho real sigue deshabilitado. `tests/test_m81_consolidation.py`
     fija estas invariantes.
+54. **La fuente de ejemplo solo conoce sus UIDs de demostracion** (M82).
+    `OfflineSampleProfileSource.DEMO_UIDS` (`100000001`, `200000002`,
+    `300000003`) es la unica lista que esa fuente responde. Antes respondia a
+    **cualquier** UID con un `nickname` fabricado `Muestra-XXXX`, mientras
+    `active_resolver()` — que solo conoce esos mismos tres UIDs — decia
+    `NO_ENCONTRADO`. Eso partia la app en dos verdades: `/api/public/scan`
+    (`/galaxy`) mostraba un perfil falso y `/api/public/profile` (`/consulta`)
+    decia "Perfil no encontrado" para el **mismo** UID. Un UID fuera de la lista
+    ahora devuelve `NO_ENCONTRADO`/`no_encontrado`, igual que un 404 real, y las
+    dos consolas coinciden siempre. Si se anade un UID de demo hay que anadirlo
+    en **ambos** sitios: `DEMO_UIDS` y `OfflineCatalogResolver.DEFAULT_CATALOG`.
+55. **Una sola consola, en formato app movil** (M83). `backend/app/galaxy_app.py`
+    es la unica consola: `/galaxy` y `/consulta` sirven el **mismo** documento
+    (antes eran dos paginas distintas, `galaxy_page.py` y `galaxy_web.py`).
+    `galaxy_page.py` se retiro; `galaxy_web.py` conserva solo el adaptador de
+    `/vendedores` y delega cabecera y pie en `chrome`. La maqueta vive en
+    `chrome.APP_STYLE`, con la paleta que pidio el cliente: fondo azul grisaceo
+    (`--app-bg:#021825`, `--app-card:#081727`), acento menta (`--mint:#7bd7ba`)
+    y el oro (`--gd1/#F5A623`) reservado a dosis minima (el boton "Ver" y la
+    insignia de plan recomendado). La barra inferior es `position:fixed`; los
+    espacios publicitarios (`.slot`) siguen en el flujo, como exige M72.
+    `tests/test_m83_mobile_app.py` fija las tres pantallas, el anuncio premiado
+    (5 pasos de reloj real), el pago simulado y, sobre todo, los estados
+    honestos: procedencia, datos insuficientes, reintento, region no coincidente
+    y aviso de rango oculto. Un rango `oculto` se pinta atenuado, nunca en
+    blanco.
+56. **Credenciales de PayPal Sandbox, sin abrir el cobro** (M84). `app/config.py`
+    lee `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET` (y sus variantes con prefijo
+    `LIKES999_`) al arrancar; nunca se escriben en el repositorio ni en los
+    registros. `app/plans.sandbox_configured()` dice si estan puestas y
+    `payment_mode()` resume el estado en una palabra: `off` (sin credenciales),
+    `sandbox` (credenciales de prueba, sin entrega autorizada) o `live` (cobro
+    real). **Tener credenciales NO habilita el cobro**: la unica puerta sigue
+    siendo `checkout_enabled()`, que ademas exige un proveedor autorizado. El
+    modal de pago muestra el estado real ("Pasarela simulada" / "PayPal Sandbox"
+    / "Pasarela habilitada") en vez de mentir con un rotulo fijo. Con el despacho
+    real apagado, el modo honesto es `sandbox`: se puede ensayar, nunca cobrar.
+    `PAYPAL_API_BASE` apunta al host de Sandbox por defecto; el host real hay que
+    elegirlo a proposito.
+57. **El despliegue automatico espera a la CI** (M84). `render.yaml` pasa de
+    `autoDeployTrigger: "off"` a `"checksPass"`: un push a `main` despliega solo
+    cuando `.github/workflows/ci.yml` esta verde. El invariante se conserva (un
+    build rojo nunca llega a produccion); lo que cambia es quien espera: la
+    plataforma en vez de una persona. `scripts/render_boot_check.sh` y
+    `tests/test_m73_render_deploy.py` fijan el nuevo valor.

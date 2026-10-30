@@ -55,8 +55,8 @@ if envs.get("LIKES999_PROVIDER", {}).get("value") != "simulated":
     problems.append("LIKES999_PROVIDER no es simulated")
 if envs.get("LIKES999_ENV", {}).get("value") != "production":
     problems.append("LIKES999_ENV no es production")
-if svc.get("autoDeployTrigger") != "off":
-    problems.append("autoDeployTrigger no es off")
+if svc.get("autoDeployTrigger") != "checksPass":
+    problems.append("autoDeployTrigger no es checksPass")
 
 # No committed secret: nothing that looks like a hash or a long token.
 if re.search(r"value:\s*pbkdf2_sha256\$", raw):

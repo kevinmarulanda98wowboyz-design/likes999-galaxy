@@ -82,9 +82,10 @@ class TestSinglePalette:
             if re.search(r'^_?STYLE\s*=\s*r?"""', p.read_text(encoding="utf-8"), re.M)
             and p.name != "chrome.py"
         ]
-        # galaxy_page y plans_page conservan su propia hoja porque su maquetacion
-        # es distinta; lo que no puede haber es otra copia del *chrome*.
-        assert set(declarers) <= {"galaxy_page.py", "plans_page.py"}, declarers
+        # Solo plans_page conserva su propia hoja porque su maquetacion es
+        # distinta; galaxy_page se retiro en M83 al unificar las dos consolas
+        # en una sola SPA. Lo que no puede haber es otra copia del *chrome*.
+        assert set(declarers) <= {"plans_page.py"}, declarers
 
     def test_no_module_keeps_a_private_copy_of_the_shell(self):
         """La cabecera y el pie se *delegan*, no se reimplementan.

@@ -568,6 +568,11 @@ class OfflineSampleProfileSource(ProfileSource):
     It is the default so nothing touches the network by accident, and it is
     explicit that its data is a sample: ``returns_real_data`` is ``False`` and
     the source key carries ``sample``. A UI must label it as such.
+
+    It answers only :data:`DEMO_UIDS`. Answering *every* UID with a fabricated
+    ``Muestra-XXXX`` nickname is what made one console show a fake profile while
+    the other reported the same UID as not found; a UID with no entry here is
+    reported as ``NO_ENCONTRADO``, exactly as a real source would answer a 404.
     """
 
     key = "offline-sample"
@@ -577,11 +582,29 @@ class OfflineSampleProfileSource(ProfileSource):
     returns_real_data = False
     requires_region = False
 
+    #: The only UIDs this source answers. Kept in step with
+    #: :attr:`OfflineCatalogResolver.DEFAULT_CATALOG` so the region resolver and
+    #: the profile source never disagree about which UIDs exist.
+    DEMO_UIDS: frozenset[str] = frozenset(
+        {"100000001", "200000002", "300000003"}
+    )
+
     def __init__(self, catalog: ItemCatalog | None = None, *, payload: dict | None = None):
         self._catalog = catalog
         self._payload = payload or _SAMPLE_PAYLOAD
 
     def fetch(self, uid: str, region: str = "") -> ProfileFetch:
+        if uid not in self.DEMO_UIDS:
+            return ProfileFetch(
+                uid=uid,
+                status=ProfileFetchStatus.NO_ENCONTRADO,
+                error_code=ProfileErrorCode.NO_ENCONTRADO.value,
+                detail=(
+                    "El UID no figura en la fuente de ejemplo y no hay ninguna "
+                    "fuente real conectada, asi que no se inventa un perfil."
+                ),
+            )
+
         payload = dict(self._payload)
         basic = dict(payload.get("basicInfo", {}))
         basic["accountId"] = uid

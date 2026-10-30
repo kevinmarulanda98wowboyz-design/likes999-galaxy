@@ -28,7 +28,7 @@ All dynamic values are inserted with ``textContent``/``setAttribute`` — never
 
 from __future__ import annotations
 
-from .html import esc
+from .html import build_meta, esc
 
 # --------------------------------------------------------------------------- #
 # Styles. Inline and small: no CDN, no external font, no build step.
@@ -745,7 +745,8 @@ def public_profile_page(
         '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
         '<meta name="color-scheme" content="dark">'
         '<meta name="theme-color" content="#07080c">'
-        "<title>LIKES999 GALAXY — Consulta de perfil</title>"
+        + build_meta()
+        + "<title>LIKES999 GALAXY — Consulta de perfil</title>"
         f"<style>{_STYLE}</style></head>"
         f'<body data-source="{esc(mode)}">'
         # ---- header ----

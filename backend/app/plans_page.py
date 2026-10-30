@@ -19,7 +19,7 @@ Todos los valores dinamicos se insertan ya escapados con :func:`esc`.
 from __future__ import annotations
 
 from .ads import ad_unit_html
-from .html import esc
+from .html import build_meta, esc
 from .plans import PLANS, checkout_enabled, checkout_url
 
 _STYLE = """
@@ -220,7 +220,8 @@ def plans_page(*, nonce: str) -> str:
         '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
         '<meta name="color-scheme" content="dark">'
         '<meta name="theme-color" content="#07080c">'
-        "<title>LIKES999 GALAXY — Planes y precios</title>"
+        + build_meta()
+        + "<title>LIKES999 GALAXY — Planes y precios</title>"
         f"<style>{_STYLE}</style></head><body>"
         # header
         '<header class="top"><div class="inner">'

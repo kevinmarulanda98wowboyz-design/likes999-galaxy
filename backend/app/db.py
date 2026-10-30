@@ -264,6 +264,106 @@ class ApiClient(Base):
         }
 
 
+class User(Base):
+    """Cuenta de usuario final de la web (M86).
+
+    Credenciales minimas: email + hash PBKDF2-SHA256 de la contrasena. Nunca se
+    guarda la contrasena. ``credits_balance`` es el saldo de la economia de
+    creditos: se otorga un bono de bienvenida de 20 y se gasta en envios.
+
+    ``welcome_bonus_granted`` existe para que el bono sea **idempotente**: un
+    reintento del registro (o un doble POST) no puede acreditar 40 en vez de 20.
+    """
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    #: ``pbkdf2_sha256$rounds$salt$hash``. Nunca la contrasena en claro.
+    password_hash: Mapped[str] = mapped_column(String(255), default="")
+
+    #: Saldo de creditos. No puede ser negativo (ver CHECK abajo).
+    credits_balance: Mapped[int] = mapped_column(Integer, default=0)
+    #: Bono de bienvenida ya entregado. Garantiza que solo se acredita una vez.
+    welcome_bonus_granted: Mapped[bool] = mapped_column(default=False)
+
+    # --- Envios gratuitos: cooldown de 1 h y tope diario --- #
+    #: UTC del ultimo envio aceptado. Base del cooldown de 1 hora.
+    last_send_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    #: Envios aceptados durante ``send_day``.
+    sends_today: Mapped[int] = mapped_column(Integer, default=0)
+    #: UTC date (``YYYY-MM-DD``) al que pertenece ``sends_today``.
+    send_day: Mapped[str] = mapped_column(String(10), default="")
+
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
+    )
+    last_login_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    __table_args__ = (
+        CheckConstraint("credits_balance >= 0", name="ck_users_credits_non_negative"),
+        CheckConstraint("sends_today >= 0", name="ck_users_sends_non_negative"),
+    )
+
+    def to_dict(self) -> dict:
+        """Serializa sin exponer nunca el hash de la contrasena."""
+        return {
+            "id": self.id,
+            "email": self.email,
+            "credits_balance": int(self.credits_balance or 0),
+            "sends_today": int(self.sends_today or 0),
+            "send_day": self.send_day or "",
+            "last_send_at": self.last_send_at.isoformat() if self.last_send_at else None,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "last_login_at": self.last_login_at.isoformat() if self.last_login_at else None,
+        }
+
+
+class CreditLedger(Base):
+    """Libro mayor de creditos: cada movimiento, con su motivo.
+
+    Existe porque un saldo sin historial no es auditable. El saldo de
+    :class:`User` es la verdad operativa; este libro permite reconstruirlo y
+    explicar de donde salio cada credito. ``amount`` es positivo al acreditar y
+    negativo al gastar; ``balance_after`` fija el saldo resultante.
+    """
+
+    __tablename__ = "credit_ledger"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    #: ``welcome_bonus`` / ``ad_reward`` / ``free_send``.
+    reason: Mapped[str] = mapped_column(String(32), default="")
+    amount: Mapped[int] = mapped_column(Integer, default=0)
+    balance_after: Mapped[int] = mapped_column(Integer, default=0)
+    #: Referencia externa (por ejemplo el UID del envio). Sin datos personales.
+    reference: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class AdClaim(Base):
+    """Reclamacion de un anuncio recompensado, de un solo uso.
+
+    El token de anuncio es firmado y sin estado, asi que por si solo podria
+    reenviarse para acumular creditos infinitos desde un unico anuncio. Esta
+    tabla es la que lo impide: la clave primaria es el SHA-256 del token, y la
+    insercion ocurre en la misma transaccion que acredita los creditos. Un
+    segundo intento con el mismo token choca con la clave y se rechaza.
+    """
+
+    __tablename__ = "ad_claims"
+
+    token_digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    credits: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
 class OrderEventRow(Base):
     """Persistent outbox row (M64 schema) written inside the order transaction.
 

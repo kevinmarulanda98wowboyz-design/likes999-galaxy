@@ -118,8 +118,10 @@ def plans_page(*, nonce: str) -> str:
         + '<section class="hero">'
         '<div class="kicker">Membresias VIP</div>'
         '<h1 class="title">ELIGE <em>TU PLAN</em></h1>'
-        '<p class="sub">Tres niveles con precios claros y limites publicados. Sin '
-        "costes ocultos y sin promesas que el sistema no pueda cumplir.</p>"
+        '<p class="sub">Sube de nivel en Free Fire con likes automatizados y '
+        "consultas ilimitadas de UID. Tres niveles, precios claros y limites "
+        "publicados: sin costes ocultos y sin promesas que el sistema no pueda "
+        "cumplir.</p>"
         "</section>"
         + _notice(payments_on=payments_on)
         + f'<div class="grid">{cards}</div>'

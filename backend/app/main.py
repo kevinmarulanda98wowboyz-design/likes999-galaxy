@@ -28,18 +28,22 @@ import logging
 import secrets
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi import Body, Depends, FastAPI, Form, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from . import accounts
+from . import account_page
 from . import ads
 from . import api_versioning
+from . import credits
 from . import db as db_module
 from . import galaxy_app
 from . import galaxy_web
 from . import plans
+from . import reseller
 from . import admin_api_keys
 from . import plans_page
 from . import tools_page
@@ -47,7 +51,7 @@ from .plans import get_plan
 from . import public_portal
 from . import views
 from .config import settings
-from .db import ApiClient, AuditEvent, LikeRequest, get_session, init_db
+from .db import ApiClient, AuditEvent, CreditLedger, LikeRequest, User, get_session, init_db
 from .dependencies import authenticated_client, licensed_client_context
 from .domain import PublicStatus, RequestSource, Role
 from .galaxy import get_galaxy_service
@@ -2351,6 +2355,322 @@ def tools_endpoint(request: Request) -> HTMLResponse:
     )
 
 
+# --------------------------------------------------------------------------- #
+# M86 — Cuentas de usuario, creditos y envio gratuito
+# --------------------------------------------------------------------------- #
+#: Cookie de sesion del usuario final. Path-scoped a ``/cuenta`` para que no se
+#: envie a ninguna otra superficie.
+_ACCOUNT_COOKIE = "likes999_user"
+
+#: Limite de intentos de acceso por IP, para frenar la fuerza bruta.
+_ACCOUNT_LOGIN_LIMIT = 10
+
+
+def _account_user(request: Request, session: Session) -> tuple[User | None, str]:
+    """Resuelve la cuenta desde la cookie firmada. Devuelve ``(user, token)``."""
+    token = request.cookies.get(_ACCOUNT_COOKIE) or ""
+    subject = verify_session(token)
+    user_id = accounts.user_id_from_subject(subject)
+    if user_id is None:
+        return None, token
+    return accounts.get_user(session, user_id), token
+
+
+def _account_ledger(session: Session, user: User, limit: int = 25) -> list[dict]:
+    """Ultimos movimientos de creditos, mas recientes primero."""
+    rows = (
+        session.execute(
+            select(CreditLedger)
+            .where(CreditLedger.user_id == user.id)
+            .order_by(CreditLedger.id.desc())
+            .limit(limit)
+        )
+        .scalars()
+        .all()
+    )
+    return [
+        {
+            "reason": row.reason,
+            "amount": int(row.amount or 0),
+            "balance_after": int(row.balance_after or 0),
+            "created_at": row.created_at.strftime("%Y-%m-%d %H:%M")
+            if row.created_at
+            else "",
+        }
+        for row in rows
+    ]
+
+
+def _account_redirect(url: str) -> RedirectResponse:
+    return RedirectResponse(url=url, status_code=303)
+
+
+def _set_account_cookie(response: Response, user: User) -> None:
+    token = create_session(accounts.subject_for(user))
+    response.set_cookie(
+        _ACCOUNT_COOKIE,
+        token,
+        max_age=settings.session_ttl_seconds,
+        httponly=True,
+        samesite="lax",
+        secure=settings.session_cookie_secure,
+        path="/cuenta",
+    )
+
+
+@app.get("/cuenta", response_class=HTMLResponse)
+def account_home(
+    request: Request,
+    session: Session = Depends(get_session),
+) -> Response:
+    """Alta si no hay sesion; panel del usuario si la hay."""
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+
+    user, token = _account_user(request, session)
+    if user is None:
+        return HTMLResponse(
+            account_page.register_page(csrf=csrf_token(token))
+        )
+
+    allowed, reason, remaining = credits.can_send(user)
+    return HTMLResponse(
+        account_page.account_page(
+            nonce=getattr(request.state, "csp_nonce", ""),
+            csrf=csrf_token(token),
+            user=user.to_dict(),
+            can_send=allowed,
+            reason=reason,
+            remaining=remaining,
+            ledger=_account_ledger(session, user),
+        )
+    )
+
+
+@app.get("/cuenta/entrar", response_class=HTMLResponse)
+def account_login_form(
+    request: Request,
+    session: Session = Depends(get_session),
+) -> Response:
+    """Formulario de acceso. Con sesion ya abierta, redirige al panel."""
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    user, token = _account_user(request, session)
+    if user is not None:
+        return _account_redirect("/cuenta")
+    return HTMLResponse(account_page.login_page(csrf=csrf_token(token)))
+
+
+@app.post("/cuenta/registro", response_class=HTMLResponse)
+def account_register(
+    request: Request,
+    email: str = Form(""),
+    password: str = Form(""),
+    csrf_presented: str = Form("", alias="csrf_token"),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Crea la cuenta, acredita el bono de bienvenida y abre sesion."""
+    limited = _public_limit(request, write=True)
+    if limited is not None:
+        return limited
+
+    # Sin sesion previa no puede existir un token CSRF valido: el registro es un
+    # endpoint anonimo, como el login de administracion. La proteccion real de
+    # esta ruta es el limite de peticiones por IP.
+    csrf = csrf_token(request.cookies.get(_ACCOUNT_COOKIE) or "")
+
+    try:
+        user, _bonus = accounts.register(session, email=email, password=password)
+    except accounts.AccountError as exc:
+        session.rollback()
+        return HTMLResponse(
+            account_page.register_page(
+                csrf=csrf, message=exc.message, message_kind="bad"
+            ),
+            status_code=exc.status_code,
+        )
+    session.commit()
+
+    response = _account_redirect("/cuenta")
+    _set_account_cookie(response, user)
+    logger.info("Cuenta creada (id %s)", user.id)
+    return response
+
+
+@app.post("/cuenta/entrar", response_class=HTMLResponse)
+def account_login(
+    request: Request,
+    email: str = Form(""),
+    password: str = Form(""),
+    csrf_presented: str = Form("", alias="csrf_token"),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Autentica con email y contrasena. Mensaje generico si falla."""
+    limited = _public_limit(request, write=True)
+    if limited is not None:
+        return limited
+
+    ip = _client_ip(request)
+    allowed, retry = check_login_attempt(ip)
+    if not allowed:
+        return HTMLResponse(
+            account_page.login_page(
+                csrf=csrf_token(request.cookies.get(_ACCOUNT_COOKIE) or ""),
+                message=f"Demasiados intentos. Reintenta en {retry} segundos.",
+                message_kind="bad",
+            ),
+            status_code=429,
+        )
+
+    # Mismo criterio que el registro: endpoint anonimo, sin CSRF previo.
+    csrf = csrf_token(request.cookies.get(_ACCOUNT_COOKIE) or "")
+
+    user = accounts.authenticate(session, email=email, password=password)
+    if user is None:
+        session.rollback()
+        return HTMLResponse(
+            account_page.login_page(
+                csrf=csrf,
+                message="Email o contrasena incorrectos.",
+                message_kind="bad",
+            ),
+            status_code=401,
+        )
+    session.commit()
+
+    response = _account_redirect("/cuenta")
+    _set_account_cookie(response, user)
+    return response
+
+
+@app.post("/cuenta/salir")
+def account_logout(
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+) -> Response:
+    """Cierra la sesion del usuario (protegido por CSRF)."""
+    token = request.cookies.get(_ACCOUNT_COOKIE) or ""
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+    revoke_session(token)
+    response = _account_redirect("/cuenta")
+    response.delete_cookie(
+        _ACCOUNT_COOKIE,
+        path="/cuenta",
+        httponly=True,
+        samesite="lax",
+        secure=settings.session_cookie_secure,
+    )
+    return response
+
+
+@app.post("/cuenta/anuncio/iniciar", response_class=JSONResponse)
+def account_ad_start(
+    request: Request,
+    payload: dict = Body(default={}),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Emite un token de anuncio de un solo uso para el usuario en sesion."""
+    user, token = _account_user(request, session)
+    if user is None:
+        return JSONResponse({"ok": False, "message": "Sesion requerida."}, status_code=401)
+    if not verify_csrf(token, str(payload.get("csrf_token") or "")):
+        return JSONResponse({"ok": False, "message": "Token CSRF invalido."}, status_code=403)
+    return JSONResponse({"ok": True, "token": credits.issue_ad_token(user)})
+
+
+@app.post("/cuenta/anuncio/cobrar", response_class=JSONResponse)
+def account_ad_claim(
+    request: Request,
+    payload: dict = Body(default={}),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Cobra la recompensa de un anuncio visto. El token es de un solo uso."""
+    user, token = _account_user(request, session)
+    if user is None:
+        return JSONResponse({"ok": False, "message": "Sesion requerida."}, status_code=401)
+    if not verify_csrf(token, str(payload.get("csrf_token") or "")):
+        return JSONResponse({"ok": False, "message": "Token CSRF invalido."}, status_code=403)
+
+    try:
+        reward = credits.claim_ad_reward(
+            session, user, token=str(payload.get("token") or "")
+        )
+    except credits.CreditError as exc:
+        session.rollback()
+        return JSONResponse(
+            {"ok": False, "message": exc.message}, status_code=exc.status_code
+        )
+    return JSONResponse(
+        {"ok": True, "credits": reward, "balance": int(user.credits_balance or 0)}
+    )
+
+
+@app.post("/cuenta/envio", response_class=HTMLResponse)
+def account_send(
+    request: Request,
+    uid: str = Form(""),
+    region: str = Form(""),
+    consent: str = Form(""),
+    csrf_presented: str = Form("", alias="csrf_token"),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Envio gratuito: cobra 50 creditos, entrega 80 likes, respeta 1 h y 3/dia."""
+    limited = _public_limit(request, write=True)
+    if limited is not None:
+        return limited
+
+    user, token = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta/entrar")
+    csrf = csrf_token(token)
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    def _panel(message: str, kind: str, status: int, last_send: dict | None = None) -> Response:
+        allowed, reason, remaining = credits.can_send(user)
+        return HTMLResponse(
+            account_page.account_page(
+                nonce=getattr(request.state, "csp_nonce", ""),
+                csrf=csrf,
+                user=user.to_dict(),
+                can_send=allowed,
+                reason=reason,
+                remaining=remaining,
+                ledger=_account_ledger(session, user),
+                message=message,
+                message_kind=kind,
+                last_send=last_send,
+            ),
+            status_code=status,
+        )
+
+    if not _form_true(consent):
+        return _panel(
+            "Debes confirmar que tienes permiso para solicitar likes en ese UID.",
+            "bad",
+            400,
+        )
+
+    try:
+        result = credits.send_likes(session, user, uid=uid, region=region)
+    except credits.CreditError as exc:
+        session.rollback()
+        return _panel(exc.message, "bad", exc.status_code)
+    except public_portal.PublicError as exc:
+        session.rollback()
+        return _panel(exc.message, "bad", exc.status_code)
+
+    return _panel(
+        f"Envio registrado: {result['likes']} likes para el UID {result['uid']}.",
+        "ok",
+        200,
+        last_send=result,
+    )
+
+
 @app.get("/privacidad", response_class=HTMLResponse)
 def privacy_endpoint(request: Request) -> HTMLResponse:
     """Public privacy page. Explains what is stored, why, and for how long.
@@ -3397,6 +3717,52 @@ def admin_api_keys_create(
     return _render(
         issued_key=full_key,
         message=f"Clave emitida para {clean_name} con el plan {plan_obj.name}.",
+        message_kind="ok",
+    )
+
+
+@app.post("/admin/api-keys/mayorista", response_class=HTMLResponse)
+def admin_reseller_key_create(
+    request: Request,
+    name: str = Form(""),
+    plan: str = Form(""),
+    csrf_presented: str = Form("", alias="csrf_token"),
+    user: str = Depends(_panel_user),
+    session: Session = Depends(get_session),
+) -> HTMLResponse:
+    """Emite una clave del canal mayorista (``sec_``) atada a su cuota.
+
+    Va por separado de ``/admin/api-keys`` a proposito: son dos catalogos
+    distintos y el formulario web no debe poder emitir una clave de revendedor
+    con una cuota de likes, ni al reves.
+    """
+    token = request.cookies.get(SESSION_COOKIE) or ""
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    csrf = csrf_token(token)
+
+    def _render(**kw) -> HTMLResponse:
+        return HTMLResponse(
+            admin_api_keys.admin_api_keys(
+                user=user, csrf=csrf, rows=_api_key_rows(session), **kw
+            )
+        )
+
+    try:
+        full_key, plan_obj = reseller.issue_reseller_key(
+            session, name=name, plan_code=plan
+        )
+    except reseller.ResellerError as exc:
+        return _render(message=exc.message, message_kind="bad")
+
+    logger.info("Clave mayorista emitida para %s (plan %s)", name, plan_obj.code)
+    return _render(
+        issued_key=full_key,
+        message=(
+            f"Clave mayorista emitida para {name} con el plan {plan_obj.name} "
+            f"({plan_obj.requests_per_day} peticiones/dia)."
+        ),
         message_kind="ok",
     )
 

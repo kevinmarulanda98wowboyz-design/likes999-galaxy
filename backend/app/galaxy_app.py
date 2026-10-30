@@ -305,8 +305,10 @@ def _hero() -> str:
         '<p class="kick">BIENVENIDO</p>'
         "<h1>LIKES <span>999</span></h1>"
         '<p class="sub">GALAXY</p>'
-        '<p class="txt">DESCUBRE el perfil de Free Fire por UID.</p>'
-        '<span class="pill">' + _svg("crown") + "Mas likes, mas beneficios</span>"
+        '<p class="txt">Eleva tu nivel en Free Fire: recompensas instantaneas y '
+        "likes automatizados, directo a tu UID.</p>"
+        '<span class="pill">' + _svg("crown") + "Recompensas instantaneas</span>"
+        '<span class="pill">' + _svg("heart") + "Likes automatizados</span>"
         "</div></article>"
     )
 

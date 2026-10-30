@@ -125,6 +125,30 @@ def _tool_card(tool: Tool) -> str:
     )
 
 
+def _lab_hero() -> str:
+    """Tarjeta destacada del laboratorio de APKs propias.
+
+    Es el reclamo de la pagina: dice que hay trabajo real en curso y que las
+    descargas llegaran aqui, sin prometer una fecha que no se puede cumplir ni
+    ofrecer un boton que no lleve a ningun sitio.
+    """
+    return (
+        '<section class="lab">'
+        '<span class="labglow" aria-hidden="true"></span>'
+        '<div class="labhead">'
+        '<span class="labic" aria-hidden="true">🛠️</span>'
+        '<h2>Laboratorio de APKs Propias</h2>'
+        '<span class="badge warn">En Desarrollo Activo</span>'
+        "</div>"
+        '<p class="labtxt">Estamos construyendo herramientas exclusivas para '
+        "potenciar tu experiencia en Free Fire: consultas mas rapidas, avisos de "
+        "tu cuota y control total desde el movil.</p>"
+        '<p class="labcta">✨ Proximamente descargas directas aqui. Sigue los '
+        "canales oficiales para enterarte el primero.</p>"
+        "</section>"
+    )
+
+
 def _channels_block() -> str:
     items = ""
     for label, url in OFFICIAL_CHANNELS:
@@ -167,6 +191,7 @@ def tools_page(*, nonce: str) -> str:
         "sean los canales oficiales de abajo: un APK ajeno puede comprometer tu "
         "cuenta."
         "</div></div>"
+        + _lab_hero()
         + f'<div class="grid">{cards}</div>'
         + _channels_block()
         + ad_unit_html(nonce=nonce)

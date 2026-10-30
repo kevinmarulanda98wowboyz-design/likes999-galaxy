@@ -532,6 +532,80 @@ pre.code code{white-space:pre}
 .foot{border-top:1px solid var(--line);margin-top:34px}
 .foot .inner{max-width:1120px;margin:0 auto;padding:16px;display:flex;gap:12px; flex-wrap:wrap;justify-content:space-between;color:var(--dim2);font-size:12.5px}
 
+
+/* --- M86: moneda de creditos, pestañas de codigo y temporizador ---------- */
+.coin{display:inline-flex;align-items:center;gap:7px;background:rgba(230,193,105,.10);
+ border:1px solid var(--gold3);border-radius:999px;padding:5px 12px;font-weight:800;
+ font-size:12.5px;color:var(--gold2);transition:box-shadow .18s ease,border-color .18s ease}
+.coin:hover{box-shadow:var(--gold-glow);border-color:var(--gold2)}
+.coin .cicon{font-size:14px;line-height:1}
+.coin .cnum{font-variant-numeric:tabular-nums}
+
+/* Brillo dorado suave al pasar el cursor. Deliberadamente contenido: es un
+   realce, no un neón que compita con el texto. */
+:root{--gold-glow:0 0 0 1px rgba(230,193,105,.35),0 6px 22px rgba(230,193,105,.22)}
+.btn:hover{box-shadow:var(--gold-glow)}
+.card:hover,.apicard:hover{border-color:var(--gold3);box-shadow:var(--gold-glow)}
+
+/* Tarjeta destacada del laboratorio de APKs (/herramientas). El brillo es un
+   realce suave, no un neón: se nota al pasar el cursor y no compite con el texto. */
+.lab{position:relative;overflow:hidden;margin:16px 0;padding:22px 20px;
+ border:1px solid var(--gold3);border-radius:18px;
+ background:linear-gradient(145deg,rgba(230,193,105,.10) 0%,rgba(10,11,14,.9) 55%,
+ rgba(230,193,105,.05) 100%);transition:box-shadow .22s ease,border-color .22s ease}
+.lab:hover{border-color:var(--gold2);box-shadow:var(--gold-glow)}
+.labglow{position:absolute;inset:-40% -10% auto auto;width:220px;height:220px;
+ border-radius:50%;background:radial-gradient(circle,rgba(230,193,105,.30),transparent 70%);
+ pointer-events:none}
+.labhead{position:relative;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.labhead h2{margin:0;font-size:19px;font-weight:800;letter-spacing:.2px;color:var(--gold2)}
+.labic{font-size:22px;line-height:1}
+.labtxt{position:relative;margin:12px 0 0;color:var(--dim);font-size:13.5px;line-height:1.6}
+.labcta{position:relative;margin:12px 0 0;font-size:13.5px;font-weight:700;color:var(--gold2)}
+
+/* Modal (overlay). Comparte forma con el de la consola, pero vive aqui para
+   que las paginas que usan PREMIUM_STYLE no dependan del tema de la consola. */
+.ov{position:fixed;inset:0;z-index:100;display:none;place-items:center;padding:16px;
+ background:rgba(4,6,9,.72);backdrop-filter:blur(2px)}
+.ov.on{display:grid}
+.ov .card{width:100%;max-width:430px;background:linear-gradient(180deg,#171A1D,#090D10);
+ border:1px solid var(--line2);border-radius:16px;padding:18px}
+
+/* Pestañas de codigo (cURL / Python / Node) */
+.codetabs{display:flex;gap:6px;margin:12px 0 0;flex-wrap:wrap;align-items:center}
+.codetabs button{background:transparent;border:1px solid var(--line);color:var(--dim);
+ border-radius:999px;padding:5px 13px;font-size:12px;font-weight:700;cursor:pointer}
+.codetabs button[aria-selected="true"]{color:var(--gold2);border-color:var(--gold3);
+ background:rgba(230,193,105,.10)}
+.codetabs .copy{margin-left:auto;border-color:var(--gold3);color:var(--gold2)}
+.codepanes pre{display:none}
+.codepanes pre.on{display:block}
+
+/* Temporizador del cooldown, con barra de progreso dorada */
+.timer{margin-top:12px}
+.timer .trow{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);
+ margin-bottom:6px}
+.timer .tval{color:var(--gold2);font-weight:800;font-variant-numeric:tabular-nums}
+.bar{height:8px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden;
+ border:1px solid var(--line)}
+.bar i{display:block;height:100%;border-radius:999px;
+ background:linear-gradient(92deg,var(--gold2),var(--gold));transition:width .9s linear}
+
+/* Reproductor de anuncio recompensado (/cuenta). Es un marco simulado: la
+   "escena" es un placeholder honesto, no un video real, y la barra usa el
+   mismo dorado que el temporizador de cooldown. */
+.adplay{margin-top:14px}
+.adframe{display:flex;align-items:center;justify-content:center;gap:10px;
+ height:120px;border-radius:14px;border:1px solid var(--gold3);
+ background:radial-gradient(circle at 50% 40%,rgba(230,193,105,.16),rgba(10,11,14,.9) 70%);
+ color:var(--gold2);font-weight:700}
+.adplay.done .adframe{border-color:var(--emerald);color:var(--emerald)}
+.adscene{font-size:30px;line-height:1}
+.adlabel{font-size:12.5px;letter-spacing:.4px;text-transform:uppercase;color:var(--dim)}
+.adrow{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);
+ margin:10px 0 6px}
+.adrow .tval{color:var(--gold2);font-weight:800;font-variant-numeric:tabular-nums}
+
 """
 
 
@@ -588,7 +662,12 @@ def head(title: str, *, body_attrs: str = "", description: str = "") -> str:
     )
 
 
-def header(*, active: str, right: str = "") -> str:
+def header(*, active: str, right: str = "", credits: int | None = None) -> str:
+    """Cabecera comun. ``credits`` anade la moneda dorada con el saldo.
+
+    ``credits=None`` (lo normal en paginas anonimas) no pinta moneda: mostrar
+    "0 creditos" a quien no ha entrado seria inventar un saldo.
+    """
     def nav(href: str, label: str, key: str) -> str:
         cls = "on" if key == active else ""
         return f'<a class="{cls}" href="{href}">{esc(label)}</a>'
@@ -609,7 +688,147 @@ def header(*, active: str, right: str = "") -> str:
         + '<div class="bt"><span class="nm">LIKES <i>999</i> GALAXY</span>'
         '<span class="sb">Galaxy Premium</span></div></div>'
         '<nav class="menu" aria-label="Navegacion principal">'
-        + menu + "</nav>" + right + "</div></header>"
+        + menu + "</nav>"
+        + (coin_html(credits, href="/cuenta") if credits is not None else "")
+        + right
+        + "</div></header>"
+    )
+
+
+def coin_html(balance: int, *, href: str = "", label: str = "Creditos") -> str:
+    """Moneda dorada con el saldo de creditos.
+
+    Es un enlace cuando se pasa ``href``, para que la moneda sea la via de
+    entrada al modal de creditos en lugar de un adorno inerte. El numero se
+    escapa y se marca ``tabular-nums`` para que no "baile" al cambiar.
+    """
+    inner = (
+        '<span class="cicon" aria-hidden="true">🪙</span>'
+        f'<span class="cnum">{int(balance)}</span>'
+        f'<span class="dim2 small">{esc(label)}</span>'
+    )
+    attrs = f' href="{esc(href)}"' if href else ""
+    tag = "a" if href else "span"
+    return f'<{tag} class="coin"{attrs}>{inner}</{tag}>'
+
+
+def code_tabs(tabs: dict[str, str], *, tab_id: str = "api") -> str:
+    """Pestañas de codigo con boton de copiar, sin dependencias.
+
+    ``tabs`` mapea etiqueta -> codigo. La primera pestaña queda activa. El
+    cambio de pestaña y el copiado los maneja el script que acompaña a este
+    bloque (ver :func:`code_tabs_script`), autorizado por el nonce de la CSP.
+    """
+    if not tabs:
+        return ""
+    labels = list(tabs.keys())
+    buttons = ""
+    panes = ""
+    for index, label in enumerate(labels):
+        slug = f"{tab_id}-{index}"
+        selected = "true" if index == 0 else "false"
+        buttons += (
+            f'<button type="button" role="tab" id="tab-{slug}" '
+            f'aria-controls="pane-{slug}" aria-selected="{selected}">{esc(label)}</button>'
+        )
+        cls = "code on" if index == 0 else "code"
+        panes += (
+            f'<pre class="{cls}" id="pane-{slug}" role="tabpanel" '
+            f'aria-labelledby="tab-{slug}"><code>{esc(tabs[label])}</code></pre>'
+        )
+    return (
+        f'<div class="codetabs" role="tablist" data-tabs="{esc(tab_id)}">'
+        + buttons
+        + '<button type="button" class="copy" data-copy="'
+        + esc(tab_id)
+        + '">Copiar</button></div>'
+        + f'<div class="codepanes">{panes}</div>'
+    )
+
+
+def code_tabs_script() -> str:
+    """JS de las pestañas y el copiado. Se inyecta dentro de un ``<script>``.
+
+    Sin estado en el servidor: alterna clases y usa ``navigator.clipboard`` con
+    un respaldo silencioso. Si el portapapeles no esta disponible no se muestra
+    un error tecnico, simplemente el texto sigue seleccionable a mano.
+    """
+    return (
+        "(function(){"
+        "document.querySelectorAll('.codetabs').forEach(function(bar){"
+        "var id=bar.getAttribute('data-tabs');"
+        "bar.querySelectorAll('[role=tab]').forEach(function(btn){"
+        "btn.addEventListener('click',function(){"
+        "bar.querySelectorAll('[role=tab]').forEach(function(b){"
+        "b.setAttribute('aria-selected', b===btn ? 'true':'false');});"
+        "var slug=btn.id.replace('tab-','');"
+        "var panes=bar.parentNode.querySelectorAll('.codepanes pre');"
+        "panes.forEach(function(p){p.classList.toggle('on', p.id==='pane-'+slug);});"
+        "});});"
+        "var cp=bar.querySelector('.copy');"
+        "if(cp){cp.addEventListener('click',function(){"
+        "var pane=bar.parentNode.querySelector('.codepanes pre.on code');"
+        "if(!pane)return;"
+        "var text=pane.textContent;"
+        "if(navigator.clipboard&&navigator.clipboard.writeText){"
+        "navigator.clipboard.writeText(text).then(function(){"
+        "cp.textContent='Copiado';setTimeout(function(){cp.textContent='Copiar';},1600);"
+        "},function(){});}"
+        "else{try{var t=document.createElement('textarea');t.value=text;"
+        "document.body.appendChild(t);t.select();document.execCommand('copy');"
+        "document.body.removeChild(t);cp.textContent='Copiado';"
+        "setTimeout(function(){cp.textContent='Copiar';},1600);}catch(e){}}"
+        "});}"
+        "});})();"
+    )
+
+
+def cooldown_timer(*, seconds: int, total: int, label: str = "Proximo envio") -> str:
+    """Temporizador del cooldown con barra de progreso dorada.
+
+    La barra avanza segun el tiempo restante. El texto se formatea como
+    ``mm:ss`` y se actualiza en el cliente con ``data-until`` (epoch en
+    segundos), de modo que un reloj desajustado del navegador no invente una
+    cuenta atras: se usa el valor que calculo el servidor.
+    """
+    import time as _time
+
+    remaining = max(0, int(seconds))
+    total = max(1, int(total))
+    pct = int(round((total - remaining) * 100 / total)) if remaining else 100
+    until = int(_time.time()) + remaining
+    mins, secs = divmod(remaining, 60)
+    return (
+        '<div class="timer" data-timer data-until="{}" data-total="{}">'.format(
+            until, total
+        )
+        + f'<div class="trow"><span>{esc(label)}</span>'
+        + f'<span class="tval" data-clock>{mins:02d}:{secs:02d}</span></div>'
+        + f'<div class="bar"><i style="width:{pct}%"></i></div></div>'
+    )
+
+
+def cooldown_timer_script() -> str:
+    """JS que anima los temporizadores de cooldown ya renderizados."""
+    return (
+        "(function(){"
+        "var nodes=document.querySelectorAll('[data-timer]');"
+        "if(!nodes.length)return;"
+        "function pad(n){return (n<10?'0':'')+n;}"
+        "function tick(){"
+        "nodes.forEach(function(n){"
+        "var until=parseInt(n.getAttribute('data-until'),10)||0;"
+        "var total=parseInt(n.getAttribute('data-total'),10)||3600;"
+        "var now=Math.floor(Date.now()/1000);"
+        "var left=Math.max(0,until-now);"
+        "var clock=n.querySelector('[data-clock]');"
+        "if(clock){var m=Math.floor(left/60),s=left%60;"
+        "clock.textContent=pad(m)+':'+pad(s);}"
+        "var bar=n.querySelector('.bar i');"
+        "if(bar){var pct=Math.round((total-left)*100/total);"
+        "bar.style.width=Math.max(0,Math.min(100,pct))+'%';}"
+        "});}"
+        "tick();setInterval(tick,1000);})();"
     )
 
 

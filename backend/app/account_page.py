@@ -1,0 +1,363 @@
+"""Cuentas de usuario, economia de creditos y envio gratuito (M86).
+
+Tres superficies en un solo modulo:
+
+* ``/cuenta``         — alta, acceso y panel del usuario (saldo, envio, historial).
+* ``/cuenta/entrar``  — formulario de acceso.
+* ``/cuenta/salir``   — cierre de sesion.
+
+Reglas que la interfaz **no** puede saltarse
+--------------------------------------------
+* La moneda del header muestra el saldo real del usuario, no un numero
+  decorativo: si no hay sesion no se pinta moneda.
+* El temporizador del cooldown se calcula en el servidor (``data-until``). El
+  navegador solo lo anima; no decide cuando se puede enviar.
+* El modal de anuncios dice la verdad: +15 creditos por un video, sin prometer
+  likes. El envio sigue siendo simulado mientras la puerta de despacho este
+  cerrada, y la pagina lo repite donde importa.
+"""
+
+from __future__ import annotations
+
+from . import chrome
+from .ads import ad_unit_html
+from .accounts import MIN_PASSWORD_LENGTH
+from .config import settings
+from .html import esc
+from .plans import PLANS
+
+
+def _notice(message: str, kind: str = "") -> str:
+    return f'<div class="note {esc(kind)}">{esc(message)}</div>' if message else ""
+
+
+def _auth_shell(*, title: str, body: str, nonce: str) -> str:
+    return (
+        chrome.head(f"LIKES999 GALAXY — {title}")
+        + chrome.header(active="cuenta")
+        + '<div class="wrap" style="max-width:520px">'
+        + body
+        + "</div>"
+        + chrome.footer()
+        + "</body></html>"
+    )
+
+
+def register_page(*, csrf: str, message: str = "", message_kind: str = "") -> str:
+    """Formulario de alta. Anuncia el bono de 20 creditos sin exagerarlo."""
+    body = (
+        '<section class="hero" style="padding-top:18px">'
+        '<div class="kicker">Cuenta gratis</div>'
+        '<h1 class="title" style="font-size:32px">CREA TU <em>CUENTA</em></h1>'
+        f'<p class="sub">Registrate y recibe <b>{int(settings.welcome_bonus_credits)} '
+        "creditos de bienvenida</b> para tu primer envio. Sin tarjeta y sin letra "
+        "pequeña.</p></section>"
+        + _notice(message, message_kind)
+        + '<div class="card"><form method="post" action="/cuenta/registro">'
+        f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        '<div class="field"><label for="r_email">Email</label>'
+        '<input id="r_email" name="email" type="email" autocomplete="email" '
+        'required maxlength="255" placeholder="tu@email.com"></div>'
+        '<div class="field" style="margin-top:12px"><label for="r_pass">Contrasena</label>'
+        f'<input id="r_pass" name="password" type="password" autocomplete="new-password" '
+        f'required minlength="{int(MIN_PASSWORD_LENGTH)}" '
+        'placeholder="Minimo 8 caracteres"></div>'
+        '<button class="btn" type="submit" style="margin-top:16px">Crear cuenta</button>'
+        "</form>"
+        '<p class="dim2 small" style="margin-top:12px">Guardamos tu email y el hash de '
+        "tu contrasena. Nunca la contrasena en claro.</p>"
+        '<p class="dim small" style="margin-top:6px">¿Ya tienes cuenta? '
+        '<a href="/cuenta/entrar">Entra aqui</a>.</p></div>'
+    )
+    return _auth_shell(title="Crear cuenta", body=body, nonce="")
+
+
+def login_page(*, csrf: str, message: str = "", message_kind: str = "") -> str:
+    """Formulario de acceso. El mensaje de error es generico a proposito."""
+    body = (
+        '<section class="hero" style="padding-top:18px">'
+        '<div class="kicker">Acceso</div>'
+        '<h1 class="title" style="font-size:32px">ENTRA EN <em>GALAXY</em></h1>'
+        '<p class="sub">Consulta tu saldo, gana creditos viendo un video y pide tu '
+        "envio de likes.</p></section>"
+        + _notice(message, message_kind)
+        + '<div class="card"><form method="post" action="/cuenta/entrar">'
+        f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        '<div class="field"><label for="l_email">Email</label>'
+        '<input id="l_email" name="email" type="email" autocomplete="email" required '
+        'placeholder="tu@email.com"></div>'
+        '<div class="field" style="margin-top:12px"><label for="l_pass">Contrasena</label>'
+        '<input id="l_pass" name="password" type="password" '
+        'autocomplete="current-password" required></div>'
+        '<button class="btn" type="submit" style="margin-top:16px">Entrar</button>'
+        "</form>"
+        '<p class="dim small" style="margin-top:12px">¿No tienes cuenta? '
+        '<a href="/cuenta">Crea una gratis</a>.</p></div>'
+    )
+    return _auth_shell(title="Entrar", body=body, nonce="")
+
+
+def _send_panel(
+    *, csrf: str, can_send: bool, reason: str, remaining: int, user: dict, nonce: str = ""
+) -> str:
+    """Formulario de envio, con el temporizador cuando el cooldown esta activo."""
+    cost = int(settings.send_cost_credits)
+    likes = int(settings.send_likes)
+    sends = int(user.get("sends_today", 0))
+    limit = int(settings.max_sends_per_day)
+
+    if can_send:
+        action = (
+            '<button class="btn" type="submit">Enviar '
+            f"{likes} likes por {cost} creditos</button>"
+        )
+        status = ""
+    else:
+        if reason == "cooldown_activo":
+            action = (
+                '<span class="btn off" role="button" aria-disabled="true">'
+                "Espera al temporizador</span>"
+            )
+            # El anuncio vive en la espera: es el unico momento en que el
+            # usuario esta parado y no compite con la accion principal. Se
+            # renderiza solo si la red esta configurada; si no, no deja hueco.
+            status = chrome.cooldown_timer(
+                seconds=remaining, total=int(settings.send_cooldown_seconds)
+            ) + ad_unit_html(nonce=nonce)
+        elif reason == "limite_diario":
+            action = (
+                '<span class="btn off" role="button" aria-disabled="true">'
+                "Limite diario alcanzado</span>"
+            )
+            status = (
+                '<p class="dim small" style="margin-top:10px">Has usado tus '
+                f"{limit} envios de hoy. Vuelve mañana: el contador se reinicia a "
+                "medianoche UTC.</p>"
+            )
+        else:
+            action = (
+                '<span class="btn off" role="button" aria-disabled="true">'
+                "Saldo insuficiente</span>"
+            )
+            status = (
+                '<p class="dim small" style="margin-top:10px">Necesitas '
+                f"<b>{cost} creditos</b> y tienes <b>{int(user.get('credits_balance', 0))}</b>. "
+                "Gana mas con el boton de anuncios.</p>"
+            )
+
+    return (
+        '<div class="card"><div class="galhead"><h2>Enviar likes gratis</h2>'
+        f'<span class="badge info">{likes} likes · {cost} creditos</span></div>'
+        '<p class="dim small">Un envio cuesta '
+        f"<b>{cost} creditos</b>, entrega <b>{likes} likes</b> y espera "
+        f"<b>{int(settings.send_cooldown_seconds) // 3600} h</b> entre envios. "
+        f"Tope de <b>{limit} envios al dia</b> "
+        f"({limit * likes} likes/dia).</p>"
+        f'<p class="dim2 small">Envios hoy: <b>{sends}/{limit}</b>.</p>'
+        '<form method="post" action="/cuenta/envio">'
+        f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        '<div class="field"><label for="s_uid">UID de Free Fire</label>'
+        '<input id="s_uid" name="uid" inputmode="numeric" required '
+        'placeholder="123456789"></div>'
+        '<div class="field" style="margin-top:12px"><label for="s_region">Region</label>'
+        '<select id="s_region" name="region">'
+        '<option value="BR">Brasil (BR)</option>'
+        '<option value="LATAM">LATAM</option>'
+        '<option value="MX">Mexico (MX)</option>'
+        '<option value="CO">Colombia (CO)</option>'
+        '<option value="US">Estados Unidos (US)</option></select></div>'
+        '<label style="display:flex;gap:8px;align-items:flex-start;margin-top:14px">'
+        '<input type="checkbox" name="consent" value="true" required '
+        'style="width:auto;margin-top:3px">'
+        '<span class="dim small">Confirmo que tengo permiso para solicitar likes en '
+        "este UID.</span></label>"
+        f'<div style="margin-top:14px">{action}</div></form>'
+        + status
+        + "</div>"
+    )
+
+
+def _ad_modal() -> str:
+    """Modal "Ganar Creditos Gratis". Cerrado por defecto; lo abre la moneda."""
+    reward = int(settings.ad_reward_credits)
+    return (
+        '<div class="ov" id="ov-credits" role="dialog" aria-modal="true" '
+        'aria-labelledby="cr-title"><div class="card" style="max-width:420px">'
+        '<div class="galhead"><h2 id="cr-title">Ganar creditos gratis</h2>'
+        '<button class="btn sec" type="button" id="cr-close" aria-label="Cerrar">'
+        "Cerrar</button></div>"
+        '<p class="sub">🎁 ¡Tus Creditos Gratis te esperan! Mira un video rapido de '
+        f"20s y suma <b>+{reward} creditos</b> a tu saldo.</p>"
+        '<p class="dim small">Puedes ver todos los anuncios que quieras: el saldo no '
+        "tiene tope. Cada video se cobra una sola vez.</p>"
+        '<button class="btn" type="button" id="cr-watch" style="margin-top:12px">'
+        f"Ver anuncio (+{reward})</button>"
+        '<div class="adplay" id="cr-player" hidden>'
+        '<div class="adframe" aria-hidden="true">'
+        '<span class="adscene">📺</span>'
+        '<span class="adlabel">Anuncio simulado</span>'
+        "</div>"
+        '<div class="adrow"><span>Ganando recompensa</span>'
+        '<span class="tval" id="cr-clock">00:20</span></div>'
+        '<div class="bar"><i id="cr-bar" style="width:0%"></i></div>'
+        "</div>"
+        '<div id="cr-msg" class="dim small" style="margin-top:10px" '
+        'role="status" aria-live="polite"></div>'
+        "</div></div>"
+    )
+
+
+def account_page(
+    *,
+    nonce: str,
+    csrf: str,
+    user: dict,
+    can_send: bool,
+    reason: str,
+    remaining: int,
+    ledger: list[dict],
+    message: str = "",
+    message_kind: str = "",
+    last_send: dict | None = None,
+) -> str:
+    """Panel del usuario: saldo, anuncios, envio e historial de creditos."""
+    rows = ""
+    for entry in ledger:
+        amount = int(entry.get("amount", 0))
+        cls = "ok" if amount >= 0 else "warn"
+        sign = "+" if amount >= 0 else ""
+        rows += (
+            "<tr>"
+            f"<td>{esc(entry.get('reason', ''))}</td>"
+            f"<td class='n {cls}'>{sign}{amount}</td>"
+            f"<td class='n'>{esc(entry.get('balance_after', 0))}</td>"
+            f"<td class='dim2 small'>{esc(entry.get('created_at', ''))}</td>"
+            "</tr>"
+        )
+    if not rows:
+        rows = "<tr><td colspan='4' class='dim'>Sin movimientos todavia.</td></tr>"
+
+    send_block = ""
+    if last_send and last_send.get("accepted"):
+        send_block = (
+            '<div class="note ok">Solicitud registrada para el UID '
+            f"<b>{esc(str(last_send.get('uid', '')))}</b> "
+            f"({esc(str(last_send.get('likes', 0)))} likes). Es una orden "
+            "<b>simulada</b>: no se confirma ninguna entrega real.</div>"
+        )
+
+    balance = int(user.get("credits_balance", 0))
+    body = (
+        '<section class="hero" style="padding-top:18px">'
+        '<div class="kicker">Mi cuenta</div>'
+        '<h1 class="title" style="font-size:30px">HOLA, <em>'
+        + esc(str(user.get("email", "")).split("@")[0].upper())
+        + "</em></h1>"
+        f'<p class="sub">Saldo actual: <b>{balance} creditos</b>. '
+        f"Saldo suficiente para {balance // max(1, int(settings.send_cost_credits))} "
+        "envios.</p></section>"
+        + _notice(message, message_kind)
+        + send_block
+        + '<div class="card"><div class="galhead"><h2>Creditos</h2>'
+        + chrome.coin_html(balance)
+        + "</div>"
+        '<p class="dim small">Gana creditos viendo anuncios y usalos en tus envios de '
+        "likes.</p>"
+        '<button class="btn" type="button" id="open-credits" style="margin-top:8px">'
+        "🎁 Ganar creditos gratis</button></div>"
+        + _send_panel(csrf=csrf, can_send=can_send, reason=reason, remaining=remaining, user=user, nonce=nonce)
+        + '<div class="card"><h2>Historial de creditos</h2>'
+        '<div style="overflow-x:auto"><table>'
+        "<thead><tr><th>Motivo</th><th>Creditos</th><th>Saldo</th><th>Fecha</th>"
+        "</tr></thead>"
+        f"<tbody>{rows}</tbody></table></div></div>"
+        + '<div class="card"><h2>Planes VIP</h2>'
+        '<p class="dim small">Los planes suman cuota y ventajas sobre la cuenta '
+        "gratuita.</p>"
+        '<div class="grid">'
+        + "".join(
+            f'<div class="apicard"><h3>{esc(p.name)}</h3>'
+            f'<p class="dim small">{esc(p.tagline)}</p>'
+            f'<div class="price">${p.price_usd}<span class="dim2 small">/mes</span></div>'
+            f'<p class="dim2 small">{p.likes_per_day} likes/dia</p>'
+            '<a class="btn sec" href="/planes">Ver planes</a></div>'
+            for p in PLANS
+        )
+        + "</div></div>"
+        '<form method="post" action="/cuenta/salir" style="margin-top:8px">'
+        f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        '<button class="btn sec" type="submit">Cerrar sesion</button></form>'
+    )
+
+    scripts = (
+        chrome.code_tabs_script()
+        + chrome.cooldown_timer_script()
+        + (
+            "(function(){"
+            "var ov=document.getElementById('ov-credits');"
+            "var open=document.getElementById('open-credits');"
+            "var close=document.getElementById('cr-close');"
+            "var watch=document.getElementById('cr-watch');"
+            "var msg=document.getElementById('cr-msg');"
+            "if(open&&ov){open.addEventListener('click',function(){ov.classList.add('on');});}"
+            "if(close&&ov){close.addEventListener('click',function(){ov.classList.remove('on');});}"
+            "if(ov){ov.addEventListener('click',function(e){if(e.target===ov)ov.classList.remove('on');});}"
+            "var player=document.getElementById('cr-player');"
+            "var clock=document.getElementById('cr-clock');"
+            "var bar=document.getElementById('cr-bar');"
+            "var SECS=" + str(int(settings.ad_min_watch_seconds)) + ";"
+            "function pad(n){return (n<10?'0':'')+n;}"
+            "function runPlayer(done){"
+            "if(player)player.hidden=false;"
+            "var left=SECS;"
+            "function draw(){"
+            "if(clock)clock.textContent=pad(Math.floor(left/60))+':'+pad(left%60);"
+            "if(bar)bar.style.width=Math.round((SECS-left)*100/SECS)+'%';}"
+            "draw();"
+            "var iv=setInterval(function(){left--;draw();"
+            "if(left<=0){clearInterval(iv);done();}},1000);}"
+            "if(watch){watch.addEventListener('click',function(){"
+            "watch.disabled=true;if(msg)msg.textContent='Preparando el anuncio...';"
+            "fetch('/cuenta/anuncio/iniciar',{method:'POST',"
+            "headers:{'Content-Type':'application/json'},"
+            "body:JSON.stringify({csrf_token:'"
+            + csrf.replace("'", "\\'")
+            + "'})})"
+            ".then(function(r){return r.json();})"
+            ".then(function(d){if(!d.token){throw new Error(d.message||'error');}"
+            "if(msg)msg.textContent='Anuncio en curso. No cierres esta ventana.';"
+            "runPlayer(function(){"
+            "fetch('/cuenta/anuncio/cobrar',{method:'POST',"
+            "headers:{'Content-Type':'application/json'},"
+            "body:JSON.stringify({csrf_token:'"
+            + csrf.replace("'", "\\'")
+            + "',token:d.token})})"
+            ".then(function(r){return r.json();})"
+            ".then(function(c){if(c.ok){"
+            "if(msg)msg.textContent='\\u00a1+'+c.credits+' cr\\u00e9ditos a\\u00f1adidos con \\u00e9xito! Saldo: '+c.balance;"
+            "if(player)player.classList.add('done');"
+            "setTimeout(function(){location.reload();},1400);}"
+            "else{if(msg)msg.textContent=c.message||'No se pudo cobrar.';"
+            "watch.disabled=false;if(player)player.hidden=true;}})"
+            ".catch(function(){if(msg)msg.textContent='No se pudo cobrar.';"
+            "watch.disabled=false;if(player)player.hidden=true;});"
+            "});});})"
+            ".catch(function(){if(msg)msg.textContent='No se pudo iniciar el anuncio.';watch.disabled=false;});"
+            "});}"
+            "})();"
+        )
+    )
+
+    return (
+        chrome.head("LIKES999 GALAXY — Mi cuenta")
+        + chrome.header(active="cuenta", credits=balance)
+        + '<div class="wrap" style="max-width:640px">'
+        + body
+        + "</div>"
+        + _ad_modal()
+        + chrome.footer()
+        + f'<script nonce="{esc(nonce)}">{scripts}</script></body></html>'
+    )
+
+
+__all__ = ["account_page", "login_page", "register_page"]

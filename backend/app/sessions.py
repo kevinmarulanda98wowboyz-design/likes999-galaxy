@@ -183,6 +183,46 @@ def revoke_session(token: str | None) -> None:
         _REVOKED[digest] = float(expiry)
 
 
+def sign_payload(payload: str, *, ttl_seconds: int) -> str:
+    """Firma un payload arbitrario con el mismo secreto que las sesiones.
+
+    Se usa para tokens de un solo uso que no son sesiones (por ejemplo el token
+    de un anuncio recompensado). Comparte el secreto y el formato ``payload.firma``
+    para que no existan dos esquemas de firma distintos en el proyecto.
+    """
+    expiry = int(time.time()) + max(1, int(ttl_seconds))
+    body = f"{payload}|{expiry}|{secrets.token_hex(8)}"
+    return f"{_b64e(body.encode('utf-8'))}.{_sign(body)}"
+
+
+def verify_payload(token: str | None) -> str | None:
+    """Devuelve el payload si la firma es valida y no ha expirado, o ``None``.
+
+    No comprueba revocacion: un token de un solo uso se consume en la base de
+    datos (ver ``app.credits``), no en el registro de revocaciones de sesion.
+    """
+    if not token or "." not in token:
+        return None
+    encoded, _, signature = token.rpartition(".")
+    try:
+        body = _b64d(encoded).decode("utf-8")
+    except (ValueError, TypeError):
+        return None
+    if not hmac.compare_digest(signature, _sign(body)):
+        return None
+    parts = body.split("|")
+    if len(parts) != 3:
+        return None
+    payload, expiry_s, _nonce = parts
+    try:
+        expiry = int(expiry_s)
+    except ValueError:
+        return None
+    if expiry < int(time.time()):
+        return None
+    return payload
+
+
 def csrf_token(session_token: str) -> str:
     """Derive the CSRF token bound to ``session_token``."""
     return hmac.new(

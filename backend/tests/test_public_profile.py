@@ -55,7 +55,8 @@ class TestNoAuthRequired:
     def test_public_page_needs_no_credentials(self, client):
         r = client.get("/consulta")
         assert r.status_code == 200
-        assert "DESCUBRE" in r.text
+        # El encabezado es el reclamo comercial vigente de la portada.
+        assert "Eleva tu nivel en Free Fire" in r.text
 
     def test_response_carries_no_secret_fields(self, client):
         r = client.post("/api/public/profile", json={"uid": "100000001"})

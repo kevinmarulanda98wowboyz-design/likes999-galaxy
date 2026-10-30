@@ -26,6 +26,17 @@ def _plan_options() -> str:
     )
 
 
+def _reseller_options() -> str:
+    """Opciones del canal mayorista. Catalogos aparte: nunca se mezclan."""
+    from .reseller import RESELLER_PLANS
+
+    return "".join(
+        f'<option value="{esc(p.code)}">{esc(p.name)} — {p.requests_per_day} '
+        f"peticiones/dia (${p.price_usd}/mes)</option>"
+        for p in RESELLER_PLANS
+    )
+
+
 def _key_row(row: dict) -> str:
     """Una fila de la tabla de clientes. Nunca incluye hash ni clave en claro."""
     active = row.get("active")
@@ -102,6 +113,21 @@ def admin_api_keys(
         'value="365"></div></div>'
         '<button class="btn" type="submit" style="margin-top:14px">Emitir clave</button>'
         "</form></div>"
+        + '<div class="card"><h2>Emitir clave mayorista (revendedores)</h2>'
+        '<p class="dim">El canal mayorista usa claves con prefijo '
+        "<span class='mono'>sec_</span> y su propio catalogo: su cuota es de "
+        "<b>peticiones</b> a la API, no de likes ni de creditos de la web. Los "
+        "planes VIP de la web no se tocan desde aqui.</p>"
+        '<form method="post" action="/admin/api-keys/mayorista">'
+        f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        '<div class="row"><div style="flex:1 1 220px">'
+        '<label for="r_name">Nombre del revendedor</label>'
+        '<input id="r_name" name="name" required minlength="3" maxlength="64" '
+        'placeholder="tienda-bogota"></div>'
+        '<div style="flex:1 1 220px"><label for="r_plan">Plan mayorista</label>'
+        f'<select id="r_plan" name="plan">{_reseller_options()}</select></div></div>'
+        '<button class="btn" type="submit" style="margin-top:14px">'
+        "Emitir clave mayorista</button></form></div>"
         + '<div class="card"><h2>Clientes de API</h2><div style="overflow-x:auto"><table>'
         "<thead><tr><th>Nombre</th><th>Prefijo</th><th>Plan</th><th>Cuota/dia</th>"
         "<th>Estado</th><th>Ultimo uso</th></tr></thead>"

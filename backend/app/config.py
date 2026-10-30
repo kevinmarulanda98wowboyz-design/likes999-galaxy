@@ -645,6 +645,44 @@ class Settings:
         ).strip()
     )
 
+    # --- M86: economia de creditos (web de usuarios finales) ---------------- #
+    #: Bono de bienvenida al registrarse. Se acredita una sola vez.
+    welcome_bonus_credits: int = field(
+        default_factory=lambda: _env_int("LIKES999_WELCOME_BONUS_CREDITS", 20)
+    )
+
+    #: Creditos que otorga ver un anuncio recompensado.
+    ad_reward_credits: int = field(
+        default_factory=lambda: _env_int("LIKES999_AD_REWARD_CREDITS", 15)
+    )
+
+    #: Coste en creditos de un envio de likes.
+    send_cost_credits: int = field(
+        default_factory=lambda: _env_int("LIKES999_SEND_COST_CREDITS", 50)
+    )
+
+    #: Likes que entrega un envio. 80 por defecto.
+    send_likes: int = field(
+        default_factory=lambda: _env_int("LIKES999_SEND_LIKES", 80)
+    )
+
+    #: Cooldown entre envios gratuitos, en segundos. 1 hora por defecto.
+    send_cooldown_seconds: int = field(
+        default_factory=lambda: _env_int("LIKES999_SEND_COOLDOWN_SECONDS", 60 * 60)
+    )
+
+    #: Envios gratuitos permitidos por usuario y dia UTC. 3 por defecto.
+    max_sends_per_day: int = field(
+        default_factory=lambda: _env_int("LIKES999_MAX_SENDS_PER_DAY", 3)
+    )
+
+    #: Tiempo minimo, en segundos, entre el "play" y la recompensa de un anuncio.
+    #: Un anuncio de 20 s no puede recompensarse en 0 s: este margen es lo que
+    #: evita que un script reclame el bono instantaneamente.
+    ad_min_watch_seconds: int = field(
+        default_factory=lambda: _env_int("LIKES999_AD_MIN_WATCH_SECONDS", 15)
+    )
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"

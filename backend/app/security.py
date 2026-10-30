@@ -35,6 +35,15 @@ api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 basic_auth = HTTPBasic(auto_error=False)
 
 KEY_PREFIX = "k999"
+
+#: Prefijo de las claves mayoristas para revendedores (``sec_...``). Se acepta
+#: junto a ``k999`` en :func:`parse_key_prefix`; la diferencia es comercial, no
+#: criptografica: ambas se hashean igual y se buscan por prefijo publico.
+RESELLER_KEY_PREFIX = "sec"
+
+#: Prefijos aceptados al verificar una clave.
+KEY_PREFIXES = (KEY_PREFIX, RESELLER_KEY_PREFIX)
+
 _PBKDF2_ROUNDS = 240_000
 
 
@@ -47,15 +56,20 @@ def _digest(secret: str, pepper: str | None = None) -> str:
     return hmac.new(key, secret.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
-def generate_api_key() -> tuple[str, str, str]:
+def generate_api_key(prefix_name: str = KEY_PREFIX) -> tuple[str, str, str]:
     """Create a new API key.
 
     Returns ``(full_key, prefix, key_hash)``. ``full_key`` is shown to the
-    operator exactly once and is never stored.
+    operator exactly once and is never stored. ``prefix_name`` selects the
+    public prefix: ``k999`` for the standard channel, ``sec`` for the reseller
+    API. The prefix is a commercial label, not a secret.
     """
+    channel = str(prefix_name or KEY_PREFIX).strip().lower()
+    if channel not in KEY_PREFIXES:
+        raise ValueError(f"prefijo de clave no soportado: {prefix_name!r}")
     prefix = secrets.token_hex(4)
     secret = secrets.token_urlsafe(32)
-    full_key = f"{KEY_PREFIX}_{prefix}_{secret}"
+    full_key = f"{channel}_{prefix}_{secret}"
     return full_key, prefix, hash_api_key(full_key)
 
 
@@ -67,7 +81,7 @@ def hash_api_key(full_key: str, pepper: str | None = None) -> str:
 def parse_key_prefix(full_key: str) -> str:
     """Extract the public prefix from a key, or ``""`` if malformed."""
     parts = full_key.split("_", 2)
-    if len(parts) != 3 or parts[0] != KEY_PREFIX:
+    if len(parts) != 3 or parts[0] not in KEY_PREFIXES:
         return ""
     return parts[1]
 

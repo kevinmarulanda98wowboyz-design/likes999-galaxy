@@ -85,6 +85,37 @@ class TestKeyIssuance:
         for code in ("starter", "pro", "elite"):
             assert f'value="{code}"' in html
 
+    def test_the_form_offers_the_wholesale_catalogue(self, admin_session):
+        """El formulario mayorista ofrece su propio catalogo, no el de la web."""
+        client, _ = admin_session
+        html = client.get("/admin/api-keys").text
+        for code in ("api_starter", "api_business", "api_enterprise"):
+            assert f'value="{code}"' in html
+
+    def test_issuing_a_reseller_key_binds_it_to_its_quota(self, admin_session):
+        client, csrf = admin_session
+        r = client.post(
+            "/admin/api-keys/mayorista",
+            data={"name": "tienda-bogota", "plan": "api_business",
+                  "csrf_token": csrf},
+        )
+        assert r.status_code == 200, r.text
+        assert "Clave recien emitida" in r.text
+        key = _key_from(r.text)
+        assert key.startswith("sec_")
+        assert "5000 peticiones/dia" in r.text
+
+    def test_an_unknown_wholesale_plan_creates_nothing(self, admin_session):
+        client, csrf = admin_session
+        r = client.post(
+            "/admin/api-keys/mayorista",
+            data={"name": "tienda-mala", "plan": "no-existe", "csrf_token": csrf},
+        )
+        assert r.status_code == 200, r.text
+        assert "Plan mayorista desconocido" in r.text
+        # No se emitio nada: el bloque de clave recien emitida no aparece.
+        assert "Clave recien emitida" not in r.text
+
     def test_issuing_a_key_binds_it_to_the_plan_quota(self, admin_session, state_home):
         client, csrf = admin_session
         r = client.post(

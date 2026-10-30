@@ -316,6 +316,16 @@ def _api_block(*, base_url: str, daily_limit: int, remaining: int, reserved: int
         "    timeout=15,\n)\n"
         'print(r.json()["accepted"], r.json()["remaining_today"])'
     )
+    node = (
+        "const r = await fetch(\"" + endpoint + "\", {\n"
+        "  method: \"POST\",\n"
+        '  headers: { "X-API-Key": "TU_API_KEY", "Content-Type": "application/json" },\n'
+        '  body: JSON.stringify({ uid: "123456789", region: "BR", amount: 10 }),\n'
+        "});\n"
+        "const data = await r.json();\n"
+        "console.log(data.accepted, data.remaining_today);"
+    )
+    tabs = chrome.code_tabs({"cURL": curl, "Python": python, "Node.js": node}, tab_id="api")
 
     return (
         '<div class="panel"><div class="galhead"><h2>API de distribucion</h2>'
@@ -332,11 +342,8 @@ def _api_block(*, base_url: str, daily_limit: int, remaining: int, reserved: int
         + _gauge_html("Restante hoy", f"{remaining}",
                       100 - (int(round(reserved * 100 / daily_limit)) if daily_limit else 0))
         + "</div>"
-        '<label>Ejemplo en cURL</label>'
-        f'<pre class="code"><code>{esc(curl)}</code></pre>'
-        '<label>Ejemplo en Python</label>'
-        f'<pre class="code"><code>{esc(python)}</code></pre>'
-        '<p class="dim2 small" style="margin-top:10px">Sustituye <code>TU_API_KEY</code> '
+        + tabs
+        + '<p class="dim2 small" style="margin-top:10px">Sustituye <code>TU_API_KEY</code> '
         "por tu clave. Tu clave no se muestra en esta pagina: solo se guarda su hash, "
         "asi que conservala donde la tengas guardada. Si la pierdes, pide una nueva."
         "</p></div>"
@@ -467,6 +474,7 @@ def vendors_panel(
         '<button class="btn sec" type="submit">Cerrar sesion</button></form></div>'
         "</div>"
         + _footer()
+        + f'<script nonce="{esc(nonce)}">{chrome.code_tabs_script()}</script>'
         + "</body></html>"
     )
 

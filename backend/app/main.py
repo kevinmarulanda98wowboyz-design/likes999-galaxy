@@ -32,10 +32,12 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from . import ads
 from . import api_versioning
 from . import db as db_module
 from . import galaxy_page
 from . import galaxy_web
+from . import plans_page
 from . import public_portal
 from . import views
 from .config import settings
@@ -305,14 +307,31 @@ def _csp_header(nonce: str) -> str:
     response's nonce executes. ``connect-src 'self'`` allows the page's ``fetch``
     to reach our own API and nothing else. ``img-src`` allows our origin, inline
     data URIs and the documented public icon CDN — no other remote host.
+
+    When the operator has opted into third-party ads (``LIKES999_ADS_ENABLED``),
+    ``app.ads`` contributes the single ad host to ``script-src``, ``connect-src``,
+    ``img-src`` and ``frame-src``. With ads off — the default — those sets are
+    unchanged, so the policy stays ``default-src 'none'`` for every remote host.
     """
+    ad = ads.ad_origins()
+    img_base = "'self' data: https://cdn.jsdelivr.net"
+    connect_base = "'self'"
+
+    def src(directive: str, base: str) -> str:
+        extra = ad.get(directive, "")
+        return f"{base} {extra}".strip() if extra else base
+
+    script_extra = (" " + ad["script-src"]) if ad.get("script-src") else ""
+    frame_part = f"; frame-src {ad['frame-src']}" if ad.get("frame-src") else ""
+
     return (
         "default-src 'none'; "
-        f"script-src 'nonce-{nonce}'; "
+        f"script-src 'nonce-{nonce}'{script_extra}; "
         "style-src 'unsafe-inline'; "
-        "img-src 'self' data: https://cdn.jsdelivr.net; "
-        "connect-src 'self'; "
+        f"img-src {src('img-src', img_base)}; "
+        f"connect-src {src('connect-src', connect_base)}; "
         "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+        + frame_part
     )
 
 
@@ -2199,6 +2218,22 @@ def public_profile_page(request: Request) -> HTMLResponse:
     )
 
 
+@app.get("/planes", response_class=HTMLResponse)
+def plans_endpoint(request: Request) -> HTMLResponse:
+    """Public pricing page (M75). Static HTML, no inline script.
+
+    It publishes the official tiers and limits from ``app.plans`` (one source of
+    truth) and only links to the payment gateway when the delivery is real and
+    authorized. Otherwise the buttons are inert and the page says so.
+    """
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    return HTMLResponse(
+        plans_page.plans_page(nonce=getattr(request.state, "csp_nonce", ""))
+    )
+
+
 @app.get("/privacidad", response_class=HTMLResponse)
 def privacy_endpoint(request: Request) -> HTMLResponse:
     """Public privacy page. Explains what is stored, why, and for how long.
@@ -2382,6 +2417,29 @@ def _galaxy_uid_form(request: Request) -> dict:
     }
 
 
+def _nickname_for(uid: str) -> str:
+    """Best-effort nickname for the result screen, or ``""`` when unknown.
+
+    Read-only and non-fatal: any failure (unreachable source, timeouts, demo
+    data) simply yields no nickname, and the screen shows "no disponible". It
+    never blocks the submission response and never invents a name.
+
+    A demonstration source is refused outright: showing ``Muestra-1906`` next to
+    a real submission would present fabricated data as the player's, which is
+    exactly the confusion this project exists to avoid.
+    """
+    galaxy = get_galaxy_service()
+    if not galaxy.source.returns_real_data:
+        return ""
+    try:
+        fetch, _ = galaxy.fetch_profile(uid)
+    except Exception:  # pragma: no cover - defensive: a scan must never 500 a POST
+        return ""
+    if not fetch.has_real_profile or fetch.profile is None:
+        return ""
+    return str(fetch.profile.nickname or "")
+
+
 @app.post("/api/public/scan", response_model=ProfileScanOut)
 def public_scan(
     request: Request,
@@ -2507,6 +2565,9 @@ def galaxy_submit_endpoint(
             confirmed=row.status == PublicStatus.CONFIRMADA.value,
             provider=row.provider,
             rejection_reason=row.error_message,
+            nickname=_nickname_for(row.uid),
+            requests_today=public_portal.count_accepted_today(session, row.uid),
+            requests_limit=settings.max_requests_per_uid_per_day,
         )
     )
 

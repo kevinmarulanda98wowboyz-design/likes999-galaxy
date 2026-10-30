@@ -298,6 +298,32 @@ Reglas de esta fase que **no** hay que "arreglar":
   nuevos. Ver M72 (`docs/MISSION72_FINAL_POLISH.md`).
 
 
+## Pantalla de resultados, anuncios fall-closed y visual (Fase M76)
+
+- `backend/app/galaxy_web.py::submission_page` — pantalla de resultado tipo
+  *status/log*: `NICK`, `BEFORE`, `SENT` (con `+` solo si hay valor medido),
+  `AFTER` y `REQUESTS TODAY`. **Nunca** muestra `SUCCESSFUL SEND!` sin evidencia
+  medida (`likes_before < likes_after`); un `success: true` del proveedor no
+  basta. Sin contador el valor es `no disponible`, **nunca** `+0`.
+- `backend/app/main.py::_nickname_for` — el `NICK` solo se rellena si la fuente
+  activa devuelve un perfil real. Con la fuente de demostración queda en
+  `no disponible`: jamás se muestra `Muestra-1906` junto a una solicitud real.
+- `backend/app/public_portal.py::count_accepted_today` — recuento de
+  presentación (filas `active` del propio UID en 24 h). El límite que *bloquea*
+  sigue en `app.service._check_limits`; este solo informa.
+- `backend/app/ads.py` — **M76.** Unidades de Adsterra, *fail-closed*.
+  **Apagadas por defecto**: solo se renderizan con `LIKES999_ADS_ENABLED=true`
+  **y** URL+contenedor definidos. Con la función apagada la página es idéntica a
+  la anterior y la CSP sigue en `default-src 'none'`. Al encenderse, la CSP se
+  relaja para **un solo host** (`ad_host()`), que debe ser `https` y pertenecer a
+  un dominio de Adsterra conocido; un host hostil se rechaza. Las unidades van
+  **en flujo normal y etiquetadas** (*Publicidad*), como los *slots* de M72.
+  Ver `docs/MISSION76_VISUAL_ADS.md`.
+- Visual M76: acento neón cian (`--neon`) junto al dorado, cristal esmerilado
+  (`backdrop-filter`) y enlace **Planes** en la navegación. CSS en línea, sin CDN
+  ni fuente externa.
+
+
 ## Despliegue (M73)
 
 - **Objetivo:** publicar el backend en Render, plan gratuito, desde GitHub.

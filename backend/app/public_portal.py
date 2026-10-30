@@ -31,10 +31,11 @@ import datetime as dt
 import hashlib
 import secrets
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import privacy
+from .config import settings
 from .db import PublicSubmission
 from .domain import RequestSource, public_status_for
 from .service import submit_request
@@ -75,7 +76,13 @@ def _rejection_status(code: str) -> int:
     A limit or cooldown is ``429``, a repeated idempotency key is ``409``, a
     missing authorized provider is ``503``; anything else is a plain ``400``.
     """
-    if code in {"duplicado_en_espera", "limite_uid", "limite_ip", "limite_global"}:
+    if code in {
+        "duplicado_en_espera",
+        "limite_uid",
+        "limite_ip",
+        "limite_global",
+        "TARGET_COOLDOWN_ACTIVE",
+    }:
         return 429
     if code == "idempotencia_duplicada":
         return 409
@@ -99,6 +106,28 @@ def has_authorized_provider() -> bool:
         if allowed:
             return True
     return False
+
+
+def count_accepted_today(session: Session, uid: str, *, now=None) -> int:
+    """Accepted submissions for ``uid`` in the rolling 24 h window.
+
+    Counts the *portal* rows (the participant's own view of "today"), including
+    the one just created. Only ``active`` rows count: a withdrawn submission was
+    erased, so it must not inflate the figure. This is a presentation count — the
+    enforcing limit still lives in :func:`app.service._check_limits`.
+    """
+    if not uid:
+        return 0
+    moment = now or _utcnow()
+    cutoff = moment - dt.timedelta(hours=24)
+    count = session.execute(
+        select(func.count(PublicSubmission.id)).where(
+            PublicSubmission.uid == uid,
+            PublicSubmission.state == "active",
+            PublicSubmission.created_at >= cutoff,
+        )
+    ).scalar()
+    return int(count or 0)
 
 
 def create_submission(
@@ -156,7 +185,9 @@ def create_submission(
             )
 
     # Run the real pipeline. It validates again, applies limits and enforces the
-    # dispatch gate. dry_run is never taken from the request.
+    # dispatch gate. dry_run is never taken from the request. The strict 24 h
+    # per-UID cooldown is passed explicitly: the public route advertises it, so
+    # it must actually be enforced here and not only by the shorter dedup window.
     result = submit_request(
         session,
         uid=norm_uid,
@@ -166,6 +197,7 @@ def create_submission(
         source=RequestSource.PUBLIC_PORTAL,
         actor="public-portal",
         idempotency_key=f"pub-{idem}" if idem else "",
+        uid_cooldown_seconds=settings.target_cooldown_seconds,
     )
 
     request = result.request

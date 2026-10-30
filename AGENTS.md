@@ -324,6 +324,27 @@ Reglas de esta fase que **no** hay que "arreglar":
   ni fuente externa.
 
 
+## Panel Centro Galaxy y política de caché (Fase M77)
+
+- `backend/app/galaxy_web.py::_galaxy_center` — panel "Tu centro Galaxy" del
+  boceto: cabecera, tira de tres celdas y rejilla de accesos directos
+  (`/consulta`, `/galaxy#enviar`, `/vendedores`, `/planes`). **Las cifras son
+  hechos que el backend conoce** (fuente de datos, gate de envío real, cooldown);
+  el mock presume "5.830 usuarios" y "49.921 likes hoy" y este despliegue no
+  tiene fuente para ello, así que **no se inventan**. Ver M77
+  (`docs/MISSION77_GALAXY_DASHBOARD_CACHE.md`).
+- `backend/app/main.py::_security_headers` — el HTML sale con
+  `Cache-Control: no-store`. Cada respuesta lleva un nonce CSP propio; una copia
+  cacheada sirve un nonce que ya no coincide con el header y su script inline
+  deja de correr. Sin esta cabecera un navegador cachea de forma heurística y
+  **sigue mostrando la página vieja tras un deploy**. Solo aplica a `text/html`:
+  la API JSON no la hereda.
+- **Diagnóstico del "diseño viejo en producción".** El deploy sí llegaba: el HTML
+  en vivo era idéntico al del código (`main` contenía M76). Lo que faltaba era
+  (a) esta cabecera de caché y (b) una estructura visiblemente distinta; `M76`
+  solo había retocado tokens de color sobre el mismo layout.
+
+
 ## Despliegue (M73)
 
 - **Objetivo:** publicar el backend en Render, plan gratuito, desde GitHub.

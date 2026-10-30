@@ -360,6 +360,17 @@ async def _security_headers(request: Request, call_next):
     if "Content-Security-Policy" not in response.headers:
         response.headers["Content-Security-Policy"] = _csp_header(nonce)
 
+    # HTML is never cached. Every page carries a per-response CSP nonce, so a
+    # cached copy would ship a nonce that no longer matches the header and its
+    # inline script would silently stop running. Some pages also render
+    # per-request figures (daily counters), which must not be replayed to the
+    # next visitor. Render/Cloudflare send no Cache-Control on this app, so
+    # without this line a browser caches heuristically and keeps showing a stale
+    # page after a deploy.
+    if response.headers.get("content-type", "").startswith("text/html"):
+        response.headers.setdefault("Cache-Control", "no-store")
+
+
     # HSTS is emitted only when the app itself sees the request arrive over
     # HTTPS and the operator opted in (``hsts_max_age_seconds > 0``). It is
     # never sent on plain HTTP: browsers ignore it there, and a wrong max-age

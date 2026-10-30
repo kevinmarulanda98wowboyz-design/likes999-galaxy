@@ -167,6 +167,35 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
 .stat .k{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--dim2)}
 .stat .v{font-size:19px;font-weight:800;color:var(--gold2);margin-top:3px}
 .stat .v.na{color:var(--dim2);font-size:14px;font-weight:600}
+/* ---- centro galaxy (M76 dashboard) ---- */
+.gxcard{position:relative;overflow:hidden;border-radius:var(--r);padding:16px;
+ border:1px solid var(--line2);margin:0 0 16px;
+ background:linear-gradient(120deg,rgba(139,107,255,.16),rgba(95,240,220,.10) 55%,rgba(230,193,105,.12));
+ box-shadow:var(--sh)}
+.gxcard .gxhead{display:flex;align-items:center;gap:12px;padding-bottom:13px}
+.gxcard .gxhead .gxav{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;
+ background:rgba(5,6,11,.55);border:1px solid var(--line2);flex:0 0 auto}
+.gxcard .gxhead .gxt{font-size:17px;font-weight:800;letter-spacing:.2px}
+.gxcard .gxhead .gxs{font-size:12px;color:var(--dim)}
+.gxstats{display:grid;grid-template-columns:repeat(3,1fr);border-radius:var(--r-sm);
+ border:1px solid rgba(255,255,255,.14);background:rgba(5,6,11,.42);overflow:hidden}
+.gxstat{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;
+ text-align:center}
+.gxstat+.gxstat{border-left:1px solid rgba(255,255,255,.14)}
+.gxstat .k{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px}
+.gxstat .v{font-size:17px;font-weight:800}
+.gxstat .v.neon{color:var(--neon2);text-shadow:0 0 14px rgba(95,240,220,.4)}
+.gxstat .v.gold{color:var(--gold2);text-shadow:0 0 14px rgba(230,193,105,.3)}
+.gxgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:13px 0 0}
+.gxlink{display:flex;align-items:center;gap:11px;padding:11px 13px;border-radius:var(--r-sm);
+ border:1px solid var(--line2);background:rgba(255,255,255,.03);color:var(--txt);
+ transition:border-color .18s,background .18s,transform .18s}
+.gxlink:hover{text-decoration:none;border-color:rgba(95,240,220,.5);
+ background:rgba(95,240,220,.06);transform:translateY(-1px)}
+.gxlink .gxi{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;
+ border:1px solid var(--line2);flex:0 0 auto}
+.gxlink .gxlt{display:block;font-size:13.5px;font-weight:700}
+.gxlink .gxls{display:block;font-size:11px;color:var(--dim2)}
 /* ---- equipment boxes ---- */
 .chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
 .chip{padding:7px 13px;border-radius:999px;border:1px solid var(--line2);
@@ -750,6 +779,52 @@ def _availability(source_key: str, is_real: bool) -> str:
     )
 
 
+def _gx_tile(href: str, title: str, sub: str, icon: str) -> str:
+    return (
+        f'<a class="gxlink" href="{esc(href)}">'
+        f'<span class="gxi" aria-hidden="true">{icon}</span>'
+        f'<span><span class="gxlt">{esc(title)}</span>'
+        f'<span class="gxls">{esc(sub)}</span></span></a>'
+    )
+
+
+def _galaxy_center(*, is_real: bool, provider_available: bool) -> str:
+    """The "Centro Galaxy" dashboard block (M76).
+
+    Mirrors the mock's layout — a head, a three-cell stat strip and a grid of
+    shortcuts — but every figure is a fact the backend actually knows. The mock
+    advertises counts ("5.830 usuarios", "49.921 likes hoy") that this deployment
+    has no source for, and inventing them here would present fabricated numbers
+    as platform activity, which is the very thing this project refuses to do.
+    """
+    source_v = ("Real" if is_real else "Demo")
+    gate_v = ("Activo" if provider_available else "Deshabilitado")
+    gate_cls = "neon" if provider_available else ""
+    return (
+        '<section class="gxcard" aria-label="Centro Galaxy">'
+        '<div class="gxhead"><span class="gxav" aria-hidden="true">'
+        '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e6c169" '
+        'stroke-width="2" stroke-linejoin="round"><path d="M12 2l3 6 6 1-4.5 4.2L18 20l-6-3.2L6 20l1.5-6.8L3 9l6-1z"/></svg>'
+        "</span><div><div class=\"gxt\">Tu centro Galaxy</div>"
+        '<div class="gxs">Todo en un solo lugar</div></div></div>'
+        '<div class="gxstats">'
+        f'<div class="gxstat"><span class="k">Fuente</span><span class="v gold">{esc(source_v)}</span></div>'
+        f'<div class="gxstat"><span class="k">Envio real</span><span class="v {gate_cls}">{esc(gate_v)}</span></div>'
+        '<div class="gxstat"><span class="k">Cooldown</span><span class="v">24 h</span></div>'
+        "</div>"
+        '<div class="gxgrid">'
+        + _gx_tile("/consulta", "Consultar UID", "Ver perfil de jugador",
+                   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5ff0dc" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2"/></svg>')
+        + _gx_tile("/galaxy#enviar", "Enviar likes", "Apoya a tu equipo",
+                   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5ff0dc" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.6-7-9a4 4 0 017-2.6A4 4 0 0119 11c0 4.4-7 9-7 9z"/></svg>')
+        + _gx_tile("/vendedores", "Revendedores", "Tus API Keys y cuota",
+                   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e6c169" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18v10H3z"/><path d="M3 11h18"/></svg>')
+        + _gx_tile("/planes", "Planes VIP", "Starter, Pro y Elite",
+                   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e6c169" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4 3 5-7 5 7 4-3-2 11H5z"/></svg>')
+        + "</div></section>"
+    )
+
+
 def portal_page(
     *,
     nonce: str,
@@ -840,7 +915,8 @@ def portal_page(
         '<p class="hint">Solo digitos. Ejemplo de demostracion: '
         '<strong id="sample">100000001</strong>.</p>'
         "</section>"
-        '<div id="msg" class="banner" style="display:none" role="status" aria-live="polite"></div>'
+        + _galaxy_center(is_real=is_real_source, provider_available=provider_available)
+        + '<div id="msg" class="banner" style="display:none" role="status" aria-live="polite"></div>'
         '<div id="load" class="load" aria-hidden="true"><div class="spin"></div>'
         '<div class="dim small">Consultando el perfil...</div>'
         '<div class="skel"></div><div class="skel" style="max-width:260px"></div></div>'

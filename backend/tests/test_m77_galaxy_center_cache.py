@@ -52,6 +52,23 @@ class TestGalaxyCenter:
         assert version and revision
         assert re.fullmatch(r"[0-9A-Za-z._-]+", revision)
 
+    def test_every_html_route_carries_a_build_marker(self, client):
+        """F-M80-2: no HTML surface may ship without the marker.
+
+        The marker first lived only in the module that renders ``/galaxy``, so
+        the landing, portal, profile and plans pages were silent about their
+        build. Anyone checking one of those pages had no way to tell a stale
+        deploy from a fresh one — the exact blind spot that hid the M80
+        incident. The marker now comes from the shared ``html.build_meta``
+        helper, and this test fails if a page drops it again.
+        """
+        for path in ["/", "/galaxy", "/consulta", "/planes", "/privacidad", "/portal"]:
+            body = client.get(path).text
+            m = re.search(r'<meta name="likes999-build" content="([^"]+)">', body)
+            assert m, f"build marker missing from {path}"
+            version, _, revision = m.group(1).partition("+")
+            assert version and revision, path
+
     def test_center_panel_has_the_shortcut_grid(self, client):
         body = client.get("/galaxy").text
         assert 'class="gxgrid"' in body

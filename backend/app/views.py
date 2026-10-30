@@ -15,7 +15,7 @@ stored-XSS defect found in the old panel.
 
 from __future__ import annotations
 
-from .html import esc, shorten_uid
+from .html import build_meta, esc, shorten_uid
 
 # --------------------------------------------------------------------------- #
 # Shared style. Inline and tiny: no CDN, no external font, no build step.
@@ -100,7 +100,7 @@ font-size:13px;font-weight:600;text-align:center;padding:8px 12px;line-height:1.
 
 _HEAD = """<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark"><title>{title}</title>
+<meta name="color-scheme" content="dark">""" + build_meta() + """<title>{title}</title>
 <style>{style}</style></head><body>"""
 
 #: Shown on every public page of the test build. Real dispatch is disabled, so

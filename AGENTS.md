@@ -396,9 +396,21 @@ Reglas de esta fase que **no** hay que "arreglar":
   distingue un contenedor obsoleto de una caché de navegador. Un marcador
   añadido en una misión **no** puede delatar un contenedor anterior a esa
   misión: por eso M79 (`revision` en `/health`) no vio este caso.
+- **F-M80-3 — el marcador sale de `html.build_meta()`, compartido por todas las
+  superficies.** Primero vivió solo en `galaxy_web.py`, así que `/`, `/portal`,
+  `/consulta`, `/planes` y `/privacidad` no decían qué versión servían. Quien
+  revisaba una de esas páginas no podía distinguir un deploy viejo de uno nuevo:
+  el mismo punto ciego que ocultó M80. Ahora `views.py` (`_HEAD`),
+  `galaxy_page.py`, `plans_page.py` y `galaxy_web.py` lo insertan desde el
+  helper, y `test_every_html_route_carries_a_build_marker` falla si una página lo
+  pierde.
 - **Regla:** ante "el diseño nuevo no aparece", lo primero es
   `curl -s .../galaxy | grep likes999-build` y comparar con `git rev-parse main`.
   Solo si coinciden se investiga el cliente (caché, service worker).
+- **Si `revision` ya coincide con `main` y el marcador está en el HTML, el
+  servidor está bien.** No queda nada que arreglar en el repositorio: el
+  navegador está sirviendo una copia vieja. `cache-control: no-store` (M77) ya
+  está en todas las respuestas HTML, así que una recarga dura basta.
 
 
 ## Despliegue (M73)

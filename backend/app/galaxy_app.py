@@ -91,16 +91,21 @@ def _svg(name: str, *, cls: str = "") -> str:
 # --------------------------------------------------------------------------- #
 # Chrome de la aplicacion
 # --------------------------------------------------------------------------- #
-def _appbar(*, source_key: str, is_real_source: bool) -> str:
+def _appbar(*, source_key: str, is_real_source: bool, source_ready: bool = True) -> str:
     """Cabecera compacta: menu, emblema, marca y el estado de la fuente.
 
-    El indicador de la derecha dice la verdad: ambar encendido solo cuando hay
-    una fuente real de perfil; en gris cuando el unico catalogo disponible es
-    el de ejemplo. No es decoracion: es el aviso de que el perfil que se ve
-    puede no ser el real de ese UID.
+    El indicador de la derecha dice la verdad, y son tres estados, no dos:
+    dorado cuando hay una fuente real **y** conectada; gris cuando el unico
+    catalogo es el de ejemplo; y un aviso ambar cuando la fuente es real pero
+    no tiene credenciales, porque entonces no devuelve ningun perfil. Decir
+    "En linea" en ese ultimo caso seria anunciar un servicio que no responde.
     """
-    if is_real_source:
+    if is_real_source and source_ready:
         live = '<span class="live on"><span class="dot"></span>En linea</span>'
+    elif is_real_source:
+        live = (
+            '<span class="live warn"><span class="dot"></span>Sin conectar</span>'
+        )
     else:
         live = '<span class="live"><span class="dot"></span>Sin proveedor</span>'
     return (
@@ -178,15 +183,25 @@ def _gx_tile(href: str, title: str, sub: str, icon: str) -> str:
     )
 
 
-def _galaxy_center(*, is_real: bool, provider_available: bool) -> str:
+def _galaxy_center(*, is_real: bool, provider_available: bool,
+                   source_ready: bool = True) -> str:
     """Bloque "Tu centro Galaxy": cabecera, tres celdas y accesos directos.
 
     Cada cifra es un hecho que el backend conoce. El boceto anuncia recuentos
     ("5.830 usuarios", "49.921 likes hoy") para los que este despliegue no tiene
     fuente; inventarlos presentaria numeros fabricados como actividad real, que
     es justo lo que el proyecto rechaza.
+
+    La celda "Fuente" distingue *real pero sin conectar* de *real y operativa*:
+    una fuente real sin credenciales no es "Real" a secas, porque no devuelve
+    ningun perfil.
     """
-    source_v = "Real" if is_real else "Ejemplo"
+    if is_real and source_ready:
+        source_v = "Real"
+    elif is_real:
+        source_v = "Sin conectar"
+    else:
+        source_v = "Ejemplo"
     gate_v = "Activo" if provider_available else "Deshabilitado"
     gate_cls = "neon" if provider_available else ""
     return (
@@ -226,13 +241,16 @@ def _like_boost() -> str:
 
 
 def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
-                   provider_available: bool) -> str:
-    note = (
-        "La fuente activa devuelve el perfil real del UID."
-        if is_real_source
-        else "La fuente activa es de demostracion: el perfil que veas es de ejemplo, "
-        "no el real de ese UID."
-    )
+                   provider_available: bool, source_ready: bool = True) -> str:
+    if is_real_source and source_ready:
+        note = "La fuente activa devuelve el perfil real del UID."
+    elif is_real_source:
+        note = ("La fuente real esta seleccionada pero sin conectar: no hay "
+                "credenciales configuradas, asi que ninguna consulta devolvera un "
+                "perfil. No se muestran datos de ejemplo.")
+    else:
+        note = ("La fuente activa es de demostracion: el perfil que veas es de ejemplo, "
+                "no el real de ese UID.")
     return (
         '<section class="screen active" id="scr-inicio" aria-label="Inicio">'
         '<div class="wrap-app">'
@@ -244,7 +262,11 @@ def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
         + _quick("/vendedores", "cart", "Tienda", hot=True)
         + "</nav>"
         + _saldo()
-        + _galaxy_center(is_real=is_real_source, provider_available=provider_available)
+        + _galaxy_center(
+            is_real=is_real_source,
+            provider_available=provider_available,
+            source_ready=source_ready,
+        )
         + _community()
         + '<div class="appcard glow">'
         '<h2>Consultar un UID</h2>'
@@ -560,6 +582,7 @@ _SCRIPT = r"""
  var $=function(id){return document.getElementById(id);};
  var body=document.body;
  var REAL=body.getAttribute("data-real")==="1";
+ var READY=body.getAttribute("data-source-ready")==="1";
 
  /* ---------------- iconos y recursos locales ---------------- */
  /* El marcado los usa por nombre; aqui se resuelven a un <svg> inline, sin
@@ -1009,6 +1032,13 @@ _SCRIPT = r"""
      w.appendChild(document.createTextNode("La fuente activa devuelve datos de "+
        "ejemplo, no el perfil real de este UID."));
      result.appendChild(w);
+   }else if(!READY){
+     var nw=el("div","banner warn");
+     nw.appendChild(el("strong",null,"Fuente sin conectar. "));
+     nw.appendChild(document.createTextNode("La fuente real esta seleccionada pero "+
+       "no tiene credenciales: no se puede leer ningun perfil. No se muestran "+
+       "datos de ejemplo."));
+     result.appendChild(nw);
    }
    if(resp.region_status==="ambigua"){
      var rb=el("div","banner warn");
@@ -1125,6 +1155,20 @@ _SCRIPT = r"""
    document.querySelectorAll("#tabbar button"),
    function(b){b.addEventListener("click",function(){go(b.getAttribute("data-go"));});}
  );
+
+ /* Los accesos rapidos del inicio son anclas (#enviar, #perfiles, #planes). Sin
+    un destino con ese id, el toque no abre nada: se mapean a su pantalla aqui.
+    Se lee el fragmento de la URL para no recargar la pagina. */
+ var HASH_SCREEN={inicio:"inicio",perfiles:"perfiles",likes:"likes",
+                  historial:"historial",planes:"planes",enviar:"likes"};
+ function applyHash(){
+   var h=(location.hash||"").replace("#","");
+   var s=HASH_SCREEN[h];
+   if(s) go(s);
+   if(drawer&&drawer.classList.contains("on")) closeDrawer();
+ }
+ if(location.hash) applyHash();
+ window.addEventListener("hashchange",applyHash);
 })();
 """
 
@@ -1147,8 +1191,15 @@ def app_shell(
     last_status: str = "",
     last_likes_added: int | None = None,
     payment_mode: str = "off",
+    source_ready: bool = True,
 ) -> str:
-    """Devuelve el documento completo de la consola movil (``/galaxy``)."""
+    """Devuelve el documento completo de la consola movil (``/galaxy``).
+
+    ``source_ready`` separates "the active source is a real one" from "that
+    source can answer right now". A real source with no credentials is still
+    ``data-real="1"`` — it is not sample data — but it is not live either, so the
+    indicator must not claim it is.
+    """
     mode = "real" if is_real_source else "sample"
     notice = (
         f'<div class="note {esc(message_kind)}">{esc(message)}</div>' if message else ""
@@ -1171,14 +1222,20 @@ def app_shell(
         + "<title>LIKES999 GALAXY — Consola UID</title>"
         f"<style>{CONSOLE_CSS}</style></head>"
         f'<body data-source="{esc(mode)}" data-real="{"1" if is_real_source else "0"}" '
-        f'data-source-key="{esc(source_key)}">'
-        + _appbar(source_key=source_key, is_real_source=is_real_source)
+        f'data-source-key="{esc(source_key)}" '
+        f'data-source-ready="{"1" if source_ready else "0"}">'
+        + _appbar(
+            source_key=source_key,
+            is_real_source=is_real_source,
+            source_ready=source_ready,
+        )
         + _drawer()
         + '<main id="app">'
         + _screen_inicio(
             allowed_regions=allowed_regions,
             is_real_source=is_real_source,
             provider_available=provider_available,
+            source_ready=source_ready,
         )
         + _screen_perfiles()
         + _screen_likes(

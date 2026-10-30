@@ -2435,10 +2435,15 @@ def portal_withdraw_endpoint(
 def _galaxy_uid_form(request: Request) -> dict:
     """Shared view context for the premium UID console."""
     galaxy = get_galaxy_service()
+    source = galaxy.source
     return {
         "allowed_regions": list(settings.allowed_regions),
-        "source_key": galaxy.source.key,
-        "is_real_source": bool(galaxy.source.returns_real_data),
+        "source_key": source.key,
+        "is_real_source": bool(source.returns_real_data),
+        # A real source with no credentials answers ``fuente_no_configurada`` for
+        # every UID. The console must say "sin conectar" rather than advertise a
+        # live feed it cannot serve.
+        "source_ready": bool(source.configured),
         "provider_available": public_portal.has_authorized_provider(),
     }
 

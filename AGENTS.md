@@ -382,6 +382,25 @@ Reglas de esta fase que **no** hay que "arreglar":
   comparar contra el commit, no contra una impresión del HTML.
 
 
+## La rama de despliegue debe estar declarada (Fase M80)
+
+- **F-M80-1 — `render.yaml` declara `branch: main`.** Sin esa clave, Render usa
+  la rama elegida **a mano en el Dashboard**. El servicio quedó apuntando a
+  `m75-planes-fail-closed`, así que cada *Manual Deploy* era verde y limpio
+  **porque desplegaba la misma rama vieja**. Producción sirvió durante varias
+  misiones una UI que era **byte a byte** la punta de esa rama, mientras `main`
+  ya tenía M77/M78/M79. Nunca diagnosticar esto mirando el diseño: comparar el
+  HTML de producción con `git show <rama>:backend/app/galaxy_web.py`.
+- **F-M80-2 — el HTML lleva `<meta name="likes999-build" content="version+commit">`.**
+  Responde "¿qué está corriendo?" con un `grep`, sin depender de `/health`, y
+  distingue un contenedor obsoleto de una caché de navegador. Un marcador
+  añadido en una misión **no** puede delatar un contenedor anterior a esa
+  misión: por eso M79 (`revision` en `/health`) no vio este caso.
+- **Regla:** ante "el diseño nuevo no aparece", lo primero es
+  `curl -s .../galaxy | grep likes999-build` y comparar con `git rev-parse main`.
+  Solo si coinciden se investiga el cliente (caché, service worker).
+
+
 ## Despliegue (M73)
 - **Objetivo:** publicar el backend en Render, plan gratuito, desde GitHub.
 - **Cómo:** *Blueprint* `render.yaml` (runtime Python nativo, `rootDir: backend`).

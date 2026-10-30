@@ -68,6 +68,18 @@ class TestBlueprintShape:
         # default catalog path is relative to the working directory.
         assert _service()["rootDir"] == "backend"
 
+    def test_branch_is_pinned_to_main(self):
+        """The deploy source must be declared, not inherited from the Dashboard.
+
+        Without `branch`, Render uses whatever branch was picked by hand in the
+        Dashboard. A service left on an old mission branch keeps redeploying
+        that old code while every manual deploy reports success — production
+        served a three-mission-old UI (byte-identical to an old branch tip)
+        while `main` already carried the new one. Declaring the branch here
+        makes the Blueprint, not a hidden Dashboard field, decide what ships.
+        """
+        assert _service()["branch"] == "main"
+
     def test_start_command_binds_port_and_host(self):
         start = _service()["startCommand"]
         assert "app.main:app" in start

@@ -36,6 +36,7 @@ from __future__ import annotations
 
 from .ads import ad_unit_html
 from .banners import slot_html, social_bar_html
+from .config import settings
 from .html import esc
 
 # --------------------------------------------------------------------------- #
@@ -455,6 +456,12 @@ def _head(title: str, *, body_attrs: str = "", description: str = "") -> str:
         # deploy, and it removes the "/favicon.ico 404" noise on every page load.
         f'<link rel="icon" href="{_FAVICON}">'
         f"{desc}"
+        # Build marker: the version and deployed commit, in the markup itself.
+        # "The new design is not showing" is otherwise diagnosed by eyeballing
+        # HTML; this makes it a one-glance check (`curl -s /galaxy | grep build`)
+        # and distinguishes a stale container from a browser cache. A short SHA
+        # names public history, never a credential.
+        f'<meta name="likes999-build" content="{esc(settings.version)}+{esc(settings.revision)}">'
         f"<title>{esc(title)}</title><style>{_STYLE}</style></head>"
         f"<body{body_attrs}>"
     )

@@ -37,6 +37,21 @@ class TestGalaxyCenter:
         assert 'class="gxcard"' in body
         assert "Tu centro Galaxy" in body
 
+    def test_console_carries_a_build_marker(self, client):
+        """F-M80-1: the markup names the version and deployed commit.
+
+        The stale-deploy failure was invisible: production looked like an old
+        design either way, so "the new UI is not showing" needed a byte-level
+        diff to explain. A marker in the HTML turns that into one grep, and
+        tells a stale container apart from a browser cache.
+        """
+        body = client.get("/galaxy").text
+        m = re.search(r'<meta name="likes999-build" content="([^"]+)">', body)
+        assert m, "build marker missing from /galaxy"
+        version, _, revision = m.group(1).partition("+")
+        assert version and revision
+        assert re.fullmatch(r"[0-9A-Za-z._-]+", revision)
+
     def test_center_panel_has_the_shortcut_grid(self, client):
         body = client.get("/galaxy").text
         assert 'class="gxgrid"' in body

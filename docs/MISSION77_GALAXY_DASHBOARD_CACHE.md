@@ -3,6 +3,35 @@
 Estado: **mergeada en `main` (PR #2)**. Ver la corrección de la sección
 "Diagnóstico" más abajo: el deploy **no** había llegado.
 
+## Causa raíz definitiva (M80): Render desplegaba otra rama
+
+El marcador `revision` de M79 no bastó, y eso fue informativo: producción
+seguía devolviendo `version: 0.4.0` **sin** el campo `revision`, es decir,
+corría código **anterior** a M79. Un marcador introducido en M79 no puede
+delatar un contenedor más viejo que M79.
+
+La prueba concluyente: el HTML de producción era **idéntico byte a byte** a la
+punta de la rama **`m75-planes-fail-closed`** (`1bc6df1`), y `main` (`7925d1b`)
+ya tenía M77+M78+M79. Y `rndr-id` cambiaba en cada petición con
+`cf-cache-status: DYNAMIC`, así que no había caché de borde: el **contenedor**
+servía ese código.
+
+Causa: **`render.yaml` no declaraba `branch`.** Sin esa clave, Render usa la
+rama elegida a mano en el Dashboard, que había quedado apuntando a
+`m75-planes-fail-closed`. Cada "Manual Deploy" era verde y limpio porque
+**desplegaba la misma rama vieja**. El Blueprint no era la fuente de verdad.
+
+Arreglo:
+* `branch: main` en `render.yaml` — el Blueprint decide qué se publica.
+* `test_branch_is_pinned_to_main` — impide que la clave desaparezca.
+* `<meta name="likes999-build" content="version+commit">` en el HTML (M80) —
+  se ve a simple vista qué misión está viva, sin depender de `/health`.
+
+Tras mergear, en el Dashboard de Render hay que **sincronizar el Blueprint**
+(Settings → Blueprint) para que tome `branch: main`, o cambiar la rama del
+servicio a `main` a mano. Después, `curl -s .../galaxy | grep likes999-build`
+debe mostrar `0.5.0+<sha de main>`.
+
 ## Corrección (M79): el diagnóstico original era erróneo
 
 Este documento afirmaba que "el deploy llegó" y que el HTML en vivo era idéntico

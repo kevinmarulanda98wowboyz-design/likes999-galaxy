@@ -17,6 +17,14 @@
 services:
   - type: web
     name: likes999-galaxy
+    # The deploy source is pinned here on purpose. Without this key Render falls
+    # back to the branch selected by hand in the Dashboard, and a service left
+    # pointing at an old mission branch keeps redeploying that old code while
+    # every manual deploy still reports success. That is the exact failure that
+    # made production serve a three-mission-old UI while `main` already carried
+    # the new one. Pinning `branch` makes this Blueprint the single source of
+    # truth for what ships.
+    branch: main
     runtime: python
     plan: free
     region: oregon

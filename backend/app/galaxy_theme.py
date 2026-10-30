@@ -303,8 +303,6 @@ svg{width:1em;height:1em;flex:0 0 auto}
 .banner.warn{border-left-color:var(--warn);background:rgba(224,181,103,.10)}
 .banner.bad{border-left-color:var(--bad);background:rgba(224,122,139,.10)}
 .banner.ok{border-left-color:var(--ok);background:rgba(92,201,142,.09)}
-.tbar{background:rgba(255,153,0,.10);border-bottom:1px solid rgba(255,153,0,.30);
- color:#FFD9A0;font-size:12.5px;font-weight:600;text-align:center;padding:8px 12px}
 .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;
  font-weight:700}
 .badge.ok{background:rgba(92,201,142,.16);color:var(--ok)}

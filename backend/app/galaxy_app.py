@@ -122,7 +122,6 @@ def _appbar(*, source_key: str, is_real_source: bool, source_ready: bool = True)
         '<span class="bsub">GALAXY</span></span></span>'
         + live
         + "</div></header>"
-        + chrome.TESTBAR
     )
 
 
@@ -380,7 +379,7 @@ def _screen_likes(*, allowed_regions: list[str], provider_available: bool) -> st
     else:
         gate = (
             '<div class="note bad"><strong>Envio real deshabilitado.</strong> No hay '
-            "ningun proveedor autorizado, asi que no se enviara ningun like. Puedes "
+            "ningun proveedor autorizado, asi que no se envian likes reales. Puedes "
             "registrar la solicitud en modo de prueba para validar el flujo, el "
             "cooldown de 24 h y la cuota de tu licencia.</div>"
         )
@@ -406,7 +405,8 @@ def _screen_likes(*, allowed_regions: list[str], provider_available: bool) -> st
         '<button class="abtn" type="submit">Registrar solicitud</button>'
         "</form>"
         '<div class="appcard"><h2>Estado del despacho</h2>'
-        '<p class="lead">Sin confirmacion: no hay evidencia verificada de que se '
+        '<p class="lead">Modo de prueba: no se envian likes reales. Sin '
+        "confirmacion: no hay evidencia verificada de que se "
         "hayan entregado likes. Un estado de exito del proveedor no es prueba de "
         "entrega; solo un contador antes/despues verificado lo confirmaria.</p>"
         '<p class="honest">El modulo de despacho real esta separado por adaptador. '

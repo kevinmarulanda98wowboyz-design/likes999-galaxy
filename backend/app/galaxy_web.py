@@ -43,7 +43,6 @@ from .html import esc
 # how the "two designs" drift happened, so they now come from one place.
 # --------------------------------------------------------------------------- #
 _STYLE = chrome.PREMIUM_STYLE
-_TESTBAR = chrome.TESTBAR
 _FAVICON = chrome.FAVICON
 _head = chrome.head
 _header = chrome.header

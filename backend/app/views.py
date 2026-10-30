@@ -18,12 +18,7 @@ from __future__ import annotations
 from . import chrome
 from .html import esc, shorten_uid
 
-#: Shown on every public page of the test build. Real dispatch is disabled, so
-#: the interface must say so where nobody can miss it.
-_TEST_NOTICE = chrome.TESTBAR
-
-
-def _header(subtitle: str, *, links: str = "", test_notice: bool = False) -> str:
+def _header(subtitle: str, *, links: str = "") -> str:
     """Premium chrome header plus a subtitle and any page-specific links.
 
     The admin and portal pages used to carry their own header markup and an
@@ -70,7 +65,7 @@ def portal_home(
     return (
         chrome.head("LIKES 999 GALAXY")
         + _header(
-            "Portal de participantes", test_notice=True,
+            "Portal de participantes",
             links='<a href="/consulta">Descubrir perfil</a> '
             '<a href="/portal/consulta">Consultar estado</a> '
             '<a href="/privacidad">Privacidad</a>',
@@ -168,9 +163,16 @@ def portal_submission(
     else:
         heading = "Solicitud registrada"
         intro = confirmed_note
+    # El aviso de modo de prueba vivia en la barra flotante que se retiro por
+    # ruido visual. Aqui sigue diciendo lo mismo, donde el participante acaba de
+    # actuar y no puede perderse entre el resto de la pagina.
+    intro += (
+        '<div class="note"><strong>Modo de prueba.</strong> No se envian likes '
+        "reales: no hay ningun proveedor autorizado en este despliegue.</div>"
+    )
     return (
         chrome.head(heading)
-        + _header(heading, test_notice=True)
+        + _header(heading)
         + '<div class="wrap">'
         + f'<div class="card"><h1>{esc(heading)}</h1>'
         + '<div class="token"><div class="dim">Token de seguimiento</div>'
@@ -198,7 +200,7 @@ def portal_status_form(message: str = "", message_kind: str = "") -> str:
     notice = f'<div class="note {esc(message_kind)}">{esc(message)}</div>' if message else ""
     return (
         chrome.head("Consultar estado")
-        + _header("Consultar estado", test_notice=True)
+        + _header("Consultar estado")
         + '<div class="wrap">'
         + notice
         + """
@@ -267,7 +269,7 @@ def privacy_page(
 
     return (
         chrome.head("Privacidad - LIKES 999 GALAXY")
-        + _header("Privacidad", links='<a href="/portal">Registrar solicitud</a>', test_notice=True)
+        + _header("Privacidad", links='<a href="/portal">Registrar solicitud</a>')
         + '<div class="wrap">'
         + '<div class="card"><h1>Privacidad y tratamiento de datos</h1>'
         + delivery
@@ -385,7 +387,7 @@ def portal_rejection(message: str = "", message_kind: str = "bad") -> str:
     reason = message or "No se pudo registrar la solicitud. Intentalo de nuevo mas tarde."
     return (
         chrome.head("Solicitud no aceptada")
-        + _header("Solicitud no aceptada", test_notice=True)
+        + _header("Solicitud no aceptada")
         + '<div class="wrap">'
         + '<div class="card"><h1>Solicitud no aceptada</h1>'
         + f'<div class="note {esc(message_kind)}"><strong>Tu solicitud no fue '
@@ -686,7 +688,7 @@ def admin_requests(
 
 
 def error_page(*, title: str, message: str, status: int,
-               show_admin_link: bool = True, test_notice: bool = False) -> str:
+               show_admin_link: bool = True) -> str:
     # The public/mobile server has no admin panel, so its error pages must not
     # advertise one. Admin callers keep the default link.
     links = (
@@ -696,7 +698,7 @@ def error_page(*, title: str, message: str, status: int,
     )
     return (
         chrome.head(title)
-        + _header(f"Error {status}", test_notice=test_notice)
+        + _header(f"Error {status}")
         + '<div class="wrap" style="max-width:520px"><div class="card">'
         + f"<h1>{esc(title)}</h1><p class='dim'>{esc(message)}</p>"
         + links
@@ -724,7 +726,7 @@ def landing(*, provider_available: bool, allowed_regions: list[str]) -> str:
         )
     return (
         chrome.head("LIKES 999 GALAXY")
-        + _header("Inicio", test_notice=True)
+        + _header("Inicio")
         + '<div class="wrap">'
         + '<div class="card"><h1>LIKES 999 GALAXY</h1>'
         + "<p class='dim'>Plataforma para <strong>registrar y seguir</strong> "

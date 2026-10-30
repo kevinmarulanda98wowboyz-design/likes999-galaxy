@@ -129,7 +129,6 @@ class PortalApp:
                 message=f"Has superado el limite temporal. Reintenta en {retry} segundos.",
                 status=429,
                 show_admin_link=False,
-                test_notice=True,
             ),
         )
 
@@ -307,7 +306,6 @@ def _make_handler(app: PortalApp):
                     message="Esta ruta no existe en el servidor de prueba publico.",
                     status=404,
                     show_admin_link=False,
-                    test_notice=True,
                 ),
             )
 

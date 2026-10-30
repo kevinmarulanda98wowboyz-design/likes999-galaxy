@@ -1,6 +1,6 @@
 # MISION 76 — Integracion visual y anuncios fail-closed
 
-Estado: **completada en rama `m75-planes-fail-closed`** (PR #1).
+Estado: **mergeada en `main`** (PR #1, rama `m75-planes-fail-closed`).
 
 Esta mision cierra cuatro de las cinco tareas de M75/M76 que quedaban abiertas,
 sin romper ninguna invariante del proyecto.

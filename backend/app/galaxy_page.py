@@ -28,239 +28,8 @@ All dynamic values are inserted with ``textContent``/``setAttribute`` — never
 
 from __future__ import annotations
 
-from .html import build_meta, esc
-
-# --------------------------------------------------------------------------- #
-# Styles. Inline and small: no CDN, no external font, no build step.
-# --------------------------------------------------------------------------- #
-_STYLE = """
-:root{
- --bg:#07080c;--bg2:#0a0c12;--panel:#101319;--panel2:#151924;--line:#232a38;
- --line2:#2d3547;--gold:#d9b45b;--gold2:#f0d38a;--gold3:#8a6a25;
- --txt:#eef1f6;--dim:#98a2b3;--dim2:#6b7486;
- --ok:#39d98a;--warn:#f0b429;--bad:#f2637e;--info:#6ea8fe;
- --r:16px;--r-sm:10px;--shadow:0 10px 30px rgba(0,0,0,.45);
-}
-*{box-sizing:border-box}
-html,body{margin:0;padding:0}
-body{
- background:
-  radial-gradient(1200px 600px at 80% -10%,rgba(217,180,91,.10),transparent 60%),
-  radial-gradient(900px 500px at -10% 10%,rgba(110,168,254,.07),transparent 55%),
-  linear-gradient(180deg,var(--bg),var(--bg2));
- background-attachment:fixed;color:var(--txt);min-height:100vh;
- font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
- -webkit-text-size-adjust:100%
-}
-a{color:var(--gold2);text-decoration:none}
-a:hover{text-decoration:underline}
-/* ---- Header ---- */
-header.top{
- position:sticky;top:0;z-index:20;backdrop-filter:blur(10px);
- background:linear-gradient(180deg,rgba(9,11,16,.94),rgba(9,11,16,.78));
- border-bottom:1px solid var(--line)
-}
-.top .inner{max-width:1120px;margin:0 auto;padding:11px 16px;display:flex;
- align-items:center;gap:14px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:11px;min-width:0}
-.emblem{width:40px;height:40px;flex:0 0 auto;filter:drop-shadow(0 0 7px rgba(217,180,91,.35))}
-.brand .bt{display:flex;flex-direction:column;line-height:1.12;min-width:0}
-.brand .nm{font-weight:800;letter-spacing:.6px;font-size:17px;white-space:nowrap}
-.brand .nm i{color:var(--gold);font-style:normal}
-.brand .nm u{color:var(--gold2);text-decoration:none}
-.brand .sb{font-size:11px;color:var(--dim);letter-spacing:.9px;text-transform:uppercase}
-nav.menu{display:flex;gap:4px;align-items:center;margin-left:auto;flex-wrap:wrap}
-nav.menu a{padding:8px 11px;border-radius:9px;color:var(--dim);font-size:13px;
- font-weight:600;min-height:36px;display:inline-flex;align-items:center}
-nav.menu a:hover{background:var(--panel2);color:var(--txt);text-decoration:none}
-nav.menu a.on{color:var(--gold2);background:rgba(217,180,91,.10)}
-nav.menu a.soon{color:var(--dim2);cursor:default}
-.pill{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;font-weight:700;
- padding:6px 11px;border-radius:999px;border:1px solid var(--line2);
- background:var(--panel);color:var(--dim)}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--warn);
- box-shadow:0 0 8px rgba(240,180,41,.6)}
-.pill.ok .dot{background:var(--ok);box-shadow:0 0 8px rgba(57,217,138,.6)}
-/* ---- Layout ---- */
-.wrap{max-width:1120px;margin:0 auto;padding:20px 16px 60px}
-.hero{position:relative;border:1px solid var(--line);border-radius:22px;overflow:hidden;
- background:linear-gradient(160deg,var(--panel),var(--bg2));padding:26px 22px;
- box-shadow:var(--shadow);margin-bottom:18px}
-.hero::before{content:"";position:absolute;inset:0;pointer-events:none;
- background:
-  radial-gradient(520px 200px at 15% 0%,rgba(217,180,91,.13),transparent 70%),
-  radial-gradient(400px 180px at 100% 100%,rgba(110,168,254,.08),transparent 70%)}
-.hero>*{position:relative}
-.kicker{font-size:11px;letter-spacing:2.4px;text-transform:uppercase;color:var(--gold);
- font-weight:800;margin-bottom:8px}
-h1.title{font-size:clamp(25px,6.2vw,40px);margin:0 0 8px;letter-spacing:.6px;
- font-weight:800;line-height:1.05}
-h1.title em{font-style:normal;background:linear-gradient(90deg,var(--gold2),var(--gold));
- -webkit-background-clip:text;background-clip:text;color:transparent}
-.sub{color:var(--dim);margin:0 0 18px;max-width:56ch;font-size:14.5px}
-/* ---- Search ---- */
-.searchbar{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
-.field{position:relative;flex:1 1 260px;min-width:0}
-.field .ic{position:absolute;left:14px;top:50%;transform:translateY(-50%);
- width:18px;height:18px;opacity:.6;pointer-events:none}
-.field input{
- width:100%;padding:16px 14px 16px 44px;border-radius:13px;border:1px solid var(--line2);
- background:#0b0e14;color:var(--txt);font-size:17px;letter-spacing:1.2px;
- font-variant-numeric:tabular-nums;min-height:54px
-}
-.field input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(217,180,91,.16)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;
- border:1px solid transparent;border-radius:13px;font-weight:800;font-size:15px;
- padding:15px 22px;min-height:54px;cursor:pointer;color:#14110a;
- background:linear-gradient(180deg,var(--gold2),var(--gold));
- box-shadow:0 6px 18px rgba(217,180,91,.22);transition:transform .12s ease,box-shadow .12s ease;
- white-space:nowrap}
-.btn:hover{transform:translateY(-1px);box-shadow:0 9px 24px rgba(217,180,91,.3)}
-.btn:active{transform:translateY(0)}
-.btn:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:none}
-.btn.sec{background:transparent;color:var(--txt);border-color:var(--line2);box-shadow:none}
-.btn.sec:hover{border-color:var(--gold);color:var(--gold2)}
-.btn.sm{padding:9px 13px;min-height:38px;font-size:13px;border-radius:10px}
-.autoreg{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:12.5px;
- margin-top:12px;flex-wrap:wrap}
-.autoreg .tag{border:1px solid var(--line2);background:var(--panel);border-radius:999px;
- padding:4px 10px;font-weight:600}
-.hint{color:var(--dim2);font-size:12px;margin-top:9px}
-/* ---- Panels ---- */
-.panel{border:1px solid var(--line);border-radius:var(--r);background:var(--panel);
- padding:18px;margin-bottom:16px;box-shadow:var(--shadow)}
-.panel.sq{border-radius:6px}                 /* slightly angular: technical blocks */
-.panel h2{font-size:15px;margin:0 0 12px;letter-spacing:.4px}
-.dim{color:var(--dim)}
-.small{font-size:12.5px}
-/* ---- Banners ---- */
-.banner{border-left:3px solid var(--gold);background:rgba(217,180,91,.08);
- border-radius:var(--r-sm);padding:11px 14px;font-size:13px;margin-bottom:14px}
-.banner.warn{border-left-color:var(--warn);background:rgba(240,180,41,.09)}
-.banner.bad{border-left-color:var(--bad);background:rgba(242,99,126,.09)}
-.banner.ok{border-left-color:var(--ok);background:rgba(57,217,138,.09)}
-/* ---- Loading ---- */
-.load{display:none;padding:26px 4px;text-align:center}
-.load.on{display:block}
-.spin{width:44px;height:44px;margin:0 auto 12px;border-radius:50%;
- border:3px solid var(--line2);border-top-color:var(--gold);animation:sp 1s linear infinite}
-@keyframes sp{to{transform:rotate(360deg)}}
-.skel{height:13px;border-radius:7px;background:linear-gradient(90deg,#161b26,#1e2534,#161b26);
- background-size:200% 100%;animation:sh 1.4s ease-in-out infinite;margin:9px auto;max-width:340px}
-@keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
-/* ---- Player card ---- */
-.pcard{border:1px solid var(--line2);border-radius:20px;overflow:hidden;
- background:linear-gradient(165deg,var(--panel2),var(--panel));box-shadow:var(--shadow)}
-.pcard .cover{height:96px;background:
- linear-gradient(120deg,rgba(217,180,91,.22),transparent 60%),
- linear-gradient(300deg,rgba(110,168,254,.16),transparent 60%),#0d1017;
- border-bottom:1px solid var(--line)}
-.pcard .body{padding:0 18px 18px;margin-top:-46px}
-.prow{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap}
-.avatar{width:92px;height:92px;border-radius:18px;border:2px solid var(--gold);
- background:#0b0e14;object-fit:cover;flex:0 0 auto;
- box-shadow:0 8px 22px rgba(0,0,0,.5)}
-.avatar.ph{display:flex;align-items:center;justify-content:center;color:var(--dim2);
- font-size:11px;text-align:center;padding:6px}
-.pid{min-width:0;flex:1 1 220px;padding-bottom:4px}
-.pname{font-size:23px;font-weight:800;margin:0;line-height:1.15;word-break:break-word}
-.uidrow{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
-.uid{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;color:var(--dim);
- letter-spacing:.6px;word-break:break-all}
-.badges{display:flex;gap:7px;flex-wrap:wrap;margin-top:11px}
-.badge{font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;
- border:1px solid var(--line2);background:#0b0e14;color:var(--dim)}
-.badge.gold{border-color:var(--gold3);color:var(--gold2);background:rgba(217,180,91,.09)}
-.badge.ok{border-color:#1d6b47;color:var(--ok);background:rgba(57,217,138,.09)}
-.badge.warn{border-color:#6b5512;color:var(--warn);background:rgba(240,180,41,.09)}
-.badge.bad{border-color:#6b2536;color:var(--bad);background:rgba(242,99,126,.09)}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:11px;
- margin-top:18px}
-.stat{border:1px solid var(--line);border-radius:13px;background:#0d1117;padding:12px 13px;
- min-width:0}
-.stat .k{font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--dim2)}
-.stat .v{font-size:20px;font-weight:800;color:var(--gold2);margin-top:3px;
- font-variant-numeric:tabular-nums;word-break:break-word}
-.stat .v.na{color:var(--dim2);font-size:13px;font-weight:600}
-/* ---- Gallery ---- */
-.galhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px}
-.chips{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0 4px}
-.chip{font-size:12px;font-weight:600;padding:7px 12px;border-radius:999px;
- border:1px solid var(--line2);background:#0b0e14;color:var(--dim);cursor:pointer;
- min-height:34px;display:inline-flex;align-items:center}
-.chip.on{border-color:var(--gold3);color:var(--gold2);background:rgba(217,180,91,.1)}
-.grid{display:grid;gap:12px;margin-top:14px;
- grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
-.tile{border:1px solid var(--line);border-radius:15px;background:linear-gradient(180deg,#12161f,#0d1117);
- padding:11px;cursor:pointer;text-align:left;color:var(--txt);display:flex;flex-direction:column;
- gap:9px;transition:transform .12s ease,border-color .12s ease;font:inherit}
-.tile:hover{transform:translateY(-2px);border-color:var(--gold3)}
-.tile:active{transform:translateY(0)}
-.tile .frame{position:relative;width:100%;aspect-ratio:1/1;border-radius:11px;
- background:radial-gradient(circle at 50% 40%,#1a2030,#0b0e14);border:1px solid var(--line);
- display:flex;align-items:center;justify-content:center;overflow:hidden}
-.tile .frame img{width:100%;height:100%;object-fit:contain;display:block;
- opacity:0;transition:opacity .35s ease}
-.tile .frame img.on{opacity:1}
-.tile .frame .noimg{color:var(--dim2);font-size:10.5px;text-align:center;padding:8px;line-height:1.35}
-.tile .tname{font-size:13px;font-weight:700;line-height:1.3;margin:0;
- display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
- min-height:2.6em}
-.tile .tmeta{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.tile .slot{font-size:10px;letter-spacing:.6px;text-transform:uppercase;color:var(--dim2);
- font-weight:700}
-/* rarity accents, only when the catalog provides a rarity */
-.r-PURPLE .frame{border-color:#7c5cff}.r-BLUE .frame{border-color:#4f7cff}
-.r-GREEN .frame{border-color:#39d98a}.r-GOLD .frame{border-color:var(--gold)}
-.r-RED .frame{border-color:#f2637e}.r-ORANGE .frame{border-color:#f0973a}
-/* ---- Empty / error ---- */
-.empty{text-align:center;padding:34px 14px;color:var(--dim)}
-.empty svg{width:52px;height:52px;opacity:.5;margin-bottom:12px}
-.empty h3{margin:0 0 6px;color:var(--txt);font-size:16px}
-/* ---- Modal ---- */
-.modal{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;
- padding:16px;background:rgba(4,5,8,.82);backdrop-filter:blur(4px)}
-.modal.on{display:flex}
-.modal .box{width:100%;max-width:460px;max-height:90vh;overflow:auto;border:1px solid var(--gold3);
- border-radius:20px;background:linear-gradient(180deg,#141823,#0d1017);box-shadow:var(--shadow);
- padding:18px}
-.modal .big{width:100%;aspect-ratio:1/1;border-radius:15px;background:#0b0e14;
- border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
- overflow:hidden;margin-bottom:14px}
-.modal .big img{width:100%;height:100%;object-fit:contain}
-.modal h3{margin:0 0 4px;font-size:18px}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px;margin:12px 0 4px}
-.kv .k{color:var(--dim2)}
-.kv .v{color:var(--txt);word-break:break-word}
-/* ---- Footer ---- */
-footer.foot{border-top:1px solid var(--line);margin-top:10px;padding:22px 16px 40px;
- color:var(--dim2);font-size:12.5px}
-footer.foot .inner{max-width:1120px;margin:0 auto;display:flex;gap:14px;
- justify-content:space-between;flex-wrap:wrap}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media(max-width:640px){
- .wrap{padding:14px 12px 50px}.hero{padding:20px 15px;border-radius:18px}
- .grid{grid-template-columns:repeat(2,1fr);gap:10px}
- .pcard .body{padding:0 14px 16px}
- .btn{width:100%}
-}
-@media(prefers-reduced-motion:reduce){
- *{animation-duration:.001ms!important;animation-iteration-count:1!important;
-  transition-duration:.001ms!important}
-}
-"""
-
-_EMBLEM = (
-    '<svg class="emblem" viewBox="0 0 64 64" role="img" aria-label="LIKES999 GALAXY">'
-    '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
-    '<stop offset="0" stop-color="#f0d38a"/><stop offset="1" stop-color="#8a6a25"/>'
-    "</linearGradient></defs>"
-    '<path d="M32 3l25 14.5v29L32 61 7 46.5v-29z" fill="none" stroke="url(#g)" '
-    'stroke-width="2.5"/>'
-    '<path d="M32 14l4.6 10.4L47 26l-7.6 7.3 1.8 10.7L32 39.4 22.8 44l1.8-10.7L17 26l10.4-1.6z" '
-    'fill="url(#g)"/>'
-    '<circle cx="32" cy="32" r="2.6" fill="#0b0e14"/></svg>'
-)
+from . import chrome
+from .html import esc
 
 #: The one inline script. Authorised by the CSP nonce, not by 'unsafe-inline'.
 _SCRIPT = r"""
@@ -741,30 +510,17 @@ def public_profile_page(
     mode = "real" if is_real_source else "sample"
 
     return (
-        '<!doctype html><html lang="es"><head><meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
-        '<meta name="color-scheme" content="dark">'
-        '<meta name="theme-color" content="#07080c">'
-        + build_meta()
-        + "<title>LIKES999 GALAXY — Consulta de perfil</title>"
-        f"<style>{_STYLE}</style></head>"
-        f'<body data-source="{esc(mode)}">'
-        # ---- header ----
-        '<header class="top"><div class="inner">'
-        '<div class="brand">'
-        + _EMBLEM
-        + '<div class="bt"><span class="nm">LIKES <i>999</i> <u>GALAXY</u></span>'
-        '<span class="sb">Perfil Intelligence</span></div></div>'
-        '<nav class="menu" aria-label="Navegacion principal">'
-        '<a class="on" href="/consulta">Consulta</a>'
-        '<a class="soon" aria-disabled="true" title="En preparacion">Objetos</a>'
-        '<a class="soon" aria-disabled="true" title="En preparacion">Like Boost</a>'
-        '<a href="/privacidad">Privacidad</a>'
-        "</nav>"
-        + _availability(source_key, is_real_source)
-        + "</div></header>"
+        chrome.head(
+            "LIKES999 GALAXY — Consulta de perfil",
+            body_attrs=f' data-source="{esc(mode)}"',
+            description="Consulta el perfil de un jugador de Free Fire por su UID publico.",
+        )
+        # ---- header (canonical chrome; only the availability badge is local) ----
+        + chrome.header(
+            active="consulta", public=True, right=_availability(source_key, is_real_source)
+        )
         # ---- body ----
-        '<div class="wrap">'
+        + '<div class="wrap">'
         # hero / search
         '<section class="hero">'
         '<div class="kicker">Perfil Intelligence</div>'
@@ -846,12 +602,9 @@ def public_profile_page(
         # modal
         '<div class="modal" id="modal" role="dialog" aria-modal="true" '
         'aria-label="Detalle del objeto"><div class="box" id="modalbody"></div></div>'
-        # footer
-        '<footer class="foot"><div class="inner">'
-        "<span>LIKES999 GALAXY — consulta de perfiles por UID.</span>"
-        '<span><a href="/portal">Portal</a> · <a href="/privacidad">Privacidad</a></span>'
-        "</div></footer>"
-        f'<script nonce="{nonce_attr}">{_SCRIPT}</script>'
+        # footer (canonical chrome)
+        + chrome.footer()
+        + f'<script nonce="{nonce_attr}">{_SCRIPT}</script>'
         "</body></html>"
     )
 

@@ -1,7 +1,8 @@
 # MISSION 75 — Planes, pasarela de pago (fail-closed) e intervalos
 
-> **Estado:** implementado y verificado en local. La rama de trabajo es
-> `m75-planes-fail-closed`; `main` no se ha tocado desde ella.
+> **Estado:** implementado y **mergeado en `main`** (PR #1). La rama de trabajo
+> `m75-planes-fail-closed` ya no existe como linea viva: su contenido es
+> ancestro de `main`.
 >
 > **Resumen en una frase:** se publica la pagina `/planes` con los tres planes
 > oficiales y sus limites exactos, con los botones de pago **cableados pero

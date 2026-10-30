@@ -15,110 +15,40 @@ stored-XSS defect found in the old panel.
 
 from __future__ import annotations
 
+from . import chrome
 from .html import build_meta, esc, shorten_uid
 
 # --------------------------------------------------------------------------- #
 # Shared style. Inline and tiny: no CDN, no external font, no build step.
 # --------------------------------------------------------------------------- #
-_STYLE = """
-:root{--bg:#0d1017;--panel:#161b26;--line:#26303f;--txt:#e7ecf3;--dim:#93a1b5;
---accent:#f5a623;--accent2:#7c5cff;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;
---info:#60a5fa}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,
--apple-system,Segoe UI,Roboto,sans-serif}
-a{color:var(--accent)}
-/* WCAG 2.5.8: interactive targets should be at least 24x24 CSS pixels.
-   Inline links inside cards and the header were rendering at 18-23px tall. */
-header a,.card>a{display:inline-block;min-height:24px;line-height:24px}
-input[type=checkbox]{width:24px;height:24px;min-width:24px;padding:0;
-flex:0 0 auto;margin-top:1px}
-header{background:linear-gradient(90deg,#111623,#1a2233);padding:14px 18px;
-border-bottom:2px solid var(--accent);display:flex;align-items:center;
-justify-content:space-between;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
-.brand{font-weight:800;letter-spacing:.5px;font-size:17px}
-.brand i{color:var(--accent);font-style:normal}
-.brand u{color:var(--accent2);text-decoration:none}
-.wrap{max-width:1080px;margin:0 auto;padding:16px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
-padding:16px;margin-bottom:14px}
-h1{font-size:20px;margin:0 0 10px}h2{font-size:16px;margin:0 0 10px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-.stat{background:#1b2130;border:1px solid var(--line);border-radius:10px;padding:12px}
-.stat b{display:block;font-size:22px;color:var(--accent)}
-.stat span{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.4px}
-label{display:block;font-size:13px;color:var(--dim);margin:10px 0 4px}
-input,select,button,textarea{font:inherit;width:100%;padding:11px 12px;border-radius:9px;
-border:1px solid var(--line);background:#0f141d;color:var(--txt)}
-button{background:var(--accent);color:#12161f;font-weight:700;border:none;cursor:pointer;
-margin-top:12px}
-button.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
-button.danger{background:var(--bad);color:#1a0d0d}
-button:disabled{opacity:.5;cursor:not-allowed}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--dim);font-weight:600;font-size:12px;text-transform:uppercase}
-.badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700}
-.recibida,.en_cola{background:#1e3a5f;color:var(--info)}
-.enviada_por_proveedor{background:#3a2a4a;color:#c084fc}
-.incierta{background:#4a3a10;color:var(--warn)}
-.confirmada{background:#14432b;color:var(--ok)}
-.no_disponible{background:#4a3a10;color:var(--warn)}
-.rechazada,.error{background:#4a1a1a;color:var(--bad)}
-.active{background:#14432b;color:var(--ok)}
-.paused{background:#4a3a10;color:var(--warn)}
-.deleted{background:#2a3140;color:var(--dim)}
-.note{border-left:3px solid var(--accent);background:#1a1a12;padding:10px 13px;
-border-radius:6px;font-size:13px;margin-bottom:12px}
-.ok{border-left-color:var(--ok);background:#0f2018}
-.bad{border-left-color:var(--bad);background:#1f1212}
-.dim{color:var(--dim)}
-.right{text-align:right}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-/* min-width:0 lets flex children shrink below their content width. Without it
-   a long <select> or button label forces the whole row wider than the screen. */
-.row>*{flex:1 1 auto;min-width:0}
-.row input,.row select,.row button,.row form{max-width:100%}
-.pager{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:12px}
-.pager a,.pager span{padding:8px 12px;border:1px solid var(--line);border-radius:8px;
-text-decoration:none;color:var(--txt)}
-.mono{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
-.token{background:#0f141d;border:1px dashed var(--accent);border-radius:9px;
-padding:12px;font-size:13px}
-.empty{text-align:center;color:var(--dim);padding:26px 12px}
-.btn{display:inline-block;text-align:center;background:var(--accent);color:#12161f;
-font-weight:700;padding:12px 16px;border-radius:9px;text-decoration:none;
-margin-top:12px}
-.btn.sec{background:transparent;color:var(--txt);border:1px solid var(--line)}
-/* Visible, always-on notice that this is a test build. Large enough to read on
-   a phone, contrasting enough not to be missed, but not an error colour. */
-.testbar{background:#2a2410;border-bottom:1px solid #6b5a12;color:#ffd764;
-font-size:13px;font-weight:600;text-align:center;padding:8px 12px;line-height:1.35}
-.testbar strong{color:#ffe9a3}
-@media(max-width:640px){.wrap{padding:12px}th:nth-child(n+5),td:nth-child(n+5){display:none}}
-"""
+_STYLE = chrome.PREMIUM_STYLE
 
-_HEAD = """<!doctype html><html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark">""" + build_meta() + """<title>{title}</title>
-<style>{style}</style></head><body>"""
+#: Head template for every admin/public page. ``{title}`` and ``{style}`` stay
+#: as format placeholders so the existing call sites keep working; the favicon
+#: and the build marker come from the shared chrome so every surface agrees.
+_HEAD = (
+    '<!doctype html><html lang="es"><head><meta charset="utf-8">'
+    '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+    '<meta name="color-scheme" content="dark">'
+    f'<link rel="icon" href="{chrome.FAVICON}">'
+    + build_meta()
+    + '<title>{title}</title><style>{style}</style></head><body>'
+)
 
 #: Shown on every public page of the test build. Real dispatch is disabled, so
 #: the interface must say so where nobody can miss it.
-_TEST_NOTICE = (
-    '<div class="testbar" role="status">'
-    "<strong>Modo de prueba:</strong> no se envian likes reales. "
-    "No hay ningun proveedor autorizado.</div>"
-)
+_TEST_NOTICE = chrome.TESTBAR
 
 
 def _header(subtitle: str, *, links: str = "", test_notice: bool = False) -> str:
-    return (
-        f'<header><div class="brand">LIKES <i>999</i> <u>GALAXY</u></div>'
-        f'<div class="dim" style="font-size:13px">{esc(subtitle)}</div>'
-        f'<div class="row" style="flex:0 1 auto;min-width:0">{links}</div></header>'
-        + (_TEST_NOTICE if test_notice else "")
-    )
+    """Premium chrome header plus a subtitle and any page-specific links.
+
+    The admin and portal pages used to carry their own header markup and an
+    older palette, which is what made one click from ``/galaxy`` look like a
+    different app. They now share the single identity defined in ``chrome``.
+    """
+    right = f'<span class="dim small">{esc(subtitle)}</span>{links}'
+    return chrome.header(active="", right=right)
 
 
 # --------------------------------------------------------------------------- #

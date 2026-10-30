@@ -873,3 +873,13 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     (`bash backend/scripts/render_boot_check.sh`). El generador de secretos
     (`backend/scripts/render_secrets.py`) **nunca** imprime el texto plano: pide la
     contrasena por `getpass` y solo emite el hash `pbkdf2_sha256$...`. Ver M73.
+53. **La identidad visual vive en un solo modulo** (M81). `backend/app/chrome.py`
+    es la unica fuente de la paleta (`PREMIUM_STYLE`), del emblema/favicon y del
+    shell (`head()`, `header()`, `footer()`). Ninguna otra pagina declara su
+    propio `_STYLE`: `galaxy_page.py`, `plans_page.py`, `galaxy_web.py` y
+    `views.py` importan de `chrome`. El acento es azul suave (`--gold:#8fb8f0`);
+    el token `--goldw:#e6c169` queda reservado para lo que semanticamente **es**
+    dorado (rango GOLD, insignia gold). `chrome.header(public=True)` es la
+    variante de la superficie publica: omite el enlace de envio de likes porque
+    el despacho real sigue deshabilitado. `tests/test_m81_consolidation.py`
+    fija estas invariantes.

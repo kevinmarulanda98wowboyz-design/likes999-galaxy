@@ -132,3 +132,48 @@ class TestQuickAccessHasATarget:
     def test_los_accesos_rapidos_siguen_siendo_anclas_sin_recarga(self, console_script):
         assert "location.href" not in console_script
         assert "window.location" not in console_script
+
+
+# --------------------------------------------------------------------------- #
+# 4. Una sola hoja por pagina, y los limites salen de plans.py
+# --------------------------------------------------------------------------- #
+PUBLIC_PAGES = ["/", "/galaxy", "/consulta", "/planes", "/portal"]
+
+
+class TestOneStylesheetPerPage:
+    """``PREMIUM_STYLE`` y ``CONSOLE_CSS`` comparten 46 clases.
+
+    Mientras ninguna pagina cargue las dos, la colision es latente y no activa.
+    Estas pruebas fijan esa condicion: si un cambio futuro mete ambas hojas en
+    el mismo documento, la ultima en cargarse reescribiria a la otra en
+    silencio y el fallo solo apareceria en el navegador.
+    """
+
+    @pytest.mark.parametrize("path", PUBLIC_PAGES)
+    def test_cada_pagina_carga_una_sola_hoja(self, client, path):
+        body = client.get(path).text
+        assert body.count("<style") == 1, f"{path} carga mas de una hoja de estilo"
+
+    def test_la_consola_lleva_su_propia_hoja(self, client):
+        """La consola usa ``CONSOLE_CSS``; ``PREMIUM_STYLE`` es de las otras vistas."""
+        body = client.get("/galaxy").text
+        assert ".appbar" in body, "la consola no lleva su propia hoja"
+
+
+class TestDailyLimitsComeFromPlans:
+    def test_la_ui_no_inventa_un_limite_diario(self, client):
+        """No existe un "3 al dia": los topes son 1500/3500/6000, de plans.py."""
+        from app.plans import PLANS
+
+        body = client.get("/planes").text
+        for plan in PLANS:
+            shown = f"{plan.likes_per_day:,}".replace(",", ".")
+            assert shown in body, plan.code
+        assert "3 al dia" not in body
+        assert "3 por dia" not in body
+
+    def test_los_planes_declarados_son_los_tres_comerciales(self):
+        from app.plans import PLANS
+
+        assert [p.code for p in PLANS] == ["starter", "pro", "elite"]
+        assert [p.likes_per_day for p in PLANS] == [1500, 3500, 6000]

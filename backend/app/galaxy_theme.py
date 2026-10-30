@@ -102,6 +102,9 @@ svg{width:1em;height:1em;flex:0 0 auto}
 .appbar .live.on{color:var(--primary);border-color:rgba(255,153,0,.45)}
 .appbar .live.on .dot{background:var(--primary);box-shadow:0 0 8px var(--primary);
  animation:pulse 1.8s ease-in-out infinite}
+/* Fuente real pero sin credenciales: aviso, no un servicio vivo. */
+.appbar .live.warn{color:#ffd166;border-color:rgba(255,209,102,.4)}
+.appbar .live.warn .dot{background:#ffd166}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){.appbar .live.on .dot{animation:none}}
 

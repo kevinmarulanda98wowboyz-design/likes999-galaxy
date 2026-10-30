@@ -13,7 +13,7 @@ import httpx
 import pytest
 
 from app.catalog import ItemCatalog
-from app.player_profile import ProfileFetchStatus
+from app.player_profile import ProfileErrorCode, ProfileFetchStatus
 from app.profile_source import (
     HttpProfileSource,
     OfflineSampleProfileSource,
@@ -203,16 +203,30 @@ class TestParser:
 class TestOfflineSource:
     def test_returns_sample_data_flagged_as_sample(self):
         source = OfflineSampleProfileSource()
-        fetch = source.fetch("123456789")
+        fetch = source.fetch("100000001")
         assert source.returns_real_data is False
         assert fetch.found is True
         assert "EJEMPLO" in fetch.detail
 
     def test_uid_is_echoed_not_invented(self):
         source = OfflineSampleProfileSource()
-        fetch = source.fetch("987654321")
-        assert fetch.uid == "987654321"
-        assert fetch.profile.uid == "987654321"
+        fetch = source.fetch("100000001")
+        assert fetch.uid == "100000001"
+        assert fetch.profile.uid == "100000001"
+
+    def test_unknown_uid_is_not_found_rather_than_invented(self):
+        """The source must not fabricate a profile for a UID it does not know.
+
+        Answering every UID with ``Muestra-XXXX`` is what made one console show
+        a fake player while the other reported the same UID as not found.
+        """
+        source = OfflineSampleProfileSource()
+        fetch = source.fetch("123456789")
+        assert fetch.found is False
+        assert fetch.profile is None
+        assert fetch.status is ProfileFetchStatus.NO_ENCONTRADO
+        assert fetch.error_code == ProfileErrorCode.NO_ENCONTRADO.value
+        assert "Muestra-" not in fetch.detail
 
 
 class TestHttpSource:

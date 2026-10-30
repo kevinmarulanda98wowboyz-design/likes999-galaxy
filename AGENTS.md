@@ -883,3 +883,14 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     variante de la superficie publica: omite el enlace de envio de likes porque
     el despacho real sigue deshabilitado. `tests/test_m81_consolidation.py`
     fija estas invariantes.
+54. **La fuente de ejemplo solo conoce sus UIDs de demostracion** (M82).
+    `OfflineSampleProfileSource.DEMO_UIDS` (`100000001`, `200000002`,
+    `300000003`) es la unica lista que esa fuente responde. Antes respondia a
+    **cualquier** UID con un `nickname` fabricado `Muestra-XXXX`, mientras
+    `active_resolver()` — que solo conoce esos mismos tres UIDs — decia
+    `NO_ENCONTRADO`. Eso partia la app en dos verdades: `/api/public/scan`
+    (`/galaxy`) mostraba un perfil falso y `/api/public/profile` (`/consulta`)
+    decia "Perfil no encontrado" para el **mismo** UID. Un UID fuera de la lista
+    ahora devuelve `NO_ENCONTRADO`/`no_encontrado`, igual que un 404 real, y las
+    dos consolas coinciden siempre. Si se anade un UID de demo hay que anadirlo
+    en **ambos** sitios: `DEMO_UIDS` y `OfflineCatalogResolver.DEFAULT_CATALOG`.

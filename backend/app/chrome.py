@@ -365,6 +365,27 @@ h2,.galhead h2{letter-spacing:.2px}
  font-weight:700}
 .rval{font-size:20px;font-weight:800;color:var(--gold2);font-family:ui-monospace,Menlo,Consolas,monospace}
 .rval.na{color:var(--dim2);font-size:14px;font-family:inherit}
+/* M85 — banda antes/despues. Solo se dibuja con dos contadores medidos; el
+   resto del tiempo dice por que no hay numero en vez de fabricar un delta. */
+.rdelta{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;
+ margin:14px 0 4px;padding:16px 18px;border:1px solid var(--line2);border-radius:var(--r);
+ background:linear-gradient(135deg,rgba(230,193,105,.10),rgba(230,193,105,.02));
+ box-shadow:inset 0 0 0 1px rgba(230,193,105,.06)}
+.rdslot{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:88px}
+.rdk{font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--dim2);
+ font-weight:700}
+.rdv{font-size:26px;font-weight:800;color:var(--txt);
+ font-family:ui-monospace,Menlo,Consolas,monospace}
+.rdarrow{color:var(--gold2);font-size:20px;opacity:.8}
+.rdbadge{font-size:15px;font-weight:800;padding:4px 13px;border-radius:999px;
+ font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.4px}
+.rdbadge.up{color:#0d1a13;background:linear-gradient(92deg,#8fd9b0,var(--ok));
+ box-shadow:0 0 16px rgba(143,217,176,.35)}
+.rdbadge.down{color:#1a0808;background:linear-gradient(92deg,#e69a9a,#c96a6a)}
+.rdbadge.flat{color:#1a1408;background:linear-gradient(92deg,var(--gold2),var(--gold))}
+.rdelta.na{display:block;background:rgba(255,255,255,.02);border-style:dashed}
+.rdna{margin:0;color:var(--dim2);font-size:12.5px;text-align:center;line-height:1.5}
+.rdna b{color:var(--txt)}
 .meta{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:16px;padding-top:14px;
  border-top:1px solid var(--line);font-size:12.5px;color:var(--dim2)}
 .meta b{color:var(--txt);font-weight:600}
@@ -489,6 +510,25 @@ td.n{color:var(--gold2);font-weight:700}
 .faq details{border:1px solid var(--line);border-radius:12px;padding:12px 14px; background:rgba(255,255,255,.015)}
 .faq summary{cursor:pointer;font-weight:600;color:var(--txt)}
 .faq p{color:var(--dim);margin:10px 0 0;font-size:13.5px}
+/* M85 — tarjetas de herramientas propias. Mismo contrato que las de /planes:
+   una tarjeta sin binario publicado no ofrece descarga, solo su estado. */
+.card.tool{display:flex;flex-direction:column;gap:2px}
+.card.tool .thead{display:flex;align-items:center;gap:9px}
+.card.tool .tlic{color:var(--gold2);flex:none}
+.card.tool h2{margin:0;font-size:18px}
+.card.tool .tmeta{margin:10px 0 14px}
+.card.tool .btn,.card.tool .btn.off{margin-top:auto;width:100%}
+ul.chan{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+ul.chan li{font-size:13.5px;color:var(--dim)}
+ul.chan li a{color:var(--gold2)}
+/* M85 — bloques de ejemplo copiables del panel de vendedores. */
+pre.code{margin:6px 0 14px;padding:13px 14px;border-radius:12px;overflow-x:auto;
+ border:1px solid var(--line);background:rgba(6,8,14,.72);
+ font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;
+ color:var(--txt)}
+pre.code code{white-space:pre}
+.panel code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;
+ color:var(--gold2);background:rgba(230,193,105,.08);padding:1px 5px;border-radius:5px}
 .foot{border-top:1px solid var(--line);margin-top:34px}
 .foot .inner{max-width:1120px;margin:0 auto;padding:16px;display:flex;gap:12px; flex-wrap:wrap;justify-content:space-between;color:var(--dim2);font-size:12.5px}
 
@@ -553,13 +593,14 @@ def header(*, active: str, right: str = "") -> str:
         cls = "on" if key == active else ""
         return f'<a class="{cls}" href="{href}">{esc(label)}</a>'
 
-    # Una sola navegacion para toda superficie que no sea la consola: los tres
+    # Una sola navegacion para toda superficie que no sea la consola: los
     # destinos de la identidad nueva. Los enlaces heredados ("Consola UID",
     # "Enviar likes", "Vendedores") vivian aqui y duplicaban la barra inferior.
     menu = (
         nav("/galaxy", "Inicio", "inicio")
         + nav("/galaxy#perfiles", "Perfiles", "perfiles")
         + nav("/planes", "Planes", "planes")
+        + nav("/herramientas", "Herramientas", "herramientas")
     )
 
     return (

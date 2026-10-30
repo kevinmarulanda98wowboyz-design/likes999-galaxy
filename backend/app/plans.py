@@ -110,6 +110,32 @@ def get_plan(code: str) -> Plan | None:
     return _BY_CODE.get(str(code or "").strip().lower())
 
 
+def daily_limit_for_plan(code: str) -> int | None:
+    """Cuota diaria de likes del plan, o ``None`` si el codigo no existe.
+
+    Es el puente entre la membresia que se muestra en ``/planes`` y el
+    ``daily_limit`` que se graba en la licencia del cliente. Un solo mapa, de
+    modo que el limite que promete la pagina y el que aplica el servidor no
+    pueden divergir. Un plan desconocido devuelve ``None`` en vez de un valor
+    por defecto: adjudicar una cuota a un codigo que no existe seria inventarla.
+    """
+    plan = get_plan(code)
+    return None if plan is None else plan.likes_per_day
+
+
+def plan_for_daily_limit(limit: int) -> Plan | None:
+    """Plan cuyo tope diario coincide exactamente con ``limit``, o ``None``.
+
+    Se usa para etiquetar una licencia con el plan que le corresponde. Si el
+    limite no coincide con ningun plan oficial, devuelve ``None``: una licencia
+    a medida no debe presentarse como Starter, Pro o Elite.
+    """
+    for plan in PLANS:
+        if plan.likes_per_day == int(limit):
+            return plan
+    return None
+
+
 def provider_authorized() -> bool:
     """True solo si un adaptador puede realizar entregas reales autorizadas."""
     from .public_portal import has_authorized_provider
@@ -169,6 +195,8 @@ __all__ = [
     "Plan",
     "PLANS",
     "get_plan",
+    "daily_limit_for_plan",
+    "plan_for_daily_limit",
     "checkout_enabled",
     "checkout_url",
     "provider_authorized",

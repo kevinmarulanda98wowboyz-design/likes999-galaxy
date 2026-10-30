@@ -51,7 +51,7 @@ def _env_list_raw(name: str, default: list[str]) -> list[str]:
 @dataclass(frozen=True)
 class Settings:
     app_name: str = "LIKES 999"
-    version: str = "0.5.0"
+    version: str = "0.6.0"
 
     #: Build identity of the running container. Render injects the deployed
     #: commit as ``RENDER_GIT_COMMIT``; locally it is unset. ``/health``

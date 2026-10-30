@@ -176,6 +176,32 @@ def submission_page(
         "</div>"
     )
 
+    # La banda de progreso solo aparece cuando los dos contadores estan medidos.
+    # Si falta cualquiera de los dos, no hay delta que mostrar y no se dibuja:
+    # un "+0" o una flecha vacia afirmarian un cambio que nadie midio.
+    measured = likes_before is not None and likes_after is not None
+    if measured:
+        delta = likes_after - likes_before
+        delta_txt = f"+{delta}" if delta > 0 else str(delta)
+        delta_cls = "up" if delta > 0 else ("down" if delta < 0 else "flat")
+        delta_block = (
+            '<div class="rdelta" role="group" aria-label="Cambio medido del contador">'
+            '<div class="rdslot"><span class="rdk">Antes</span>'
+            f'<span class="rdv">{likes_before}</span></div>'
+            '<div class="rdarrow" aria-hidden="true">&#10230;</div>'
+            '<div class="rdslot"><span class="rdk">Despues</span>'
+            f'<span class="rdv">{likes_after}</span></div>'
+            f'<div class="rdbadge {delta_cls}">{esc(delta_txt)}</div>'
+            "</div>"
+        )
+    else:
+        delta_block = (
+            '<div class="rdelta na">'
+            '<p class="rdna">Cambio del contador <b>no disponible</b>: no hubo una '
+            "lectura antes y despues del mismo UID. Sin esa medicion no se afirma "
+            "ninguna entrega.</p></div>"
+        )
+
     # A rejected request never mints a tracking token, so its page must not show
     # the empty "Token de seguimiento" block: that would imply a registration
     # that did not happen.
@@ -195,6 +221,7 @@ def submission_page(
         + f'<div class="rflag {flag_cls}">{esc(flag)}</div>'
         + f'<h1 class="rhead">{esc(headline)}</h1>'
         + intro
+        + delta_block
         + '<div class="rows">'
         + nick_row
         + before_row
@@ -265,6 +292,57 @@ def _days_left(expires_at: str, now_iso: str) -> int | None:
     return max(0, (exp - now).days)
 
 
+def _api_block(*, base_url: str, daily_limit: int, remaining: int, reserved: int) -> str:
+    """Panel de integracion: endpoint, consumo y ejemplos copiables.
+
+    ``base_url`` es el host por el que el vendedor ha llegado, no uno inventado:
+    si se desplegara en otro dominio, el ejemplo seguiria siendo el correcto. La
+    clave no se incluye nunca — viaja en el ejemplo como marcador ``TU_API_KEY``.
+    """
+    host = (base_url or "").rstrip("/")
+    endpoint = f"{host}/api/v1/send-likes" if host else "/api/v1/send-likes"
+
+    curl = (
+        f"curl -X POST {endpoint} \\\n"
+        '  -H "X-API-Key: TU_API_KEY" \\\n'
+        '  -H "Content-Type: application/json" \\\n'
+        '  -d \'{"uid":"123456789","region":"BR","amount":10}\''
+    )
+    python = (
+        "import requests\n\n"
+        f'r = requests.post(\n    "{endpoint}",\n'
+        '    headers={"X-API-Key": "TU_API_KEY"},\n'
+        '    json={"uid": "123456789", "region": "BR", "amount": 10},\n'
+        "    timeout=15,\n)\n"
+        'print(r.json()["accepted"], r.json()["remaining_today"])'
+    )
+
+    return (
+        '<div class="panel"><div class="galhead"><h2>API de distribucion</h2>'
+        '<span class="badge info">/api/v1/send-likes</span></div>'
+        '<p class="dim small">Tu API Key autentica este endpoint mediante la '
+        'cabecera <code>X-API-Key</code> o <code>Authorization: Bearer</code>. La '
+        "cuota se descuenta de tu plan y respeta el cooldown de 24 h por UID. En "
+        "modo simulado la orden se registra y reserva cuota, pero no se confirma "
+        "ninguna entrega.</p>"
+        '<div class="gauges" style="margin-top:6px">'
+        + _gauge_html("Cuota del plan", f"{daily_limit}", 100)
+        + _gauge_html("Reservado hoy", f"{reserved}", 
+                      int(round(reserved * 100 / daily_limit)) if daily_limit else 0)
+        + _gauge_html("Restante hoy", f"{remaining}",
+                      100 - (int(round(reserved * 100 / daily_limit)) if daily_limit else 0))
+        + "</div>"
+        '<label>Ejemplo en cURL</label>'
+        f'<pre class="code"><code>{esc(curl)}</code></pre>'
+        '<label>Ejemplo en Python</label>'
+        f'<pre class="code"><code>{esc(python)}</code></pre>'
+        '<p class="dim2 small" style="margin-top:10px">Sustituye <code>TU_API_KEY</code> '
+        "por tu clave. Tu clave no se muestra en esta pagina: solo se guarda su hash, "
+        "asi que conservala donde la tengas guardada. Si la pierdes, pide una nueva."
+        "</p></div>"
+    )
+
+
 def vendors_panel(
     *,
     nonce: str,
@@ -275,6 +353,7 @@ def vendors_panel(
     message: str = "",
     message_kind: str = "",
     last_order: dict | None = None,
+    base_url: str = "",
 ) -> str:
     """Render the reseller dashboard for the authenticated API client.
 
@@ -364,6 +443,9 @@ def vendors_panel(
         "confirma ninguna entrega.</p></div>"
         + '<div class="panel"><div class="galhead"><h2>Mis API Keys</h2></div><table>'
         "<tr><th>Prefijo</th><th>Estado</th><th>Ultimo uso</th></tr>" + key_rows + "</table></div>"
+        + _api_block(
+            base_url=base_url, daily_limit=limit, remaining=remaining, reserved=reserved
+        )
         + '<div class="panel"><div class="galhead"><h2>Registrar solicitud de likes</h2>'
         '<span class="badge warn">Cooldown 24 h</span></div>'
         '<p class="dim small">Valida el UID y la region, respeta el cooldown de 24 h por UID '

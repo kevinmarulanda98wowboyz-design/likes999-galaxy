@@ -75,6 +75,18 @@ SLOTS: dict[str, dict] = {
         "href": "",
         "cta": "",
     },
+    "footer": {
+        "paid": False,
+        "icon": "chat",
+        "title": "Espacio para partners en el pie",
+        "text": (
+            "Franja discreta al final de la pagina, fuera del recorrido de "
+            "consulta. Nunca tapa contenido, no abre ventanas y no sigue al "
+            "usuario."
+        ),
+        "href": "",
+        "cta": "",
+    },
 }
 
 #: House links for the footer social bar. These are internal, public pages of

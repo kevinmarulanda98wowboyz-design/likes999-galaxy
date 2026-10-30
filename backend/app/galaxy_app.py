@@ -750,6 +750,19 @@ _SCRIPT = r"""
    },1000);
  }
  window.ejecutarConsultaConAnuncio=ejecutarConsultaConAnuncio;
+ /* La consulta directa existe de verdad: el boton dice "sin anuncio" y no debe
+    abrir el modal. Un boton que promete una cosa y hace otra es una mentira
+    pequena pero es una mentira. */
+ function consultarDirecto(){
+   var uid=($("uid")&&$("uid").value||"").trim();
+   if(!/^[0-9]{5,20}$/.test(uid)){
+     go("inicio");
+     setMsg("Introduce un UID numerico valido (solo digitos) antes de continuar.","bad");
+     return;
+   }
+   fetchProfile(uid,"");
+ }
+ window.consultarDirecto=consultarDirecto;
  var adCancel=$("ad-cancel");
  if(adCancel) adCancel.addEventListener("click",function(){
    stopAd(); pending=null; closeOv("ov-ad");
@@ -1144,7 +1157,7 @@ _SCRIPT = r"""
  });
  var bl=$("btn-likes"),bm=$("btn-more");
  if(bl) bl.addEventListener("click",function(){ejecutarConsultaConAnuncio();});
- if(bm) bm.addEventListener("click",function(){ejecutarConsultaConAnuncio();});
+ if(bm) bm.addEventListener("click",function(){consultarDirecto();});
  var br=$("btn-recharge");
  if(br) br.addEventListener("click",function(){openPay("recharge","Recarga de saldo",10);});
  Array.prototype.forEach.call(
@@ -1258,6 +1271,7 @@ def app_shell(
         + "</main>"
         + _tabbar()
         + notice
+        + slot_html("footer")
         + chrome.footer()
         + _modals(payment_mode=payment_mode)
         + '<div class="ov" id="ov-item" role="dialog" aria-modal="true" '

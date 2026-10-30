@@ -40,7 +40,10 @@ from . import db as db_module
 from . import galaxy_app
 from . import galaxy_web
 from . import plans
+from . import admin_api_keys
 from . import plans_page
+from . import tools_page
+from .plans import get_plan
 from . import public_portal
 from . import views
 from .config import settings
@@ -98,6 +101,7 @@ from .schemas import (
     ResolveRequestIn,
     SandboxDispatchIn,
     SandboxDispatchOut,
+    SendLikesOut,
     SandboxStatusOut,
     ScanEquippedItemOut,
     VerificationPolicyOut,
@@ -1665,6 +1669,76 @@ def create_order(
     )
 
 
+@app.post("/api/send-likes", response_model=SendLikesOut)
+def send_likes_endpoint(
+    payload: LikeRequestIn,
+    request: Request,
+    context: dict = Depends(licensed_client_context),
+) -> SendLikesOut:
+    """``POST /api/v1/send-likes`` — despacho para vendedores y clientes externos.
+
+    Autenticado con ``X-API-Key`` o ``Authorization: Bearer``. El plan y la cuota
+    salen de la identidad autenticada, **nunca** del cuerpo: un cliente no puede
+    subirse el limite enviando un campo.
+
+    Admite la orden por el ciclo de vida real
+    (:meth:`app.repository.SQLiteRepository.admit_order`), que en **una sola**
+    transaccion valida, aplica el cooldown por UID, comprueba la licencia y
+    reserva cuota de forma atomica. La respuesta viaja siempre con
+    ``simulated=true`` y ``confirmed=false``: una orden aceptada no es una
+    entrega, y el motor no confirma ninguna.
+
+    Una API Key inactiva o revocada no llega hasta aqui: la rechaza
+    :func:`app.security.verify_api_key` con 401. Una cuota agotada responde 429
+    sin crear orden ni consumir credito.
+    """
+    _enforce_rate_limit(check_orders(_client_ip(request)))
+    client: ApiClient = context["client"]
+    session: Session = context["session"]
+    repo = make_repository(settings.database_type, session=session, home=_state_home())
+
+    admission = repo.admit_order(
+        client=client,
+        uid=payload.uid,
+        region=payload.region,
+        amount=payload.amount,
+        idempotency_key=payload.idempotency_key,
+    )
+
+    if admission.code in ("IDEMPOTENCY_CONFLICT",):
+        raise HTTPException(
+            status_code=409,
+            detail={"code": admission.code, "message": admission.message},
+        )
+    if not admission.accepted and admission.http_status >= 400 and not admission.replayed:
+        raise HTTPException(
+            status_code=admission.http_status,
+            detail={"code": admission.code, "message": admission.message},
+        )
+
+    created_at = None
+    if admission.request is not None and admission.request.created_at:
+        created_at = admission.request.created_at.isoformat()
+
+    limit = int(context.get("daily_limit", 0) or 0)
+    reserved = int(admission.reserved_today or 0)
+    return SendLikesOut(
+        accepted=admission.accepted,
+        order_id=admission.request.id if admission.request else None,
+        task_id=admission.task.id if admission.task else "",
+        event_id=admission.event_id,
+        code=admission.code,
+        message=admission.message,
+        reserved_today=reserved,
+        remaining_today=max(0, limit - reserved),
+        daily_limit=limit,
+        replayed=admission.replayed,
+        simulated=True,
+        confirmed=False,
+        created_at=created_at,
+    )
+
+
 @app.get("/api/license", response_model=LicenseOut)
 def get_own_license(
     client: ApiClient = Depends(authenticated_client),
@@ -2260,6 +2334,23 @@ def plans_endpoint(request: Request) -> HTMLResponse:
     )
 
 
+@app.get("/herramientas", response_class=HTMLResponse)
+def tools_endpoint(request: Request) -> HTMLResponse:
+    """Pagina de herramientas y APKs propios (M85). Estatica, sin script inline.
+
+    Publica el catalogo desde ``app.tools_page.TOOLS`` (fuente unica de verdad) y
+    declara el estado real de cada herramienta. Mientras no exista un binario
+    publicado, no se ofrece ninguna descarga: la pagina informa del estado
+    "En desarrollo / Proximamente" en lugar de simular una entrega.
+    """
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    return HTMLResponse(
+        tools_page.tools_page(nonce=getattr(request.state, "csp_nonce", ""))
+    )
+
+
 @app.get("/privacidad", response_class=HTMLResponse)
 def privacy_endpoint(request: Request) -> HTMLResponse:
     """Public privacy page. Explains what is stored, why, and for how long.
@@ -2685,6 +2776,7 @@ def vendors_panel_endpoint(
             license_view=license_view(client).to_dict(),
             keys=_vendor_key_rows(session, client),
             now_iso=dt.datetime.now(dt.timezone.utc).isoformat(),
+            base_url=str(request.base_url),
         )
     )
 
@@ -3210,3 +3302,120 @@ def admin_requests(
             user=user, csrf=csrf, items=[r.to_dict() for r in rows]
         )
     )
+
+
+@app.get("/admin/api-keys", response_class=HTMLResponse)
+def admin_api_keys_page(
+    request: Request,
+    user: str = Depends(_panel_user),
+    session: Session = Depends(get_session),
+) -> HTMLResponse:
+    """Lista de clientes de API y formulario de emision (M85).
+
+    Solo muestra metadatos: nombre, prefijo, plan, cuota y estado. Nunca el hash
+    ni una clave en claro. La cuota que se muestra es la que aplica el servidor,
+    tomada de la propia fila del cliente.
+    """
+    limited = _panel_read_limit(user)
+    if limited is not None:
+        return limited
+
+    csrf = csrf_token(request.cookies.get(SESSION_COOKIE) or "")
+    rows = _api_key_rows(session)
+    return HTMLResponse(
+        admin_api_keys.admin_api_keys(user=user, csrf=csrf, rows=rows)
+    )
+
+
+@app.post("/admin/api-keys", response_class=HTMLResponse)
+def admin_api_keys_create(
+    request: Request,
+    name: str = Form(""),
+    plan: str = Form(""),
+    license_days: int = Form(365),
+    csrf_presented: str = Form("", alias="csrf_token"),
+    user: str = Depends(_panel_user),
+    session: Session = Depends(get_session),
+) -> HTMLResponse:
+    """Emite una API Key vinculada a un plan de ``app.plans`` (M85).
+
+    La cuota diaria sale del plan, nunca de un campo del formulario: asi el
+    limite que promete ``/planes`` y el que aplica el servidor no pueden divergir.
+    Un plan desconocido se rechaza sin crear nada. La clave en claro se devuelve
+    **una sola vez**, en la respuesta de esta misma peticion.
+    """
+    token = request.cookies.get(SESSION_COOKIE) or ""
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    plan_obj = get_plan(plan)
+    clean_name = name.strip()
+    csrf = csrf_token(token)
+
+    def _render(**kw) -> HTMLResponse:
+        return HTMLResponse(
+            admin_api_keys.admin_api_keys(
+                user=user, csrf=csrf, rows=_api_key_rows(session), **kw
+            )
+        )
+
+    if plan_obj is None:
+        return _render(
+            message="Plan desconocido: elige Starter, Pro o Elite.",
+            message_kind="bad",
+        )
+    if len(clean_name) < 3:
+        return _render(
+            message="El nombre debe tener al menos 3 caracteres.", message_kind="bad"
+        )
+    if session.execute(
+        select(ApiClient).where(ApiClient.name == clean_name)
+    ).scalar_one_or_none():
+        return _render(
+            message="Ya existe un cliente con ese nombre.", message_kind="bad"
+        )
+
+    full_key, prefix, key_hash = generate_api_key()
+    expires = None
+    if license_days and license_days > 0:
+        expires = annual_expiry(
+            dt.datetime.now(dt.timezone.utc), days=min(int(license_days), 3650)
+        )
+    client = ApiClient(
+        name=clean_name,
+        role=Role.OPERATOR.value,
+        key_prefix=prefix,
+        key_hash=key_hash,
+        plan_tier=plan_obj.code,
+        daily_limit=plan_obj.likes_per_day,
+        expires_at=expires,
+        license_status="active",
+    )
+    session.add(client)
+    session.commit()
+    logger.info("API Key emitida para %s (plan %s)", clean_name, plan_obj.code)
+    return _render(
+        issued_key=full_key,
+        message=f"Clave emitida para {clean_name} con el plan {plan_obj.name}.",
+        message_kind="ok",
+    )
+
+
+def _api_key_rows(session: Session) -> list[dict]:
+    """Filas de clientes de API para el panel. Nunca el hash ni la clave."""
+    clients = (
+        session.execute(select(ApiClient).order_by(ApiClient.id.desc()).limit(100))
+        .scalars()
+        .all()
+    )
+    return [
+        {
+            "name": c.name,
+            "key_prefix": c.key_prefix,
+            "plan_tier": c.plan_tier or "",
+            "daily_limit": c.daily_limit or 0,
+            "active": bool(c.active) and c.revoked_at is None,
+            "last_used_at": c.last_used_at.isoformat() if c.last_used_at else "",
+        }
+        for c in clients
+    ]

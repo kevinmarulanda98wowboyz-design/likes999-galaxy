@@ -435,6 +435,7 @@ def _admin_header(user: str, csrf: str, active: str) -> str:
         + link("/admin", "Resumen", "resumen")
         + link("/admin/participantes", "Participantes", "participantes")
         + link("/admin/solicitudes", "Solicitudes", "solicitudes")
+        + link("/admin/api-keys", "API Keys", "api-keys")
         + f'<span class="dim">{esc(user)}</span>'
         + f'<form method="post" action="/admin/logout" style="margin:0">'
         + f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'

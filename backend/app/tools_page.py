@@ -1,0 +1,179 @@
+"""LIKES999 GALAXY — pagina de Herramientas propias (M85).
+
+Espacio reservado para las herramientas y APKs que el equipo construya. Hoy no
+hay ninguna descarga publicada, y la pagina lo dice en vez de simular una:
+enseñar un boton de descarga que no lleva a ningun binario seria la misma clase
+de mentira que este proyecto evita en el resto de superficies.
+
+Lo que si es real hoy:
+
+* el **estado** de cada herramienta (``disponible`` / ``en_desarrollo``),
+  declarado aqui como fuente unica, no deducido por la vista;
+* la lista de **canales oficiales** donde se anunciara cada publicacion, para
+  que nadie tenga que descargar un APK de un sitio desconocido.
+
+Misma disciplina que ``/planes``: pagina autocontenida, sin CDN, sin fuente
+remota, sin imagen externa, y todo valor dinamico escapado con :func:`esc`.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from . import chrome
+from .ads import ad_unit_html
+from .html import esc
+
+
+@dataclass(frozen=True)
+class Tool:
+    """Una herramienta del equipo.
+
+    ``status`` es el estado real y manda sobre la interfaz: mientras sea
+    ``en_desarrollo`` no se ofrece descarga. ``size_label`` es solo texto
+    informativo y queda vacio mientras no haya binario que medir.
+    """
+
+    code: str
+    name: str
+    summary: str
+    status: str = "en_desarrollo"
+    platform: str = "Android"
+    size_label: str = ""
+    download_url: str = ""
+
+    @property
+    def available(self) -> bool:
+        """Solo hay descarga si el estado lo declara **y** hay URL real."""
+        return self.status == "disponible" and bool(self.download_url)
+
+
+#: Fuente unica de verdad del catalogo de herramientas. Anadir una entrada aqui
+#: es todo lo que hace falta para que aparezca en la pagina; no se publica
+#: ninguna descarga hasta que ``status`` pase a ``disponible`` con URL propia.
+TOOLS: tuple[Tool, ...] = (
+    Tool(
+        code="companion",
+        name="LIKES999 Companion",
+        summary="Acompanante de escritorio para seguir tus solicitudes y tu cuota "
+        "diaria sin abrir el navegador.",
+        platform="Windows",
+    ),
+    Tool(
+        code="android",
+        name="APK LIKES999 GALAXY",
+        summary="Aplicacion Android para registrar y consultar solicitudes desde el "
+        "movil, con la misma consola de UID.",
+        platform="Android",
+    ),
+    Tool(
+        code="bot",
+        name="Bot de comunidad",
+        summary="Bot para el grupo de WhatsApp y el canal de TikTok, para avisar de "
+        "cambios de estado y cuota disponible.",
+        platform="Multiplataforma",
+    ),
+)
+
+_BADGE_SOON = '<span class="badge warn">En desarrollo / Proximamente</span>'
+
+_IC_TOOL = (
+    '<svg class="tlic" width="22" height="22" viewBox="0 0 24 24" fill="none" '
+    'stroke="currentColor" stroke-width="1.8" aria-hidden="true">'
+    '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5'
+    '-2.5-2.5 2.5-2.5z"/></svg>'
+)
+
+_IC_LOCK = (
+    '<svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" '
+    'stroke="currentColor" stroke-width="2" aria-hidden="true">'
+    '<rect x="4" y="10" width="16" height="10" rx="2"/>'
+    '<path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>'
+)
+
+#: Canales oficiales donde se anunciara cada publicacion. Existen hoy; no son
+#: enlaces de descarga y por eso no se presentan como tales.
+OFFICIAL_CHANNELS: tuple[tuple[str, str], ...] = (
+    ("TikTok @kevinff.98", "https://www.tiktok.com/@kevinff.98"),
+    ("Grupo de WhatsApp", ""),
+)
+
+
+def _tool_card(tool: Tool) -> str:
+    """Una tarjeta de herramienta. Sin descarga mientras no haya binario."""
+    if tool.available:
+        action = (
+            f'<a class="btn" href="{esc(tool.download_url)}" '
+            'rel="noopener noreferrer">Descargar</a>'
+        )
+    else:
+        action = (
+            '<span class="btn off" role="button" aria-disabled="true" '
+            'title="Sin publicacion todavia">Descarga no disponible</span>'
+        )
+
+    meta = f'<span class="dim2 small">{esc(tool.platform)}</span>'
+    if tool.size_label:
+        meta += f' <span class="dim2 small">· {esc(tool.size_label)}</span>'
+
+    return (
+        f'<article class="card tool"><div class="thead">{_IC_TOOL}'
+        f'<h2>{esc(tool.name)}</h2></div>'
+        f"{_BADGE_SOON}"
+        f'<p class="sub" style="margin:10px 0 4px">{esc(tool.summary)}</p>'
+        f"<div class=\"tmeta\">{meta}</div>{action}</article>"
+    )
+
+
+def _channels_block() -> str:
+    items = ""
+    for label, url in OFFICIAL_CHANNELS:
+        if url:
+            items += (
+                f'<li><a href="{esc(url)}" rel="noopener noreferrer">{esc(label)}</a></li>'
+            )
+        else:
+            items += f"<li>{esc(label)} <span class=\"dim2 small\">(canal privado)</span></li>"
+    return (
+        '<section class="panel"><h2>Canales oficiales</h2>'
+        '<p class="dim small">Cada publicacion se anunciara unicamente por estos '
+        "canales. Cualquier APK que llegue por otra via no es nuestro y no debe "
+        "instalarse.</p>"
+        f'<ul class="chan">{items}</ul></section>'
+    )
+
+
+def tools_page(*, nonce: str) -> str:
+    """Render de ``/herramientas``. ``nonce`` autoriza el script inline de la CSP."""
+    cards = "".join(_tool_card(t) for t in TOOLS)
+
+    return (
+        chrome.head(
+            "LIKES999 GALAXY — Herramientas",
+            description="Herramientas y aplicaciones propias de LIKES999 GALAXY, en desarrollo.",
+        )
+        + chrome.header(active="herramientas")
+        + '<div class="wrap">'
+        + '<section class="hero">'
+        '<div class="kicker">Laboratorio</div>'
+        '<h1 class="title">NUESTRAS <em>HERRAMIENTAS</em></h1>'
+        '<p class="sub">Aplicaciones propias del equipo LIKES999 GALAXY. Estan en '
+        "construccion: esta pagina es su espacio oficial y avisara aqui cuando haya "
+        "algo descargable.</p>"
+        "</section>"
+        + '<div class="notice">' + _IC_LOCK + "<div>"
+        "<strong>En desarrollo / Proximamente.</strong> Todavia no hay ningun "
+        "archivo publicado. No descargues estas herramientas desde enlaces que no "
+        "sean los canales oficiales de abajo: un APK ajeno puede comprometer tu "
+        "cuenta."
+        "</div></div>"
+        + f'<div class="grid">{cards}</div>'
+        + _channels_block()
+        + ad_unit_html(nonce=nonce)
+        + "</div>"
+        + chrome.footer()
+        + "</body></html>"
+    )
+
+
+__all__ = ["Tool", "TOOLS", "tools_page"]

@@ -493,6 +493,30 @@ class LicenseOrderOut(BaseModel):
     created_at: str | None = None
 
 
+class SendLikesOut(BaseModel):
+    """Contrato de ``POST /api/v1/send-likes`` para clientes externos.
+
+    ``simulated`` y ``confirmed`` son obligatorios y viajan **siempre**: el
+    consumidor de la API no puede confundir una orden aceptada con una entrega.
+    ``remaining_today`` es la cuota que queda tras la reserva, para que el
+    vendedor pueda gobernar su propio trafico sin sondear otro endpoint.
+    """
+
+    accepted: bool
+    order_id: int | None = None
+    task_id: str = ""
+    event_id: str = ""
+    code: str = ""
+    message: str = ""
+    reserved_today: int = 0
+    remaining_today: int = 0
+    daily_limit: int = 0
+    replayed: bool = False
+    simulated: bool = True
+    confirmed: bool = False
+    created_at: str | None = None
+
+
 class LicenseOut(BaseModel):
     """Read-only license view for a client. No secrets."""
 

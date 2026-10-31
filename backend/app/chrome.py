@@ -1659,199 +1659,161 @@ body[data-shell="app"] .coinfab{bottom:calc(var(--tabh) + 16px);right:14px;
 .gx-verified{display:inline-flex;color:#e6c169;vertical-align:middle}
 .gx-verified-inline{display:inline-flex;vertical-align:middle;color:#e6c169}
 
-/* --- Portada social (feed), tema Light Glassmorphism (M89) ----------------
+/* --- Portada social (feed), tema Galaxy (Dark & Gold) ---------------------
    Vive aqui y no en su propio modulo porque la regla del proyecto es una sola
    hoja de estilo por pagina: dos hojas con clases solapadas se reescribirian en
-   silencio. Todo va bajo body.gx-feed, que solo lleva la portada, de modo que
-   el resto del sitio conserva la consola oscura. */
+   silencio. Todo va bajo body.gx-feed, que solo lleva la portada. La portada
+   usa los mismos tokens que la consola, asi que cabecera, barra inferior y
+   tarjetas leen como una sola pieza; no hay ninguna superficie clara que
+   repintar y por eso no hace falta tocar .appbar ni .mnav. */
 body.gx-feed{
   background:
-    radial-gradient(1100px 600px at 12% -8%, #dbe7ff 0%, transparent 60%),
-    radial-gradient(900px 520px at 88% 0%, #ffe6f2 0%, transparent 55%),
-    linear-gradient(180deg,#F8F9FA 0%,#E9ECEF 100%);
-  color:#1b2130; min-height:100vh;
-  /* Radio unico de la familia de tarjetas del feed. Antes cada bloque eligio
-     el suyo (14/18/20 px) y el conjunto se leia desigual; el hero conserva su
+    radial-gradient(1100px 600px at 12% -8%, rgba(230,193,105,.10) 0%, transparent 60%),
+    radial-gradient(900px 520px at 88% 0%, rgba(90,116,234,.09) 0%, transparent 55%),
+    linear-gradient(180deg,#0a0b0e 0%,#0d1017 100%);
+  color:#e9edf5; min-height:100vh;
+  /* Radio unico de la familia de tarjetas del feed: antes cada bloque eligio el
+     suyo (14/18/20 px) y el conjunto se leia desigual. El hero conserva un
      radio mayor porque es la pieza destacada, no una tarjeta mas. */
   --gx-r:16px;
+  /* Tokens del tema de la portada. Se declaran bajo body.gx-feed, no en :root,
+     para que solo el feed los herede y ninguna otra vista cambie de color. */
+  --gx-card:rgba(24,25,31,.62);
+  --gx-line:rgba(230,193,105,.20);
+  --gx-line-soft:rgba(255,255,255,.09);
+  --gx-txt:#e9edf5;
+  --gx-dim2:#a8b2c4;
+  --gx-dim3:#7a86a0;
 }
-body.gx-feed .foot{color:#5a6478}
-/* La portada es clara pero reutiliza la barra del armazon, que nace oscura
-   para la consola. Sin este bloque la cabecera quedaba como una franja negra
-   pegada a un fondo blanco: el choque mas visible del rediseno. Se repinta
-   aqui, y solo aqui, con el mismo cristal esmerilado claro del resto del feed;
-   las demas superficies conservan su consola oscura. */
-body.gx-feed .appbar{
-  background:rgba(255,255,255,.72);
-  border-bottom:1px solid rgba(120,140,190,.28);
-  box-shadow:0 1px 0 rgba(255,255,255,.9),0 14px 34px -30px rgba(31,49,90,.55)}
-body.gx-feed .bname{
-  background:linear-gradient(92deg,#a5812f,#6f5a24 60%,#8a6f2f);
-  -webkit-background-clip:text;background-clip:text;color:transparent}
-body.gx-feed .bsub{color:#7a86a0}
-body.gx-feed .appbar nav.menu a{color:#4d586e}
-body.gx-feed .appbar nav.menu a:hover{
-  color:#141a28;background:rgba(74,99,216,.10)}
-body.gx-feed .appbar nav.menu a.on{
-  color:#33409c;border-color:rgba(74,99,216,.42);
-  background:linear-gradient(180deg,rgba(74,99,216,.12),rgba(74,99,216,.07))}
-body.gx-feed .mnav>summary{
-  border-color:rgba(120,140,190,.34);background:rgba(255,255,255,.9);color:#33405c}
-body.gx-feed .mnav>summary:hover{border-color:#4a63d8;color:#33409c}
-body.gx-feed .mnav .drawer{
-  background:rgba(255,255,255,.96);border-color:rgba(120,140,190,.32);
-  box-shadow:0 26px 60px -30px rgba(31,49,90,.5)}
-body.gx-feed .mnav .drawer .dh{color:#7a86a0}
-body.gx-feed .mnav .drawer a{
-  background:rgba(255,255,255,.9);border-color:rgba(120,140,190,.26);color:#33405c}
-body.gx-feed .mnav .drawer a:hover{
-  background:rgba(74,99,216,.10);border-color:#4a63d8;color:#141a28}
-body.gx-feed .mnav .drawer a svg{color:#4a63d8}
-body.gx-feed .appbar .live{
-  color:#5a6478;border-color:rgba(120,140,190,.34);background:rgba(255,255,255,.85)}
-body.gx-feed .appbar .live.on{color:#8a5a12;border-color:rgba(214,146,52,.5)}
-body.gx-feed .appbar .live.warn{color:#8a5a12;border-color:rgba(214,146,52,.45)}
-body.gx-feed .uchip{
-  border-color:rgba(120,140,190,.34);background:rgba(255,255,255,.9);color:#33405c}
-body.gx-feed .uchip:hover{border-color:#4a63d8}
-body.gx-feed .uchip .urole{color:#7a86a0}
-body.gx-feed .coin{
-  background:rgba(230,193,105,.16);border-color:rgba(160,124,40,.5);color:#7a5c14}
-body.gx-feed .coin:hover{border-color:#a5812f}
-body.gx-feed .appbar .hback{
-  border-color:rgba(120,140,190,.34);background:rgba(255,255,255,.9);color:#33405c}
-body.gx-feed .appbar .hback:hover{border-color:#4a63d8;color:#33409c}
-body.gx-feed .appbar .cta{box-shadow:0 8px 20px -12px rgba(201,163,77,.9)}
-/* El slot publicitario tambien nace oscuro. En la columna lateral del feed se
-   repinta como una tarjeta mas del tema claro, para que no lea como un parche. */
-body.gx-feed .adslot{
-  background:rgba(255,255,255,.66);border-color:rgba(120,140,190,.4);
-  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-body.gx-feed .adslot .slabel{
-  background:#eef2f9;border-color:rgba(120,140,190,.4);color:#5a6478}
+body.gx-feed .foot{color:var(--gx-dim3)}
 .gx-wrap{max-width:1120px;margin:0 auto;padding:22px 16px 64px}
 .gx-hero{
-  background:rgba(255,255,255,.62);backdrop-filter:blur(18px) saturate(140%);
+  background:linear-gradient(180deg,rgba(30,30,36,.72),rgba(18,19,24,.78));
+  backdrop-filter:blur(18px) saturate(140%);
   -webkit-backdrop-filter:blur(18px) saturate(140%);
-  border:1px solid rgba(255,255,255,.85);border-radius:24px;padding:30px 28px;
-  box-shadow:0 18px 48px rgba(31,49,90,.10);
+  border:1px solid var(--gx-line);border-radius:24px;padding:30px 28px;
+  box-shadow:0 24px 60px -34px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.05);
 }
 .gx-kicker{
   display:inline-block;font-size:12px;font-weight:700;letter-spacing:.14em;
-  text-transform:uppercase;color:#4a63d8;
-  background:rgba(74,99,216,.10);border-radius:999px;padding:5px 12px;
+  text-transform:uppercase;color:var(--gold2);
+  background:rgba(230,193,105,.12);border:1px solid rgba(230,193,105,.28);
+  border-radius:999px;padding:5px 12px;
 }
 .gx-hero h1{
   margin:14px 0 8px;font-size:clamp(30px,5vw,46px);line-height:1.05;
-  letter-spacing:-.02em;color:#141a28;
+  letter-spacing:-.02em;color:#f3f6fc;
 }
-.gx-lead{margin:0 0 18px;color:#4d586e;font-size:16px;max-width:62ch}
+.gx-lead{margin:0 0 18px;color:var(--gx-dim2);font-size:16px;max-width:62ch}
 .gx-actions{display:flex;flex-wrap:wrap;gap:10px}
 .gx-btn{
   display:inline-flex;align-items:center;gap:8px;border:0;cursor:pointer;
-  font:inherit;font-weight:650;font-size:14px;padding:11px 18px;border-radius:12px;
-  background:linear-gradient(180deg,#5a74ea,#4459cf);color:#fff;text-decoration:none;
-  box-shadow:0 8px 20px rgba(68,89,207,.28);transition:transform .12s ease,box-shadow .12s ease;
+  font:inherit;font-weight:700;font-size:14px;padding:11px 18px;border-radius:12px;
+  background:var(--grad-button);color:#231703;text-decoration:none;
+  box-shadow:0 10px 24px -12px rgba(230,193,105,.85);
+  transition:transform .12s ease,box-shadow .12s ease;
 }
-.gx-btn:hover{transform:translateY(-1px);box-shadow:0 12px 26px rgba(68,89,207,.34)}
+.gx-btn:hover{transform:translateY(-1px);box-shadow:0 14px 30px -12px rgba(230,193,105,.95)}
 .gx-sec{
-  background:rgba(255,255,255,.75);color:#33405c;
-  border:1px solid rgba(120,140,190,.32);box-shadow:none;
+  background:rgba(255,255,255,.05);color:var(--gx-txt);
+  border:1px solid var(--gx-line-soft);box-shadow:none;
 }
 .gx-note{
   margin:16px 0 0;padding:13px 16px;border-radius:14px;font-size:14px;
-  background:rgba(255,255,255,.66);border:1px solid rgba(120,140,190,.28);
-  color:#43506b;backdrop-filter:blur(12px);
+  background:var(--gx-card);border:1px solid var(--gx-line-soft);
+  color:var(--gx-dim2);backdrop-filter:blur(12px);
 }
-.gx-note.gx-ok{background:rgba(226,247,235,.8);border-color:rgba(52,168,110,.35);color:#1f6b45}
-.gx-note.gx-warn{background:rgba(255,241,224,.85);border-color:rgba(214,146,52,.38);color:#8a5a12}
+.gx-note.gx-ok{
+  background:rgba(34,181,115,.12);border-color:rgba(34,181,115,.34);color:#7ee0ac}
+.gx-note.gx-warn{
+  background:rgba(230,193,105,.12);border-color:rgba(230,193,105,.36);color:#f0d79b}
 .gx-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;margin-top:20px}
 @media(max-width:900px){.gx-grid{grid-template-columns:1fr}}
 .gx-col{min-width:0}
 .gx-compose{
-  background:rgba(255,255,255,.72);backdrop-filter:blur(16px) saturate(140%);
+  background:var(--gx-card);backdrop-filter:blur(16px) saturate(140%);
   -webkit-backdrop-filter:blur(16px) saturate(140%);
-  border:1px solid rgba(255,255,255,.9);border-radius:var(--gx-r);padding:16px;
-  box-shadow:0 12px 34px rgba(31,49,90,.09);margin-bottom:18px;
+  border:1px solid var(--gx-line);border-radius:var(--gx-r);padding:16px;
+  box-shadow:0 18px 44px -30px rgba(0,0,0,.95);margin-bottom:18px;
 }
 .gx-compose textarea{
   width:100%;box-sizing:border-box;resize:vertical;border-radius:14px;padding:12px 14px;
-  border:1px solid rgba(120,140,190,.34);background:rgba(255,255,255,.9);
-  font:inherit;font-size:15px;color:#1b2130;min-height:76px;
+  border:1px solid var(--gx-line-soft);background:rgba(5,8,11,.55);
+  font:inherit;font-size:15px;color:var(--gx-txt);min-height:76px;
 }
 .gx-compose textarea:focus,.gx-compose input:focus,.gx-compose select:focus{
-  outline:2px solid rgba(90,116,234,.45);outline-offset:1px;
+  outline:2px solid rgba(230,193,105,.5);outline-offset:1px;
 }
 .gx-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
 .gx-row input,.gx-row select{
-  border-radius:11px;padding:10px 12px;border:1px solid rgba(120,140,190,.34);
-  background:rgba(255,255,255,.9);font:inherit;font-size:14px;color:#1b2130;
+  border-radius:11px;padding:10px 12px;border:1px solid var(--gx-line-soft);
+  background:rgba(5,8,11,.55);font:inherit;font-size:14px;color:var(--gx-txt);
 }
 .gx-row input{width:150px}
 .gx-row .gx-btn{margin-left:auto}
 .gx-guest{display:flex;flex-direction:column;gap:12px}
-.gx-guest p{margin:0;color:#43506b;font-size:14px}
+.gx-guest p{margin:0;color:var(--gx-dim2);font-size:14px}
 .gx-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .gx-post{
   display:flex;gap:13px;padding:16px;margin-bottom:12px;position:relative;
-  background:rgba(255,255,255,.7);backdrop-filter:blur(14px) saturate(140%);
+  background:var(--gx-card);backdrop-filter:blur(14px) saturate(140%);
   -webkit-backdrop-filter:blur(14px) saturate(140%);
-  border:1px solid rgba(255,255,255,.9);border-radius:var(--gx-r);
-  box-shadow:0 10px 28px rgba(31,49,90,.08);
+  border:1px solid var(--gx-line-soft);border-radius:var(--gx-r);
+  box-shadow:0 18px 44px -32px rgba(0,0,0,.95);
 }
 .gx-av{
   flex:0 0 44px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;
-  font-weight:750;font-size:15px;color:#fff;letter-spacing:.02em;
-  background:linear-gradient(140deg,#6d84ef,#9a6de8);
+  font-weight:750;font-size:15px;color:#231703;letter-spacing:.02em;
+  background:linear-gradient(140deg,#ffe9b8,#e6c169 55%,#c9a34d);
 }
 .gx-body{min-width:0;flex:1}
 .gx-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.gx-name{font-weight:700;color:#141a28;font-size:15px}
-.gx-handle{color:#7a86a0;font-size:13px}
-.gx-meta{color:#8a94a8;font-size:12.5px;margin-left:auto}
-.gx-text{margin:7px 0 0;color:#2c3547;font-size:15px;line-height:1.55;word-wrap:break-word}
+.gx-name{font-weight:700;color:#f3f6fc;font-size:15px}
+.gx-handle{color:var(--gx-dim3);font-size:13px}
+.gx-meta{color:var(--gx-dim3);font-size:12.5px;margin-left:auto}
+.gx-text{margin:7px 0 0;color:#dde3ee;font-size:15px;line-height:1.55;word-wrap:break-word}
 .gx-del{margin:0}
 .gx-del button{
-  border:0;background:transparent;color:#9aa4b8;cursor:pointer;font-size:19px;
+  border:0;background:transparent;color:var(--gx-dim3);cursor:pointer;font-size:19px;
   line-height:1;padding:2px 6px;border-radius:8px;
 }
-.gx-del button:hover{background:rgba(214,80,80,.12);color:#c14b4b}
+.gx-del button:hover{background:rgba(214,80,80,.16);color:#ff9b9b}
 .gx-empty{
   text-align:center;padding:38px 20px;border-radius:var(--gx-r);
-  background:rgba(255,255,255,.6);border:1px dashed rgba(120,140,190,.4);color:#5a6478;
+  background:var(--gx-card);border:1px dashed rgba(230,193,105,.3);color:var(--gx-dim2);
 }
-.gx-empty h3{margin:0 0 6px;color:#2c3547}
+.gx-empty h3{margin:0 0 6px;color:#f3f6fc}
 .gx-empty p{margin:0;font-size:14px}
 .gx-side{display:flex;flex-direction:column;gap:14px}
 .gx-card{
-  background:rgba(255,255,255,.66);backdrop-filter:blur(14px);
+  background:var(--gx-card);backdrop-filter:blur(14px);
   -webkit-backdrop-filter:blur(14px);
-  border:1px solid rgba(255,255,255,.9);border-radius:var(--gx-r);padding:16px 18px;
-  box-shadow:0 10px 28px rgba(31,49,90,.07);
+  border:1px solid var(--gx-line-soft);border-radius:var(--gx-r);padding:16px 18px;
+  box-shadow:0 18px 44px -34px rgba(0,0,0,.95);
 }
-.gx-card h3{margin:0 0 7px;font-size:14.5px;color:#1b2130}
-.gx-dim{margin:0;color:#5a6478;font-size:13.5px;line-height:1.5}
+.gx-card h3{margin:0 0 7px;font-size:14.5px;color:#f3f6fc}
+.gx-dim{margin:0;color:var(--gx-dim2);font-size:13.5px;line-height:1.5}
 
 /* Desglose de likes entregados. El verde brillante marca un dato real: solo se
    pinta cuando la publicacion nace de una orden con likes certificados. */
 .gx-likesrow{display:flex;align-items:center;gap:9px;margin-top:9px}
 .gx-likes{
   display:inline-block;font-weight:750;font-size:14.5px;letter-spacing:.01em;
-  color:#0f9d58;background:rgba(15,157,88,.12);
-  border:1px solid rgba(15,157,88,.3);border-radius:999px;padding:3px 11px;
+  color:#7ee0ac;background:rgba(34,181,115,.14);
+  border:1px solid rgba(34,181,115,.34);border-radius:999px;padding:3px 11px;
 }
-.gx-likes-total{color:#6b7688;font-size:12.5px}
+.gx-likes-total{color:var(--gx-dim3);font-size:12.5px}
 .gx-rank{margin-top:9px;border-radius:7px;display:block}
 /* Sello corporativo: solo lo llevan las publicaciones de la propia plataforma. */
 .gx-official{
   font-size:10.5px;font-weight:750;letter-spacing:.09em;text-transform:uppercase;
-  color:#4a3bbf;background:rgba(90,116,234,.14);
-  border:1px solid rgba(90,116,234,.34);border-radius:6px;padding:2px 7px;
+  color:#f0d79b;background:rgba(230,193,105,.14);
+  border:1px solid rgba(230,193,105,.34);border-radius:6px;padding:2px 7px;
 }
 /* Aviso de moderacion antes de enviar (el servidor decide igual). */
 .gx-modwarn{
-  margin-top:9px;font-size:13px;color:#8a5a12;background:rgba(255,241,224,.9);
-  border:1px solid rgba(214,146,52,.4);border-radius:11px;padding:8px 11px;
+  margin-top:9px;font-size:13px;color:#f0d79b;background:rgba(230,193,105,.12);
+  border:1px solid rgba(230,193,105,.36);border-radius:11px;padding:8px 11px;
 }
 
 /* Avisos flotantes de pedidos recientes (anonimizados). Esquina inferior
@@ -1864,19 +1826,20 @@ body.gx-feed .adslot .slabel{
 }
 .gx-toast{
   display:flex;align-items:center;gap:8px;flex-wrap:wrap;
-  font-size:13px;color:#2c3547;
-  background:rgba(255,255,255,.86);backdrop-filter:blur(14px);
+  font-size:13px;color:#dde3ee;
+  background:linear-gradient(180deg,rgba(30,30,36,.95),rgba(16,17,21,.97));
+  backdrop-filter:blur(14px);
   -webkit-backdrop-filter:blur(14px);
-  border:1px solid rgba(255,255,255,.95);border-radius:13px;
-  padding:9px 13px;box-shadow:0 12px 30px rgba(31,49,90,.16);
+  border:1px solid rgba(230,193,105,.24);border-radius:13px;
+  padding:9px 13px;box-shadow:0 24px 54px -28px rgba(0,0,0,.98);
   animation:gx-fade 6s ease forwards;
 }
 .gx-toast-dot{
   width:7px;height:7px;border-radius:50%;background:#22b573;flex:0 0 auto;
   box-shadow:0 0 0 3px rgba(34,181,115,.18);
 }
-.gx-toast-uid{color:#7a86a0;font-size:12px}
-.gx-toast-when{margin-left:auto;color:#8a94a8;font-size:11.5px}
+.gx-toast-uid{color:var(--gx-dim3);font-size:12px}
+.gx-toast-when{margin-left:auto;color:var(--gx-dim3);font-size:11.5px}
 @keyframes gx-fade{
   0%{opacity:0;transform:translateY(8px)}
   10%,80%{opacity:1;transform:none}
@@ -1886,10 +1849,9 @@ body.gx-feed .adslot .slabel{
   .gx-toast{animation:none}
 }
 @media(max-width:640px){
-  .gx-toasts{left:10px;right:10px;bottom:10px;max-width:none}
+  .gx-toasts{left:10px;right:10px;bottom:calc(var(--tabh) + 10px);max-width:none}
 }
-@media(prefers-reduced-motion:reduce){.gx-btn{transition:none}}
-"""
+@media(prefers-reduced-motion:reduce){.gx-btn{transition:none}}"""
 
 #: La hoja unica del sitio: el estilo premium mas el armazon compartido.
 PREMIUM_STYLE = PREMIUM_STYLE + SHELL_CSS
@@ -2108,13 +2070,7 @@ def render(name: str, *, alt: str, cls: str = "rframe", tag: str = "") -> str:
     )
 
 
-def head(
-    title: str,
-    *,
-    body_attrs: str = "",
-    description: str = "",
-    scheme: str = "dark",
-) -> str:
+def head(title: str, *, body_attrs: str = "", description: str = "") -> str:
     # Sharing metadata without an absolute URL: og:url/og:image would need a
     # public base URL the deployment has not declared, so only the URL-free tags
     # are emitted. A relative or guessed host in a preview card would be a lie.
@@ -2129,8 +2085,8 @@ def head(
     return (
         '<!doctype html><html lang="es"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
-        f'<meta name="color-scheme" content="{esc(scheme)}">'
-        f'<meta name="theme-color" content="{"#F8F9FA" if scheme == "light" else "#0a0b0e"}">'
+        '<meta name="color-scheme" content="dark">'
+        '<meta name="theme-color" content="#0a0b0e">'
         # Self-contained favicon: an inline SVG data URI. No request, no file to
         # deploy, and it removes the "/favicon.ico 404" noise on every page load.
         f'<link rel="icon" href="{FAVICON}">'

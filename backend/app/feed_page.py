@@ -279,9 +279,7 @@ def feed_page(
     mod_script = _moderation_script(nonce) if user else ""
 
     return (
-        chrome.head(
-            BRAND.full_name, body_attrs=' class="gx-feed"', scheme="light"
-        )
+        chrome.head(BRAND.full_name, body_attrs=' class="gx-feed"')
         + chrome.header(active="", user=user)
         + '<main class="gx-wrap">'
         + '<section class="gx-hero">'

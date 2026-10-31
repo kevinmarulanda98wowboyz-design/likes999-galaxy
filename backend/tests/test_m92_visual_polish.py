@@ -1,14 +1,12 @@
-"""M92: pulido visual del feed claro, contadores honestos y aislamiento intacto.
+"""M92: tema Galaxy de la portada, contadores honestos y aislamiento intacto.
 
 Fija lo que un cambio de diseno puede romper en silencio:
 
-* **El feed claro no arrastra la barra oscura.** La portada reutiliza el armazon
-  comun, asi que la barra nace oscura; el override ``body.gx-feed .appbar`` es
-  lo unico que impide la franja negra sobre fondo blanco. Si alguien lo borra,
-  el choque vuelve y ninguna otra prueba lo notaria.
-* **La portada declara esquema claro.** ``color-scheme`` y ``theme-color``
-  mandan al navegador pintar scrollbars y barras de sistema: en la portada clara
-  deben ser claros, y en la consola oscura deben seguir oscuros.
+* **Una sola paleta en toda la web.** La portada comparte el tema oscuro de la
+  consola (Dark & Gold), asi que la cabecera del armazon encaja sin repintarse.
+  Si alguien reintrodujera una segunda paleta, estas pruebas lo detectan.
+* **Nada de claros sueltos.** El fondo claro retirado no puede reaparecer en
+  ninguna ruta publica.
 * **Los contadores del perfil salen de la base.** Un contador nuevo solo se
   pinta si tiene una fuente medida; jamas se inventa un "Seguidores" que nadie
   ha ganado.
@@ -41,44 +39,44 @@ def _register(client, email="jugador@example.com", password="contrasena123"):
 
 
 # =========================================================================== #
-# 1. La barra del armazon se repinta sobre el feed claro
+# 1. La portada comparte el tema de la consola (Dark & Gold)
 # =========================================================================== #
-class TestFeedRepaintsTheSharedHeader:
-    def test_the_feed_override_exists_in_the_stylesheet(self, client):
-        """Sin esta regla, la barra oscura vuelve sobre el fondo blanco."""
+class TestFeedSharesTheConsoleTheme:
+    def test_the_feed_does_not_repaint_the_shared_header(self, client):
+        """La portada ya es oscura, asi que la cabecera del armazon encaja sola.
+
+        Antes la portada era clara y llevaba un override de ``.appbar``; al
+        volver al tema Galaxy ese override sobra y su vuelta seria la senal de
+        que alguien reintrodujo una segunda paleta.
+        """
         body = client.get("/").text
-        assert "body.gx-feed .appbar" in body
+        assert "body.gx-feed .appbar" not in body
 
-    def test_the_override_is_scoped_to_the_feed(self, client):
-        """Las demas superficies conservan su consola oscura: el override no
-        puede ser una regla global que aclare toda la web."""
-        for path in ("/galaxy", "/planes", "/privacidad", "/portal"):
-            assert "body.gx-feed .appbar" in client.get(path).text, (
-                f"{path} no carga la hoja del armazon"
-            )
-        # El marcador del override viaja en la hoja compartida, pero el cuerpo
-        # que lo activa (``class="gx-feed"``) solo lo lleva la portada.
-        for path in ("/galaxy", "/planes", "/privacidad", "/portal"):
-            assert 'class="gx-feed"' not in client.get(path).text, path
-
-    def test_the_light_theme_declares_a_light_color_scheme(self, client):
+    def test_the_feed_declares_the_dark_color_scheme(self, client):
         body = client.get("/").text
-        assert '<meta name="color-scheme" content="light">' in body
-        assert '<meta name="theme-color" content="#F8F9FA">' in body
+        assert '<meta name="color-scheme" content="dark">' in body
+        assert '<meta name="theme-color" content="#0a0b0e">' in body
 
-    def test_the_dark_surfaces_keep_the_dark_color_scheme(self, client):
-        for path in ("/galaxy", "/planes", "/privacidad", "/portal"):
+    def test_every_surface_declares_the_dark_color_scheme(self, client):
+        for path in ("/", "/galaxy", "/planes", "/privacidad", "/portal"):
             body = client.get(path).text
             assert '<meta name="color-scheme" content="dark">' in body, path
 
 
 # =========================================================================== #
-# 2. Coherencia del tema claro: degradado y radio unico
+# 2. Coherencia del tema Galaxy: fondo oscuro, dorado y radio unico
 # =========================================================================== #
-class TestLightThemeTokens:
-    def test_the_feed_uses_the_requested_gradient(self, client):
+class TestGalaxyThemeTokens:
+    def test_the_feed_uses_a_dark_background(self, client):
         body = client.get("/").text
-        assert "linear-gradient(180deg,#F8F9FA 0%,#E9ECEF 100%)" in body
+        assert "linear-gradient(180deg,#0a0b0e 0%,#0d1017 100%)" in body
+
+    def test_no_light_palette_leaks_into_any_surface(self, client):
+        """Ninguna ruta puede volver a servir el fondo claro retirado."""
+        for path in ("/", "/galaxy", "/planes", "/privacidad", "/portal"):
+            body = client.get(path).text
+            assert "#F8F9FA" not in body, path
+            assert "#E9ECEF" not in body, path
 
     def test_the_feed_family_shares_one_radius_token(self, client):
         """Las tarjetas del feed comparten ``--gx-r``: antes cada bloque eligio
@@ -86,6 +84,10 @@ class TestLightThemeTokens:
         body = client.get("/").text
         assert "--gx-r:16px" in body
         assert body.count("var(--gx-r)") >= 3
+
+    def test_the_feed_keeps_the_gold_accent(self, client):
+        body = client.get("/").text
+        assert "#e6c169" in body
 
 
 # =========================================================================== #

@@ -256,6 +256,7 @@ def upgrade() -> None:
     sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('last_login_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('avatar', sa.String(length=32), nullable=False),
     sa.CheckConstraint('credits_balance >= 0', name='ck_users_credits_non_negative'),
     sa.CheckConstraint('sends_today >= 0', name='ck_users_sends_non_negative'),
     sa.PrimaryKeyConstraint('id')

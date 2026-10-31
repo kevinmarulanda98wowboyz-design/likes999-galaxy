@@ -35,66 +35,160 @@ def _auth_shell(*, title: str, body: str, nonce: str) -> str:
     return (
         chrome.head(f"LIKES999 GALAXY — {title}")
         + chrome.header(active="cuenta")
-        + '<div class="wrap" style="max-width:520px">'
         + body
-        + "</div>"
         + chrome.footer()
         + "</body></html>"
     )
 
 
+def _afield(
+    *,
+    field_id: str,
+    name: str,
+    label: str,
+    icon: str,
+    type_: str = "text",
+    autocomplete: str = "",
+    placeholder: str = "",
+    extra: str = "",
+) -> str:
+    """Un campo del formulario de acceso: etiqueta, icono y entrada."""
+    ac = f' autocomplete="{esc(autocomplete)}"' if autocomplete else ""
+    return (
+        f'<div class="afield"><label for="{esc(field_id)}">{esc(label)}</label>'
+        f'<div class="ainput">{chrome.icon(icon)}'
+        f'<input id="{esc(field_id)}" name="{esc(name)}" type="{esc(type_)}"{ac} '
+        f'required placeholder="{esc(placeholder)}">{extra}</div></div>'
+    )
+
+
+def _peek_button() -> str:
+    """Boton de "ver contrasena". Es un boton normal: sin JS no hace nada y el
+    campo sigue funcionando, asi que no hay camino roto si el script no corre."""
+    return (
+        '<button type="button" class="apeek" data-peek aria-pressed="false" '
+        'aria-label="Mostrar contrasena">'
+        f'<span class="on">{chrome.icon("eye")}</span>'
+        f'<span class="off">{chrome.icon("eyeoff")}</span></button>'
+    )
+
+
+#: Script del boton de "ver contrasena". Va con el nonce de la respuesta, como el
+#: resto de scripts inline de la web.
+_PEEK_JS = (
+    "(function(){var b=document.querySelector('[data-peek]');if(!b)return;"
+    "var i=document.getElementById('l_pass');if(!i)return;"
+    "b.addEventListener('click',function(){var s=i.type==='password';"
+    "i.type=s?'text':'password';b.classList.toggle('on',s);"
+    "b.setAttribute('aria-pressed',s?'true':'false');"
+    "b.setAttribute('aria-label',s?'Ocultar contrasena':'Mostrar contrasena');"
+    "i.focus();});})();"
+)
+
+
+def _auth_script(nonce: str) -> str:
+    return f'<script nonce="{esc(nonce)}">{_PEEK_JS}</script>' if nonce else ""
+
+
 def register_page(*, csrf: str, message: str = "", message_kind: str = "") -> str:
     """Formulario de alta. Anuncia el bono de 20 creditos sin exagerarlo."""
+    bonus = int(settings.welcome_bonus_credits)
     body = (
-        '<section class="hero" style="padding-top:18px">'
-        '<div class="kicker">Cuenta gratis</div>'
-        '<h1 class="title" style="font-size:32px">CREA TU <em>CUENTA</em></h1>'
-        f'<p class="sub">Registrate y recibe <b>{int(settings.welcome_bonus_credits)} '
-        "creditos de bienvenida</b> para tu primer envio. Sin tarjeta y sin letra "
-        "pequeña.</p></section>"
+        '<div class="authwrap">'
         + _notice(message, message_kind)
-        + '<div class="card"><form method="post" action="/cuenta/registro">'
+        + '<div class="authcard">'
+        '<div class="authhead">'
+        f'<span class="authemblem" aria-hidden="true">{chrome.icon("spark")}</span>'
+        "<h1>CREA TU CUENTA</h1>"
+        f"<p>Recibe <b>{bonus} creditos de bienvenida</b> para tu primer envio. "
+        "Sin tarjeta y sin letra pequeña.</p></div>"
+        '<form class="authform" method="post" action="/cuenta/registro">'
         f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
-        '<div class="field"><label for="r_email">Email</label>'
-        '<input id="r_email" name="email" type="email" autocomplete="email" '
-        'required maxlength="255" placeholder="tu@email.com"></div>'
-        '<div class="field" style="margin-top:12px"><label for="r_pass">Contrasena</label>'
-        f'<input id="r_pass" name="password" type="password" autocomplete="new-password" '
-        f'required minlength="{int(MIN_PASSWORD_LENGTH)}" '
-        'placeholder="Minimo 8 caracteres"></div>'
-        '<button class="btn" type="submit" style="margin-top:16px">Crear cuenta</button>'
+        + _afield(
+            field_id="r_email",
+            name="email",
+            label="Email",
+            icon="mail",
+            type_="email",
+            autocomplete="email",
+            placeholder="tu@email.com",
+        )
+        + _afield(
+            field_id="r_pass",
+            name="password",
+            label="Contrasena",
+            icon="lock",
+            type_="password",
+            autocomplete="new-password",
+            placeholder=f"Minimo {int(MIN_PASSWORD_LENGTH)} caracteres",
+        )
+        + '<button class="abtn" type="submit">Crear cuenta gratis</button>'
         "</form>"
-        '<p class="dim2 small" style="margin-top:12px">Guardamos tu email y el hash de '
-        "tu contrasena. Nunca la contrasena en claro.</p>"
-        '<p class="dim small" style="margin-top:6px">¿Ya tienes cuenta? '
-        '<a href="/cuenta/entrar">Entra aqui</a>.</p></div>'
+        '<p class="afoot">¿Ya tienes cuenta? <a href="/cuenta/entrar">Entra aqui</a>.</p>'
+        '<p class="atrust">'
+        f'{chrome.icon("shield")}<span>Guardamos tu email y el hash de tu contrasena, '
+        "nunca la contrasena en claro.</span></p>"
+        "</div>"
+        '<div class="aside">'
+        '<div class="acard"><span class="ai" aria-hidden="true">'
+        f'{chrome.icon("gift")}</span><span><b>{bonus} creditos al instante</b>'
+        "<span>Se acreditan al crear la cuenta.</span></span></div>"
+        '<div class="acard"><span class="ai" aria-hidden="true">'
+        f'{chrome.icon("shieldstar")}</span><span><b>Envio simulado</b>'
+        "<span>La entrega real sigue desactivada en esta version.</span></span></div>"
+        "</div></div>"
     )
     return _auth_shell(title="Crear cuenta", body=body, nonce="")
 
 
-def login_page(*, csrf: str, message: str = "", message_kind: str = "") -> str:
+def login_page(
+    *,
+    csrf: str,
+    message: str = "",
+    message_kind: str = "",
+    nonce: str = "",
+) -> str:
     """Formulario de acceso. El mensaje de error es generico a proposito."""
     body = (
-        '<section class="hero" style="padding-top:18px">'
-        '<div class="kicker">Acceso</div>'
-        '<h1 class="title" style="font-size:32px">ENTRA EN <em>GALAXY</em></h1>'
-        '<p class="sub">Consulta tu saldo, gana creditos viendo un video y pide tu '
-        "envio de likes.</p></section>"
+        '<div class="authwrap">'
         + _notice(message, message_kind)
-        + '<div class="card"><form method="post" action="/cuenta/entrar">'
+        + '<div class="authcard">'
+        '<div class="authhead">'
+        f'<span class="authemblem" aria-hidden="true">{chrome.icon("lock")}</span>'
+        "<h1>ENTRA EN GALAXY</h1>"
+        "<p>Consulta tu saldo, gana creditos viendo un video y pide tu envio de "
+        "likes.</p></div>"
+        '<form class="authform" method="post" action="/cuenta/entrar">'
         f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
-        '<div class="field"><label for="l_email">Email</label>'
-        '<input id="l_email" name="email" type="email" autocomplete="email" required '
-        'placeholder="tu@email.com"></div>'
-        '<div class="field" style="margin-top:12px"><label for="l_pass">Contrasena</label>'
-        '<input id="l_pass" name="password" type="password" '
-        'autocomplete="current-password" required></div>'
-        '<button class="btn" type="submit" style="margin-top:16px">Entrar</button>'
+        + _afield(
+            field_id="l_email",
+            name="email",
+            label="Email",
+            icon="mail",
+            type_="email",
+            autocomplete="email",
+            placeholder="tu@email.com",
+        )
+        + _afield(
+            field_id="l_pass",
+            name="password",
+            label="Contrasena",
+            icon="lock",
+            type_="password",
+            autocomplete="current-password",
+            placeholder="Tu contrasena",
+            extra=_peek_button(),
+        )
+        + '<button class="abtn" type="submit">Entrar</button>'
         "</form>"
-        '<p class="dim small" style="margin-top:12px">¿No tienes cuenta? '
-        '<a href="/cuenta">Crea una gratis</a>.</p></div>'
+        '<p class="afoot">¿No tienes cuenta? <a href="/cuenta">Crea una gratis</a>.</p>'
+        '<p class="atrust">'
+        f'{chrome.icon("lock")}<span>Sesion privada: tus creditos y tu historial solo '
+        "los ve tu cuenta.</span></p>"
+        "</div></div>"
+        + _auth_script(nonce)
     )
-    return _auth_shell(title="Entrar", body=body, nonce="")
+    return _auth_shell(title="Entrar", body=body, nonce=nonce)
 
 
 def _send_panel(
@@ -293,7 +387,13 @@ def account_page(
         "envios.</p></section>"
         + _notice(message, message_kind)
         + send_block
-        + '<div class="card"><div class="galhead"><h2>Creditos</h2>'
+        + '<div class="card"><div class="galhead"><h2>Mi perfil</h2>'
+        '<a class="btn sec sm" href="/cuenta/perfil">Abrir perfil</a></div>'
+        '<p class="dim small">Tu avatar, tu nivel Galaxy, tu plan y los datos de la '
+        "cuenta, en una sola pantalla.</p></div>"
+        + '<div class="card">'
+        + chrome.banner_art("cuenta")
+        + '<div class="galhead"><h2>Creditos</h2>'
         + chrome.coin_html(balance)
         + "</div>"
         '<p class="dim small">Gana creditos viendo anuncios y usalos en tus envios de '

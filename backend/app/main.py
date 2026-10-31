@@ -47,6 +47,7 @@ from . import plans
 from . import reseller
 from . import admin_api_keys
 from . import plans_page
+from . import profile_page
 from . import tools_page
 from .plans import get_plan
 from . import public_portal
@@ -348,6 +349,7 @@ def _csp_header(nonce: str) -> str:
         "default-src 'none'; "
         f"script-src 'nonce-{nonce}'{script_extra}; "
         "style-src 'unsafe-inline'; "
+        "font-src 'self'; "
         f"img-src {src('img-src', img_base)}; "
         f"connect-src {src('connect-src', connect_base)}; "
         "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
@@ -2360,7 +2362,8 @@ def tools_endpoint(request: Request) -> HTMLResponse:
 # M86 — Cuentas de usuario, creditos y envio gratuito
 # --------------------------------------------------------------------------- #
 #: Cookie de sesion del usuario final. Path-scoped a ``/cuenta`` para que no se
-#: envie a ninguna otra superficie.
+#: envie a ninguna otra superficie. El perfil vive dentro de esa ruta
+#: (``/cuenta/perfil``) justamente para no tener que ampliar el alcance.
 _ACCOUNT_COOKIE = "likes999_user"
 
 #: Limite de intentos de acceso por IP, para frenar la fuerza bruta.
@@ -2400,6 +2403,22 @@ def _account_ledger(session: Session, user: User, limit: int = 25) -> list[dict]
         }
         for row in rows
     ]
+
+
+def _account_movement_count(session: Session, user: User) -> int:
+    """Cuantos movimientos de credito tiene la cuenta, en total.
+
+    Se cuenta en la base y no con ``len(ledger)``: el historial que se pinta va
+    limitado, y usarlo como total mostraria "25 movimientos" a quien tenga 300.
+    """
+    return int(
+        session.execute(
+            select(func.count())
+            .select_from(CreditLedger)
+            .where(CreditLedger.user_id == user.id)
+        ).scalar_one()
+        or 0
+    )
 
 
 def _account_redirect(url: str) -> RedirectResponse:
@@ -2449,6 +2468,76 @@ def account_home(
     )
 
 
+@app.get("/cuenta/perfil", response_class=HTMLResponse)
+def profile_home(
+    request: Request,
+    session: Session = Depends(get_session),
+) -> Response:
+    """Mi perfil (M88). Requiere sesion: sin ella se manda al alta.
+
+    La pagina se "desbloquea" al crear la cuenta, como pidio el usuario: no hay
+    perfil publico, porque no hay nada que mostrar de alguien que no ha entrado.
+    """
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+
+    user, token = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta")
+
+    ledger = _account_ledger(session, user)
+    allowed, reason, remaining = credits.can_send(user)
+    message, message_kind = _profile_message(request.query_params.get("ok", ""))
+    return HTMLResponse(
+        profile_page.profile_page(
+            csrf=csrf_token(token),
+            user=user.to_dict(),
+            balance=int(user.credits_balance or 0),
+            movements=_account_movement_count(session, user),
+            ledger=ledger,
+            can_send=allowed,
+            reason=profile_page.describe_send_state(allowed, reason, remaining),
+            message=message,
+            message_kind=message_kind,
+        )
+    )
+
+
+@app.post("/cuenta/perfil/avatar", response_class=HTMLResponse)
+def profile_set_avatar(
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    avatar: str = Form(""),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Guarda el avatar elegido. Protegido por CSRF, como el resto de escrituras."""
+    token = request.cookies.get(_ACCOUNT_COOKIE) or ""
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    user, _ = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta")
+
+    ok = accounts.set_avatar(session, user, avatar)
+    return _account_redirect(
+        "/cuenta/perfil?ok=avatar" if ok else "/cuenta/perfil?ok=avatar_invalido"
+    )
+
+
+#: Mensajes de retorno de ``/perfil``, por clave corta de la query. Se traduce en
+#: el servidor y no se refleja nunca el texto de la query en la pagina.
+_PROFILE_MESSAGES: dict[str, tuple[str, str]] = {
+    "avatar": ("Avatar actualizado.", "ok"),
+    "avatar_invalido": ("Ese avatar no existe en la coleccion.", "warn"),
+}
+
+
+def _profile_message(key: str) -> tuple[str, str]:
+    return _PROFILE_MESSAGES.get(key, ("", ""))
+
+
 @app.get("/cuenta/entrar", response_class=HTMLResponse)
 def account_login_form(
     request: Request,
@@ -2461,7 +2550,12 @@ def account_login_form(
     user, token = _account_user(request, session)
     if user is not None:
         return _account_redirect("/cuenta")
-    return HTMLResponse(account_page.login_page(csrf=csrf_token(token)))
+    return HTMLResponse(
+        account_page.login_page(
+            csrf=csrf_token(token),
+            nonce=getattr(request.state, "csp_nonce", ""),
+        )
+    )
 
 
 @app.post("/cuenta/registro", response_class=HTMLResponse)

@@ -24,8 +24,19 @@ def _header(subtitle: str, *, links: str = "") -> str:
     The admin and portal pages used to carry their own header markup and an
     older palette, which is what made one click from ``/galaxy`` look like a
     different app. They now share the single identity defined in ``chrome``.
+
+    ``links`` and the subtitle are wrapped in their own elements: bare ``<a>``
+    children of the app bar inherited the browser default (blue, underlined,
+    wrapping to their own row) and were the visible sign that these pages were
+    a different app. The back chip is the way out of a secondary page without
+    going through the drawer.
     """
-    right = f'<span class="dim small">{esc(subtitle)}</span>{links}'
+    right = (
+        f'<a class="hback" href="/galaxy">{chrome.icon("back")}'
+        "<span>Atras</span></a>"
+        f'<span class="hsub">{esc(subtitle)}</span>'
+        + (f'<span class="hlinks">{links}</span>' if links else "")
+    )
     return chrome.header(active="", right=right)
 
 
@@ -75,6 +86,9 @@ def portal_home(
         + tracking_block
         + """
 <div class="card">
+"""
+        + chrome.banner_art("portal")
+        + """
  <h1>Solicitar likes</h1>
  <p class="dim">Este formulario sirve para <strong>registrar y seguir una
  solicitud</strong> con tu UID publico, y para que puedas comprobar el
@@ -270,7 +284,9 @@ def privacy_page(
         chrome.head("Privacidad - LIKES 999 GALAXY")
         + _header("Privacidad", links='<a href="/portal">Registrar solicitud</a>')
         + '<div class="wrap">'
-        + '<div class="card"><h1>Privacidad y tratamiento de datos</h1>'
+        + '<div class="card">'
+        + chrome.banner_art("privacidad")
+        + "<h1>Privacidad y tratamiento de datos</h1>"
         + delivery
         + controller
         + "</div>"

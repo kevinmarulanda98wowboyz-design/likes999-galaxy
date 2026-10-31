@@ -127,7 +127,9 @@ def plans_page(*, nonce: str) -> str:
         + f'<div class="grid grid-cards">{cards}</div>'
         + ad_unit_html(nonce=nonce)
         # comparison table
-        + '<section class="panel"><h2>Comparativa detallada</h2>'
+        + '<section class="panel">'
+        + chrome.banner_art("planes")
+        + '<h2>Comparativa detallada</h2>'
         '<div style="overflow-x:auto"><table><thead><tr>'
         "<th>Plan</th><th>Precio</th><th>Likes/dia</th><th>Consultas UID</th>"
         "<th>Historial</th><th>Soporte</th></tr></thead>"

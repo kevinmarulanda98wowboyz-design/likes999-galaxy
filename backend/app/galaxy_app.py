@@ -158,11 +158,13 @@ def _tabbar() -> str:
 # Pantallas
 # --------------------------------------------------------------------------- #
 def _gx_tile(href: str, title: str, sub: str, icon: str) -> str:
+    """Una fila del centro Galaxy: icono fino, titulo y apoyo."""
     return (
         f'<a class="gxlink" href="{esc(href)}">'
         f'<span class="gxi" aria-hidden="true">{_svg(icon)}</span>'
-        f'<span><span class="gxlt">{esc(title)}</span>'
-        f'<span class="gxls">{esc(sub)}</span></span></a>'
+        f'<span class="gxtx"><span class="gxlt">{esc(title)}</span>'
+        f'<span class="gxls">{esc(sub)}</span></span>'
+        f'<span class="gxgo" aria-hidden="true">{_svg("arrow")}</span></a>'
     )
 
 
@@ -341,7 +343,8 @@ def _saldo() -> str:
         "<div><p class=\"k\" id=\"saldo-title\">Tu saldo</p>"
         '<p class="v"><span>$</span> 0.00</p></div>'
         "</div>"
-        '<button id="btn-recharge" type="button">Recargar</button>'
+        '<a class="getcoins" id="btn-recharge" href="/cuenta">'
+        + _svg("crown") + "<span>Conseguir monedas</span></a>"
         "</section>"
     )
 
@@ -372,7 +375,9 @@ def _screen_perfiles() -> str:
     return (
         '<section class="screen" id="scr-perfiles" aria-label="Perfiles">'
         '<div class="wrap-app">'
-        '<div class="appcard"><h2>Perfil consultado</h2>'
+        '<div class="appcard">'
+        + chrome.banner_art("consulta")
+        + '<h2>Perfil consultado</h2>'
         '<p class="lead">Aqui aparece el resultado de la ultima consulta.</p></div>'
         '<div id="load" class="appcard" aria-hidden="true" style="display:none">'
         '<p class="lead">Consultando el perfil…</p></div>'
@@ -380,6 +385,57 @@ def _screen_perfiles() -> str:
         "</div></section>"
     )
 
+
+
+def _illus_solicitud() -> str:
+    """Ilustracion del flujo de una solicitud, para la pantalla de likes.
+
+    Va en SVG en linea y no como imagen de fichero: la CSP es
+    ``default-src 'none'`` y una ``<img>`` externa no cargaria. El dibujo
+    explica los tres pasos del formulario que tiene debajo (UID, solicitud,
+    likes), que es lo que hace falta entender antes de rellenarlo.
+    """
+    steps = (
+        ("#5FB0FF", '<path d="M5 2v12M11 2v12M2 5h12M2 11h12"/>', "Tu UID"),
+        ("#FFC94D", '<path d="M3 8.5l3.2 3.2L13 4.5"/>', "Solicitud"),
+        (
+            "#FF6B8A",
+            '<path d="M8 13.4S1.8 9.3 1.8 5.6A3.1 3.1 0 0 1 8 4.1a3.1 3.1 0 0 1 '
+            '6.2 1.5c0 3.7-6.2 7.8-6.2 7.8Z" fill="currentColor" stroke="none"/>',
+            "Likes",
+        ),
+    )
+    chips = []
+    for i, (tone, glyph, label) in enumerate(steps):
+        x = 8 + i * 114
+        chips.append(
+            f'<g transform="translate({x},16)">'
+            f'<rect width="96" height="88" rx="15" fill="url(#il-card)" '
+            f'stroke="{tone}" stroke-opacity=".45"/>'
+            f'<circle cx="48" cy="36" r="17" fill="{tone}" fill-opacity=".13" '
+            f'stroke="{tone}" stroke-opacity=".55"/>'
+            f'<g transform="translate(40,28)" fill="none" stroke="{tone}" '
+            f'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+            f"{glyph}</g>"
+            f'<text x="48" y="72" text-anchor="middle" font-size="12" '
+            f'font-weight="700" fill="#e9e6df">{label}</text>'
+            "</g>"
+        )
+    arrow = (
+        '<path d="M0 0h13m0 0-4.5-3.6M13 0l-4.5 3.6" fill="none" stroke="#8a6f2f" '
+        'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'
+    )
+    return (
+        '<svg class="illus" viewBox="0 0 340 120" role="img" '
+        'aria-label="Flujo: introduces tu UID, registras la solicitud y recibes likes">'
+        '<defs><linearGradient id="il-card" x1="0" y1="0" x2="0" y2="1">'
+        '<stop offset="0" stop-color="#1b1f26"/>'
+        '<stop offset="1" stop-color="#0d1014"/></linearGradient></defs>'
+        + "".join(chips)
+        + f'<g transform="translate(104,60)">{arrow}</g>'
+        + f'<g transform="translate(218,60)">{arrow}</g>'
+        "</svg>"
+    )
 
 
 def _screen_likes(*, allowed_regions: list[str], provider_available: bool) -> str:
@@ -401,7 +457,8 @@ def _screen_likes(*, allowed_regions: list[str], provider_available: bool) -> st
         '<section class="screen" id="scr-likes" aria-label="Likes">'
         '<div class="wrap-app">'
         '<div class="appcard"><h2>Registrar solicitud</h2>'
-        '<p class="lead">Cooldown de 24 h por UID y cuota diaria de tu licencia. '
+        + _illus_solicitud()
+        + '<p class="lead">Cooldown de 24 h por UID y cuota diaria de tu licencia. '
         "Nunca pedimos tu contrasena.</p></div>"
         + gate
         + '<form class="appcard" method="post" action="/galaxy/solicitud">'
@@ -468,6 +525,98 @@ def _screen_historial(*, last_token: str, last_uid: str, last_region: str,
     )
 
 
+def _ff_character() -> str:
+    """Personaje estilo Free Fire para la cabecera de Planes.
+
+    Se dibuja en SVG en linea, no como fichero: la CSP es ``default-src
+    'none'`` y una ``<img>`` externa no cargaria. Lleva los brazos cruzados,
+    barba de veterano y gorra de pase de hip hop, con el borde plano hacia
+    delante, que es lo que separa la silueta de un retrato generico.
+    """
+    return (
+        '<svg class="ffchar" viewBox="0 0 300 330" role="img" '
+        'aria-label="Personaje con gorra de pase y brazos cruzados">'
+        "<defs>"
+        '<radialGradient id="ff-glow" cx="50%" cy="40%" r="62%">'
+        '<stop offset="0" stop-color="#E6C169" stop-opacity=".30"/>'
+        '<stop offset="1" stop-color="#E6C169" stop-opacity="0"/></radialGradient>'
+        '<linearGradient id="ff-jacket" x1="0" y1="0" x2="0" y2="1">'
+        '<stop offset="0" stop-color="#242c34"/>'
+        '<stop offset="1" stop-color="#0d1115"/></linearGradient>'
+        '<linearGradient id="ff-skin" x1="0" y1="0" x2="0" y2="1">'
+        '<stop offset="0" stop-color="#e8b183"/>'
+        '<stop offset="1" stop-color="#c9885a"/></linearGradient>'
+        '<linearGradient id="ff-cap" x1="0" y1="0" x2="0" y2="1">'
+        '<stop offset="0" stop-color="#2b333d"/>'
+        '<stop offset="1" stop-color="#12171c"/></linearGradient>'
+        '<linearGradient id="ff-beard" x1="0" y1="0" x2="0" y2="1">'
+        '<stop offset="0" stop-color="#dfe5ea"/>'
+        '<stop offset="1" stop-color="#9aa5b0"/></linearGradient>'
+        "</defs>"
+        # Halo
+        '<ellipse cx="150" cy="150" rx="146" ry="158" fill="url(#ff-glow)"/>'
+        # Torso y chaqueta
+        '<path d="M76 330V214c0-26 18-44 44-52h60c26 8 44 26 44 52v116Z" '
+        'fill="url(#ff-jacket)" stroke="#39424d" stroke-width="2"/>'
+        # Hombreras con filo dorado
+        '<path d="M76 224c4-22 20-38 44-46l14 26-30 34Z" fill="#1a2129" '
+        'stroke="#8a6f2f" stroke-width="1.6"/>'
+        '<path d="M224 224c-4-22-20-38-44-46l-14 26 30 34Z" fill="#1a2129" '
+        'stroke="#8a6f2f" stroke-width="1.6"/>'
+        # Cuello
+        '<path d="M132 138h36v34h-36z" fill="#c9885a"/>'
+        # Cabeza
+        '<ellipse cx="150" cy="106" rx="43" ry="49" fill="url(#ff-skin)"/>'
+        '<ellipse cx="107" cy="112" rx="7" ry="11" fill="#c9885a"/>'
+        '<ellipse cx="193" cy="112" rx="7" ry="11" fill="#c9885a"/>'
+        # Barba de veterano
+        '<path d="M104 104c0 44 20 74 46 74s46-30 46-74c0 24-16 40-46 40s-46-16-46-40Z" '
+        'fill="url(#ff-beard)"/>'
+        '<path d="M126 138c6 8 14 12 24 12s18-4 24-12c-6 12-14 18-24 18s-18-6-24-18Z" '
+        'fill="#8a949f" opacity=".55"/>'
+        # Bigote
+        '<path d="M130 124c6-6 14-6 20 0 6-6 14-6 20 0-6 4-13 5-20 2-7 3-14 2-20-2Z" '
+        'fill="#c9d1d9"/>'
+        # Cejas y ojos encendidos
+        '<path d="M124 92l20-6M176 92l-20-6" stroke="#7a838d" stroke-width="4" '
+        'stroke-linecap="round"/>'
+        '<ellipse cx="134" cy="102" rx="6" ry="4.4" fill="#FFC94D"/>'
+        '<ellipse cx="166" cy="102" rx="6" ry="4.4" fill="#FFC94D"/>'
+        # Nariz
+        '<path d="M150 104v12l-6 5" fill="none" stroke="#a86e46" stroke-width="2.4" '
+        'stroke-linecap="round"/>'
+        # Gorra de pase, visera plana hacia delante
+        '<path d="M96 74c0-25 24-42 54-42s54 17 54 42c0 6-2 10-6 12H102c-4-2-6-6-6-12Z" '
+        'fill="url(#ff-cap)" stroke="#39424d" stroke-width="2"/>'
+        '<path d="M96 78h108c4 0 6 3 6 6s-2 6-6 6H96c-4 0-6-3-6-6s2-6 6-6Z" '
+        'fill="#1a2129"/>'
+        '<path d="M198 74h74c6 0 10 4 10 9s-4 9-10 9h-74Z" fill="#141a20" '
+        'stroke="#8a6f2f" stroke-width="1.6"/>'
+        '<path d="M150 32c-8 0-14 4-16 10h32c-2-6-8-10-16-10Z" fill="#39424d"/>'
+        # Emblema dorado del pase
+        '<path d="M138 52l7 6 9-11 9 11 7-6-3 16h-26Z" fill="#E6C169"/>'
+        # Brazos cruzados
+        '<g stroke-linecap="round">'
+        '<rect x="66" y="236" width="170" height="42" rx="21" fill="#1a2129" '
+        'stroke="#39424d" stroke-width="2" transform="rotate(-8 151 257)"/>'
+        '<rect x="66" y="252" width="170" height="42" rx="21" fill="#222a33" '
+        'stroke="#39424d" stroke-width="2" transform="rotate(8 151 273)"/>'
+        "</g>"
+        # Puños
+        '<circle cx="78" cy="266" r="19" fill="url(#ff-skin)"/>'
+        '<circle cx="224" cy="264" r="19" fill="url(#ff-skin)"/>'
+        # Puno que asoma sobre el cruce
+        '<circle cx="150" cy="252" r="18" fill="url(#ff-skin)" stroke="#c9885a" '
+        'stroke-width="1.6"/>'
+        '<path d="M140 248h20M140 255h20" stroke="#c9885a" stroke-width="1.6" '
+        'stroke-linecap="round"/>'
+        # Filos dorados del cruce
+        '<path d="M92 240h116M92 276h116" stroke="#8a6f2f" stroke-width="1.6" '
+        'opacity=".7"/>'
+        "</svg>"
+    )
+
+
 def _screen_planes() -> str:
     """Planes oficiales, leidos de la fuente unica (``app.plans``).
 
@@ -504,8 +653,8 @@ def _screen_planes() -> str:
         '<section class="screen" id="scr-planes" aria-label="Planes">'
         '<div class="wrap-app">'
         '<div class="planhead">'
-        f'<img src="{_asset("hero-banner-planes")}" alt="">'
-        '<span class="veil"></span>'
+        + _ff_character()
+        + '<span class="veil"></span>'
         '<div class="in">'
         '<span class="bar"></span>'
         "<h1>PLANES</h1><h2>GALAXY</h2>"
@@ -1188,8 +1337,6 @@ _SCRIPT = r"""
  var bl=$("btn-likes"),bm=$("btn-more");
  if(bl) bl.addEventListener("click",function(){ejecutarConsultaConAnuncio();});
  if(bm) bm.addEventListener("click",function(){consultarDirecto();});
- var br=$("btn-recharge");
- if(br) br.addEventListener("click",function(){openPay("recharge","Recarga de saldo",10);});
  Array.prototype.forEach.call(
    document.querySelectorAll("[data-plan]"),
    function(b){
@@ -1258,7 +1405,7 @@ def app_shell(
     return (
         '<!doctype html><html lang="es"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1,'
-        'viewport-fit=cover">'
+        'maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">'
         '<meta name="color-scheme" content="dark">'
         '<meta name="theme-color" content="#000000">'
         f'<link rel="icon" href="{chrome.FAVICON}">'

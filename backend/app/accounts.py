@@ -206,6 +206,23 @@ def user_id_from_subject(subject: str | None) -> int | None:
         return None
 
 
+def set_avatar(session: Session, user: User, key: str) -> bool:
+    """Guarda el avatar elegido. Devuelve ``False`` si la clave no es valida.
+
+    La validacion se hace aqui, no en la vista: es la unica puerta de escritura
+    de ``users.avatar``, y asi ninguna ruta futura puede colar una clave
+    arbitraria que acabaria pintada en la pagina.
+    """
+    from .profile_page import is_valid_avatar
+
+    if not is_valid_avatar(key):
+        return False
+    user.avatar = key
+    session.add(user)
+    session.commit()
+    return True
+
+
 __all__ = [
     "AccountError",
     "MAX_EMAIL_LENGTH",
@@ -213,6 +230,7 @@ __all__ = [
     "USER_SUBJECT_PREFIX",
     "authenticate",
     "get_user",
+    "set_avatar",
     "grant_welcome_bonus",
     "normalise_email",
     "register",

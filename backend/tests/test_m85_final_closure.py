@@ -96,7 +96,7 @@ class TestDirectLookupButtonIsHonest:
         """El boton dice "sin anuncio": no puede llamar al video premiado."""
         body = client.get("/galaxy").text
         wiring = re.search(
-            r'var bl=\$\("btn-likes"\),bm=\$\("btn-more"\);(.*?)var br=',
+            r'var bl=\$\("btn-likes"\),bm=\$\("btn-more"\);(.*?)Array\.prototype\.forEach\.call\(',
             body,
             flags=re.DOTALL,
         )

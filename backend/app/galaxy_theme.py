@@ -28,13 +28,28 @@ body[data-shell="app"] .screen.active{display:block;animation:fade .22s ease}
 @media (prefers-reduced-motion:reduce){body[data-shell="app"] .screen.active{animation:none}}
 body[data-shell="app"] .wrap-app{width:100%;max-width:480px;margin:0 auto;padding:12px 12px 0;
  display:flex;flex-direction:column;gap:12px}
-body[data-shell="app"] .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:70;display:flex;
- background:rgba(5,8,11,.96);backdrop-filter:blur(16px);
- border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-body[data-shell="app"] .tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
- padding:8px 2px 7px;background:none;border:0;color:var(--dim2);font-size:10px;
+/* La consola es una columna estrecha (``.wrap-app``, 480px). La barra inferior
+   tiene que medir lo mismo: si no, en un monitor ancho el contenido queda
+   centrado y las pestañas se estiran de lado a lado (cientos de pixeles cada
+   una, con el icono perdido en medio). Se ancla a la misma columna y pasa a ser
+   una isla redondeada. El header de arriba si puede ocupar todo el ancho: es una
+   barra de navegacion, no el contenido. */
+body[data-shell="app"] .tabbar{position:fixed;left:50%;transform:translateX(-50%);
+ width:100%;max-width:480px;bottom:0;z-index:70;display:flex;
+ align-items:stretch;height:var(--tabh);
+ border-radius:16px 16px 0 0;
+ background:
+  radial-gradient(130% 160% at 50% 132%,rgba(230,193,105,.15),transparent 62%),
+  radial-gradient(90% 140% at 8% 120%,rgba(122,169,232,.10),transparent 60%),
+  linear-gradient(180deg,rgba(23,27,33,.72),rgba(7,9,12,.94));
+ -webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);
+ border-top:1px solid rgba(230,193,105,.15);
+ box-shadow:0 -12px 32px -20px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.04);
+ box-sizing:border-box;padding-bottom:env(safe-area-inset-bottom)}
+body[data-shell="app"] .tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;
+ padding:5px 2px 4px;background:none;border:0;color:var(--dim2);font-size:9.5px;
  font-weight:600;cursor:pointer;min-height:var(--tabh);transition:color .15s}
-body[data-shell="app"] .tabbar button svg{width:21px;height:21px}
+body[data-shell="app"] .tabbar button svg{width:19px;height:19px}
 body[data-shell="app"] .tabbar button[aria-current="true"]{color:var(--primary)}
 body[data-shell="app"] .tabbar button[aria-current="true"] svg{filter:drop-shadow(0 0 6px rgba(230,193,105,.6))}
 body[data-shell="app"] .appcard{background:var(--grad-dark);border:1px solid var(--line);
@@ -66,7 +81,7 @@ body[data-shell="app"] .regbar{position:relative;overflow:hidden;margin:12px aut
 body[data-shell="app"] .regbar a{display:block;text-decoration:none}
 body[data-shell="app"] .regbar a:hover{text-decoration:none}
 body[data-shell="app"] .regbar .track{display:inline-flex;white-space:nowrap;
- padding:9px 0;animation:regscroll 26s linear infinite;will-change:transform}
+ padding:9px 0;animation:regscroll 20s linear infinite;will-change:transform}
 body[data-shell="app"] .regbar .it{display:inline-flex;align-items:center;gap:9px;
  padding:0 26px;font-size:12.5px;font-weight:700;color:var(--ink);letter-spacing:.2px}
 body[data-shell="app"] .regbar .it b{color:var(--gold2)}
@@ -74,7 +89,11 @@ body[data-shell="app"] .regbar .it svg{width:15px;height:15px;color:var(--gold2)
 body[data-shell="app"] .regbar .sep{color:rgba(230,193,105,.55);padding:0 4px}
 @keyframes regscroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){
- body[data-shell="app"] .regbar .track{animation:none;justify-content:center;width:100%}
+ /* La cinta de registro se mantiene en movimiento a proposito: es el unico
+    acceso visible al alta para quien no ha entrado, y detenerla la convierte en
+    un texto estatico recortado. Se alarga el ciclo en lugar de apagarlo, para
+    respetar la preferencia sin perder el aviso. */
+ body[data-shell="app"] .regbar .track{animation-duration:40s}
 }
 body[data-shell="app"] .acts .abtn{width:auto;min-width:0}
 @media(max-width:360px){body[data-shell="app"] .acts{grid-template-columns:1fr}}
@@ -100,7 +119,7 @@ body[data-shell="app"] .hero h1{font-family:var(--fcond);font-size:34px;font-wei
  line-height:.84;letter-spacing:-.01em}
 body[data-shell="app"] .hero h1 span{color:var(--primary);text-shadow:0 2px 14px rgba(0,0,0,.9),0 0 22px rgba(230,193,105,.35)}
 body[data-shell="app"] .hero .sub{font-family:var(--fcond);font-size:18px;font-weight:800;
- letter-spacing:.3em;color:var(--primary);margin-top:6px;
+ letter-spacing:.3em;color:var(--primary);margin:6px 0 0;text-align:left;
  text-shadow:0 2px 12px rgba(0,0,0,.9),0 0 20px rgba(230,193,105,.3)}
 body[data-shell="app"] .hero .txt{margin-top:8px;font-size:12.5px;line-height:1.35;max-width:26ch;
  color:#EDE7DA}
@@ -129,7 +148,14 @@ body[data-shell="app"] .saldo .ic svg{width:28px;height:28px;color:var(--primary
 body[data-shell="app"] .saldo .k{font-size:12.5px;color:var(--dim)}
 body[data-shell="app"] .saldo .v{font-family:var(--fcond);font-size:26px;font-weight:800;line-height:1}
 body[data-shell="app"] .saldo .v span{color:var(--primary)}
-body[data-shell="app"] .saldo button{position:relative;border-radius:14px;padding:10px 18px;font-size:13px;
+body[data-shell="app"] .saldo .getcoins{position:relative;display:inline-flex;align-items:center;
+ gap:7px;flex:0 0 auto;border-radius:14px;padding:10px 16px;font-size:13px;
+ font-weight:800;background:var(--grad-button);color:#231703;cursor:pointer;
+ border:1px solid rgba(255,241,177,.55);box-shadow:0 0 14px rgba(230,193,105,.36);
+ white-space:nowrap;text-decoration:none}
+body[data-shell="app"] .saldo .getcoins:hover{filter:brightness(1.06);text-decoration:none}
+body[data-shell="app"] .saldo .getcoins svg{width:16px;height:16px}
+body[data-shell="app"] .saldo button{position:relative;width:auto;border-radius:14px;padding:10px 18px;font-size:13px;
  font-weight:800;background:var(--grad-button);color:#231703;cursor:pointer;
  border:1px solid rgba(255,241,177,.55);box-shadow:0 0 14px rgba(230,193,105,.36);
  white-space:nowrap;flex:0 0 auto}
@@ -173,7 +199,7 @@ body[data-shell="app"] .fld{display:block;font-size:12.5px;color:var(--dim);marg
 body[data-shell="app"] .fld+.fld{margin-top:10px}
 body[data-shell="app"] .inp{width:100%;padding:13px 14px;border-radius:14px;margin-top:6px;
  border:1px solid var(--line2);background:var(--nav-item);color:var(--ink);
- font:inherit;font-size:15px;min-height:48px}
+ font:inherit;font-size:16px;min-height:48px}
 body[data-shell="app"] .inp:focus{outline:0;border-color:var(--primary)}
 body[data-shell="app"] .consent{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;color:#C9D2DA;
  margin-top:12px}
@@ -245,12 +271,14 @@ body[data-shell="app"] .kv b{color:var(--primary)}
 body[data-shell="app"] .gxcard{position:relative;overflow:hidden;border-radius:var(--r);padding:15px;
  border:1px solid var(--line2);background:var(--grad-warm);
  box-shadow:0 3px 10px rgba(0,0,0,.55)}
-body[data-shell="app"] .gxcard .gxhead{display:flex;align-items:center;gap:12px;padding-bottom:12px}
-body[data-shell="app"] .gxcard .gxhead .gxav{display:grid;place-items:center;width:44px;height:44px;
- border-radius:50%;background:rgba(230,193,105,.12);
- border:1px solid rgba(230,193,105,.5);flex:0 0 auto}
-body[data-shell="app"] .gxcard .gxhead .gxt{font-size:16px;font-weight:800}
-body[data-shell="app"] .gxcard .gxhead .gxs{font-size:12px;color:var(--dim)}
+/* Cabecera del centro: emblema pequeno y titulo, sin masa extra. */
+body[data-shell="app"] .gxcard .gxhead{display:flex;align-items:center;gap:11px;padding-bottom:12px}
+body[data-shell="app"] .gxcard .gxhead .gxav{display:grid;place-items:center;width:38px;height:38px;
+ border-radius:11px;background:rgba(230,193,105,.10);
+ border:1px solid rgba(230,193,105,.42);flex:0 0 auto}
+body[data-shell="app"] .gxcard .gxhead .gxav svg{width:20px;height:20px;color:var(--primary)}
+body[data-shell="app"] .gxcard .gxhead .gxt{font-size:15.5px;font-weight:800;letter-spacing:.2px}
+body[data-shell="app"] .gxcard .gxhead .gxs{font-size:11.5px;color:var(--dim)}
 body[data-shell="app"] .gxstats{display:grid;grid-template-columns:repeat(3,1fr);border-radius:var(--r-sm);
  border:1px solid var(--line);background:rgba(5,8,11,.45);overflow:hidden}
 body[data-shell="app"] .gxstat{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;
@@ -260,16 +288,29 @@ body[data-shell="app"] .gxstat .k{font-size:10.5px;color:var(--dim);text-transfo
 body[data-shell="app"] .gxstat .v{font-size:16px;font-weight:800}
 body[data-shell="app"] .gxstat .v.neon{color:var(--primary)}
 body[data-shell="app"] .gxstat .v.gold{color:var(--accent)}
-body[data-shell="app"] .gxgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-top:12px}
-body[data-shell="app"] .gxlink{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:var(--r-sm);
- border:1px solid var(--line);background:var(--nav-item);color:var(--ink);
- transition:border-color .18s,transform .18s}
-body[data-shell="app"] .gxlink:hover{text-decoration:none;border-color:var(--primary);transform:translateY(-1px)}
-body[data-shell="app"] .gxlink .gxi{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;
- border:1px solid rgba(230,193,105,.45);flex:0 0 auto}
-body[data-shell="app"] .gxlink .gxi svg{stroke:var(--primary)}
-body[data-shell="app"] .gxlink .gxlt{display:block;font-size:13px;font-weight:700}
+/* Accesos directos en una sola columna de filas finas: mas faciles de leer que
+   una rejilla de cajas y con un solo acento dorado, sin cuatro colores. */
+body[data-shell="app"] .gxgrid{display:flex;flex-direction:column;margin-top:12px;
+ border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden;
+ background:rgba(5,8,11,.35)}
+body[data-shell="app"] .gxlink{display:flex;align-items:center;gap:11px;padding:12px;
+ color:var(--ink);transition:background .18s,padding-left .18s}
+body[data-shell="app"] .gxlink+.gxlink{border-top:1px solid var(--line)}
+body[data-shell="app"] .gxlink:hover{text-decoration:none;background:rgba(230,193,105,.06)}
+body[data-shell="app"] .gxlink .gxi{display:grid;place-items:center;width:34px;height:34px;
+ border-radius:10px;flex:0 0 auto;background:rgba(230,193,105,.09);
+ border:1px solid rgba(230,193,105,.28)}
+body[data-shell="app"] .gxlink .gxi svg{width:18px;height:18px;stroke:var(--primary)}
+body[data-shell="app"] .gxlink .gxtx{flex:1 1 auto;min-width:0}
+body[data-shell="app"] .gxlink .gxlt{display:block;font-size:13.5px;font-weight:700}
 body[data-shell="app"] .gxlink .gxls{display:block;font-size:11px;color:var(--dim2)}
+body[data-shell="app"] .gxlink .gxgo{display:grid;place-items:center;flex:0 0 auto;
+ opacity:.5;transition:opacity .18s,transform .18s}
+body[data-shell="app"] .gxlink .gxgo svg{width:15px;height:15px;stroke:var(--primary)}
+body[data-shell="app"] .gxlink:hover .gxgo{opacity:1;transform:translateX(2px)}
+/* Ilustracion del flujo de solicitud (pantalla de likes). Es un SVG en linea,
+   sin peticion: la CSP no necesita abrir ningun host. */
+body[data-shell="app"] .illus{display:block;width:100%;height:auto;margin:12px 0 2px}
 body[data-shell="app"] .plan{position:relative;overflow:hidden;border-radius:var(--r);padding:15px;
  border:1px solid var(--line);background:var(--grad-dark);
  box-shadow:0 3px 10px rgba(0,0,0,.55);display:flex;flex-direction:column}
@@ -296,9 +337,11 @@ body[data-shell="app"] .plan .ribbon{position:absolute;top:0;left:50%;transform:
 body[data-shell="app"] .planhead{position:relative;display:flex;align-items:stretch;min-height:210px;
  overflow:hidden;border-radius:16px;border:1px solid var(--line);
  background:var(--grad-dark)}
-body[data-shell="app"] .planhead img{position:relative;z-index:1;flex:0 0 auto;align-self:stretch;
+body[data-shell="app"] .planhead img,body[data-shell="app"] .planhead .ffchar{position:relative;z-index:1;flex:0 0 auto;align-self:stretch;
  height:auto;width:auto;max-width:46%;aspect-ratio:720/754;
  object-fit:contain;object-position:center right}
+body[data-shell="app"] .planhead .ffchar{aspect-ratio:300/330;max-width:48%;
+ filter:drop-shadow(0 8px 22px rgba(0,0,0,.6))}
 body[data-shell="app"] .planhead .veil{position:absolute;inset:0;z-index:2;pointer-events:none;
  background:linear-gradient(90deg,rgba(5,8,11,0) 42%,rgba(5,8,11,.72) 100%)}
 body[data-shell="app"] .planhead .in{position:relative;z-index:3;flex:1 1 auto;min-width:0;

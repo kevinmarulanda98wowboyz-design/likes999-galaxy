@@ -314,7 +314,9 @@ def vendors_login(message: str = "", message_kind: str = "") -> str:
         "tu pones la marca y el margen, nosotros la fontaneria.</p></section>"
         + _api_pitch()
         + notice
-        + '<div class="panel"><form method="post" action="/vendedores/login">'
+        + '<div class="panel">'
+        + chrome.banner_art("tienda")
+        + '<form method="post" action="/vendedores/login">'
         '<label for="api_key">API Key</label>'
         '<input id="api_key" name="api_key" type="password" autocomplete="off" required '
         'placeholder="k999_...">'

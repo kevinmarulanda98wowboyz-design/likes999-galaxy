@@ -72,7 +72,7 @@ class TestGalaxyCenter:
     def test_center_panel_has_the_shortcut_grid(self, client):
         body = client.get("/galaxy").text
         assert 'class="gxgrid"' in body
-        assert body.count('class="gxlink"') >= 4
+        assert body.count('class="gxlink') >= 4
         for href in ("/consulta", "/vendedores", "/planes", "/galaxy#enviar"):
             assert f'href="{href}"' in body
 

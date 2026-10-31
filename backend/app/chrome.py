@@ -29,6 +29,15 @@ from .html import build_meta, esc
 
 
 PREMIUM_STYLE = r"""
+@font-face{font-family:'Barlow Condensed';font-style:italic;font-weight:700;font-display:swap;src:url(/static/design/fonts/BarlowCondensed-700-italic.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-display:swap;src:url(/static/design/fonts/BarlowCondensed-800-italic.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:600;font-display:swap;src:url(/static/design/fonts/BarlowCondensed-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:700;font-display:swap;src:url(/static/design/fonts/BarlowCondensed-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:800;font-display:swap;src:url(/static/design/fonts/BarlowCondensed-800-normal.woff2) format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url(/static/design/fonts/Inter-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:600;font-display:swap;src:url(/static/design/fonts/Inter-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:700;font-display:swap;src:url(/static/design/fonts/Inter-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:800;font-display:swap;src:url(/static/design/fonts/Inter-800-normal.woff2) format('woff2')}
 :root{
  --bg:#0a0b0e;--bg2:#101114;--panel:rgba(22,22,26,.66);--panel2:rgba(28,28,33,.72);
  --line:#26262c;--line2:#33333b;--gold:#c9a34d;--gold2:#e6c169;--gold3:#8a6f2f;
@@ -49,11 +58,21 @@ PREMIUM_STYLE = r"""
  --grad-dark:linear-gradient(180deg,#171a1d 0%,#0a0b0e 48%,#08090c 100%);
  --grad-feat:linear-gradient(145deg,#231d10 0%,#0b0b0a 48%,#241a0a 100%);
  --glow:0 0 12px rgba(230,193,105,.38);
- --tabh:64px;
- --fbody:'Roboto',system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
- --fcond:'Roboto Condensed','Arial Narrow',system-ui,sans-serif;
+ --tabh:56px;
+ --fbody:'Inter','Roboto',system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+ --fcond:'Barlow Condensed','Roboto Condensed','Arial Narrow',system-ui,sans-serif;
 }
 *{box-sizing:border-box}
+/* Nada de zoom ni de "arrastrar para guardar" sobre las imagenes: el armazon y
+   los dibujos son decorativos, y en movil un gesto de pinza sobre ellos
+   descolocaba la pagina. El texto sigue siendo seleccionable. */
+img,svg{-webkit-user-drag:none;user-drag:none;-webkit-touch-callout:none}
+img{pointer-events:none}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+/* iOS ignora ``user-scalable=no`` desde la version 10: el doble toque seguia
+   ampliando la pagina. ``manipulation`` desactiva ese zoom de doble toque y
+   deja intactos el desplazamiento y el pellizco del propio navegador. */
+html,body{touch-action:manipulation}
 html,body{margin:0;padding:0}
 /* Un <svg> inline sin width/height cae al tamano por defecto del elemento
    reemplazado (300x150) y desborda su caja. 1em como base y cada contenedor
@@ -67,7 +86,7 @@ body{
   radial-gradient(760px 420px at 50% 108%,rgba(230,193,105,.06),transparent 60%),
   linear-gradient(180deg,var(--bg),var(--bg2));
  background-attachment:fixed;color:var(--txt);min-height:100vh;
- font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+ font:15px/1.55 var(--fbody);
  -webkit-text-size-adjust:100%
 }
 a{color:var(--gold2);text-decoration:none}
@@ -78,7 +97,9 @@ header.top{position:sticky;top:0;z-index:30;backdrop-filter:blur(12px);
  border-bottom:1px solid var(--line)}
 .top .inner{max-width:1160px;margin:0 auto;padding:11px 16px;display:flex;
  align-items:center;gap:14px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.brand{display:flex;align-items:center;gap:11px;min-width:0;
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.brand img,.brand svg{-webkit-user-drag:none;user-drag:none;pointer-events:none}
 .emblem{width:42px;height:42px;flex:0 0 auto;
  filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}
 .brand .bt{display:flex;flex-direction:column;line-height:1.1;min-width:0}
@@ -307,7 +328,9 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
 .empty h3{margin:0 0 8px;color:var(--txt)}
 /* ---- forms (likes / vendor) ---- */
 label{display:block;font-size:13px;color:var(--dim);margin:12px 0 5px}
-input,select,textarea{font:inherit;width:100%;padding:13px 14px;border-radius:11px;
+/* 16px es el minimo de los campos, no una preferencia estetica: iOS hace zoom
+   a toda la pagina cuando se enfoca un campo por debajo de esa medida. */
+input,select,textarea{font:inherit;font-size:16px;width:100%;padding:13px 14px;border-radius:11px;
  border:1px solid var(--line2);background:rgba(6,8,14,.85);color:var(--txt)}
 input:focus,select:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(230,193,105,.12)}
 .check{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:13px;color:var(--dim)}
@@ -328,16 +351,18 @@ th{color:var(--dim2);font-weight:600;font-size:11px;text-transform:uppercase;let
 .sq{border-left:3px solid var(--vio)}
 footer.foot{border-top:1px solid var(--line);margin-top:14px;padding:12px 16px;
  color:var(--dim2);font-size:12px}
-.footin{max-width:1160px;margin:0 auto;display:flex;flex-direction:column;gap:6px}
-.footrow{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
+.footin{max-width:1160px;margin:0 auto;display:flex;flex-direction:column;gap:6px;
+ text-align:center;align-items:center}
+.footrow{display:flex;align-items:center;justify-content:center;gap:6px 14px;flex-wrap:wrap}
 .footbrand{font-weight:800;font-size:12.5px;letter-spacing:.6px;color:var(--gold2);
  white-space:nowrap}
 .footbrand b{color:var(--txt)}
 .footlegal{justify-content:space-between;gap:10px;color:var(--dim2)}
 .footnote{margin:0;color:var(--dim2);font-size:11.5px;line-height:1.4}
+.footcopy{margin:0;color:#5B6068;font-size:11px;line-height:1.4}
 /* Enlaces del pie: texto plano subrayado, nunca botones. El pie es una linea
    de servicio de dos renglones como maximo. */
-.social{display:inline-flex;flex-wrap:wrap;gap:12px;margin:0 0 0 auto}
+.social{display:inline-flex;flex-wrap:wrap;gap:12px;margin:0}
 .social a{color:var(--dim);font-size:12px;font-weight:600;text-decoration:underline;
  text-underline-offset:3px;text-decoration-color:rgba(230,193,105,.40);
  white-space:nowrap}
@@ -377,7 +402,7 @@ footer.foot{border-top:1px solid var(--line);margin-top:14px;padding:12px 16px;
 .slot .scta a{color:var(--gold);font-weight:700;font-size:12.5px;text-decoration:none}
 .slot .scta a:hover{text-decoration:underline}
 /* Footer social bar: texto subrayado, no botones ni cajas. */
-.social{display:inline-flex;flex-wrap:wrap;gap:12px;margin:0 0 0 auto}
+.social{display:inline-flex;flex-wrap:wrap;gap:12px;margin:0}
 .social a{display:inline-flex;align-items:center;gap:6px;color:var(--dim);
  font-size:12px;font-weight:600;text-decoration:underline;text-underline-offset:3px;
  text-decoration-color:rgba(230,193,105,.40);white-space:nowrap}
@@ -535,17 +560,288 @@ input[type=checkbox]{width:24px;height:24px;min-width:24px;padding:0;
 flex:0 0 auto;margin-top:1px}
 .card,.panel{background:var(--panel);border:1px solid var(--line);
 border-radius:var(--r-sm);padding:16px;margin-bottom:14px}
+/* ---- Alas de color: fondo difuminado de las cajas sin imagen ----
+   Cada caja lleva un halo radial tenue detras de su contenido. El halo se pinta
+   con ``z-index:-1`` y ``isolation:isolate``: queda por encima del fondo de la
+   tarjeta pero por debajo del texto, asi que nunca tapa nada. El degradado se
+   desvanece antes del borde, de modo que no hace falta recortar la caja (y no
+   se cortan los desplegables que viven dentro de algunas tarjetas).
+   El tono se elige con ``--wing``; si una caja no dice nada, hereda el dorado. */
+.card,.panel,.gxcard,.pcard,.plan,.appcard,.acard,.pact,.pstat,.apicard,.receipt{
+ position:relative;isolation:isolate}
+.card::before,.panel::before,.gxcard::before,.pcard::before,.plan::before,
+.appcard::before,.acard::before,.pact::before,.pstat::before,.apicard::before{
+ content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;
+ pointer-events:none;background:var(--wing,none)}
+.card.receipt::before,.card.receipt::after{content:none}
+/* Tonos disponibles. Son deliberadamente suaves: el halo acompaña a la caja, no
+   compite con el texto ni con el boton. */
+.wing-gold{--wing:radial-gradient(120% 130% at 12% 0%,rgba(230,193,105,.16),transparent 62%),
+ radial-gradient(100% 120% at 100% 100%,rgba(230,193,105,.07),transparent 60%)}
+.wing-warm{--wing:radial-gradient(120% 130% at 88% 0%,rgba(232,163,61,.14),transparent 62%),
+ radial-gradient(110% 120% at 0% 100%,rgba(201,163,77,.07),transparent 60%)}
+.wing-neon{--wing:radial-gradient(120% 130% at 50% 0%,rgba(240,215,155,.15),transparent 64%),
+ radial-gradient(100% 120% at 10% 100%,rgba(230,193,105,.06),transparent 60%)}
+.wing-cyan{--wing:radial-gradient(120% 130% at 85% 5%,rgba(122,169,232,.14),transparent 62%),
+ radial-gradient(110% 120% at 0% 100%,rgba(122,169,232,.06),transparent 60%)}
+.wing-violet{--wing:radial-gradient(120% 130% at 15% 0%,rgba(176,138,60,.15),transparent 62%),
+ radial-gradient(110% 120% at 100% 100%,rgba(200,150,220,.07),transparent 60%)}
+.wing-rose{--wing:radial-gradient(120% 130% at 90% 0%,rgba(224,122,139,.13),transparent 62%),
+ radial-gradient(110% 120% at 0% 100%,rgba(224,122,139,.05),transparent 60%)}
+.wing-emerald{--wing:radial-gradient(120% 130% at 10% 0%,rgba(110,196,164,.13),transparent 62%),
+ radial-gradient(110% 120% at 100% 100%,rgba(110,196,164,.05),transparent 60%)}
+.wing-slate{--wing:radial-gradient(120% 130% at 50% 0%,rgba(150,170,200,.12),transparent 64%),
+ radial-gradient(110% 120% at 100% 100%,rgba(150,170,200,.05),transparent 60%)}
+/* Sin clase: las cajas de una misma columna rotan de tono para que la pagina no
+   se vea monocroma. El rotado es por posicion, asi que no hay que tocar las
+   plantillas una a una. */
+.wrap>.card,.wrap>.panel,.wrap-app>.card,.wrap-app>.panel{
+ --wing:radial-gradient(120% 130% at 12% 0%,rgba(230,193,105,.14),transparent 62%),
+  radial-gradient(110% 120% at 100% 100%,rgba(230,193,105,.05),transparent 60%)}
+.wrap>*:nth-child(5n+2).card,.wrap>*:nth-child(5n+2).panel,
+.wrap-app>*:nth-child(5n+2).card,.wrap-app>*:nth-child(5n+2).panel{
+ --wing:radial-gradient(120% 130% at 85% 5%,rgba(122,169,232,.13),transparent 62%),
+  radial-gradient(110% 120% at 0% 100%,rgba(122,169,232,.05),transparent 60%)}
+.wrap>*:nth-child(5n+3).card,.wrap>*:nth-child(5n+3).panel,
+.wrap-app>*:nth-child(5n+3).card,.wrap-app>*:nth-child(5n+3).panel{
+ --wing:radial-gradient(120% 130% at 12% 0%,rgba(110,196,164,.12),transparent 62%),
+  radial-gradient(110% 120% at 100% 100%,rgba(110,196,164,.05),transparent 60%)}
+.wrap>*:nth-child(5n+4).card,.wrap>*:nth-child(5n+4).panel,
+.wrap-app>*:nth-child(5n+4).card,.wrap-app>*:nth-child(5n+4).panel{
+ --wing:radial-gradient(120% 130% at 88% 0%,rgba(232,163,61,.12),transparent 62%),
+  radial-gradient(110% 120% at 0% 100%,rgba(201,163,77,.05),transparent 60%)}
+.wrap>*:nth-child(5n+5).card,.wrap>*:nth-child(5n+5).panel,
+.wrap-app>*:nth-child(5n+5).card,.wrap-app>*:nth-child(5n+5).panel{
+ --wing:radial-gradient(120% 130% at 15% 0%,rgba(200,150,220,.11),transparent 62%),
+  radial-gradient(110% 120% at 100% 100%,rgba(200,150,220,.05),transparent 60%)}
+/* La consola ya rotula sus propias cajas: ahi el halo solo añade textura. */
+body[data-shell="app"] .appcard::before{opacity:.75}
+body[data-shell="app"] .gxcard::before{opacity:.6}
+/* Los botones anchos de una caja sin imagen tambien llevan su halo, para que el
+   pie de la tarjeta no quede plano. */
+.card .btn.sec{position:relative;isolation:isolate}
+.card .btn.sec::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;
+ pointer-events:none;background:var(--wing,radial-gradient(120% 160% at 50% 0%,
+ rgba(230,193,105,.10),transparent 70%))}
+/* Banda grafica que abre la primera caja de una pagina del menu. La mascara
+   radial desvanece los cuatro bordes del dibujo sobre el fondo de la tarjeta,
+   de modo que la imagen no termina en un corte recto. */
+.banner{position:relative;margin:-16px -16px 14px;border-radius:var(--r-sm) var(--r-sm) 0 0;
+ overflow:hidden;background:
+  radial-gradient(120% 90% at 50% 0%,rgba(230,193,105,.14),transparent 70%),
+  linear-gradient(180deg,#161a1f,#0c0e11);border-bottom:1px solid var(--line)}
+.banner svg{display:block;width:100%;height:132px;
+ -webkit-mask-image:radial-gradient(125% 125% at 50% 45%,#000 52%,transparent 100%);
+ mask-image:radial-gradient(125% 125% at 50% 45%,#000 52%,transparent 100%)}
+@media(max-width:560px){.banner svg{height:112px}}
+/* La consola tiene su propio relleno de tarjeta (``.appcard``), distinto del
+   ``.card``/``.panel`` de las paginas publicas, asi que la banda se pega a sus
+   bordes con su propio margen negativo. */
+body[data-shell="app"] .appcard .banner{margin:-14px -14px 12px}
+body[data-shell="app"] .appcard .banner svg{height:118px}
+/* ---- Mi perfil (M88) ---- */
+.phero{display:flex;align-items:center;gap:15px;padding:16px;border-radius:var(--r);
+ border:1px solid var(--line2);background:var(--grad-warm);
+ box-shadow:0 3px 10px rgba(0,0,0,.5)}
+.pav{position:relative;flex:0 0 auto;line-height:0;border-radius:22px;
+ box-shadow:0 0 0 1px rgba(230,193,105,.35),0 6px 18px -8px rgba(0,0,0,.9)}
+.pav .avsvg{display:block;border-radius:22px}
+.pwho{min-width:0}
+.pkick{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim2);
+ font-weight:800}
+.ptitle{margin:2px 0 3px;font-family:var(--fcond);font-size:30px;line-height:1;
+ font-weight:800;letter-spacing:.5px}
+.psub{margin:0;font-size:12.5px;color:var(--dim)}
+.pstats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:12px}
+.pstat{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 6px;
+ border-radius:var(--r-sm);border:1px solid var(--line);background:var(--nav-item);
+ text-align:center;min-width:0}
+.pstat .pk{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim2);
+ font-weight:700}
+.pstat .pv{font-size:17px;font-weight:800;font-family:var(--fcond);letter-spacing:.4px}
+.pstat .pv.gold{color:var(--gold2)}
+.pstat .pv.neon{color:var(--neon)}
+.pcard{margin-top:12px;padding:15px;border-radius:var(--r);border:1px solid var(--line);
+ background:var(--card2)}
+.pcard .phead{display:flex;align-items:center;justify-content:space-between;gap:10px;
+ margin-bottom:9px}
+.pcard .phead h2{margin:0;font-size:14.5px;font-weight:800;letter-spacing:.2px}
+.ptag{font-size:10.5px;font-weight:700;padding:4px 9px;border-radius:999px;
+ color:var(--gold2);border:1px solid rgba(230,193,105,.4);background:rgba(230,193,105,.09);
+ white-space:nowrap}
+.pdim{margin:0 0 10px;font-size:12px;color:var(--dim)}
+.ptag.free{color:var(--ok);border-color:rgba(79,209,165,.4);background:rgba(79,209,165,.10)}
+.pbar{height:8px;border-radius:999px;overflow:hidden;background:rgba(5,8,11,.6);
+ border:1px solid var(--line)}
+.pbar>span{display:block;height:100%;border-radius:999px;
+ background:linear-gradient(90deg,var(--gold2),#ffd777);
+ box-shadow:0 0 10px -2px var(--gold2)}
+.ptiers{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ptier{display:flex;flex-direction:column;gap:2px;padding:10px 9px;border-radius:var(--r-sm);
+ border:1px solid var(--line);background:var(--nav-item);text-decoration:none;
+ color:var(--dim);transition:border-color .18s,transform .18s}
+.ptier:hover{border-color:var(--gold2);transform:translateY(-1px);text-decoration:none}
+.ptier b{font-size:12.5px;color:var(--txt)}
+.ptier span{font-size:15px;font-weight:800;font-family:var(--fcond);color:var(--gold2)}
+.ptier i{font-style:normal;font-size:10.5px;color:var(--dim2)}
+@media(max-width:420px){.ptiers{grid-template-columns:1fr}}
+.ptable{display:flex;flex-direction:column}
+.prow{display:flex;align-items:center;justify-content:space-between;gap:12px;
+ padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+.prow:first-child{border-top:0}
+.prow .pk{color:var(--dim);flex:0 0 auto}
+.prow .pval{font-weight:700;text-align:right;overflow:hidden;text-overflow:ellipsis;
+ white-space:nowrap;min-width:0}
+/* Coleccion de avatares: cada celda es un formulario POST, no un boton JS. */
+.avg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.avcell{margin:0}
+.avcell button{display:flex;flex-direction:column;align-items:center;gap:7px;width:100%;
+ padding:11px 6px;border-radius:14px;cursor:pointer;color:var(--dim);
+ border:1px solid var(--line);background:var(--nav-item);
+ transition:border-color .18s,transform .18s,box-shadow .18s,color .18s}
+.avcell button:hover{transform:translateY(-2px);color:var(--txt)}
+.avcell .avsvg{border-radius:20px;transition:filter .2s}
+.avcell button:hover .avsvg{filter:drop-shadow(0 0 9px rgba(255,255,255,.28))}
+.avcell .avnm{font-size:11.5px;font-weight:700;letter-spacing:.2px}
+.avcell.on button{border-color:var(--gold2);color:var(--gold2);
+ box-shadow:0 0 0 1px rgba(230,193,105,.35),0 6px 16px -10px var(--gold2)}
+.avcell.on .avsvg{filter:drop-shadow(0 0 8px rgba(230,193,105,.55))}
+@media(max-width:420px){.avg{grid-template-columns:repeat(2,1fr)}}
+.pacts{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.pact{display:flex;align-items:center;gap:10px;padding:12px;border-radius:var(--r-sm);
+ border:1px solid var(--line);background:var(--nav-item);color:var(--txt);
+ font-size:12.5px;font-weight:700;text-decoration:none;
+ transition:border-color .18s,background .18s,transform .18s}
+.pact:hover{border-color:var(--gold2);background:rgba(230,193,105,.08);
+ text-decoration:none;transform:translateY(-1px)}
+.pact .pic{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;
+ flex:0 0 auto;color:var(--gold2);background:rgba(230,193,105,.09);
+ border:1px solid rgba(230,193,105,.28)}
+.pact .pic svg{width:17px;height:17px}
+.plist{list-style:none;margin:0;padding:0}
+.plit{display:flex;align-items:center;justify-content:space-between;gap:12px;
+ padding:9px 0;border-top:1px solid var(--line);font-size:12.5px}
+.plit:first-child{border-top:0}
+.plit.empty{color:var(--dim);display:block;line-height:1.5}
+.plit .plr{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plit .pla{font-weight:800;font-family:var(--fcond);font-size:14px;letter-spacing:.4px}
+.plit .pla.ok{color:var(--ok)}
+.plit .pla.warn{color:#ffd166}
+.plink{font-size:11.5px;font-weight:700;color:var(--gold2);text-decoration:none}
+.pbtn{display:inline-flex;align-items:center;justify-content:center;gap:9px;width:100%;
+ padding:13px;border-radius:var(--r-sm);cursor:pointer;font:inherit;font-size:13.5px;
+ font-weight:800;border:1px solid var(--line2);background:var(--nav-item);color:var(--txt);
+ transition:border-color .18s,background .18s,color .18s}
+.pbtn svg{width:17px;height:17px}
+.pbtn.danger{color:#ff9aa8;border-color:rgba(255,107,138,.4)}
+.pbtn.danger:hover{background:rgba(255,107,138,.12);border-color:#ff6b8a}
+.pcard.pout{margin-bottom:6px}
+/* Sombreado difuminado delgado y colorido en los iconos del armazon. Cada
+   superficie define su tono; el halo es tenue a proposito para no ensuciar. */
+.gxi svg,.pic svg,.mnav .drawer a svg,.pact .pic svg{
+ filter:drop-shadow(0 0 4px color-mix(in srgb,currentColor 55%,transparent))}
+.mnav .drawer a{transition:background .15s,border-color .15s,color .15s,box-shadow .2s}
+.mnav .drawer a:hover{box-shadow:0 0 14px -6px var(--gold2),inset 0 1px 0 rgba(255,255,255,.06)}
+/* Entrada suave al cambiar de pagina o de pantalla. ``prefers-reduced-motion``
+   la desactiva: la accesibilidad manda sobre la decoracion. */
+@keyframes pagein{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+@keyframes screenin{from{opacity:0;transform:translateY(7px) scale(.995)}to{opacity:1;transform:none}}
+.wrap,.wrap-app,.hero,.screen.active{animation:pagein .42s cubic-bezier(.22,.61,.36,1) both}
+.screen.active{animation-name:screenin}
+.appcard,.panel,.card,.gxcard,.pcard,.pstat,.plan,.pact,.gxlink,.avcell{
+ animation:cardin .5s cubic-bezier(.22,.61,.36,1) both}
+@keyframes cardin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.appcard:nth-child(2),.pstat:nth-child(2),.gxlink:nth-child(2),.avcell:nth-child(2),
+.pact:nth-child(2),.plan:nth-child(2){animation-delay:.05s}
+.appcard:nth-child(3),.pstat:nth-child(3),.gxlink:nth-child(3),.avcell:nth-child(3),
+.pact:nth-child(3),.plan:nth-child(3){animation-delay:.1s}
+.appcard:nth-child(4),.gxlink:nth-child(4),.avcell:nth-child(4),.pact:nth-child(4),
+.plan:nth-child(4){animation-delay:.15s}
+.gxlink:nth-child(5),.avcell:nth-child(5){animation-delay:.2s}
+.avcell:nth-child(6){animation-delay:.25s}
+a,button,input,select,textarea{transition:color .16s,border-color .16s,background-color .16s}
+@media (prefers-reduced-motion:reduce){
+ .wrap,.wrap-app,.hero,.screen.active,.appcard,.panel,.card,.gxcard,.pcard,.pstat,
+ .plan,.pact,.gxlink,.avcell{animation:none}
+ a,button,input,select,textarea{transition:none}
+}
+/* ---- Acceso y alta (M88): una sola tarjeta, con el borde vivo y el formulario
+   como protagonista. Los campos llevan icono y el foco dibuja un halo tenue; el
+   resto de la pagina queda deliberadamente en silencio. ---- */
+.authwrap{max-width:470px;margin:0 auto;padding:22px 16px 44px}
+.authcard{position:relative;overflow:hidden;padding:24px 20px 22px;border-radius:22px;
+ border:1px solid var(--line2);background:var(--card2);
+ box-shadow:0 22px 50px -30px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.04)}
+.authcard::before{content:"";position:absolute;inset:-1px -1px auto;height:2px;
+ background:linear-gradient(90deg,transparent,var(--gold2),transparent);opacity:.85}
+.authcard::after{content:"";position:absolute;top:-70px;right:-60px;width:190px;height:190px;
+ border-radius:50%;pointer-events:none;
+ background:radial-gradient(circle,rgba(230,193,105,.16),transparent 68%)}
+.authhead{position:relative;text-align:center;margin-bottom:18px}
+.authemblem{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 12px;
+ border-radius:18px;color:var(--gold2);
+ border:1px solid rgba(230,193,105,.34);background:rgba(230,193,105,.08);
+ box-shadow:0 0 24px -8px var(--gold2)}
+.authemblem svg{width:27px;height:27px}
+.authhead h1{margin:0 0 6px;font-family:var(--fcond);font-size:33px;line-height:1;
+ font-weight:800;letter-spacing:.5px}
+.authhead p{margin:0;font-size:13px;color:var(--dim);line-height:1.5}
+.authform .afield{margin-top:13px}
+.authform label{display:block;margin-bottom:6px;font-size:11.5px;font-weight:700;
+ letter-spacing:.08em;text-transform:uppercase;color:var(--dim2)}
+.ainput{position:relative;display:flex;align-items:center}
+.ainput>svg{position:absolute;left:13px;width:18px;height:18px;color:var(--dim2);
+ pointer-events:none;transition:color .18s}
+.ainput input{width:100%;padding:14px 46px 14px 41px;font-size:16px;border-radius:13px;
+ color:var(--txt);border:1px solid var(--line2);background:rgba(6,9,12,.75)}
+.ainput input::placeholder{color:var(--dim2)}
+.ainput input:focus{outline:none;border-color:var(--gold2);
+ box-shadow:0 0 0 3px rgba(230,193,105,.13),0 0 20px -10px var(--gold2)}
+.ainput:focus-within>svg{color:var(--gold2)}
+.apeek{position:absolute;right:6px;display:grid;place-items:center;width:36px;height:36px;
+ padding:0;cursor:pointer;border-radius:10px;color:var(--dim2);border:1px solid transparent;
+ background:transparent;transition:color .18s,background .18s}
+.apeek:hover{color:var(--gold2);background:rgba(230,193,105,.09)}
+.apeek svg{width:18px;height:18px}
+.apeek .off{display:none}
+.apeek.on .on{display:none}
+.apeek.on .off{display:block}
+.arow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;
+ font-size:12.5px;color:var(--dim)}
+.arow a{color:var(--gold2);font-weight:700}
+.acheck{display:flex;align-items:flex-start;gap:9px;margin-top:14px;font-size:12.5px;
+ color:var(--dim);cursor:pointer;line-height:1.45}
+.acheck input{flex:0 0 auto;width:17px;height:17px;margin-top:1px;accent-color:#e6c169}
+.abtn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;
+ margin-top:16px;padding:15px;border:0;border-radius:14px;cursor:pointer;font:inherit;
+ font-size:14.5px;font-weight:800;letter-spacing:.3px;color:#17120a;
+ background:linear-gradient(92deg,var(--gold2),#ffd777);
+ box-shadow:0 14px 30px -16px rgba(230,193,105,.75)}
+.abtn:hover{filter:brightness(1.05);transform:translateY(-1px)}
+.abtn svg{width:18px;height:18px}
+.afoot{margin:14px 0 0;text-align:center;font-size:12.5px;color:var(--dim)}
+.afoot a{color:var(--gold2);font-weight:700}
+.atrust{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:14px;
+ padding-top:13px;border-top:1px solid var(--line);font-size:11.5px;color:var(--dim2)}
+.atrust svg{width:15px;height:15px;color:var(--gold2)}
+.aside{max-width:470px;margin:0 auto}
+.aside .acard{display:flex;align-items:center;gap:11px;margin-top:11px;padding:13px 14px;
+ border-radius:var(--r-sm);border:1px solid var(--line);background:var(--card2)}
+.aside .acard .ai{display:grid;place-items:center;width:34px;height:34px;flex:0 0 auto;
+ border-radius:11px;color:var(--gold2);background:rgba(230,193,105,.08);
+ border:1px solid rgba(230,193,105,.26)}
+.aside .acard .ai svg{width:17px;height:17px}
+.aside .acard b{display:block;font-size:13px}
+.aside .acard span{font-size:12px;color:var(--dim)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .row>*{flex:1 1 auto;min-width:0}
 .row input,.row select,.row button,.row form{max-width:100%}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-/* Rejilla de tarjetas grandes (planes, herramientas). Dos reglas frente al
-   "alargado" de la rejilla generica: columnas con ancho tope para que tres
-   tarjetas no se estiren a lo ancho de la pagina, y ``align-items:start`` para
-   que ninguna se estire a la altura de la mas alta. La tarjeta se reparte en
-   columna, asi el boton cae abajo y el bloque queda equilibrado. */
-.grid-cards{grid-template-columns:repeat(auto-fit,minmax(230px,300px));
- justify-content:center;gap:14px;align-items:start}
+/* Rejilla de tarjetas grandes (planes, herramientas). Columnas mas anchas y
+   menos altas que la version anterior: el precio y las ventajas se leen de un
+   vistazo sin que la tarjeta crezca en una lista larga. */
+.grid-cards{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
+ justify-content:center;gap:16px;align-items:start;max-width:1000px;margin:0 auto}
 .grid-cards>.card{display:flex;flex-direction:column;margin-bottom:0;height:auto}
 .grid-cards>.card>a.btn,.grid-cards>.card>span.btn{margin-top:auto}
 .grid-cards>.card>a.btn:first-of-type,.grid-cards>.card>span.btn:first-of-type{margin-top:16px}
@@ -605,14 +901,17 @@ h1.title em{font-style:normal;background:linear-gradient(90deg,var(--gold2),var(
 .notice .ic{color:var(--warn);flex:none;margin-top:2px}
 .notice strong{color:var(--warn)}
 .card.rec{border-color:var(--gold);box-shadow:var(--sh)}
-.card h2{margin:4px 0 2px;font-size:20px;letter-spacing:.3px}
-.price{display:flex;align-items:baseline;gap:6px;margin:12px 0 4px}
-.price b{font-size:40px;letter-spacing:-1px;color:var(--gold2);font-weight:800}
+.card h2{margin:4px 0 2px;font-family:var(--fcond);font-size:22px;font-weight:800;
+ letter-spacing:.4px}
+.price{display:flex;align-items:baseline;gap:6px;margin:8px 0 2px}
+.price b{font-family:var(--fcond);font-size:44px;letter-spacing:-.5px;
+ color:var(--gold2);font-weight:800;line-height:1}
 .price span{color:var(--dim);font-size:13.5px}
-ul.feat{list-style:none;padding:0;margin:16px 0 20px;display:grid;gap:10px}
-ul.feat li{display:flex;gap:9px;align-items:flex-start;font-size:14px;color:var(--txt)}
-ul.feat li .tick{color:var(--ok);flex:none;margin-top:1px}
-ul.feat li .k{color:var(--dim);font-size:12.5px;display:block}
+ul.feat{list-style:none;padding:0;margin:12px 0 16px;display:grid;gap:7px}
+ul.feat li{display:flex;gap:9px;align-items:flex-start;font-size:13.5px;color:var(--txt);
+ line-height:1.35}
+ul.feat li .k{display:block;color:var(--dim2);font-size:11.5px;margin-top:2px}
+ul.feat li .tick{color:var(--ok);flex:none;margin-top:2px}
 .btn.off{border:1px dashed var(--line2);background:rgba(255,255,255,.02); color:var(--dim);cursor:not-allowed}
 .btn.off:hover{filter:none}
 .btnnote{font-size:11.5px;color:var(--dim2);text-align:center;margin-top:9px}
@@ -729,9 +1028,14 @@ SHELL_CSS = r"""
  backdrop-filter:blur(14px) saturate(140%);border-bottom:1px solid var(--line);
  box-shadow:0 1px 0 rgba(255,255,255,.05),0 14px 34px -26px rgba(0,0,0,.85)}
 .appbar .inner{position:relative;max-width:1160px;margin:0 auto;display:flex;
- align-items:center;gap:12px;padding:9px 16px;flex-wrap:wrap;row-gap:8px}
+ align-items:center;gap:12px;padding:9px 16px;flex-wrap:wrap}
+/* Mantener pulsada la marca no debe seleccionar texto ni abrir el menu del
+   sistema (callout): la barra es un armazon, no contenido que se copie. */
+.appbar,.appbar a,.appbar button{-webkit-user-select:none;user-select:none;
+ -webkit-touch-callout:none;-webkit-user-drag:none}
 .bmark{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 auto;
  text-decoration:none;overflow:hidden}
+.bmark img{pointer-events:none}
 .bmark:hover{text-decoration:none}
 .bmark img{width:36px;height:36px;object-fit:contain;flex:0 0 auto}
 .bmark .bt{display:flex;flex-direction:column;line-height:1;min-width:0;
@@ -754,38 +1058,64 @@ SHELL_CSS = r"""
 /* CTA de acceso/registro en la barra. Solo se pinta sin sesion, para que la
    entrada al alta sea visible y no viva unicamente en el desplegable. */
 .appbar .cta{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;
- padding:8px 14px;border-radius:11px;font-size:12.5px;font-weight:800;
+ padding:7px 12px;border-radius:10px;font-size:12px;font-weight:700;
  color:#231703;background:var(--grad-button);white-space:nowrap;text-decoration:none;
- border:1px solid rgba(255,241,177,.5);box-shadow:0 0 12px rgba(230,193,105,.3)}
+ border:1px solid rgba(255,241,177,.5);box-shadow:0 0 10px rgba(230,193,105,.22)}
 .appbar .cta:hover{filter:brightness(1.07);text-decoration:none}
-@media(max-width:430px){.appbar .cta{padding:7px 10px;font-size:11.5px}}
-/* Desplegable de accesos secundarios. */
+/* Accesos de las paginas secundarias (portal, privacidad, planes, cuenta).
+   Antes eran <a> sin estilo dentro de la barra: heredaban el azul y el
+   subrayado del navegador y se veian como de otra web. */
+.appbar .hback{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;
+ padding:7px 11px;border-radius:10px;border:1px solid var(--line);
+ background:var(--nav-item);color:var(--txt);font-size:12px;font-weight:700;
+ white-space:nowrap;text-decoration:none;transition:border-color .15s,color .15s}
+.appbar .hback:hover{border-color:var(--gold2);color:var(--gold2);text-decoration:none}
+.appbar .hback svg{width:15px;height:15px}
+.appbar .hsub{color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;
+ text-overflow:ellipsis;max-width:22ch}
+.appbar .hlinks{display:inline-flex;gap:14px;flex:0 0 auto}
+.appbar .hlinks a{color:var(--dim);font-size:12px;font-weight:600;
+ text-decoration:none;white-space:nowrap}
+.appbar .hlinks a:hover{color:var(--gold2);text-decoration:none}
+@media(max-width:860px){.appbar .hsub{display:none}}
+@media(max-width:640px){.appbar .hlinks{display:none}}
+/* Desplegable de accesos secundarios. Panel estatico: al abrirse ocupa su
+   propia fila a todo lo ancho y empuja el contenido hacia abajo, en lugar de
+   flotar sobre la pagina. */
 .mnav{position:relative;flex:0 0 auto;order:-1}
 .mnav>summary{list-style:none;width:40px;height:40px;display:grid;place-items:center;
  border:1px solid var(--line);border-radius:12px;background:var(--nav-item);
- color:var(--txt);cursor:pointer;transition:border-color .15s}
+ color:var(--txt);cursor:pointer;transition:border-color .15s,color .15s}
 .mnav>summary::-webkit-details-marker{display:none}
 .mnav>summary:hover{border-color:var(--gold2)}
-.mnav>summary svg{width:20px;height:20px}
+.mnav>summary svg{width:20px;height:20px;transition:transform .25s ease}
 .mnav[open]>summary{border-color:var(--gold2);color:var(--gold2)}
-.mnav .drawer{position:absolute;left:0;top:calc(100% + 10px);z-index:70;width:352px;
- max-width:min(92vw,352px);display:grid;grid-template-columns:1fr 1fr;gap:6px;
- padding:12px;background:linear-gradient(180deg,#EFF2F7 0%,#E1E5EE 100%);
- border:1px solid rgba(255,255,255,.55);border-radius:20px;
- box-shadow:0 26px 60px -30px #000,0 0 0 1px rgba(230,193,105,.20)}
-.mnav .drawer .dh{grid-column:1/-1;padding:2px 8px 7px;font-size:10.5px;
- letter-spacing:.14em;text-transform:uppercase;color:#69707D;font-weight:800}
-.mnav .drawer a{display:flex;align-items:center;gap:9px;padding:10px 12px;
- border-radius:13px;color:#20242C;font-size:12.5px;font-weight:600;line-height:1.25;
- text-decoration:none;background:rgba(255,255,255,.62);
- border:1px solid rgba(20,24,32,.06);transition:background .15s,border-color .15s}
-.mnav .drawer a:hover{background:#fff;border-color:rgba(201,163,77,.55);
- color:#141821;text-decoration:none}
-.mnav .drawer a svg{width:17px;height:17px;color:#B08A2E;flex:0 0 auto}
+.mnav[open]>summary svg{transform:rotate(90deg)}
+.mnav .drawer{flex:1 0 100%;width:100%;box-sizing:border-box;
+ display:grid;grid-template-columns:repeat(4,1fr);gap:8px;
+ margin:10px 0 2px;padding:14px;background:var(--card2);
+ border:1px solid var(--line);border-radius:18px;
+ box-shadow:0 20px 44px -30px #000;
+ animation:draweropen .28s ease both}
+@keyframes draweropen{from{opacity:0;transform:translateY(-8px)}
+ to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.mnav .drawer{animation:none}}
+.mnav .drawer .dh{grid-column:1/-1;padding:0 4px 6px;font-size:10.5px;
+ letter-spacing:.14em;text-transform:uppercase;color:var(--dim2);font-weight:800}
+.mnav .drawer a{display:flex;align-items:center;gap:9px;padding:11px 13px;
+ border-radius:13px;color:var(--txt);font-size:12.5px;font-weight:600;line-height:1.25;
+ text-decoration:none;background:var(--nav-item);
+ border:1px solid var(--line);transition:background .15s,border-color .15s,color .15s}
+.mnav .drawer a:hover{background:rgba(230,193,105,.10);border-color:var(--gold2);
+ color:var(--txt);text-decoration:none}
+.mnav .drawer a svg{width:17px;height:17px;color:var(--gold2);flex:0 0 auto}
 .mnav .drawer a span{min-width:0}
 .mnav .drawer .dsep{display:none}
-@media(max-width:430px){
- .mnav .drawer{width:min(88vw,300px);grid-template-columns:1fr;padding:10px}
+@media(max-width:640px){
+ .mnav .drawer{grid-template-columns:1fr 1fr;padding:12px}
+}
+@media(max-width:400px){
+ .mnav .drawer{grid-template-columns:1fr;padding:10px}
 }
 .appbar .live{display:inline-flex;align-items:center;gap:6px;font-size:10px;
  font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);
@@ -801,18 +1131,28 @@ SHELL_CSS = r"""
 @media (prefers-reduced-motion:reduce){.appbar .live.on .dot{animation:none}}
 @media(max-width:640px){
  .appbar nav.menu{display:none}
- .appbar .inner{gap:8px 10px;padding:8px 12px}
+ .appbar .inner{gap:8px;padding:8px 12px}
  .bname{font-size:15px}
  .bsub{letter-spacing:.22em}
- .appbar .live{font-size:9.5px;padding:5px 9px}
- .appbar .cta{padding:8px 12px;font-size:12px}
+ .appbar .live{font-size:9.5px;padding:5px 8px}
+ .appbar .cta{padding:6px 9px;font-size:11px}
+ .bmark{gap:8px}
+ .bmark img{width:32px;height:32px}
 }
-@media(max-width:380px){
- /* Pantallas estrechas: la marca ocupa la fila entera y el estado + acceso
-    bajan a una segunda linea. Nada comparte renglon con el logo. */
- .bmark{flex:1 1 100%}
- .appbar .live{margin-left:0}
- .appbar .cta{margin-left:auto}
+@media(max-width:400px){
+ /* Un solo renglon incluso en movil: el boton de acceso se acorta y la
+    insignia de estado se reduce, pero nada baja a una segunda fila. */
+ .appbar .live{padding:4px 7px;font-size:9px}
+ .appbar .live .dot{width:5px;height:5px}
+ .appbar .cta{padding:6px 8px;font-size:10.5px}
+ .bname{font-size:14px}
+ .bmark img{width:30px;height:30px}
+ .mnav>summary{width:36px;height:36px}
+}
+@media(max-width:340px){
+ /* Ultimo recurso: se oculta el texto del CTA dejando solo el icono de acceso
+    implicito, para conservar el renglon unico. */
+ .appbar .live{display:none}
 }
 """
 
@@ -862,6 +1202,14 @@ _ICONS: dict[str, str] = {
     "gift": "M4 11h16v10H4V11Zm0-4h16v4H4V7Zm8 0v14M8 7a2.5 2.5 0 1 1 4-2c1.5-1.5 4-1 4 .8 0 1.4-1.6 1.2-4 1.2",
     "check": "M4 12.5l5 5L20 6.5",
     "shieldstar": "M12 3l7.5 3v5.5c0 4.3-3 8.2-7.5 9.5-4.5-1.3-7.5-5.2-7.5-9.5V6L12 3Zm0 5l1.4 2.8 3.1.4-2.2 2.2.5 3.1-2.8-1.5-2.8 1.5.5-3.1-2.2-2.2 3.1-.4L12 8Z",
+    "back": "M15 6l-6 6 6 6",
+    "cart": "M4 5h2l2.2 10.5h9.6L20 8H7M9.5 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm8 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z",
+    "logout": "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h9",
+    "spark": "M12 3v4m0 10v4M3 12h4m10 0h4M6.3 6.3l2.8 2.8m5.8 5.8l2.8 2.8m0-11.4l-2.8 2.8m-5.8 5.8l-2.8 2.8",
+    "eye": "M12 5.5c5 0 8.7 4.3 9.8 6.5-1.1 2.2-4.8 6.5-9.8 6.5S3.3 14.2 2.2 12C3.3 9.8 7 5.5 12 5.5Zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z",
+    "lock": "M6 10V8a6 6 0 0 1 12 0v2M5 10h14v10H5V10Zm7 4v3",
+    "mail": "M3 6h18v12H3V6Zm0 0l9 7 9-7",
+    "eyeoff": "M4 4l16 16M10.6 6.1A8.8 8.8 0 0 1 12 6c5 0 8.7 4 9.8 6a13 13 0 0 1-3.4 4.1M6.6 7.9A13.4 13.4 0 0 0 2.2 12C3.3 14 7 18 12 18c1.3 0 2.5-.2 3.6-.6M9.9 9.9a3 3 0 0 0 4.2 4.2",
 }
 
 
@@ -879,6 +1227,96 @@ def icon(name: str, *, cls: str = "") -> str:
         f'<svg{c} viewBox="0 0 24 24" fill="none" stroke="currentColor" '
         'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" '
         f'aria-hidden="true"><path d="{d}"/></svg>'
+    )
+
+
+#: Composiciones de la banda grafica que abre cada pagina del menu. Cada una es
+#: un motivo abstracto (rejilla, radar, escudo) dibujado en SVG: la CSP es
+#: ``default-src 'none'``, asi que una imagen de fichero externa no cargaria, y
+#: un SVG en linea escala sin deformarse en cualquier ancho de tarjeta.
+_BANNER_ART: dict[str, str] = {
+    "consulta": (
+        '<circle cx="118" cy="62" r="34" fill="none" stroke="#E6C169" stroke-opacity=".55" stroke-width="1.6"/>'
+        '<circle cx="118" cy="62" r="22" fill="none" stroke="#E6C169" stroke-opacity=".35" stroke-width="1.4"/>'
+        '<path d="M118 24v12M118 88v12M80 62h12M144 62h12" stroke="#E6C169" stroke-width="1.6" stroke-linecap="round" stroke-opacity=".7"/>'
+        '<circle cx="118" cy="62" r="5" fill="#FFC94D"/>'
+        '<path d="M18 20h56M18 32h38M18 104h48M18 92h30" stroke="#5FB0FF" stroke-width="2.4" stroke-linecap="round" stroke-opacity=".5"/>'
+        '<rect x="168" y="26" width="96" height="72" rx="12" fill="none" stroke="#4FD1A5" stroke-opacity=".45" stroke-width="1.6"/>'
+        '<path d="M180 78l16-18 12 12 14-20 16 26" fill="none" stroke="#4FD1A5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
+    ),
+    "portal": (
+        '<path d="M14 96c26-40 52-40 78 0s52 40 78 0" fill="none" stroke="#E6C169" stroke-width="2" stroke-opacity=".5"/>'
+        '<circle cx="92" cy="44" r="20" fill="none" stroke="#5FB0FF" stroke-opacity=".6" stroke-width="1.8"/>'
+        '<circle cx="152" cy="44" r="20" fill="none" stroke="#FF6B8A" stroke-opacity=".6" stroke-width="1.8"/>'
+        '<circle cx="122" cy="86" r="20" fill="none" stroke="#4FD1A5" stroke-opacity=".6" stroke-width="1.8"/>'
+        '<path d="M104 56l12 20M140 56l-12 20M92 64v6M152 64v6" stroke="#E6C169" stroke-width="1.6" stroke-opacity=".7"/>'
+        '<circle cx="92" cy="44" r="6" fill="#5FB0FF"/><circle cx="152" cy="44" r="6" fill="#FF6B8A"/>'
+        '<circle cx="122" cy="86" r="6" fill="#4FD1A5"/>'
+    ),
+    "cuenta": (
+        '<rect x="34" y="30" width="176" height="68" rx="14" fill="none" stroke="#E6C169" stroke-opacity=".55" stroke-width="1.8"/>'
+        '<rect x="34" y="30" width="176" height="22" rx="11" fill="#E6C169" fill-opacity=".18"/>'
+        '<circle cx="52" cy="41" r="3.4" fill="#FF6B8A"/><circle cx="64" cy="41" r="3.4" fill="#FFC94D"/>'
+        '<circle cx="76" cy="41" r="3.4" fill="#4FD1A5"/>'
+        '<path d="M52 74h44M52 84h26" stroke="#5FB0FF" stroke-width="2.4" stroke-linecap="round" stroke-opacity=".6"/>'
+        '<circle cx="182" cy="76" r="18" fill="#FFC94D" fill-opacity=".16" stroke="#FFC94D" stroke-opacity=".7" stroke-width="1.8"/>'
+        '<path d="M182 66v20M172 76h20" stroke="#FFC94D" stroke-width="2" stroke-linecap="round"/>'
+    ),
+    "tienda": (
+        '<path d="M40 52h160l-14 54H54L40 52Z" fill="none" stroke="#4FD1A5" stroke-opacity=".6" stroke-width="1.8"/>'
+        '<path d="M40 52c0-14 12-22 24-22s24 8 24 22M152 52c0-14 12-22 24-22s24 8 24 22" fill="none" stroke="#E6C169" stroke-width="1.8" stroke-opacity=".7"/>'
+        '<path d="M96 78h48M104 92h32" stroke="#5FB0FF" stroke-width="2.4" stroke-linecap="round" stroke-opacity=".6"/>'
+        '<circle cx="72" cy="70" r="4" fill="#FF6B8A"/><circle cx="168" cy="70" r="4" fill="#FFC94D"/>'
+    ),
+    "privacidad": (
+        '<path d="M120 18l46 18v34c0 28-20 52-46 60-26-8-46-32-46-60V36l46-18Z" fill="#E6C169" fill-opacity=".12" stroke="#E6C169" stroke-opacity=".7" stroke-width="2"/>'
+        '<path d="M120 44v30M120 92h.01" stroke="#FFC94D" stroke-width="3.4" stroke-linecap="round"/>'
+        '<path d="M30 34h34M30 48h22M176 96h34M188 110h22" stroke="#5FB0FF" stroke-width="2.2" stroke-linecap="round" stroke-opacity=".5"/>'
+        '<circle cx="62" cy="96" r="14" fill="none" stroke="#4FD1A5" stroke-opacity=".5" stroke-width="1.6"/>'
+        '<circle cx="180" cy="34" r="14" fill="none" stroke="#FF6B8A" stroke-opacity=".5" stroke-width="1.6"/>'
+    ),
+    "herramientas": (
+        '<rect x="34" y="36" width="172" height="60" rx="12" fill="none" stroke="#5FB0FF" stroke-opacity=".55" stroke-width="1.8"/>'
+        '<path d="M34 56h172" stroke="#5FB0FF" stroke-opacity=".4" stroke-width="1.6"/>'
+        '<path d="M62 74l14-14 12 12 18-22 14 18 16-12" fill="none" stroke="#4FD1A5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
+        '<circle cx="52" cy="46" r="3.4" fill="#FF6B8A"/><circle cx="64" cy="46" r="3.4" fill="#FFC94D"/>'
+        '<path d="M120 108v14M92 122h56" stroke="#E6C169" stroke-width="2.4" stroke-linecap="round" stroke-opacity=".7"/>'
+    ),
+    "planes": (
+        '<path d="M62 84l26 18 32-46 32 46 26-18-14 34H76L62 84Z" fill="#E6C169" fill-opacity=".16" stroke="#E6C169" stroke-opacity=".7" stroke-width="2"/>'
+        '<circle cx="88" cy="102" r="4" fill="#FFC94D"/><circle cx="120" cy="102" r="4" fill="#FFC94D"/>'
+        '<circle cx="152" cy="102" r="4" fill="#FFC94D"/>'
+        '<path d="M120 30l6 12 13 2-9.5 9 2.3 13-11.8-6.2L108.2 66l2.3-13-9.5-9 13-2 6-12Z" fill="#FFC94D" fill-opacity=".85"/>'
+        '<path d="M22 40h34M22 54h20M186 96h32M196 110h22" stroke="#5FB0FF" stroke-width="2.2" stroke-linecap="round" stroke-opacity=".45"/>'
+    ),
+    "inicio": (
+        '<circle cx="120" cy="70" r="40" fill="none" stroke="#E6C169" stroke-opacity=".5" stroke-width="1.8"/>'
+        '<ellipse cx="120" cy="70" rx="40" ry="16" fill="none" stroke="#E6C169" stroke-opacity=".35" stroke-width="1.4"/>'
+        '<path d="M120 30v80" stroke="#E6C169" stroke-opacity=".35" stroke-width="1.4"/>'
+        '<path d="M120 52l9 8 13 2-9.5 9 2.3 13L120 96l-14.8-7.8L107.5 71 98 62l13-2 9-8Z" fill="#FFC94D"/>'
+        '<circle cx="44" cy="40" r="10" fill="none" stroke="#5FB0FF" stroke-opacity=".55" stroke-width="1.8"/>'
+        '<circle cx="196" cy="100" r="10" fill="none" stroke="#4FD1A5" stroke-opacity=".55" stroke-width="1.8"/>'
+        '<circle cx="196" cy="40" r="6" fill="#FF6B8A" fill-opacity=".75"/>'
+        '<circle cx="44" cy="102" r="6" fill="#FFC94D" fill-opacity=".75"/>'
+    ),
+}
+
+
+def banner_art(kind: str, *, label: str = "") -> str:
+    """Banda grafica premium que abre la primera caja de una pagina del menu.
+
+    Es decorativa: ``aria-hidden`` por defecto para no anunciar un dibujo sin
+    texto, y se omite del todo si ``kind`` no tiene composicion, en lugar de
+    pintar un hueco vacio.
+    """
+    art = _BANNER_ART.get(kind, "")
+    if not art:
+        return ""
+    aria = f' role="img" aria-label="{esc(label)}"' if label else ' aria-hidden="true"'
+    return (
+        f'<div class="banner"{aria}>'
+        '<svg viewBox="0 0 240 140" preserveAspectRatio="xMidYMid slice">'
+        f"{art}</svg></div>"
     )
 
 
@@ -920,7 +1358,7 @@ def head(title: str, *, body_attrs: str = "", description: str = "") -> str:
     )
     return (
         '<!doctype html><html lang="es"><head><meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">'
         '<meta name="color-scheme" content="dark">'
         '<meta name="theme-color" content="#0a0b0e">'
         # Self-contained favicon: an inline SVG data URI. No request, no file to
@@ -939,6 +1377,7 @@ def head(title: str, *, body_attrs: str = "", description: str = "") -> str:
 #: destino que ya este en la barra superior (Inicio, Perfiles, Planes,
 #: Herramientas): el menu no repite la navegacion, la amplia.
 _MENU_SECONDARY: tuple[tuple[str, str, str], ...] = (
+    ("user", "Mi perfil", "/cuenta/perfil"),
     ("crown", "Mi cuenta y creditos", "/cuenta"),
     ("cart", "Tienda / API Keys", "/vendedores"),
     ("chart", "Consulta publica de UID", "/consulta"),
@@ -948,6 +1387,7 @@ _MENU_SECONDARY: tuple[tuple[str, str, str], ...] = (
 
 #: Iconos del desplegable, en el mismo trazo de 24x24 que el resto del tema.
 _MNAV_ICONS: dict[str, str] = {
+    "user": "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 20.5a7.5 7.5 0 0 1 15 0",
     "crown": "M3 8l4 3 5-6 5 6 4-3-2 11H5L3 8Z",
     "cart": "M4 5h2l2.2 10.5h9.6L20 8H7M9.5 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm8 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z",
     "chart": "M4 20V9m5 11V4m5 16v-7m5 7V7",
@@ -1223,5 +1663,7 @@ def footer() -> str:
         + "</div>"
         '<p class="footnote">Envio simulado mientras la puerta de despacho este '
         "cerrada. Free Fire LATAM y Brasil.</p>"
+        '<p class="footcopy">&copy; 2026 LIKES999 GALAXY. Todos los derechos '
+        "reservados.</p>"
         "</div></footer>"
     )

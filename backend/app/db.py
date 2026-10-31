@@ -304,6 +304,10 @@ class User(Base):
     last_login_at: Mapped[dt.datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    #: Clave del avatar elegido (ver ``app.profile_page.AVATARS``). Vacio = el
+    #: primero de la coleccion. Es una clave, no una ruta: no se guarda ningun
+    #: fichero subido ni dato de imagen, solo el nombre de un dibujo del tema.
+    avatar: Mapped[str] = mapped_column(String(32), default="")
 
     __table_args__ = (
         CheckConstraint("credits_balance >= 0", name="ck_users_credits_non_negative"),
@@ -321,6 +325,7 @@ class User(Base):
             "last_send_at": self.last_send_at.isoformat() if self.last_send_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "last_login_at": self.last_login_at.isoformat() if self.last_login_at else None,
+            "avatar": self.avatar or "",
         }
 
 
@@ -872,6 +877,34 @@ def _apply_lightweight_migrations() -> None:
 
     _ensure_idempotency_unique_index()
     _migrate_api_clients_license_columns()
+    _migrate_users_profile_columns()
+
+
+#: Columnas que el perfil (M88) anade a ``users``. Mismo contrato que las de
+#: ``api_clients``: solo se anaden si faltan, nunca se reescribe una fila.
+_USER_PROFILE_COLUMNS: dict[str, str] = {
+    "avatar": "VARCHAR(32) DEFAULT ''",
+}
+
+
+def _migrate_users_profile_columns() -> None:
+    """Anade a ``users`` las columnas del perfil en una base ya creada.
+
+    Idempotente y no destructivo: solo agrega la columna que falte. Las bases
+    nuevas ya la traen de ``create_all``, asi que alli es un no-op.
+    """
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    if "users" not in inspector.get_table_names():
+        return
+
+    existing = {col["name"] for col in inspector.get_columns("users")}
+    for column, ddl in _USER_PROFILE_COLUMNS.items():
+        if column not in existing:
+            with _engine.begin() as conn:
+                conn.execute(text(f"ALTER TABLE users ADD COLUMN {column} {ddl}"))
+            logger.info("Migracion M88: anadida columna users.%s", column)
 
 
 #: Columns M65 adds to ``api_clients``. Each entry is ``(name, ddl)``; the DDL is

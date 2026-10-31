@@ -1,4 +1,4 @@
-"""FastAPI application for LIKES 999.
+"""FastAPI application for GRIID.online.
 
 Exposes:
 * health (public, minimal) and provider metadata (authenticated)
@@ -36,6 +36,7 @@ from sqlalchemy.orm import Session
 
 from . import accounts
 from .banners import DEVELOPER
+from .brand import BRAND
 from . import account_page
 from . import ads
 from . import api_versioning
@@ -478,6 +479,23 @@ def health() -> HealthOut:
         dry_run=settings.dry_run,
         database=settings.database_url if settings.expose_database_dsn else "<oculto>",
     )
+
+
+@app.get("/healthz")
+def healthz() -> dict[str, str]:
+    """Sonda minima para servicios de uptime (UptimeRobot y similares).
+
+    A diferencia de ``/health``, no toca la base de datos ni lee ningun ajuste:
+    responde una constante. Eso la hace barata de martillear cada minuto y, sobre
+    todo, *independiente del estado de la base de datos*: si la BD esta lenta o
+    caida, esta ruta sigue devolviendo 200 y el ping sigue manteniendo despierta
+    la instancia de Render. Si compartiera el camino de ``/health``, una BD
+    enferma haria fallar la sonda y el servicio se apagaria por "no estar vivo",
+    justo cuando mas falta hace que siga en pie.
+
+    No revela nada: es un literal publico y sin estado.
+    """
+    return {"status": "ok", "service": BRAND.domain}
 
 
 # --------------------------------------------------------------------------- #

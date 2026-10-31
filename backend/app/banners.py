@@ -1,4 +1,4 @@
-"""LIKES999 GALAXY — discreet, non-intrusive sponsor slots (M72).
+"""GRIID.online — discreet, non-intrusive sponsor slots (M72).
 
 Why this module exists
 ----------------------

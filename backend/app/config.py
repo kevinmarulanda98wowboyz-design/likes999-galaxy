@@ -11,6 +11,8 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 
+from .brand import BRAND
+
 
 def _env_int(name: str, default: int) -> int:
     raw = os.environ.get(name)
@@ -50,7 +52,7 @@ def _env_list_raw(name: str, default: list[str]) -> list[str]:
 
 @dataclass(frozen=True)
 class Settings:
-    app_name: str = "LIKES 999"
+    app_name: str = BRAND.name
     version: str = "0.6.0"
 
     #: Build identity of the running container. Render injects the deployed

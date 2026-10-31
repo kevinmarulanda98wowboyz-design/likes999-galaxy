@@ -124,7 +124,7 @@ MAX_UID_LENGTH = 12
 #: el suyo: una bienvenida util, no un dato inventado sobre la persona, y el
 #: usuario puede sustituirla entera desde su propio panel.
 DEFAULT_BIO = (
-    "Jugador de Free Fire en LIKES999 GALAXY. Aquí comparto mis rangos, mi "
+    "Jugador de Free Fire en GRIID.online. Aquí comparto mis rangos, mi "
     "equipo y mis envíos. Sin ruido: datos reales, likes reales y ninguna "
     "promesa que no se pueda cumplir. Pasa, mira mi perfil y súmate a la "
     "escuadra."
@@ -1007,8 +1007,8 @@ def profile_page(
 
     return (
         chrome.head(
-            "LIKES999 GALAXY — Mi perfil",
-            description="Tu perfil en LIKES999 GALAXY: identidad, actividad y ajustes.",
+            "GRIID.online — Mi perfil",
+            description="Tu perfil en GRIID.online: identidad, actividad y ajustes.",
         )
         + chrome.header(active="cuenta", user=user)
         + '<div class="wrap pfw">'

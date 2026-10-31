@@ -74,7 +74,7 @@ def portal_home(
             "solicitud. No lo compartas. No volvera a mostrarse.</p></div>"
         )
     return (
-        chrome.head("LIKES 999 GALAXY")
+        chrome.head("GRIID.online")
         + _header(
             "Portal de participantes",
             links='<a href="/consulta">Descubrir perfil</a> '
@@ -281,7 +281,7 @@ def privacy_page(
         )
 
     return (
-        chrome.head("Privacidad - LIKES 999 GALAXY")
+        chrome.head("Privacidad - GRIID.online")
         + _header("Privacidad", links='<a href="/portal">Registrar solicitud</a>')
         + '<div class="wrap">'
         + '<div class="card">'
@@ -743,10 +743,10 @@ def landing(
             "no se enviara ningun like.</div>"
         )
     return (
-        chrome.head("LIKES 999 GALAXY")
+        chrome.head("GRIID.online")
         + _header("Inicio", user=user)
         + '<div class="wrap">'
-        + '<div class="card"><h1>LIKES 999 GALAXY</h1>'
+        + '<div class="card"><h1>GRIID.online</h1>'
         + "<p class='dim'>Plataforma para <strong>registrar y seguir</strong> "
         "solicitudes de likes de Free Fire usando tu UID publico. No pedimos tu "
         "contrasena ni codigos de acceso.</p>"

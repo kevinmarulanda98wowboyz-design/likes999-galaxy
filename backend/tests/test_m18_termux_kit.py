@@ -111,7 +111,7 @@ class TestKitFiles:
 
     def test_readme_exists_and_is_spanish(self):
         text = (TERMUX_DIR / "README.txt").read_text(encoding="utf-8")
-        assert "LIKES 999 GALAXY" in text
+        assert "GRIID.online" in text
         assert "127.0.0.1:8000" in text
         assert "no se envian likes reales" in text.lower()
 

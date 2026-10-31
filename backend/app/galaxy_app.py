@@ -1,4 +1,4 @@
-"""M83 — LIKES999 GALAXY, consola movil de una sola pagina.
+"""M83 — GRIID.online, consola movil de una sola pagina.
 
 El boceto aprobado pide tres pantallas (Inicio, Planes, Perfil) dentro de **un
 solo documento**: cambiar de pestana no recarga, solo alterna la clase
@@ -315,7 +315,7 @@ def _about() -> str:
         + '<div class="abouttx">'
         '<p class="kick">QUIENES SOMOS</p>'
         '<h2 id="about-t">La comunidad que sube tu nivel</h2>'
-        "<p>LIKES999 GALAXY nace de la comunidad de TikTok de "
+        "<p>GRIID.online nace de la comunidad de TikTok de "
         "<b>@kevinff.98</b> y de su grupo de WhatsApp, donde jugadores de Free "
         "Fire comparten UID, rangos y partidas a diario. Esta plataforma es esa "
         "comunidad ordenada en un solo sitio: una web propia, rapida y sin "
@@ -419,8 +419,8 @@ def _hero() -> str:
         '<span class="booyah">BOOYAH!</span>'
         '<div class="copy">'
         '<p class="kick">BIENVENIDO</p>'
-        "<h1>LIKES <span>999</span></h1>"
-        '<p class="sub">GALAXY</p>'
+        "<h1>GRIID<span>.online</span></h1>"
+        '<p class="sub">TU COMUNIDAD FREE FIRE</p>'
         '<p class="txt">Eleva tu nivel en Free Fire: recompensas instantaneas y '
         "likes automatizados, directo a tu UID.</p>"
         '<span class="pill">' + _svg("crown") + "Recompensas instantaneas</span>"
@@ -783,7 +783,7 @@ def _screen_planes() -> str:
         + '<span class="veil"></span>'
         '<div class="in">'
         '<span class="bar"></span>'
-        "<h1>PLANES</h1><h2>GALAXY</h2>"
+        "<h1>PLANES</h1><h2>GRIID.ONLINE</h2>"
         "<p>Elige el plan que mejor se adapte a tus necesidades.</p>"
         '<span class="pill">' + _svg("crown") + "Mas popular</span>"
         "</div></div>"
@@ -1527,12 +1527,12 @@ def app_shell(
         '<meta name="description" content="Consulta publica de perfil de Free Fire '
         'por UID: nombre, nivel, rango BR y CS, region y equipamiento. Sin registro '
         'y sin contrasena.">'
-        '<meta property="og:title" content="LIKES999 GALAXY — Consola UID">'
+        '<meta property="og:title" content="GRIID.online — Consola UID">'
         '<meta property="og:description" content="Consulta publica de perfil de Free '
         'Fire por UID: nombre, nivel, rango BR y CS, region y equipamiento.">'
         '<meta property="og:type" content="website">'
         + chrome.build_meta()
-        + "<title>LIKES999 GALAXY — Consola UID</title>"
+        + "<title>GRIID.online — Consola UID</title>"
         # Una sola hoja para todo el sitio: la premium (armazon, paleta,
         # componentes) y encima la de la consola, ya con ambito. Una unica
         # etiqueta <style>, como exige la CSP y como el resto de superficies.

@@ -25,6 +25,7 @@ to the identity is a change in one file.
 from __future__ import annotations
 
 from .banners import DEVELOPER, social_bar_html
+from .brand import BRAND
 from .html import build_meta, esc
 
 
@@ -1642,7 +1643,7 @@ PREMIUM_STYLE = PREMIUM_STYLE + SHELL_CSS
 
 
 EMBLEM = (
-    '<svg class="emblem" viewBox="0 0 64 64" role="img" aria-label="LIKES999 GALAXY">'
+    '<svg class="emblem" viewBox="0 0 64 64" role="img" aria-label="GRIID.online">'
     '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
     '<stop offset="0" stop-color="#f0d79b"/><stop offset=".55" stop-color="#e6c169"/>'
     '<stop offset="1" stop-color="#b08a3c"/></linearGradient></defs>'
@@ -1981,8 +1982,8 @@ def header(
         '<header class="appbar"><div class="inner">'
         + drawer(active=active)
         + '<a class="bmark" href="/galaxy">' + EMBLEM
-        + '<span class="bt"><span class="bname">LIKES <i>999</i></span>'
-        '<span class="bsub">GALAXY</span></span></a>'
+        + '<span class="bt"><span class="bname">GRIID</span>'
+        '<span class="bsub">ONLINE</span></span></a>'
         + nav_html
         + live
         + (coin_html(credits, href="/cuenta") if credits is not None else "")
@@ -2257,13 +2258,12 @@ def footer() -> str:
     return (
         '<footer class="foot"><div class="footin">'
         '<div class="footrow">'
-        '<span class="footbrand">LIKES999 <b>GALAXY</b></span>'
+        '<span class="footbrand">GRIID<b>.online</b></span>'
         + developer_html()
         + social_bar_html()
         + "</div>"
         '<p class="footnote">Envio simulado mientras la puerta de despacho este '
         "cerrada. Free Fire LATAM y Brasil.</p>"
-        '<p class="footcopy">&copy; 2026 LIKES999 GALAXY. Todos los derechos '
-        "reservados.</p>"
+        f'<p class="footcopy">{BRAND.copyright_line}</p>'
         "</div></footer>"
     )

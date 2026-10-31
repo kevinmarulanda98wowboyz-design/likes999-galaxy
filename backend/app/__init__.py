@@ -1,4 +1,4 @@
-"""LIKES 999 backend package."""
+"""GRIID.online backend package."""
 
 from .config import settings
 

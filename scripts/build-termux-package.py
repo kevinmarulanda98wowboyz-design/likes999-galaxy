@@ -29,6 +29,7 @@ OUT = DIST / "LIKES999-termux-portal.zip"
 APP_MODULES = [
     "app/__init__.py",
     "app/banners.py",
+    "app/brand.py",
     "app/chrome.py",
     "app/config.py",
     "app/db.py",

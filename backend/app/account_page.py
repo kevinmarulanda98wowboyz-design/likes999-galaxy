@@ -35,7 +35,7 @@ def _auth_shell(
     *, title: str, body: str, nonce: str, user: dict | None = None
 ) -> str:
     return (
-        chrome.head(f"LIKES999 GALAXY — {title}")
+        chrome.head(f"GRIID.online — {title}")
         + chrome.header(active="cuenta", user=user)
         + body
         + chrome.footer()
@@ -531,7 +531,7 @@ def account_page(
     )
 
     return (
-        chrome.head("LIKES999 GALAXY — Mi cuenta")
+        chrome.head("GRIID.online — Mi cuenta")
         + chrome.header(active="cuenta", credits=balance, user=user)
         + '<div class="wrap" style="max-width:640px">'
         + body

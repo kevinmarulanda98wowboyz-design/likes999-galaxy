@@ -1,4 +1,4 @@
-"""LIKES999 GALAXY — pagina publica de planes (M75).
+"""GRIID.online — pagina publica de planes (M75).
 
 Una sola pagina autocontenida: una hoja de estilos inline y, como mucho, un
 script inline autorizado por el nonce de la respuesta. Sin framework, sin CDN,
@@ -129,8 +129,8 @@ def plans_page(*, nonce: str, user: dict | None = None) -> str:
 
     return (
         chrome.head(
-            "LIKES999 GALAXY — Planes y precios",
-            description="Membresias VIP de LIKES999 GALAXY con precios y limites publicados.",
+            "GRIID.online — Planes y precios",
+            description="Membresias VIP de GRIID.online con precios y limites publicados.",
         )
         # header (canonical chrome)
         + chrome.header(active="planes", user=user)

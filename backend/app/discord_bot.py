@@ -126,7 +126,7 @@ def plan_discord_command(
 def render_discord_reply(plan: CommandPlan, *, available: int | None = None) -> str:
     """Render the reply for a plan, reusing the shared wording."""
     if plan.action == "cuota":
-        return "LIKES 999\n" + quota_view(available, None)
+        return "GRIID\n" + quota_view(available, None)
     return render_reply(plan, available=available)
 
 
@@ -191,7 +191,7 @@ def render_result_card(data: ResultCardData) -> str:
     * the quota line appears only when a quota was actually supplied.
     """
     confirmed = is_confirmed(data)
-    headline = "LIKES 999 - RESULTADO CONFIRMADO" if confirmed else "LIKES 999 - RESULTADO NO CONFIRMADO"
+    headline = "GRIID - RESULTADO CONFIRMADO" if confirmed else "GRIID - RESULTADO NO CONFIRMADO"
 
     lines = [headline, ""]
     lines.append(f"UID: {data.uid}")
@@ -287,7 +287,7 @@ def quota_view(used: int | None, limit: int | None) -> str:
 def render_help() -> str:
     """Help text listing the public commands and the current send state."""
     return (
-        "LIKES 999 GALAXY - comandos\n"
+        "GRIID.online - comandos\n"
         "  /like UID             consulta el perfil y prepara la solicitud\n"
         "  /like UID REGION      fija la region (BR, SAC, US, NA)\n"
         "  /cuota                muestra la cuota diaria\n"

@@ -1,5 +1,5 @@
 ================================================================================
- LIKES 999 GALAXY - MOTOR (galaxy_engine) PARA TERMUX / ANDROID
+ GRIID.online - MOTOR (galaxy_engine) PARA TERMUX / ANDROID
 ================================================================================
 
 Que es esto
@@ -31,8 +31,8 @@ Abre Termux y pega los comandos de los pasos siguientes.
     pkg update && pkg install -y python unzip
     termux-setup-storage
     cd ~
-    cp /sdcard/Download/LIKES999-termux-engine.zip .
-    unzip -o LIKES999-termux-engine.zip
+    cp /sdcard/Download/GRIID-termux-engine.zip .
+    unzip -o GRIID-termux-engine.zip
     cd likes999-termux-engine
 
 
@@ -70,7 +70,7 @@ Es normal que "android" salga en verde en el telefono (en un PC sale en rojo).
     python -m scripts.galaxy_engine tasks list
     python -m scripts.galaxy_engine tasks recover
 
-El estado vive en ~/.likes999 (o en $LIKES999_HOME). No contiene secretos.
+El estado vive en ~/.likes999 (o en $GRIID_HOME). No contiene secretos.
 
 
 --------------------------------------------------------------------------------
@@ -200,9 +200,9 @@ region, servidor o cliente sin una prueba que las distinga.
     # Registrar un error visible del operador
     python -m scripts.android_agent error --source juego --code FF_ERR_42
 
-    # Prueba de conectividad con un backend LIKES999 en ejecucion
-    export LIKES999_BACKEND_URL=http://127.0.0.1:8000
-    export LIKES999_API_KEY=...        # tu clave de API; no se imprime nunca
+    # Prueba de conectividad con un backend GRIID en ejecucion
+    export GRIID_BACKEND_URL=http://127.0.0.1:8000
+    export GRIID_API_KEY=...        # tu clave de API; no se imprime nunca
     python -m scripts.android_agent heartbeat
 
 El agente NO lee contrasenas, tokens, cookies ni memoria del proceso, y no
@@ -212,9 +212,9 @@ confunde un proceso activo con una sesion autenticada ni con una entrega.
 --------------------------------------------------------------------------------
  VARIABLES DE ENTORNO
 --------------------------------------------------------------------------------
-    LIKES999_HOME           directorio de estado (por defecto ~/.likes999)
-    LIKES999_BACKEND_URL    URL del backend (por defecto http://127.0.0.1:8000)
-    LIKES999_API_KEY        clave de API para el heartbeat (no se registra)
+    GRIID_HOME           directorio de estado (por defecto ~/.likes999)
+    GRIID_BACKEND_URL    URL del backend (por defecto http://127.0.0.1:8000)
+    GRIID_API_KEY        clave de API para el heartbeat (no se registra)
 
 Nunca pongas secretos en el zip, en un archivo de ejemplo ni en Git.
 

@@ -1,4 +1,4 @@
-"""LIKES999 GALAXY - hoja de la consola.
+"""GRIID.online - hoja de la consola.
 
 La consola ya no tiene un diseno propio: comparte la hoja unica de
 :mod:`app.chrome` (``PREMIUM_STYLE``) para el armazon, la paleta y los

@@ -1,4 +1,4 @@
-"""Core domain types for LIKES 999.
+"""Core domain types for GRIID.online.
 
 The most important invariant in this codebase lives here: a request may only
 reach ``RequestStatus.CONFIRMADO`` when there is *verified* before/after

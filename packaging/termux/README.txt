@@ -1,5 +1,5 @@
 ================================================================================
- LIKES 999 GALAXY - KIT DE PRUEBA PARA REDMI (Android 16 + Termux)
+ GRIID.online - KIT DE PRUEBA PARA REDMI (Android 16 + Termux)
 ================================================================================
 
 Que es esto
@@ -174,6 +174,6 @@ de los .sh. Si `bash install.sh` diera error de permisos, usa siempre
     bash cleanup.sh
 
 ================================================================================
- LIKES 999 GALAXY - documento generado por el agente (OpenHands).
+ GRIID.online - documento generado por el agente (OpenHands).
  Envio real desactivado. Sin proveedor autorizado.
 ================================================================================

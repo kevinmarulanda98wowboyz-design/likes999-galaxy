@@ -35,7 +35,7 @@ class TestHealthAndProviders:
         assert r.status_code == 200
         body = r.json()
         assert body["status"] == "ok"
-        assert body["app"] == "LIKES 999"
+        assert body["app"] == "GRIID"
         assert body["dry_run"] is True
         # The DSN must not leak by default.
         assert body["database"] == "<oculto>"
@@ -382,8 +382,8 @@ class TestAdminPanel:
         )
         r = client.get("/admin", auth=admin_creds)
         assert r.status_code == 200
-        assert "LIKES" in r.text
-        assert "GALAXY" in r.text
+        assert "GRIID" in r.text
+        assert "ONLINE" in r.text
         assert "Panel de administracion" in r.text
 
     def test_admin_never_claims_confirmation_without_evidence(self, client, admin_creds):

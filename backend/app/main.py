@@ -2697,6 +2697,7 @@ def profile_home(
             reason=profile_page.describe_send_state(allowed, reason, remaining),
             message=message,
             message_kind=message_kind,
+            social=social_feed.counts_for_user(session, user.id),
         )
     )
 

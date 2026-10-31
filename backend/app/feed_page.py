@@ -23,6 +23,7 @@ import datetime as dt
 
 from . import chrome
 from . import ticker as ticker_mod
+from .ads import ad_unit_html
 from .brand import BRAND
 from .html import esc
 from .moderation import client_patterns
@@ -278,7 +279,9 @@ def feed_page(
     mod_script = _moderation_script(nonce) if user else ""
 
     return (
-        chrome.head(BRAND.full_name, body_attrs=' class="gx-feed"')
+        chrome.head(
+            BRAND.full_name, body_attrs=' class="gx-feed"', scheme="light"
+        )
         + chrome.header(active="", user=user)
         + '<main class="gx-wrap">'
         + '<section class="gx-hero">'
@@ -309,6 +312,10 @@ def feed_page(
         + '<div class="gx-card"><h3>Sin metricas inventadas</h3>'
         + "<p class='gx-dim'>No veras 'me gusta' ni 'alcance': no son medibles "
         "de forma honesta y preferimos no mostrarlos a mostrarlos falsos.</p></div>"
+        # El anuncio vive al final de la columna lateral, despues del contenido
+        # util: es un margen, no una interrupcion. Sin red configurada
+        # ``ad_unit_html`` devuelve "" y no deja hueco.
+        + ad_unit_html(nonce=nonce)
         + "</aside></div></main>"
         + ticker
         + mod_script

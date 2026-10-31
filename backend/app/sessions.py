@@ -143,6 +143,31 @@ def verify_session(token: str | None) -> str | None:
     return username
 
 
+def session_expiry(token: str | None) -> int | None:
+    """Caducidad (epoch) del token, o ``None`` si no es un token valido.
+
+    Se usa para mostrar *cuando* caduca la sesion actual. No valida el token
+    frente a la lista de revocaciones: para eso esta ``verify_session``. Aqui
+    solo se lee la fecha que el propio token ya lleva firmada.
+    """
+    if not token or "." not in token:
+        return None
+    encoded, _, signature = token.rpartition(".")
+    try:
+        payload = _b64d(encoded).decode("utf-8")
+    except (ValueError, TypeError):
+        return None
+    if not hmac.compare_digest(signature, _sign(payload)):
+        return None
+    parts = payload.split("|")
+    if len(parts) != 3:
+        return None
+    try:
+        return int(parts[1])
+    except ValueError:
+        return None
+
+
 def revoke_session(token: str | None) -> None:
     """Revoke ``token`` so it cannot be replayed after logout.
 

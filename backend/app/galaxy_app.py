@@ -79,6 +79,26 @@ _ICONS: dict[str, str] = {
 }
 
 
+def _verified_seal(*, size: int = 15, label: str = "Cuenta oficial verificada") -> str:
+    """Insignia de cuenta verificada: sello azul relleno estilo red social.
+
+    Se dibuja aparte de ``_svg`` porque el set de iconos es de trazo y aqui hace
+    falta una forma rellena con la marca en blanco, que es lo que hace legible
+    el sello a 15 px. El color azul va en la clase ``gx-seal``, no en linea, para
+    respetar la CSP y permitir ajustarlo desde el tema.
+    """
+    return (
+        f'<svg class="gx-seal" viewBox="0 0 24 24" width="{int(size)}" '
+        f'height="{int(size)}" role="img" aria-label="{esc(label)}" '
+        f'title="{esc(label)}">'
+        '<path d="M12 1.8l2.3 1.7 2.8-.2 1.1 2.6 2.4 1.5-.7 2.7.7 2.7'
+        '-2.4 1.5-1.1 2.6-2.8-.2L12 22.2l-2.3-1.7-2.8.2-1.1-2.6-2.4-1.5'
+        '.7-2.7-.7-2.7 2.4-1.5 1.1-2.6 2.8.2L12 1.8Z" fill="#1877F2"/>'
+        '<path d="M10.7 15.6l5.1-5.1-1.4-1.4-3.7 3.7-1.6-1.6-1.4 1.4 3 3Z" '
+        'fill="#fff"/></svg>'
+    )
+
+
 def _svg(name: str, *, cls: str = "") -> str:
     """Un icono del juego, sin relleno, para heredar el color del contenedor."""
     d = _ICONS.get(name, "")
@@ -100,6 +120,7 @@ def _appbar(
     source_ready: bool = True,
     credits: int | None = None,
     user: dict | None = None,
+    unread: int = 0,
 ) -> str:
     """Barra superior de la consola: la misma pieza unica de toda la web.
 
@@ -109,6 +130,10 @@ def _appbar(
     cuando la fuente es real pero no tiene credenciales, porque entonces no
     devuelve ningun perfil. Decir "En linea" ahi seria anunciar un servicio que
     no responde.
+
+    Con sesion, ``right`` lleva la campana de notificaciones con su contador de
+    no leidas. Sin sesion no se pinta: no hay alertas que mostrar y una campana
+    vacia que no lleva a ningun sitio es un boton que promete algo que no hay.
     """
     if is_real_source and source_ready:
         live = '<span class="live on"><span class="dot"></span>En linea</span>'
@@ -122,13 +147,30 @@ def _appbar(
     # La via de alta es la cinta deslizante del banner: repetirla aqui como
     # boton dejaba dos invitaciones al mismo sitio en el primer pantallazo.
     right = ""
+    if user is not None:
+        badge = (
+            f'<span class="nbadge">{unread if unread < 100 else "99+"}</span>'
+            if unread > 0
+            else ""
+        )
+        right = (
+            '<button type="button" class="nbell" id="btn-notif" '
+            f'aria-label="Notificaciones{" (" + str(unread) + " sin leer)" if unread else ""}">'
+            f"{_svg('bell')}{badge}</button>"
+        )
     return chrome.header(
         active="inicio", credits=credits, live=live, right=right, menu=False, user=user
     )
 
 
 def _tabbar() -> str:
-    """Barra inferior fija: las cinco pantallas del boceto."""
+    """Barra inferior fija: los cinco accesos de uso diario.
+
+    El feed es la pantalla de inicio de la consola, asi que "Inicio" y "Feed"
+    eran el mismo destino con dos etiquetas: cinco botones, no seis. Se
+    conserva la clave ``inicio`` (la seccion activa al cargar) y se rotula
+    "Inicio" para no romper el resto del script ni el hash de la URL.
+    """
     tabs = [
         ("inicio", "home", "Inicio"),
         ("perfiles", "user", "Perfiles"),
@@ -363,7 +405,9 @@ def _like_boost() -> str:
 
 
 def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
-                   provider_available: bool, source_ready: bool = True) -> str:
+                   provider_available: bool, source_ready: bool = True,
+                   feed_posts: list[dict] | None = None,
+                   signed_in: bool = False) -> str:
     if is_real_source and source_ready:
         note = "La fuente activa devuelve el perfil real del UID."
     elif is_real_source:
@@ -384,6 +428,7 @@ def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
             provider_available=provider_available,
             source_ready=source_ready,
         )
+        + _screen_feed(posts=feed_posts, signed_in=signed_in)
         + _community()
         + '<div class="appcard glow">'
         '<h2>Consultar un UID</h2>'
@@ -432,10 +477,10 @@ def _hero() -> str:
 def _regbar() -> str:
     """Cinta de registro para quien no ha iniciado sesion.
 
-    Corre de izquierda a derecha dentro del flujo normal: no tapa contenido ni
+    Corre de derecha a izquierda dentro del flujo normal: no tapa contenido ni
     se fija a la pantalla. El contenido va duplicado porque la animacion
     desplaza la mitad del ancho, de modo que el bucle no deja un hueco en
-    blanco. Es un enlace real a /cuenta/registro, no un adorno.
+    blanco. Es un enlace real a /cuenta, donde vive el alta, no un adorno.
     """
     item = (
         '<span class="it">' + _svg("bolt") + "Registrate y gana "
@@ -489,6 +534,50 @@ def _community() -> str:
         "</a>"
     )
 
+
+
+def _screen_feed(*, posts: list[dict] | None = None, signed_in: bool = False) -> str:
+    """Feed de la comunidad: publicaciones reales, mas recientes primero.
+
+    Se pinta dentro de la pantalla de inicio (el feed *es* el inicio de la
+    consola) y muestra lo que el backend devuelve de verdad, con la insignia de
+    cuenta oficial cuando el autor la tiene. Sin publicaciones no se rellena con
+    contenido de ejemplo: el estado vacio lo dice con esas palabras.
+    """
+    if posts:
+        items = "".join(
+            '<article class="feedrow">'
+            f'<span class="fav" aria-hidden="true">{_svg("user")}</span>'
+            '<span class="ftx">'
+            '<span class="fn">'
+            f'{esc((p.get("author") or {}).get("display_name") or "Jugador")}'
+            + (
+                f"{_verified_seal()}"
+                if (p.get("author") or {}).get("is_verified")
+                else ""
+            )
+            + "</span>"
+            f'<span class="fb">{esc((p.get("body") or "")[:140])}</span>'
+            "</span></article>"
+            for p in posts[:6]
+        )
+    else:
+        items = (
+            '<p class="lead">El feed esta en marcha y todavia no hay nada '
+            "publicado. No lo rellenamos con contenido de ejemplo: la primera "
+            "publicacion sera real.</p>"
+        )
+
+    cta = "/cuenta/feed" if signed_in else "/"
+    cta_label = "Escribir en el feed" if signed_in else "Ver el muro completo"
+    return (
+        '<div class="appcard" id="feed-home">'
+        '<h2>Feed de la comunidad</h2>'
+        '<p class="lead">Lo ultimo que comparten los jugadores de GRIID.</p>'
+        f"{items}"
+        f'<a class="abtn wide" href="{esc(cta)}">{esc(cta_label)}</a>'
+        "</div>"
+    )
 
 
 def _screen_perfiles() -> str:
@@ -816,6 +905,43 @@ def _reward_stage(*, nonce: str = "") -> str:
     )
 
 
+def _notif_panel(*, notifications: list[dict] | None, csrf: str = "") -> str:
+    """Panel de notificaciones (M94): overlay con las alertas reales.
+
+    Las alertas no se guardan: se derivan de follows, comentarios y reacciones
+    que ya existen, asi que no hay nada que inventar. Sin sesion no se pinta.
+    """
+    if notifications is None:
+        return ""
+    if notifications:
+        rows = ""
+        for n in notifications:
+            actor = n.get("actor") or {}
+            name = actor.get("display_name") or "Jugador"
+            icon = {"seguidor": "users", "comentario": "help", "reaccion": "heart"}.get(
+                n.get("kind"), "bell"
+            )
+            rows += (
+                '<a class="nrow" href="' + esc(n.get("href") or "/cuenta") + '">'
+                f'<span class="nico" aria-hidden="true">{_svg(icon)}</span>'
+                f'<span class="ntx"><b>{esc(name)}</b> {esc(n.get("text"))}</span>'
+                "</a>"
+            )
+    else:
+        rows = (
+            '<p class="lead">No tienes alertas por ahora. Cuando alguien te siga, '
+            "comente o reaccione a una publicacion tuya, aparecera aqui.</p>"
+        )
+    return (
+        '<div class="ov" id="ov-notif" role="dialog" aria-modal="true" '
+        'aria-label="Notificaciones"><div class="card">'
+        '<h3 style="margin:0 0 12px">Notificaciones</h3>'
+        + rows
+        + f'<input type="hidden" id="notif-csrf" value="{esc(csrf)}">'
+        "</div></div>"
+    )
+
+
 def _modals(*, payment_mode: str = "off", nonce: str = "") -> str:
     """Modales de anuncio premiado y de pago.
 
@@ -1016,6 +1142,27 @@ _SCRIPT = r"""
  Array.prototype.forEach.call(document.querySelectorAll(".ov"),function(ov){
    ov.addEventListener("click",function(ev){ if(ev.target===ov) closeOv(ov.id); });
  });
+
+ /* ---------------- centro de notificaciones ---------------- */
+ /* El panel se sirve ya renderizado en el HTML (sin peticion extra) y se abre
+    como un overlay. Al abrirlo se marca como visto en el servidor: el contador
+    de la campana deja de contar lo que el usuario acaba de leer. */
+ var nbell=$("btn-notif");
+ if(nbell){
+   nbell.addEventListener("click",function(){ openOv("ov-notif"); markNotifsSeen(); });
+ }
+ function markNotifsSeen(){
+   var token=$("notif-csrf");
+   if(!token||!window.fetch) return;
+   try{
+     fetch("/cuenta/notificaciones/visto",{method:"POST",credentials:"same-origin",
+       headers:{"Content-Type":"application/x-www-form-urlencoded"},
+       body:"csrf_token="+encodeURIComponent(token.value)}).then(function(){
+         var b=document.querySelector("#btn-notif .nbadge");
+         if(b) b.remove();
+       });
+   }catch(e){/* Sin fetch el panel sigue funcionando: solo no se apaga el globo. */}
+ }
 
  /* ---------------- anuncio premiado ---------------- */
  var pending=null,adTimer=null,adLeft=5;
@@ -1505,6 +1652,10 @@ def app_shell(
     credits: int | None = None,
     signed_in: bool = False,
     user: dict | None = None,
+    feed_posts: list[dict] | None = None,
+    notifications: list[dict] | None = None,
+    unread: int = 0,
+    csrf: str = "",
 ) -> str:
     """Devuelve el documento completo de la consola movil (``/galaxy``).
 
@@ -1547,6 +1698,7 @@ def app_shell(
             source_ready=source_ready,
             credits=credits,
             user=user,
+            unread=unread,
         )
         + '<main id="app">'
         # La cinta solo tiene sentido para quien aun no tiene cuenta: a un
@@ -1557,6 +1709,8 @@ def app_shell(
             is_real_source=is_real_source,
             provider_available=provider_available,
             source_ready=source_ready,
+            feed_posts=feed_posts,
+            signed_in=signed_in,
         )
         + _screen_perfiles()
         + _screen_likes(
@@ -1576,6 +1730,7 @@ def app_shell(
         + slot_html("footer")
         + chrome.footer()
         + _modals(payment_mode=payment_mode, nonce=nonce)
+        + _notif_panel(notifications=notifications, csrf=csrf)
         + '<div class="ov" id="ov-item" role="dialog" aria-modal="true" '
         'aria-label="Detalle del objeto"><div class="card" id="modalbody"></div></div>'
         + f'<script nonce="{esc(nonce)}">{_SCRIPT}</script></body></html>'

@@ -48,10 +48,15 @@ from . import galaxy_web
 from . import plans
 from . import reseller
 from . import social_feed
+from . import social_graph
+from . import ranks
+from . import notifications as notifications_mod
+from . import history
 from . import ticker
 from . import admin_api_keys
 from . import plans_page
 from . import profile_page
+from . import sessions_page
 from . import tools_page
 from .plans import get_plan
 from . import public_portal
@@ -145,6 +150,7 @@ from .sessions import (
     create_session,
     csrf_token,
     revoke_session,
+    session_expiry,
     verify_csrf,
     verify_session,
 )
@@ -2374,6 +2380,12 @@ _FEED_MESSAGES: dict[str, tuple[str, str]] = {
     "largo": ("La publicacion es demasiado larga (maximo 500 caracteres).", "warn"),
     "no_encontrada": ("No se encontro esa publicacion tuya.", "warn"),
     "sin_sesion": ("Entra en tu cuenta para publicar.", "warn"),
+    "reaccionado": ("Hecho.", "ok"),
+    "comentado": ("Comentario publicado.", "ok"),
+    "a_ti_mismo": ("No puedes seguirte a ti mismo.", "warn"),
+    "no_existe": ("Esa cuenta no existe.", "warn"),
+    "seguido": ("Ahora sigues a esa cuenta.", "ok"),
+    "dejado_de_seguir": ("Has dejado de seguir a esa cuenta.", "ok"),
 }
 
 
@@ -2434,6 +2446,109 @@ def feed_delete(
     )
 
 
+@app.post("/cuenta/feed/{post_id}/me-gusta", response_class=HTMLResponse)
+def feed_toggle_like(
+    post_id: int,
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Alterna la reaccion propia sobre una publicacion.
+
+    Escribe bajo ``/cuenta`` porque es el unico prefijo donde el navegador manda
+    la cookie de cuenta (esta acotada a ese path por seguridad). Sin sesion no
+    hay reaccion posible: no se inventa una identidad de invitado.
+    """
+    limited = _public_limit(request, write=True)
+    if limited is not None:
+        return limited
+
+    user, token = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta/feed?ok=sin_sesion")
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    try:
+        social_graph.toggle_like(session, user=user, post_id=post_id)
+    except social_graph.SocialGraphError as exc:
+        return _account_redirect(f"/cuenta/feed?ok={exc.code}")
+    return _account_redirect("/cuenta/feed?ok=reaccionado")
+
+
+@app.post("/cuenta/feed/{post_id}/comentar", response_class=HTMLResponse)
+def feed_add_comment(
+    post_id: int,
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    body: str = Form(""),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Comenta una publicacion. El filtro de moderacion corre en el servidor."""
+    limited = _public_limit(request, write=True)
+    if limited is not None:
+        return limited
+
+    user, token = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta/feed?ok=sin_sesion")
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    try:
+        social_graph.add_comment(session, user=user, post_id=post_id, body=body)
+    except social_graph.SocialGraphError as exc:
+        return _account_redirect(f"/cuenta/feed?ok={exc.code}")
+    return _account_redirect("/cuenta/feed?ok=comentado")
+
+
+@app.post("/cuenta/perfil/{user_id}/seguir", response_class=HTMLResponse)
+def profile_follow(
+    user_id: int,
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Sigue a otra cuenta. El contador se recalcula desde las aristas reales."""
+    limited = _public_limit(request, write=True)
+    if limited is not None:
+        return limited
+
+    user, token = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta?ok=sin_sesion")
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    try:
+        social_graph.follow(session, follower=user, followee_id=user_id)
+    except social_graph.SocialGraphError as exc:
+        return _account_redirect(f"/cuenta?ok={exc.code}")
+    return _account_redirect("/cuenta?ok=seguido")
+
+
+@app.post("/cuenta/perfil/{user_id}/dejar-de-seguir", response_class=HTMLResponse)
+def profile_unfollow(
+    user_id: int,
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Deja de seguir a otra cuenta."""
+    limited = _public_limit(request, write=True)
+    if limited is not None:
+        return limited
+
+    user, token = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta?ok=sin_sesion")
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    social_graph.unfollow(session, follower=user, followee_id=user_id)
+    return _account_redirect("/cuenta?ok=dejado_de_seguir")
+
+
 @app.get("/cuenta/feed", response_class=HTMLResponse)
 def feed_publish_page(
     request: Request,
@@ -2441,10 +2556,10 @@ def feed_publish_page(
 ) -> Response:
     """Superficie de publicacion del feed, dentro de ``/cuenta``.
 
-    Vive bajo ``/cuenta`` a proposito: la cookie de cuenta esta acotada a
-    ``Path=/cuenta`` por seguridad, asi que es el unico prefijo donde el
-    navegador la envia. La lectura publica del feed no necesita sesion y por eso
-    vive en ``/``, que no recibe esa cookie. Sin sesion se manda al alta.
+    Vive bajo ``/cuenta`` porque es el panel de la cuenta, no porque la cookie
+    este acotada a ese prefijo: la cookie de sesion se sirve desde ``/`` para
+    que la consola (``/galaxy``) tambien la reciba. La lectura publica del feed
+    no necesita sesion y vive en ``/``. Sin sesion se manda al alta.
     """
     limited = _public_limit(request, write=False)
     if limited is not None:
@@ -2456,15 +2571,26 @@ def feed_publish_page(
 
     ok = request.query_params.get("ok", "")
     message, message_kind = _feed_message(ok)
+    posts = social_feed.feed(session)
+    counts = social_graph.social_counts_for(
+        session, [int(p["id"]) for p in posts], viewer_id=user.id
+    )
+    # El hilo de comentarios se resuelve solo para las publicaciones del panel,
+    # que son pocas: el feed publico no paga esta consulta por tarjeta.
+    for post in posts:
+        entry = counts.setdefault(int(post["id"]), {})
+        entry["comment_list"] = social_graph.comments_for(session, int(post["id"]))
     return HTMLResponse(
         feed_page.feed_page(
-            posts=social_feed.feed(session),
+            posts=posts,
             user=_user_chip(request, session),
             csrf=csrf_token(token),
             provider_available=public_portal.has_authorized_provider(),
             allowed_regions=list(settings.allowed_regions),
             message=message,
             message_kind=message_kind,
+            social=counts,
+            can_interact=True,
         )
     )
 
@@ -2631,7 +2757,7 @@ def _set_account_cookie(response: Response, user: User) -> None:
         httponly=True,
         samesite="lax",
         secure=settings.session_cookie_secure,
-        path="/cuenta",
+        path="/",
     )
 
 
@@ -2661,6 +2787,7 @@ def account_home(
             reason=reason,
             remaining=remaining,
             ledger=_account_ledger(session, user),
+            history=history.for_user(session, user),
         )
     )
 
@@ -2686,6 +2813,8 @@ def profile_home(
     ledger = _account_ledger(session, user)
     allowed, reason, remaining = credits.can_send(user)
     message, message_kind = _profile_message(request.query_params.get("ok", ""))
+    user_rank, rank_score = ranks.rank_for_user(session, user.id)
+    missing, span = ranks.progress_to_next(rank_score)
     return HTMLResponse(
         profile_page.profile_page(
             csrf=csrf_token(token),
@@ -2698,6 +2827,38 @@ def profile_home(
             message=message,
             message_kind=message_kind,
             social=social_feed.counts_for_user(session, user.id),
+            rank={"key": user_rank.key, "label": user_rank.label, "color": user_rank.color},
+            rank_score=rank_score,
+            rank_missing=missing,
+            rank_span=span,
+        )
+    )
+
+
+@app.get("/cuenta/sesiones", response_class=HTMLResponse)
+def account_sessions(
+    request: Request,
+    session: Session = Depends(get_session),
+) -> Response:
+    """Sesiones y dispositivos (M96). Requiere sesion: sin ella se manda al alta.
+
+    Solo hay una sesion que mostrar, la de este navegador. La pagina lo explica
+    en vez de inventar una lista de dispositivos que el sistema no registra.
+    """
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+
+    user, token = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta")
+
+    return HTMLResponse(
+        sessions_page.sessions_page(
+            nonce=getattr(request.state, "csp_nonce", ""),
+            csrf=csrf_token(token),
+            user=user.to_dict(),
+            expires_at=session_expiry(token),
         )
     )
 
@@ -2939,7 +3100,7 @@ def account_logout(
     response = _account_redirect("/cuenta")
     response.delete_cookie(
         _ACCOUNT_COOKIE,
-        path="/cuenta",
+        path="/",
         httponly=True,
         samesite="lax",
         secure=settings.session_cookie_secure,
@@ -3022,6 +3183,7 @@ def account_send(
                 reason=reason,
                 remaining=remaining,
                 ledger=_account_ledger(session, user),
+                history=history.for_user(session, user),
                 message=message,
                 message_kind=kind,
                 last_send=last_send,
@@ -3355,6 +3517,26 @@ def public_scan(
     )
 
 
+@app.post("/cuenta/notificaciones/visto", response_class=HTMLResponse)
+def account_notifications_seen(
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Marca el centro de notificaciones como visto (M94).
+
+    Es una escritura, asi que exige CSRF y sesion. Sin sesion responde 204: el
+    navegador no debe mostrar un error por una marca que no aplica a nadie.
+    """
+    user, token = _account_user(request, session)
+    if user is None:
+        return Response(status_code=204)
+    if not _csrf_ok(token, csrf_presented):
+        return Response(status_code=403)
+    notifications_mod.mark_seen(session, user.id)
+    return Response(status_code=204)
+
+
 @app.get("/galaxy", response_class=HTMLResponse)
 def galaxy_console(request: Request, session: Session = Depends(get_session)) -> HTMLResponse:
     """Premium public UID console (M70). Static HTML + one nonce-script."""
@@ -3365,7 +3547,14 @@ def galaxy_console(request: Request, session: Session = Depends(get_session)) ->
     # Con sesion, el appbar lleva el saldo real y enlaza al area de cuenta; sin
     # ella, ofrece "Entrar". La consola sigue siendo publica: esto no exige
     # cuenta, solo deja de ocultar la que ya existe.
-    user, _ = _account_user(request, session)
+    user, token = _account_user(request, session)
+    notifications = None
+    unread = 0
+    csrf = ""
+    if user is not None:
+        notifications = notifications_mod.collect(session, user.id)
+        unread = notifications_mod.unread_count(session, user.id)
+        csrf = csrf_token(token)
     return HTMLResponse(
         galaxy_app.app_shell(
             nonce=nonce,
@@ -3373,6 +3562,10 @@ def galaxy_console(request: Request, session: Session = Depends(get_session)) ->
             credits=int(user.credits_balance) if user else None,
             signed_in=user is not None,
             user=_user_chip(request, session),
+            feed_posts=social_feed.feed(session, limit=6),
+            notifications=notifications,
+            unread=unread,
+            csrf=csrf,
             **_galaxy_uid_form(request),
         )
     )

@@ -84,9 +84,16 @@ class TestScreens:
     def test_tabs_switch_sections_without_a_navigation(self, client):
         """Cambiar de pestana no puede recargar: es la base de la sensacion app."""
         body = client.get("/galaxy").text
-        # Un boton por pestana, no un enlace que navegue.
+        # Un boton por pestana, no un enlace que navegue. M92 sumo el feed, pero
+        # el feed *es* el inicio: la barra baja a los cinco accesos de uso diario.
         tabs = re.findall(r'<button type="button" data-go="([a-z]+)"', body)
-        assert set(tabs) == {"inicio", "perfiles", "likes", "historial", "planes"}
+        assert set(tabs) == {
+            "inicio",
+            "perfiles",
+            "likes",
+            "historial",
+            "planes",
+        }
         # El script alterna .active; no hay location.href ni window.location.
         script = body.split('<script nonce="', 1)[1]
         assert "classList.toggle(\"active\"" in script
@@ -244,3 +251,39 @@ class TestHonestStates:
         assert "return t;" in body
         # El valor se pinta siempre: no hay un retorno que deje la celda vacia.
         assert 'if(value==="oculto") return t;' not in body
+
+
+# --------------------------------------------------------------------------- #
+# 5. Feed verificado, cinta de registro y menu avanzado (M96)
+# --------------------------------------------------------------------------- #
+class TestVerifiedFeedAndMenu:
+    def test_the_home_screen_holds_the_community_feed(self, client):
+        body = client.get("/galaxy").text
+        assert 'id="feed-home"' in body
+        # El feed ya no es una seccion aparte: vive dentro de Inicio.
+        assert 'id="scr-feed"' not in body
+
+    def test_verified_authors_get_a_blue_seal(self, client):
+        from app.db import SessionLocal
+        from app.seed import ensure_official_account, ensure_welcome_post
+
+        with SessionLocal() as s:
+            official = ensure_official_account(s)
+            ensure_welcome_post(s, official)
+        body = client.get("/galaxy").text
+        assert "gx-seal" in body
+
+    def test_the_registration_ribbon_is_shown_without_a_session(self, client):
+        body = client.get("/galaxy").text
+        assert 'class="regbar"' in body
+        assert "Registrate" in body
+
+    def test_the_hamburger_offers_the_advanced_account_menu(self, client):
+        body = client.get("/galaxy").text
+        for label in (
+            "Sesiones y dispositivos",
+            "Avatar y portada",
+            "Preferencias del perfil",
+            "Centro de privacidad y actividad",
+        ):
+            assert label in body, label

@@ -52,6 +52,24 @@ body[data-shell="app"] .tabbar button{flex:1;display:flex;flex-direction:column;
 body[data-shell="app"] .tabbar button svg{width:19px;height:19px}
 body[data-shell="app"] .tabbar button[aria-current="true"]{color:var(--primary)}
 body[data-shell="app"] .tabbar button[aria-current="true"] svg{filter:drop-shadow(0 0 6px rgba(230,193,105,.6))}
+/* M92: fila de publicacion en la pantalla Feed de la consola. Avatar, autor y
+   una linea del texto: es un vistazo, no el muro entero. */
+body[data-shell="app"] .feedrow{display:flex;gap:11px;align-items:flex-start;
+ padding:11px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+body[data-shell="app"] .feedrow:last-of-type{border-bottom:0}
+body[data-shell="app"] .feedrow .fav{flex:0 0 34px;width:34px;height:34px;
+ border-radius:50%;display:grid;place-items:center;color:#231703;
+ background:linear-gradient(140deg,#ffe9b8,#e6c169 60%,#c9a34d)}
+body[data-shell="app"] .feedrow .fav svg{width:17px;height:17px}
+body[data-shell="app"] .feedrow .ftx{min-width:0;flex:1;display:flex;
+ flex-direction:column;gap:2px}
+body[data-shell="app"] .feedrow .fn{font-weight:700;font-size:13.5px;color:var(--txt)}
+body[data-shell="app"] .feedrow .fn .gx-seal{vertical-align:-2px;margin-left:5px}
+body[data-shell="app"] .gx-seal{display:inline-block;vertical-align:middle}
+body[data-shell="app"] .feedrow .fb{font-size:13px;color:var(--dim2);
+ line-height:1.45;word-wrap:break-word}
+body[data-shell="app"] .abtn.wide{display:block;width:100%;margin-top:14px;
+ text-align:center;box-sizing:border-box}
 /* M90: las cajas de la consola suben al mismo pase premium que las paginas
    publicas. Dos capas de sombra (profunda + filo interior claro) y un brillo
    de esquina que se difumina sobre el fondo. */
@@ -525,6 +543,32 @@ body[data-shell="app"] .slot .stitle{display:flex;align-items:center;gap:8px;fon
 body[data-shell="app"] .slot .stitle svg{width:16px;height:16px;color:var(--primary)}
 body[data-shell="app"] .slot .stext{color:var(--dim);font-size:12.5px}
 body[data-shell="app"] .slot .scta a{color:var(--primary);font-weight:700;font-size:12.5px}
+
+/* M94: campana del appbar y su panel. El globo del contador solo existe cuando
+   hay algo sin leer; un "0" permanente seria ruido, no informacion. */
+body[data-shell="app"] .nbell{position:relative;display:inline-flex;align-items:center;
+ justify-content:center;width:38px;height:38px;padding:0;border-radius:12px;
+ background:rgba(255,255,255,.06);border:1px solid var(--line2);color:var(--text);
+ cursor:pointer;flex:0 0 auto}
+body[data-shell="app"] .nbell:hover{background:rgba(230,193,105,.14);border-color:var(--gold2);
+ color:var(--gold2)}
+body[data-shell="app"] .nbell svg{width:19px;height:19px}
+body[data-shell="app"] .nbell .nbadge{position:absolute;top:-5px;right:-5px;min-width:18px;
+ height:18px;padding:0 5px;border-radius:999px;background:linear-gradient(180deg,#ff6b6b,#d93b3b);
+ color:#fff;font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;
+ justify-content:center;box-shadow:0 0 0 2px var(--page)}
+body[data-shell="app"] #ov-notif .card{max-width:460px;max-height:min(70vh,560px);overflow:auto;
+ text-align:left}
+body[data-shell="app"] #ov-notif h3{font-size:17px;font-weight:800;color:var(--text)}
+body[data-shell="app"] .nrow{display:flex;align-items:flex-start;gap:11px;padding:11px 10px;
+ border-radius:12px;text-decoration:none;color:var(--text);border:1px solid transparent}
+body[data-shell="app"] .nrow:hover{background:rgba(255,255,255,.05);border-color:var(--line2)}
+body[data-shell="app"] .nrow .nico{display:inline-flex;align-items:center;justify-content:center;
+ width:32px;height:32px;flex:0 0 auto;border-radius:10px;background:rgba(230,193,105,.12);
+ color:var(--gold2)}
+body[data-shell="app"] .nrow .nico svg{width:16px;height:16px}
+body[data-shell="app"] .nrow .ntx{font-size:13px;line-height:1.45;color:var(--dim)}
+body[data-shell="app"] .nrow .ntx b{color:var(--text);font-weight:750}
 """
 
 __all__ = ["CONSOLE_CSS"]

@@ -174,6 +174,7 @@ def _public_card(user: User) -> dict:
         "id": user.id,
         "display_name": (user.display_name or user.first_name or "").strip() or "Jugador",
         "avatar": user.avatar or "",
+        "frame": user.frame or "",
         "is_verified": bool(user.is_verified),
     }
 
@@ -258,6 +259,7 @@ def comments_for(session: Session, post_id: int, *, limit: int = 50) -> list[dic
                         "id": 0,
                         "display_name": "Cuenta retirada",
                         "avatar": "",
+                        "frame": "",
                         "is_verified": False,
                     }
                 ),

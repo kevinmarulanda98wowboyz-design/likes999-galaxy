@@ -150,6 +150,7 @@ def _author_chip(session: Session, user_id: int) -> dict:
         return {
             "display_name": "Cuenta retirada",
             "avatar": "",
+            "frame": "",
             "is_verified": False,
             "handle": "",
         }
@@ -157,6 +158,7 @@ def _author_chip(session: Session, user_id: int) -> dict:
     return {
         "display_name": name or "Jugador",
         "avatar": user.avatar or "",
+        "frame": user.frame or "",
         "is_verified": bool(user.is_verified),
         "handle": (user.email or "").split("@")[0],
     }

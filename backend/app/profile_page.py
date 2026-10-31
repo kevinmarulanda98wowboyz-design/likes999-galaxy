@@ -146,6 +146,34 @@ _BY_KEY = {a.key: a for a in AVATARS}
 #: Avatar por defecto cuando la cuenta no ha elegido ninguno.
 DEFAULT_AVATAR = AVATARS[0].key
 
+
+@dataclass(frozen=True)
+class Frame:
+    """Un marco de avatar: clave, etiqueta, color del aro y halo del resplandor."""
+
+    key: str
+    label: str
+    #: Color del aro exterior.
+    ring: str
+    #: Color del halo que se difumina alrededor.
+    glow: str
+
+
+#: Coleccion de marcos. El marco es una **eleccion guardada** (columna
+#: ``users.frame``), no un adorno efimero: se aplica al avatar en el perfil, en
+#: el feed y en los comentarios, asi que la persona aparece igual en todas las
+#: superficies. Vacio = sin marco, el aro dorado de siempre.
+FRAMES: tuple[Frame, ...] = (
+    Frame("obsidiana", "Obsidiana", "#8E9BB3", "rgba(142,155,179,.55)"),
+    Frame("brasa", "Brasa", "#FF7A45", "rgba(255,122,69,.60)"),
+    Frame("neon", "Neon", "#4FD1A5", "rgba(79,209,165,.60)"),
+)
+
+_FRAMES_BY_KEY = {f.key: f for f in FRAMES}
+
+#: Longitud de la clave de marco aceptada. Igual criterio que el avatar.
+MAX_FRAME_KEY = 32
+
 #: Longitud de la clave de portada aceptada. Igual criterio que el avatar.
 MAX_COVER_KEY = 32
 
@@ -486,6 +514,39 @@ def is_valid_avatar(key: str) -> bool:
     return key in _BY_KEY
 
 
+def is_valid_frame(key: str) -> bool:
+    """True si la clave pertenece a la coleccion de marcos (o esta vacia).
+
+    Vacio es valido y significa "sin marco": es la forma de quitarselo.
+    """
+    return key == "" or key in _FRAMES_BY_KEY
+
+
+def resolve_frame(key: str) -> Frame | None:
+    """Marco de ``key``, o ``None`` si no hay marco o la clave no existe.
+
+    Una clave desconocida se degrada a "sin marco" en vez de fallar: una base
+    editada a mano no debe romper la pagina, y el marco es decorativo.
+    """
+    return _FRAMES_BY_KEY.get(key)
+
+
+def frame_style(key: str) -> str:
+    """Estilo inline del aro del marco, o cadena vacia si no hay marco.
+
+    Se devuelve como atributo ``style`` para aplicarlo sobre el contenedor del
+    avatar en cualquier superficie (perfil, feed, comentarios) sin declarar una
+    clase distinta por marco: el color es un dato de la coleccion.
+    """
+    f = resolve_frame(key)
+    if f is None:
+        return ""
+    return (
+        f"box-shadow:0 0 0 3px rgba(10,11,14,.92),0 0 0 4.5px {f.ring},"
+        f"0 0 20px 2px {f.glow}"
+    )
+
+
 def resolve_avatar(key: str) -> Avatar:
     """Avatar de ``key``, o el de por defecto si la clave no existe.
 
@@ -809,6 +870,51 @@ def _avatar_picker(current: str, *, csrf: str) -> str:
     )
 
 
+def _frame_picker(current: str, *, csrf: str) -> str:
+    """Rejilla de marcos. Cada uno es un boton POST que guarda su clave.
+
+    Incluye una celda "Sin marco" que envia el campo vacio: quitarse el marco es
+    una eleccion legitima, no un estado sin salida.
+    """
+    cells = []
+    for f in FRAMES:
+        on = " on" if f.key == current else ""
+        ring = f"box-shadow:0 0 0 3px rgba(10,11,14,.92),0 0 0 4.5px {f.ring}"
+        cells.append(
+            f'<form method="post" action="/cuenta/perfil/marco" class="avcell{on}">'
+            f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+            f'<input type="hidden" name="frame" value="{esc(f.key)}">'
+            f'<button type="submit" title="{esc(f.label)}" '
+            f'aria-label="Elegir marco {esc(f.label)}"'
+            f'{" aria-current=\"true\"" if on else ""}>'
+            f'<span class="avfrm" style="{ring}">'
+            f'<span class="avfrm-in" style="background:{f.glow}"></span></span>'
+            f'<span class="avnm">{esc(f.label)}</span></button></form>'
+        )
+    off = " on" if not current else ""
+    cells.append(
+        f'<form method="post" action="/cuenta/perfil/marco" class="avcell{off}">'
+        f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        f'<input type="hidden" name="frame" value="">'
+        f'<button type="submit" title="Sin marco" aria-label="Quitar el marco"'
+        f'{" aria-current=\"true\"" if off else ""}>'
+        '<span class="avfrm avfrm-off"></span>'
+        '<span class="avnm">Sin marco</span></button></form>'
+    )
+    return (
+        '<section class="pcard">'
+        + _phead(
+            "Marco del avatar",
+            "star",
+            "gold",
+            right=f'<span class="ptag">{len(FRAMES)} estilos</span>',
+        )
+        + '<p class="pdim">El marco acompana a tu avatar en el perfil, el feed y '
+        "los comentarios. Se guarda al instante.</p>"
+        f'<div class="avg grid">{ "".join(cells) }</div></section>'
+    )
+
+
 def _cover_picker(current: str, *, csrf: str) -> str:
     """Rejilla de portadas. Cada una es un boton POST que guarda su clave."""
     cells = []
@@ -1060,6 +1166,9 @@ def profile_page(
     """Render de ``/cuenta/perfil``. Requiere sesion: el llamante ya la ha verificado."""
     current = str(user.get("avatar", "")) or DEFAULT_AVATAR
     avatar = resolve_avatar(current)
+    frame_key = str(user.get("frame", ""))
+    frame_css = frame_style(frame_key)
+    frame_attr = f' style="{frame_css}"' if frame_css else ""
     cover = str(user.get("cover", "")) or DEFAULT_COVER
     nick = nickname_for(user)
     days = _days_since(user.get("created_at"))
@@ -1123,7 +1232,7 @@ def profile_page(
         '<span class="pfcover-veil" aria-hidden="true"></span>'
         f'<span class="pfcover-tag">{esc(resolve_cover(cover).label)}</span></div>'
         + '<div class="pfid">'
-        + f'<span class="pfav">{avatar_svg(current, size=96)}</span>'
+        + f'<span class="pfav"{frame_attr}>{avatar_svg(current, size=96)}</span>'
         + '<div class="pfwho">'
         + f'<h1 class="pfname">{esc(nick)}'
         + (f'<span class="pfhandle">@{esc(handle)}</span>' if handle else "")
@@ -1151,6 +1260,7 @@ def profile_page(
         + '<div id="personalizacion"></div>'
         + _cover_picker(cover, csrf=csrf)
         + _avatar_picker(current, csrf=csrf)
+        + _frame_picker(frame_key, csrf=csrf)
         + _level_card(movements, days=days)
         + _rank_card(
             rank=rank,
@@ -1187,6 +1297,7 @@ __all__ = [
     "AVATARS",
     "COUNTRIES",
     "COVERS",
+    "FRAMES",
     "MAIN_MODES",
     "PLAY_STYLES",
     "DEFAULT_AVATAR",
@@ -1194,6 +1305,7 @@ __all__ = [
     "DEFAULT_COVER",
     "MAX_BIO_LENGTH",
     "MAX_COVER_KEY",
+    "MAX_FRAME_KEY",
     "MAX_SQUAD_LENGTH",
     "MAX_UID_LENGTH",
     "avatar_svg",
@@ -1202,10 +1314,12 @@ __all__ = [
     "clean_uid",
     "country_name",
     "cover_svg",
+    "frame_style",
     "is_default_bio",
     "is_valid_avatar",
     "is_valid_country",
     "is_valid_cover",
+    "is_valid_frame",
     "is_valid_mode",
     "is_valid_style",
     "mode_name",
@@ -1213,5 +1327,6 @@ __all__ = [
     "profile_page",
     "resolve_avatar",
     "resolve_cover",
+    "resolve_frame",
     "style_name",
 ]

@@ -24,9 +24,21 @@ to the identity is a change in one file.
 
 from __future__ import annotations
 
+from contextvars import ContextVar
+
 from .banners import DEVELOPER, social_bar_html
 from .brand import BRAND
 from .html import build_meta, esc
+
+#: Ruta de la peticion en curso, para que la barra inferior global sepa que
+#: destino marcar como activo sin tener que pasarsela a ``footer()`` desde cada
+#: vista. La fija el middleware de seguridad, que ya recibe el ``Request``.
+_ACTIVE_PATH: ContextVar[str] = ContextVar("chrome_active_path", default="")
+
+
+def set_active_path(path: str) -> None:
+    """Fija la ruta activa de esta peticion (la llama el middleware)."""
+    _ACTIVE_PATH.set(path or "")
 
 
 PREMIUM_STYLE = r"""
@@ -841,6 +853,12 @@ body[data-shell="app"] .appcard .banner svg{height:118px}
 .avcell.on button{border-color:var(--gold2);color:var(--gold2);
  box-shadow:0 0 0 1px rgba(230,193,105,.35),0 6px 16px -10px var(--gold2)}
 .avcell.on .avsvg{filter:drop-shadow(0 0 8px rgba(230,193,105,.55))}
+/* Muestra de marco: un anillo del color de la coleccion con el halo dentro.
+   Es un adorno de la rejilla, no un avatar: solo comunica el color elegido. */
+.avfrm{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;
+ background:radial-gradient(circle at 50% 35%,#1c2331,#12141a)}
+.avfrm-in{width:26px;height:26px;border-radius:50%;display:block;opacity:.85}
+.avfrm-off{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.14)}
 /* Marca de "elegido" sobre la celda activa: un punto dorado con el visto.
    Va en CSS y no en el marcado para que el POST que guarda la clave siga
    siendo el unico contrato entre la rejilla y el servidor. */
@@ -1694,6 +1712,23 @@ body.gx-feed .foot{color:var(--gx-dim3)}
   border:1px solid var(--gx-line);border-radius:24px;padding:30px 28px;
   box-shadow:0 24px 60px -34px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.05);
 }
+/* Portada con imagen: el render del tema llena la caja y el copy va encima.
+   El velo oscuro garantiza contraste del texto sobre cualquier zona de la
+   imagen, sin depender de que el render sea oscuro en ese punto. */
+.gx-hero:has(.gx-hero-img){
+  position:relative;overflow:hidden;padding:0;min-height:340px;
+  display:flex;align-items:flex-end;
+}
+.gx-hero-img{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  object-position:center;display:block;z-index:0;
+}
+.gx-hero-veil{
+  position:absolute;inset:0;z-index:1;
+  background:linear-gradient(180deg,rgba(8,9,12,.30) 0%,rgba(8,9,12,.72) 58%,rgba(8,9,12,.94) 100%);
+}
+.gx-hero-copy{position:relative;z-index:2;padding:30px 28px}
+@media(max-width:600px){.gx-hero-copy{padding:22px 18px}.gx-hero:has(.gx-hero-img){min-height:300px}}
 .gx-kicker{
   display:inline-block;font-size:12px;font-weight:700;letter-spacing:.14em;
   text-transform:uppercase;color:var(--gold2);
@@ -1744,6 +1779,16 @@ body.gx-feed .foot{color:var(--gx-dim3)}
   outline:2px solid rgba(230,193,105,.5);outline-offset:1px;
 }
 .gx-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+/* Composer con la cara del autor: el campo deja de ser anonimo y se lee como
+   un muro social. La fila alinea avatar y caja; en movil el avatar se mantiene
+   a la izquierda porque es lo que identifica quien publica. */
+.gx-compose-row{display:flex;gap:12px;align-items:flex-start}
+.gx-compose-main{flex:1;min-width:0}
+.gx-cav-big{flex:0 0 44px;width:44px;height:44px;border-radius:50%;overflow:hidden;
+  display:grid;place-items:center;border:1px solid var(--gx-line);
+  background:radial-gradient(circle at 50% 35%,#1c2331,#12141a)}
+.gx-cav-big svg{width:44px;height:44px}
+.gx-btn svg{vertical-align:-3px;margin-right:2px}
 .gx-row input,.gx-row select{
   border-radius:11px;padding:10px 12px;border:1px solid var(--gx-line-soft);
   background:rgba(5,8,11,.55);font:inherit;font-size:14px;color:var(--gx-txt);
@@ -1815,6 +1860,10 @@ body.gx-feed .foot{color:var(--gx-dim3)}
 .gx-like.off{cursor:default}
 .gx-cmuted{color:var(--gx-dim3);font-size:13px;font-weight:600;
   display:inline-flex;align-items:center;gap:6px;padding:5px 9px}
+.gx-share{text-decoration:none}
+.gx-share:hover{color:var(--gold2);background:rgba(230,193,105,.10);border-radius:9px}
+.gx-actions .gx-act+.gx-act,.gx-actions .gx-act+.gx-share{
+  border-left:1px solid var(--gx-line-soft);padding-left:11px;margin-left:2px}
 .gx-count{
   font-weight:750;font-size:12px;color:var(--gx-dim2);
   background:rgba(255,255,255,.07);border-radius:999px;padding:1px 7px;min-width:18px;
@@ -1910,8 +1959,37 @@ body.gx-feed .foot{color:var(--gx-dim3)}
 }
 @media(prefers-reduced-motion:reduce){.gx-btn{transition:none}}"""
 
+#: Barra inferior global. A diferencia de ``.tabbar`` (que es de la consola y
+#: cambia de pantalla sin recargar), esta navega entre paginas reales y por eso
+#: son enlaces, no botones. Se excluye de las superficies de consola, que ya
+#: llevan la suya: dos barras identicas serian dos verdades para lo mismo.
+_TABDOCK_CSS = r"""
+body:not([data-shell="app"]){padding-bottom:calc(var(--tabh) + 10px)}
+/* La consola y /consulta ya traen su propia barra inferior con el mismo
+   contenido: mostrar las dos seria duplicar la navegacion y tapar la pantalla. */
+body[data-shell="app"] .tabdock{display:none}
+.tabdock{position:fixed;left:50%;transform:translateX(-50%);
+ width:100%;max-width:520px;bottom:0;z-index:70;display:flex;align-items:stretch;
+ height:var(--tabh);border-radius:16px 16px 0 0;
+ background:
+  radial-gradient(130% 160% at 50% 132%,rgba(230,193,105,.15),transparent 62%),
+  radial-gradient(90% 140% at 8% 120%,rgba(122,169,232,.10),transparent 60%),
+  linear-gradient(180deg,rgba(23,27,33,.72),rgba(7,9,12,.94));
+ -webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);
+ border-top:1px solid rgba(230,193,105,.15);
+ box-shadow:0 -12px 32px -20px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.04);
+ box-sizing:border-box;padding-bottom:env(safe-area-inset-bottom)}
+.tabdock a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;
+ padding:5px 2px 4px;color:#7a86a0;font-size:9.5px;font-weight:600;
+ text-decoration:none;min-height:var(--tabh);transition:color .15s}
+.tabdock a svg{width:19px;height:19px}
+.tabdock a[aria-current="page"]{color:#e6c169}
+.tabdock a[aria-current="page"] svg{filter:drop-shadow(0 0 6px rgba(230,193,105,.6))}
+@media(prefers-reduced-motion:reduce){.tabdock a{transition:none}}
+"""
+
 #: La hoja unica del sitio: el estilo premium mas el armazon compartido.
-PREMIUM_STYLE = PREMIUM_STYLE + SHELL_CSS
+PREMIUM_STYLE = PREMIUM_STYLE + SHELL_CSS + _TABDOCK_CSS
 
 
 EMBLEM = (
@@ -2524,6 +2602,50 @@ def developer_html() -> str:
     )
 
 
+def _tabdock_active_key() -> str:
+    """Que destino de la barra inferior corresponde a la ruta en curso."""
+    path = _ACTIVE_PATH.get() or "/"
+    if path.startswith("/planes"):
+        return "planes"
+    if path.startswith("/consulta") or path.startswith("/perfil"):
+        return "perfiles"
+    if path.startswith("/galaxy"):
+        # La consola lleva su propia barra; aqui solo se marca Inicio para que,
+        # si algun dia se pinta, no quede sin estado.
+        return "inicio"
+    return "inicio"
+
+
+def tabdock() -> str:
+    """Barra de navegacion inferior comun a todas las paginas publicas.
+
+    Es la pieza que hace que la web se lea como una sola app: la misma barra
+    fija (Inicio, Perfiles, Likes, Historial, Planes) acompania al visitante en
+    ``/``, ``/planes``, ``/consulta``, ``/cuenta`` y demas. Cada destino es una
+    ruta real y se marca con ``aria-current="page"`` el que corresponde a la
+    ruta en curso, sin que cada vista tenga que declararlo.
+    """
+    active = _tabdock_active_key()
+    tabs = (
+        ("inicio", "/", "home", "Inicio"),
+        ("perfiles", "/consulta", "user", "Perfiles"),
+        ("likes", "/galaxy#likes", "heart", "Likes"),
+        ("historial", "/galaxy#historial", "clock", "Historial"),
+        ("planes", "/planes", "crown", "Planes"),
+    )
+    items = []
+    for key, href, ico, label in tabs:
+        cur = ' aria-current="page"' if key == active else ""
+        items.append(
+            f'<a href="{esc(href)}"{cur}>{icon(ico)}<span>{esc(label)}</span></a>'
+        )
+    return (
+        '<nav class="tabdock" aria-label="Navegacion inferior">'
+        + "".join(items)
+        + "</nav>"
+    )
+
+
 def footer() -> str:
     """Pie compacto: dos renglones como maximo en cualquier ancho.
 
@@ -2544,4 +2666,5 @@ def footer() -> str:
         "cerrada. Free Fire LATAM y Brasil.</p>"
         f'<p class="footcopy">{BRAND.copyright_line}</p>'
         "</div></footer>"
+        + tabdock()
     )

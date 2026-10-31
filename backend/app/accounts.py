@@ -287,6 +287,23 @@ def set_cover(session: Session, user: User, key: str) -> bool:
     return True
 
 
+def set_frame(session: Session, user: User, key: str) -> bool:
+    """Guarda el marco de avatar elegido. ``False`` si la clave no es valida.
+
+    Vacio es valido y significa "sin marco", que es la forma de quitarselo.
+    Mismo contrato que :func:`set_avatar`: la validacion vive aqui, en la unica
+    puerta de escritura de ``users.frame``.
+    """
+    from .profile_page import is_valid_frame
+
+    if not is_valid_frame(key):
+        return False
+    user.frame = key
+    session.add(user)
+    session.commit()
+    return True
+
+
 def set_bio(session: Session, user: User, text: object) -> str:
     """Guarda la descripcion del perfil y devuelve el texto normalizado.
 

@@ -41,6 +41,7 @@ from . import account_page
 from . import ads
 from . import api_versioning
 from . import credits
+from . import chrome
 from . import db as db_module
 from . import feed_page
 from . import galaxy_app
@@ -384,6 +385,13 @@ async def _security_headers(request: Request, call_next):
     state = getattr(request, "state", None)
     if state is not None:
         state.csp_nonce = nonce
+    # La barra inferior global necesita saber en que ruta esta para marcar el
+    # destino activo. Se fija aqui, en el unico punto por el que pasa toda
+    # peticion, para que ninguna vista tenga que acordarse de declararlo.
+    # ``getattr`` mantiene el middleware llamable con un doble sin ``url``.
+    url = getattr(request, "url", None)
+    if url is not None:
+        chrome.set_active_path(url.path)
 
     response = await call_next(request)
     for name, value in _SECURITY_HEADERS.items():
@@ -2885,6 +2893,31 @@ def profile_set_avatar(
     )
 
 
+@app.post("/cuenta/perfil/marco", response_class=HTMLResponse)
+def profile_set_frame(
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    frame: str = Form(""),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Guarda el marco de avatar elegido. Protegido por CSRF, como el avatar.
+
+    Enviar el campo vacio quita el marco: es una eleccion valida, no un error.
+    """
+    token = request.cookies.get(_ACCOUNT_COOKIE) or ""
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    user, _ = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta")
+
+    ok = accounts.set_frame(session, user, frame)
+    return _account_redirect(
+        "/cuenta/perfil?ok=marco" if ok else "/cuenta/perfil?ok=marco_invalido"
+    )
+
+
 @app.post("/cuenta/perfil/portada", response_class=HTMLResponse)
 def profile_set_cover(
     request: Request,
@@ -2968,6 +3001,8 @@ _PROFILE_MESSAGES: dict[str, tuple[str, str]] = {
     "portada_invalida": ("Esa portada no existe en la coleccion.", "warn"),
     "bio": ("Descripcion guardada.", "ok"),
     "datos": ("Ficha de jugador actualizada.", "ok"),
+    "marco": ("Marco actualizado.", "ok"),
+    "marco_invalido": ("Ese marco no existe en la coleccion.", "warn"),
 }
 
 

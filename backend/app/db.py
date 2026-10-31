@@ -329,6 +329,10 @@ class User(Base):
     main_mode: Mapped[str] = mapped_column(String(12), default="")
     squad: Mapped[str] = mapped_column(String(40), default="")
     game_uid: Mapped[str] = mapped_column(String(12), default="")
+    #: Clave del marco de avatar elegido (ver ``app.profile_page.FRAMES``).
+    #: Vacio = sin marco. Como ``avatar``: es una clave de una coleccion cerrada,
+    #: no una imagen subida ni un dato de negocio.
+    frame: Mapped[str] = mapped_column(String(32), default="")
 
     #: Cuenta oficial verificada. Solo se activa por un operador (panel de
     #: administracion), nunca por el propio usuario: una insignia que el
@@ -388,6 +392,7 @@ class User(Base):
             "main_mode": self.main_mode or "",
             "squad": self.squad or "",
             "game_uid": self.game_uid or "",
+            "frame": self.frame or "",
             "is_verified": bool(self.is_verified),
             "is_private": bool(self.is_private),
             "followers_count": int(self.followers_count or 0),
@@ -1117,6 +1122,7 @@ _USER_PROFILE_COLUMNS: dict[str, str] = {
     "main_mode": "VARCHAR(12) DEFAULT ''",
     "squad": "VARCHAR(40) DEFAULT ''",
     "game_uid": "VARCHAR(12) DEFAULT ''",
+    "frame": "VARCHAR(32) DEFAULT ''",
 }
 
 

@@ -267,6 +267,7 @@ def upgrade() -> None:
     sa.Column('main_mode', sa.String(length=12), nullable=False),
     sa.Column('squad', sa.String(length=40), nullable=False),
     sa.Column('game_uid', sa.String(length=12), nullable=False),
+    sa.Column('frame', sa.String(length=32), nullable=False),
     sa.Column('is_verified', sa.Boolean(), nullable=False),
     sa.Column('is_private', sa.Boolean(), nullable=False),
     sa.Column('followers_count', sa.Integer(), nullable=False),

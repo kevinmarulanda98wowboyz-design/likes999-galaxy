@@ -27,7 +27,7 @@ from .ads import ad_unit_html
 from .brand import BRAND
 from .html import esc
 from .moderation import client_patterns
-from .profile_page import avatar_svg, is_valid_avatar
+from .profile_page import avatar_svg, frame_style, is_valid_avatar
 
 #: Aviso de estado cuando no hay proveedor autorizado. Se mantiene palabra por
 #: palabra: es el contrato de honestidad que las pruebas fijan.
@@ -41,6 +41,11 @@ _AVAILABLE_NOTICE = (
     '<div class="gx-note gx-ok">Hay un proveedor autorizado y operativo. '
     "Puedes registrar tu solicitud.</div>"
 )
+
+#: Portada de la raiz: el mismo render del tema que usa la consola, servido
+#: desde el propio origen (la CSP solo permite imagenes propias o del CDN
+#: declarado, asi que no se enlaza a ningun host externo).
+_HERO_ART = "/static/design/hero-banner-main.webp"
 
 
 def verified_badge(*, size: int = 18, label: str = "Cuenta oficial verificada") -> str:
@@ -215,9 +220,15 @@ def _post_card(
     liked = bool(social.get("liked"))
 
     verified = bool(author.get("is_verified"))
+    frame_css = frame_style(str(author.get("frame") or ""))
+    # El marco elegido se aplica sobre el contenedor del avatar. El aro de
+    # verificado es otro estado distinto; el marco va por estilo inline para no
+    # declarar una clase por cada color de la coleccion.
+    av_style = f' style="{frame_css}"' if frame_css else ""
+    av_cls = "gx-av" + (" gx-av-ver" if verified and not frame_css else "")
     return (
         '<article class="gx-post">'
-        f'<div class="gx-av{" gx-av-ver" if verified else ""}" aria-hidden="true">'
+        f'<div class="{av_cls}"{av_style} aria-hidden="true">'
         f'{_avatar_html(author.get("avatar"), name, size=44, cls="avsvg")}</div>'
         '<div class="gx-body">'
         '<div class="gx-head">'
@@ -273,7 +284,25 @@ def _social_bar(
         '<div class="gx-actions">'
         f"{heart}"
         f'<span class="gx-act gx-cmuted">{_bubble_svg()}<span>Comentarios</span>{ccount}</span>'
+        f'<a class="gx-act gx-cmuted gx-share" href="/galaxy#feed" '
+        f'title="Compartir publicacion">{_share_svg()}<span>Compartir</span></a>'
         "</div>"
+    )
+
+
+def _comment_avatar(author: dict) -> str:
+    """Avatar de un comentario con su marco, si el autor eligio uno."""
+    frame_css = frame_style(str(author.get("frame") or ""))
+    style = f' style="{frame_css}"' if frame_css else ""
+    return (
+        f'<span class="gx-cav"{style} aria-hidden="true">'
+        + _avatar_html(
+            author.get("avatar"),
+            author.get("display_name") or "Jugador",
+            size=26,
+            cls="avsvg",
+        )
+        + "</span>"
     )
 
 
@@ -286,9 +315,8 @@ def _comment_thread(
 
     rows = "".join(
         '<div class="gx-comment">'
-        f'<span class="gx-cav" aria-hidden="true">'
-        f'{_avatar_html((c.get("author") or {}).get("avatar"), (c.get("author") or {}).get("display_name") or "Jugador", size=26, cls="avsvg")}</span>'
-        '<div class="gx-cbody">'
+        + _comment_avatar(c.get("author") or {})
+        + '<div class="gx-cbody">'
         f'<span class="gx-cname">{esc((c.get("author") or {}).get("display_name") or "Jugador")}</span>'
         f'{verified_badge(size=13) if (c.get("author") or {}).get("is_verified") else ""}'
         f'{rank_chip(c.get("rank"))}'
@@ -329,26 +357,96 @@ def _bubble_svg() -> str:
     )
 
 
+def _share_svg() -> str:
+    return (
+        '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" '
+        'stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+        'stroke-linejoin="round" aria-hidden="true">'
+        '<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 3v12M8 7l4-4 4 4"/>'
+        "</svg>"
+    )
+
+
+def _upload_svg() -> str:
+    return (
+        '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" '
+        'stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+        'stroke-linejoin="round" aria-hidden="true">'
+        '<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 3v12M8 7l4-4 4 4"/>'
+        "</svg>"
+    )
+
+
 def _composer(*, csrf: str, user: dict | None, region_opts: str) -> str:
-    """Caja de publicacion. Solo se pinta dentro de la superficie con sesion."""
+    """Caja de publicacion. Solo se pinta dentro de la superficie con sesion.
+
+    Lleva el avatar del autor a la izquierda, como en un muro social: el
+    formulario arranca con la cara de quien va a publicar, no como un campo
+    anonimo. El boton de publicar usa un icono de subir contenido.
+    """
+    who = user or {}
+    name = who.get("display_name") or who.get("email") or "Jugador"
+    avatar = (
+        '<span class="gx-cav gx-cav-big" aria-hidden="true">'
+        + _avatar_html(who.get("avatar"), name, size=44, cls="avsvg")
+        + "</span>"
+    )
     return (
         '<form class="gx-compose" method="post" action="/cuenta/feed/publicar">'
         f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        '<div class="gx-compose-row">'
+        + avatar
+        + '<div class="gx-compose-main">'
         '<label class="gx-sr" for="gx_body">Que quieres compartir</label>'
         '<textarea id="gx_body" name="body" rows="3" maxlength="500" '
         'placeholder="Comparte una jugada, un UID que quieras seguir o una duda '
         'de tu escuadra..." required></textarea>'
+        "</div></div>"
         '<div class="gx-row">'
         '<label class="gx-sr" for="gx_uid">UID (opcional)</label>'
         '<input id="gx_uid" name="game_uid" inputmode="numeric" pattern="[0-9]*" '
         'placeholder="UID (opcional)">'
         '<label class="gx-sr" for="gx_region">Region (opcional)</label>'
         f'<select id="gx_region" name="region">{region_opts}</select>'
-        '<button class="gx-btn" type="submit">Publicar</button>'
+        '<button class="gx-btn" type="submit">' + _upload_svg()
+        + "<span>Publicar</span></button>"
         "</div>"
         '<p class="gx-modwarn" id="gx_modwarn" hidden>Ese texto no pasara el filtro '
         "de la comunidad. Revisalo antes de publicar.</p>"
         "</form>"
+    )
+
+
+def _hero(*, user: dict | None = None) -> str:
+    """Portada Galaxy de la raiz: imagen de Free Fire a sangre y copy encima.
+
+    Es la misma pieza visual de la consola (``/galaxy``), de modo que ``/`` y la
+    consola comparten portada y la web se lee como una sola app. La imagen vive
+    en los recursos del tema y se sirve desde el propio origen, asi que la CSP
+    ``img-src 'self'`` la cubre sin abrir ningun host remoto.
+    """
+    greeting = ""
+    if user:
+        who = user.get("display_name") or user.get("email") or ""
+        if who:
+            greeting = f'<p class="gx-kicker">Hola, {esc(who)}</p>'
+    return (
+        '<section class="gx-hero">'
+        f'<img class="gx-hero-img" src="{_HERO_ART}" '
+        'alt="Jugador de Free Fire en accion">'
+        '<span class="gx-hero-veil"></span>'
+        '<div class="gx-hero-copy">'
+        + greeting
+        + f'<span class="gx-kicker">{esc(BRAND.domain)}</span>'
+        f"<h1>{esc(BRAND.full_name)}</h1>"
+        "<p class='gx-lead'>La comunidad de Free Fire de "
+        "<strong>@kevinff.98</strong>: publica, sigue UIDs y comparte tus "
+        "partidas. Sin pedir tu contrasena ni codigos de acceso.</p>"
+        '<div class="gx-actions">'
+        '<a class="gx-btn" href="/galaxy">Abrir la consola</a>'
+        '<a class="gx-btn gx-sec" href="/portal">Registrar una solicitud</a>'
+        '<a class="gx-btn gx-sec" href="/portal/consulta">Consultar mi solicitud</a>'
+        "</div></div></section>"
     )
 
 
@@ -449,17 +547,7 @@ def feed_page(
         chrome.head(BRAND.full_name, body_attrs=' class="gx-feed"')
         + chrome.header(active="", user=user)
         + '<main class="gx-wrap">'
-        + '<section class="gx-hero">'
-        + f'<span class="gx-kicker">{esc(BRAND.domain)}</span>'
-        + f"<h1>{esc(BRAND.full_name)}</h1>"
-        + "<p class='gx-lead'>La comunidad de Free Fire de "
-        "<strong>@kevinff.98</strong>: publica, sigue UIDs y comparte tus "
-        "partidas. Sin pedir tu contrasena ni codigos de acceso.</p>"
-        + '<div class="gx-actions">'
-        + '<a class="gx-btn" href="/galaxy">Abrir la consola</a>'
-        + '<a class="gx-btn gx-sec" href="/portal">Registrar una solicitud</a>'
-        + '<a class="gx-btn gx-sec" href="/portal/consulta">Consultar mi solicitud</a>'
-        + "</div></section>"
+        + _hero(user=user)
         + notice
         + '<div class="gx-grid">'
         + '<section class="gx-col">'

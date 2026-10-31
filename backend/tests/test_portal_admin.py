@@ -646,7 +646,7 @@ class TestMission11Landing:
         r = client.get("/")
         assert r.status_code == 200
         assert "text/html" in r.headers["content-type"]
-        assert "LIKES 999 GALAXY" in r.text
+        assert "GRIID.online" in r.text
 
     def test_home_links_to_registration_and_tracking(self, client):
         r = client.get("/")

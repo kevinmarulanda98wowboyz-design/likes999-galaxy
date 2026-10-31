@@ -1,4 +1,4 @@
-"""LIKES999 GALAXY — premium public web interface (M70).
+"""GRIID.online — premium public web interface (M70).
 
 Two server-rendered surfaces, one self-contained module:
 
@@ -35,6 +35,7 @@ Honesty rules the markup and the script both enforce
 from __future__ import annotations
 
 from . import chrome
+from .domain import MAX_LIKES_PER_REQUEST
 from .html import esc
 
 # --------------------------------------------------------------------------- #
@@ -303,13 +304,13 @@ def _pitch_icon(name: str) -> str:
 def vendors_login(message: str = "", message_kind: str = "") -> str:
     notice = f'<div class="note {esc(message_kind)}">{esc(message)}</div>' if message else ""
     return (
-        _head("Panel de vendedores — LIKES999 GALAXY")
+        _head("Panel de vendedores — GRIID.online")
         + _header(active="vendedores")
         + '<div class="wrap" style="max-width:760px">'
         '<section class="hero" style="padding-top:18px">'
         '<div class="kicker">API mayorista B2B</div>'
         '<h1 class="title" style="font-size:34px">REVENDE <em>LIKES</em></h1>'
-        '<p class="sub">La misma API que mueve LIKES999 GALAXY, en tus manos. '
+        '<p class="sub">La misma API que mueve GRIID.online, en tus manos. '
         "Automatiza los envios con tu bot y revende la cuota a tu propio precio: "
         "tu pones la marca y el margen, nosotros la fontaneria.</p></section>"
         + _api_pitch()
@@ -481,7 +482,7 @@ def vendors_panel(
         )
 
     return (
-        _head("Panel de vendedores — LIKES999 GALAXY")
+        _head("Panel de vendedores — GRIID.online")
         + _header(active="vendedores")
         + '<div class="wrap">'
         '<section class="hero" style="text-align:left;padding:20px 4px 6px">'
@@ -528,7 +529,7 @@ def vendors_panel(
         'required maxlength="8" placeholder="BR, SAC, US, NA"></div>'
         "</div>"
         '<label for="v_amount">Cantidad</label>'
-        '<input id="v_amount" name="amount" type="number" min="1" max="1000" value="10">'
+        f'<input id="v_amount" name="amount" type="number" min="1" max="{MAX_LIKES_PER_REQUEST}" value="10">'
         '<button class="btn vio" type="submit" style="margin-top:16px">Registrar orden</button>'
         "</form></div>"
         '<div class="panel"><form method="post" action="/vendedores/logout">'

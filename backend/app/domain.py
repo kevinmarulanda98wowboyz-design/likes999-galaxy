@@ -1,4 +1,4 @@
-"""Core domain types for LIKES 999.
+"""Core domain types for GRIID.online.
 
 The most important invariant in this codebase lives here: a request may only
 reach ``RequestStatus.CONFIRMADO`` when there is *verified* before/after
@@ -9,6 +9,12 @@ treated as proof.
 from __future__ import annotations
 
 from enum import Enum
+
+#: Tope de likes por solicitud. Lo respetan tanto la validacion del esquema
+#: HTTP como la del dominio (``normalize_amount``), y la interfaz usa el mismo
+#: numero en el ``max`` del formulario. Se fija en la cuota diaria del plan mas
+#: alto (Elite, 6.000) para que ese plan pueda pedirse en una sola solicitud.
+MAX_LIKES_PER_REQUEST = 6000
 
 
 class RequestStatus(str, Enum):

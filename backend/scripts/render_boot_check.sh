@@ -103,6 +103,14 @@ while IFS= read -r line; do
     ENV_LIKES999_*) export "${line#ENV_}" ;;
   esac
 done <<< "$BLUEPRINT_OUT"
+# El Blueprint tambien define LIKES999_DATABASE_URL, y el bucle de arriba la
+# acaba de pisar con la ruta relativa ``./likes999.db``. Eso apuntaba el
+# chequeo a la base de datos de desarrollo del que lo ejecuta: un recurso
+# compartido y mutable, que ya llevaba mas de 60 lecturas publicas de sus
+# propias pruebas y hacia fallar ``/portal`` con 429 de forma intermitente.
+# La base temporal se reimpone despues del bucle para que el chequeo sea
+# reproducible y no toque nada fuera de su directorio temporal.
+export LIKES999_DATABASE_URL="sqlite:///$TMP/likes999.db"
 export PORT
 
 echo "== 3. Arranque con el startCommand del Blueprint =="

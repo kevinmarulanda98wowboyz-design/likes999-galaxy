@@ -6,6 +6,7 @@ import json
 import re
 
 from .config import settings
+from .domain import MAX_LIKES_PER_REQUEST
 
 _UID_RE = re.compile(r"^[0-9]+$")
 
@@ -93,6 +94,20 @@ def normalize_region(raw: object) -> str:
     return region
 
 
+def normalize_region_optional(raw: object) -> str:
+    """Como :func:`normalize_region`, pero un valor vacio es valido y vale ``""``.
+
+    Existe para los flujos donde el usuario no tiene por que saber su region
+    (por ejemplo, potenciar la cuenta solo con el UID). Un valor vacio se guarda
+    como "no declarada", nunca se rellena con una region adivinada; un valor
+    presente sigue pasando por la misma lista blanca, asi que un codigo
+    inventado se rechaza igual.
+    """
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return ""
+    return normalize_region(raw)
+
+
 def normalize_amount(raw: object) -> int:
     if raw is None:
         return 0
@@ -104,8 +119,10 @@ def normalize_amount(raw: object) -> int:
     amount = int(raw)
     if amount < 0:
         raise ValidationError("cantidad_invalida", "La cantidad no puede ser negativa.")
-    if amount > 1000:
-        raise ValidationError("cantidad_excesiva", "La cantidad maxima es 1000.")
+    if amount > MAX_LIKES_PER_REQUEST:
+        raise ValidationError(
+            "cantidad_excesiva", f"La cantidad maxima es {MAX_LIKES_PER_REQUEST}."
+        )
     return amount
 
 

@@ -1,4 +1,4 @@
-"""LIKES999 GALAXY — planes comerciales y activacion del cobro (M75).
+"""GRIID.online — planes comerciales y activacion del cobro (M75).
 
 Fuente unica de verdad de las membresias VIP. La pagina ``/planes`` y cualquier
 futuro endpoint comercial leen de aqui, de modo que un precio o un limite nunca

@@ -28,6 +28,8 @@ import datetime as dt
 from dataclasses import dataclass, field
 from enum import Enum
 
+from .domain import MAX_LIKES_PER_REQUEST
+
 
 class ObservationSource(str, Enum):
     """Where a counter value came from.
@@ -157,7 +159,9 @@ class VerificationPolicy:
     #: The post reading must arrive reasonably soon after the dispatch.
     max_after_age_seconds: float = 3600.0
     #: Largest increase we accept without flagging, unless a package allows more.
-    max_plausible_jump: int = 5000
+    #: Sigue al tope por solicitud: si una orden legitima de 6.000 likes se
+    #: marcara como salto inverosimil, la verificacion se contradiria sola.
+    max_plausible_jump: int = MAX_LIKES_PER_REQUEST
 
 
 class LikeVerificationEngine:

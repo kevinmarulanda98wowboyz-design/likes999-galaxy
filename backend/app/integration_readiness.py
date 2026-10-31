@@ -184,7 +184,7 @@ def assess_readiness(*, settings=None, provider=None) -> IntegrationReadiness:
             "api_key",
             KIND_AUTORIZACION,
             bool(s.provider_api_key),
-            "Credencial emitida para LIKES999 por el proveedor autorizado.",
+            "Credencial emitida para GRIID por el proveedor autorizado.",
             "LIKES999_PROVIDER_API_KEY",
         )
     )

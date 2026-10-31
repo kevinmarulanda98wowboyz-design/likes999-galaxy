@@ -1,4 +1,4 @@
-"""LIKES999 GALAXY — Adsterra units, fail-closed (M76).
+"""GRIID.online — Adsterra units, fail-closed (M76).
 
 Why this module exists
 ----------------------

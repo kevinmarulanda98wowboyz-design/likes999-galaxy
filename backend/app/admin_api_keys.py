@@ -1,4 +1,4 @@
-"""LIKES999 GALAXY — panel de administracion de API Keys (M85).
+"""GRIID.online — panel de administracion de API Keys (M85).
 
 Emite las claves que consumen ``/api/v1/send-likes`` y las vincula a un plan de
 :mod:`app.plans`. La clave en claro se muestra **una sola vez**, en la respuesta

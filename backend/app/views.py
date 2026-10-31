@@ -18,7 +18,7 @@ from __future__ import annotations
 from . import chrome
 from .html import esc, shorten_uid
 
-def _header(subtitle: str, *, links: str = "") -> str:
+def _header(subtitle: str, *, links: str = "", user: dict | None = None) -> str:
     """Premium chrome header plus a subtitle and any page-specific links.
 
     The admin and portal pages used to carry their own header markup and an
@@ -37,7 +37,7 @@ def _header(subtitle: str, *, links: str = "") -> str:
         f'<span class="hsub">{esc(subtitle)}</span>'
         + (f'<span class="hlinks">{links}</span>' if links else "")
     )
-    return chrome.header(active="", right=right)
+    return chrome.header(active="", right=right, user=user)
 
 
 # --------------------------------------------------------------------------- #
@@ -74,7 +74,7 @@ def portal_home(
             "solicitud. No lo compartas. No volvera a mostrarse.</p></div>"
         )
     return (
-        chrome.head("LIKES 999 GALAXY")
+        chrome.head("GRIID.online")
         + _header(
             "Portal de participantes",
             links='<a href="/consulta">Descubrir perfil</a> '
@@ -281,7 +281,7 @@ def privacy_page(
         )
 
     return (
-        chrome.head("Privacidad - LIKES 999 GALAXY")
+        chrome.head("Privacidad - GRIID.online")
         + _header("Privacidad", links='<a href="/portal">Registrar solicitud</a>')
         + '<div class="wrap">'
         + '<div class="card">'
@@ -722,7 +722,9 @@ def error_page(*, title: str, message: str, status: int,
     )
 
 
-def landing(*, provider_available: bool, allowed_regions: list[str]) -> str:
+def landing(
+    *, provider_available: bool, allowed_regions: list[str], user: dict | None = None
+) -> str:
     """Public home page. Explains what the platform does *today*.
 
     It never promises a delivery: while no authorized provider exists, the page
@@ -741,10 +743,10 @@ def landing(*, provider_available: bool, allowed_regions: list[str]) -> str:
             "no se enviara ningun like.</div>"
         )
     return (
-        chrome.head("LIKES 999 GALAXY")
-        + _header("Inicio")
+        chrome.head("GRIID.online")
+        + _header("Inicio", user=user)
         + '<div class="wrap">'
-        + '<div class="card"><h1>LIKES 999 GALAXY</h1>'
+        + '<div class="card"><h1>GRIID.online</h1>'
         + "<p class='dim'>Plataforma para <strong>registrar y seguir</strong> "
         "solicitudes de likes de Free Fire usando tu UID publico. No pedimos tu "
         "contrasena ni codigos de acceso.</p>"

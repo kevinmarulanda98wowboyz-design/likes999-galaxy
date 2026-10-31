@@ -1,4 +1,4 @@
-"""FastAPI application for LIKES 999.
+"""FastAPI application for GRIID.online.
 
 Exposes:
 * health (public, minimal) and provider metadata (authenticated)
@@ -36,15 +36,19 @@ from sqlalchemy.orm import Session
 
 from . import accounts
 from .banners import DEVELOPER
+from .brand import BRAND
 from . import account_page
 from . import ads
 from . import api_versioning
 from . import credits
 from . import db as db_module
+from . import feed_page
 from . import galaxy_app
 from . import galaxy_web
 from . import plans
 from . import reseller
+from . import social_feed
+from . import ticker
 from . import admin_api_keys
 from . import plans_page
 from . import profile_page
@@ -67,6 +71,7 @@ from .providers import active_resolver, get_provider, list_providers
 from .rate_limiter import check_orders, check_sensitive, check_whatsapp_webhook
 from .repository import make_repository
 from .schemas import (
+    AccountVerificationIn,
     ApiClientCreated,
     ApiClientIn,
     ApiClientOut,
@@ -478,6 +483,23 @@ def health() -> HealthOut:
         dry_run=settings.dry_run,
         database=settings.database_url if settings.expose_database_dsn else "<oculto>",
     )
+
+
+@app.get("/healthz")
+def healthz() -> dict[str, str]:
+    """Sonda minima para servicios de uptime (UptimeRobot y similares).
+
+    A diferencia de ``/health``, no toca la base de datos ni lee ningun ajuste:
+    responde una constante. Eso la hace barata de martillear cada minuto y, sobre
+    todo, *independiente del estado de la base de datos*: si la BD esta lenta o
+    caida, esta ruta sigue devolviendo 200 y el ping sigue manteniendo despierta
+    la instancia de Render. Si compartiera el camino de ``/health``, una BD
+    enferma haria fallar la sonda y el servicio se apagaria por "no estar vivo",
+    justo cuando mas falta hace que siga en pie.
+
+    No revela nada: es un literal publico y sin estado.
+    """
+    return {"status": "ok", "service": BRAND.domain}
 
 
 # --------------------------------------------------------------------------- #
@@ -2228,6 +2250,28 @@ def _compute_metrics(session: Session) -> MetricsOut:
     )
 
 
+@app.post("/api/admin/accounts/verify", response_model=dict)
+def verify_account(
+    payload: AccountVerificationIn,
+    session: Session = Depends(get_session),
+    _: ApiClient = Depends(require_role(Role.ADMIN)),
+) -> dict:
+    """Otorga o retira la insignia de cuenta oficial verificada (M89).
+
+    Requiere el rol ``admin``. Es el **unico** camino que cambia ``is_verified``:
+    el registro, la edicion de perfil y la publicacion en el feed no lo tocan, de
+    modo que la insignia siempre significa que un operador la concedio a mano.
+
+    Devuelve ``{"user_id", "is_verified"}``. Un ``user_id`` inexistente responde
+    404 en vez de crear nada.
+    """
+    if not social_feed.set_verified(
+        session, user_id=payload.user_id, verified=bool(payload.verified)
+    ):
+        raise HTTPException(status_code=404, detail="Cuenta no encontrada.")
+    return {"user_id": payload.user_id, "is_verified": bool(payload.verified)}
+
+
 @app.post("/api/public/purge", response_model=dict)
 def purge_public_submissions(
     dry_run: bool = False,
@@ -2290,21 +2334,145 @@ def _public_limit(request: Request, *, write: bool) -> HTMLResponse | None:
 
 
 @app.get("/", response_class=HTMLResponse)
-def landing_endpoint(request: Request) -> HTMLResponse:
-    """Public home page: what the platform does today, honestly."""
+def landing_endpoint(
+    request: Request, session: Session = Depends(get_session)
+) -> HTMLResponse:
+    """Portada social: el feed de GRIID.online es la pantalla de inicio.
+
+    Se lee sin cuenta. Publicar requiere sesion (la cookie firmada), que es lo
+    que permite firmar el nombre del autor. El aviso de estado y las regiones se
+    calculan igual que antes: la honestidad no depende del rediseno.
+    """
     limited = _public_limit(request, write=False)
     if limited is not None:
         return limited
+    user, token = _account_user(request, session)
+    chip = _user_chip(request, session)
+    ok = request.query_params.get("ok", "")
+    message, message_kind = _feed_message(ok)
     return HTMLResponse(
-        views.landing(
+        feed_page.feed_page(
+            posts=social_feed.feed(session),
+            user=chip,
+            csrf=csrf_token(token),
             provider_available=public_portal.has_authorized_provider(),
             allowed_regions=list(settings.allowed_regions),
+            message=message,
+            message_kind=message_kind,
+            toasts=ticker.recent_toasts(session),
+            nonce=getattr(getattr(request, "state", None), "csp_nonce", ""),
+        )
+    )
+
+
+#: Mensajes de la portada, indexados por el parametro ``?ok=``. Se declaran una
+#: sola vez para que la vista y el manejador no puedan divergir.
+_FEED_MESSAGES: dict[str, tuple[str, str]] = {
+    "publicado": ("Publicado en el feed.", "ok"),
+    "borrado": ("Publicacion retirada.", "ok"),
+    "vacio": ("La publicacion no puede estar vacia.", "warn"),
+    "largo": ("La publicacion es demasiado larga (maximo 500 caracteres).", "warn"),
+    "no_encontrada": ("No se encontro esa publicacion tuya.", "warn"),
+    "sin_sesion": ("Entra en tu cuenta para publicar.", "warn"),
+}
+
+
+def _feed_message(ok: str) -> tuple[str, str]:
+    return _FEED_MESSAGES.get(ok, ("", ""))
+
+
+@app.post("/cuenta/feed/publicar", response_class=HTMLResponse)
+def feed_publish(
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    body: str = Form(""),
+    game_uid: str = Form(""),
+    region: str = Form(""),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Publica en el feed. Requiere sesion y CSRF, como el resto de escrituras."""
+    limited = _public_limit(request, write=True)
+    if limited is not None:
+        return limited
+
+    user, token = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta/feed?ok=sin_sesion")
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    try:
+        social_feed.publish(
+            session, user=user, body=body, game_uid=game_uid, region=region
+        )
+    except social_feed.SocialError as exc:
+        return _account_redirect(f"/cuenta/feed?ok={exc.code}")
+    return _account_redirect("/cuenta/feed?ok=publicado")
+
+
+@app.post("/cuenta/feed/{post_id}/borrar", response_class=HTMLResponse)
+def feed_delete(
+    post_id: int,
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Retira una publicacion propia. Solo el autor puede hacerlo."""
+    limited = _public_limit(request, write=True)
+    if limited is not None:
+        return limited
+
+    user, token = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta/feed?ok=sin_sesion")
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    ok = social_feed.delete_post(session, user=user, post_id=post_id)
+    return _account_redirect(
+        "/cuenta/feed?ok=borrado" if ok else "/cuenta/feed?ok=no_encontrada"
+    )
+
+
+@app.get("/cuenta/feed", response_class=HTMLResponse)
+def feed_publish_page(
+    request: Request,
+    session: Session = Depends(get_session),
+) -> Response:
+    """Superficie de publicacion del feed, dentro de ``/cuenta``.
+
+    Vive bajo ``/cuenta`` a proposito: la cookie de cuenta esta acotada a
+    ``Path=/cuenta`` por seguridad, asi que es el unico prefijo donde el
+    navegador la envia. La lectura publica del feed no necesita sesion y por eso
+    vive en ``/``, que no recibe esa cookie. Sin sesion se manda al alta.
+    """
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+
+    user, token = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta")
+
+    ok = request.query_params.get("ok", "")
+    message, message_kind = _feed_message(ok)
+    return HTMLResponse(
+        feed_page.feed_page(
+            posts=social_feed.feed(session),
+            user=_user_chip(request, session),
+            csrf=csrf_token(token),
+            provider_available=public_portal.has_authorized_provider(),
+            allowed_regions=list(settings.allowed_regions),
+            message=message,
+            message_kind=message_kind,
         )
     )
 
 
 @app.get("/consulta", response_class=HTMLResponse)
-def public_profile_page(request: Request) -> HTMLResponse:
+def public_profile_page(
+    request: Request, session: Session = Depends(get_session)
+) -> HTMLResponse:
     """Public profile lookup page: type a UID, no registration.
 
     The page is static HTML plus one inline script (authorised by the CSP nonce)
@@ -2320,13 +2488,16 @@ def public_profile_page(request: Request) -> HTMLResponse:
         galaxy_app.app_shell(
             nonce=getattr(request.state, "csp_nonce", ""),
             payment_mode=plans.payment_mode(),
+            user=_user_chip(request, session),
             **_galaxy_uid_form(request),
         )
     )
 
 
 @app.get("/planes", response_class=HTMLResponse)
-def plans_endpoint(request: Request) -> HTMLResponse:
+def plans_endpoint(
+    request: Request, session: Session = Depends(get_session)
+) -> HTMLResponse:
     """Public pricing page (M75). Static HTML, no inline script.
 
     It publishes the official tiers and limits from ``app.plans`` (one source of
@@ -2337,12 +2508,17 @@ def plans_endpoint(request: Request) -> HTMLResponse:
     if limited is not None:
         return limited
     return HTMLResponse(
-        plans_page.plans_page(nonce=getattr(request.state, "csp_nonce", ""))
+        plans_page.plans_page(
+            nonce=getattr(request.state, "csp_nonce", ""),
+            user=_user_chip(request, session),
+        )
     )
 
 
 @app.get("/herramientas", response_class=HTMLResponse)
-def tools_endpoint(request: Request) -> HTMLResponse:
+def tools_endpoint(
+    request: Request, session: Session = Depends(get_session)
+) -> HTMLResponse:
     """Pagina de herramientas y APKs propios (M85). Estatica, sin script inline.
 
     Publica el catalogo desde ``app.tools_page.TOOLS`` (fuente unica de verdad) y
@@ -2354,7 +2530,10 @@ def tools_endpoint(request: Request) -> HTMLResponse:
     if limited is not None:
         return limited
     return HTMLResponse(
-        tools_page.tools_page(nonce=getattr(request.state, "csp_nonce", ""))
+        tools_page.tools_page(
+            nonce=getattr(request.state, "csp_nonce", ""),
+            user=_user_chip(request, session),
+        )
     )
 
 
@@ -2378,6 +2557,24 @@ def _account_user(request: Request, session: Session) -> tuple[User | None, str]
     if user_id is None:
         return None, token
     return accounts.get_user(session, user_id), token
+
+
+def _user_chip(request: Request, session: Session) -> dict | None:
+    """Datos minimos para el chip de sesion, o ``None`` sin sesion.
+
+    Solo se copian los campos que el chip pinta. Pasar el ORM entero a la capa
+    de plantillas invitaba a leer atributos que no hacen falta, y este helper
+    deja explicito que el chip no necesita ni el email ni el saldo.
+    """
+    user, _ = _account_user(request, session)
+    if user is None:
+        return None
+    return {
+        "display_name": user.display_name or "",
+        "first_name": user.first_name or "",
+        "email": user.email or "",
+        "avatar": user.avatar or "",
+    }
 
 
 def _account_ledger(session: Session, user: User, limit: int = 25) -> list[dict]:
@@ -2526,11 +2723,89 @@ def profile_set_avatar(
     )
 
 
+@app.post("/cuenta/perfil/portada", response_class=HTMLResponse)
+def profile_set_cover(
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    cover: str = Form(""),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Guarda la portada elegida. Protegido por CSRF, como el avatar."""
+    token = request.cookies.get(_ACCOUNT_COOKIE) or ""
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    user, _ = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta")
+
+    ok = accounts.set_cover(session, user, cover)
+    return _account_redirect(
+        "/cuenta/perfil?ok=portada" if ok else "/cuenta/perfil?ok=portada_invalida"
+    )
+
+
+@app.post("/cuenta/perfil/bio", response_class=HTMLResponse)
+def profile_set_bio(
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    bio: str = Form(""),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Guarda la descripcion. Vacia es valido: vuelve a la de fabrica."""
+    token = request.cookies.get(_ACCOUNT_COOKIE) or ""
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    user, _ = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta")
+
+    accounts.set_bio(session, user, bio)
+    return _account_redirect("/cuenta/perfil?ok=bio")
+
+
+@app.post("/cuenta/perfil/datos", response_class=HTMLResponse)
+def profile_set_card(
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    country: str = Form(""),
+    play_style: str = Form(""),
+    main_mode: str = Form(""),
+    squad: str = Form(""),
+    game_uid: str = Form(""),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Guarda la ficha de jugador. Cada campo se valida contra su catalogo."""
+    token = request.cookies.get(_ACCOUNT_COOKIE) or ""
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    user, _ = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta")
+
+    accounts.set_player_card(
+        session,
+        user,
+        country=country,
+        play_style=play_style,
+        main_mode=main_mode,
+        squad=squad,
+        game_uid=game_uid,
+    )
+    return _account_redirect("/cuenta/perfil?ok=datos")
+
+
 #: Mensajes de retorno de ``/perfil``, por clave corta de la query. Se traduce en
 #: el servidor y no se refleja nunca el texto de la query en la pagina.
 _PROFILE_MESSAGES: dict[str, tuple[str, str]] = {
     "avatar": ("Avatar actualizado.", "ok"),
     "avatar_invalido": ("Ese avatar no existe en la coleccion.", "warn"),
+    "portada": ("Portada actualizada.", "ok"),
+    "portada_invalida": ("Esa portada no existe en la coleccion.", "warn"),
+    "bio": ("Descripcion guardada.", "ok"),
+    "datos": ("Ficha de jugador actualizada.", "ok"),
 }
 
 
@@ -2563,6 +2838,9 @@ def account_register(
     request: Request,
     email: str = Form(""),
     password: str = Form(""),
+    first_name: str = Form(""),
+    last_name: str = Form(""),
+    display_name: str = Form(""),
     csrf_presented: str = Form("", alias="csrf_token"),
     session: Session = Depends(get_session),
 ) -> Response:
@@ -2577,7 +2855,14 @@ def account_register(
     csrf = csrf_token(request.cookies.get(_ACCOUNT_COOKIE) or "")
 
     try:
-        user, _bonus = accounts.register(session, email=email, password=password)
+        user, _bonus = accounts.register(
+            session,
+            email=email,
+            password=password,
+            first_name=first_name,
+            last_name=last_name,
+            display_name=display_name,
+        )
     except accounts.AccountError as exc:
         session.rollback()
         return HTMLResponse(
@@ -2709,6 +2994,7 @@ def account_send(
     uid: str = Form(""),
     region: str = Form(""),
     consent: str = Form(""),
+    publish: str = Form(""),
     csrf_presented: str = Form("", alias="csrf_token"),
     session: Session = Depends(get_session),
 ) -> Response:
@@ -2758,12 +3044,44 @@ def account_send(
         session.rollback()
         return _panel(exc.message, "bad", exc.status_code)
 
+    if _form_true(publish):
+        _publish_send_to_feed(session, user, result)
+
     return _panel(
         f"Envio registrado: {result['likes']} likes para el UID {result['uid']}.",
         "ok",
         200,
         last_send=result,
     )
+
+
+def _publish_send_to_feed(session: Session, user: User, result: dict) -> None:
+    """Publica un envio aceptado en el feed, con el numero real de likes.
+
+    El desglose ``+N`` solo se rellena con ``result['likes']``, que es lo que el
+    sistema acaba de registrar. Nunca se inventa una cifra. Si la publicacion no
+    pasa el filtro (o falla por cualquier motivo), el envio ya esta hecho: no se
+    revierte por un fallo al publicar, y el usuario ya cobro sus likes.
+    """
+    likes = int(result.get("likes", 0))
+    uid_text = str(result.get("uid", ""))
+    region = str(result.get("region", ""))
+    body = (
+        f"Envio completado: +{likes} likes para el UID {uid_text}."
+        + (f" Region {region}." if region else "")
+    )
+    try:
+        social_feed.publish(
+            session,
+            user=user,
+            body=body,
+            game_uid=uid_text,
+            region=region,
+            likes_added=likes,
+            allow_feed_publish=True,
+        )
+    except social_feed.SocialError:
+        logger.info("Envio %s no publicado en el feed: filtro de contenido.", uid_text)
 
 
 @app.get("/privacidad", response_class=HTMLResponse)
@@ -3053,6 +3371,7 @@ def galaxy_console(request: Request, session: Session = Depends(get_session)) ->
             payment_mode=plans.payment_mode(),
             credits=int(user.credits_balance) if user else None,
             signed_in=user is not None,
+            user=_user_chip(request, session),
             **_galaxy_uid_form(request),
         )
     )
@@ -3094,6 +3413,7 @@ def galaxy_submit_endpoint(
                     message=exc.message,
                     message_kind="bad",
                     payment_mode=plans.payment_mode(),
+                    user=_user_chip(request, session),
                     **_galaxy_uid_form(request),
                 ),
                 status_code=exc.status_code,

@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session
 
+from ..brand import BRAND
 from ..db import ApiClient
 from ..licenses import LicenseError, check_license, license_view
 from ..repository import BaseRepository
@@ -84,7 +85,7 @@ def _format_license_reply(view, *, now: dt.datetime) -> str:
     }.get(view.status, view.status.upper())
 
     lines = [
-        "📱 LIKES999 GALAXY — PANEL DE LICENCIA",
+        f"📱 {BRAND.full_name} — PANEL DE LICENCIA",
         f"🔑 Plan: {view.plan_tier}",
         f"📊 Estado: {status_label}",
     ]

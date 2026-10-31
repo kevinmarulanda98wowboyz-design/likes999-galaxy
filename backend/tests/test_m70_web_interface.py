@@ -77,7 +77,7 @@ class TestGalaxyConsole:
         r = client.get("/galaxy")
         assert r.status_code == 200
         assert "text/html" in r.headers["content-type"]
-        assert "LIKES" in r.text and "GALAXY" in r.text
+        assert "GRIID" in r.text and "ONLINE" in r.text
 
     def test_galaxy_has_search_box_and_scan_endpoint(self, client):
         r = client.get("/galaxy")

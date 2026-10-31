@@ -164,9 +164,13 @@ class TestKeyIssuance:
         key = _key_from(r.text)
         listing = client.get("/admin/api-keys").text
         assert key not in listing
-        # Solo el prefijo publico, nunca el secreto.
-        assert key.split("_")[1] in listing
-        assert key.split("_")[2] not in listing
+        # Solo el prefijo publico, nunca el secreto. Se corta por el primer y el
+        # segundo guion bajo: el secreto es ``token_urlsafe`` y puede contener
+        # ``_``, asi que ``split("_")[2]`` devolvia un fragmento corto (a veces
+        # dos caracteres) que aparece por azar en cualquier pagina.
+        partes = key.split("_", 2)
+        assert partes[1] in listing
+        assert partes[2] not in listing
 
     def test_a_forged_csrf_is_rejected(self, admin_session):
         client, _ = admin_session

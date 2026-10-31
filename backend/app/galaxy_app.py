@@ -1,4 +1,4 @@
-"""M83 — LIKES999 GALAXY, consola movil de una sola pagina.
+"""M83 — GRIID.online, consola movil de una sola pagina.
 
 El boceto aprobado pide tres pantallas (Inicio, Planes, Perfil) dentro de **un
 solo documento**: cambiar de pestana no recarga, solo alterna la clase
@@ -99,6 +99,7 @@ def _appbar(
     is_real_source: bool,
     source_ready: bool = True,
     credits: int | None = None,
+    user: dict | None = None,
 ) -> str:
     """Barra superior de la consola: la misma pieza unica de toda la web.
 
@@ -118,16 +119,11 @@ def _appbar(
     # ``menu=False``: la navegacion de la consola es su barra inferior. Poner
     # aqui los mismos destinos dejaria dos barras de navegacion diciendo lo
     # mismo, que es justo lo que se corrige.
-    # Sin sesion, la barra ofrece entrar/registrarse: es la via visible al alta,
-    # que antes solo vivia en el desplegable. Con sesion no se pinta, porque ya
-    # esta la moneda enlazada al panel.
-    right = (
-        ""
-        if credits is not None
-        else '<a class="cta" href="/cuenta">Entrar / Registrarse</a>'
-    )
+    # La via de alta es la cinta deslizante del banner: repetirla aqui como
+    # boton dejaba dos invitaciones al mismo sitio en el primer pantallazo.
+    right = ""
     return chrome.header(
-        active="inicio", credits=credits, live=live, right=right, menu=False
+        active="inicio", credits=credits, live=live, right=right, menu=False, user=user
     )
 
 
@@ -170,7 +166,7 @@ def _gx_tile(href: str, title: str, sub: str, icon: str) -> str:
 
 def _galaxy_center(*, is_real: bool, provider_available: bool,
                    source_ready: bool = True) -> str:
-    """Bloque "Tu centro Galaxy": cabecera, tres celdas y accesos directos.
+    """Bloque "Centro de operaciones": cabecera, tres celdas y accesos directos.
 
     Cada cifra es un hecho que el backend conoce. El boceto anuncia recuentos
     ("5.830 usuarios", "49.921 likes hoy") para los que este despliegue no tiene
@@ -180,6 +176,11 @@ def _galaxy_center(*, is_real: bool, provider_available: bool,
     La celda "Fuente" distingue *real pero sin conectar* de *real y operativa*:
     una fuente real sin credenciales no es "Real" a secas, porque no devuelve
     ningun perfil.
+
+    La rejilla no repite la consulta de UID: esa caja vive justo debajo, en la
+    misma pantalla, asi que un acceso aqui seria un segundo camino al mismo
+    sitio. Los tres accesos que quedan llevan a pantallas que no estan ya en la
+    vista.
     """
     if is_real and source_ready:
         source_v = "Real"
@@ -190,11 +191,11 @@ def _galaxy_center(*, is_real: bool, provider_available: bool,
     gate_v = "Activo" if provider_available else "Deshabilitado"
     gate_cls = "neon" if provider_available else ""
     return (
-        '<section class="gxcard" aria-label="Centro Galaxy">'
+        '<section class="gxcard" aria-label="Centro de operaciones">'
         '<div class="gxhead"><span class="gxav" aria-hidden="true">'
         + _svg("spark") + "</span>"
-        '<div><div class="gxt">Tu centro Galaxy</div>'
-        '<div class="gxs">Todo en un solo lugar</div></div></div>'
+        '<div><div class="gxt">Centro de operaciones</div>'
+        '<div class="gxs">Tu cuenta y tus herramientas, en un solo lugar</div></div></div>'
         '<div class="gxstats">'
         f'<div class="gxstat"><span class="k">Fuente</span>'
         f'<span class="v gold">{esc(source_v)}</span></div>'
@@ -204,7 +205,6 @@ def _galaxy_center(*, is_real: bool, provider_available: bool,
         '<span class="v">24 h</span></div>'
         "</div>"
         '<div class="gxgrid">'
-        + _gx_tile("/consulta", "Consultar UID", "Ver perfil de jugador", "user")
         + _gx_tile("/galaxy#enviar", "Registrar solicitud", "Apoya a tu equipo", "heart")
         + _gx_tile(
             "/vendedores", "Revende con la API", "Bots y tiendas, tu margen", "bag"
@@ -213,6 +213,141 @@ def _galaxy_center(*, is_real: bool, provider_available: bool,
         + "</div></section>"
     )
 
+
+
+def _about_art() -> str:
+    """Ilustracion 3D de la seccion "Quienes somos": un telefono en perspectiva.
+
+    Es SVG y no una imagen: bajo la CSP ``default-src 'none'`` de la consola no
+    hay red que traer un PNG, y un SVG hereda la paleta y escala sin pixelarse.
+    Los degradados difuminados (``feGaussianBlur``) y las luces superpuestas dan
+    el volumen; el dedo que pulsa y el corazon que sube cuentan la accion sin
+    texto. El brillo animado es decorativo y respeta ``prefers-reduced-motion``.
+    """
+    return (
+        '<div class="aboutart" aria-hidden="true">'
+        '<svg viewBox="0 0 320 240" role="presentation">'
+        "<defs>"
+        '<linearGradient id="ab-bg" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0" stop-color="#2a1f4d"/><stop offset=".55" stop-color="#7a4bd0"/>'
+        '<stop offset="1" stop-color="#e6c169"/></linearGradient>'
+        '<linearGradient id="ab-glass" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0" stop-color="#ffffff" stop-opacity=".28"/>'
+        '<stop offset=".6" stop-color="#ffffff" stop-opacity=".05"/>'
+        '<stop offset="1" stop-color="#000000" stop-opacity=".18"/></linearGradient>'
+        '<linearGradient id="ab-screen" x1="0" y1="0" x2="0" y2="1">'
+        '<stop offset="0" stop-color="#12101f"/><stop offset="1" stop-color="#241a3f"/></linearGradient>'
+        '<linearGradient id="ab-gold" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0" stop-color="#fff3cf"/><stop offset=".5" stop-color="#e6c169"/>'
+        '<stop offset="1" stop-color="#a97e2c"/></linearGradient>'
+        '<linearGradient id="ab-hand" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0" stop-color="#ffe9c6"/><stop offset="1" stop-color="#d9a86f"/></linearGradient>'
+        '<radialGradient id="ab-glow" cx=".5" cy=".5" r=".5">'
+        '<stop offset="0" stop-color="#e6c169" stop-opacity=".55"/>'
+        '<stop offset="1" stop-color="#e6c169" stop-opacity="0"/></radialGradient>'
+        '<filter id="ab-soft" x="-30%" y="-30%" width="160%" height="160%">'
+        '<feGaussianBlur stdDeviation="7"/></filter>'
+        "<filter id=\"ab-softer\" x=\"-40%\" y=\"-40%\" width=\"180%\" height=\"180%\">"
+        '<feGaussianBlur stdDeviation="16"/></filter>'
+        "</defs>"
+        # Halo difuminado tras el telefono: separa la pieza del fondo oscuro.
+        '<ellipse cx="160" cy="126" rx="118" ry="96" fill="url(#ab-glow)" '
+        'filter="url(#ab-softer)"/>'
+        '<ellipse cx="160" cy="205" rx="86" ry="16" fill="#000" opacity=".45" '
+        'filter="url(#ab-soft)"/>'
+        # Telefono en perspectiva leve.
+        '<g transform="rotate(-6 160 120)">'
+        '<rect x="106" y="34" width="112" height="184" rx="24" fill="url(#ab-screen)" '
+        'stroke="url(#ab-gold)" stroke-width="2.5"/>'
+        '<rect x="113" y="41" width="98" height="170" rx="19" fill="url(#ab-bg)" '
+        'opacity=".55"/>'
+        # La escena dentro de la pantalla: tarjeta, avatar y corazon que sube.
+        '<rect x="122" y="60" width="80" height="46" rx="10" fill="#0d0b18" '
+        'stroke="#ffffff" stroke-opacity=".16"/>'
+        '<circle cx="141" cy="83" r="13" fill="url(#ab-gold)"/>'
+        '<path d="M141 76.5a4 4 0 0 1 6.6 3c0 3.4-6.6 7-6.6 7s-6.6-3.6-6.6-7a4 4 0 0 1 6.6-3Z" '
+        'fill="#3a2410"/>'
+        '<rect x="160" y="72" width="34" height="5" rx="2.5" fill="#ffffff" opacity=".55"/>'
+        '<rect x="160" y="83" width="26" height="5" rx="2.5" fill="#ffffff" opacity=".3"/>'
+        '<rect x="160" y="94" width="30" height="5" rx="2.5" fill="#ffffff" opacity=".18"/>'
+        '<rect x="122" y="116" width="80" height="30" rx="9" fill="#0d0b18" '
+        'stroke="#ffffff" stroke-opacity=".12"/>'
+        '<rect x="130" y="124" width="40" height="6" rx="3" fill="url(#ab-gold)" opacity=".85"/>'
+        '<rect x="130" y="135" width="26" height="5" rx="2.5" fill="#ffffff" opacity=".22"/>'
+        '<rect x="122" y="154" width="80" height="30" rx="9" fill="#0d0b18" '
+        'stroke="#ffffff" stroke-opacity=".12"/>'
+        '<rect x="130" y="162" width="34" height="6" rx="3" fill="url(#ab-gold)" opacity=".7"/>'
+        '<rect x="130" y="173" width="44" height="5" rx="2.5" fill="#ffffff" opacity=".18"/>'
+        # Brillos del cristal: dan el aspecto 3D, no son un reflejo real.
+        '<path d="M118 44 L196 44 L150 208 L118 208 Z" fill="url(#ab-glass)"/>'
+        '<circle cx="160" cy="192" r="6" fill="none" stroke="url(#ab-gold)" stroke-width="2"/>'
+        "</g>"
+        # Manito: palma y dedo que pulsa el corazon, con degradado calido.
+        '<g transform="rotate(-8 232 168)">'
+        '<rect x="196" y="158" width="74" height="30" rx="15" fill="url(#ab-hand)"/>'
+        '<rect x="252" y="146" width="22" height="16" rx="8" fill="url(#ab-hand)"/>'
+        '<rect x="268" y="150" width="18" height="13" rx="6.5" fill="#ffe9c6"/>'
+        '<circle cx="284" cy="157" r="9" fill="url(#ab-glow)"/>'
+        "</g>"
+        # Corazon que sube, con estela.
+        '<g class="aboutheart" transform="translate(268 96)">'
+        '<path d="M0 12a8 8 0 0 1 13.2 6c0 6.8-13.2 14-13.2 14S-13.2 24.8-13.2 18A8 8 0 0 1 0 12Z" '
+        'fill="url(#ab-gold)"/>'
+        "</g>"
+        '<path d="M276 130c6-6 10-14 10-22" stroke="#e6c169" stroke-width="2" '
+        'stroke-linecap="round" stroke-dasharray="3 7" opacity=".7" fill="none"/>'
+        "</svg></div>"
+    )
+
+
+def _about() -> str:
+    """Bloque "Quienes somos": que es la plataforma, que hace y como se usa.
+
+    Sustituye a la antigua tira de accesos rapidos, que repetia destinos que ya
+    estaban en la barra inferior. En su lugar va la explicacion que un visitante
+    nuevo necesita: quien esta detras, que se ofrece, que NO se hace (sin
+    contrasenas, sin entrega real mientras la puerta este cerrada) y los pasos
+    para empezar. Cada afirmacion es un hecho del despliegue, no marketing.
+    """
+    return (
+        '<section class="appcard about" aria-labelledby="about-t">'
+        + _about_art()
+        + '<div class="abouttx">'
+        '<p class="kick">QUIENES SOMOS</p>'
+        '<h2 id="about-t">La comunidad que sube tu nivel</h2>'
+        "<p>GRIID.online nace de la comunidad de TikTok de "
+        "<b>@kevinff.98</b> y de su grupo de WhatsApp, donde jugadores de Free "
+        "Fire comparten UID, rangos y partidas a diario. Esta plataforma es esa "
+        "comunidad ordenada en un solo sitio: una web propia, rapida y sin "
+        "trucos, donde consultar un perfil o pedir apoyo deja de depender de un "
+        "mensaje perdido en un chat.</p>"
+        '<div class="aboutgrid">'
+        '<article><h3>' + _svg("crosshair") + "Que hacemos</h3>"
+        "<p>Consultamos el perfil publico de un UID y te devolvemos lo que la "
+        "fuente responde de verdad: region, estadisticas y rangos de Battle "
+        "Royale y Duelo de Escuadras. Registramos tu solicitud de likes y te "
+        "damos un token privado para seguirla o retirarla cuando quieras.</p></article>"
+        '<article><h3>' + _svg("crown") + "Que servicios tenemos</h3>"
+        "<p>Consulta de perfiles, apoyo de likes con espera de 24 h por UID, "
+        "planes VIP (Starter, Pro y Elite) con cuota diaria, y una API B2B para "
+        "quien quiera revender desde su bot o su tienda. Todo bajo la misma "
+        "cuenta y el mismo panel.</p></article>"
+        '<article><h3>' + _svg("shield") + "Que no hacemos</h3>"
+        "<p>No pedimos tu contrasena ni codigos de Free Fire, y no mostramos una "
+        "entrega como confirmada sin un contador antes y despues. Mientras no "
+        "haya un proveedor autorizado, el envio real esta desactivado y se dice "
+        "en cada pantalla.</p></article>"
+        '<article><h3>' + _svg("spark") + "Como funciona</h3>"
+        "<p>Escribes tu UID y tu region, aceptas el consentimiento y recibes un "
+        "token. Con el consultas el estado en cualquier momento. Si cambias de "
+        "idea, retiras el consentimiento y tus datos se borran de todas las "
+        "tablas donde aparezcan.</p></article>"
+        "</div>"
+        '<div class="aboutacts">'
+        '<a class="abtn" href="/consulta">Consultar un UID</a>'
+        '<a class="abtn ghost" href="/planes">Ver planes</a>'
+        "</div></div></section>"
+    )
 
 
 def _like_boost() -> str:
@@ -242,13 +377,8 @@ def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
         '<section class="screen active" id="scr-inicio" aria-label="Inicio">'
         '<div class="wrap-app">'
         + _hero()
-        + '<nav class="quick" aria-label="Accesos rapidos">'
-        + _quick("#enviar", "heart", "Pedir<br>Likes", hot=True)
-        + _quick("#perfiles", "user", "Perfiles")
-        + _quick("#planes", "crown", "Planes")
-        + _quick("/vendedores", "cart", "Tienda", hot=True)
-        + "</nav>"
         + _saldo()
+        + _about()
         + _galaxy_center(
             is_real=is_real_source,
             provider_available=provider_available,
@@ -273,10 +403,6 @@ def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
         '<div class="tile"><div class="k">Anuncios vistos</div>'
         '<div class="v count" id="c-ads">0</div></div>'
         "</div></div>"
-        '<div class="acts">'
-        '<button class="abtn" id="btn-likes" type="button">Ver perfil con anuncio</button>'
-        '<button class="abtn ghost" id="btn-more" type="button">Consultar sin anuncio</button>'
-        "</div>"
         '<div id="msg" class="banner" style="display:none" '
         'role="status" aria-live="polite"></div>'
         "</div></section>"
@@ -293,8 +419,8 @@ def _hero() -> str:
         '<span class="booyah">BOOYAH!</span>'
         '<div class="copy">'
         '<p class="kick">BIENVENIDO</p>'
-        "<h1>LIKES <span>999</span></h1>"
-        '<p class="sub">GALAXY</p>'
+        "<h1>GRIID<span>.online</span></h1>"
+        '<p class="sub">TU COMUNIDAD FREE FIRE</p>'
         '<p class="txt">Eleva tu nivel en Free Fire: recompensas instantaneas y '
         "likes automatizados, directo a tu UID.</p>"
         '<span class="pill">' + _svg("crown") + "Recompensas instantaneas</span>"
@@ -657,7 +783,7 @@ def _screen_planes() -> str:
         + '<span class="veil"></span>'
         '<div class="in">'
         '<span class="bar"></span>'
-        "<h1>PLANES</h1><h2>GALAXY</h2>"
+        "<h1>PLANES</h1><h2>GRIID.ONLINE</h2>"
         "<p>Elige el plan que mejor se adapte a tus necesidades.</p>"
         '<span class="pill">' + _svg("crown") + "Mas popular</span>"
         "</div></div>"
@@ -930,21 +1056,10 @@ _SCRIPT = r"""
      }
    },1000);
  }
- window.ejecutarConsultaConAnuncio=ejecutarConsultaConAnuncio;
- /* La consulta directa existe de verdad: el boton dice "sin anuncio" y no debe
-    abrir el modal. Un boton que promete una cosa y hace otra es una mentira
-    pequena pero es una mentira. */
- function consultarDirecto(){
-   var uid=($("uid")&&$("uid").value||"").trim();
-   if(!/^[0-9]{5,20}$/.test(uid)){
-     go("inicio");
-     setMsg("Introduce un UID numerico valido (solo digitos) antes de continuar.","bad");
-     return;
-   }
-   fetchProfile(uid,"");
- }
- window.consultarDirecto=consultarDirecto;
- var adCancel=$("ad-cancel");
+ /* El modal premiado sigue existiendo: lo abre la consulta con anuncio desde
+   ``fetchProfile`` cuando la fuente lo pide. Se deja el cableado del reloj. */
+window.ejecutarConsultaConAnuncio=ejecutarConsultaConAnuncio;
+var adCancel=$("ad-cancel");
  if(adCancel) adCancel.addEventListener("click",function(){
    stopAd(); pending=null; closeOv("ov-ad");
    setMsg("Anuncio cancelado. No se ejecuto la consulta.","bad");
@@ -1334,9 +1449,8 @@ _SCRIPT = r"""
    }
    fetchProfile(uid,"");
  });
- var bl=$("btn-likes"),bm=$("btn-more");
+ var bl=$("btn-likes");
  if(bl) bl.addEventListener("click",function(){ejecutarConsultaConAnuncio();});
- if(bm) bm.addEventListener("click",function(){consultarDirecto();});
  Array.prototype.forEach.call(
    document.querySelectorAll("[data-plan]"),
    function(b){
@@ -1390,6 +1504,7 @@ def app_shell(
     source_ready: bool = True,
     credits: int | None = None,
     signed_in: bool = False,
+    user: dict | None = None,
 ) -> str:
     """Devuelve el documento completo de la consola movil (``/galaxy``).
 
@@ -1405,19 +1520,19 @@ def app_shell(
     return (
         '<!doctype html><html lang="es"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1,'
-        'maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">'
+        'viewport-fit=cover">'
         '<meta name="color-scheme" content="dark">'
         '<meta name="theme-color" content="#000000">'
         f'<link rel="icon" href="{chrome.FAVICON}">'
         '<meta name="description" content="Consulta publica de perfil de Free Fire '
         'por UID: nombre, nivel, rango BR y CS, region y equipamiento. Sin registro '
         'y sin contrasena.">'
-        '<meta property="og:title" content="LIKES999 GALAXY — Consola UID">'
+        '<meta property="og:title" content="GRIID.online — Consola UID">'
         '<meta property="og:description" content="Consulta publica de perfil de Free '
         'Fire por UID: nombre, nivel, rango BR y CS, region y equipamiento.">'
         '<meta property="og:type" content="website">'
         + chrome.build_meta()
-        + "<title>LIKES999 GALAXY — Consola UID</title>"
+        + "<title>GRIID.online — Consola UID</title>"
         # Una sola hoja para todo el sitio: la premium (armazon, paleta,
         # componentes) y encima la de la consola, ya con ambito. Una unica
         # etiqueta <style>, como exige la CSP y como el resto de superficies.
@@ -1431,6 +1546,7 @@ def app_shell(
             is_real_source=is_real_source,
             source_ready=source_ready,
             credits=credits,
+            user=user,
         )
         + '<main id="app">'
         # La cinta solo tiene sentido para quien aun no tiene cuenta: a un

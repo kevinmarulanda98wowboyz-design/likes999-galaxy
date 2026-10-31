@@ -39,3 +39,6 @@ secrets/
 
 # Artefactos de entrega (APK, ZIPs) - no versionar
 /dist/
+
+# Capturas QA locales (no referenciadas por el codigo)
+backend/app/static/design/previews/

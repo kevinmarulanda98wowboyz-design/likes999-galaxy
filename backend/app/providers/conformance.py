@@ -297,7 +297,7 @@ def _main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI
 
     parser = argparse.ArgumentParser(
         description=(
-            "Verifica que un servicio de salida cumple el contrato de LIKES 999. "
+            "Verifica que un servicio de salida cumple el contrato de GRIID.online. "
             "Ejecuta envios REALES; por eso exige --i-have-authorization."
         )
     )

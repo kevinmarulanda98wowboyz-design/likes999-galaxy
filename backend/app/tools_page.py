@@ -1,4 +1,4 @@
-"""LIKES999 GALAXY — pagina de Herramientas propias (M85).
+"""GRIID.online — pagina de Herramientas propias (M85).
 
 Espacio reservado para las herramientas y APKs que el equipo construya. Hoy no
 hay ninguna descarga publicada, y la pagina lo dice en vez de simular una:
@@ -56,7 +56,7 @@ class Tool:
 TOOLS: tuple[Tool, ...] = (
     Tool(
         code="companion",
-        name="LIKES999 Companion",
+        name="GRIID Companion",
         summary="Acompanante de escritorio para seguir tus solicitudes y tu cuota "
         "diaria sin abrir el navegador.",
         platform="Windows",
@@ -64,7 +64,7 @@ TOOLS: tuple[Tool, ...] = (
     ),
     Tool(
         code="android",
-        name="APK LIKES999 GALAXY",
+        name="APK GRIID.online",
         summary="Aplicacion Android para registrar y consultar solicitudes desde el "
         "movil, con la misma consola de UID.",
         platform="Android",
@@ -172,21 +172,21 @@ def _channels_block() -> str:
     )
 
 
-def tools_page(*, nonce: str) -> str:
+def tools_page(*, nonce: str, user: dict | None = None) -> str:
     """Render de ``/herramientas``. ``nonce`` autoriza el script inline de la CSP."""
     cards = "".join(_tool_card(t) for t in TOOLS)
 
     return (
         chrome.head(
-            "LIKES999 GALAXY — Herramientas",
-            description="Herramientas y aplicaciones propias de LIKES999 GALAXY, en desarrollo.",
+            "GRIID.online — Herramientas",
+            description="Herramientas y aplicaciones propias de GRIID.online, en desarrollo.",
         )
-        + chrome.header(active="herramientas")
+        + chrome.header(active="herramientas", user=user)
         + '<div class="wrap">'
         + '<section class="hero">'
         '<div class="kicker">Laboratorio</div>'
         '<h1 class="title">NUESTRAS <em>HERRAMIENTAS</em></h1>'
-        '<p class="sub">Aplicaciones propias del equipo LIKES999 GALAXY. Estan en '
+        '<p class="sub">Aplicaciones propias del equipo GRIID.online. Estan en '
         "construccion: esta pagina es su espacio oficial y avisara aqui cuando haya "
         "algo descargable.</p>"
         "</section>"

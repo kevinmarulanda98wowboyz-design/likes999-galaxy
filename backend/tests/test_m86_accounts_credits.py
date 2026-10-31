@@ -651,3 +651,98 @@ class TestIsolationInvariants:
 
     def test_the_checkout_gate_stays_closed(self):
         assert checkout_enabled() is False
+
+
+# =========================================================================== #
+# 7. El JavaScript inline de ``/cuenta`` debe compilar (regresion M75)
+# =========================================================================== #
+class TestAccountPageInlineScript:
+    """El script inline de ``/cuenta`` se emite en un unico ``<script>``.
+
+    Un solo parentesis de mas invalida **todo** el bloque: pestañas de codigo,
+    temporizador de cooldown y modal de anuncio recompensado dejan de funcionar
+    sin que ninguna prueba de backend lo note. Esta prueba cuenta el balance de
+    parentesis, llaves y corchetes del script completo.
+    """
+
+    def _full_script(self) -> str:
+        from app import account_page as mod
+
+        return (
+            mod.chrome.code_tabs_script()
+            + mod.chrome.cooldown_timer_script()
+            + mod._ad_script(csrf="c" * 64)
+        )
+
+    def test_delimiters_are_balanced(self):
+        script = self._full_script()
+        assert script.count("(") == script.count(")")
+        assert script.count("{") == script.count("}")
+        assert script.count("[") == script.count("]")
+
+    def test_the_ad_block_is_present(self):
+        script = self._full_script()
+        assert "cuenta/anuncio/iniciar" in script
+        assert "cuenta/anuncio/cobrar" in script
+
+    def test_rendered_account_page_script_is_balanced(self):
+        """La pagina real tambien: el script que se sirve compila."""
+        import re
+
+        from app import account_page as mod
+
+        page = mod.account_page(
+            nonce="n",
+            csrf="c" * 64,
+            user={"credits_balance": 100, "sends_today": 0},
+            can_send=True,
+            reason="",
+            remaining=0,
+            ledger=[],
+        )
+        match = re.search(r"<script nonce=\"n\">(.*?)</script>", page, re.S)
+        assert match is not None, "no se encontro el script inline de /cuenta"
+        script = match.group(1)
+        assert script.count("(") == script.count(")")
+        assert script.count("{") == script.count("}")
+
+
+# =========================================================================== #
+# 8. Zoom habilitado (accesibilidad WCAG 1.4.4)
+# =========================================================================== #
+class TestViewportAllowsZoom:
+    """Ninguna plantilla puede bloquear el zoom por pellizco.
+
+    ``user-scalable=no`` y ``maximum-scale=1`` impiden ampliar el texto, lo que
+    incumple WCAG 1.4.4 y deja sin salida a quien no lee el tamano por defecto.
+    """
+
+    @staticmethod
+    def _viewport(page: str) -> str:
+        import re
+
+        match = re.search(r'<meta name="viewport" content="([^"]*)"', page)
+        assert match is not None, "la pagina no declara un meta viewport"
+        return match.group(1)
+
+    def test_chrome_template_allows_zoom(self):
+        from app import chrome
+
+        content = self._viewport(chrome.head("Prueba"))
+        assert "user-scalable=no" not in content
+        assert "maximum-scale" not in content
+
+    def test_galaxy_template_allows_zoom(self):
+        from app import galaxy_app
+
+        content = self._viewport(
+            galaxy_app.app_shell(
+                nonce="n",
+                source_key="simulated",
+                is_real_source=False,
+                provider_available=False,
+                allowed_regions=["BR"],
+            )
+        )
+        assert "user-scalable=no" not in content
+        assert "maximum-scale" not in content

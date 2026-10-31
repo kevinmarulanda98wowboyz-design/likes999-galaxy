@@ -1,4 +1,4 @@
-"""Regresiones M77 — panel "Centro Galaxy" y politica de cache.
+"""Regresiones M77 — panel "Centro de operaciones" y politica de cache.
 
 Dos cambios de esta mision son faciles de romper sin que salte ningun test:
 
@@ -35,7 +35,7 @@ class TestGalaxyCenter:
     def test_console_has_the_center_panel(self, client):
         body = client.get("/galaxy").text
         assert 'class="gxcard"' in body
-        assert "Tu centro Galaxy" in body
+        assert "Centro de operaciones" in body
 
     def test_console_carries_a_build_marker(self, client):
         """F-M80-1: the markup names the version and deployed commit.
@@ -70,11 +70,14 @@ class TestGalaxyCenter:
             assert version and revision, path
 
     def test_center_panel_has_the_shortcut_grid(self, client):
+        """La rejilla no repite la caja de consulta que ya vive en la pantalla."""
         body = client.get("/galaxy").text
         assert 'class="gxgrid"' in body
-        assert body.count('class="gxlink') >= 4
-        for href in ("/consulta", "/vendedores", "/planes", "/galaxy#enviar"):
+        assert body.count('class="gxlink') >= 3
+        for href in ("/vendedores", "/planes", "/galaxy#enviar"):
             assert f'href="{href}"' in body
+        grid = body.split('class="gxgrid"', 1)[1].split("</section>", 1)[0]
+        assert 'href="/consulta"' not in grid
 
     def test_center_panel_has_the_three_cell_strip(self, client):
         body = client.get("/galaxy").text

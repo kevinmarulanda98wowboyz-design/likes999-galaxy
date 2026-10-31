@@ -1,4 +1,4 @@
-"""LIKES999 GALAXY — pagina publica de planes (M75).
+"""GRIID.online — pagina publica de planes (M75).
 
 Una sola pagina autocontenida: una hoja de estilos inline y, como mucho, un
 script inline autorizado por el nonce de la respuesta. Sin framework, sin CDN,
@@ -43,8 +43,13 @@ def _num(value: int) -> str:
     return f"{value:,}".replace(",", ".")
 
 
-def _plan_card(plan, *, payments_on: bool) -> str:
-    """Una tarjeta de plan. El boton solo cobra si ``payments_on`` es verdadero."""
+def _plan_card(plan, *, payments_on: bool, index: int, top: bool) -> str:
+    """Una fila de plan, a lo ancho (M91).
+
+    El plan mas caro (``top``) lleva el aro de luz recorriendo el borde y un
+    icono 3D dorado; los otros dos usan tonos distintos para que la lista no
+    se lea monocroma. El boton solo cobra si ``payments_on`` es verdadero.
+    """
     url = checkout_url(plan.code)
     features = (
         f'<li>{_TICK}<span>{_num(plan.likes_per_day)} likes por dia'
@@ -67,11 +72,23 @@ def _plan_card(plan, *, payments_on: bool) -> str:
             '<div class="btnnote">Cobro no habilitado todavia.</div>'
         )
     rec = '<span class="tag">Recomendado</span>' if plan.recommended else ""
+    tone = "gold" if top else chrome.tone_for(index)
+    icon = chrome.icon3d("crown" if top else "bolt", tone=tone, size="lg")
+    classes = "viprow ringspin"
+    if plan.recommended:
+        classes += " rec"
+    if top:
+        classes += " hot"
     return (
-        f'<article class="card{" rec" if plan.recommended else ""}">{rec}'
-        f"<h2>{esc(plan.name)}</h2>"
-        f'<div class="price"><b>${plan.price_usd}</b><span>USD / mes</span></div>'
-        f'<ul class="feat">{features}</ul>{button}</article>'
+        f'<article class="{classes}">'
+        f'<span class="pricon">{icon}</span>'
+        '<div class="prbody">'
+        f'<div class="prhead"><h2>{esc(plan.name)}</h2>{rec}</div>'
+        + (f'<p class="prtag">{esc(plan.tagline)}</p>' if plan.tagline else "")
+        + f'<ul class="feat">{features}</ul></div>'
+        f'<div class="prbuy"><div class="price"><b>${plan.price_usd}</b>'
+        "<span>USD / mes</span></div>"
+        f"{button}</div></article>"
     )
 
 
@@ -89,10 +106,14 @@ def _notice(*, payments_on: bool) -> str:
     )
 
 
-def plans_page(*, nonce: str) -> str:
+def plans_page(*, nonce: str, user: dict | None = None) -> str:
     """Render de ``/planes``. ``nonce`` autoriza el script inline bajo la CSP."""
     payments_on = checkout_enabled()
-    cards = "".join(_plan_card(p, payments_on=payments_on) for p in PLANS)
+    top_code = max(PLANS, key=lambda p: p.price_usd).code
+    cards = "".join(
+        _plan_card(p, payments_on=payments_on, index=i, top=(p.code == top_code))
+        for i, p in enumerate(PLANS)
+    )
 
     rows = "".join(
         "<tr>"
@@ -108,11 +129,11 @@ def plans_page(*, nonce: str) -> str:
 
     return (
         chrome.head(
-            "LIKES999 GALAXY — Planes y precios",
-            description="Membresias VIP de LIKES999 GALAXY con precios y limites publicados.",
+            "GRIID.online — Planes y precios",
+            description="Membresias VIP de GRIID.online con precios y limites publicados.",
         )
         # header (canonical chrome)
-        + chrome.header(active="planes")
+        + chrome.header(active="planes", user=user)
         # body
         + '<div class="wrap">'
         + '<section class="hero">'
@@ -124,7 +145,7 @@ def plans_page(*, nonce: str) -> str:
         "cumplir.</p>"
         "</section>"
         + _notice(payments_on=payments_on)
-        + f'<div class="grid grid-cards">{cards}</div>'
+        + f'<div class="viprows">{cards}</div>'
         + ad_unit_html(nonce=nonce)
         # comparison table
         + '<section class="panel">'
@@ -156,7 +177,7 @@ def plans_page(*, nonce: str) -> str:
         "<details><summary>¿Tengo un bot o una tienda y quiero revender?</summary>"
         "<p>Entonces no buscas una membresia VIP, sino la API mayorista. Conecta tu "
         "bot o tu tienda con una sola llamada, compra cuota al por mayor y vendela "
-        "a tu precio. Mira los planes en <a href=\"/vendedores\">/vendedores</a>.</p>"
+        "a tu precio. Mira los <a href=\"/vendedores\">planes para revendedores</a>.</p>"
         "</details>"
         "</div></section>"
         # Venta cruzada: el jugador que revende necesita la API, no otra membresia.

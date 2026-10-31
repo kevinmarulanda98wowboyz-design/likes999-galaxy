@@ -308,6 +308,9 @@ def send_likes(
         source=RequestSource.PUBLIC_PORTAL,
         actor=f"user:{user.id}",
         uid_cooldown_seconds=settings.target_cooldown_seconds,
+        # El usuario solo tiene que dar su UID: la region es opcional y, si no
+        # la declara, se guarda como "no declarada" en vez de adivinarla.
+        region_optional=True,
     )
 
     if not result.accepted:

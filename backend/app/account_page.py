@@ -23,18 +23,28 @@ from . import chrome
 from .ads import ad_unit_html
 from .accounts import MIN_PASSWORD_LENGTH
 from .config import settings
+from .feed_page import verified_badge
 from .html import esc
 from .plans import PLANS
+
+
+def _verified_mark(user: dict) -> str:
+    """Insignia de cuenta oficial junto al saludo. Solo si ``is_verified`` es cierto."""
+    if not user.get("is_verified"):
+        return ""
+    return ' <span class="gx-verified-inline">' + verified_badge(size=20) + "</span>"
 
 
 def _notice(message: str, kind: str = "") -> str:
     return f'<div class="note {esc(kind)}">{esc(message)}</div>' if message else ""
 
 
-def _auth_shell(*, title: str, body: str, nonce: str) -> str:
+def _auth_shell(
+    *, title: str, body: str, nonce: str, user: dict | None = None
+) -> str:
     return (
-        chrome.head(f"LIKES999 GALAXY — {title}")
-        + chrome.header(active="cuenta")
+        chrome.head(f"GRIID.online — {title}")
+        + chrome.header(active="cuenta", user=user)
         + body
         + chrome.footer()
         + "</body></html>"
@@ -104,6 +114,32 @@ def register_page(*, csrf: str, message: str = "", message_kind: str = "") -> st
         "Sin tarjeta y sin letra pequeña.</p></div>"
         '<form class="authform" method="post" action="/cuenta/registro">'
         f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        + '<div class="afgrid">'
+        + _afield(
+            field_id="r_first",
+            name="first_name",
+            label="Nombre",
+            icon="user",
+            autocomplete="given-name",
+            placeholder="Kevin",
+        )
+        + _afield(
+            field_id="r_last",
+            name="last_name",
+            label="Apellidos",
+            icon="user",
+            autocomplete="family-name",
+            placeholder="Marulanda",
+        )
+        + "</div>"
+        + _afield(
+            field_id="r_nick",
+            name="display_name",
+            label="Nombre que se vera en la pagina",
+            icon="spark",
+            autocomplete="nickname",
+            placeholder="Tu apodo en Galaxy",
+        )
         + _afield(
             field_id="r_email",
             name="email",
@@ -239,10 +275,20 @@ def _send_panel(
                 "Gana mas con el boton de anuncios.</p>"
             )
 
+    regions = "".join(
+        f'<option value="{esc(r)}">{esc(r)}</option>'
+        for r in settings.allowed_regions
+    )
     return (
-        '<div class="card"><div class="galhead"><h2>Enviar likes gratis</h2>'
+        '<div class="card potcard">'
+        '<div class="galhead"><span class="potico">'
+        + chrome.icon3d("bolt", tone="violet", size="lg")
+        + "</span><h2>Potenciar cuenta</h2>"
         f'<span class="badge info">{likes} likes · {cost} creditos</span></div>'
-        '<p class="dim small">Un envio cuesta '
+        '<p class="dim small">Vamos a potenciar nuestra cuenta: sube de rango '
+        "progresivamente mientras interactuas en la pagina. Escribe tu UID y el "
+        "envio suma likes reales a tu perfil.</p>"
+        '<p class="dim small">Cada envio cuesta '
         f"<b>{cost} creditos</b>, entrega <b>{likes} likes</b> y espera "
         f"<b>{int(settings.send_cooldown_seconds) // 3600} h</b> entre envios. "
         f"Tope de <b>{limit} envios al dia</b> "
@@ -253,18 +299,26 @@ def _send_panel(
         '<div class="field"><label for="s_uid">UID de Free Fire</label>'
         '<input id="s_uid" name="uid" inputmode="numeric" required '
         'placeholder="123456789"></div>'
-        '<div class="field" style="margin-top:12px"><label for="s_region">Region</label>'
+        '<details class="potmore"><summary>Region (opcional)</summary>'
+        '<div class="field" style="margin-top:10px">'
+        '<label for="s_region">Region</label>'
         '<select id="s_region" name="region">'
-        '<option value="BR">Brasil (BR)</option>'
-        '<option value="LATAM">LATAM</option>'
-        '<option value="MX">Mexico (MX)</option>'
-        '<option value="CO">Colombia (CO)</option>'
-        '<option value="US">Estados Unidos (US)</option></select></div>'
+        '<option value="">No la se / prefiero no decirla</option>'
+        + regions
+        + "</select>"
+        '<span class="dim2 small">Si no la indicas, se guarda como "no declarada". '
+        "Nunca la adivinamos.</span></div></details>"
         '<label style="display:flex;gap:8px;align-items:flex-start;margin-top:14px">'
         '<input type="checkbox" name="consent" value="true" required '
         'style="width:auto;margin-top:3px">'
         '<span class="dim small">Confirmo que tengo permiso para solicitar likes en '
         "este UID.</span></label>"
+        '<label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px">'
+        '<input type="checkbox" name="publish" value="true" '
+        'style="width:auto;margin-top:3px">'
+        '<span class="dim small">Publicar este envio en el feed de la comunidad '
+        "(se vera tu nombre, la region y el UID). Desmarcado, se queda solo en tu "
+        "panel.</span></label>"
         f'<div style="margin-top:14px">{action}</div></form>'
         + status
         + "</div>"
@@ -341,6 +395,66 @@ def _receipt(send: dict) -> str:
     )
 
 
+def _ad_script(*, csrf: str) -> str:
+    """Script del modal de anuncio recompensado (un unico bloque IIFE).
+
+    Se emite junto a los otros dos scripts inline en un solo ``<script>``, asi
+    que **cualquier** desbalance de parentesis invalida los tres. Mantenerlo en
+    una funcion propia permite fijarlo con una prueba de balance.
+    """
+    token = csrf.replace("'", "\\'")
+    return (
+        "(function(){"
+        "var ov=document.getElementById('ov-credits');"
+        "var open=document.getElementById('open-credits');"
+        "var close=document.getElementById('cr-close');"
+        "var watch=document.getElementById('cr-watch');"
+        "var msg=document.getElementById('cr-msg');"
+        "if(open&&ov){open.addEventListener('click',function(){ov.classList.add('on');});}"
+        "if(close&&ov){close.addEventListener('click',function(){ov.classList.remove('on');});}"
+        "if(ov){ov.addEventListener('click',function(e){if(e.target===ov)ov.classList.remove('on');});}"
+        "var player=document.getElementById('cr-player');"
+        "var clock=document.getElementById('cr-clock');"
+        "var bar=document.getElementById('cr-bar');"
+        "var SECS=" + str(int(settings.ad_min_watch_seconds)) + ";"
+        "function pad(n){return (n<10?'0':'')+n;}"
+        "function runPlayer(done){"
+        "if(player)player.hidden=false;"
+        "var left=SECS;"
+        "function draw(){"
+        "if(clock)clock.textContent=pad(Math.floor(left/60))+':'+pad(left%60);"
+        "if(bar)bar.style.width=Math.round((SECS-left)*100/SECS)+'%';}"
+        "draw();"
+        "var iv=setInterval(function(){left--;draw();"
+        "if(left<=0){clearInterval(iv);done();}},1000);}"
+        "if(watch){watch.addEventListener('click',function(){"
+        "watch.disabled=true;if(msg)msg.textContent='Preparando el anuncio...';"
+        "fetch('/cuenta/anuncio/iniciar',{method:'POST',"
+        "headers:{'Content-Type':'application/json'},"
+        "body:JSON.stringify({csrf_token:'" + token + "'})})"
+        ".then(function(r){return r.json();})"
+        ".then(function(d){if(!d.token){throw new Error(d.message||'error');}"
+        "if(msg)msg.textContent='Anuncio en curso. No cierres esta ventana.';"
+        "runPlayer(function(){"
+        "fetch('/cuenta/anuncio/cobrar',{method:'POST',"
+        "headers:{'Content-Type':'application/json'},"
+        "body:JSON.stringify({csrf_token:'" + token + "',token:d.token})})"
+        ".then(function(r){return r.json();})"
+        ".then(function(c){if(c.ok){"
+        "if(msg)msg.textContent='\\u00a1+'+c.credits+' cr\\u00e9ditos a\\u00f1adidos con \\u00e9xito! Saldo: '+c.balance;"
+        "if(player)player.classList.add('done');"
+        "setTimeout(function(){location.reload();},1400);}"
+        "else{if(msg)msg.textContent=c.message||'No se pudo cobrar.';"
+        "watch.disabled=false;if(player)player.hidden=true;}})"
+        ".catch(function(){if(msg)msg.textContent='No se pudo cobrar.';"
+        "watch.disabled=false;if(player)player.hidden=true;});"
+        "});})"
+        ".catch(function(){if(msg)msg.textContent='No se pudo iniciar el anuncio.';watch.disabled=false;});"
+        "});}"
+        "})();"
+    )
+
+
 def account_page(
     *,
     nonce: str,
@@ -381,7 +495,9 @@ def account_page(
         '<div class="kicker">Mi cuenta</div>'
         '<h1 class="title" style="font-size:30px">HOLA, <em>'
         + esc(str(user.get("email", "")).split("@")[0].upper())
-        + "</em></h1>"
+        + "</em>"
+        + (_verified_mark(user) if user.get("is_verified") else "")
+        + "</h1>"
         f'<p class="sub">Saldo actual: <b>{balance} creditos</b>. '
         f"Saldo suficiente para {balance // max(1, int(settings.send_cost_credits))} "
         "envios.</p></section>"
@@ -427,65 +543,12 @@ def account_page(
     scripts = (
         chrome.code_tabs_script()
         + chrome.cooldown_timer_script()
-        + (
-            "(function(){"
-            "var ov=document.getElementById('ov-credits');"
-            "var open=document.getElementById('open-credits');"
-            "var close=document.getElementById('cr-close');"
-            "var watch=document.getElementById('cr-watch');"
-            "var msg=document.getElementById('cr-msg');"
-            "if(open&&ov){open.addEventListener('click',function(){ov.classList.add('on');});}"
-            "if(close&&ov){close.addEventListener('click',function(){ov.classList.remove('on');});}"
-            "if(ov){ov.addEventListener('click',function(e){if(e.target===ov)ov.classList.remove('on');});}"
-            "var player=document.getElementById('cr-player');"
-            "var clock=document.getElementById('cr-clock');"
-            "var bar=document.getElementById('cr-bar');"
-            "var SECS=" + str(int(settings.ad_min_watch_seconds)) + ";"
-            "function pad(n){return (n<10?'0':'')+n;}"
-            "function runPlayer(done){"
-            "if(player)player.hidden=false;"
-            "var left=SECS;"
-            "function draw(){"
-            "if(clock)clock.textContent=pad(Math.floor(left/60))+':'+pad(left%60);"
-            "if(bar)bar.style.width=Math.round((SECS-left)*100/SECS)+'%';}"
-            "draw();"
-            "var iv=setInterval(function(){left--;draw();"
-            "if(left<=0){clearInterval(iv);done();}},1000);}"
-            "if(watch){watch.addEventListener('click',function(){"
-            "watch.disabled=true;if(msg)msg.textContent='Preparando el anuncio...';"
-            "fetch('/cuenta/anuncio/iniciar',{method:'POST',"
-            "headers:{'Content-Type':'application/json'},"
-            "body:JSON.stringify({csrf_token:'"
-            + csrf.replace("'", "\\'")
-            + "'})})"
-            ".then(function(r){return r.json();})"
-            ".then(function(d){if(!d.token){throw new Error(d.message||'error');}"
-            "if(msg)msg.textContent='Anuncio en curso. No cierres esta ventana.';"
-            "runPlayer(function(){"
-            "fetch('/cuenta/anuncio/cobrar',{method:'POST',"
-            "headers:{'Content-Type':'application/json'},"
-            "body:JSON.stringify({csrf_token:'"
-            + csrf.replace("'", "\\'")
-            + "',token:d.token})})"
-            ".then(function(r){return r.json();})"
-            ".then(function(c){if(c.ok){"
-            "if(msg)msg.textContent='\\u00a1+'+c.credits+' cr\\u00e9ditos a\\u00f1adidos con \\u00e9xito! Saldo: '+c.balance;"
-            "if(player)player.classList.add('done');"
-            "setTimeout(function(){location.reload();},1400);}"
-            "else{if(msg)msg.textContent=c.message||'No se pudo cobrar.';"
-            "watch.disabled=false;if(player)player.hidden=true;}})"
-            ".catch(function(){if(msg)msg.textContent='No se pudo cobrar.';"
-            "watch.disabled=false;if(player)player.hidden=true;});"
-            "});});})"
-            ".catch(function(){if(msg)msg.textContent='No se pudo iniciar el anuncio.';watch.disabled=false;});"
-            "});}"
-            "})();"
-        )
+        + _ad_script(csrf=csrf)
     )
 
     return (
-        chrome.head("LIKES999 GALAXY — Mi cuenta")
-        + chrome.header(active="cuenta", credits=balance)
+        chrome.head("GRIID.online — Mi cuenta")
+        + chrome.header(active="cuenta", credits=balance, user=user)
         + '<div class="wrap" style="max-width:640px">'
         + body
         + "</div>"

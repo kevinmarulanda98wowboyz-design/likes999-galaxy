@@ -29,6 +29,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from ..brand import BRAND
 from ..validation import ValidationError, normalize_region, normalize_uid
 
 #: Prefix accepted for a like command. Case-insensitive.
@@ -223,7 +224,7 @@ def render_reply(plan: CommandPlan, *, available: int | None = None) -> str:
     """
     if plan.action == "ayuda":
         return (
-            "LIKES 999\n"
+            f"{BRAND.full_name}\n"
             "Comandos:\n"
             "  /like UID            consulta el perfil y prepara la solicitud\n"
             "  /like UID REGION     fija la region explicitamente (BR, SAC, US, NA)\n"
@@ -231,9 +232,9 @@ def render_reply(plan: CommandPlan, *, available: int | None = None) -> str:
         )
 
     if plan.action == "rechazar":
-        return f"LIKES 999 - SOLICITUD RECHAZADA\n{plan.rejection_message}"
+        return f"{BRAND.full_name} - SOLICITUD RECHAZADA\n{plan.rejection_message}"
 
-    lines = ["LIKES 999"]
+    lines = [BRAND.full_name]
     lines.append(f"UID: {plan.uid}")
 
     if plan.region:

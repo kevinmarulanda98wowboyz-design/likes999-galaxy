@@ -45,6 +45,37 @@ MIN_PASSWORD_LENGTH = 8
 #: Validacion deliberadamente laxa: exigimos forma de email, no que exista.
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
+#: Longitud maxima de un nombre o apodo. Suficiente para nombres compuestos y
+#: corto para que no quepa un parrafo disfrazado de nombre.
+MAX_NAME_LENGTH = 60
+
+
+def normalise_name(raw: object, *, field: str, label: str) -> str:
+    """Limpia un nombre declarado. Vacio se admite: el campo es opcional.
+
+    Se colapsan los espacios y se recortan los caracteres de control, para que
+    un nombre no pueda romper el saludo ni inyectar saltos de linea.
+    """
+    value = " ".join(str(raw or "").split())
+    if len(value) > MAX_NAME_LENGTH:
+        raise AccountError(
+            f"{field}_largo", f"{label} no puede pasar de {MAX_NAME_LENGTH} caracteres.", 400
+        )
+    return value
+
+
+def display_name_for(user: User) -> str:
+    """Nombre con el que se saluda al usuario. Nunca devuelve vacio.
+
+    Prioriza el apodo elegido; si no lo hay, el nombre de pila; y como ultimo
+    recurso la parte local del email, para que ninguna cuenta quede sin saludo.
+    """
+    for candidate in (user.display_name, user.first_name):
+        value = " ".join(str(candidate or "").split())
+        if value:
+            return value
+    return str(user.email or "").split("@")[0]
+
 #: Prefijo del sujeto de sesion. Nunca contiene datos personales.
 USER_SUBJECT_PREFIX = "user:"
 
@@ -125,21 +156,38 @@ def grant_welcome_bonus(session: Session, user: User) -> int:
     return bonus
 
 
-def register(session: Session, *, email: object, password: object) -> tuple[User, int]:
+def register(
+    session: Session,
+    *,
+    email: object,
+    password: object,
+    first_name: object = "",
+    last_name: object = "",
+    display_name: object = "",
+) -> tuple[User, int]:
     """Crea una cuenta y acredita el bono. Devuelve ``(user, bonus_otorgado)``.
 
     Un email ya registrado se rechaza con ``409``. La deteccion no se apoya solo
     en una consulta previa: la restriccion ``UNIQUE`` de la tabla es la que
     decide bajo concurrencia, y la ``IntegrityError`` se traduce al mismo error.
+
+    Los nombres son opcionales y no participan en la autenticacion: solo se
+    guardan para saludar al usuario y firmar sus envios.
     """
     norm_email = normalise_email(email)
     norm_password = validate_password(password)
+    first = normalise_name(first_name, field="nombre", label="El nombre")
+    last = normalise_name(last_name, field="apellido", label="El apellido")
+    nick = normalise_name(display_name, field="apodo", label="El nombre publico")
 
     user = User(
         email=norm_email,
         password_hash=hash_password(norm_password),
         credits_balance=0,
         welcome_bonus_granted=False,
+        first_name=first,
+        last_name=last,
+        display_name=nick,
     )
     session.add(user)
     try:
@@ -223,17 +271,92 @@ def set_avatar(session: Session, user: User, key: str) -> bool:
     return True
 
 
+def set_cover(session: Session, user: User, key: str) -> bool:
+    """Guarda la portada elegida. ``False`` si la clave no es del catalogo.
+
+    Mismo contrato que :func:`set_avatar`: la vista nunca valida por su cuenta,
+    y una clave desconocida no llega a la base.
+    """
+    from .profile_page import is_valid_cover
+
+    if not is_valid_cover(key):
+        return False
+    user.cover = key
+    session.add(user)
+    session.commit()
+    return True
+
+
+def set_bio(session: Session, user: User, text: object) -> str:
+    """Guarda la descripcion del perfil y devuelve el texto normalizado.
+
+    Se colapsan los espacios y se recorta a la longitud publicada. Vacio es un
+    valor legitimo: significa "vuelve a la descripcion de fabrica", no un error.
+    """
+    from .profile_page import MAX_BIO_LENGTH
+
+    value = " ".join(str(text or "").split())[:MAX_BIO_LENGTH]
+    user.bio = value
+    session.add(user)
+    session.commit()
+    return value
+
+
+def set_player_card(
+    session: Session,
+    user: User,
+    *,
+    country: object = "",
+    play_style: object = "",
+    main_mode: object = "",
+    squad: object = "",
+    game_uid: object = "",
+) -> dict:
+    """Guarda la ficha de jugador y devuelve lo que quedo escrito.
+
+    Cada campo se valida contra su catalogo o se limpia antes de tocar la base:
+    un pais o un estilo fuera de la lista se guarda como vacio, no se rechaza la
+    peticion entera. Asi un formulario manipulado no rompe la pagina ni cuela un
+    valor arbitrario, y el usuario no pierde los campos que si eran correctos.
+    """
+    from . import profile_page as pp
+
+    code = str(country or "").upper()
+    style = str(play_style or "")
+    mode = str(main_mode or "")
+    user.country = code if pp.is_valid_country(code) else ""
+    user.play_style = style if pp.is_valid_style(style) else ""
+    user.main_mode = mode if pp.is_valid_mode(mode) else ""
+    user.squad = pp.clean_squad(squad)
+    user.game_uid = pp.clean_uid(game_uid)
+    session.add(user)
+    session.commit()
+    return {
+        "country": user.country,
+        "play_style": user.play_style,
+        "main_mode": user.main_mode,
+        "squad": user.squad,
+        "game_uid": user.game_uid,
+    }
+
+
 __all__ = [
     "AccountError",
     "MAX_EMAIL_LENGTH",
+    "MAX_NAME_LENGTH",
     "MIN_PASSWORD_LENGTH",
     "USER_SUBJECT_PREFIX",
     "authenticate",
+    "display_name_for",
     "get_user",
-    "set_avatar",
-    "grant_welcome_bonus",
     "normalise_email",
+    "normalise_name",
     "register",
+    "set_avatar",
+    "set_bio",
+    "set_cover",
+    "set_player_card",
+    "grant_welcome_bonus",
     "subject_for",
     "user_id_from_subject",
     "validate_password",

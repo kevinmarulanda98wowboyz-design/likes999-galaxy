@@ -1,7 +1,7 @@
 """M62B — Internal API keys for *our own* backend.
 
 This is the ``internal_backend`` kind from :mod:`app.providers.key_provenance`:
-a key LIKES 999 issues so that a caller (the Android app, the future WhatsApp
+a key GRIID issues so that a caller (the Android app, the future WhatsApp
 bot) can identify itself. It grants **nothing** over Free Fire. Keeping it in a
 separate module makes that boundary mechanical: nothing here ever touches a
 provider or a game server.

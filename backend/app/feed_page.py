@@ -1,0 +1,317 @@
+"""Portada social de GRIID.online: el feed como pantalla de inicio.
+
+Sustituye la portada heredada por un feed profesional con estetica **Light
+Glassmorphism**: fondo claro, tarjetas translucidas con desenfoque y bordes
+suaves. Es una direccion visual distinta de la consola oscura de ``/galaxy``,
+asi que el tema vive en ``chrome.PREMIUM_STYLE`` (una sola hoja por pagina, como
+exige el proyecto) y queda acotado a ``body.gx-feed``, que solo lleva esta
+portada.
+
+Reglas que esta vista respeta, heredadas del resto del proyecto:
+
+* **Honestidad primero.** El estado del servicio se dice tal cual: mientras no
+  haya proveedor autorizado, se declara que no se enviara ningun like. El feed
+  no promete entregas ni inventa metricas (no hay "me gusta" ni "alcance").
+* **La insignia no se autoconcede.** La insignia de cuenta oficial solo la
+  otorga un operador; aqui unicamente se pinta cuando ``is_verified`` es cierto.
+* **Nada de HTML del usuario.** El texto de cada publicacion se escapa.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+
+from . import chrome
+from . import ticker as ticker_mod
+from .brand import BRAND
+from .html import esc
+from .moderation import client_patterns
+
+#: Aviso de estado cuando no hay proveedor autorizado. Se mantiene palabra por
+#: palabra: es el contrato de honestidad que las pruebas fijan.
+_UNAVAILABLE_NOTICE = (
+    '<div class="gx-note">Servicio no disponible para entregar likes: no hay '
+    "ningun proveedor autorizado. Puedes registrar y seguir tu solicitud; "
+    "no se enviara ningun like.</div>"
+)
+
+_AVAILABLE_NOTICE = (
+    '<div class="gx-note gx-ok">Hay un proveedor autorizado y operativo. '
+    "Puedes registrar tu solicitud.</div>"
+)
+
+
+def verified_badge(*, size: int = 18, label: str = "Cuenta oficial verificada") -> str:
+    """Insignia de cuenta oficial verificada: un sello con marca de verificacion.
+
+    Es un SVG en linea (sin peticion de red, sin dependencia de fuente) con
+    ``role="img"`` y un ``<title>`` accesible, para que el distintivo se anuncie
+    tambien a quien usa lector de pantalla en vez de quedar como decoracion.
+    """
+    return (
+        f'<span class="gx-verified" role="img" aria-label="{esc(label)}" '
+        f'title="{esc(label)}">'
+        f'<svg viewBox="0 0 24 24" width="{int(size)}" height="{int(size)}" '
+        'fill="none" aria-hidden="true">'
+        '<path d="M12 2.4l2.2 1.6 2.7-.2 1 2.5 2.3 1.4-.7 2.6.7 2.6-2.3 1.4-1 2.5'
+        '-2.7-.2L12 21.6l-2.2-1.6-2.7.2-1-2.5-2.3-1.4.7-2.6-.7-2.6 2.3-1.4 1-2.5'
+        ' 2.7.2L12 2.4Z" fill="currentColor"/>'
+        '<path d="M8.6 12.2l2.3 2.3 4.5-4.6" stroke="#fff" stroke-width="1.9" '
+        'stroke-linecap="round" stroke-linejoin="round"/>'
+        "</svg></span>"
+    )
+
+
+def _initials(name: str) -> str:
+    parts = [p for p in (name or "").split() if p]
+    if not parts:
+        return "?"
+    if len(parts) == 1:
+        return parts[0][:2].upper()
+    return (parts[0][:1] + parts[-1][:1]).upper()
+
+
+def _when(iso: str | None) -> str:
+    """Fecha legible. Sin zona inventada: si no hay fecha, se dice."""
+    if not iso:
+        return "sin fecha"
+    try:
+        moment = dt.datetime.fromisoformat(iso)
+    except ValueError:
+        return "sin fecha"
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=dt.timezone.utc)
+    now = dt.datetime.now(dt.timezone.utc)
+    delta = now - moment
+    if delta < dt.timedelta(minutes=1):
+        return "ahora mismo"
+    if delta < dt.timedelta(hours=1):
+        mins = int(delta.total_seconds() // 60)
+        return f"hace {mins} min"
+    if delta < dt.timedelta(days=1):
+        hours = int(delta.total_seconds() // 3600)
+        return f"hace {hours} h"
+    if delta < dt.timedelta(days=7):
+        return f"hace {delta.days} d"
+    return moment.strftime("%d/%m/%Y")
+
+
+def _likes_breakdown(post: dict) -> str:
+    """Desglose verde de likes entregados. Solo se pinta si el dato es real.
+
+    ``likes_added`` en ``None`` significa "esta publicacion no habla de likes",
+    que no es lo mismo que cero. Cuando hay un numero, se muestra en verde
+    brillante con el signo, y el acumulado aparte si difiere.
+    """
+    added = post.get("likes_added")
+    if added is None:
+        return ""
+    total = int(post.get("current_likes") or 0)
+    chip = f'<span class="gx-likes">+{int(added):,}</span>'.replace(",", ".")
+    extra = ""
+    if total and total != int(added):
+        extra = (
+            f'<span class="gx-likes-total">acumulado {total:,}</span>'.replace(",", ".")
+        )
+    return f'<div class="gx-likesrow">{chip}{extra}</div>'
+
+
+def _rank_chip(post: dict) -> str:
+    """Icono de rango al que alude la publicacion, si lo trae."""
+    url = post.get("rank_icon_url") or ""
+    if not url:
+        return ""
+    # Solo se admiten rutas propias: un icono remoto seria una peticion a un
+    # host de terceros que la CSP estricta bloquea, y un dato del usuario que
+    # apunta fuera no se pinta.
+    if not url.startswith("/"):
+        return ""
+    return (
+        f'<img class="gx-rank" src="{esc(url)}" alt="Rango" width="26" height="26" '
+        'loading="lazy">'
+    )
+
+
+def _official_chip(post: dict) -> str:
+    if not post.get("is_official"):
+        return ""
+    return '<span class="gx-official">OFICIAL</span>'
+
+
+def _post_card(post: dict, *, can_delete: bool) -> str:
+    author = post.get("author") or {}
+    name = author.get("display_name") or "Jugador"
+    badge = verified_badge() if author.get("is_verified") else ""
+    handle = author.get("handle") or ""
+    handle_html = f'<span class="gx-handle">@{esc(handle)}</span>' if handle else ""
+
+    meta_bits = [_when(post.get("created_at"))]
+    if post.get("region"):
+        meta_bits.append(f"Region {esc(post['region'])}")
+    if post.get("game_uid"):
+        meta_bits.append(f"UID {esc(post['game_uid'])}")
+    meta = " &middot; ".join(meta_bits)
+
+    remove = ""
+    if can_delete:
+        remove = (
+            f'<form class="gx-del" method="post" '
+            f'action="/cuenta/feed/{int(post["id"])}/borrar">'
+            '<button type="submit" title="Retirar publicacion" '
+            'aria-label="Retirar publicacion">&times;</button></form>'
+        )
+
+    return (
+        '<article class="gx-post">'
+        f'<div class="gx-av" aria-hidden="true">{esc(_initials(name))}</div>'
+        '<div class="gx-body">'
+        '<div class="gx-head">'
+        f'<span class="gx-name">{esc(name)}</span>{badge}{_official_chip(post)}'
+        f'{handle_html}'
+        f'<span class="gx-meta">{meta}</span></div>'
+        f'<p class="gx-text">{esc(post.get("body"))}</p>'
+        f'{_likes_breakdown(post)}{_rank_chip(post)}'
+        "</div>"
+        f"{remove}"
+        "</article>"
+    )
+
+
+def _composer(*, csrf: str, user: dict | None, region_opts: str) -> str:
+    """Caja de publicacion. Solo se pinta dentro de la superficie con sesion."""
+    return (
+        '<form class="gx-compose" method="post" action="/cuenta/feed/publicar">'
+        f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        '<label class="gx-sr" for="gx_body">Que quieres compartir</label>'
+        '<textarea id="gx_body" name="body" rows="3" maxlength="500" '
+        'placeholder="Comparte una jugada, un UID que quieras seguir o una duda '
+        'de tu escuadra..." required></textarea>'
+        '<div class="gx-row">'
+        '<label class="gx-sr" for="gx_uid">UID (opcional)</label>'
+        '<input id="gx_uid" name="game_uid" inputmode="numeric" pattern="[0-9]*" '
+        'placeholder="UID (opcional)">'
+        '<label class="gx-sr" for="gx_region">Region (opcional)</label>'
+        f'<select id="gx_region" name="region">{region_opts}</select>'
+        '<button class="gx-btn" type="submit">Publicar</button>'
+        "</div>"
+        '<p class="gx-modwarn" id="gx_modwarn" hidden>Ese texto no pasara el filtro '
+        "de la comunidad. Revisalo antes de publicar.</p>"
+        "</form>"
+    )
+
+
+def _guest_cta() -> str:
+    """Bloque para quien no ha entrado. Invita a publicar; no finge un formulario."""
+    return (
+        '<div class="gx-compose gx-guest">'
+        "<p><strong>Este es el feed de la comunidad.</strong> Puedes leerlo entero "
+        "sin cuenta. Para publicar necesitas una sesion: es lo que firma tu "
+        "nombre en cada publicacion.</p>"
+        '<div class="gx-actions">'
+        '<a class="gx-btn" href="/cuenta/feed">Publicar en el feed</a>'
+        '<a class="gx-btn gx-sec" href="/consulta">Descubrir un perfil</a>'
+        "</div></div>"
+    )
+
+
+def _moderation_script(nonce: str) -> str:
+    """Filtro de aviso en el cliente. Comodidad, no seguridad.
+
+    El servidor vuelve a filtrar al recibir el formulario, asi que evadir este
+    script no publica nada: solo ahorra al usuario el viaje de ida y vuelta. Se
+    emite con el nonce de la respuesta porque la CSP es ``default-src 'none'``.
+    """
+    if not nonce:
+        return ""
+    pattern = client_patterns()
+    return (
+        f'<script nonce="{esc(nonce)}">'
+        "(function(){"
+        "var t=document.getElementById('gx_body');"
+        "var w=document.getElementById('gx_modwarn');"
+        "if(!t||!w)return;"
+        f"var re={pattern};"
+        "function check(){w.hidden=!re.test(t.value);}"
+        "t.addEventListener('input',check);check();"
+        "})();"
+        "</script>"
+    )
+
+
+def feed_page(
+    *,
+    posts: list[dict],
+    user: dict | None,
+    csrf: str,
+    provider_available: bool,
+    allowed_regions: list[str],
+    message: str = "",
+    message_kind: str = "",
+    toasts: list[dict] | None = None,
+    nonce: str = "",
+) -> str:
+    """Portada social completa, lista para devolver como ``HTMLResponse``."""
+    notice = _AVAILABLE_NOTICE if provider_available else _UNAVAILABLE_NOTICE
+    if message:
+        notice = (
+            f'<div class="gx-note {"gx-ok" if message_kind == "ok" else "gx-warn"}">'
+            f"{esc(message)}</div>"
+        )
+
+    region_opts = '<option value="">Sin region</option>' + "".join(
+        f'<option value="{esc(r)}">{esc(r)}</option>' for r in allowed_regions
+    )
+
+    if posts:
+        can_delete = bool(user)
+        cards = "".join(_post_card(p, can_delete=can_delete) for p in posts)
+    else:
+        cards = (
+            '<div class="gx-empty"><h3>Todavia no hay publicaciones</h3>'
+            "<p>El feed esta en marcha y vacio: no rellenamos el hueco con "
+            "contenido de ejemplo. La primera publicacion sera real.</p></div>"
+        )
+
+    regions = ", ".join(esc(r) for r in allowed_regions)
+    composer = _composer(csrf=csrf, user=user, region_opts=region_opts) if user else _guest_cta()
+    ticker = ticker_mod.toasts_html(toasts or [])
+    mod_script = _moderation_script(nonce) if user else ""
+
+    return (
+        chrome.head(BRAND.full_name, body_attrs=' class="gx-feed"')
+        + chrome.header(active="", user=user)
+        + '<main class="gx-wrap">'
+        + '<section class="gx-hero">'
+        + f'<span class="gx-kicker">{esc(BRAND.domain)}</span>'
+        + f"<h1>{esc(BRAND.full_name)}</h1>"
+        + "<p class='gx-lead'>La comunidad de Free Fire de "
+        "<strong>@kevinff.98</strong>: publica, sigue UIDs y comparte tus "
+        "partidas. Sin pedir tu contrasena ni codigos de acceso.</p>"
+        + '<div class="gx-actions">'
+        + '<a class="gx-btn" href="/galaxy">Abrir la consola</a>'
+        + '<a class="gx-btn gx-sec" href="/portal">Registrar una solicitud</a>'
+        + '<a class="gx-btn gx-sec" href="/portal/consulta">Consultar mi solicitud</a>'
+        + "</div></section>"
+        + notice
+        + '<div class="gx-grid">'
+        + '<section class="gx-col">'
+        + composer
+        + f'<div class="gx-feedlist">{cards}</div>'
+        + "</section>"
+        + '<aside class="gx-side">'
+        + '<div class="gx-card"><h3>Regiones disponibles</h3>'
+        + f"<p class='gx-dim'>{regions}</p></div>"
+        + '<div class="gx-card"><h3>Que significa la insignia</h3>'
+        + "<p class='gx-dim'>El sello "
+        + verified_badge(size=16, label="Ejemplo de sello")
+        + " distingue a las cuentas oficiales. Lo otorga el equipo de "
+        + f"{esc(BRAND.full_name)}; no se puede activar desde el perfil.</p></div>"
+        + '<div class="gx-card"><h3>Sin metricas inventadas</h3>'
+        + "<p class='gx-dim'>No veras 'me gusta' ni 'alcance': no son medibles "
+        "de forma honesta y preferimos no mostrarlos a mostrarlos falsos.</p></div>"
+        + "</aside></div></main>"
+        + ticker
+        + mod_script
+        + chrome.footer()
+        + "</body></html>"
+    )

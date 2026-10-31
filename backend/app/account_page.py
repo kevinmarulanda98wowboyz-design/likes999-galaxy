@@ -23,8 +23,16 @@ from . import chrome
 from .ads import ad_unit_html
 from .accounts import MIN_PASSWORD_LENGTH
 from .config import settings
+from .feed_page import verified_badge
 from .html import esc
 from .plans import PLANS
+
+
+def _verified_mark(user: dict) -> str:
+    """Insignia de cuenta oficial junto al saludo. Solo si ``is_verified`` es cierto."""
+    if not user.get("is_verified"):
+        return ""
+    return ' <span class="gx-verified-inline">' + verified_badge(size=20) + "</span>"
 
 
 def _notice(message: str, kind: str = "") -> str:
@@ -481,7 +489,9 @@ def account_page(
         '<div class="kicker">Mi cuenta</div>'
         '<h1 class="title" style="font-size:30px">HOLA, <em>'
         + esc(str(user.get("email", "")).split("@")[0].upper())
-        + "</em></h1>"
+        + "</em>"
+        + (_verified_mark(user) if user.get("is_verified") else "")
+        + "</h1>"
         f'<p class="sub">Saldo actual: <b>{balance} creditos</b>. '
         f"Saldo suficiente para {balance // max(1, int(settings.send_cost_credits))} "
         "envios.</p></section>"

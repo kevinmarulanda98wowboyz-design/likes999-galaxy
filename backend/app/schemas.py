@@ -779,6 +779,17 @@ class GatewayEstimateIn(BaseModel):
     package_code: str = Field("", max_length=64)
 
 
+class AccountVerificationIn(BaseModel):
+    """Otorga o retira la insignia de cuenta oficial a una cuenta de la web.
+
+    No es autoservicio: solo un operador con rol admin llega a este esquema. La
+    insignia no se hereda ni se activa por ninguna otra accion.
+    """
+
+    user_id: int = Field(..., ge=1, description="Id de la cuenta en ``users``.")
+    verified: StrictBool = Field(True, description="True otorga, False retira.")
+
+
 class GatewayEstimateOut(BaseModel):
     provider: str
     cost: dict

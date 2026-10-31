@@ -1636,6 +1636,129 @@ body[data-shell="app"] .appbar .inner{max-width:480px}
    competir con las pestanas. */
 body[data-shell="app"] .coinfab{bottom:calc(var(--tabh) + 16px);right:14px;
  width:52px;height:52px}
+
+/* Insignia de cuenta oficial verificada, reutilizable en cualquier pagina.
+   El color sigue al texto para funcionar igual sobre la consola oscura y
+   sobre el feed claro, sin declarar dos paletas. */
+.gx-verified{display:inline-flex;color:#e6c169;vertical-align:middle}
+.gx-verified-inline{display:inline-flex;vertical-align:middle;color:#e6c169}
+
+/* --- Portada social (feed), tema Light Glassmorphism (M89) ----------------
+   Vive aqui y no en su propio modulo porque la regla del proyecto es una sola
+   hoja de estilo por pagina: dos hojas con clases solapadas se reescribirian en
+   silencio. Todo va bajo body.gx-feed, que solo lleva la portada, de modo que
+   el resto del sitio conserva la consola oscura. */
+body.gx-feed{
+  background:
+    radial-gradient(1100px 600px at 12% -8%, #dbe7ff 0%, transparent 60%),
+    radial-gradient(900px 520px at 88% 0%, #ffe6f2 0%, transparent 55%),
+    linear-gradient(180deg,#f6f8fc 0%,#eef2f9 100%);
+  color:#1b2130; min-height:100vh;
+}
+body.gx-feed .foot{color:#5a6478}
+.gx-wrap{max-width:1120px;margin:0 auto;padding:22px 16px 64px}
+.gx-hero{
+  background:rgba(255,255,255,.62);backdrop-filter:blur(18px) saturate(140%);
+  -webkit-backdrop-filter:blur(18px) saturate(140%);
+  border:1px solid rgba(255,255,255,.85);border-radius:24px;padding:30px 28px;
+  box-shadow:0 18px 48px rgba(31,49,90,.10);
+}
+.gx-kicker{
+  display:inline-block;font-size:12px;font-weight:700;letter-spacing:.14em;
+  text-transform:uppercase;color:#4a63d8;
+  background:rgba(74,99,216,.10);border-radius:999px;padding:5px 12px;
+}
+.gx-hero h1{
+  margin:14px 0 8px;font-size:clamp(30px,5vw,46px);line-height:1.05;
+  letter-spacing:-.02em;color:#141a28;
+}
+.gx-lead{margin:0 0 18px;color:#4d586e;font-size:16px;max-width:62ch}
+.gx-actions{display:flex;flex-wrap:wrap;gap:10px}
+.gx-btn{
+  display:inline-flex;align-items:center;gap:8px;border:0;cursor:pointer;
+  font:inherit;font-weight:650;font-size:14px;padding:11px 18px;border-radius:12px;
+  background:linear-gradient(180deg,#5a74ea,#4459cf);color:#fff;text-decoration:none;
+  box-shadow:0 8px 20px rgba(68,89,207,.28);transition:transform .12s ease,box-shadow .12s ease;
+}
+.gx-btn:hover{transform:translateY(-1px);box-shadow:0 12px 26px rgba(68,89,207,.34)}
+.gx-sec{
+  background:rgba(255,255,255,.75);color:#33405c;
+  border:1px solid rgba(120,140,190,.32);box-shadow:none;
+}
+.gx-note{
+  margin:16px 0 0;padding:13px 16px;border-radius:14px;font-size:14px;
+  background:rgba(255,255,255,.66);border:1px solid rgba(120,140,190,.28);
+  color:#43506b;backdrop-filter:blur(12px);
+}
+.gx-note.gx-ok{background:rgba(226,247,235,.8);border-color:rgba(52,168,110,.35);color:#1f6b45}
+.gx-note.gx-warn{background:rgba(255,241,224,.85);border-color:rgba(214,146,52,.38);color:#8a5a12}
+.gx-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;margin-top:20px}
+@media(max-width:900px){.gx-grid{grid-template-columns:1fr}}
+.gx-col{min-width:0}
+.gx-compose{
+  background:rgba(255,255,255,.72);backdrop-filter:blur(16px) saturate(140%);
+  -webkit-backdrop-filter:blur(16px) saturate(140%);
+  border:1px solid rgba(255,255,255,.9);border-radius:20px;padding:16px;
+  box-shadow:0 12px 34px rgba(31,49,90,.09);margin-bottom:18px;
+}
+.gx-compose textarea{
+  width:100%;box-sizing:border-box;resize:vertical;border-radius:14px;padding:12px 14px;
+  border:1px solid rgba(120,140,190,.34);background:rgba(255,255,255,.9);
+  font:inherit;font-size:15px;color:#1b2130;min-height:76px;
+}
+.gx-compose textarea:focus,.gx-compose input:focus,.gx-compose select:focus{
+  outline:2px solid rgba(90,116,234,.45);outline-offset:1px;
+}
+.gx-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+.gx-row input,.gx-row select{
+  border-radius:11px;padding:10px 12px;border:1px solid rgba(120,140,190,.34);
+  background:rgba(255,255,255,.9);font:inherit;font-size:14px;color:#1b2130;
+}
+.gx-row input{width:150px}
+.gx-row .gx-btn{margin-left:auto}
+.gx-guest{display:flex;flex-direction:column;gap:12px}
+.gx-guest p{margin:0;color:#43506b;font-size:14px}
+.gx-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.gx-post{
+  display:flex;gap:13px;padding:16px;margin-bottom:12px;position:relative;
+  background:rgba(255,255,255,.7);backdrop-filter:blur(14px) saturate(140%);
+  -webkit-backdrop-filter:blur(14px) saturate(140%);
+  border:1px solid rgba(255,255,255,.9);border-radius:18px;
+  box-shadow:0 10px 28px rgba(31,49,90,.08);
+}
+.gx-av{
+  flex:0 0 44px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;
+  font-weight:750;font-size:15px;color:#fff;letter-spacing:.02em;
+  background:linear-gradient(140deg,#6d84ef,#9a6de8);
+}
+.gx-body{min-width:0;flex:1}
+.gx-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.gx-name{font-weight:700;color:#141a28;font-size:15px}
+.gx-handle{color:#7a86a0;font-size:13px}
+.gx-meta{color:#8a94a8;font-size:12.5px;margin-left:auto}
+.gx-text{margin:7px 0 0;color:#2c3547;font-size:15px;line-height:1.55;word-wrap:break-word}
+.gx-del{margin:0}
+.gx-del button{
+  border:0;background:transparent;color:#9aa4b8;cursor:pointer;font-size:19px;
+  line-height:1;padding:2px 6px;border-radius:8px;
+}
+.gx-del button:hover{background:rgba(214,80,80,.12);color:#c14b4b}
+.gx-empty{
+  text-align:center;padding:38px 20px;border-radius:18px;
+  background:rgba(255,255,255,.6);border:1px dashed rgba(120,140,190,.4);color:#5a6478;
+}
+.gx-empty h3{margin:0 0 6px;color:#2c3547}
+.gx-empty p{margin:0;font-size:14px}
+.gx-side{display:flex;flex-direction:column;gap:14px}
+.gx-card{
+  background:rgba(255,255,255,.66);backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.9);border-radius:18px;padding:16px 18px;
+  box-shadow:0 10px 28px rgba(31,49,90,.07);
+}
+.gx-card h3{margin:0 0 7px;font-size:14.5px;color:#1b2130}
+.gx-dim{margin:0;color:#5a6478;font-size:13.5px;line-height:1.5}
+@media(prefers-reduced-motion:reduce){.gx-btn{transition:none}}
 """
 
 #: La hoja unica del sitio: el estilo premium mas el armazon compartido.

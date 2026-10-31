@@ -330,6 +330,11 @@ class User(Base):
     squad: Mapped[str] = mapped_column(String(40), default="")
     game_uid: Mapped[str] = mapped_column(String(12), default="")
 
+    #: Cuenta oficial verificada. Solo se activa por un operador (panel de
+    #: administracion), nunca por el propio usuario: una insignia que el
+    #: usuario pudiera concederse no significaria nada. Por defecto en falso.
+    is_verified: Mapped[bool] = mapped_column(default=False, index=True)
+
     __table_args__ = (
         CheckConstraint("credits_balance >= 0", name="ck_users_credits_non_negative"),
         CheckConstraint("sends_today >= 0", name="ck_users_sends_non_negative"),
@@ -357,6 +362,51 @@ class User(Base):
             "main_mode": self.main_mode or "",
             "squad": self.squad or "",
             "game_uid": self.game_uid or "",
+            "is_verified": bool(self.is_verified),
+        }
+
+
+class SocialPost(Base):
+    """Publicacion del feed social de la portada (M89).
+
+    Contenido que el propio usuario publica en su perfil: texto corto y, si
+    quiere, un UID de Free Fire al que se refiere. No es una promesa de envio
+    ni un comprobante: es lo que la persona escribio, y se muestra como tal.
+
+    El autor puede borrar su propia publicacion (``deleted_at``), que se marca
+    en vez de borrarse para que la moderacion siga siendo auditable. ``body``
+    se guarda ya recortado y sin saltos de linea, y se escapa al pintarlo.
+    """
+
+    __tablename__ = "social_posts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    #: Autor. ``SET NULL`` no aplica en SQLite sin reconstruir la tabla, asi que
+    #: el borrado de cuenta se resuelve en la capa de servicio; la FK deja el
+    #: vinculo explicito y el ``index`` hace barato el feed por autor.
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    #: Texto de la publicacion, ya normalizado. Nunca HTML: se escapa al pintar.
+    body: Mapped[str] = mapped_column(String(500), default="")
+    #: UID de Free Fire al que alude la publicacion, si lo hay. Solo numeros.
+    game_uid: Mapped[str] = mapped_column(String(32), default="")
+    #: Region declarada por el autor. Vacia = no la indico.
+    region: Mapped[str] = mapped_column(String(8), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    #: Marcada cuando el autor la retira. El feed filtra ``IS NULL``.
+    deleted_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "user_id": self.user_id,
+            "body": self.body or "",
+            "game_uid": self.game_uid or "",
+            "region": self.region or "",
+            "created_at": self.created_at.isoformat() if self.created_at else None,
         }
 
 
@@ -909,6 +959,7 @@ def _apply_lightweight_migrations() -> None:
     _ensure_idempotency_unique_index()
     _migrate_api_clients_license_columns()
     _migrate_users_profile_columns()
+    _migrate_users_verified_column()
 
 
 #: Columnas que el perfil (M88) anade a ``users``. Mismo contrato que las de
@@ -946,6 +997,28 @@ def _migrate_users_profile_columns() -> None:
             with _engine.begin() as conn:
                 conn.execute(text(f"ALTER TABLE users ADD COLUMN {column} {ddl}"))
             logger.info("Migracion M88: anadida columna users.%s", column)
+
+
+def _migrate_users_verified_column() -> None:
+    """Anade ``users.is_verified`` a una base ya creada (M89).
+
+    Mismo contrato que las demas migraciones ligeras: solo agrega la columna si
+    falta, nunca reescribe una fila. Toda cuenta existente queda sin verificar
+    (``0``), que es el valor seguro: la insignia no se hereda.
+    """
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    if "users" not in inspector.get_table_names():
+        return
+
+    existing = {col["name"] for col in inspector.get_columns("users")}
+    if "is_verified" not in existing:
+        with _engine.begin() as conn:
+            conn.execute(
+                text("ALTER TABLE users ADD COLUMN is_verified BOOLEAN DEFAULT 0")
+            )
+        logger.info("Migracion M89: anadida columna users.is_verified")
 
 
 #: Columns M65 adds to ``api_clients``. Each entry is ``(name, ddl)``; the DDL is

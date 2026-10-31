@@ -1,0 +1,170 @@
+"""Feed social: publicaciones de la portada y la insignia de cuenta oficial.
+
+Este modulo es la unica puerta a ``social_posts`` y a ``users.is_verified``.
+Mantiene dos invariantes que el resto del proyecto ya exige en otros dominios:
+
+* **La insignia no se hereda ni se autoconcede.** ``is_verified`` solo lo
+  cambia un operador desde el panel de administracion; el registro y la edicion
+  de perfil nunca lo tocan. Toda cuenta nueva nace sin verificar.
+* **El texto del usuario nunca es HTML.** ``body`` se recorta, se colapsa a una
+  sola linea y se escapa al pintarlo. El feed no interpreta marcado.
+
+El feed es publico y de solo lectura para quien no ha entrado: se muestra lo
+que la gente escribio, con el autor y la hora, sin inventar metricas que no se
+pueden medir de forma honesta (no hay "me gusta" ni "alcance").
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import re
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .db import SocialPost, User
+
+#: Longitud maxima del cuerpo de una publicacion. Coincide con la columna.
+MAX_POST_LENGTH = 500
+
+#: Cuantas publicaciones devuelve el feed de una vez.
+FEED_PAGE_SIZE = 30
+
+#: Espacios en blanco (incluidos saltos de linea) que se colapsan a uno solo.
+_WS_RE = re.compile(r"\s+")
+
+
+class SocialError(Exception):
+    """Error de dominio del feed, con un codigo estable para la capa HTTP."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def normalise_body(raw: object) -> str:
+    """Normaliza el texto de una publicacion o lanza :class:`SocialError`.
+
+    Colapsa cualquier espacio en blanco (saltos de linea incluidos) a un solo
+    espacio y recorta los extremos. Un cuerpo vacio o solo de espacios se
+    rechaza: una publicacion en blanco no aporta nada al feed.
+    """
+    text = "" if raw is None else str(raw)
+    text = _WS_RE.sub(" ", text).strip()
+    if not text:
+        raise SocialError("cuerpo_vacio", "La publicacion no puede estar vacia.")
+    if len(text) > MAX_POST_LENGTH:
+        raise SocialError(
+            "cuerpo_largo",
+            f"La publicacion supera los {MAX_POST_LENGTH} caracteres.",
+        )
+    return text
+
+
+def normalise_game_uid(raw: object) -> str:
+    """Devuelve el UID citado si son solo digitos; vacio en cualquier otro caso.
+
+    Es opcional y solo ilustrativo: no se valida contra la fuente ni se presenta
+    como un UID verificado. Un valor no numerico se descarta en vez de rechazar
+    la publicacion entera, porque el texto es lo que la persona quiso publicar.
+    """
+    text = "" if raw is None else str(raw).strip()
+    return text if text.isdigit() and len(text) <= 32 else ""
+
+
+def publish(
+    session: Session,
+    *,
+    user: User,
+    body: object,
+    game_uid: object = "",
+    region: object = "",
+) -> SocialPost:
+    """Publica en el feed a nombre de ``user``. Nunca marca la cuenta como verificada."""
+    post = SocialPost(
+        user_id=user.id,
+        body=normalise_body(body),
+        game_uid=normalise_game_uid(game_uid),
+        region=(str(region).strip().upper()[:8] if region else ""),
+        created_at=dt.datetime.now(dt.timezone.utc),
+    )
+    session.add(post)
+    session.commit()
+    return post
+
+
+def delete_post(session: Session, *, user: User, post_id: int) -> bool:
+    """Retira una publicacion propia. Devuelve ``False`` si no existe o es ajena.
+
+    Marca ``deleted_at`` en vez de borrar la fila: la moderacion sigue siendo
+    auditable y un borrado accidental no destruye evidencia. Solo el autor puede
+    retirar su publicacion.
+    """
+    post = session.get(SocialPost, post_id)
+    if post is None or post.user_id != user.id or post.deleted_at is not None:
+        return False
+    post.deleted_at = dt.datetime.now(dt.timezone.utc)
+    session.commit()
+    return True
+
+
+def set_verified(session: Session, *, user_id: int, verified: bool) -> bool:
+    """Activa o retira la insignia de cuenta oficial. Solo para operadores.
+
+    Devuelve ``False`` si la cuenta no existe. La verificacion es una decision
+    humana de la plataforma, no un efecto secundario de ninguna otra accion.
+    """
+    user = session.get(User, user_id)
+    if user is None:
+        return False
+    user.is_verified = bool(verified)
+    session.commit()
+    return True
+
+
+def _author_chip(session: Session, user_id: int) -> dict:
+    """Datos de autor que pinta el feed, o un anonimo honesto si no hay cuenta."""
+    user = session.get(User, user_id)
+    if user is None:
+        return {
+            "display_name": "Cuenta retirada",
+            "avatar": "",
+            "is_verified": False,
+            "handle": "",
+        }
+    name = (user.display_name or user.first_name or "").strip()
+    return {
+        "display_name": name or "Jugador",
+        "avatar": user.avatar or "",
+        "is_verified": bool(user.is_verified),
+        "handle": (user.email or "").split("@")[0],
+    }
+
+
+def feed(
+    session: Session, *, limit: int = FEED_PAGE_SIZE, include_deleted: bool = False
+) -> list[dict]:
+    """Ultimas publicaciones, mas recientes primero, ya con el autor resuelto.
+
+    Filtra las retiradas salvo que ``include_deleted`` sea cierto (uso interno
+    de moderacion). El limite se acota para que la portada no pueda pedir un
+    volcado completo por accidente.
+    """
+    limit = max(1, min(int(limit), FEED_PAGE_SIZE))
+    stmt = select(SocialPost).order_by(SocialPost.created_at.desc(), SocialPost.id.desc())
+    if not include_deleted:
+        stmt = stmt.where(SocialPost.deleted_at.is_(None))
+    posts = list(session.execute(stmt.limit(limit)).scalars())
+
+    items: list[dict] = []
+    for post in posts:
+        row = post.to_dict()
+        row["author"] = _author_chip(session, post.user_id)
+        items.append(row)
+    return items
+
+
+def count_posts(session: Session) -> int:
+    """Publicaciones visibles. Se usa para el estado vacio del feed."""
+    return len(feed(session, limit=FEED_PAGE_SIZE))

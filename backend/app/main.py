@@ -42,10 +42,12 @@ from . import ads
 from . import api_versioning
 from . import credits
 from . import db as db_module
+from . import feed_page
 from . import galaxy_app
 from . import galaxy_web
 from . import plans
 from . import reseller
+from . import social_feed
 from . import admin_api_keys
 from . import plans_page
 from . import profile_page
@@ -68,6 +70,7 @@ from .providers import active_resolver, get_provider, list_providers
 from .rate_limiter import check_orders, check_sensitive, check_whatsapp_webhook
 from .repository import make_repository
 from .schemas import (
+    AccountVerificationIn,
     ApiClientCreated,
     ApiClientIn,
     ApiClientOut,
@@ -2246,6 +2249,28 @@ def _compute_metrics(session: Session) -> MetricsOut:
     )
 
 
+@app.post("/api/admin/accounts/verify", response_model=dict)
+def verify_account(
+    payload: AccountVerificationIn,
+    session: Session = Depends(get_session),
+    _: ApiClient = Depends(require_role(Role.ADMIN)),
+) -> dict:
+    """Otorga o retira la insignia de cuenta oficial verificada (M89).
+
+    Requiere el rol ``admin``. Es el **unico** camino que cambia ``is_verified``:
+    el registro, la edicion de perfil y la publicacion en el feed no lo tocan, de
+    modo que la insignia siempre significa que un operador la concedio a mano.
+
+    Devuelve ``{"user_id", "is_verified"}``. Un ``user_id`` inexistente responde
+    404 en vez de crear nada.
+    """
+    if not social_feed.set_verified(
+        session, user_id=payload.user_id, verified=bool(payload.verified)
+    ):
+        raise HTTPException(status_code=404, detail="Cuenta no encontrada.")
+    return {"user_id": payload.user_id, "is_verified": bool(payload.verified)}
+
+
 @app.post("/api/public/purge", response_model=dict)
 def purge_public_submissions(
     dry_run: bool = False,
@@ -2311,15 +2336,132 @@ def _public_limit(request: Request, *, write: bool) -> HTMLResponse | None:
 def landing_endpoint(
     request: Request, session: Session = Depends(get_session)
 ) -> HTMLResponse:
-    """Public home page: what the platform does today, honestly."""
+    """Portada social: el feed de GRIID.online es la pantalla de inicio.
+
+    Se lee sin cuenta. Publicar requiere sesion (la cookie firmada), que es lo
+    que permite firmar el nombre del autor. El aviso de estado y las regiones se
+    calculan igual que antes: la honestidad no depende del rediseno.
+    """
     limited = _public_limit(request, write=False)
     if limited is not None:
         return limited
+    user, token = _account_user(request, session)
+    chip = _user_chip(request, session)
+    ok = request.query_params.get("ok", "")
+    message, message_kind = _feed_message(ok)
     return HTMLResponse(
-        views.landing(
+        feed_page.feed_page(
+            posts=social_feed.feed(session),
+            user=chip,
+            csrf=csrf_token(token),
             provider_available=public_portal.has_authorized_provider(),
             allowed_regions=list(settings.allowed_regions),
+            message=message,
+            message_kind=message_kind,
+        )
+    )
+
+
+#: Mensajes de la portada, indexados por el parametro ``?ok=``. Se declaran una
+#: sola vez para que la vista y el manejador no puedan divergir.
+_FEED_MESSAGES: dict[str, tuple[str, str]] = {
+    "publicado": ("Publicado en el feed.", "ok"),
+    "borrado": ("Publicacion retirada.", "ok"),
+    "vacio": ("La publicacion no puede estar vacia.", "warn"),
+    "largo": ("La publicacion es demasiado larga (maximo 500 caracteres).", "warn"),
+    "no_encontrada": ("No se encontro esa publicacion tuya.", "warn"),
+    "sin_sesion": ("Entra en tu cuenta para publicar.", "warn"),
+}
+
+
+def _feed_message(ok: str) -> tuple[str, str]:
+    return _FEED_MESSAGES.get(ok, ("", ""))
+
+
+@app.post("/cuenta/feed/publicar", response_class=HTMLResponse)
+def feed_publish(
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    body: str = Form(""),
+    game_uid: str = Form(""),
+    region: str = Form(""),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Publica en el feed. Requiere sesion y CSRF, como el resto de escrituras."""
+    limited = _public_limit(request, write=True)
+    if limited is not None:
+        return limited
+
+    user, token = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta/feed?ok=sin_sesion")
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    try:
+        social_feed.publish(
+            session, user=user, body=body, game_uid=game_uid, region=region
+        )
+    except social_feed.SocialError as exc:
+        return _account_redirect(f"/cuenta/feed?ok={exc.code}")
+    return _account_redirect("/cuenta/feed?ok=publicado")
+
+
+@app.post("/cuenta/feed/{post_id}/borrar", response_class=HTMLResponse)
+def feed_delete(
+    post_id: int,
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Retira una publicacion propia. Solo el autor puede hacerlo."""
+    limited = _public_limit(request, write=True)
+    if limited is not None:
+        return limited
+
+    user, token = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta/feed?ok=sin_sesion")
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    ok = social_feed.delete_post(session, user=user, post_id=post_id)
+    return _account_redirect(
+        "/cuenta/feed?ok=borrado" if ok else "/cuenta/feed?ok=no_encontrada"
+    )
+
+
+@app.get("/cuenta/feed", response_class=HTMLResponse)
+def feed_publish_page(
+    request: Request,
+    session: Session = Depends(get_session),
+) -> Response:
+    """Superficie de publicacion del feed, dentro de ``/cuenta``.
+
+    Vive bajo ``/cuenta`` a proposito: la cookie de cuenta esta acotada a
+    ``Path=/cuenta`` por seguridad, asi que es el unico prefijo donde el
+    navegador la envia. La lectura publica del feed no necesita sesion y por eso
+    vive en ``/``, que no recibe esa cookie. Sin sesion se manda al alta.
+    """
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+
+    user, token = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta")
+
+    ok = request.query_params.get("ok", "")
+    message, message_kind = _feed_message(ok)
+    return HTMLResponse(
+        feed_page.feed_page(
+            posts=social_feed.feed(session),
             user=_user_chip(request, session),
+            csrf=csrf_token(token),
+            provider_available=public_portal.has_authorized_provider(),
+            allowed_regions=list(settings.allowed_regions),
+            message=message,
+            message_kind=message_kind,
         )
     )
 

@@ -711,8 +711,15 @@ body[data-shell="app"] .appcard .banner svg{height:118px}
 .pfstats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;
  padding:16px 18px 18px}
 .pfstats .pstat{margin:0}
+/* Fila de contadores sociales, sobre la de creditos. Tres columnas: son los
+   tres numeros que la base puede sostener sin inventar nada. */
+.pfsocial{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;
+ padding:14px 18px 0}
+.pfsocial .pstat{margin:0;border-color:rgba(230,193,105,.28);
+ background:linear-gradient(180deg,rgba(230,193,105,.07),rgba(20,20,24,.55))}
 @media(max-width:560px){
  .pfstats{grid-template-columns:repeat(2,1fr)}
+ .pfsocial{grid-template-columns:repeat(3,1fr);padding:12px 14px 0}
  .pfid{gap:12px;padding:0 14px;margin-top:-40px}
  .pfname{font-size:24px}
  .pfbio{margin:12px 14px 0}
@@ -834,6 +841,15 @@ body[data-shell="app"] .appcard .banner svg{height:118px}
 .avcell.on button{border-color:var(--gold2);color:var(--gold2);
  box-shadow:0 0 0 1px rgba(230,193,105,.35),0 6px 16px -10px var(--gold2)}
 .avcell.on .avsvg{filter:drop-shadow(0 0 8px rgba(230,193,105,.55))}
+/* Marca de "elegido" sobre la celda activa: un punto dorado con el visto.
+   Va en CSS y no en el marcado para que el POST que guarda la clave siga
+   siendo el unico contrato entre la rejilla y el servidor. */
+.avcell.on button,.covcell.on button{position:relative}
+.avcell.on button::after,.covcell.on button::after{
+ content:"✓";position:absolute;top:7px;right:7px;width:19px;height:19px;
+ display:grid;place-items:center;border-radius:50%;font-size:12px;font-weight:800;
+ color:#231703;background:var(--grad-button);
+ border:1px solid rgba(255,241,177,.6);box-shadow:0 4px 12px -4px rgba(0,0,0,.8)}
 @media(max-width:420px){.avg{grid-template-columns:repeat(2,1fr)}}
 .pacts{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
 .pact{display:flex;align-items:center;gap:10px;padding:12px;border-radius:var(--r-sm);
@@ -1652,10 +1668,67 @@ body.gx-feed{
   background:
     radial-gradient(1100px 600px at 12% -8%, #dbe7ff 0%, transparent 60%),
     radial-gradient(900px 520px at 88% 0%, #ffe6f2 0%, transparent 55%),
-    linear-gradient(180deg,#f6f8fc 0%,#eef2f9 100%);
+    linear-gradient(180deg,#F8F9FA 0%,#E9ECEF 100%);
   color:#1b2130; min-height:100vh;
+  /* Radio unico de la familia de tarjetas del feed. Antes cada bloque eligio
+     el suyo (14/18/20 px) y el conjunto se leia desigual; el hero conserva su
+     radio mayor porque es la pieza destacada, no una tarjeta mas. */
+  --gx-r:16px;
 }
 body.gx-feed .foot{color:#5a6478}
+/* La portada es clara pero reutiliza la barra del armazon, que nace oscura
+   para la consola. Sin este bloque la cabecera quedaba como una franja negra
+   pegada a un fondo blanco: el choque mas visible del rediseno. Se repinta
+   aqui, y solo aqui, con el mismo cristal esmerilado claro del resto del feed;
+   las demas superficies conservan su consola oscura. */
+body.gx-feed .appbar{
+  background:rgba(255,255,255,.72);
+  border-bottom:1px solid rgba(120,140,190,.28);
+  box-shadow:0 1px 0 rgba(255,255,255,.9),0 14px 34px -30px rgba(31,49,90,.55)}
+body.gx-feed .bname{
+  background:linear-gradient(92deg,#a5812f,#6f5a24 60%,#8a6f2f);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+body.gx-feed .bsub{color:#7a86a0}
+body.gx-feed .appbar nav.menu a{color:#4d586e}
+body.gx-feed .appbar nav.menu a:hover{
+  color:#141a28;background:rgba(74,99,216,.10)}
+body.gx-feed .appbar nav.menu a.on{
+  color:#33409c;border-color:rgba(74,99,216,.42);
+  background:linear-gradient(180deg,rgba(74,99,216,.12),rgba(74,99,216,.07))}
+body.gx-feed .mnav>summary{
+  border-color:rgba(120,140,190,.34);background:rgba(255,255,255,.9);color:#33405c}
+body.gx-feed .mnav>summary:hover{border-color:#4a63d8;color:#33409c}
+body.gx-feed .mnav .drawer{
+  background:rgba(255,255,255,.96);border-color:rgba(120,140,190,.32);
+  box-shadow:0 26px 60px -30px rgba(31,49,90,.5)}
+body.gx-feed .mnav .drawer .dh{color:#7a86a0}
+body.gx-feed .mnav .drawer a{
+  background:rgba(255,255,255,.9);border-color:rgba(120,140,190,.26);color:#33405c}
+body.gx-feed .mnav .drawer a:hover{
+  background:rgba(74,99,216,.10);border-color:#4a63d8;color:#141a28}
+body.gx-feed .mnav .drawer a svg{color:#4a63d8}
+body.gx-feed .appbar .live{
+  color:#5a6478;border-color:rgba(120,140,190,.34);background:rgba(255,255,255,.85)}
+body.gx-feed .appbar .live.on{color:#8a5a12;border-color:rgba(214,146,52,.5)}
+body.gx-feed .appbar .live.warn{color:#8a5a12;border-color:rgba(214,146,52,.45)}
+body.gx-feed .uchip{
+  border-color:rgba(120,140,190,.34);background:rgba(255,255,255,.9);color:#33405c}
+body.gx-feed .uchip:hover{border-color:#4a63d8}
+body.gx-feed .uchip .urole{color:#7a86a0}
+body.gx-feed .coin{
+  background:rgba(230,193,105,.16);border-color:rgba(160,124,40,.5);color:#7a5c14}
+body.gx-feed .coin:hover{border-color:#a5812f}
+body.gx-feed .appbar .hback{
+  border-color:rgba(120,140,190,.34);background:rgba(255,255,255,.9);color:#33405c}
+body.gx-feed .appbar .hback:hover{border-color:#4a63d8;color:#33409c}
+body.gx-feed .appbar .cta{box-shadow:0 8px 20px -12px rgba(201,163,77,.9)}
+/* El slot publicitario tambien nace oscuro. En la columna lateral del feed se
+   repinta como una tarjeta mas del tema claro, para que no lea como un parche. */
+body.gx-feed .adslot{
+  background:rgba(255,255,255,.66);border-color:rgba(120,140,190,.4);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+body.gx-feed .adslot .slabel{
+  background:#eef2f9;border-color:rgba(120,140,190,.4);color:#5a6478}
 .gx-wrap{max-width:1120px;margin:0 auto;padding:22px 16px 64px}
 .gx-hero{
   background:rgba(255,255,255,.62);backdrop-filter:blur(18px) saturate(140%);
@@ -1698,7 +1771,7 @@ body.gx-feed .foot{color:#5a6478}
 .gx-compose{
   background:rgba(255,255,255,.72);backdrop-filter:blur(16px) saturate(140%);
   -webkit-backdrop-filter:blur(16px) saturate(140%);
-  border:1px solid rgba(255,255,255,.9);border-radius:20px;padding:16px;
+  border:1px solid rgba(255,255,255,.9);border-radius:var(--gx-r);padding:16px;
   box-shadow:0 12px 34px rgba(31,49,90,.09);margin-bottom:18px;
 }
 .gx-compose textarea{
@@ -1723,7 +1796,7 @@ body.gx-feed .foot{color:#5a6478}
   display:flex;gap:13px;padding:16px;margin-bottom:12px;position:relative;
   background:rgba(255,255,255,.7);backdrop-filter:blur(14px) saturate(140%);
   -webkit-backdrop-filter:blur(14px) saturate(140%);
-  border:1px solid rgba(255,255,255,.9);border-radius:18px;
+  border:1px solid rgba(255,255,255,.9);border-radius:var(--gx-r);
   box-shadow:0 10px 28px rgba(31,49,90,.08);
 }
 .gx-av{
@@ -1744,7 +1817,7 @@ body.gx-feed .foot{color:#5a6478}
 }
 .gx-del button:hover{background:rgba(214,80,80,.12);color:#c14b4b}
 .gx-empty{
-  text-align:center;padding:38px 20px;border-radius:18px;
+  text-align:center;padding:38px 20px;border-radius:var(--gx-r);
   background:rgba(255,255,255,.6);border:1px dashed rgba(120,140,190,.4);color:#5a6478;
 }
 .gx-empty h3{margin:0 0 6px;color:#2c3547}
@@ -1753,7 +1826,7 @@ body.gx-feed .foot{color:#5a6478}
 .gx-card{
   background:rgba(255,255,255,.66);backdrop-filter:blur(14px);
   -webkit-backdrop-filter:blur(14px);
-  border:1px solid rgba(255,255,255,.9);border-radius:18px;padding:16px 18px;
+  border:1px solid rgba(255,255,255,.9);border-radius:var(--gx-r);padding:16px 18px;
   box-shadow:0 10px 28px rgba(31,49,90,.07);
 }
 .gx-card h3{margin:0 0 7px;font-size:14.5px;color:#1b2130}
@@ -2035,7 +2108,13 @@ def render(name: str, *, alt: str, cls: str = "rframe", tag: str = "") -> str:
     )
 
 
-def head(title: str, *, body_attrs: str = "", description: str = "") -> str:
+def head(
+    title: str,
+    *,
+    body_attrs: str = "",
+    description: str = "",
+    scheme: str = "dark",
+) -> str:
     # Sharing metadata without an absolute URL: og:url/og:image would need a
     # public base URL the deployment has not declared, so only the URL-free tags
     # are emitted. A relative or guessed host in a preview card would be a lie.
@@ -2050,8 +2129,8 @@ def head(title: str, *, body_attrs: str = "", description: str = "") -> str:
     return (
         '<!doctype html><html lang="es"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
-        '<meta name="color-scheme" content="dark">'
-        '<meta name="theme-color" content="#0a0b0e">'
+        f'<meta name="color-scheme" content="{esc(scheme)}">'
+        f'<meta name="theme-color" content="{"#F8F9FA" if scheme == "light" else "#0a0b0e"}">'
         # Self-contained favicon: an inline SVG data URI. No request, no file to
         # deploy, and it removes the "/favicon.ico 404" noise on every page load.
         f'<link rel="icon" href="{FAVICON}">'

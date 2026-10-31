@@ -1008,6 +1008,7 @@ def profile_page(
     remaining: str = "",
     message: str = "",
     message_kind: str = "",
+    social: dict[str, int] | None = None,
 ) -> str:
     """Render de ``/cuenta/perfil``. Requiere sesion: el llamante ya la ha verificado."""
     current = str(user.get("avatar", "")) or DEFAULT_AVATAR
@@ -1043,6 +1044,21 @@ def profile_page(
         f'<div class="note {esc(message_kind)}">{esc(message)}</div>' if message else ""
     )
 
+    # Cabecera de red social con contadores *reales*. Se pintan solo los que
+    # tienen una fuente medida: publicaciones, difundidas y likes entregados.
+    # No se muestran "Seguidores" ni "Siguiendo" porque el grafo de seguir aun
+    # no existe; un cero ahi no seria un dato, seria un hueco disfrazado.
+    stats = social or {}
+    social_row = ""
+    if stats:
+        social_row = (
+            '<div class="pfsocial">'
+            + _stat("Publicaciones", str(int(stats.get("posts", 0))))
+            + _stat("En el feed", str(int(stats.get("in_feed", 0))))
+            + _stat("Likes entregados", str(int(stats.get("likes", 0))), tone="gold")
+            + "</div>"
+        )
+
     return (
         chrome.head(
             "GRIID.online — Mi perfil",
@@ -1073,6 +1089,7 @@ def profile_page(
         + "</div></div>"
         + f'<p class="pfbio{" factory" if not custom_bio else ""}">{esc(bio)}</p>'
         + _chips(user)
+        + social_row
         + '<div class="pfstats">'
         + _stat("Creditos", str(balance), tone="gold")
         + _stat("Movimientos", str(movements))

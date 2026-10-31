@@ -192,3 +192,30 @@ def feed(
 def count_posts(session: Session) -> int:
     """Publicaciones visibles. Se usa para el estado vacio del feed."""
     return len(feed(session, limit=FEED_PAGE_SIZE))
+
+
+def counts_for_user(session: Session, user_id: int) -> dict[str, int]:
+    """Contadores reales del autor, para la cabecera de su perfil.
+
+    Solo se devuelven numeros que existen en la base:
+
+    * ``posts``    -- publicaciones suyas sin retirar.
+    * ``in_feed``  -- de esas, las que marcó para difundir en la portada.
+    * ``likes``    -- suma de ``likes_added``, que solo tiene valor cuando hubo
+      una entrega *medida*. Las publicaciones sin medicion suman ``None`` y por
+      eso quedan fuera de la suma, en vez de contar como cero.
+
+    No hay ``followers``/``following``: el grafo de seguir no existe todavia, y
+    un cero o un numero inventado ahi seria una metrica fabricada.
+    """
+    stmt = select(SocialPost).where(
+        SocialPost.user_id == user_id,
+        SocialPost.deleted_at.is_(None),
+    )
+    posts = list(session.execute(stmt).scalars())
+    measured = [int(p.likes_added) for p in posts if p.likes_added is not None]
+    return {
+        "posts": len(posts),
+        "in_feed": sum(1 for p in posts if p.allow_feed_publish),
+        "likes": sum(measured),
+    }

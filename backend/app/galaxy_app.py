@@ -24,6 +24,7 @@ Tres reglas del proyecto que esta maqueta respeta y conviene tener a la vista:
 from __future__ import annotations
 
 from . import chrome
+from .ads import ad_unit_html, ads_ready
 from .banners import slot_html, social_bar_html
 from .galaxy_theme import CONSOLE_CSS
 from .html import esc
@@ -92,58 +93,41 @@ def _svg(name: str, *, cls: str = "") -> str:
 # --------------------------------------------------------------------------- #
 # Chrome de la aplicacion
 # --------------------------------------------------------------------------- #
-def _appbar(*, source_key: str, is_real_source: bool, source_ready: bool = True) -> str:
-    """Cabecera compacta: menu, emblema, marca y el estado de la fuente.
+def _appbar(
+    *,
+    source_key: str,
+    is_real_source: bool,
+    source_ready: bool = True,
+    credits: int | None = None,
+) -> str:
+    """Barra superior de la consola: la misma pieza unica de toda la web.
 
-    El indicador de la derecha dice la verdad, y son tres estados, no dos:
-    dorado cuando hay una fuente real **y** conectada; gris cuando el unico
-    catalogo es el de ejemplo; y un aviso ambar cuando la fuente es real pero
-    no tiene credenciales, porque entonces no devuelve ningun perfil. Decir
-    "En linea" en ese ultimo caso seria anunciar un servicio que no responde.
+    Solo aporta lo propio de la consola, el indicador de la fuente, que dice la
+    verdad y tiene tres estados: dorado cuando hay una fuente real **y**
+    conectada; gris cuando el unico catalogo es el de ejemplo; y aviso ambar
+    cuando la fuente es real pero no tiene credenciales, porque entonces no
+    devuelve ningun perfil. Decir "En linea" ahi seria anunciar un servicio que
+    no responde.
     """
     if is_real_source and source_ready:
         live = '<span class="live on"><span class="dot"></span>En linea</span>'
     elif is_real_source:
-        live = (
-            '<span class="live warn"><span class="dot"></span>Sin conectar</span>'
-        )
+        live = '<span class="live warn"><span class="dot"></span>Sin conectar</span>'
     else:
         live = '<span class="live"><span class="dot"></span>Sin proveedor</span>'
-    return (
-        '<header class="appbar"><div class="row">'
-        '<button class="burger" id="burger" type="button" '
-        'aria-label="Abrir menu" aria-expanded="false" aria-controls="drawer">'
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
-        'stroke-linecap="round" aria-hidden="true"><path d="M3.5 6.5h17M3.5 12h17M3.5 17.5h17"/>'
-        "</svg></button>"
-        '<span class="bmark">'
-        f'<img src="{_asset("brand-logo-emblem")}" alt="" width="38" height="38" '
-        'decoding="async">'
-        '<span class="bt"><span class="bname">LIKES <i>999</i></span>'
-        '<span class="bsub">GALAXY</span></span></span>'
-        + live
-        + "</div></header>"
+    # ``menu=False``: la navegacion de la consola es su barra inferior. Poner
+    # aqui los mismos destinos dejaria dos barras de navegacion diciendo lo
+    # mismo, que es justo lo que se corrige.
+    # Sin sesion, la barra ofrece entrar/registrarse: es la via visible al alta,
+    # que antes solo vivia en el desplegable. Con sesion no se pinta, porque ya
+    # esta la moneda enlazada al panel.
+    right = (
+        ""
+        if credits is not None
+        else '<a class="cta" href="/cuenta">Entrar / Registrarse</a>'
     )
-
-
-def _drawer() -> str:
-    """Menu lateral que abre el boton de tres lineas."""
-    def item(icon: str, label: str, href: str) -> str:
-        return f'<a href="{href}">{_svg(icon)}{esc(label)}</a>'
-
-    return (
-        '<div class="scrim" id="scrim" hidden></div>'
-        '<aside class="drawer" id="drawer" aria-label="Menu lateral" aria-hidden="true">'
-        '<div class="dh"><span class="nm">LIKES <i>999</i> GALAXY</span>'
-        '<span class="sb">Galaxy Premium</span></div>'
-        "<nav>"
-        + item("gear", "Configuracion", "/portal")
-        + item("shield", "Terminos", "/privacidad")
-        + item("bag", "Planes y recargas", "/planes")
-        + item("crown", "Panel de vendedores", "/vendedores")
-        + "</nav>"
-        '<div class="df">LIKES999 GALAXY · consola publica de UID</div>'
-        "</aside>"
+    return chrome.header(
+        active="inicio", credits=credits, live=live, right=right, menu=False
     )
 
 
@@ -220,7 +204,9 @@ def _galaxy_center(*, is_real: bool, provider_available: bool,
         '<div class="gxgrid">'
         + _gx_tile("/consulta", "Consultar UID", "Ver perfil de jugador", "user")
         + _gx_tile("/galaxy#enviar", "Registrar solicitud", "Apoya a tu equipo", "heart")
-        + _gx_tile("/vendedores", "Revendedores", "Tus API Keys y cuota", "bag")
+        + _gx_tile(
+            "/vendedores", "Revende con la API", "Bots y tiendas, tu margen", "bag"
+        )
         + _gx_tile("/planes", "Planes VIP", "Starter, Pro y Elite", "crown")
         + "</div></section>"
     )
@@ -285,8 +271,10 @@ def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
         '<div class="tile"><div class="k">Anuncios vistos</div>'
         '<div class="v count" id="c-ads">0</div></div>'
         "</div></div>"
+        '<div class="acts">'
         '<button class="abtn" id="btn-likes" type="button">Ver perfil con anuncio</button>'
         '<button class="abtn ghost" id="btn-more" type="button">Consultar sin anuncio</button>'
+        "</div>"
         '<div id="msg" class="banner" style="display:none" '
         'role="status" aria-live="polite"></div>'
         "</div></section>"
@@ -310,6 +298,30 @@ def _hero() -> str:
         '<span class="pill">' + _svg("crown") + "Recompensas instantaneas</span>"
         '<span class="pill">' + _svg("heart") + "Likes automatizados</span>"
         "</div></article>"
+    )
+
+
+def _regbar() -> str:
+    """Cinta de registro para quien no ha iniciado sesion.
+
+    Corre de izquierda a derecha dentro del flujo normal: no tapa contenido ni
+    se fija a la pantalla. El contenido va duplicado porque la animacion
+    desplaza la mitad del ancho, de modo que el bucle no deja un hueco en
+    blanco. Es un enlace real a /cuenta/registro, no un adorno.
+    """
+    item = (
+        '<span class="it">' + _svg("bolt") + "Registrate y gana "
+        "<b>20 creditos</b> de bienvenida"
+        '<span class="sep">◆</span>Tu primer envio gratis'
+        '<span class="sep">◆</span>Sin tarjeta, sin contrasena de Free Fire'
+        '<span class="sep">◆</span></span>'
+    )
+    return (
+        # El alta vive en ``GET /cuenta``; ``/cuenta/registro`` es solo el POST.
+        # Enlazar al POST daria un 405: el enlace apunta a la pagina real.
+        '<div class="regbar"><a href="/cuenta" '
+        'aria-label="Registrate y gana 20 creditos de bienvenida">'
+        '<span class="track">' + item + item + "</span></a></div>"
     )
 
 
@@ -512,7 +524,24 @@ def _screen_planes() -> str:
 # --------------------------------------------------------------------------- #
 # Modales: anuncio premiado y pago
 # --------------------------------------------------------------------------- #
-def _modals(*, payment_mode: str = "off") -> str:
+def _reward_stage(*, nonce: str = "") -> str:
+    """Escenario del anuncio premiado.
+
+    Con una red configurada devuelve la unidad real dentro del mismo marco; sin
+    ella, el video simulado de siempre. Las dos rutas dicen lo que son: la real
+    se rotula *Publicidad* (lo hace ``ad_unit_html``) y la simulada no se hace
+    pasar por anuncio de nadie.
+    """
+    unit = ad_unit_html(nonce=nonce)
+    if unit:
+        return '<div class="adstage real">' + unit + "</div>"
+    return (
+        '<div class="adstage"><div class="play">&#9654;</div>'
+        '<div id="ad-note">Video simulado de 5 s</div></div>'
+    )
+
+
+def _modals(*, payment_mode: str = "off", nonce: str = "") -> str:
     """Modales de anuncio premiado y de pago.
 
     ``payment_mode`` refleja el estado real del cobro (``off``/``sandbox``/
@@ -537,27 +566,41 @@ def _modals(*, payment_mode: str = "off") -> str:
             "unica puerta es <code>checkout_enabled()</code>."
         )
         pay_label = "Simular la suscripcion"
+    if ads_ready():
+        ad_badge = "Publicidad"
+        ad_honest = (
+            "El espacio superior lo llena la red de anuncios configurada. Al "
+            "terminar se ejecuta la consulta del UID; el despacho de likes sigue "
+            "deshabilitado, asi que no se promete ninguna entrega."
+        )
+    else:
+        ad_badge = "Anuncio de ejemplo"
+        ad_honest = (
+            "Ningun anuncio real se carga en este modo. Al terminar se ejecuta la "
+            "consulta del UID; el despacho de likes sigue deshabilitado, asi que no "
+            "se promete ninguna entrega."
+        )
     return (
         # Video premiado. La barra avanza de verdad durante 5 s y solo entonces se
         # ejecuta la accion que el usuario pidio.
         '<div class="ov" id="ov-ad" role="dialog" aria-modal="true" '
         'aria-labelledby="ad-title"><div class="card">'
-        '<span class="gate">Anuncio de ejemplo</span>'
+        f'<span class="gate">{ad_badge}</span>'
         '<h3 id="ad-title">Anuncio premiado</h3>'
         '<p>Mira el anuncio completo para desbloquear la consulta. Se ejecuta sola al '
         "terminar.</p>"
-        '<div class="adstage"><div class="play">&#9654;</div>'
-        '<div id="ad-note">Video simulado de 5 s</div></div>'
-        '<div class="prog"><i id="ad-bar"></i></div>'
+        # Con la red de anuncios configurada, el espacio premiado lo llena la
+        # unidad real. Sin ella se mantiene el video simulado, que se anuncia
+        # como simulado: nunca se presenta un hueco vacio como anuncio.
+        + _reward_stage(nonce=nonce)
+        + '<div class="prog"><i id="ad-bar"></i></div>'
         '<div style="display:flex;justify-content:space-between;margin-top:8px;'
         'font-size:11.5px;color:#8b96a8"><span id="ad-state">Preparando…</span>'
         '<span class="count" id="ad-count">5 s</span></div>'
         '<div class="row2">'
         '<button class="abtn ghost" id="ad-cancel" type="button">Cancelar</button>'
         "</div>"
-        '<p class="honest">Ningun anuncio real se carga en este modo. Al terminar se '
-        "ejecuta la consulta del UID; el despacho de likes sigue deshabilitado, asi "
-        "que no se promete ninguna entrega.</p>"
+        f'<p class="honest">{ad_honest}</p>'
         "</div></div>"
         # Pasarela de pago. El rotulo y la nota reflejan el estado real del cobro.
         '<div class="ov" id="ov-pay" role="dialog" aria-modal="true" '
@@ -666,32 +709,17 @@ _SCRIPT = r"""
    if(s){var h=s.querySelector("h1,h2"); if(h){h.setAttribute("tabindex","-1");h.focus();}}
  }
 
- /* ---------------- menu lateral ---------------- */
- var burger=$("burger"),drawer=$("drawer"),scrim=$("scrim");
- var lastFocus=null;
- function openDrawer(){
-   lastFocus=document.activeElement;
-   drawer.classList.add("on"); scrim.classList.add("on");
-   scrim.hidden=false; drawer.setAttribute("aria-hidden","false");
-   burger.setAttribute("aria-expanded","true");
-   var first=drawer.querySelector("a"); if(first) first.focus();
- }
- function closeDrawer(){
-   drawer.classList.remove("on"); scrim.classList.remove("on");
-   drawer.setAttribute("aria-hidden","true");
-   burger.setAttribute("aria-expanded","false");
-   window.setTimeout(function(){scrim.hidden=true;},220);
-   if(lastFocus&&lastFocus.focus) lastFocus.focus();
- }
- if(burger){
-   burger.addEventListener("click",function(){
-     if(drawer.classList.contains("on")) closeDrawer(); else openDrawer();
-   });
- }
- if(scrim) scrim.addEventListener("click",closeDrawer);
+ /* ---------------- menu desplegable ---------------- */
+ /* El desplegable de accesos secundarios es un <details>: abre y cierra solo,
+    sin JS. Aqui solo se cierra al pulsar fuera o con Escape, que es lo que el
+    elemento nativo no hace. */
+ var mnav=$("mnav");
+ document.addEventListener("click",function(ev){
+   if(mnav&&mnav.open&&!mnav.contains(ev.target)) mnav.open=false;
+ });
  document.addEventListener("keydown",function(ev){
    if(ev.key==="Escape"){
-     if(drawer&&drawer.classList.contains("on")) closeDrawer();
+     if(mnav&&mnav.open) mnav.open=false;
      closeOv("ov-ad"); closeOv("ov-pay");
    }
  });
@@ -733,7 +761,9 @@ _SCRIPT = r"""
    adLeft=5;
    $("ad-state").textContent="Reproduciendo…";
    $("ad-count").textContent=adLeft+" s";
-   $("ad-note").textContent="Video simulado de 5 s";
+   /* Con una red configurada el marco lo llena la unidad real y no existe
+      ``ad-note``: se toca solo si esta, para no romper el reloj del premio. */
+   var note=$("ad-note"); if(note) note.textContent="Video simulado de 5 s";
    $("ad-bar").style.width="0%";
    openOv("ov-ad");
    adTimer=window.setInterval(function(){
@@ -998,17 +1028,15 @@ _SCRIPT = r"""
      box.appendChild(el("p","lead","No hay equipamiento en los datos devueltos."));
      return box;
    }
-   var grid=el("div","tiles");
-   grid.style.gridTemplateColumns="repeat(2,1fr)";
-   grid.style.marginTop="11px";
+   var grid=el("div","eqgrid");
    eq.forEach(function(it){
-     var b=el("div","tile");
+     var b=el("div","eqcard");
      /* Cada caja es un boton: se abre con Tab y con Enter o Espacio. */
      b.tabIndex=0; b.setAttribute("role","button");
      b.setAttribute("aria-label","Ver detalle de "+(it.name||("objeto "+String(it.item_id))));
-     b.appendChild(el("div","k",String(it.slot||"objeto")));
-     b.appendChild(el("div","v",it.name||("Objeto "+String(it.item_id))));
-     if(it.rarity) b.appendChild(el("div","k",String(it.rarity)));
+     b.appendChild(el("div","eqslot",String(it.slot||"objeto")));
+     b.appendChild(el("div","eqnm",it.name||("Objeto "+String(it.item_id))));
+     if(it.rarity) b.appendChild(el("div","eqrar",String(it.rarity)));
      b.addEventListener("click",function(){openItem(it);});
      b.addEventListener("keydown",function(ev){
        if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();openItem(it);}
@@ -1213,6 +1241,8 @@ def app_shell(
     last_likes_added: int | None = None,
     payment_mode: str = "off",
     source_ready: bool = True,
+    credits: int | None = None,
+    signed_in: bool = False,
 ) -> str:
     """Devuelve el documento completo de la consola movil (``/galaxy``).
 
@@ -1241,17 +1271,24 @@ def app_shell(
         '<meta property="og:type" content="website">'
         + chrome.build_meta()
         + "<title>LIKES999 GALAXY — Consola UID</title>"
-        f"<style>{CONSOLE_CSS}</style></head>"
-        f'<body data-source="{esc(mode)}" data-real="{"1" if is_real_source else "0"}" '
+        # Una sola hoja para todo el sitio: la premium (armazon, paleta,
+        # componentes) y encima la de la consola, ya con ambito. Una unica
+        # etiqueta <style>, como exige la CSP y como el resto de superficies.
+        f"<style>{chrome.PREMIUM_STYLE}{CONSOLE_CSS}</style></head>"
+        f'<body data-shell="app" data-source="{esc(mode)}" '
+        f'data-real="{"1" if is_real_source else "0"}" '
         f'data-source-key="{esc(source_key)}" '
         f'data-source-ready="{"1" if source_ready else "0"}">'
         + _appbar(
             source_key=source_key,
             is_real_source=is_real_source,
             source_ready=source_ready,
+            credits=credits,
         )
-        + _drawer()
         + '<main id="app">'
+        # La cinta solo tiene sentido para quien aun no tiene cuenta: a un
+        # usuario con sesion invitarlo a registrarse seria un mensaje falso.
+        + ("" if signed_in else _regbar())
         + _screen_inicio(
             allowed_regions=allowed_regions,
             is_real_source=is_real_source,
@@ -1275,7 +1312,7 @@ def app_shell(
         + notice
         + slot_html("footer")
         + chrome.footer()
-        + _modals(payment_mode=payment_mode)
+        + _modals(payment_mode=payment_mode, nonce=nonce)
         + '<div class="ov" id="ov-item" role="dialog" aria-modal="true" '
         'aria-label="Detalle del objeto"><div class="card" id="modalbody"></div></div>'
         + f'<script nonce="{esc(nonce)}">{_SCRIPT}</script></body></html>'

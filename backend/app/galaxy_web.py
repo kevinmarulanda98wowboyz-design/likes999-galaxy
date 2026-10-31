@@ -249,17 +249,70 @@ def submission_page(
 # --------------------------------------------------------------------------- #
 # Vendor / reseller panel (B2B)
 # --------------------------------------------------------------------------- #
+#: Beneficios del canal mayorista. Copy persuasivo y concreto, pero anclado a
+#: lo que la API hace de verdad: automatizar envios y revender cuota. Ni una
+#: linea promete una entrega real mientras el despacho este apagado.
+_API_PITCH: tuple[tuple[str, str, str], ...] = (
+    (
+        "bolt",
+        "Automatiza con tu bot",
+        "Conecta tu bot de Discord, tu panel de WhatsApp o tu propio backend: "
+        "una sola llamada a <code>/api/v1/send-likes</code> registra el pedido. "
+        "Sin navegador, sin capturas, sin trabajo manual.",
+    ),
+    (
+        "crown",
+        "Revende likes con tu marca",
+        "Compra cuota al por mayor y vendela a tu precio. Tus clientes ven tu "
+        "tienda; la API es la fontaneria que hay detras. El margen es tuyo.",
+    ),
+    (
+        "chart",
+        "Cuota diaria y control",
+        "Miles de peticiones al dia, cooldown de 24 h por UID y saldo visible en "
+        "tu panel. Escala cuando tu volumen crece: Starter, Business o Enterprise.",
+    ),
+)
+
+
+def _api_pitch() -> str:
+    """Bloque de beneficios del canal mayorista, en tarjetas."""
+    cards = "".join(
+        '<article class="pitchcard">'
+        + _pitch_icon(icon)
+        + f"<h3>{esc(title)}</h3><p>{text}</p></article>"
+        for icon, title, text in _API_PITCH
+    )
+    return '<div class="pitchgrid">' + cards + "</div>"
+
+
+def _pitch_icon(name: str) -> str:
+    paths = {
+        "bolt": '<path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/>',
+        "crown": '<path d="M3 8l4 3 5-6 5 6 4-3-2 11H5L3 8Z"/>',
+        "chart": '<path d="M4 20V9m5 11V4m5 16v-7m5 7V7"/>',
+    }
+    d = paths.get(name, "")
+    return (
+        '<span class="pitchic"><svg viewBox="0 0 24 24" fill="none" '
+        'stroke="currentColor" stroke-width="1.9" stroke-linecap="round" '
+        f'stroke-linejoin="round" aria-hidden="true">{d}</svg></span>'
+    )
+
+
 def vendors_login(message: str = "", message_kind: str = "") -> str:
     notice = f'<div class="note {esc(message_kind)}">{esc(message)}</div>' if message else ""
     return (
         _head("Panel de vendedores — LIKES999 GALAXY")
         + _header(active="vendedores")
-        + '<div class="wrap" style="max-width:520px">'
+        + '<div class="wrap" style="max-width:760px">'
         '<section class="hero" style="padding-top:18px">'
-        '<div class="kicker">Panel B2B</div>'
-        '<h1 class="title" style="font-size:34px">VENDEDORES</h1>'
-        '<p class="sub">Accede con tu API Key para ver el estado de tu licencia anual y tu '
-        "cuota diaria.</p></section>"
+        '<div class="kicker">API mayorista B2B</div>'
+        '<h1 class="title" style="font-size:34px">REVENDE <em>LIKES</em></h1>'
+        '<p class="sub">La misma API que mueve LIKES999 GALAXY, en tus manos. '
+        "Automatiza los envios con tu bot y revende la cuota a tu propio precio: "
+        "tu pones la marca y el margen, nosotros la fontaneria.</p></section>"
+        + _api_pitch()
         + notice
         + '<div class="panel"><form method="post" action="/vendedores/login">'
         '<label for="api_key">API Key</label>'
@@ -269,7 +322,12 @@ def vendors_login(message: str = "", message_kind: str = "") -> str:
         "</form>"
         '<p class="dim2 small" style="margin-top:12px">Tu clave se verifica con HMAC y se '
         "guarda solo como hash. No se muestra de nuevo ni se registra en la pagina.</p>"
-        "</div></div>"
+        "</div>"
+        '<p class="dim2 small" style="text-align:center;margin-top:14px">La API responde y '
+        "reserva cuota desde el primer dia. La entrega real de likes se activa cuando el "
+        "operador conecte un proveedor autorizado; hasta entonces el modo simulado registra "
+        "cada orden sin confirmar ninguna entrega.</p>"
+        "</div>"
         + _footer()
         + "</body></html>"
     )
@@ -330,10 +388,11 @@ def _api_block(*, base_url: str, daily_limit: int, remaining: int, reserved: int
     return (
         '<div class="panel"><div class="galhead"><h2>API de distribucion</h2>'
         '<span class="badge info">/api/v1/send-likes</span></div>'
-        '<p class="dim small">Tu API Key autentica este endpoint mediante la '
-        'cabecera <code>X-API-Key</code> o <code>Authorization: Bearer</code>. La '
-        "cuota se descuenta de tu plan y respeta el cooldown de 24 h por UID. En "
-        "modo simulado la orden se registra y reserva cuota, pero no se confirma "
+        '<p class="dim small">Esta es la puerta para tu bot o tu tienda: una sola '
+        'llamada a <code>/api/v1/send-likes</code> registra el pedido y descuenta '
+        "cuota de tu plan, respetando el cooldown de 24 h por UID. Autenticas con "
+        'la cabecera <code>X-API-Key</code> o <code>Authorization: Bearer</code>. '
+        "En modo simulado la orden se registra y reserva cuota, pero no se confirma "
         "ninguna entrega.</p>"
         '<div class="gauges" style="margin-top:6px">'
         + _gauge_html("Cuota del plan", f"{daily_limit}", 100)
@@ -455,8 +514,9 @@ def vendors_panel(
         )
         + '<div class="panel"><div class="galhead"><h2>Registrar solicitud de likes</h2>'
         '<span class="badge warn">Cooldown 24 h</span></div>'
-        '<p class="dim small">Valida el UID y la region, respeta el cooldown de 24 h por UID '
-        "y reserva cuota de tu licencia. En modo simulado no se envia ningun like.</p>"
+        '<p class="dim small">Prueba aqui el mismo flujo que consumira tu bot: valida el UID '
+        "y la region, respeta el cooldown de 24 h por UID y reserva cuota de tu licencia. "
+        "En modo simulado no se envia ningun like.</p>"
         '<form method="post" action="/vendedores/orden">'
         f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
         '<div class="grid2">'

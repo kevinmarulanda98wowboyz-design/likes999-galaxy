@@ -24,7 +24,7 @@ to the identity is a change in one file.
 
 from __future__ import annotations
 
-from .banners import social_bar_html
+from .banners import DEVELOPER, social_bar_html
 from .html import build_meta, esc
 
 
@@ -84,6 +84,18 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
 .pill.ok .dot{background:var(--ok)}
 .pill.warn .dot{background:var(--warn)}
 .wrap{max-width:1160px;margin:0 auto;padding:18px 16px 40px}
+/* Tarjetas de beneficios del canal mayorista (``/vendedores``). Mismo borde
+   dorado tenue y mismo radio que el resto de tarjetas de la web. */
+.pitchgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+ gap:12px;margin:18px 0 6px}
+.pitchcard{padding:16px;border-radius:16px;border:1px solid var(--line);
+ background:linear-gradient(180deg,rgba(28,28,33,.55),rgba(18,18,22,.62))}
+.pitchcard h3{margin:10px 0 6px;font-size:15px;font-weight:800;color:var(--gold2)}
+.pitchcard p{margin:0;font-size:12.5px;line-height:1.55;color:var(--dim)}
+.pitchcard code{font-size:11.5px;color:var(--gold2)}
+.pitchic{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:11px;
+ border:1px solid rgba(230,193,105,.4);background:rgba(230,193,105,.10)}
+.pitchic svg{width:19px;height:19px;color:var(--gold2)}
 /* ---- hero ---- */
 .hero{text-align:center;padding:30px 8px 12px;position:relative}
 .kicker{display:inline-block;font-size:11px;letter-spacing:3px;text-transform:uppercase;
@@ -255,7 +267,22 @@ th{color:var(--dim2);font-weight:600;font-size:11px;text-transform:uppercase;let
 .small{font-size:12.5px}
 .sq{border-left:3px solid var(--vio)}
 footer.foot{border-top:1px solid var(--line);margin-top:8px;padding:20px 16px;color:var(--dim2);font-size:12.5px}
-footer.foot .inner{max-width:1160px;margin:0 auto;display:flex;gap:14px;
+footer.dev{max-width:1120px;margin:14px auto 0;padding:14px 16px;display:flex;
+ align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+ border:1px solid var(--line);border-radius:var(--r-sm);
+ background:linear-gradient(180deg,rgba(28,28,33,.55),rgba(20,20,24,.6))}
+.devbody{display:flex;flex-direction:column;gap:2px;min-width:0}
+.devk{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim2)}
+.devn{font-weight:800;font-size:15px;color:var(--gold2);letter-spacing:.3px}
+.devs{font-size:12.5px;color:var(--dim)}
+.devtt{display:inline-flex;align-items:center;gap:9px;padding:9px 15px;
+ border-radius:999px;border:1px solid rgba(230,193,105,.45);
+ background:rgba(230,193,105,.08);color:var(--gold2);font-weight:700;
+ font-size:13px;text-decoration:none;transition:border-color .15s,box-shadow .15s}
+.devtt:hover{text-decoration:none;border-color:var(--gold2);box-shadow:var(--gold-glow)}
+.devtt svg{width:17px;height:17px;flex:0 0 auto}
+.devtt .devt{font-variant-numeric:tabular-nums}
+.foot .inner{max-width:1160px;margin:0 auto;display:flex;gap:14px;
  justify-content:space-between;flex-wrap:wrap}
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
  clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -438,6 +465,16 @@ border-radius:var(--r-sm);padding:16px;margin-bottom:14px}
 .row>*{flex:1 1 auto;min-width:0}
 .row input,.row select,.row button,.row form{max-width:100%}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+/* Rejilla de tarjetas grandes (planes, herramientas). Dos reglas frente al
+   "alargado" de la rejilla generica: columnas con ancho tope para que tres
+   tarjetas no se estiren a lo ancho de la pagina, y ``align-items:start`` para
+   que ninguna se estire a la altura de la mas alta. La tarjeta se reparte en
+   columna, asi el boton cae abajo y el bloque queda equilibrado. */
+.grid-cards{grid-template-columns:repeat(auto-fit,minmax(230px,300px));
+ justify-content:center;gap:14px;align-items:start}
+.grid-cards>.card{display:flex;flex-direction:column;margin-bottom:0;height:auto}
+.grid-cards>.card>a.btn,.grid-cards>.card>span.btn{margin-top:auto}
+.grid-cards>.card>a.btn:first-of-type,.grid-cards>.card>span.btn:first-of-type{margin-top:16px}
 .pager{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:12px}
 .pager a,.pager span{padding:8px 12px;border:1px solid var(--line);border-radius:8px;
 text-decoration:none;color:var(--txt)}
@@ -608,6 +645,89 @@ pre.code code{white-space:pre}
 
 """
 
+SHELL_CSS = r"""
+/* ---- Armazon unico de la aplicacion -------------------------------------
+   Una sola barra superior para TODAS las superficies: marca, navegacion
+   primaria, saldo y un menu desplegable con los accesos secundarios. La
+   navegacion primaria va en linea; el desplegable (un <details>, sin JS) solo
+   lleva destinos que no estan en la barra, para no duplicar. Al ser HTML+CSS
+   puro funciona bajo la CSP deny-by-default de cualquier pagina. */
+.appbar{position:sticky;top:0;z-index:60;background:rgba(8,10,12,.94);
+ -webkit-backdrop-filter:blur(14px) saturate(140%);
+ backdrop-filter:blur(14px) saturate(140%);border-bottom:1px solid var(--line);
+ box-shadow:0 1px 0 rgba(255,255,255,.05),0 14px 34px -26px rgba(0,0,0,.85)}
+.appbar .inner{position:relative;max-width:1160px;margin:0 auto;display:flex;
+ align-items:center;gap:12px;padding:9px 16px}
+.bmark{display:flex;align-items:center;gap:10px;min-width:0;text-decoration:none}
+.bmark:hover{text-decoration:none}
+.bmark img{width:36px;height:36px;object-fit:contain;flex:0 0 auto}
+.bmark .bt{display:flex;flex-direction:column;line-height:1;min-width:0}
+.bname{font-weight:800;letter-spacing:.5px;font-size:16px;white-space:nowrap;
+ background:linear-gradient(92deg,var(--gold2),var(--gold) 45%,var(--vio2));
+ -webkit-background-clip:text;background-clip:text;color:transparent}
+.bname i{font-style:normal;-webkit-text-fill-color:var(--gold2);color:var(--gold2)}
+.bsub{font-size:9.5px;letter-spacing:.3em;text-transform:uppercase;
+ color:var(--dim2);margin-top:3px}
+.appbar nav.menu{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.appbar nav.menu a{padding:8px 13px;border-radius:11px;border:1px solid transparent;
+ color:var(--dim);font-size:13px;font-weight:600;white-space:nowrap;
+ text-decoration:none;transition:color .15s,background .15s,border-color .15s}
+.appbar nav.menu a:hover{color:var(--txt);background:rgba(255,255,255,.04);
+ text-decoration:none}
+.appbar nav.menu a.on{color:var(--gold2);border-color:rgba(230,193,105,.45);
+ background:linear-gradient(180deg,rgba(230,193,105,.10),rgba(230,193,105,.06))}
+/* CTA de acceso/registro en la barra. Solo se pinta sin sesion, para que la
+   entrada al alta sea visible y no viva unicamente en el desplegable. */
+.appbar .cta{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;
+ padding:8px 14px;border-radius:11px;font-size:12.5px;font-weight:800;
+ color:#231703;background:var(--grad-button);white-space:nowrap;text-decoration:none;
+ border:1px solid rgba(255,241,177,.5);box-shadow:0 0 12px rgba(230,193,105,.3)}
+.appbar .cta:hover{filter:brightness(1.07);text-decoration:none}
+@media(max-width:430px){.appbar .cta{padding:7px 10px;font-size:11.5px}}
+/* Desplegable de accesos secundarios. */
+.mnav{position:relative;flex:0 0 auto}
+.mnav>summary{list-style:none;width:40px;height:40px;display:grid;place-items:center;
+ border:1px solid var(--line);border-radius:12px;background:var(--nav-item);
+ color:var(--txt);cursor:pointer;transition:border-color .15s}
+.mnav>summary::-webkit-details-marker{display:none}
+.mnav>summary:hover{border-color:var(--gold2)}
+.mnav>summary svg{width:20px;height:20px}
+.mnav[open]>summary{border-color:var(--gold2);color:var(--gold2)}
+.mnav .drawer{position:absolute;right:0;top:calc(100% + 10px);z-index:70;width:262px;
+ max-width:86vw;display:flex;flex-direction:column;padding:8px 0;
+ background:linear-gradient(180deg,#151A1E 0%,#0B0E11 100%);
+ border:1px solid var(--line2);border-radius:16px;
+ box-shadow:0 26px 60px -30px #000,0 0 0 1px rgba(230,193,105,.10)}
+.mnav .drawer a{display:flex;align-items:center;gap:11px;padding:11px 16px;
+ color:#CFD7E3;font-size:13.5px;text-decoration:none;
+ border-left:2px solid transparent}
+.mnav .drawer a:hover{background:rgba(230,193,105,.08);
+ border-left-color:var(--gold2);color:#fff;text-decoration:none}
+.mnav .drawer a svg{width:17px;height:17px;color:var(--gold2);flex:0 0 auto}
+.mnav .drawer .dsep{height:1px;margin:6px 0;background:var(--line)}
+.mnav .drawer .dh{padding:6px 16px 9px;font-size:10.5px;letter-spacing:.14em;
+ text-transform:uppercase;color:var(--dim2)}
+.appbar .live{display:inline-flex;align-items:center;gap:6px;font-size:10px;
+ font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);
+ border:1px solid var(--line);background:var(--nav-item);padding:6px 10px;
+ border-radius:999px;white-space:nowrap}
+.appbar .live .dot{width:6px;height:6px;border-radius:50%;background:var(--dim2)}
+.appbar .live.on{color:var(--gold2);border-color:rgba(230,193,105,.45)}
+.appbar .live.on .dot{background:var(--gold2);box-shadow:0 0 8px var(--gold2);
+ animation:pulse 1.8s ease-in-out infinite}
+.appbar .live.warn{color:#ffd166;border-color:rgba(255,209,102,.4)}
+.appbar .live.warn .dot{background:#ffd166}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.appbar .live.on .dot{animation:none}}
+@media(max-width:640px){
+ .appbar nav.menu{display:none}
+ .appbar .inner{gap:9px}
+}
+"""
+
+#: La hoja unica del sitio: el estilo premium mas el armazon compartido.
+PREMIUM_STYLE = PREMIUM_STYLE + SHELL_CSS
+
 
 EMBLEM = (
     '<svg class="emblem" viewBox="0 0 64 64" role="img" aria-label="LIKES999 GALAXY">'
@@ -662,35 +782,107 @@ def head(title: str, *, body_attrs: str = "", description: str = "") -> str:
     )
 
 
-def header(*, active: str, right: str = "", credits: int | None = None) -> str:
-    """Cabecera comun. ``credits`` anade la moneda dorada con el saldo.
+#: Accesos secundarios del desplegable. Deliberadamente NO incluye ningun
+#: destino que ya este en la barra superior (Inicio, Perfiles, Planes,
+#: Herramientas): el menu no repite la navegacion, la amplia.
+_MENU_SECONDARY: tuple[tuple[str, str, str], ...] = (
+    ("crown", "Mi cuenta y creditos", "/cuenta"),
+    ("cart", "Tienda / API Keys", "/vendedores"),
+    ("chart", "Consulta publica de UID", "/consulta"),
+    ("help", "Como funciona", "/portal"),
+    ("shield", "Privacidad y terminos", "/privacidad"),
+)
 
-    ``credits=None`` (lo normal en paginas anonimas) no pinta moneda: mostrar
-    "0 creditos" a quien no ha entrado seria inventar un saldo.
+#: Iconos del desplegable, en el mismo trazo de 24x24 que el resto del tema.
+_MNAV_ICONS: dict[str, str] = {
+    "crown": "M3 8l4 3 5-6 5 6 4-3-2 11H5L3 8Z",
+    "cart": "M4 5h2l2.2 10.5h9.6L20 8H7M9.5 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm8 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z",
+    "chart": "M4 20V9m5 11V4m5 16v-7m5 7V7",
+    "help": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.6 9.2a2.5 2.5 0 1 1 3.6 2.2c-.8.5-1.2 1-1.2 1.9M12 17h.01",
+    "shield": "M12 3l7 3v5.5c0 4.3-3 8-7 9.5-4-1.5-7-5.2-7-9.5V6l7-3Z",
+}
+
+
+def _mnav_icon(name: str) -> str:
+    d = _MNAV_ICONS.get(name, "")
+    if not d:
+        return ""
+    return (
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" '
+        f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        f'<path d="{d}"/></svg>'
+    )
+
+
+def drawer(*, active: str = "") -> str:
+    """Desplegable de accesos secundarios, sin JS (un ``<details>``).
+
+    Solo contiene lo que no esta en la barra superior. Al ser HTML+CSS puro
+    funciona bajo la CSP deny-by-default de cualquier pagina, incluida la
+    consola, que antes necesitaba su propio script para el menu lateral.
+    """
+    items = "".join(
+        f'<a href="{esc(href)}">{_mnav_icon(icon)}<span>{esc(label)}</span></a>'
+        for icon, label, href in _MENU_SECONDARY
+    )
+    return (
+        '<details class="mnav" id="mnav">'
+        '<summary aria-label="Mas opciones" title="Mas opciones">'
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" aria-hidden="true">'
+        '<path d="M3.5 6.5h17M3.5 12h17M3.5 17.5h17"/></svg></summary>'
+        '<div class="drawer" role="menu">'
+        '<p class="dh">Mas opciones</p>'
+        + items
+        + "</div></details>"
+    )
+
+
+def header(
+    *,
+    active: str,
+    right: str = "",
+    credits: int | None = None,
+    live: str = "",
+    menu: bool = True,
+) -> str:
+    """La barra superior unica de toda la plataforma.
+
+    Una sola pieza para todas las superficies: marca, navegacion primaria,
+    indicador de estado (``live``), saldo dorado (``credits``) y el desplegable
+    de accesos secundarios. ``credits=None`` no pinta saldo: mostrar "0" a
+    quien no ha entrado seria inventar un importe.
+
+    ``menu=False`` omite los enlaces primarios. Lo usa la consola: alli la
+    navegacion es su barra inferior, y repetir los mismos destinos arriba
+    dejaria dos barras de navegacion diciendo lo mismo.
     """
     def nav(href: str, label: str, key: str) -> str:
         cls = "on" if key == active else ""
         return f'<a class="{cls}" href="{href}">{esc(label)}</a>'
 
-    # Una sola navegacion para toda superficie que no sea la consola: los
-    # destinos de la identidad nueva. Los enlaces heredados ("Consola UID",
-    # "Enviar likes", "Vendedores") vivian aqui y duplicaban la barra inferior.
-    menu = (
+    links = (
         nav("/galaxy", "Inicio", "inicio")
         + nav("/galaxy#perfiles", "Perfiles", "perfiles")
         + nav("/planes", "Planes", "planes")
         + nav("/herramientas", "Herramientas", "herramientas")
     )
 
+    nav_html = (
+        '<nav class="menu" aria-label="Navegacion principal">' + links + "</nav>"
+        if menu
+        else ""
+    )
     return (
-        '<header class="top"><div class="inner">'
-        '<div class="brand">' + EMBLEM
-        + '<div class="bt"><span class="nm">LIKES <i>999</i> GALAXY</span>'
-        '<span class="sb">Galaxy Premium</span></div></div>'
-        '<nav class="menu" aria-label="Navegacion principal">'
-        + menu + "</nav>"
+        '<header class="appbar"><div class="inner">'
+        '<a class="bmark" href="/galaxy">' + EMBLEM
+        + '<span class="bt"><span class="bname">LIKES <i>999</i></span>'
+        '<span class="bsub">GALAXY</span></span></a>'
+        + nav_html
+        + live
         + (coin_html(credits, href="/cuenta") if credits is not None else "")
         + right
+        + drawer(active=active)
         + "</div></header>"
     )
 
@@ -832,10 +1024,42 @@ def cooldown_timer_script() -> str:
     )
 
 
+def developer_html() -> str:
+    """Informacion del desarrollador, con su TikTok oficial.
+
+    El unico perfil externo que el sitio enlaza es la cuenta declarada por el
+    responsable del proyecto. El enlace sale con ``rel="noopener noreferrer"``
+    y en pestana nueva, para no entregar la pestana actual a un tercero.
+    """
+    handle = esc(DEVELOPER["handle"])
+    user = esc(DEVELOPER["tiktok_user"])
+    return (
+        '<section class="dev" aria-label="Informacion del desarrollador">'
+        '<div class="devbody">'
+        '<span class="devk">Desarrollador</span>'
+        f'<span class="devn">{handle}</span>'
+        '<span class="devs">Proyecto LIKES999 GALAXY — Free Fire LATAM y Brasil.'
+        "</span></div>"
+        # El destino es una ruta interna (/tiktok) que redirige al perfil
+        # oficial. Asi el HTML no nombra ningun host externo y la CSP de las
+        # paginas publicas sigue cerrada.
+        '<a class="devtt" href="/tiktok" '
+        f'title="TikTok oficial de {handle}">'
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" '
+        'aria-hidden="true">'
+        '<path d="M13.6 3.5v10.4a3.6 3.6 0 1 1-3.2-3.58"/>'
+        '<path d="M13.6 3.5c.4 2.7 2.1 4.4 4.9 4.7"/></svg>'
+        f'<span class="devt">@{user}</span></a>'
+        "</section>"
+    )
+
+
 def footer() -> str:
     return (
         '<footer class="foot">'
         + social_bar_html()
+        + developer_html()
         + '<div class="inner">'
         "<span>LIKES999 GALAXY — consola de UID y panel de vendedores.</span>"
         '<span><a href="/galaxy">Consola</a> · <a href="/consulta">Consulta</a> · '

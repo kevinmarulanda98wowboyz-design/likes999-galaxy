@@ -35,6 +35,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import accounts
+from .banners import DEVELOPER
 from . import account_page
 from . import ads
 from . import api_versioning
@@ -2690,6 +2691,19 @@ def privacy_endpoint(request: Request) -> HTMLResponse:
     )
 
 
+@app.get("/tiktok")
+def tiktok_redirect() -> RedirectResponse:
+    """Puente al TikTok oficial del desarrollador.
+
+    Las paginas publicas no llevan ningun enlace a un host externo: la CSP es
+    ``default-src 'none'`` y las pruebas lo fijan. Un enlace directo a
+    tiktok.com romperia ese invariante y ademas expondria la URL del tercero en
+    cada pagina. Esta ruta interna resuelve las dos cosas: el HTML solo nombra
+    un destino propio y el salto ocurre aqui, en una respuesta aparte.
+    """
+    return RedirectResponse(url=DEVELOPER["tiktok_url"], status_code=302)
+
+
 @app.get("/portal", response_class=HTMLResponse)
 def portal_home_endpoint(request: Request) -> HTMLResponse:
     """Public portal: how to submit, and what is stored."""
@@ -2929,16 +2943,22 @@ def public_scan(
 
 
 @app.get("/galaxy", response_class=HTMLResponse)
-def galaxy_console(request: Request) -> HTMLResponse:
+def galaxy_console(request: Request, session: Session = Depends(get_session)) -> HTMLResponse:
     """Premium public UID console (M70). Static HTML + one nonce-script."""
     limited = _public_limit(request, write=False)
     if limited is not None:
         return limited
     nonce = getattr(request.state, "csp_nonce", "")
+    # Con sesion, el appbar lleva el saldo real y enlaza al area de cuenta; sin
+    # ella, ofrece "Entrar". La consola sigue siendo publica: esto no exige
+    # cuenta, solo deja de ocultar la que ya existe.
+    user, _ = _account_user(request, session)
     return HTMLResponse(
         galaxy_app.app_shell(
             nonce=nonce,
             payment_mode=plans.payment_mode(),
+            credits=int(user.credits_balance) if user else None,
+            signed_in=user is not None,
             **_galaxy_uid_form(request),
         )
     )

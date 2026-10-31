@@ -47,6 +47,13 @@ _ICON = {
         'stroke="currentColor" stroke-width="2" aria-hidden="true">'
         '<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z"/><path d="M8 7h7"/></svg>'
     ),
+    "tiktok": (
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" '
+        'stroke="currentColor" stroke-width="1.9" stroke-linecap="round" '
+        'stroke-linejoin="round" aria-hidden="true">'
+        '<path d="M13.6 3.5v10.4a3.6 3.6 0 1 1-3.2-3.58"/>'
+        '<path d="M13.6 3.5c.4 2.7 2.1 4.4 4.9 4.7"/></svg>'
+    ),
 }
 
 #: Slot definitions. ``paid`` controls the label: a paid slot is marked
@@ -89,8 +96,20 @@ SLOTS: dict[str, dict] = {
     },
 }
 
-#: House links for the footer social bar. These are internal, public pages of
-#: this same site: no third-party profile is claimed to exist.
+#: Datos publicos del desarrollador. El unico perfil externo que el sitio
+#: enlaza es la cuenta oficial declarada por el responsable del proyecto; no se
+#: inventa ninguna otra ni se atribuye al producto una presencia que no tenga.
+DEVELOPER = {
+    "handle": "kevin999",
+    "tiktok_user": "kevinff.98",
+    "tiktok_url": "https://www.tiktok.com/@kevinff.98",
+    "community": "TikTok de la comunidad y grupo de WhatsApp",
+}
+
+#: House links for the footer social bar. Todas son paginas internas de este
+#: mismo sitio: la barra social no enlaza a terceros. El unico perfil externo
+#: (el TikTok del desarrollador) vive en su propio bloque, ``chrome.footer``,
+#: donde esta claro a quien pertenece.
 SOCIAL_LINKS: tuple[tuple[str, str, str], ...] = (
     ("book", "Como funciona", "/portal"),
     ("chat", "Consulta publica", "/consulta"),
@@ -133,8 +152,13 @@ def slot_html(key: str, *, class_extra: str = "") -> str:
 
 def social_bar_html() -> str:
     """The footer social/navigation bar (a *barra social*, not an ad)."""
-    links = "".join(
-        f'<a href="{esc(href)}">{_ICON.get(icon, "")}<span>{esc(label)}</span></a>'
-        for icon, label, href in SOCIAL_LINKS
-    )
+    def link(icon: str, label: str, href: str) -> str:
+        external = href.startswith(("http://", "https://"))
+        attrs = ' target="_blank" rel="noopener noreferrer"' if external else ""
+        return (
+            f'<a href="{esc(href)}"{attrs}>{_ICON.get(icon, "")}'
+            f"<span>{esc(label)}</span></a>"
+        )
+
+    links = "".join(link(icon, label, href) for icon, label, href in SOCIAL_LINKS)
     return f'<nav class="social" aria-label="Enlaces del sitio">{links}</nav>'

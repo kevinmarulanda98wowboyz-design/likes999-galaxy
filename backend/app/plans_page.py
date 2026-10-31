@@ -124,7 +124,7 @@ def plans_page(*, nonce: str) -> str:
         "cumplir.</p>"
         "</section>"
         + _notice(payments_on=payments_on)
-        + f'<div class="grid">{cards}</div>'
+        + f'<div class="grid grid-cards">{cards}</div>'
         + ad_unit_html(nonce=nonce)
         # comparison table
         + '<section class="panel"><h2>Comparativa detallada</h2>'
@@ -151,7 +151,22 @@ def plans_page(*, nonce: str) -> str:
         "<details><summary>¿El limite diario de likes es una promesa?</summary>"
         "<p>No. Es un tope maximo de seguridad, no una garantia de entrega. La "
         "entrega depende de la disponibilidad del proveedor autorizado.</p></details>"
+        "<details><summary>¿Tengo un bot o una tienda y quiero revender?</summary>"
+        "<p>Entonces no buscas una membresia VIP, sino la API mayorista. Conecta tu "
+        "bot o tu tienda con una sola llamada, compra cuota al por mayor y vendela "
+        "a tu precio. Mira los planes en <a href=\"/vendedores\">/vendedores</a>.</p>"
+        "</details>"
         "</div></section>"
+        # Venta cruzada: el jugador que revende necesita la API, no otra membresia.
+        '<section class="panel"><div class="galhead"><h2>¿Tienes un bot o una tienda?</h2>'
+        '<span class="badge info">API mayorista</span></div>'
+        '<p class="sub" style="text-align:left;margin:6px 0 0">Si lo tuyo es automatizar '
+        "y revender, la membresia VIP no es lo que buscas. La <strong>API mayorista</strong> "
+        "te da miles de peticiones al dia para conectar tu bot de Discord o de WhatsApp, tu "
+        "panel o tu tienda: compras cuota al por mayor y la revendes a tu precio, con tu "
+        "marca y tu margen. Planes desde $15 al mes.</p>"
+        '<p style="margin-top:14px"><a class="btn" href="/vendedores">Ver la API '
+        "mayorista</a></p></section>"
         "</div>"
         # footer (canonical chrome)
         + chrome.footer()

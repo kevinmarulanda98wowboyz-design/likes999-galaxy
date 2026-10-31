@@ -185,6 +185,15 @@ def tools_page(*, nonce: str) -> str:
         "construccion: esta pagina es su espacio oficial y avisara aqui cuando haya "
         "algo descargable.</p>"
         "</section>"
+        # Puente con el canal mayorista: quien busca automatizar ya tiene la API
+        # hoy, aunque las APKs todavia no esten publicadas.
+        '<section class="panel"><div class="galhead"><h2>¿Buscas automatizar ya?</h2>'
+        '<span class="badge info">API disponible</span></div>'
+        '<p class="dim small">Las APKs llegan pronto, pero la <strong>API mayorista'
+        "</strong> ya responde hoy: conecta tu bot o tu tienda y revende cuota desde "
+        "el primer dia.</p>"
+        '<p style="margin-top:12px"><a class="btn sec" href="/vendedores">Ver la API '
+        "mayorista</a></p></section>"
         + '<div class="notice">' + _IC_LOCK + "<div>"
         "<strong>En desarrollo / Proximamente.</strong> Todavia no hay ningun "
         "archivo publicado. No descargues estas herramientas desde enlaces que no "
@@ -192,7 +201,7 @@ def tools_page(*, nonce: str) -> str:
         "cuenta."
         "</div></div>"
         + _lab_hero()
-        + f'<div class="grid">{cards}</div>'
+        + f'<div class="grid grid-cards">{cards}</div>'
         + _channels_block()
         + ad_unit_html(nonce=nonce)
         + "</div>"

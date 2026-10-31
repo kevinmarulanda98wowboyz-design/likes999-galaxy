@@ -53,14 +53,14 @@ RESELLER_PLANS: tuple[ResellerPlan, ...] = (
         name="API Starter",
         requests_per_day=1500,
         price_usd=15,
-        tagline="Para empezar a revender",
+        tagline="Arranca tu bot o tu tienda y empieza a revender",
     ),
     ResellerPlan(
         code="api_business",
         name="API Business",
         requests_per_day=5000,
         price_usd=40,
-        tagline="Volumen para una tienda activa",
+        tagline="Volumen para una tienda activa que ya vende todos los dias",
         recommended=True,
     ),
     ResellerPlan(
@@ -68,7 +68,7 @@ RESELLER_PLANS: tuple[ResellerPlan, ...] = (
         name="API Enterprise",
         requests_per_day=12000,
         price_usd=85,
-        tagline="Maximo volumen para operaciones grandes",
+        tagline="Maximo volumen para operaciones grandes y varios bots",
     ),
 )
 

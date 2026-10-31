@@ -41,6 +41,8 @@ class Tool:
     platform: str = "Android"
     size_label: str = ""
     download_url: str = ""
+    #: Nombre del trazo de :func:`app.chrome.icon` que ilustra la herramienta.
+    icon: str = "bolt"
 
     @property
     def available(self) -> bool:
@@ -58,6 +60,7 @@ TOOLS: tuple[Tool, ...] = (
         summary="Acompanante de escritorio para seguir tus solicitudes y tu cuota "
         "diaria sin abrir el navegador.",
         platform="Windows",
+        icon="chart",
     ),
     Tool(
         code="android",
@@ -65,6 +68,7 @@ TOOLS: tuple[Tool, ...] = (
         summary="Aplicacion Android para registrar y consultar solicitudes desde el "
         "movil, con la misma consola de UID.",
         platform="Android",
+        icon="bolt",
     ),
     Tool(
         code="bot",
@@ -72,17 +76,11 @@ TOOLS: tuple[Tool, ...] = (
         summary="Bot para el grupo de WhatsApp y el canal de TikTok, para avisar de "
         "cambios de estado y cuota disponible.",
         platform="Multiplataforma",
+        icon="heart",
     ),
 )
 
 _BADGE_SOON = '<span class="badge warn">En desarrollo / Proximamente</span>'
-
-_IC_TOOL = (
-    '<svg class="tlic" width="22" height="22" viewBox="0 0 24 24" fill="none" '
-    'stroke="currentColor" stroke-width="1.8" aria-hidden="true">'
-    '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5'
-    '-2.5-2.5 2.5-2.5z"/></svg>'
-)
 
 _IC_LOCK = (
     '<svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" '
@@ -117,7 +115,7 @@ def _tool_card(tool: Tool) -> str:
         meta += f' <span class="dim2 small">· {esc(tool.size_label)}</span>'
 
     return (
-        f'<article class="card tool"><div class="thead">{_IC_TOOL}'
+        f'<article class="card tool"><div class="thead">{chrome.badge(tool.icon)}'
         f'<h2>{esc(tool.name)}</h2></div>'
         f"{_BADGE_SOON}"
         f'<p class="sub" style="margin:10px 0 4px">{esc(tool.summary)}</p>'
@@ -133,19 +131,26 @@ def _lab_hero() -> str:
     ofrecer un boton que no lleve a ningun sitio.
     """
     return (
-        '<section class="lab">'
-        '<span class="labglow" aria-hidden="true"></span>'
-        '<div class="labhead">'
-        '<span class="labic" aria-hidden="true">🛠️</span>'
+        '<section class="showcase">'
+        + chrome.render(
+            "hero-banner-planes",
+            alt="Jugador de Free Fire con equipamiento de alta gama",
+            tag="En desarrollo",
+        )
+        + '<div><div class="labhead">'
+        '<span class="labic" aria-hidden="true">'
+        '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" '
+        'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" '
+        'stroke-linejoin="round"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18v3h3l5.7-5.7'
+        'a4.5 4.5 0 0 0 6-6l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></span>'
         '<h2>Laboratorio de APKs Propias</h2>'
         '<span class="badge warn">En Desarrollo Activo</span>'
         "</div>"
         '<p class="labtxt">Estamos construyendo herramientas exclusivas para '
         "potenciar tu experiencia en Free Fire: consultas mas rapidas, avisos de "
         "tu cuota y control total desde el movil.</p>"
-        '<p class="labcta">✨ Proximamente descargas directas aqui. Sigue los '
-        "canales oficiales para enterarte el primero.</p>"
-        "</section>"
+        '<p class="labcta">Proximamente descargas directas aqui. Sigue los '
+        "canales oficiales para enterarte el primero.</p></div></section>"
     )
 
 

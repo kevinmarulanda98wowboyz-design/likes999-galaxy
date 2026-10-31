@@ -120,7 +120,7 @@ def portal_home(
  token de seguimiento se guarda solo como hash: nadie puede leerlo de la base de
  datos. <a href="/privacidad">Ver la pagina de privacidad</a>.</p>
 </div>
-</div></body></html>"""
+</div>""" + chrome.footer() + "</body></html>"
     )
 
 
@@ -191,7 +191,7 @@ def portal_submission(
         + f"<tr><th>Fecha</th><td>{esc(created_at)}</td></tr>"
         + "</table></div>"
         + '<div class="card"><a href="/portal">Volver al inicio</a></div>'
-        + "</div></body></html>"
+        + "</div>" + chrome.footer() + "</body></html>"
     )
 
 
@@ -224,7 +224,7 @@ def portal_status_form(message: str = "", message_kind: str = "") -> str:
  </form>
 </div>
 <div class="card"><a href="/portal">Volver al inicio</a></div>
-</div></body></html>"""
+</div>""" + chrome.footer() + "</body></html>"
     )
 
 
@@ -373,7 +373,7 @@ def privacy_page(
  esa informacion ni afirma cumplimiento normativo.</p>
 </div>
 <div class="card"><a href="/portal">Volver al inicio</a></div>
-</div></body></html>"""
+</div>""" + chrome.footer() + "</body></html>"
     )
 
 
@@ -394,7 +394,7 @@ def portal_rejection(message: str = "", message_kind: str = "bad") -> str:
         + '<p class="dim">No se ha creado ninguna solicitud y no se ha emitido '
         "ningun token de seguimiento, porque la peticion no fue aceptada.</p></div>"
         + '<div class="card"><a href="/portal">Volver al formulario</a></div>'
-        + "</div></body></html>"
+        + "</div>" + chrome.footer() + "</body></html>"
     )
 
 
@@ -739,18 +739,33 @@ def landing(*, provider_available: bool, allowed_regions: list[str]) -> str:
         + '<a class="btn sec" href="/portal/consulta">Consultar mi solicitud</a>'
         + '<a class="btn sec" href="/privacidad">Privacidad</a>'
         + "</div></div>"
-        + '<div class="card"><h2>Como funciona</h2><ul class="dim">'
-        + "<li><strong>1.</strong> Registras tu UID y tu region y aceptas el "
-        "consentimiento.</li>"
-        + "<li><strong>2.</strong> Recibes un token privado, la unica forma de "
-        "consultar o retirar tu solicitud.</li>"
-        + "<li><strong>3.</strong> Puedes consultar el estado real en cualquier "
-        "momento. Nunca mostramos una entrega como confirmada sin evidencia de "
-        "contador antes/despues.</li>"
-        + "<li><strong>4.</strong> Puedes retirar el consentimiento y tus datos se "
-        "borran.</li>"
-        + "</ul></div>"
+        + '<div class="showcase">'
+        + chrome.render(
+            "profile-avatar-character",
+            alt="Avatar de jugador de Free Fire con estadisticas de perfil",
+            tag="Perfil real",
+        )
+        + "<div><h2>Tu perfil, sin adivinar</h2>"
+        "<p>Consultas un UID publico y ves lo que la fuente responde de verdad: "
+        "region, estadisticas y rangos de Battle Royale y Duelo de Escuadras. Si "
+        "un dato no llega, se dice que falta; nunca se rellena con una cifra "
+        "inventada.</p></div></div>"
+        + '<div class="card"><h2>Como funciona</h2>'
+        + '<div class="icgrid">'
+        + '<article class="icard">' + chrome.badge("user") + "<h3>1. Tu UID</h3>"
+        "<p>Registras tu UID publico y tu region y aceptas el consentimiento. "
+        "Nunca pedimos tu contrasena.</p></article>"
+        + '<article class="icard">' + chrome.badge("shield") + "<h3>2. Token privado</h3>"
+        "<p>Recibes un token, la unica forma de consultar o retirar tu solicitud. "
+        "Se guarda solo como hash.</p></article>"
+        + '<article class="icard">' + chrome.badge("chart") + "<h3>3. Estado real</h3>"
+        "<p>Consultas el estado en cualquier momento. Nunca mostramos una entrega "
+        "como confirmada sin contador antes/despues.</p></article>"
+        + '<article class="icard">' + chrome.badge("check") + "<h3>4. Baja total</h3>"
+        "<p>Retiras el consentimiento y tus datos se borran de todas las tablas "
+        "donde aparezcan.</p></article>"
+        + "</div></div>"
         + '<div class="card"><h2>Regiones disponibles</h2>'
         + f"<p class='dim'>{regions}</p></div>"
-        + "</div></body></html>"
+        + "</div>" + chrome.footer() + "</body></html>"
     )

@@ -186,7 +186,7 @@ def _ad_modal() -> str:
         '<div class="galhead"><h2 id="cr-title">Ganar creditos gratis</h2>'
         '<button class="btn sec" type="button" id="cr-close" aria-label="Cerrar">'
         "Cerrar</button></div>"
-        '<p class="sub">🎁 ¡Tus Creditos Gratis te esperan! Mira un video rapido de '
+        '<p class="sub">Tus Creditos Gratis te esperan: mira un video rapido de '
         f"20s y suma <b>+{reward} creditos</b> a tu saldo.</p>"
         '<p class="dim small">Puedes ver todos los anuncios que quieras: el saldo no '
         "tiene tope. Cada video se cobra una sola vez.</p>"
@@ -194,7 +194,10 @@ def _ad_modal() -> str:
         f"Ver anuncio (+{reward})</button>"
         '<div class="adplay" id="cr-player" hidden>'
         '<div class="adframe" aria-hidden="true">'
-        '<span class="adscene">📺</span>'
+        '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" '
+        'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" '
+        'stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="13" '
+        'rx="2.5"/><path d="M9.5 9.5l5 2.5-5 2.5z"/><path d="M8 21h8"/></svg>'
         '<span class="adlabel">Anuncio simulado</span>'
         "</div>"
         '<div class="adrow"><span>Ganando recompensa</span>'
@@ -204,6 +207,43 @@ def _ad_modal() -> str:
         '<div id="cr-msg" class="dim small" style="margin-top:10px" '
         'role="status" aria-live="polite"></div>'
         "</div></div>"
+    )
+
+
+def _receipt(send: dict) -> str:
+    """Cuadro premium con todos los datos del envio aceptado.
+
+    Reune en un solo bloque dorado lo que el usuario necesita: UID, region,
+    cantidad, costo, saldo restante y cooldown. Repite que el envio es simulado
+    para que el recibo nunca se lea como una entrega real confirmada.
+    """
+    cost = int(send.get("cost", 0))
+    balance = int(send.get("credits_balance", 0))
+    cooldown_h = max(1, int(send.get("cooldown_seconds", 0)) // 3600)
+    rows = (
+        '<div class="payline"><span>UID</span>'
+        f"<b>{esc(str(send.get('uid', '')))}</b></div>"
+        '<div class="payline"><span>Region</span>'
+        f"<b>{esc(str(send.get('region', '')) or 'sin region')}</b></div>"
+        '<div class="payline"><span>Likes solicitados</span>'
+        f"<b>{int(send.get('likes', 0))}</b></div>"
+        '<div class="payline"><span>Creditos usados</span>'
+        f"<b>-{cost}</b></div>"
+        '<div class="payline"><span>Saldo restante</span>'
+        f"<b>{balance}</b></div>"
+        '<div class="payline"><span>Envios hoy</span>'
+        f"<b>{int(send.get('sends_today', 0))}/{int(send.get('max_sends_per_day', 0))}</b></div>"
+        '<div class="payline"><span>Proximo envio</span>'
+        f"<b>en {cooldown_h} h</b></div>"
+    )
+    return (
+        '<div class="card receipt">'
+        '<div class="galhead"><h2>Envio registrado</h2>'
+        '<span class="badge ok">Simulado</span></div>'
+        + rows
+        + '<p class="honest">Orden <b>simulada</b>: el sistema registro la '
+        "solicitud y aplico el cooldown, pero no se confirma ninguna entrega "
+        "real de likes.</p></div>"
     )
 
 
@@ -239,12 +279,7 @@ def account_page(
 
     send_block = ""
     if last_send and last_send.get("accepted"):
-        send_block = (
-            '<div class="note ok">Solicitud registrada para el UID '
-            f"<b>{esc(str(last_send.get('uid', '')))}</b> "
-            f"({esc(str(last_send.get('likes', 0)))} likes). Es una orden "
-            "<b>simulada</b>: no se confirma ninguna entrega real.</div>"
-        )
+        send_block = _receipt(last_send)
 
     balance = int(user.get("credits_balance", 0))
     body = (
@@ -264,7 +299,7 @@ def account_page(
         '<p class="dim small">Gana creditos viendo anuncios y usalos en tus envios de '
         "likes.</p>"
         '<button class="btn" type="button" id="open-credits" style="margin-top:8px">'
-        "🎁 Ganar creditos gratis</button></div>"
+        "Ganar creditos gratis</button></div>"
         + _send_panel(csrf=csrf, can_send=can_send, reason=reason, remaining=remaining, user=user, nonce=nonce)
         + '<div class="card"><h2>Historial de creditos</h2>'
         '<div style="overflow-x:auto"><table>'

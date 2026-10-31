@@ -36,8 +36,22 @@ PREMIUM_STYLE = r"""
  --vio:#b08a3c;--vio2:#dcb96a;--cyan:#d8b45e;
  --neon:#e6c169;--neon2:#f0d79b;
  --txt:#e9e6df;--dim:#a49e91;--dim2:#7a7469;
- --ok:#5cc98e;--warn:#e0b567;--bad:#e07a8b;--info:#7aa9e8;
+ --ok:#e6c169;--warn:#e8a33d;--bad:#e07a8b;--info:#7aa9e8;
  --r:18px;--r-sm:12px;--sh:0 22px 55px -28px rgba(0,0,0,.6);
+ /* Tokens del armazon y de la consola. Antes vivian en el :root propio de la
+    consola; al compartir una sola hoja hay que declararlos aqui o cada var()
+    que los use queda invalida (botones sin degradado, tarjetas sin fondo). */
+ --nav:#0b0e11;--nav-item:#12161a;--card:#0f1215;--card2:#151a1e;
+ --page:#0a0b0d;--ink:#f5f7f9;--primary:#e6c169;--primary2:#f0d79b;
+ --primary3:#f6e6bd;--accent:#f0d79b;
+ --grad-button:linear-gradient(180deg,#f6e0a6 0%,#e6c169 48%,#c9a34d 100%);
+ --grad-warm:linear-gradient(135deg,#2a2418 0%,#0a0b0d 45%,#17120a 100%);
+ --grad-dark:linear-gradient(180deg,#171a1d 0%,#0a0b0e 48%,#08090c 100%);
+ --grad-feat:linear-gradient(145deg,#231d10 0%,#0b0b0a 48%,#241a0a 100%);
+ --glow:0 0 12px rgba(230,193,105,.38);
+ --tabh:64px;
+ --fbody:'Roboto',system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+ --fcond:'Roboto Condensed','Arial Narrow',system-ui,sans-serif;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -96,6 +110,40 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
 .pitchic{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:11px;
  border:1px solid rgba(230,193,105,.4);background:rgba(230,193,105,.10)}
 .pitchic svg{width:19px;height:19px;color:var(--gold2)}
+/* ---- tarjetas con icono e imagen (landing, portal, herramientas) ---- */
+/* Rejilla de beneficios: icono dorado en su insignia, titulo y texto. Mismo
+   borde tenue y radio que el resto de tarjetas de la web. */
+.icgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));
+ gap:12px;margin:16px 0 4px}
+.icard{padding:16px;border-radius:16px;border:1px solid var(--line);
+ background:linear-gradient(180deg,rgba(28,28,33,.55),rgba(18,18,22,.62));
+ transition:border-color .18s ease,box-shadow .18s ease}
+.icard:hover{border-color:var(--gold3);box-shadow:var(--gold-glow)}
+.icard h3{margin:11px 0 6px;font-size:14.5px;font-weight:800;color:var(--gold2)}
+.icard p{margin:0;font-size:12.5px;line-height:1.55;color:var(--dim)}
+/* Insignia del icono: cuadro dorado con trazo, nunca un emoji. */
+.icbadge{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:12px;
+ border:1px solid rgba(230,193,105,.42);background:rgba(230,193,105,.10);color:var(--gold2)}
+.icbadge svg{width:20px;height:20px}
+/* Marco de render: recorta la imagen a una caja fija sin deformarla
+   (``object-fit:cover``) y centra el sujeto. ``aspect-ratio`` reserva el alto
+   antes de que cargue la imagen, asi la rejilla no salta. */
+.rframe{position:relative;width:100%;aspect-ratio:4/3;border-radius:16px;overflow:hidden;
+ border:1px solid var(--line2);background:radial-gradient(circle at 50% 38%,#1c2331,#0b0d12);
+ display:grid;place-items:center}
+.rframe img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
+.rframe.sq{aspect-ratio:1/1}
+.rframe .rveil{position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(180deg,rgba(10,11,14,.05) 40%,rgba(10,11,14,.72) 100%)}
+.rframe .rtag{position:absolute;left:12px;bottom:12px;z-index:2}
+/* Escaparate: render a un lado y copy al otro, alineados al centro. */
+.showcase{display:grid;grid-template-columns:minmax(0,300px) 1fr;gap:22px;
+ align-items:center;margin:16px 0;padding:18px;border-radius:18px;
+ border:1px solid var(--line);background:linear-gradient(145deg,rgba(230,193,105,.06),rgba(10,11,14,.9) 60%)}
+.showcase h2{margin:0 0 8px;font-size:19px;font-weight:800;color:var(--gold2)}
+.showcase p{margin:0;color:var(--dim);font-size:13.5px;line-height:1.6}
+@media(max-width:640px){.showcase{grid-template-columns:1fr;gap:16px}
+ .showcase .rframe{max-width:300px;margin:0 auto}}
 /* ---- hero ---- */
 .hero{text-align:center;padding:30px 8px 12px;position:relative}
 .kicker{display:inline-block;font-size:11px;letter-spacing:3px;text-transform:uppercase;
@@ -133,7 +181,7 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
  border-left:3px solid var(--info);background:rgba(122,169,232,.08);color:var(--txt)}
 .banner.warn{border-left-color:var(--warn);background:rgba(224,181,103,.09)}
 .banner.bad{border-left-color:var(--bad);background:rgba(224,122,139,.10)}
-.banner.ok{border-left-color:var(--ok);background:rgba(92,201,142,.09)}
+.banner.ok{border-left-color:var(--ok);background:rgba(230,193,105,.09)}
 /* ---- panels / cards ---- */
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
  padding:18px;margin-bottom:16px;backdrop-filter:blur(8px);box-shadow:var(--sh)}
@@ -141,10 +189,22 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
  margin-bottom:12px;flex-wrap:wrap}
 .galhead h2{font-size:16px;margin:0;letter-spacing:.3px}
 .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700}
-.badge.ok,.confirmada{background:rgba(92,201,142,.16);color:var(--ok)}
+.badge.ok,.confirmada{background:rgba(230,193,105,.16);color:var(--ok)}
 .badge.warn,.ambigua,.declarada{background:rgba(224,181,103,.16);color:var(--warn)}
 .badge.bad,.desconocida{background:rgba(224,122,139,.16);color:var(--bad)}
 .badge.info{background:rgba(122,169,232,.16);color:var(--info)}
+/* ---- recibo de envio (/cuenta) ---- */
+.payline{display:flex;justify-content:space-between;gap:12px;padding:9px 0;
+ border-bottom:1px solid var(--line);font-size:13px}
+.payline:last-of-type{border-bottom:0}
+.payline span{color:var(--dim)}
+.payline b{color:var(--gold2);font-variant-numeric:tabular-nums;
+ font-weight:800;word-break:break-all;text-align:right}
+.honest{margin-top:12px;font-size:11.5px;color:var(--dim2);line-height:1.55;
+ border-left:2px solid var(--gold3);padding-left:10px}
+.card.receipt{border-color:var(--gold3);box-shadow:0 0 0 1px rgba(230,193,105,.10),
+ 0 14px 34px rgba(0,0,0,.34);background:linear-gradient(180deg,
+ rgba(230,193,105,.05),rgba(255,255,255,0) 60%),var(--panel)}
 /* ---- profile ---- */
 .pcard{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center}
 @media(max-width:640px){.pcard{grid-template-columns:1fr}}
@@ -262,28 +322,43 @@ th{color:var(--dim2);font-weight:600;font-size:11px;text-transform:uppercase;let
 .note{border-left:3px solid var(--gold);background:rgba(230,193,105,.08);padding:11px 14px;
  border-radius:8px;font-size:13px;margin-bottom:12px}
 .note.bad{border-left-color:var(--bad);background:rgba(224,122,139,.10)}
-.note.ok{border-left-color:var(--ok);background:rgba(92,201,142,.09)}
+.note.ok{border-left-color:var(--ok);background:rgba(230,193,105,.09)}
 .dim{color:var(--dim)}.dim2{color:var(--dim2)}
 .small{font-size:12.5px}
 .sq{border-left:3px solid var(--vio)}
-footer.foot{border-top:1px solid var(--line);margin-top:8px;padding:20px 16px;color:var(--dim2);font-size:12.5px}
-footer.dev{max-width:1120px;margin:14px auto 0;padding:14px 16px;display:flex;
- align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
- border:1px solid var(--line);border-radius:var(--r-sm);
- background:linear-gradient(180deg,rgba(28,28,33,.55),rgba(20,20,24,.6))}
-.devbody{display:flex;flex-direction:column;gap:2px;min-width:0}
-.devk{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim2)}
-.devn{font-weight:800;font-size:15px;color:var(--gold2);letter-spacing:.3px}
-.devs{font-size:12.5px;color:var(--dim)}
-.devtt{display:inline-flex;align-items:center;gap:9px;padding:9px 15px;
- border-radius:999px;border:1px solid rgba(230,193,105,.45);
- background:rgba(230,193,105,.08);color:var(--gold2);font-weight:700;
- font-size:13px;text-decoration:none;transition:border-color .15s,box-shadow .15s}
-.devtt:hover{text-decoration:none;border-color:var(--gold2);box-shadow:var(--gold-glow)}
-.devtt svg{width:17px;height:17px;flex:0 0 auto}
+footer.foot{border-top:1px solid var(--line);margin-top:14px;padding:12px 16px;
+ color:var(--dim2);font-size:12px}
+.footin{max-width:1160px;margin:0 auto;display:flex;flex-direction:column;gap:6px}
+.footrow{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
+.footbrand{font-weight:800;font-size:12.5px;letter-spacing:.6px;color:var(--gold2);
+ white-space:nowrap}
+.footbrand b{color:var(--txt)}
+.footlegal{justify-content:space-between;gap:10px;color:var(--dim2)}
+.footnote{margin:0;color:var(--dim2);font-size:11.5px;line-height:1.4}
+/* Enlaces del pie: texto plano subrayado, nunca botones. El pie es una linea
+   de servicio de dos renglones como maximo. */
+.social{display:inline-flex;flex-wrap:wrap;gap:12px;margin:0 0 0 auto}
+.social a{color:var(--dim);font-size:12px;font-weight:600;text-decoration:underline;
+ text-underline-offset:3px;text-decoration-color:rgba(230,193,105,.40);
+ white-space:nowrap}
+.social a:hover{color:var(--gold2);text-decoration-color:var(--gold2)}
+.social a svg{display:none}
+/* Chip del desarrollador: texto subrayado, sin caja ni relleno. */
+.devtt{display:inline-flex;align-items:center;gap:6px;
+ color:var(--dim);font-weight:700;font-size:12px;text-decoration:underline;
+ text-underline-offset:3px;text-decoration-color:rgba(230,193,105,.45);
+ white-space:nowrap}
+.devtt:hover{color:var(--gold2);text-decoration-color:var(--gold2)}
+.devtt svg{width:14px;height:14px;flex:0 0 auto;color:var(--gold2)}
 .devtt .devt{font-variant-numeric:tabular-nums}
-.foot .inner{max-width:1160px;margin:0 auto;display:flex;gap:14px;
- justify-content:space-between;flex-wrap:wrap}
+.devk{font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim2)}
+@media(max-width:560px){
+ /* En movil, marca + dev arriba y los enlaces debajo: dos filas, sin apilar
+    cada enlace en su propio renglon. */
+ .footrow{gap:8px 14px}
+ .footbrand{flex:1 1 100%}
+ .social{margin-left:0;gap:12px}
+}
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
  clip:rect(0 0 0 0);white-space:nowrap;border:0}
 /* M72 — discreet sponsor slots. In normal flow only: no fixed position, no
@@ -301,14 +376,13 @@ footer.dev{max-width:1120px;margin:14px auto 0;padding:14px 16px;display:flex;
 .slot .scta{margin:6px 0 0}
 .slot .scta a{color:var(--gold);font-weight:700;font-size:12.5px;text-decoration:none}
 .slot .scta a:hover{text-decoration:underline}
-/* Footer social bar: navigation, distinct from a paid slot (solid, not dashed). */
-.social{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:6px 0 14px}
-.social a{display:inline-flex;align-items:center;gap:7px;color:var(--dim);
- background:var(--panel2);border:1px solid var(--line);border-radius:999px;
- padding:7px 14px;font-size:12.5px;font-weight:600;text-decoration:none;
- transition:border-color .15s,color .15s}
-.social a:hover{border-color:var(--line2);color:var(--txt)}
-.social a svg{color:var(--vio2)}
+/* Footer social bar: texto subrayado, no botones ni cajas. */
+.social{display:inline-flex;flex-wrap:wrap;gap:12px;margin:0 0 0 auto}
+.social a{display:inline-flex;align-items:center;gap:6px;color:var(--dim);
+ font-size:12px;font-weight:600;text-decoration:underline;text-underline-offset:3px;
+ text-decoration-color:rgba(230,193,105,.40);white-space:nowrap}
+.social a:hover{color:var(--gold2);text-decoration-color:var(--gold2)}
+.social a svg{display:none}
 /* M72 — premium card polish. Slightly stronger depth and a text-shadow on the
    name so it stays legible over a bright avatar. */
 .pcard{position:relative}
@@ -318,7 +392,7 @@ footer.dev{max-width:1120px;margin:14px auto 0;padding:14px 16px;display:flex;
 .item:hover{transform:translateY(-3px);border-color:var(--line2);
  box-shadow:0 12px 26px rgba(0,0,0,.45)}
 .item:focus-visible{outline:2px solid var(--vio2);outline-offset:2px}
-@media(max-width:640px){.slot{padding:14px 14px}.social a{padding:6px 11px}}
+@media(max-width:640px){.slot{padding:14px 14px}}
 
 /* -------------------- */
 /* M75 — refinamiento visual. Bordes neon sutiles, tipografia nitida y una  */
@@ -378,7 +452,7 @@ h2,.galhead h2{letter-spacing:.2px}
  box-shadow:var(--sh)}
 .rflag{display:inline-block;font-size:11px;letter-spacing:1.6px;text-transform:uppercase;
  font-weight:800;padding:5px 12px;border-radius:999px;margin-bottom:12px}
-.rflag.ok{color:#0d1a13;background:linear-gradient(92deg,#8fd9b0,var(--ok))}
+.rflag.ok{color:#1a1408;background:linear-gradient(92deg,var(--gold2),var(--gold))}
 .rflag.warn{color:#1a1408;background:linear-gradient(92deg,var(--gold2),var(--gold))}
 .rhead{font-size:26px;margin:0 0 14px;letter-spacing:-.4px;font-weight:800}
 .rows{display:grid;gap:10px;margin:16px 0 6px}
@@ -406,8 +480,8 @@ h2,.galhead h2{letter-spacing:.2px}
 .rdarrow{color:var(--gold2);font-size:20px;opacity:.8}
 .rdbadge{font-size:15px;font-weight:800;padding:4px 13px;border-radius:999px;
  font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.4px}
-.rdbadge.up{color:#0d1a13;background:linear-gradient(92deg,#8fd9b0,var(--ok));
- box-shadow:0 0 16px rgba(143,217,176,.35)}
+.rdbadge.up{color:#1a1408;background:linear-gradient(92deg,var(--gold2),var(--gold));
+ box-shadow:0 0 16px rgba(240,215,155,.35)}
 .rdbadge.down{color:#1a0808;background:linear-gradient(92deg,#e69a9a,#c96a6a)}
 .rdbadge.flat{color:#1a1408;background:linear-gradient(92deg,var(--gold2),var(--gold))}
 .rdelta.na{display:block;background:rgba(255,255,255,.02);border-style:dashed}
@@ -485,7 +559,7 @@ text-decoration:none;color:var(--txt)}
 .enviada_por_proveedor{background:rgba(201,163,77,.18);color:var(--vio2)}
 .incierta,.no_disponible,.paused{background:rgba(224,181,103,.16);color:var(--warn)}
 .rechazada,.error{background:rgba(224,122,139,.16);color:var(--bad)}
-.active{background:rgba(92,201,142,.16);color:var(--ok)}
+.active{background:rgba(230,193,105,.16);color:var(--ok)}
 .deleted{background:rgba(154,164,189,.16);color:var(--dim)}
 
 /* ---- page components ported from the retired per-page stylesheets ---- */
@@ -518,7 +592,7 @@ h1.title em{font-style:normal;background:linear-gradient(90deg,var(--gold2),var(
 .tile .slot{font-size:10px;letter-spacing:.6px;text-transform:uppercase;color:var(--dim2); font-weight:700}
 .r-PURPLE .frame{border-color:#9b8ce0}
 .r-BLUE .frame{border-color:#7aa9e8}
-.r-GREEN .frame{border-color:#5cc98e}
+.r-GREEN .frame{border-color:var(--gold2)}
 .r-GOLD .frame{border-color:var(--goldw)}
 .r-RED .frame{border-color:#e07a8b}
 .r-ORANGE .frame{border-color:#e2a878}
@@ -566,8 +640,6 @@ pre.code{margin:6px 0 14px;padding:13px 14px;border-radius:12px;overflow-x:auto;
 pre.code code{white-space:pre}
 .panel code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;
  color:var(--gold2);background:rgba(230,193,105,.08);padding:1px 5px;border-radius:5px}
-.foot{border-top:1px solid var(--line);margin-top:34px}
-.foot .inner{max-width:1120px;margin:0 auto;padding:16px;display:flex;gap:12px; flex-wrap:wrap;justify-content:space-between;color:var(--dim2);font-size:12.5px}
 
 
 /* --- M86: moneda de creditos, pestañas de codigo y temporizador ---------- */
@@ -596,7 +668,7 @@ pre.code code{white-space:pre}
  pointer-events:none}
 .labhead{position:relative;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .labhead h2{margin:0;font-size:19px;font-weight:800;letter-spacing:.2px;color:var(--gold2)}
-.labic{font-size:22px;line-height:1}
+.labic{display:inline-flex;align-items:center;justify-content:center;color:var(--gold2)}
 .labtxt{position:relative;margin:12px 0 0;color:var(--dim);font-size:13.5px;line-height:1.6}
 .labcta{position:relative;margin:12px 0 0;font-size:13.5px;font-weight:700;color:var(--gold2)}
 
@@ -632,12 +704,12 @@ pre.code code{white-space:pre}
    "escena" es un placeholder honesto, no un video real, y la barra usa el
    mismo dorado que el temporizador de cooldown. */
 .adplay{margin-top:14px}
-.adframe{display:flex;align-items:center;justify-content:center;gap:10px;
+.adframe{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
  height:120px;border-radius:14px;border:1px solid var(--gold3);
  background:radial-gradient(circle at 50% 40%,rgba(230,193,105,.16),rgba(10,11,14,.9) 70%);
  color:var(--gold2);font-weight:700}
-.adplay.done .adframe{border-color:var(--emerald);color:var(--emerald)}
-.adscene{font-size:30px;line-height:1}
+.adplay.done .adframe{border-color:var(--gold2);color:var(--gold2)}
+.adframe svg{width:34px;height:34px}
 .adlabel{font-size:12.5px;letter-spacing:.4px;text-transform:uppercase;color:var(--dim)}
 .adrow{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);
  margin:10px 0 6px}
@@ -657,12 +729,15 @@ SHELL_CSS = r"""
  backdrop-filter:blur(14px) saturate(140%);border-bottom:1px solid var(--line);
  box-shadow:0 1px 0 rgba(255,255,255,.05),0 14px 34px -26px rgba(0,0,0,.85)}
 .appbar .inner{position:relative;max-width:1160px;margin:0 auto;display:flex;
- align-items:center;gap:12px;padding:9px 16px}
-.bmark{display:flex;align-items:center;gap:10px;min-width:0;text-decoration:none}
+ align-items:center;gap:12px;padding:9px 16px;flex-wrap:wrap;row-gap:8px}
+.bmark{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 auto;
+ text-decoration:none;overflow:hidden}
 .bmark:hover{text-decoration:none}
 .bmark img{width:36px;height:36px;object-fit:contain;flex:0 0 auto}
-.bmark .bt{display:flex;flex-direction:column;line-height:1;min-width:0}
+.bmark .bt{display:flex;flex-direction:column;line-height:1;min-width:0;
+ overflow:hidden}
 .bname{font-weight:800;letter-spacing:.5px;font-size:16px;white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis;max-width:100%;
  background:linear-gradient(92deg,var(--gold2),var(--gold) 45%,var(--vio2));
  -webkit-background-clip:text;background-clip:text;color:transparent}
 .bname i{font-style:normal;-webkit-text-fill-color:var(--gold2);color:var(--gold2)}
@@ -685,7 +760,7 @@ SHELL_CSS = r"""
 .appbar .cta:hover{filter:brightness(1.07);text-decoration:none}
 @media(max-width:430px){.appbar .cta{padding:7px 10px;font-size:11.5px}}
 /* Desplegable de accesos secundarios. */
-.mnav{position:relative;flex:0 0 auto}
+.mnav{position:relative;flex:0 0 auto;order:-1}
 .mnav>summary{list-style:none;width:40px;height:40px;display:grid;place-items:center;
  border:1px solid var(--line);border-radius:12px;background:var(--nav-item);
  color:var(--txt);cursor:pointer;transition:border-color .15s}
@@ -693,24 +768,29 @@ SHELL_CSS = r"""
 .mnav>summary:hover{border-color:var(--gold2)}
 .mnav>summary svg{width:20px;height:20px}
 .mnav[open]>summary{border-color:var(--gold2);color:var(--gold2)}
-.mnav .drawer{position:absolute;right:0;top:calc(100% + 10px);z-index:70;width:262px;
- max-width:86vw;display:flex;flex-direction:column;padding:8px 0;
- background:linear-gradient(180deg,#151A1E 0%,#0B0E11 100%);
- border:1px solid var(--line2);border-radius:16px;
- box-shadow:0 26px 60px -30px #000,0 0 0 1px rgba(230,193,105,.10)}
-.mnav .drawer a{display:flex;align-items:center;gap:11px;padding:11px 16px;
- color:#CFD7E3;font-size:13.5px;text-decoration:none;
- border-left:2px solid transparent}
-.mnav .drawer a:hover{background:rgba(230,193,105,.08);
- border-left-color:var(--gold2);color:#fff;text-decoration:none}
-.mnav .drawer a svg{width:17px;height:17px;color:var(--gold2);flex:0 0 auto}
-.mnav .drawer .dsep{height:1px;margin:6px 0;background:var(--line)}
-.mnav .drawer .dh{padding:6px 16px 9px;font-size:10.5px;letter-spacing:.14em;
- text-transform:uppercase;color:var(--dim2)}
+.mnav .drawer{position:absolute;left:0;top:calc(100% + 10px);z-index:70;width:352px;
+ max-width:min(92vw,352px);display:grid;grid-template-columns:1fr 1fr;gap:6px;
+ padding:12px;background:linear-gradient(180deg,#EFF2F7 0%,#E1E5EE 100%);
+ border:1px solid rgba(255,255,255,.55);border-radius:20px;
+ box-shadow:0 26px 60px -30px #000,0 0 0 1px rgba(230,193,105,.20)}
+.mnav .drawer .dh{grid-column:1/-1;padding:2px 8px 7px;font-size:10.5px;
+ letter-spacing:.14em;text-transform:uppercase;color:#69707D;font-weight:800}
+.mnav .drawer a{display:flex;align-items:center;gap:9px;padding:10px 12px;
+ border-radius:13px;color:#20242C;font-size:12.5px;font-weight:600;line-height:1.25;
+ text-decoration:none;background:rgba(255,255,255,.62);
+ border:1px solid rgba(20,24,32,.06);transition:background .15s,border-color .15s}
+.mnav .drawer a:hover{background:#fff;border-color:rgba(201,163,77,.55);
+ color:#141821;text-decoration:none}
+.mnav .drawer a svg{width:17px;height:17px;color:#B08A2E;flex:0 0 auto}
+.mnav .drawer a span{min-width:0}
+.mnav .drawer .dsep{display:none}
+@media(max-width:430px){
+ .mnav .drawer{width:min(88vw,300px);grid-template-columns:1fr;padding:10px}
+}
 .appbar .live{display:inline-flex;align-items:center;gap:6px;font-size:10px;
  font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);
  border:1px solid var(--line);background:var(--nav-item);padding:6px 10px;
- border-radius:999px;white-space:nowrap}
+ border-radius:999px;white-space:nowrap;flex:0 0 auto}
 .appbar .live .dot{width:6px;height:6px;border-radius:50%;background:var(--dim2)}
 .appbar .live.on{color:var(--gold2);border-color:rgba(230,193,105,.45)}
 .appbar .live.on .dot{background:var(--gold2);box-shadow:0 0 8px var(--gold2);
@@ -721,7 +801,18 @@ SHELL_CSS = r"""
 @media (prefers-reduced-motion:reduce){.appbar .live.on .dot{animation:none}}
 @media(max-width:640px){
  .appbar nav.menu{display:none}
- .appbar .inner{gap:9px}
+ .appbar .inner{gap:8px 10px;padding:8px 12px}
+ .bname{font-size:15px}
+ .bsub{letter-spacing:.22em}
+ .appbar .live{font-size:9.5px;padding:5px 9px}
+ .appbar .cta{padding:8px 12px;font-size:12px}
+}
+@media(max-width:380px){
+ /* Pantallas estrechas: la marca ocupa la fila entera y el estado + acceso
+    bajan a una segunda linea. Nada comparte renglon con el logo. */
+ .bmark{flex:1 1 100%}
+ .appbar .live{margin-left:0}
+ .appbar .cta{margin-left:auto}
 }
 """
 
@@ -751,6 +842,68 @@ FAVICON = (
     "stroke-width='3'/%3E%3Cpath d='M32 20l3.4 7.6L43 29l-5.6 5.4 1.3 7.9L32 38.6l-6.7 3.7 "
     "1.3-7.9L21 29l7.6-1.4z' fill='%23e6c169'/%3E%3C/svg%3E"
 )
+
+
+#: Renders locales del tema. Se sirven desde el propio despliegue (montado en
+#: ``/static/design``), asi que ninguna pagina necesita un host externo y la CSP
+#: sigue cerrada. El nombre es el del archivo sin extension.
+DESIGN_ASSETS = "/static/design"
+
+#: Trazos de los iconos del armazon compartido, en el mismo 24x24 sin relleno.
+_ICONS: dict[str, str] = {
+    "bolt": "M13 2 4 14h6l-1 8 9-12h-6l1-8Z",
+    "crown": "M3 8l4 3 5-6 5 6 4-3-2 11H5L3 8Z",
+    "chart": "M4 20V9m5 11V4m5 16v-7m5 7V7",
+    "heart": "M12 20s-7.5-4.6-7.5-9.4A4.1 4.1 0 0 1 12 8a4.1 4.1 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z",
+    "shield": "M12 3l7.5 3v5.5c0 4.3-3 8.2-7.5 9.5-4.5-1.3-7.5-5.2-7.5-9.5V6L12 3Z",
+    "clock": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7.5V12l3 2",
+    "user": "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 20.5a7.5 7.5 0 0 1 15 0",
+    "search": "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm6.5-1.5L22 22",
+    "gift": "M4 11h16v10H4V11Zm0-4h16v4H4V7Zm8 0v14M8 7a2.5 2.5 0 1 1 4-2c1.5-1.5 4-1 4 .8 0 1.4-1.6 1.2-4 1.2",
+    "check": "M4 12.5l5 5L20 6.5",
+    "shieldstar": "M12 3l7.5 3v5.5c0 4.3-3 8.2-7.5 9.5-4.5-1.3-7.5-5.2-7.5-9.5V6L12 3Zm0 5l1.4 2.8 3.1.4-2.2 2.2.5 3.1-2.8-1.5-2.8 1.5.5-3.1-2.2-2.2 3.1-.4L12 8Z",
+}
+
+
+def icon(name: str, *, cls: str = "") -> str:
+    """Un icono inline del armazon, sin relleno: hereda el color del contenedor.
+
+    Devuelve cadena vacia si el nombre no existe, para no dibujar una caja
+    rota donde falte el trazo.
+    """
+    d = _ICONS.get(name, "")
+    if not d:
+        return ""
+    c = f' class="{cls}"' if cls else ""
+    return (
+        f'<svg{c} viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" '
+        f'aria-hidden="true"><path d="{d}"/></svg>'
+    )
+
+
+def badge(name: str) -> str:
+    """Insignia cuadrada dorada con el icono dentro (tarjetas de beneficios)."""
+    return f'<span class="icbadge" aria-hidden="true">{icon(name)}</span>'
+
+
+def asset(name: str) -> str:
+    """Ruta de un render local del tema, sin host externo ni extension."""
+    return f"{DESIGN_ASSETS}/{name}.webp"
+
+
+def render(name: str, *, alt: str, cls: str = "rframe", tag: str = "") -> str:
+    """Render en un marco que lo recorta sin deformarlo.
+
+    ``object-fit:cover`` sobre un ``aspect-ratio`` fijo: la imagen llena la caja
+    centrada, sin estirarse, y la rejilla no salta al cargar. El ``alt`` es
+    obligatorio porque estas imagenes transmiten informacion, no son adorno.
+    """
+    label = f'<span class="tag rtag">{esc(tag)}</span>' if tag else ""
+    return (
+        f'<div class="{cls}"><img src="{asset(name)}" alt="{esc(alt)}" '
+        f'loading="lazy" decoding="async"><span class="rveil"></span>{label}</div>'
+    )
 
 
 def head(title: str, *, body_attrs: str = "", description: str = "") -> str:
@@ -875,14 +1028,14 @@ def header(
     )
     return (
         '<header class="appbar"><div class="inner">'
-        '<a class="bmark" href="/galaxy">' + EMBLEM
+        + drawer(active=active)
+        + '<a class="bmark" href="/galaxy">' + EMBLEM
         + '<span class="bt"><span class="bname">LIKES <i>999</i></span>'
         '<span class="bsub">GALAXY</span></span></a>'
         + nav_html
         + live
         + (coin_html(credits, href="/cuenta") if credits is not None else "")
         + right
-        + drawer(active=active)
         + "</div></header>"
     )
 
@@ -895,7 +1048,13 @@ def coin_html(balance: int, *, href: str = "", label: str = "Creditos") -> str:
     escapa y se marca ``tabular-nums`` para que no "baile" al cambiar.
     """
     inner = (
-        '<span class="cicon" aria-hidden="true">🪙</span>'
+        '<span class="cicon" aria-hidden="true">'
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" '
+        'stroke="currentColor" stroke-width="1.9" stroke-linecap="round" '
+        'stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/>'
+        '<path d="M12 7.5v9M14.4 9.6c-.6-.9-1.6-1.3-2.7-1.1-1.2.2-1.9 1-1.7 2'
+        '.2.2 1 1 1.4 2.2 1.6 1.3.2 2.2.7 2.3 1.8.1 1.2-.7 2-2 2.2-1.2.2-2.2-.2-2.8-1.1"/>'
+        "</svg></span>"
         f'<span class="cnum">{int(balance)}</span>'
         f'<span class="dim2 small">{esc(label)}</span>'
     )
@@ -1025,7 +1184,7 @@ def cooldown_timer_script() -> str:
 
 
 def developer_html() -> str:
-    """Informacion del desarrollador, con su TikTok oficial.
+    """Chip compacto del desarrollador para el pie.
 
     El unico perfil externo que el sitio enlaza es la cuenta declarada por el
     responsable del proyecto. El enlace sale con ``rel="noopener noreferrer"``
@@ -1034,35 +1193,35 @@ def developer_html() -> str:
     handle = esc(DEVELOPER["handle"])
     user = esc(DEVELOPER["tiktok_user"])
     return (
-        '<section class="dev" aria-label="Informacion del desarrollador">'
-        '<div class="devbody">'
-        '<span class="devk">Desarrollador</span>'
-        f'<span class="devn">{handle}</span>'
-        '<span class="devs">Proyecto LIKES999 GALAXY — Free Fire LATAM y Brasil.'
-        "</span></div>"
-        # El destino es una ruta interna (/tiktok) que redirige al perfil
-        # oficial. Asi el HTML no nombra ningun host externo y la CSP de las
-        # paginas publicas sigue cerrada.
-        '<a class="devtt" href="/tiktok" '
+        '<a class="devtt" href="/tiktok" aria-label="Desarrollador" '
         f'title="TikTok oficial de {handle}">'
+        '<span class="devk">Dev</span>'
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
         'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" '
         'aria-hidden="true">'
         '<path d="M13.6 3.5v10.4a3.6 3.6 0 1 1-3.2-3.58"/>'
         '<path d="M13.6 3.5c.4 2.7 2.1 4.4 4.9 4.7"/></svg>'
         f'<span class="devt">@{user}</span></a>'
-        "</section>"
     )
 
 
 def footer() -> str:
+    """Pie compacto: dos renglones como maximo en cualquier ancho.
+
+    Antes eran tres bloques apilados (barra social, tarjeta alta del
+    desarrollador y linea legal), lo que estiraba el final de todas las paginas.
+    Ahora la marca, el chip del desarrollador y los accesos comparten el primer
+    renglon, y la nota legal ocupa el segundo. En movil la barra de accesos baja
+    sola a su propia linea sin crecer mas.
+    """
     return (
-        '<footer class="foot">'
-        + social_bar_html()
+        '<footer class="foot"><div class="footin">'
+        '<div class="footrow">'
+        '<span class="footbrand">LIKES999 <b>GALAXY</b></span>'
         + developer_html()
-        + '<div class="inner">'
-        "<span>LIKES999 GALAXY — consola de UID y panel de vendedores.</span>"
-        '<span><a href="/galaxy">Consola</a> · <a href="/consulta">Consulta</a> · '
-        '<a href="/privacidad">Privacidad</a></span>'
+        + social_bar_html()
+        + "</div>"
+        '<p class="footnote">Envio simulado mientras la puerta de despacho este '
+        "cerrada. Free Fire LATAM y Brasil.</p>"
         "</div></footer>"
     )

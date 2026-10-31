@@ -59,8 +59,8 @@ body[data-shell="app"] .acts{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 /* Cinta de registro. Solo aparece cuando no hay sesion, y corre de izquierda a
    derecha en el flujo normal de la pagina: no tapa contenido ni se fija a la
    pantalla. Con "reduce motion" queda quieta y legible. */
-body[data-shell="app"] .regbar{position:relative;overflow:hidden;margin:0 0 10px;
- border-radius:12px;border:1px solid rgba(230,193,105,.5);
+body[data-shell="app"] .regbar{position:relative;overflow:hidden;margin:12px auto 0;
+ max-width:480px;border-radius:12px;border:1px solid rgba(230,193,105,.5);
  background:linear-gradient(90deg,rgba(230,193,105,.14),rgba(230,193,105,.05));
  box-shadow:0 0 14px rgba(230,193,105,.18)}
 body[data-shell="app"] .regbar a{display:block;text-decoration:none}
@@ -200,17 +200,17 @@ body[data-shell="app"] .gate{display:inline-block;font-size:9.5px;font-weight:80
  padding:4px 9px;border-radius:7px}
 body[data-shell="app"] .note{border-left:3px solid var(--primary);background:rgba(230,193,105,.08);
  padding:11px 14px;border-radius:10px;font-size:13px}
-body[data-shell="app"] .note.ok{border-left-color:var(--ok);background:rgba(92,201,142,.09)}
+body[data-shell="app"] .note.ok{border-left-color:var(--ok);background:rgba(230,193,105,.09)}
 body[data-shell="app"] .note.bad{border-left-color:var(--bad);background:rgba(224,122,139,.10)}
 body[data-shell="app"] .note.warn{border-left-color:var(--warn);background:rgba(224,181,103,.10)}
 body[data-shell="app"] .banner{border-radius:10px;padding:12px 14px;font-size:13px;
  border-left:3px solid var(--info);background:rgba(122,169,232,.08)}
 body[data-shell="app"] .banner.warn{border-left-color:var(--warn);background:rgba(224,181,103,.10)}
 body[data-shell="app"] .banner.bad{border-left-color:var(--bad);background:rgba(224,122,139,.10)}
-body[data-shell="app"] .banner.ok{border-left-color:var(--ok);background:rgba(92,201,142,.09)}
+body[data-shell="app"] .banner.ok{border-left-color:var(--ok);background:rgba(230,193,105,.09)}
 body[data-shell="app"] .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;
  font-weight:700}
-body[data-shell="app"] .badge.ok{background:rgba(92,201,142,.16);color:var(--ok)}
+body[data-shell="app"] .badge.ok{background:rgba(230,193,105,.16);color:var(--ok)}
 body[data-shell="app"] .badge.warn{background:rgba(224,181,103,.16);color:var(--warn)}
 body[data-shell="app"] .badge.bad{background:rgba(224,122,139,.16);color:var(--bad)}
 body[data-shell="app"] .badge.info{background:rgba(122,169,232,.16);color:var(--info)}
@@ -411,16 +411,17 @@ body[data-shell="app"] .prog i{display:block;height:100%;width:0;border-radius:9
 body[data-shell="app"] .count{font-variant-numeric:tabular-nums}
 body[data-shell="app"] .ov .row2{display:flex;gap:9px;margin-top:14px}
 body[data-shell="app"] .ov .row2 .abtn{width:auto;flex:1}
-body[data-shell="app"] .foot{border-top:1px solid var(--line);margin-top:14px;padding:18px 14px}
-body[data-shell="app"] .foot .inner{max-width:480px;margin:0 auto;display:flex;gap:10px;flex-wrap:wrap;
- justify-content:space-between;color:var(--dim2);font-size:12px}
-body[data-shell="app"] .social{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;
- max-width:480px;margin:0 auto 12px}
-body[data-shell="app"] .social a{display:inline-flex;align-items:center;gap:7px;color:var(--dim);
- background:var(--nav-item);border:1px solid var(--line);border-radius:999px;
- padding:7px 13px;font-size:12px;font-weight:600}
-body[data-shell="app"] .social a:hover{border-color:var(--primary);color:var(--ink);text-decoration:none}
-body[data-shell="app"] .social a svg{color:var(--primary)}
+body[data-shell="app"] .foot{border-top:1px solid var(--line);margin-top:14px;padding:12px 14px}
+/* El pie es texto de servicio en dos renglones, no otra barra de acciones: la
+   consola hereda el mismo aspecto que el resto del sitio. */
+body[data-shell="app"] .social{display:flex;flex-wrap:wrap;gap:12px;justify-content:flex-end;
+ margin:0 0 0 auto}
+body[data-shell="app"] .social a{display:inline-flex;align-items:center;gap:6px;color:var(--dim);
+ background:none;border:0;padding:0;font-size:12px;font-weight:600;
+ text-decoration:underline;text-underline-offset:3px;
+ text-decoration-color:rgba(230,193,105,.40)}
+body[data-shell="app"] .social a:hover{border:0;color:var(--gold2);text-decoration-color:var(--gold2)}
+body[data-shell="app"] .social a svg{display:none}
 body[data-shell="app"] .slot{position:relative;background:var(--grad-dark);border:1px dashed var(--line2);
  border-radius:var(--r-sm);padding:15px 16px;display:grid;gap:6px}
 body[data-shell="app"] .slot .slabel{position:absolute;top:-9px;left:14px;background:var(--page);

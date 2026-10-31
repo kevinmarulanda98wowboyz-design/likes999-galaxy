@@ -339,6 +339,7 @@ def send_likes(
     return {
         "accepted": True,
         "uid": result.request.uid if result.request else str(uid),
+        "region": (result.request.region if result.request else str(region)) or "",
         "likes": likes,
         "cost": cost,
         "credits_balance": int(user.credits_balance or 0),

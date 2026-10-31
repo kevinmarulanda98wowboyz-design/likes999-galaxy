@@ -1705,7 +1705,6 @@ body.gx-feed .foot{color:var(--gx-dim3)}
   letter-spacing:-.02em;color:#f3f6fc;
 }
 .gx-lead{margin:0 0 18px;color:var(--gx-dim2);font-size:16px;max-width:62ch}
-.gx-actions{display:flex;flex-wrap:wrap;gap:10px}
 .gx-btn{
   display:inline-flex;align-items:center;gap:8px;border:0;cursor:pointer;
   font:inherit;font-weight:700;font-size:14px;padding:11px 18px;border-radius:12px;

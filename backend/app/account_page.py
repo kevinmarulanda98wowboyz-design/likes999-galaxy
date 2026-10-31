@@ -455,6 +455,44 @@ def _ad_script(*, csrf: str) -> str:
     )
 
 
+def _history_card(history: list[dict]) -> str:
+    """Tabla de solicitudes del usuario (M95): fecha, cantidad, UID y estado.
+
+    Una sola tabla, con el UID vinculado y el estado traducido al vocabulario
+    publico. El estado incierto se pinta en ambar y nunca como exito: el panel
+    no puede decir "entregado" cuando el motor no lo ha probado.
+    """
+    if history:
+        rows = "".join(
+            "<tr>"
+            f"<td class='dim2 small'>{esc(h.get('created_at') or '')}</td>"
+            f"<td class='n'>{int(h.get('amount') or 0)}</td>"
+            f"<td><span class='mono'>{esc(h.get('uid') or '')}</span>"
+            f"<span class='dim2 small'>{esc(h.get('region') or '')}</span></td>"
+            f"<td class='n'>{'—' if h.get('cost') is None else int(h['cost'])}</td>"
+            f"<td><span class='tag {esc(h.get('tone') or 'dim')}'>"
+            f"{esc(h.get('status_text') or '')}</span></td>"
+            "</tr>"
+            for h in history
+        )
+    else:
+        rows = (
+            "<tr><td colspan='5' class='dim'>Todavia no has registrado ninguna "
+            "solicitud. Cuando envies likes, aparecera aqui con su estado real."
+            "</td></tr>"
+        )
+    return (
+        '<div class="card"><h2>Historial de solicitudes</h2>'
+        '<p class="dim small">Cada envio que registres, con su UID de Free Fire, la '
+        "cantidad y el estado en que quedo. Un estado de exito del proveedor no es "
+        "prueba de entrega: solo un contador verificado lo confirmaria.</p>"
+        '<div style="overflow-x:auto"><table>'
+        "<thead><tr><th>Fecha</th><th>Likes</th><th>UID / region</th>"
+        "<th>Creditos</th><th>Estado</th></tr></thead>"
+        f"<tbody>{rows}</tbody></table></div></div>"
+    )
+
+
 def account_page(
     *,
     nonce: str,
@@ -467,6 +505,7 @@ def account_page(
     message: str = "",
     message_kind: str = "",
     last_send: dict | None = None,
+    history: list[dict] | None = None,
 ) -> str:
     """Panel del usuario: saldo, anuncios, envio e historial de creditos."""
     rows = ""
@@ -517,6 +556,7 @@ def account_page(
         '<button class="btn" type="button" id="open-credits" style="margin-top:8px">'
         "Ganar creditos gratis</button></div>"
         + _send_panel(csrf=csrf, can_send=can_send, reason=reason, remaining=remaining, user=user, nonce=nonce)
+        + _history_card(history or [])
         + '<div class="card"><h2>Historial de creditos</h2>'
         '<div style="overflow-x:auto"><table>'
         "<thead><tr><th>Motivo</th><th>Creditos</th><th>Saldo</th><th>Fecha</th>"

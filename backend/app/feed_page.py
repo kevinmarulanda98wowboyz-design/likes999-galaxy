@@ -27,6 +27,7 @@ from .ads import ad_unit_html
 from .brand import BRAND
 from .html import esc
 from .moderation import client_patterns
+from .profile_page import avatar_svg, is_valid_avatar
 
 #: Aviso de estado cuando no hay proveedor autorizado. Se mantiene palabra por
 #: palabra: es el contrato de honestidad que las pruebas fijan.
@@ -139,7 +140,52 @@ def _official_chip(post: dict) -> str:
     return '<span class="gx-official">OFICIAL</span>'
 
 
-def _post_card(post: dict, *, can_delete: bool) -> str:
+def rank_chip(rank: dict | None) -> str:
+    """Medalla de rango de actividad, junto al nombre del autor.
+
+    La insignia lleva un ``<title>`` con el nombre del rango y su color, para
+    que el dato no dependa solo del color. Sin rango no se pinta nada: un hueco
+    es mejor que una medalla vacia.
+    """
+    if not rank:
+        return ""
+    label = str(rank.get("label") or "").strip()
+    color = str(rank.get("color") or "#e6c169").strip()
+    if not label:
+        return ""
+    return (
+        f'<span class="gx-rankbadge" role="img" style="--rc:{esc(color)}" '
+        f'aria-label="Rango {esc(label)}" title="Rango {esc(label)}">'
+        f'<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">'
+        '<path d="M12 2.6l2.6 1.7 3.1-.1 1 3 2.6 1.7-.9 3 .9 3-2.6 1.7-1 3'
+        '-3.1-.1L12 21.4l-2.6-1.7-3.1.1-1-3L2.7 15l.9-3-.9-3 2.6-1.7 1-3 3.1.1L12 2.6Z" '
+        'fill="currentColor"/></svg>'
+        f'<span>{esc(label)}</span></span>'
+    )
+
+
+def _avatar_html(avatar: object, name: str, *, size: int, cls: str) -> str:
+    """Avatar del autor: el dibujo elegido, o sus iniciales si no tiene ninguno.
+
+    La clave se valida antes de dibujar (``is_valid_avatar``): una base editada a
+    mano no debe romper la tarjeta. Sin clave, se cae a las iniciales, que es lo
+    que el feed pinto siempre. Asi el avatar que el usuario elige en su perfil
+    aparece tambien en sus publicaciones y comentarios, sin una peticion extra.
+    """
+    key = str(avatar or "")
+    if is_valid_avatar(key):
+        return avatar_svg(key, size=size, cls=cls)
+    return f'<span class="{esc(cls)}-ini" aria-hidden="true">{esc(_initials(name))}</span>'
+
+
+def _post_card(
+    post: dict,
+    *,
+    can_delete: bool,
+    social: dict | None = None,
+    csrf: str = "",
+    can_interact: bool = False,
+) -> str:
     author = post.get("author") or {}
     name = author.get("display_name") or "Jugador"
     badge = verified_badge() if author.get("is_verified") else ""
@@ -162,19 +208,124 @@ def _post_card(post: dict, *, can_delete: bool) -> str:
             'aria-label="Retirar publicacion">&times;</button></form>'
         )
 
+    post_id = int(post["id"])
+    social = social or {}
+    likes = int(social.get("likes") or 0)
+    comments = int(social.get("comments") or 0)
+    liked = bool(social.get("liked"))
+
+    verified = bool(author.get("is_verified"))
     return (
         '<article class="gx-post">'
-        f'<div class="gx-av" aria-hidden="true">{esc(_initials(name))}</div>'
+        f'<div class="gx-av{" gx-av-ver" if verified else ""}" aria-hidden="true">'
+        f'{_avatar_html(author.get("avatar"), name, size=44, cls="avsvg")}</div>'
         '<div class="gx-body">'
         '<div class="gx-head">'
-        f'<span class="gx-name">{esc(name)}</span>{badge}{_official_chip(post)}'
+        f'<span class="gx-name">{esc(name)}</span>{badge}{rank_chip(post.get("rank"))}'
+        f'{_official_chip(post)}'
         f'{handle_html}'
         f'<span class="gx-meta">{meta}</span></div>'
         f'<p class="gx-text">{esc(post.get("body"))}</p>'
         f'{_likes_breakdown(post)}{_rank_chip(post)}'
+        f'{_social_bar(post_id=post_id, likes=likes, comments=comments, liked=liked, csrf=csrf, can_interact=can_interact)}'
+        f'{_comment_thread(post_id=post_id, comments=social.get("comment_list") or [], csrf=csrf, can_interact=can_interact)}'
         "</div>"
         f"{remove}"
         "</article>"
+    )
+
+
+def _social_bar(
+    *,
+    post_id: int,
+    likes: int,
+    comments: int,
+    liked: bool,
+    csrf: str,
+    can_interact: bool,
+) -> str:
+    """Barra de acciones de una publicacion: reaccionar y comentar.
+
+    El corazon es un formulario POST y no un boton con JS: la reaccion es una
+    escritura y sin sesion no puede ocurrir, asi que el estado del servidor es
+    la unica verdad. Con sesion se alterna; sin ella el contador se muestra en
+    solo lectura, que es lo honesto: un visitante no tiene cuenta que reaccionar.
+    """
+    label = "Me gusta" if not liked else "Te gusta"
+    count = f'<span class="gx-count">{likes}</span>' if likes else ""
+    ccount = f'<span class="gx-count">{comments}</span>' if comments else ""
+
+    if can_interact:
+        heart = (
+            f'<form class="gx-act" method="post" action="/feed/{post_id}/me-gusta">'
+            f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+            f'<button type="submit" class="gx-like{" on" if liked else ""}" '
+            f'aria-pressed="{"true" if liked else "false"}" '
+            f'title="{label}">{_heart_svg()}<span>{label}</span>{count}</button></form>'
+        )
+    else:
+        heart = (
+            f'<span class="gx-act"><span class="gx-like off">'
+            f"{_heart_svg()}<span>Me gusta</span>{count}</span></span>"
+        )
+
+    return (
+        '<div class="gx-actions">'
+        f"{heart}"
+        f'<span class="gx-act gx-cmuted">{_bubble_svg()}<span>Comentarios</span>{ccount}</span>'
+        "</div>"
+    )
+
+
+def _comment_thread(
+    *, post_id: int, comments: list, csrf: str, can_interact: bool
+) -> str:
+    """Comentarios visibles y, con sesion, la caja para escribir uno."""
+    if not comments and not can_interact:
+        return ""
+
+    rows = "".join(
+        '<div class="gx-comment">'
+        f'<span class="gx-cav" aria-hidden="true">'
+        f'{_avatar_html((c.get("author") or {}).get("avatar"), (c.get("author") or {}).get("display_name") or "Jugador", size=26, cls="avsvg")}</span>'
+        '<div class="gx-cbody">'
+        f'<span class="gx-cname">{esc((c.get("author") or {}).get("display_name") or "Jugador")}</span>'
+        f'{verified_badge(size=13) if (c.get("author") or {}).get("is_verified") else ""}'
+        f'{rank_chip(c.get("rank"))}'
+        f'<p class="gx-ctext">{esc(c.get("body"))}</p>'
+        "</div></div>"
+        for c in comments
+    )
+
+    form = ""
+    if can_interact:
+        form = (
+            f'<form class="gx-cform" method="post" action="/feed/{post_id}/comentar">'
+            f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+            '<label class="gx-sr" for="gxc_' f'{post_id}">Escribe un comentario</label>'
+            f'<input id="gxc_{post_id}" name="body" maxlength="300" '
+            'placeholder="Escribe un comentario..." autocomplete="off">'
+            '<button type="submit" class="gx-btn gx-btn-sm">Enviar</button></form>'
+        )
+
+    return f'<div class="gx-thread">{rows}{form}</div>'
+
+
+def _heart_svg() -> str:
+    return (
+        '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" '
+        'stroke="currentColor" stroke-width="2" stroke-linejoin="round" '
+        'aria-hidden="true"><path d="M12 20.5S3.5 14.8 3.5 9.2A4.7 4.7 0 0 1 12 6.4'
+        'a4.7 4.7 0 0 1 8.5 2.8c0 5.6-8.5 11.3-8.5 11.3Z"/></svg>'
+    )
+
+
+def _bubble_svg() -> str:
+    return (
+        '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" '
+        'stroke="currentColor" stroke-width="2" stroke-linejoin="round" '
+        'aria-hidden="true"><path d="M20.5 12a8 8 0 0 1-11.6 7.1L3.5 20.5l1.4-5.4A8 8 0 1 1 '
+        '20.5 12Z"/></svg>'
     )
 
 
@@ -250,8 +401,14 @@ def feed_page(
     message_kind: str = "",
     toasts: list[dict] | None = None,
     nonce: str = "",
+    social: dict[int, dict] | None = None,
+    can_interact: bool = False,
 ) -> str:
-    """Portada social completa, lista para devolver como ``HTMLResponse``."""
+    """Portada social completa, lista para devolver como ``HTMLResponse``.
+
+    ``social`` trae, por id de publicacion, los comentarios y reacciones reales;
+    ``can_interact`` indica si hay sesion, que es lo unico que permite escribir.
+    """
     notice = _AVAILABLE_NOTICE if provider_available else _UNAVAILABLE_NOTICE
     if message:
         notice = (
@@ -263,9 +420,19 @@ def feed_page(
         f'<option value="{esc(r)}">{esc(r)}</option>' for r in allowed_regions
     )
 
+    counts = social or {}
     if posts:
         can_delete = bool(user)
-        cards = "".join(_post_card(p, can_delete=can_delete) for p in posts)
+        cards = "".join(
+            _post_card(
+                p,
+                can_delete=can_delete,
+                social=counts.get(int(p["id"])),
+                csrf=csrf,
+                can_interact=can_interact,
+            )
+            for p in posts
+        )
     else:
         cards = (
             '<div class="gx-empty"><h3>Todavia no hay publicaciones</h3>'

@@ -19,11 +19,12 @@ from __future__ import annotations
 import datetime as dt
 import re
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .db import SocialPost, User
+from .db import Follow, SocialPost, User
 from . import moderation
+from .ranks import ranks_for_users
 
 #: Longitud maxima del cuerpo de una publicacion. Coincide con la columna.
 MAX_POST_LENGTH = 500
@@ -181,12 +182,23 @@ def feed(
             SocialPost.allow_feed_publish.is_(True),
         )
     posts = list(session.execute(stmt.limit(limit)).scalars())
+    # El rango se resuelve por lote para todos los autores del feed: una consulta
+    # por tarjeta seria N+1 sobre una lista de hasta 30.
+    ranks = ranks_for_users(session, [p.user_id for p in posts])
     items: list[dict] = []
     for post in posts:
         row = post.to_dict()
         row["author"] = _author_chip(session, post.user_id)
+        row["rank"] = _rank_dict(ranks.get(post.user_id))
         items.append(row)
     return items
+
+
+def _rank_dict(rank) -> dict | None:
+    """Rango listo para pintar, o ``None`` si no hay cuenta detras."""
+    if rank is None:
+        return None
+    return {"key": rank.key, "label": rank.label, "color": rank.color}
 
 
 def count_posts(session: Session) -> int:
@@ -199,14 +211,16 @@ def counts_for_user(session: Session, user_id: int) -> dict[str, int]:
 
     Solo se devuelven numeros que existen en la base:
 
-    * ``posts``    -- publicaciones suyas sin retirar.
-    * ``in_feed``  -- de esas, las que marcó para difundir en la portada.
-    * ``likes``    -- suma de ``likes_added``, que solo tiene valor cuando hubo
+    * ``posts``     -- publicaciones suyas sin retirar.
+    * ``in_feed``   -- de esas, las que marcó para difundir en la portada.
+    * ``likes``     -- suma de ``likes_added``, que solo tiene valor cuando hubo
       una entrega *medida*. Las publicaciones sin medicion suman ``None`` y por
       eso quedan fuera de la suma, en vez de contar como cero.
+    * ``followers`` -- cuentas que le siguen, contadas de las aristas reales.
+    * ``following`` -- cuentas a las que sigue, de esas mismas aristas.
 
-    No hay ``followers``/``following``: el grafo de seguir no existe todavia, y
-    un cero o un numero inventado ahi seria una metrica fabricada.
+    Los dos ultimos salen de ``follows`` y no de una columna que alguien declare:
+    el grafo se recorre en cada lectura, asi que no pueden desincronizarse.
     """
     stmt = select(SocialPost).where(
         SocialPost.user_id == user_id,
@@ -218,4 +232,28 @@ def counts_for_user(session: Session, user_id: int) -> dict[str, int]:
         "posts": len(posts),
         "in_feed": sum(1 for p in posts if p.allow_feed_publish),
         "likes": sum(measured),
+        "followers": count_followers(session, user_id),
+        "following": count_following(session, user_id),
     }
+
+
+def count_followers(session: Session, user_id: int) -> int:
+    """Cuentas que siguen a ``user_id``, contadas de las aristas reales."""
+    return int(
+        session.execute(
+            select(func.count())
+            .select_from(Follow)
+            .where(Follow.followee_id == int(user_id))
+        ).scalar_one()
+    )
+
+
+def count_following(session: Session, user_id: int) -> int:
+    """Cuentas a las que ``user_id`` sigue, contadas de las aristas reales."""
+    return int(
+        session.execute(
+            select(func.count())
+            .select_from(Follow)
+            .where(Follow.follower_id == int(user_id))
+        ).scalar_one()
+    )

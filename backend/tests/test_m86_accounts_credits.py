@@ -548,9 +548,18 @@ class TestAccountRoutes:
         assert "20 creditos" in body
 
     def test_the_account_cookie_is_path_scoped(self, client, state_home):
+        """La cookie de cuenta se envia a todo el sitio, no solo a ``/cuenta``.
+
+        El acotado a ``/cuenta`` hacia que el navegador no enviara la sesion a
+        ``/galaxy``: la campana de avisos y el feed con sesion quedaban mudos.
+        El ambito de ``Path`` no es una frontera de seguridad real entre
+        rutas del mismo origen (la defensa es HttpOnly + SameSite + CSRF), asi
+        que la sesion se sirve desde la raiz y funciona en toda la consola.
+        """
         response = _register(client)
         header = response.headers.get("set-cookie", "")
-        assert "Path=/cuenta" in header
+        assert "Path=/" in header
+        assert "Path=/cuenta" not in header
 
     def test_the_cookie_is_httponly(self, client, state_home):
         response = _register(client)
@@ -746,3 +755,29 @@ class TestViewportAllowsZoom:
         )
         assert "user-scalable=no" not in content
         assert "maximum-scale" not in content
+
+
+# =========================================================================== #
+# 6. Sesiones y dispositivos (M96)
+# =========================================================================== #
+class TestSessionsPage:
+    """La pantalla de sesiones dice la verdad sobre el modelo de tokens."""
+
+    def test_it_requires_a_session(self, client, state_home):
+        r = client.get("/cuenta/sesiones", follow_redirects=False)
+        assert r.status_code == 303
+        assert r.headers["location"].startswith("/cuenta")
+
+    def test_it_shows_the_current_session_expiry(self, client, state_home):
+        _register(client)
+        body = client.get("/cuenta/sesiones").text
+        assert "Sesion en este navegador" in body
+        assert "Caduca" in body
+        # No se inventa una lista de dispositivos: se dice que no existe.
+        assert "no guarda un registro de dispositivos" in body
+
+    def test_it_offers_a_csrf_protected_logout(self, client, state_home):
+        _register(client)
+        body = client.get("/cuenta/sesiones").text
+        assert 'action="/cuenta/salir"' in body
+        assert 'name="csrf_token"' in body

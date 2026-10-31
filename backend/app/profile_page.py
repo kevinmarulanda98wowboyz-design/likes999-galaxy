@@ -597,6 +597,49 @@ def _level_card(movements: int, *, days: int | None) -> str:
     )
 
 
+def _rank_card(
+    *, rank: dict | None, score: int, missing: int, span: int
+) -> str:
+    """Rango de actividad (M93), con su progreso hacia el escalon siguiente.
+
+    El rango sale de lo que la cuenta ha hecho de verdad (publicar, seguidores,
+    comentarios y likes dados), no de una compra. La barra solo aparece cuando
+    hay un escalon por delante: en la cima, un porcentaje inventado seria
+    decoracion, y aqui no se pinta lo que no existe.
+    """
+    if not rank:
+        return ""
+    label = str(rank.get("label") or "")
+    color = str(rank.get("color") or "#e6c169")
+    if span > 0:
+        pct = min(100, max(0, int(round((span - missing) * 100 / span))))
+        bar = (
+            f'<div class="pbar" role="progressbar" aria-valuenow="{pct}" '
+            f'aria-valuemin="0" aria-valuemax="100" aria-label="Progreso de rango">'
+            f'<span style="width:{pct}%;background:{esc(color)}"></span></div>'
+            f'<p class="pdim" style="margin:8px 0 0">Faltan {int(missing)} puntos de '
+            "actividad para el siguiente rango.</p>"
+        )
+    else:
+        bar = (
+            '<p class="pdim" style="margin:8px 0 0">Rango maximo alcanzado. '
+            "Se mantiene con la actividad.</p>"
+        )
+    return (
+        '<section class="pcard">'
+        + _phead(
+            "Rango de actividad",
+            "shieldstar",
+            "gold",
+            right=f'<span class="ptag" style="color:{esc(color)}">{esc(label)}</span>',
+        )
+        + f'<p class="pdim" style="margin:0 0 10px">Puntuacion de actividad: '
+        f"<b>{int(score)}</b> · Se gana publicando, comentando y participando.</p>"
+        + bar
+        + "</section>"
+    )
+
+
 def _plan_card(*, can_send: bool, reason: str, remaining: str) -> str:
     """Estado del plan: hoy todas las cuentas de la web son gratuitas.
 
@@ -758,7 +801,7 @@ def _avatar_picker(current: str, *, csrf: str) -> str:
             "Tu avatar",
             "user",
             "violet",
-            right='<span class="ptag">6 estilos</span>',
+            right=f'<span class="ptag">{len(AVATARS)} estilos</span>',
         )
         + '<p class="pdim">Elige como quieres aparecer. Se guarda en tu cuenta al '
         "instante.</p>"
@@ -1009,6 +1052,10 @@ def profile_page(
     message: str = "",
     message_kind: str = "",
     social: dict[str, int] | None = None,
+    rank: dict | None = None,
+    rank_score: int = 0,
+    rank_missing: int = 0,
+    rank_span: int = 0,
 ) -> str:
     """Render de ``/cuenta/perfil``. Requiere sesion: el llamante ya la ha verificado."""
     current = str(user.get("avatar", "")) or DEFAULT_AVATAR
@@ -1045,9 +1092,8 @@ def profile_page(
     )
 
     # Cabecera de red social con contadores *reales*. Se pintan solo los que
-    # tienen una fuente medida: publicaciones, difundidas y likes entregados.
-    # No se muestran "Seguidores" ni "Siguiendo" porque el grafo de seguir aun
-    # no existe; un cero ahi no seria un dato, seria un hueco disfrazado.
+    # tienen una fuente medida: publicaciones, difundidas, likes entregados y,
+    # desde M92, el grafo de seguir (que ya existe y mueve sus contadores).
     stats = social or {}
     social_row = ""
     if stats:
@@ -1055,6 +1101,8 @@ def profile_page(
             '<div class="pfsocial">'
             + _stat("Publicaciones", str(int(stats.get("posts", 0))))
             + _stat("En el feed", str(int(stats.get("in_feed", 0))))
+            + _stat("Seguidores", str(int(stats.get("followers", 0))))
+            + _stat("Siguiendo", str(int(stats.get("following", 0))))
             + _stat("Likes entregados", str(int(stats.get("likes", 0))), tone="gold")
             + "</div>"
         )
@@ -1098,10 +1146,18 @@ def profile_page(
         + "</div>"
         + "</section>"
         + _bio_editor(user, csrf=csrf)
+        + '<div id="preferencias"></div>'
         + _player_editor(user, csrf=csrf)
+        + '<div id="personalizacion"></div>'
         + _cover_picker(cover, csrf=csrf)
         + _avatar_picker(current, csrf=csrf)
         + _level_card(movements, days=days)
+        + _rank_card(
+            rank=rank,
+            score=rank_score,
+            missing=rank_missing,
+            span=rank_span,
+        )
         + _potenciar_card(
             csrf=csrf,
             can_send=can_send,

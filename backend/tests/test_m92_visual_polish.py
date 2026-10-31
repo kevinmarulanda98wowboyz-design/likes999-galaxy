@@ -98,7 +98,15 @@ class TestHonestProfileCounters:
         user, _ = accounts.register(session, email="a@example.com", password="x12345678")
         session.commit()
         counts = social_feed.counts_for_user(session, user.id)
-        assert counts == {"posts": 0, "in_feed": 0, "likes": 0}
+        # M92 anadio el grafo social: los seguidores son una cuenta real (0 en
+        # una cuenta recien creada), no un hueco ni un numero inventado.
+        assert counts == {
+            "posts": 0,
+            "in_feed": 0,
+            "likes": 0,
+            "followers": 0,
+            "following": 0,
+        }
 
     def test_only_measured_likes_are_summed(self, session):
         """Una publicacion sin ``likes_added`` no aporta 0: no aporta nada.
@@ -146,19 +154,21 @@ class TestHonestProfileCounters:
         session.commit()
         assert social_feed.counts_for_user(session, user.id)["posts"] == 0
 
-    def test_the_profile_does_not_invent_followers(self, client, session):
-        """No hay grafo de seguir: el perfil no puede mostrar "Seguidores"."""
-        _register(client)
-        body = client.get("/cuenta/perfil").text
-        assert "Seguidores" not in body
-        assert "Siguiendo" not in body
-
     def test_the_profile_shows_the_real_counters(self, client, session):
+        """Desde M92 hay grafo social: los contadores se pintan y son reales.
+
+        La cuenta recien creada no tiene seguidores ni sigue a nadie, asi que el
+        perfil debe mostrar ceros, no cifras de adorno.
+        """
         _register(client)
         body = client.get("/cuenta/perfil").text
         assert "Publicaciones" in body
         assert "En el feed" in body
         assert "Likes entregados" in body
+        assert "Seguidores" in body
+        assert "Siguiendo" in body
+        # Los cinco contadores de una cuenta nueva son cero: ninguno inventado.
+        assert body.count(">0<") >= 5 or 'class="scount">0' in body
 
 
 # =========================================================================== #

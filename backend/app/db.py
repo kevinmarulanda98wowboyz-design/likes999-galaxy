@@ -348,6 +348,14 @@ class User(Base):
     following_count: Mapped[int] = mapped_column(Integer, default=0)
     likes_received_count: Mapped[int] = mapped_column(Integer, default=0)
 
+    #: UTC de la ultima vez que el usuario abrio el centro de notificaciones.
+    #: Es una marca de tiempo y no un ``flag`` por alerta: las alertas se derivan
+    #: de filas ajenas (un follow, un comentario), y marcarlas una a una seria
+    #: escribir en el registro de otra persona.
+    notifications_seen_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
     __table_args__ = (
         CheckConstraint("credits_balance >= 0", name="ck_users_credits_non_negative"),
         CheckConstraint("sends_today >= 0", name="ck_users_sends_non_negative"),
@@ -450,6 +458,78 @@ class SocialPost(Base):
             "is_official": bool(self.is_official),
             "allow_feed_publish": bool(self.allow_feed_publish),
         }
+
+
+class Follow(Base):
+    """Una relacion de seguimiento entre dos cuentas (M92).
+
+    ``follower_id`` sigue a ``followee_id``. Es una tabla de aristas y no una
+    lista en ``users`` porque el grafo se recorre en los dos sentidos: quien me
+    sigue y a quien sigo son consultas distintas sobre la misma fila.
+
+    La pareja es unica: seguir dos veces a la misma cuenta es la misma arista, y
+    sin este indice un doble POST dejaria el contador de seguidores en 2 sin que
+    nadie haya ganado un seguidor. Nadie puede seguirse a si mismo: lo impide el
+    ``CHECK``, no solo el codigo, porque el codigo puede olvidarse.
+    """
+
+    __tablename__ = "follows"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    follower_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    followee_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+    __table_args__ = (
+        Index("uq_follows_pair", "follower_id", "followee_id", unique=True),
+        CheckConstraint("follower_id != followee_id", name="ck_follows_not_self"),
+    )
+
+
+class PostComment(Base):
+    """Comentario de una publicacion del feed (M92).
+
+    Igual que la publicacion, el texto se guarda normalizado y se escapa al
+    pintar. Pasa por el mismo filtro de moderacion en el servidor. El autor o el
+    dueno de la publicacion pueden retirarlo marcando ``deleted_at``.
+    """
+
+    __tablename__ = "post_comments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("social_posts.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    body: Mapped[str] = mapped_column(String(300), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    deleted_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class PostLike(Base):
+    """Reaccion "me gusta" de una cuenta sobre una publicacion (M92).
+
+    Una fila por pareja (publicacion, cuenta): el contador que ve el visitante
+    es ``COUNT(*)`` de estas filas, no un numero que el autor declare. Volver a
+    pulsar no suma, y por eso el indice es unico.
+    """
+
+    __tablename__ = "post_likes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("social_posts.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+    __table_args__ = (
+        Index("uq_post_likes_pair", "post_id", "user_id", unique=True),
+    )
 
 
 class CreditLedger(Base):
@@ -1090,6 +1170,8 @@ _USER_SOCIAL_COLUMNS: dict[str, str] = {
     "followers_count": "INTEGER DEFAULT 0",
     "following_count": "INTEGER DEFAULT 0",
     "likes_received_count": "INTEGER DEFAULT 0",
+    #: M94: ultima apertura del centro de notificaciones. Nula = nunca abierto.
+    "notifications_seen_at": "DATETIME",
 }
 
 

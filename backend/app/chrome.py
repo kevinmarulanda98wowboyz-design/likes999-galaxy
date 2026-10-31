@@ -1705,7 +1705,6 @@ body.gx-feed .foot{color:var(--gx-dim3)}
   letter-spacing:-.02em;color:#f3f6fc;
 }
 .gx-lead{margin:0 0 18px;color:var(--gx-dim2);font-size:16px;max-width:62ch}
-.gx-actions{display:flex;flex-wrap:wrap;gap:10px}
 .gx-btn{
   display:inline-flex;align-items:center;gap:8px;border:0;cursor:pointer;
   font:inherit;font-weight:700;font-size:14px;padding:11px 18px;border-radius:12px;
@@ -1766,6 +1765,11 @@ body.gx-feed .foot{color:var(--gx-dim3)}
   font-weight:750;font-size:15px;color:#231703;letter-spacing:.02em;
   background:linear-gradient(140deg,#ffe9b8,#e6c169 55%,#c9a34d);
 }
+.gx-av .avsvg,.gx-cav .avsvg{width:100%;height:100%;display:block;border-radius:50%}
+.gx-av-ver{
+  box-shadow:0 0 0 2px #FFD700,0 0 12px rgba(255,215,0,.55);
+}
+.gx-cav .avsvg{width:26px;height:26px}
 .gx-body{min-width:0;flex:1}
 .gx-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .gx-name{font-weight:700;color:#f3f6fc;font-size:15px}
@@ -1793,6 +1797,59 @@ body.gx-feed .foot{color:var(--gx-dim3)}
 }
 .gx-card h3{margin:0 0 7px;font-size:14.5px;color:#f3f6fc}
 .gx-dim{margin:0;color:var(--gx-dim2);font-size:13.5px;line-height:1.5}
+
+/* Barra de acciones: reaccionar y comentar. Los dos gestos viven bajo el texto,
+   separados por un filete fino, como en cualquier muro moderno. */
+.gx-actions{
+  display:flex;align-items:center;gap:6px;margin-top:11px;padding-top:9px;
+  border-top:1px solid var(--gx-line-soft)}
+.gx-act{margin:0;display:inline-flex}
+.gx-like,.gx-act>span.gx-like{
+  display:inline-flex;align-items:center;gap:6px;border:0;cursor:pointer;
+  background:transparent;font:inherit;font-size:13px;font-weight:650;
+  color:var(--gx-dim2);padding:5px 9px;border-radius:9px;
+  transition:color .15s,background .15s}
+.gx-like:hover{background:rgba(230,193,105,.10);color:var(--gold2)}
+.gx-like.on{color:#ff8fa3}
+.gx-like.on svg{fill:#ff8fa3;stroke:#ff8fa3}
+.gx-like.off{cursor:default}
+.gx-cmuted{color:var(--gx-dim3);font-size:13px;font-weight:600;
+  display:inline-flex;align-items:center;gap:6px;padding:5px 9px}
+.gx-count{
+  font-weight:750;font-size:12px;color:var(--gx-dim2);
+  background:rgba(255,255,255,.07);border-radius:999px;padding:1px 7px;min-width:18px;
+  text-align:center}
+.gx-btn-sm{font-size:12.5px;padding:8px 13px;border-radius:10px}
+
+/* M93: medalla de rango por actividad, junto al nombre del autor. El color lo
+   trae la variable --rc desde el servidor, para que la tabla de rangos viva en
+   un solo sitio (app/ranks.py) y no duplicada en la hoja. */
+.gx-rankbadge{
+  display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:750;
+  color:var(--rc,#e6c169);background:color-mix(in srgb,var(--rc,#e6c169) 14%,transparent);
+  border:1px solid color-mix(in srgb,var(--rc,#e6c169) 38%,transparent);
+  border-radius:999px;padding:1px 7px 1px 5px;letter-spacing:.2px;
+  text-transform:uppercase;white-space:nowrap;vertical-align:middle}
+.gx-rankbadge svg{width:12px;height:12px;flex:0 0 auto}
+
+/* Hilo de comentarios: sangrado bajo la publicacion, cada uno con su avatar. */
+.gx-thread{margin-top:10px;padding-top:10px;border-top:1px solid var(--gx-line-soft);
+  display:flex;flex-direction:column;gap:9px}
+.gx-comment{display:flex;gap:9px;align-items:flex-start}
+.gx-cav{
+  flex:0 0 26px;width:26px;height:26px;border-radius:50%;display:grid;
+  place-items:center;font-size:10.5px;font-weight:750;color:#231703;
+  background:linear-gradient(140deg,#ffe9b8,#e6c169 60%,#c9a34d)}
+.gx-cbody{min-width:0;flex:1;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.gx-cname{font-weight:700;font-size:13px;color:#f3f6fc}
+.gx-ctext{margin:0;font-size:13.5px;color:#dde3ee;line-height:1.45;
+  word-wrap:break-word;flex:1 1 100%}
+.gx-cform{display:flex;gap:8px;align-items:center}
+.gx-cform input{
+  flex:1;min-width:0;border-radius:11px;padding:9px 12px;
+  border:1px solid var(--gx-line-soft);background:rgba(5,8,11,.55);
+  font:inherit;font-size:13.5px;color:var(--gx-txt)}
+.gx-cform input:focus{outline:2px solid rgba(230,193,105,.5);outline-offset:1px}
 
 /* Desglose de likes entregados. El verde brillante marca un dato real: solo se
    pinta cuando la publicacion nace de una orden con likes certificados. */
@@ -2105,10 +2162,13 @@ def head(title: str, *, body_attrs: str = "", description: str = "") -> str:
 _MENU_SECONDARY: tuple[tuple[str, str, str], ...] = (
     ("user", "Mi perfil", "/cuenta/perfil"),
     ("crown", "Mi cuenta y creditos", "/cuenta"),
+    ("star", "Avatar y portada", "/cuenta/perfil#personalizacion"),
+    ("gear", "Preferencias del perfil", "/cuenta/perfil#preferencias"),
+    ("shieldstar", "Sesiones y dispositivos", "/cuenta/sesiones"),
+    ("shield", "Centro de privacidad y actividad", "/privacidad"),
     ("cart", "Tienda / API Keys", "/vendedores"),
     ("chart", "Consulta publica de UID", "/consulta"),
-    ("help", "Como funciona", "/portal"),
-    ("shield", "Privacidad y terminos", "/privacidad"),
+    ("help", "Soporte y terminos", "/portal"),
 )
 
 #: Iconos del desplegable, en el mismo trazo de 24x24 que el resto del tema.
@@ -2119,6 +2179,9 @@ _MNAV_ICONS: dict[str, str] = {
     "chart": "M4 20V9m5 11V4m5 16v-7m5 7V7",
     "help": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.6 9.2a2.5 2.5 0 1 1 3.6 2.2c-.8.5-1.2 1-1.2 1.9M12 17h.01",
     "shield": "M12 3l7 3v5.5c0 4.3-3 8-7 9.5-4-1.5-7-5.2-7-9.5V6l7-3Z",
+    "star": "M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3Z",
+    "gear": "M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4ZM19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 2.6 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9.5 4.1a2 2 0 1 1 4 0A1.7 1.7 0 0 0 16.4 5.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21.4 11a2 2 0 1 1 0 4Z",
+    "shieldstar": "M12 3l7.5 3v5.5c0 4.3-3 8.2-7.5 9.5-4.5-1.3-7.5-5.2-7.5-9.5V6L12 3Zm0 5l1.4 2.8 3.1.4-2.2 2.2.5 3.1-2.8-1.5-2.8 1.5.5-3.1-2.2-2.2 3.1-.4L12 8Z",
 }
 
 

@@ -24,7 +24,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import social_graph as sg
-from app.db import Follow, PostComment, PostLike, SessionLocal, SocialPost, User, init_db
+from app.db import Follow, PostComment, PostLike, SocialPost, User
 from app.main import app
 
 
@@ -32,26 +32,6 @@ from app.main import app
 def client(temp_db):
     with TestClient(app) as c:
         yield c
-
-
-@pytest.fixture()
-def session(tmp_path, monkeypatch):
-    db = tmp_path / "m92.db"
-    monkeypatch.setenv("LIKES999_DATABASE_URL", f"sqlite:///{db}")
-    import importlib
-
-    from app import config as config_mod
-
-    importlib.reload(config_mod)
-    from app import db as db_mod
-
-    importlib.reload(db_mod)
-    init_db()
-    s = db_mod.SessionLocal()
-    try:
-        yield s
-    finally:
-        s.close()
 
 
 def _user(session, email: str, name: str) -> User:

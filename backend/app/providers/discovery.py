@@ -21,6 +21,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from ..brand import BRAND
+
 #: Verification levels, strongest first. Never inflated.
 LEVELS = ("documentado", "observado", "reportado", "no_verificado")
 
@@ -580,7 +582,7 @@ def catalog() -> list[ProviderRecord]:
             key="simulated",
             name="Adaptador interno (este proyecto)",
             kind="repositorio",
-            operator="LIKES999 GALAXY",
+            operator=BRAND.full_name,
             level="documentado",
             license="Codigo propio del repositorio",
             methods=("local",),

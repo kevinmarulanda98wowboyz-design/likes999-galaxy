@@ -6,6 +6,7 @@ import json
 import re
 
 from .config import settings
+from .domain import MAX_LIKES_PER_REQUEST
 
 _UID_RE = re.compile(r"^[0-9]+$")
 
@@ -118,8 +119,10 @@ def normalize_amount(raw: object) -> int:
     amount = int(raw)
     if amount < 0:
         raise ValidationError("cantidad_invalida", "La cantidad no puede ser negativa.")
-    if amount > 1000:
-        raise ValidationError("cantidad_excesiva", "La cantidad maxima es 1000.")
+    if amount > MAX_LIKES_PER_REQUEST:
+        raise ValidationError(
+            "cantidad_excesiva", f"La cantidad maxima es {MAX_LIKES_PER_REQUEST}."
+        )
     return amount
 
 

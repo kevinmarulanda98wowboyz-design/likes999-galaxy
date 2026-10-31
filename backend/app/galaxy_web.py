@@ -35,6 +35,7 @@ Honesty rules the markup and the script both enforce
 from __future__ import annotations
 
 from . import chrome
+from .domain import MAX_LIKES_PER_REQUEST
 from .html import esc
 
 # --------------------------------------------------------------------------- #
@@ -528,7 +529,7 @@ def vendors_panel(
         'required maxlength="8" placeholder="BR, SAC, US, NA"></div>'
         "</div>"
         '<label for="v_amount">Cantidad</label>'
-        '<input id="v_amount" name="amount" type="number" min="1" max="1000" value="10">'
+        f'<input id="v_amount" name="amount" type="number" min="1" max="{MAX_LIKES_PER_REQUEST}" value="10">'
         '<button class="btn vio" type="submit" style="margin-top:16px">Registrar orden</button>'
         "</form></div>"
         '<div class="panel"><form method="post" action="/vendedores/logout">'

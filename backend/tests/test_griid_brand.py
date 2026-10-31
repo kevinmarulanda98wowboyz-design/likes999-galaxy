@@ -80,3 +80,36 @@ class TestKeepAliveProbe:
 
         monkeypatch.setattr(main.db_module, "get_session", _boom)
         assert client.get("/healthz").status_code == 200
+
+
+class TestLikeAmountCeiling:
+    """Tope de likes por solicitud: 6.000, la cuota diaria del plan Elite."""
+
+    def test_ceiling_is_6000(self):
+        from app.domain import MAX_LIKES_PER_REQUEST
+
+        assert MAX_LIKES_PER_REQUEST == 6000
+
+    def test_ceiling_covers_every_plan_in_one_request(self):
+        from app.domain import MAX_LIKES_PER_REQUEST
+        from app.plans import PLANS
+
+        # Cada plan, Elite incluido, cabe en una sola solicitud.
+        assert max(p.likes_per_day for p in PLANS) <= MAX_LIKES_PER_REQUEST
+
+    def test_schema_accepts_the_ceiling_and_rejects_beyond_it(self):
+        from app.domain import MAX_LIKES_PER_REQUEST
+        from app.schemas import LikeRequestIn
+
+        assert LikeRequestIn(uid="1", region="BR", amount=MAX_LIKES_PER_REQUEST).amount == 6000
+        with pytest.raises(ValueError):
+            LikeRequestIn(uid="1", region="BR", amount=MAX_LIKES_PER_REQUEST + 1)
+
+    def test_order_endpoint_rejects_beyond_the_ceiling(self, client):
+        from app.domain import MAX_LIKES_PER_REQUEST
+
+        r = client.post(
+            "/api/requests",
+            json={"uid": "449151906", "region": "BR", "amount": MAX_LIKES_PER_REQUEST + 1},
+        )
+        assert r.status_code in (401, 403, 422)

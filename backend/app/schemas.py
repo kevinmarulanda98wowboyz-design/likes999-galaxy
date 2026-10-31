@@ -4,11 +4,18 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
+from .domain import MAX_LIKES_PER_REQUEST
+
 
 class LikeRequestIn(BaseModel):
     uid: str | int = Field(..., description="UID numerico de Free Fire.")
     region: str = Field(..., description="Codigo de region, p.ej. BR, SAC, US, NA.")
-    amount: int = Field(0, ge=0, le=1000, description="Cantidad solicitada.")
+    amount: int = Field(
+        0,
+        ge=0,
+        le=MAX_LIKES_PER_REQUEST,
+        description="Cantidad solicitada.",
+    )
     #: Optional client-supplied key to make retries idempotent.
     idempotency_key: str = Field("", max_length=64)
 
@@ -313,7 +320,12 @@ class SandboxDispatchIn(BaseModel):
 
     uid: str = Field(..., min_length=1, max_length=32, description="UID numerico de Free Fire.")
     region: str = Field(..., min_length=2, max_length=8, description="BR | SAC | US | NA")
-    amount: int = Field(1, ge=0, le=1000, description="Likes a solicitar al sandbox.")
+    amount: int = Field(
+        1,
+        ge=0,
+        le=MAX_LIKES_PER_REQUEST,
+        description="Likes a solicitar al sandbox.",
+    )
     url: str = Field(
         "", max_length=2048, description="URL del sandbox autorizado (debe estar en la lista blanca)."
     )
@@ -762,7 +774,7 @@ class VerificationPolicyOut(BaseModel):
 # PROVIDER GATEWAY
 # --------------------------------------------------------------------------- #
 class GatewayEstimateIn(BaseModel):
-    amount: int = Field(..., ge=1, le=1000)
+    amount: int = Field(..., ge=1, le=MAX_LIKES_PER_REQUEST)
     region: str = Field("", description="Opcional; si se indica, se comprueba.")
     package_code: str = Field("", max_length=64)
 

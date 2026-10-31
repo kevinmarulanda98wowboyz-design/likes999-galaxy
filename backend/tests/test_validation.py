@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from app.domain import MAX_LIKES_PER_REQUEST
 from app.validation import (
     ValidationError,
     normalize_amount,
@@ -81,13 +82,18 @@ class TestNormalizeAmount:
     def test_accepts_positive(self):
         assert normalize_amount(100) == 100
 
+    def test_accepts_the_top_of_the_range(self):
+        """El plan Elite pide 6.000 al dia; el tope por solicitud lo cubre."""
+        assert MAX_LIKES_PER_REQUEST == 6000
+        assert normalize_amount(MAX_LIKES_PER_REQUEST) == 6000
+
     def test_rejects_negative(self):
         with pytest.raises(ValidationError):
             normalize_amount(-1)
 
     def test_rejects_excessive(self):
         with pytest.raises(ValidationError) as exc:
-            normalize_amount(10_000)
+            normalize_amount(MAX_LIKES_PER_REQUEST + 1)
         assert exc.value.code == "cantidad_excesiva"
 
     def test_rejects_non_numeric(self):

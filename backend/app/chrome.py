@@ -1,7 +1,7 @@
 """Single source of truth for the public web interface's visual identity.
 
 Why this module exists
-----------------------
+------
 The project grew three palettes and two page "chrome" systems (header, footer,
 test bar): the premium/cyberpunk skin on ``/galaxy`` and ``/vendedores``, an
 older amber skin on the landing, portal and privacy pages, and a near-duplicate
@@ -47,6 +47,15 @@ PREMIUM_STYLE = r"""
  --txt:#e9e6df;--dim:#a49e91;--dim2:#7a7469;
  --ok:#e6c169;--warn:#e8a33d;--bad:#e07a8b;--info:#7aa9e8;
  --r:18px;--r-sm:12px;--sh:0 22px 55px -28px rgba(0,0,0,.6);
+ /* Tokens del pase premium: radios mas generosos, sombras en dos capas (una
+    profunda que separa la caja del fondo y una interior clara que simula el
+    canto del cristal) y halos de color para los difuminados. */
+ --r-lg:22px;--r-xl:26px;
+ --sh-2:0 30px 70px -34px rgba(0,0,0,.98),0 2px 6px rgba(0,0,0,.5);
+ --sh-in:inset 0 1px 0 rgba(255,255,255,.055);
+ --halo-gold:rgba(230,193,105,.20);--halo-violet:rgba(168,120,232,.18);
+ --halo-cyan:rgba(122,169,232,.16);--halo-amber:rgba(232,163,61,.17);
+ --halo-rose:rgba(214,120,190,.15);
  /* Tokens del armazon y de la consola. Antes vivian en el :root propio de la
     consola; al compartir una sola hoja hay que declararlos aqui o cada var()
     que los use queda invalida (botones sin degradado, tarjetas sin fondo). */
@@ -69,6 +78,10 @@ PREMIUM_STYLE = r"""
 img,svg{-webkit-user-drag:none;user-drag:none;-webkit-touch-callout:none}
 img{pointer-events:none}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+/* El brillo de esquina de las tarjetas (``.card::after``) sale unos 48 px del
+   borde. En un movil eso anadia scroll horizontal a toda la pagina, asi que el
+   recorte se hace en el documento y no se toca el efecto. */
+html,body{overflow-x:clip}
 /* iOS ignora ``user-scalable=no`` desde la version 10: el doble toque seguia
    ampliando la pagina. ``manipulation`` desactiva ese zoom de doble toque y
    deja intactos el desplazamiento y el pellizco del propio navegador. */
@@ -89,6 +102,19 @@ body{
  font:15px/1.55 var(--fbody);
  -webkit-text-size-adjust:100%
 }
+/* La interfaz no es un documento para editar: es una aplicacion. Arrastrar
+   sobre una tarjeta seleccionaba el texto y dejaba la pagina "pintada" de
+   azul, como si fuera un editor. El texto sigue siendo copiable donde de
+   verdad importa (codigo, UID, API keys, correo y saldo) porque esos bloques
+   vuelven a habilitarlo mas abajo. */
+body{-webkit-user-select:none;user-select:none}
+input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text}
+/* Datos que el usuario tiene que poder copiar: claves de API, UID, correo,
+   saldo y codigo. Todo lo demas (titulos, botones, etiquetas) queda fuera de
+   la seleccion, que era lo que hacia parecer la web un editor de texto. */
+.mono,.uid,.rval,.code,.codewrap,pre,code,kbd,samp,.copytext,
+.pval,.pname,.cnum,table td,table th
+ {-webkit-user-select:text;user-select:text}
 a{color:var(--gold2);text-decoration:none}
 a:hover{text-decoration:underline}
 /* ---- header ---- */
@@ -368,11 +394,12 @@ footer.foot{border-top:1px solid var(--line);margin-top:14px;padding:12px 16px;
  white-space:nowrap}
 .social a:hover{color:var(--gold2);text-decoration-color:var(--gold2)}
 .social a svg{display:none}
-/* Chip del desarrollador: texto subrayado, sin caja ni relleno. */
+/* Chip del desarrollador: texto subrayado, sin caja. El relleno vertical sube
+   el area tactil a 24 px, el minimo comodo para un dedo. */
 .devtt{display:inline-flex;align-items:center;gap:6px;
  color:var(--dim);font-weight:700;font-size:12px;text-decoration:underline;
  text-underline-offset:3px;text-decoration-color:rgba(230,193,105,.45);
- white-space:nowrap}
+ white-space:nowrap;padding:5px 2px;min-height:24px}
 .devtt:hover{color:var(--gold2);text-decoration-color:var(--gold2)}
 .devtt svg{width:14px;height:14px;flex:0 0 auto;color:var(--gold2)}
 .devtt .devt{font-variant-numeric:tabular-nums}
@@ -401,11 +428,13 @@ footer.foot{border-top:1px solid var(--line);margin-top:14px;padding:12px 16px;
 .slot .scta{margin:6px 0 0}
 .slot .scta a{color:var(--gold);font-weight:700;font-size:12.5px;text-decoration:none}
 .slot .scta a:hover{text-decoration:underline}
-/* Footer social bar: texto subrayado, no botones ni cajas. */
-.social{display:inline-flex;flex-wrap:wrap;gap:12px;margin:0}
+/* Footer social bar: texto subrayado, no botones ni cajas. Con relleno vertical
+   el area tactil llega a los 24 px minimos sin cambiar el aspecto del texto. */
+.social{display:inline-flex;flex-wrap:wrap;gap:2px 12px;margin:0}
 .social a{display:inline-flex;align-items:center;gap:6px;color:var(--dim);
  font-size:12px;font-weight:600;text-decoration:underline;text-underline-offset:3px;
- text-decoration-color:rgba(230,193,105,.40);white-space:nowrap}
+ text-decoration-color:rgba(230,193,105,.40);white-space:nowrap;
+ padding:5px 2px;min-height:24px}
 .social a:hover{color:var(--gold2);text-decoration-color:var(--gold2)}
 .social a svg{display:none}
 /* M72 — premium card polish. Slightly stronger depth and a text-shadow on the
@@ -640,6 +669,104 @@ body[data-shell="app"] .gxcard::before{opacity:.6}
 body[data-shell="app"] .appcard .banner{margin:-14px -14px 12px}
 body[data-shell="app"] .appcard .banner svg{height:118px}
 /* ---- Mi perfil (M88) ---- */
+/* M89: perfil tipo red social */
+/* Portada a sangre con el avatar circular montado encima. El anillo neon es un
+   anillo real (dos sombras), no un borde: asi el recorte circular del SVG no
+   queda recortado por un borde cuadrado. */
+.pfw{max-width:720px}
+.pfhero{margin-top:12px;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);
+ background:linear-gradient(180deg,rgba(28,28,33,.72),rgba(16,17,20,.9));
+ box-shadow:var(--sh)}
+.pfcover{position:relative;aspect-ratio:3/1;overflow:hidden;background:#0d0f12}
+.pfcover .covsvg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pfcover-veil{position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(180deg,transparent 45%,rgba(10,11,14,.55) 100%)}
+.pfcover-tag{position:absolute;right:10px;top:10px;font-size:10px;font-weight:700;
+ letter-spacing:.14em;text-transform:uppercase;color:var(--goldw);
+ padding:4px 9px;border-radius:999px;background:rgba(10,11,14,.55);
+ border:1px solid rgba(230,193,105,.35);backdrop-filter:blur(3px)}
+.pfid{position:relative;display:flex;align-items:flex-end;gap:14px;
+ padding:0 18px;margin-top:-48px}
+.pfav{flex:0 0 auto;line-height:0;border-radius:50%;position:relative;
+ /* Anillo neon: halo interior calido, borde dorado fino y sombra de profundidad.
+    Dos capas de suavizado dan el efecto de cristal sin un borde duro. */
+ box-shadow:0 0 0 3px rgba(10,11,14,.92),
+            0 0 0 4.5px rgba(230,193,105,.75),
+            0 0 22px 2px rgba(230,193,105,.42),
+            0 18px 38px -14px rgba(0,0,0,.85);
+ background:radial-gradient(circle at 50% 35%,#1b2026,#0b0d10)}
+.pfav .avsvg{display:block;border-radius:50%}
+.pfwho{min-width:0;padding-bottom:8px;flex:1 1 auto}
+.pfname{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;margin:0;
+ font-family:var(--fcond);font-size:30px;line-height:1.05;font-weight:800;
+ letter-spacing:.5px;text-shadow:0 3px 18px rgba(0,0,0,.6)}
+.pfhandle{font-family:var(--fsans);font-size:12.5px;font-weight:600;
+ color:var(--dim2);letter-spacing:0}
+.pfmeta{margin:6px 0 0;font-size:12.5px;color:var(--dim)}
+.pffull{margin:3px 0 0;font-size:11.5px;color:var(--dim2)}
+.pfbio{margin:14px 18px 0;font-size:13.5px;line-height:1.6;color:var(--txt);
+ border-left:2px solid rgba(230,193,105,.45);padding-left:12px}
+.pfbio.factory{color:var(--dim)}
+.pfstats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;
+ padding:16px 18px 18px}
+.pfstats .pstat{margin:0}
+@media(max-width:560px){
+ .pfstats{grid-template-columns:repeat(2,1fr)}
+ .pfid{gap:12px;padding:0 14px;margin-top:-40px}
+ .pfname{font-size:24px}
+ .pfbio{margin:12px 14px 0}
+}
+/* Rejilla de portadas: 2 columnas, cada una con su boton POST. */
+.covgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.covcell{margin:0}
+.covcell button{display:flex;flex-direction:column;gap:8px;width:100%;padding:0;
+ border:1px solid var(--line);border-radius:var(--r-sm);background:var(--nav-item);
+ color:var(--dim);cursor:pointer;overflow:hidden;font:inherit;
+ transition:transform .14s,border-color .14s,color .14s}
+.covcell button:hover{transform:translateY(-2px);border-color:var(--gold2);color:var(--txt)}
+.covcell .covsvg{display:block;width:100%;height:auto;aspect-ratio:3/1}
+.covcell .covnm{font-size:11.5px;font-weight:700;padding:0 8px 9px;letter-spacing:.2px}
+.covcell.on button{border-color:var(--gold2);color:var(--gold2);
+ box-shadow:0 0 0 1px rgba(230,193,105,.4),0 0 18px -4px rgba(230,193,105,.5)}
+@media(max-width:420px){.covgrid{grid-template-columns:1fr}}
+.bioform{margin:0}
+.bioform textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:84px;
+ padding:11px 12px;border-radius:var(--r-sm);border:1px solid var(--line2);
+ background:rgba(5,8,11,.55);color:var(--txt);font:inherit;font-size:13px;
+ line-height:1.55}
+.bioform textarea:focus{outline:none;border-color:var(--gold2);
+ box-shadow:0 0 0 3px rgba(230,193,105,.16)}
+.bioform .pbtn{margin-top:10px}
+/* Ficha de jugador: rejilla de dos columnas en escritorio, una en movil. */
+.pfgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.pfcell{display:flex;flex-direction:column;gap:6px;min-width:0}
+.pfcell label{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;
+ letter-spacing:.08em;text-transform:uppercase;color:var(--dim2)}
+.pfcell label svg{width:14px;height:14px;color:var(--gold3)}
+.pfcell select,.pfcell input{width:100%;box-sizing:border-box;padding:10px 11px;
+ border-radius:var(--r-sm);border:1px solid var(--line2);background:rgba(5,8,11,.55);
+ color:var(--txt);font:inherit;font-size:13px}
+.pfcell select{appearance:none;cursor:pointer;
+ background-image:linear-gradient(45deg,transparent 50%,var(--dim2) 50%),
+                  linear-gradient(135deg,var(--dim2) 50%,transparent 50%);
+ background-position:calc(100% - 16px) 50%,calc(100% - 11px) 50%;
+ background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:32px}
+.pfcell select:focus,.pfcell input:focus{outline:none;border-color:var(--gold2);
+ box-shadow:0 0 0 3px rgba(230,193,105,.16)}
+.pfform .pbtn{margin-top:12px}
+@media(max-width:460px){.pfgrid{grid-template-columns:1fr}}
+/* Chips de la ficha: solo los campos rellenos, bajo la descripcion. */
+.pfchips{display:flex;flex-wrap:wrap;gap:7px;list-style:none;margin:12px 18px 0;
+ padding:0}
+.pfchip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;
+ border-radius:999px;border:1px solid rgba(230,193,105,.28);
+ background:rgba(230,193,105,.07);font-size:11.5px;color:var(--dim)}
+.pfchip svg{width:13px;height:13px;color:var(--gold3)}
+.pfchip-k{text-transform:uppercase;letter-spacing:.08em;font-size:9.5px;
+ font-weight:700;color:var(--dim2)}
+.pfchip b{color:var(--goldw);font-weight:700}
+@media(max-width:560px){.pfchips{margin:12px 14px 0}}
+/* fin M89 */
 .phero{display:flex;align-items:center;gap:15px;padding:16px;border-radius:var(--r);
  border:1px solid var(--line2);background:var(--grad-warm);
  box-shadow:0 3px 10px rgba(0,0,0,.5)}
@@ -809,6 +936,10 @@ a,button,input,select,textarea{transition:color .16s,border-color .16s,backgroun
 .arow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;
  font-size:12.5px;color:var(--dim)}
 .arow a{color:var(--gold2);font-weight:700}
+/* Nombre y apellidos comparten renglon en el alta; en un movil estrecho bajan
+   a uno por linea sin desbordar la tarjeta. */
+.afgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media(max-width:520px){.afgrid{grid-template-columns:1fr}}
 .acheck{display:flex;align-items:flex-start;gap:9px;margin-top:14px;font-size:12.5px;
  color:var(--dim);cursor:pointer;line-height:1.45}
 .acheck input{flex:0 0 auto;width:17px;height:17px;margin-top:1px;accent-color:#e6c169}
@@ -1014,6 +1145,289 @@ pre.code code{white-space:pre}
  margin:10px 0 6px}
 .adrow .tval{color:var(--gold2);font-weight:800;font-variant-numeric:tabular-nums}
 
+/* ------
+   M90 — pase premium. Cajas avanzadas con profundidad real y color variado.
+
+   Tres capas por caja, y ninguna cuesta un recurso:
+   1. el degradado de fondo, que da el "canto" claro arriba y oscuro abajo;
+   2. el halo difuminado (``::before``, ya existente), que ahora rota de tono;
+   3. el brillo de esquina (``::after``), que simula la luz entrando por el
+      borde superior derecho.
+   Las sombras van en dos capas: una profunda que despega la caja del fondo y
+   otra interior clara que lee como el filo del cristal.
+   ------ */
+.card,.panel,.pcard,.plan,.acard,.apicard,.pitchcard,.authcard{
+ border-radius:var(--r-lg);
+ background:linear-gradient(180deg,rgba(30,30,36,.72),rgba(15,16,20,.88));
+ border:1px solid var(--line);
+ box-shadow:var(--sh-2),var(--sh-in)}
+.pcard{border-radius:var(--r-lg)}
+/* El brillo de esquina es el mismo truco de ``.authcard``, generalizado. */
+.card::after,.panel::after,.pcard::after,.plan::after,.pitchcard::after{
+ content:"";position:absolute;top:-56px;right:-48px;width:168px;height:168px;
+ border-radius:50%;pointer-events:none;z-index:-1;
+ background:radial-gradient(circle,var(--halo,var(--halo-gold)),transparent 68%)}
+.card.receipt::after{content:none}
+/* El tono del halo (``--wing``) y el del brillo (``--halo``) rotan juntos por
+   posicion, asi que una columna de cajas deja de verse monocroma sin tocar
+   ninguna plantilla. */
+.wrap>.card,.wrap>.panel,.wrap-app>.card,.wrap-app>.panel{
+ --halo:var(--halo-gold)}
+.wrap>*:nth-child(5n+2).card,.wrap>*:nth-child(5n+2).panel,
+.wrap-app>*:nth-child(5n+2).card,.wrap-app>*:nth-child(5n+2).panel{
+ --halo:var(--halo-cyan)}
+.wrap>*:nth-child(5n+3).card,.wrap>*:nth-child(5n+3).panel,
+.wrap-app>*:nth-child(5n+3).card,.wrap-app>*:nth-child(5n+3).panel{
+ --halo:var(--halo-violet)}
+.wrap>*:nth-child(5n+4).card,.wrap>*:nth-child(5n+4).panel,
+.wrap-app>*:nth-child(5n+4).card,.wrap-app>*:nth-child(5n+4).panel{
+ --halo:var(--halo-amber)}
+.wrap>*:nth-child(5n+5).card,.wrap>*:nth-child(5n+5).panel,
+.wrap-app>*:nth-child(5n+5).card,.wrap-app>*:nth-child(5n+5).panel{
+ --halo:var(--halo-rose)}
+/* Los planes llevan su propio color: el dorado para el mas alto, el violeta
+   para el de entrada. El degradado hace de banda superior. */
+.plan{position:relative;overflow:hidden}
+.plan::before{background:linear-gradient(180deg,var(--halo,var(--halo-gold)),transparent 42%)}
+.plan.hot{border-color:rgba(230,193,105,.5);
+ box-shadow:0 30px 70px -34px rgba(0,0,0,.98),0 0 26px -6px rgba(230,193,105,.42),var(--sh-in)}
+/* La ficha de jugador y las tarjetas del perfil: mismo tratamiento con un
+   filo mas marcado, porque ahi la caja es el contenido y no un marco. */
+.pcard{box-shadow:0 26px 60px -34px rgba(0,0,0,.98),var(--sh-in)}
+.pcard .phead h2{letter-spacing:.3px}
+.pstat{border-radius:14px;
+ background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012));
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 22px -18px rgba(0,0,0,.9)}
+.pstat .pv{text-shadow:0 2px 12px rgba(0,0,0,.6)}
+/* La cabecera del perfil: la portada se difumina hacia el cuerpo para que la
+   costura entre las dos piezas no se lea como un corte recto. */
+.pfhero{box-shadow:var(--sh-2),var(--sh-in)}
+.pfhero::after{content:"";position:absolute;inset:auto 0 0;height:120px;
+ pointer-events:none;background:linear-gradient(180deg,transparent,rgba(230,193,105,.06))}
+/* Espacios de patrocinio: siguen en el flujo, sin ``position`` ni ``z-index``,
+   pero dejan de ser un recuadro plano. El borde punteado se mantiene a
+   proposito: dice que el hueco esta libre. */
+.slot{border-radius:14px;background:
+ radial-gradient(120% 130% at 12% 0%,rgba(230,193,105,.09),transparent 62%),
+ linear-gradient(180deg,rgba(28,28,33,.62),rgba(18,18,22,.7));
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+/* El campo de texto de una caja (login, clave de API) tambien gana el filo. */
+.panel input,.authcard input{border-radius:13px}
+/* Cabecera: el emblema gana un halo que lo separa de la barra. */
+.emblem{filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))
+ drop-shadow(0 0 10px rgba(230,193,105,.35))}
+/* La imagen grande de la consola: radio generoso para que no lea cuadrada. */
+body[data-shell="app"] .hero{border-radius:var(--r-lg)}
+body[data-shell="app"] .hero img{border-radius:inherit}
+/* La caja "sq" era un rectangulo de 6 px de radio, el unico cuadrado del
+   sitio. Ahora es una caja como las demas. */
+.panel.sq{border-radius:var(--r-lg)}
+@media (prefers-reduced-motion:reduce){
+ .card,.panel,.pcard,.plan,.slot{transition:none}
+}
+
+/* ------------------------
+   M91 — iconos 3D, borde animado y botones con difuminado premium.
+
+   Tres piezas nuevas, todas en SVG/CSS puro (la CSP no deja cargar nada de
+   fuera, asi que el "3D" se construye con degradados y sombras, no con
+   imagenes):
+   1. ``.i3d``  — una placa con volumen: canto claro arriba, canto oscuro
+      abajo y un brillo diagonal. Al pasar el raton se inclina y sube.
+   2. ``.ringspin`` — un borde de luz que recorre toda la caja. Es un
+      pseudo-elemento con un degradado conico girando por detras del borde.
+   3. ``.btn`` — algunos botones ganan un halo difuminado; el resto sigue
+      sobrio para que el brillo no pierda sentido.
+   ------------------------ */
+
+/* --- Iconos 3D ------------------------ */
+.i3d{position:relative;display:grid;place-items:center;flex:0 0 auto;
+ width:52px;height:52px;border-radius:16px;isolation:isolate;
+ background:
+  radial-gradient(120% 120% at 30% 18%,rgba(255,255,255,.30),transparent 58%),
+  linear-gradient(160deg,var(--i3a,#f0d79b),var(--i3b,#c9a34d) 62%,var(--i3c,#8a6a24));
+ border:1px solid rgba(255,255,255,.20);
+ box-shadow:
+  0 12px 24px -14px rgba(0,0,0,.95),
+  0 2px 0 rgba(255,255,255,.14) inset,
+  0 -8px 16px -10px rgba(0,0,0,.55) inset,
+  0 0 22px -6px var(--i3glow,rgba(230,193,105,.55));
+ transition:transform .22s cubic-bezier(.2,.8,.3,1),box-shadow .22s;
+ will-change:transform}
+.i3d::before{content:"";position:absolute;inset:5px 5px 52% 5px;border-radius:12px;
+ background:linear-gradient(180deg,rgba(255,255,255,.34),transparent);
+ pointer-events:none}
+.i3d::after{content:"";position:absolute;inset:0;border-radius:inherit;
+ background:radial-gradient(60% 50% at 72% 82%,rgba(0,0,0,.28),transparent 70%);
+ pointer-events:none;z-index:-1}
+.i3d svg{position:relative;width:26px;height:26px;color:#241a06;
+ filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.i3d:hover{transform:translateY(-3px) rotateX(9deg) rotateY(-9deg) scale(1.05)}
+/* Paletas por tema. Cada icono 3D elige su color con estas tres variables, de
+   modo que el mismo componente sirve para todos sin duplicar CSS. */
+.i3d.violet{--i3a:#cbb2ff;--i3b:#8b5cf6;--i3c:#4c2a9e;
+ --i3glow:rgba(168,120,232,.6)}
+.i3d.cyan{--i3a:#b6e6ff;--i3b:#38a9e8;--i3c:#1c5f8c;
+ --i3glow:rgba(122,169,232,.6)}
+.i3d.rose{--i3a:#ffc3e0;--i3b:#e0629f;--i3c:#8e2f5e;
+ --i3glow:rgba(214,120,190,.55)}
+.i3d.emerald{--i3a:#b7f2d8;--i3b:#2fb587;--i3c:#136b52;
+ --i3glow:rgba(90,210,165,.5)}
+.i3d.gold{--i3a:#ffeec2;--i3b:#e6c169;--i3c:#a07d29;
+ --i3glow:rgba(230,193,105,.62)}
+.i3d.sm{width:38px;height:38px;border-radius:12px}
+.i3d.sm svg{width:20px;height:20px}
+.i3d.lg{width:64px;height:64px;border-radius:20px}
+.i3d.lg svg{width:32px;height:32px}
+
+/* --- Borde de luz que recorre toda la caja ------------------------------ */
+/* La luz es un aro pintado con una mascara que deja solo el filo, y el
+   degradado conico gira. ``@property`` permite animar el angulo: sin el, un
+   degradado conico no se puede interpolar y el aro quedaria quieto (que es
+   justo lo que veran los navegadores antiguos, un filo dorado fijo). */
+@property --ring{ syntax:"<angle>"; inherits:false; initial-value:0deg}
+.ringspin{position:relative}
+.ringspin::after{content:"";position:absolute;inset:0;border-radius:inherit;
+ padding:1.8px;pointer-events:none;
+ background:conic-gradient(from var(--ring),
+  rgba(230,193,105,0) 0deg,#ffeec6 62deg,
+  rgba(230,193,105,.28) 150deg,rgba(230,193,105,0) 230deg);
+ filter:drop-shadow(0 0 6px rgba(230,193,105,.75));
+ -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+ -webkit-mask-composite:xor;
+ mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+ mask-composite:exclude;
+ animation:ringturn 5.5s linear infinite}
+@keyframes ringturn{to{--ring:360deg}}
+/* El plan mas caro recorre el borde mas rapido y con un tono mas claro, para
+   que destaque sobre los otros dos sin gritar. */
+.viprow.hot .ringspin::after{padding:2.2px;
+ background:conic-gradient(from var(--ring),
+  rgba(255,236,190,0) 0deg,#fff4d6 72deg,
+  rgba(230,193,105,.3) 150deg,rgba(230,193,105,0) 230deg);
+ filter:drop-shadow(0 0 9px rgba(255,230,168,.9));
+ animation-duration:3.4s}
+@media (prefers-reduced-motion:reduce){
+ .ringspin::after{animation:none;
+  background:linear-gradient(180deg,rgba(230,193,105,.55),rgba(230,193,105,.12))}
+}
+
+/* --- Botones: difuminado premium en algunos ----------------------------- */
+/* El halo se reserva para el boton principal de cada bloque (``.btn`` a
+   secas y ``.btn.vio``). El secundario se queda plano a proposito: si todo
+   brilla, nada destaca. */
+.btn{position:relative;isolation:isolate;overflow:hidden}
+.btn::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;
+ background:radial-gradient(70% 130% at 50% 120%,rgba(255,255,255,.34),transparent 70%);
+ opacity:.85;pointer-events:none}
+.btn.vio::after{background:radial-gradient(70% 130% at 50% 120%,rgba(255,255,255,.3),transparent 70%)}
+.btn.sec::after{content:none}
+.btn.off::after{content:none}
+.btn:hover{box-shadow:0 16px 34px -18px rgba(230,193,105,.6),0 0 22px -8px rgba(230,193,105,.5)}
+.btn.sec:hover{box-shadow:0 0 18px -6px rgba(230,193,105,.35)}
+.btn.vio:hover{box-shadow:0 16px 34px -18px rgba(168,120,232,.7),0 0 22px -8px rgba(168,120,232,.55)}
+.btn.sm::after{opacity:.6}
+/* El boton de la accion principal del panel gana un aro de luz. */
+.abtn{position:relative}
+.abtn::after{content:"";position:absolute;inset:-1px;border-radius:inherit;z-index:-1;
+ background:linear-gradient(180deg,rgba(255,255,255,.35),transparent 60%);
+ pointer-events:none;opacity:.7}
+
+/* --- Caja Potenciar cuenta (panel de cuenta) ---------------------------- */
+/* Color propio (violeta/cian) para que no se confunda con las cajas doradas
+   del perfil: aqui el acento dice "accion", no "rango". */
+.potcard{position:relative;border:1px solid rgba(139,124,255,.45);
+ background:
+  radial-gradient(120% 130% at 88% -10%,rgba(139,124,255,.20),transparent 58%),
+  radial-gradient(90% 120% at 0% 100%,rgba(88,214,240,.13),transparent 60%),
+  var(--grad-warm)}
+.potcard .potico{display:inline-flex;flex:0 0 auto}
+.potmore{margin-top:12px}
+.potmore>summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(--dim);
+ padding:8px 0;list-style:none}
+.potmore>summary::-webkit-details-marker{display:none}
+.potmore>summary::before{content:"+ ";font-weight:800;color:var(--violet,#8b7cff)}
+.potmore[open]>summary::before{content:"- "}
+.potmore>summary:hover{color:var(--txt)}
+
+/* --- Caja "Potenciar cuenta" del perfil --------------------------------- */
+.pcard.potcard{margin-top:12px}
+.potcard .potlead{margin:2px 0 12px;font-size:12.5px;line-height:1.5}
+.potform{display:grid;gap:0}
+.potcard .potfld{margin:0}
+.potcard .potfld input{width:100%}
+.potconsent{display:flex;gap:9px;align-items:flex-start;margin-top:12px}
+.potconsent input{width:auto;margin-top:3px}
+.potconsent span{font-size:12px;color:var(--dim)}
+.potaction{margin-top:13px}
+.pbtn.potgo{width:100%;gap:9px;font-weight:800;
+ border:1px solid rgba(139,124,255,.55);
+ background:linear-gradient(135deg,rgba(139,124,255,.30),rgba(88,214,240,.22));
+ box-shadow:0 10px 26px -14px rgba(139,124,255,.85),var(--sh-in)}
+.pbtn.potgo:hover{border-color:rgba(139,124,255,.9);transform:translateY(-1px)}
+.pbtn.potgo.off{opacity:.6;cursor:not-allowed;transform:none}
+.pbtn.potgo svg{width:18px;height:18px}
+.potcost{margin:10px 0 0;font-size:11.5px}
+/* En pantalla ancha el ID y el boton comparten renglon: la caja baja a la
+   mitad de alto sin perder el campo de texto comodo. */
+@media(min-width:640px){
+ .potform{grid-template-columns:minmax(0,1fr) auto;align-items:end;
+  column-gap:12px}
+ .potform .potfld{grid-column:1}
+ .potform .potmore,.potform .potconsent{grid-column:1/-1}
+ .potform .potaction{grid-column:2;grid-row:1;margin-top:0}
+ .pbtn.potgo{width:auto;white-space:nowrap}
+}
+
+/* --- Encabezado de caja con icono 3D (perfil) -------------------------- */
+.phgroup{display:flex;align-items:center;gap:11px;min-width:0}
+.pcard .phead h2{font-size:15px}
+/* Las pestañas de plan del perfil son mas anchas y llevan su propio icono. */
+.ptier{align-items:flex-start;gap:6px}
+.ptier .i3d{margin-bottom:2px}
+.pact{padding:11px 12px}
+.pact .i3d{width:34px;height:34px;border-radius:11px}
+.pact .i3d svg{width:18px;height:18px}
+.pact:hover .i3d{transform:translateY(-2px) rotateX(8deg) rotateY(-8deg) scale(1.04)}
+
+/* --- Planes en horizontal ------------------------ */
+/* Antes eran tres tarjetas altas y estrechas que obligaban a leer en columna.
+   Ahora cada plan es una fila ancha: icono 3D, contenido y compra, de un
+   vistazo y sin scroll lateral. */
+.viprows{display:grid;gap:14px;margin:18px 0}
+.viprow{position:relative;display:grid;
+ grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:center;
+ padding:18px 20px;border-radius:var(--r-lg);border:1px solid var(--line);
+ background:linear-gradient(180deg,rgba(28,30,36,.78),rgba(12,13,17,.9));
+ box-shadow:var(--sh-2),var(--sh-in)}
+.viprow.rec{border-color:rgba(230,193,105,.42)}
+.viprow.hot{border-color:rgba(230,193,105,.62);
+ background:linear-gradient(180deg,rgba(38,34,22,.85),rgba(14,13,10,.92));
+ box-shadow:0 34px 74px -34px rgba(0,0,0,.98),0 0 34px -10px rgba(230,193,105,.42),var(--sh-in)}
+.viprow .prbody{min-width:0}
+.viprow .prhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.viprow h2{margin:0;font-family:var(--fcond);font-size:26px;font-weight:800;
+ letter-spacing:.4px}
+.viprow .prtag{margin:3px 0 0;font-size:12.5px;color:var(--dim)}
+.viprow ul.feat{margin:10px 0 0;grid-template-columns:repeat(2,minmax(0,1fr));
+ display:grid;gap:5px 18px}
+.viprow .prbuy{display:flex;flex-direction:column;align-items:flex-end;gap:8px;
+ text-align:right;min-width:190px}
+.viprow .price{margin:0}
+.viprow .price b{font-size:38px}
+.viprow .prbuy .btn,.viprow .prbuy .btn.off{width:100%;padding:13px 18px;font-size:14px}
+.viprow .btnnote{font-size:11.5px;color:var(--dim2)}
+@media(max-width:820px){
+ .viprow{grid-template-columns:auto minmax(0,1fr);gap:14px}
+ .viprow .prbuy{grid-column:1 / -1;align-items:stretch;text-align:left;
+  min-width:0;border-top:1px solid var(--line);padding-top:12px}
+ .viprow ul.feat{grid-template-columns:1fr}
+}
+@media(max-width:460px){
+ .viprow{grid-template-columns:1fr;padding:16px}
+ .viprow .pricon{justify-self:start}
+ .viprow h2{font-size:22px}
+}
 """
 
 SHELL_CSS = r"""
@@ -1028,7 +1442,35 @@ SHELL_CSS = r"""
  backdrop-filter:blur(14px) saturate(140%);border-bottom:1px solid var(--line);
  box-shadow:0 1px 0 rgba(255,255,255,.05),0 14px 34px -26px rgba(0,0,0,.85)}
 .appbar .inner{position:relative;max-width:1160px;margin:0 auto;display:flex;
- align-items:center;gap:12px;padding:9px 16px;flex-wrap:wrap}
+ align-items:center;gap:12px;padding:9px 16px;flex-wrap:nowrap}
+/* La cabecera de la consola mide lo mismo que su columna de contenido: si
+   ocupara el ancho de la ventana, en un monitor ancho la marca quedaria a
+   cientos de pixeles del contenido que encabeza. */
+body[data-shell="app"] .appbar .inner{max-width:480px}
+/* CTA y desplegable no se encogen nunca: si el ancho aprieta, lo que cede es
+   el bloque de marca (min-width:0 + overflow), no el boton de acceso. Antes
+   el CTA caia a una tercera fila entre 360 y 414 px. */
+.appbar .cta,.appbar .mnav,.appbar .live{flex:0 0 auto}
+/* Chip de sesion: avatar, apodo y estilo del avatar elegido. Es el unico
+   elemento que dice "estas dentro y este eres tu" en todas las pantallas. */
+.uchip{display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;min-width:0;
+ padding:4px 10px 4px 4px;border:1px solid var(--line);border-radius:999px;
+ background:var(--nav-item);text-decoration:none;color:var(--txt);
+ max-width:200px}
+.uchip:hover{text-decoration:none;border-color:var(--gold2)}
+.uchip .uava{display:inline-flex;flex:0 0 auto}
+.uchip .uava svg{width:26px;height:26px;display:block;border-radius:9px}
+.uchip .uname{font-weight:800;font-size:12.5px;white-space:nowrap;overflow:hidden;
+ text-overflow:ellipsis;min-width:0}
+.uchip .urole{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;
+ color:var(--dim2);white-space:nowrap;flex:0 0 auto}
+@media(max-width:640px){
+ /* En movil el chip se queda en el avatar: el apodo ya vive en el perfil y el
+    ancho de la barra es el recurso mas escaso. */
+ .uchip{max-width:44px;padding:3px;gap:0}
+ .uchip .uname,.uchip .urole{display:none}
+ .uchip .uava svg{width:28px;height:28px}
+}
 /* Mantener pulsada la marca no debe seleccionar texto ni abrir el menu del
    sistema (callout): la barra es un armazon, no contenido que se copie. */
 .appbar,.appbar a,.appbar button{-webkit-user-select:none;user-select:none;
@@ -1079,10 +1521,11 @@ SHELL_CSS = r"""
 .appbar .hlinks a:hover{color:var(--gold2);text-decoration:none}
 @media(max-width:860px){.appbar .hsub{display:none}}
 @media(max-width:640px){.appbar .hlinks{display:none}}
-/* Desplegable de accesos secundarios. Panel estatico: al abrirse ocupa su
-   propia fila a todo lo ancho y empuja el contenido hacia abajo, en lugar de
-   flotar sobre la pagina. */
-.mnav{position:relative;flex:0 0 auto;order:-1}
+/* El panel se ancla a la barra (``.appbar .inner`` ya es el ancestro
+   posicionado), no al boton de 40 px: asi queda centrado bajo la cabecera y su
+   borde superior siempre nace del borde inferior de la barra, sin subir ni
+   solaparse con ella. */
+.mnav{position:static;flex:0 0 auto;order:-1}
 .mnav>summary{list-style:none;width:40px;height:40px;display:grid;place-items:center;
  border:1px solid var(--line);border-radius:12px;background:var(--nav-item);
  color:var(--txt);cursor:pointer;transition:border-color .15s,color .15s}
@@ -1091,14 +1534,16 @@ SHELL_CSS = r"""
 .mnav>summary svg{width:20px;height:20px;transition:transform .25s ease}
 .mnav[open]>summary{border-color:var(--gold2);color:var(--gold2)}
 .mnav[open]>summary svg{transform:rotate(90deg)}
-.mnav .drawer{flex:1 0 100%;width:100%;box-sizing:border-box;
- display:grid;grid-template-columns:repeat(4,1fr);gap:8px;
- margin:10px 0 2px;padding:14px;background:var(--card2);
+.mnav .drawer{position:absolute;top:calc(100% + 6px);left:50%;
+ transform:translateX(-50%);z-index:70;
+ width:min(440px,calc(100vw - 24px));box-sizing:border-box;
+ display:grid;grid-template-columns:repeat(2,1fr);gap:8px;
+ margin:0;padding:14px;background:var(--card2);
  border:1px solid var(--line);border-radius:18px;
- box-shadow:0 20px 44px -30px #000;
+ box-shadow:0 24px 54px -24px #000;
  animation:draweropen .28s ease both}
-@keyframes draweropen{from{opacity:0;transform:translateY(-8px)}
- to{opacity:1;transform:none}}
+@keyframes draweropen{from{opacity:0;transform:translate(-50%,-8px)}
+ to{opacity:1;transform:translate(-50%,0)}}
 @media (prefers-reduced-motion:reduce){.mnav .drawer{animation:none}}
 .mnav .drawer .dh{grid-column:1/-1;padding:0 4px 6px;font-size:10.5px;
  letter-spacing:.14em;text-transform:uppercase;color:var(--dim2);font-weight:800}
@@ -1154,6 +1599,42 @@ SHELL_CSS = r"""
     implicito, para conservar el renglon unico. */
  .appbar .live{display:none}
 }
+
+/* ---- Boton flotante de monedas (M90) ------
+   Cuelga del armazon, asi que sale en todas las paginas. Va por encima del
+   contenido pero nunca tapa la barra inferior de la consola: se eleva lo que
+   mide esa barra mas un margen. */
+.coinfab{position:fixed;right:16px;bottom:calc(var(--tabh) + 18px);z-index:60;
+ display:grid;place-items:center;width:56px;height:56px;border-radius:50%;
+ color:#17120a;cursor:pointer;text-decoration:none;
+ background:radial-gradient(circle at 50% 30%,#ffe9b8,#e6c169 52%,#c9a34d 100%);
+ border:1px solid rgba(255,240,200,.7);
+ box-shadow:0 16px 34px -14px rgba(0,0,0,.95),0 0 0 4px rgba(230,193,105,.14),
+  0 0 26px -4px rgba(230,193,105,.65)}
+.coinfab:hover{transform:translateY(-2px);filter:brightness(1.04);text-decoration:none}
+.coinfab .cficon{display:grid;place-items:center}
+.coinfab .cficon svg{display:block}
+/* Sin sesion el mismo boton abre el aviso, no el panel: se mantiene el tamano
+   y solo cambia el anillo, para que se lea como el mismo control. */
+.coinfab.gate>summary{list-style:none;cursor:pointer;display:grid;place-items:center;
+ width:100%;height:100%;border-radius:50%}
+.coinfab.gate>summary::-webkit-details-marker{display:none}
+.coinfab.gate[open] .coingate{opacity:1;transform:none;pointer-events:auto}
+.coingate{position:absolute;right:0;bottom:calc(100% + 12px);width:min(288px,78vw);
+ display:flex;flex-direction:column;gap:6px;padding:15px 16px;border-radius:18px;
+ opacity:0;transform:translateY(6px);pointer-events:none;
+ transition:opacity .18s ease,transform .18s ease;
+ background:linear-gradient(180deg,rgba(30,30,36,.97),rgba(14,15,19,.98));
+ border:1px solid rgba(230,193,105,.34);
+ box-shadow:0 26px 60px -28px rgba(0,0,0,.98),inset 0 1px 0 rgba(255,255,255,.05)}
+.coingate .cgt{margin:0;font-size:14px;font-weight:800;color:var(--gold2)}
+.coingate .cgb{margin:0;font-size:12.5px;line-height:1.5;color:var(--dim)}
+.coingate .abtn{margin-top:10px}
+@media (prefers-reduced-motion:reduce){.coingate{transition:none}}
+/* La consola lleva barra inferior fija: el boton se aparta a la derecha para no
+   competir con las pestanas. */
+body[data-shell="app"] .coinfab{bottom:calc(var(--tabh) + 16px);right:14px;
+ width:52px;height:52px}
 """
 
 #: La hoja unica del sitio: el estilo premium mas el armazon compartido.
@@ -1210,6 +1691,7 @@ _ICONS: dict[str, str] = {
     "lock": "M6 10V8a6 6 0 0 1 12 0v2M5 10h14v10H5V10Zm7 4v3",
     "mail": "M3 6h18v12H3V6Zm0 0l9 7 9-7",
     "eyeoff": "M4 4l16 16M10.6 6.1A8.8 8.8 0 0 1 12 6c5 0 8.7 4 9.8 6a13 13 0 0 1-3.4 4.1M6.6 7.9A13.4 13.4 0 0 0 2.2 12C3.3 14 7 18 12 18c1.3 0 2.5-.2 3.6-.6M9.9 9.9a3 3 0 0 0 4.2 4.2",
+    "crosshair": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-6.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM12 1.5v4m0 13v4M1.5 12h4m13 0h4",
 }
 
 
@@ -1228,6 +1710,34 @@ def icon(name: str, *, cls: str = "") -> str:
         'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" '
         f'aria-hidden="true"><path d="{d}"/></svg>'
     )
+
+
+#: Temas de color de los iconos 3D. Se asignan por posicion en una lista para
+#: que dos cajas seguidas nunca compartan tono, sin tener que etiquetar cada
+#: llamada a mano.
+ICON_TONES = ("gold", "violet", "cyan", "rose", "emerald")
+
+
+def icon3d(name: str, *, tone: str = "", size: str = "") -> str:
+    """Icono con volumen (M91): placa con degradado, cantos y halo.
+
+    Es SVG mas CSS, no una imagen: la CSP es ``default-src 'none'`` y un
+    fichero externo no cargaria. ``tone`` elige la paleta; vacio usa el dorado.
+    Devuelve cadena vacia si el nombre no existe, para no dejar un hueco.
+    """
+    if not _ICONS.get(name):
+        return ""
+    cls = "i3d"
+    if tone:
+        cls += f" {tone}"
+    if size:
+        cls += f" {size}"
+    return f'<span class="{cls}" aria-hidden="true">{icon(name)}</span>'
+
+
+def tone_for(index: int) -> str:
+    """Tono estable para el elemento ``index`` de una lista."""
+    return ICON_TONES[index % len(ICON_TONES)]
 
 
 #: Composiciones de la banda grafica que abre cada pagina del menu. Cada una es
@@ -1438,6 +1948,7 @@ def header(
     credits: int | None = None,
     live: str = "",
     menu: bool = True,
+    user: dict | None = None,
 ) -> str:
     """La barra superior unica de toda la plataforma.
 
@@ -1475,8 +1986,50 @@ def header(
         + nav_html
         + live
         + (coin_html(credits, href="/cuenta") if credits is not None else "")
+        + session_chip(user)
         + right
         + "</div></header>"
+        # El boton flotante de monedas cuelga del armazon, no de cada pagina: asi
+        # aparece en todas las superficies por el mismo camino y no hay que
+        # recordar anadirlo a cada vista nueva.
+        + coin_fab(href="/cuenta", registered=bool(user))
+    )
+
+
+def session_chip(user: dict | None) -> str:
+    """Chip de sesion: avatar y apodo de quien ha entrado, visible en toda la web.
+
+    Sin sesion no se pinta nada: un hueco vacio o un "Invitado" decorativo
+    dirian menos que la ausencia del chip. Es un enlace a ``/cuenta/perfil``,
+    para que el nombre sea tambien la via de entrada al perfil.
+    """
+    if not user:
+        return ""
+    from .accounts import display_name_for
+    from .db import User as _User
+    from .profile_page import DEFAULT_AVATAR, avatar_svg, resolve_avatar
+
+    if isinstance(user, _User):
+        name = display_name_for(user)
+        key = str(user.avatar or "") or DEFAULT_AVATAR
+    else:
+        data = dict(user)
+        name = next(
+            (
+                " ".join(str(data.get(k) or "").split())
+                for k in ("display_name", "first_name")
+                if " ".join(str(data.get(k) or "").split())
+            ),
+            str(data.get("email", "")).split("@")[0],
+        )
+        key = str(data.get("avatar") or "") or DEFAULT_AVATAR
+    label = resolve_avatar(key).label
+    return (
+        '<a class="uchip" href="/cuenta/perfil" '
+        f'title="Sesion iniciada como {esc(name)}">'
+        f'<span class="uava">{avatar_svg(key, size=26)}</span>'
+        f'<span class="uname">{esc(name)}</span>'
+        f'<span class="urole">{esc(label)}</span></a>'
     )
 
 
@@ -1501,6 +2054,53 @@ def coin_html(balance: int, *, href: str = "", label: str = "Creditos") -> str:
     attrs = f' href="{esc(href)}"' if href else ""
     tag = "a" if href else "span"
     return f'<{tag} class="coin"{attrs}>{inner}</{tag}>'
+
+
+def coin_fab(*, href: str, registered: bool) -> str:
+    """Boton flotante de monedas, visible en todas las paginas.
+
+    Con sesion lleva al panel de creditos (``href``). Sin sesion no se esconde
+    —el usuario pidio verlo siempre— sino que enlaza al alta y lleva su propio
+    aviso: pulsarlo abre un panel que explica que hay que registrarse primero.
+    El aviso es un ``<details>``: funciona sin JS y bajo cualquier CSP.
+
+    Se ancla con ``position:fixed``, asi que se excluye de las paginas que
+    fijan ese invariante en sus pruebas (los slots publicitarios siguen sin
+    fijarse: esta es la moneda, no un anuncio).
+    """
+    if registered:
+        return (
+            '<a class="coinfab" href="' + esc(href) + '" '
+            'aria-label="Ver mis creditos" title="Mis creditos">'
+            + _coin_icon(26)
+            + "</a>"
+        )
+    return (
+        '<details class="coinfab gate" id="coinfab">'
+        '<summary aria-label="Conseguir monedas" title="Conseguir monedas">'
+        + _coin_icon(26)
+        + "</summary>"
+        '<div class="coingate" role="dialog" aria-label="Monedas">'
+        '<p class="cgt">Necesitas una cuenta</p>'
+        '<p class="cgb">Para conseguir monedas y usarlas en tus envios primero '
+        "tienes que registrar tu cuenta. Es gratis y sin tarjeta.</p>"
+        '<a class="abtn" href="' + esc(href) + '">Registrarme y ganar monedas</a>'
+        "</div></details>"
+    )
+
+
+def _coin_icon(size: int) -> str:
+    """El disco dorado del boton flotante, en SVG para heredar el color."""
+    return (
+        '<span class="cficon" aria-hidden="true">'
+        f'<svg viewBox="0 0 24 24" width="{size}" height="{size}" fill="none" '
+        'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '
+        'stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/>'
+        '<path d="M12 7.4v9.2M14.5 9.5c-.6-.9-1.7-1.3-2.8-1.1-1.2.2-2 1-1.8 2.2'
+        '.2 1 1.1 1.5 2.3 1.7 1.4.2 2.3.7 2.4 1.9.1 1.2-.8 2.1-2.1 2.3-1.3.2-2.3-.2-3-1.2"/>'
+        "</svg></span>"
+    )
+
 
 
 def code_tabs(tabs: dict[str, str], *, tab_id: str = "api") -> str:

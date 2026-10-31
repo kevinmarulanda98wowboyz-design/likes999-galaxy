@@ -85,38 +85,41 @@ class TestFooterSlot:
 
 
 # =========================================================================== #
-# 2. El boton hace lo que dice
+# 2. La consulta tiene una sola puerta
 # =========================================================================== #
-class TestDirectLookupButtonIsHonest:
-    def test_the_console_defines_a_direct_lookup(self, client):
-        body = client.get("/galaxy").text
-        assert "function consultarDirecto(" in body
+class TestTheConsoleHasOneLookupDoor:
+    """La pantalla de inicio ofrece la consulta en un unico sitio.
 
-    def test_the_no_ad_button_does_not_open_the_ad(self, client):
-        """El boton dice "sin anuncio": no puede llamar al video premiado."""
+    Antes habia tres caminos al mismo resultado: la caja "Consultar un UID", y
+    dos botones debajo ("Ver perfil con anuncio" / "Consultar sin anuncio") que
+    repetian lo que la caja ya hace al enviar el formulario. Repetir la misma
+    accion en la misma vista no anade una funcion: anade ruido.
+    """
+
+    def test_the_uid_form_is_the_lookup(self, client):
         body = client.get("/galaxy").text
+        assert 'id="uidform"' in body
+        # Enviar el formulario consulta el perfil directamente.
         wiring = re.search(
-            r'var bl=\$\("btn-likes"\),bm=\$\("btn-more"\);(.*?)Array\.prototype\.forEach\.call\(',
+            r'var form=\$\("uidform"\);(.*?)fetchProfile\(uid,""\);',
             body,
             flags=re.DOTALL,
         )
-        assert wiring, "no se encontro el cableado de los botones"
-        block = wiring.group(1)
-        assert "bm.addEventListener" in block
-        # El manejador del boton "sin anuncio" llama a la consulta directa.
-        assert "consultarDirecto()" in block
-        assert "ejecutarConsultaConAnuncio()" in block  # sigue existiendo para el otro
+        assert wiring, "no se encontro el cableado del formulario de UID"
+        assert "addEventListener(\"submit\"" in wiring.group(1)
 
-    def test_the_direct_lookup_does_not_open_the_ad_overlay(self, client):
-        body = client.get("/galaxy").text
-        fn = re.search(r"function consultarDirecto\(\)\{(.*?)\n \}", body, flags=re.DOTALL)
-        assert fn, "no se encontro consultarDirecto"
-        assert "openOv(\"ov-ad\")" not in fn.group(1)
-
-    def test_both_buttons_still_exist_and_are_labelled(self, client):
+    def test_the_duplicate_buttons_are_gone(self, client):
         body = _strip_scripts(client.get("/galaxy").text)
-        assert "Ver perfil con anuncio" in body
-        assert "Consultar sin anuncio" in body
+        assert "Ver perfil con anuncio" not in body
+        assert "Consultar sin anuncio" not in body
+        assert 'id="btn-likes"' not in body
+        assert 'id="btn-more"' not in body
+
+    def test_the_rewarded_ad_modal_still_exists(self, client):
+        """Quitar los botones no puede llevarse por delante el modal premiado."""
+        body = client.get("/galaxy").text
+        assert 'id="ov-ad"' in body
+        assert "function ejecutarConsultaConAnuncio(" in body
 
 
 # =========================================================================== #

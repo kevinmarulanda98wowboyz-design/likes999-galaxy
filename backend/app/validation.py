@@ -93,6 +93,20 @@ def normalize_region(raw: object) -> str:
     return region
 
 
+def normalize_region_optional(raw: object) -> str:
+    """Como :func:`normalize_region`, pero un valor vacio es valido y vale ``""``.
+
+    Existe para los flujos donde el usuario no tiene por que saber su region
+    (por ejemplo, potenciar la cuenta solo con el UID). Un valor vacio se guarda
+    como "no declarada", nunca se rellena con una region adivinada; un valor
+    presente sigue pasando por la misma lista blanca, asi que un codigo
+    inventado se rechaza igual.
+    """
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return ""
+    return normalize_region(raw)
+
+
 def normalize_amount(raw: object) -> int:
     if raw is None:
         return 0

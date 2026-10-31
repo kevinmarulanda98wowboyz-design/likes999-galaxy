@@ -27,6 +27,7 @@ import datetime as dt
 from dataclasses import dataclass
 
 from . import chrome
+from .config import settings
 from .html import esc
 from .plans import PLANS
 
@@ -107,10 +108,339 @@ _BY_KEY = {a.key: a for a in AVATARS}
 #: Avatar por defecto cuando la cuenta no ha elegido ninguno.
 DEFAULT_AVATAR = AVATARS[0].key
 
+#: Longitud de la clave de portada aceptada. Igual criterio que el avatar.
+MAX_COVER_KEY = 32
+
+#: Longitud maxima de la descripcion personal.
+MAX_BIO_LENGTH = 280
+
+#: Longitud maxima del nombre de escuadra o equipo.
+MAX_SQUAD_LENGTH = 40
+
+#: Longitud maxima del UID de Free Fire que el jugador declara.
+MAX_UID_LENGTH = 12
+
+#: Descripcion de fabrica. Es el texto que se ve mientras la cuenta no escriba
+#: el suyo: una bienvenida util, no un dato inventado sobre la persona, y el
+#: usuario puede sustituirla entera desde su propio panel.
+DEFAULT_BIO = (
+    "Jugador de Free Fire en LIKES999 GALAXY. Aquí comparto mis rangos, mi "
+    "equipo y mis envíos. Sin ruido: datos reales, likes reales y ninguna "
+    "promesa que no se pueda cumplir. Pasa, mira mi perfil y súmate a la "
+    "escuadra."
+)
+
+#: Catalogo de paises para la ficha. Codigo ISO de dos letras y nombre en
+#: espanol. Es una lista cerrada a proposito: el pais se elige, no se escribe,
+#: asi que no hay texto libre que validar ni normalizar.
+COUNTRIES: tuple[tuple[str, str], ...] = (
+    ("CO", "Colombia"),
+    ("VE", "Venezuela"),
+    ("PE", "Perú"),
+    ("EC", "Ecuador"),
+    ("CL", "Chile"),
+    ("AR", "Argentina"),
+    ("BO", "Bolivia"),
+    ("PY", "Paraguay"),
+    ("UY", "Uruguay"),
+    ("BR", "Brasil"),
+    ("MX", "México"),
+    ("GT", "Guatemala"),
+    ("HN", "Honduras"),
+    ("SV", "El Salvador"),
+    ("NI", "Nicaragua"),
+    ("CR", "Costa Rica"),
+    ("PA", "Panamá"),
+    ("DO", "República Dominicana"),
+    ("CU", "Cuba"),
+    ("PR", "Puerto Rico"),
+    ("US", "Estados Unidos"),
+    ("ES", "España"),
+    ("IN", "India"),
+    ("ID", "Indonesia"),
+    ("PH", "Filipinas"),
+    ("TH", "Tailandia"),
+    ("VN", "Vietnam"),
+    ("PK", "Pakistán"),
+    ("BD", "Bangladés"),
+    ("EG", "Egipto"),
+    ("SA", "Arabia Saudí"),
+    ("MA", "Marruecos"),
+    ("DZ", "Argelia"),
+    ("OT", "Otro"),
+)
+
+_COUNTRY_NAMES = dict(COUNTRIES)
+
+#: Estilos de juego. Lista cerrada, como el pais: se elige, no se escribe.
+PLAY_STYLES: tuple[tuple[str, str], ...] = (
+    ("rusher", "Rusher"),
+    ("sniper", "Francotirador"),
+    ("support", "Soporte"),
+    ("strategist", "Estratega"),
+    ("tank", "Tanque"),
+    ("explorer", "Explorador"),
+    ("allround", "Todoterreno"),
+)
+
+_STYLE_NAMES = dict(PLAY_STYLES)
+
+#: Modos de juego que el jugador puede marcar como preferidos.
+MAIN_MODES: tuple[tuple[str, str], ...] = (
+    ("br", "Battle Royale"),
+    ("cs", "Duelo de Escuadras"),
+    ("both", "Ambos"),
+    ("other", "Otros modos"),
+)
+
+_MODE_NAMES = dict(MAIN_MODES)
+
+
+@dataclass(frozen=True)
+class Cover:
+    """Una portada del catalogo: clave, etiqueta y dibujo SVG a sangre."""
+
+    key: str
+    label: str
+    #: Contenido del ``<svg viewBox="0 0 1200 400">``. Se dibuja dentro del
+    #: lienzo, que ya trae el degradado de fondo.
+    art: str
+    #: Dos colores del degradado base de la portada.
+    c1: str
+    c2: str
+
+
+#: Diez portadas de estilo banner de Free Fire. Todas son SVG del propio tema:
+#: no hay imagen externa, ni CDN, ni fichero que subir, asi que funcionan bajo
+#: la CSP estricta y sobre el FS efimero del despliegue.
+COVERS: tuple[Cover, ...] = (
+    Cover(
+        "obsidiana",
+        "Obsidiana",
+        '<path d="M0 300l260-150 220 120 260-190 460 260v60H0Z" fill="#000" '
+        'fill-opacity=".38"/>'
+        '<path d="M120 0l90 400M300 0l60 400M900 0l-70 400M1080 0l-50 400" '
+        'stroke="#e6c169" stroke-opacity=".28" stroke-width="2"/>'
+        '<circle cx="960" cy="120" r="54" fill="none" stroke="#e6c169" '
+        'stroke-opacity=".55" stroke-width="2"/>',
+        "#1a1408",
+        "#0a0b0e",
+    ),
+    Cover(
+        "brasa",
+        "Brasa",
+        '<path d="M0 400c140-90 200-190 330-190s170 90 300 90 190-120 330-170 240-30 240-30V400Z" '
+        'fill="#ff7a2f" fill-opacity=".26"/>'
+        '<path d="M0 400c180-60 260-140 420-140s230 70 380 70 250-90 400-130v200Z" '
+        'fill="#ff4d1a" fill-opacity=".3"/>'
+        '<circle cx="1040" cy="90" r="34" fill="#ffb066" fill-opacity=".8"/>',
+        "#2a1206",
+        "#0c0a09",
+    ),
+    Cover(
+        "neon",
+        "Neon",
+        '<path d="M0 200h1200M0 120h1200M0 280h1200M300 0v400M600 0v400M900 0v400" '
+        'stroke="#7ae8ff" stroke-opacity=".22" stroke-width="1.5"/>'
+        '<path d="M0 320l420-180 360 140 420-220v340H0Z" fill="#7ae8ff" '
+        'fill-opacity=".14"/>'
+        '<circle cx="860" cy="140" r="76" fill="none" stroke="#7ae8ff" '
+        'stroke-opacity=".6" stroke-width="3"/>',
+        "#08202a",
+        "#0a0b0e",
+    ),
+    Cover(
+        "violeta",
+        "Violeta",
+        '<path d="M0 340l300-200 280 130 300-210 320 200v140H0Z" fill="#b58cff" '
+        'fill-opacity=".22"/>'
+        '<path d="M760 0l440 240M700 60l440 200" stroke="#d9c4ff" '
+        'stroke-opacity=".3" stroke-width="2"/>'
+        '<circle cx="220" cy="110" r="46" fill="#b58cff" fill-opacity=".45"/>',
+        "#1c1233",
+        "#0b0a10",
+    ),
+    Cover(
+        "toxica",
+        "Toxica",
+        '<path d="M0 360l240-120 220 90 260-160 480 190v40H0Z" fill="#4fd1a5" '
+        'fill-opacity=".22"/>'
+        '<path d="M60 0l180 400M1080 0l-160 400" stroke="#8ff0cd" '
+        'stroke-opacity=".28" stroke-width="2"/>'
+        '<path d="M880 200l70-70 70 70-70 70-70-70Z" fill="#4fd1a5" '
+        'fill-opacity=".5"/>',
+        "#07231c",
+        "#080b0a",
+    ),
+    Cover(
+        "carmesi",
+        "Carmesi",
+        '<path d="M0 400L1200 60v340Z" fill="#e04a6a" fill-opacity=".24"/>'
+        '<path d="M0 400L1200 140v260Z" fill="#8e1f3a" fill-opacity=".34"/>'
+        '<path d="M140 0l420 400M420 0l420 400" stroke="#ff9db1" '
+        'stroke-opacity=".22" stroke-width="2"/>',
+        "#2b0a14",
+        "#0c080a",
+    ),
+    Cover(
+        "glacial",
+        "Glacial",
+        '<path d="M0 330l260-140 240 90 300-170 400 200v90H0Z" fill="#8fd4ff" '
+        'fill-opacity=".2"/>'
+        '<path d="M180 0l240 400M520 0l180 400M980 0l-140 400" stroke="#d8efff" '
+        'stroke-opacity=".26" stroke-width="2"/>'
+        '<circle cx="980" cy="120" r="60" fill="none" stroke="#8fd4ff" '
+        'stroke-opacity=".55" stroke-width="2.5"/>',
+        "#0b2233",
+        "#0a0c0e",
+    ),
+    Cover(
+        "solar",
+        "Solar",
+        '<circle cx="920" cy="120" r="120" fill="#ffd76a" fill-opacity=".18"/>'
+        '<circle cx="920" cy="120" r="70" fill="#ffd76a" fill-opacity=".38"/>'
+        '<path d="M0 360l300-160 260 110 280-150 360 180v60H0Z" fill="#ffb02e" '
+        'fill-opacity=".2"/>',
+        "#2a1e06",
+        "#0d0b08",
+    ),
+    Cover(
+        "escuadra",
+        "Escuadra",
+        '<path d="M0 400l200-170 200 170 200-200 200 200 200-140 200 140v60H0Z" '
+        'fill="#e6c169" fill-opacity=".16"/>'
+        '<path d="M600 60l60 120 130 18-95 92 24 128-119-64-119 64 24-128-95-92 130-18Z" '
+        'fill="#e6c169" fill-opacity=".4"/>',
+        "#211a08",
+        "#0a0b0e",
+    ),
+    Cover(
+        "galaxia",
+        "Galaxia",
+        '<circle cx="200" cy="90" r="2.5" fill="#fff" fill-opacity=".8"/>'
+        '<circle cx="420" cy="180" r="2" fill="#fff" fill-opacity=".7"/>'
+        '<circle cx="700" cy="70" r="2.5" fill="#fff" fill-opacity=".8"/>'
+        '<circle cx="880" cy="220" r="2" fill="#fff" fill-opacity=".7"/>'
+        '<circle cx="1080" cy="110" r="2.5" fill="#fff" fill-opacity=".8"/>'
+        '<circle cx="560" cy="300" r="2" fill="#fff" fill-opacity=".6"/>'
+        '<circle cx="960" cy="320" r="2" fill="#fff" fill-opacity=".6"/>'
+        '<ellipse cx="600" cy="200" rx="470" ry="120" fill="none" '
+        'stroke="#b58cff" stroke-opacity=".35" stroke-width="2" '
+        'transform="rotate(-14 600 200)"/>'
+        '<ellipse cx="600" cy="200" rx="330" ry="80" fill="none" '
+        'stroke="#7ae8ff" stroke-opacity=".3" stroke-width="2" '
+        'transform="rotate(-14 600 200)"/>'
+        '<circle cx="600" cy="200" r="34" fill="#e6c169" fill-opacity=".55"/>',
+        "#1a1030",
+        "#08080d",
+    ),
+)
+
+_COVERS_BY_KEY = {c.key: c for c in COVERS}
+
+#: Portada por defecto cuando la cuenta no ha elegido ninguna.
+DEFAULT_COVER = COVERS[0].key
+
+
+def is_valid_cover(key: str) -> bool:
+    """True si la clave pertenece al catalogo de portadas."""
+    return key in _COVERS_BY_KEY
+
+
+def resolve_cover(key: str) -> Cover:
+    """Portada de ``key``, o la de por defecto si la clave no existe."""
+    return _COVERS_BY_KEY.get(key, _COVERS_BY_KEY[DEFAULT_COVER])
+
+
+def cover_svg(key: str, *, cls: str = "covsvg") -> str:
+    """Dibuja una portada a sangre. Sin peticion de red: es SVG del tema."""
+    c = resolve_cover(key)
+    gid = f"cvg-{c.key}"
+    return (
+        f'<svg class="{esc(cls)}" viewBox="0 0 1200 400" '
+        'preserveAspectRatio="xMidYMid slice" aria-hidden="true">'
+        f'<defs><linearGradient id="{gid}" x1="0" y1="0" x2="1" y2="1">'
+        f'<stop offset="0" stop-color="{c.c1}"/>'
+        f'<stop offset="1" stop-color="{c.c2}"/></linearGradient></defs>'
+        f'<rect width="1200" height="400" fill="url(#{gid})"/>'
+        f"{c.art}</svg>"
+    )
+
+
+def bio_for(user: dict) -> str:
+    """Descripcion del perfil: la del usuario, o la de fabrica si esta vacia."""
+    text = " ".join(str(user.get("bio", "") or "").split())
+    return text or DEFAULT_BIO
+
+
+def is_default_bio(user: dict) -> bool:
+    """True si la cuenta aun no ha escrito su propia descripcion."""
+    return not " ".join(str(user.get("bio", "") or "").split())
+
+
+def country_name(code: str) -> str:
+    """Nombre del pais para un codigo del catalogo, o cadena vacia."""
+    return _COUNTRY_NAMES.get(str(code or "").upper(), "")
+
+
+def style_name(key: str) -> str:
+    """Etiqueta del estilo de juego, o cadena vacia si no esta en el catalogo."""
+    return _STYLE_NAMES.get(str(key or ""), "")
+
+
+def mode_name(key: str) -> str:
+    """Etiqueta del modo principal, o cadena vacia si no esta en el catalogo."""
+    return _MODE_NAMES.get(str(key or ""), "")
+
+
+def is_valid_country(code: str) -> bool:
+    """True si el codigo pertenece al catalogo de paises."""
+    return str(code or "").upper() in _COUNTRY_NAMES
+
+
+def is_valid_style(key: str) -> bool:
+    """True si la clave pertenece al catalogo de estilos."""
+    return str(key or "") in _STYLE_NAMES
+
+
+def is_valid_mode(key: str) -> bool:
+    """True si la clave pertenece al catalogo de modos."""
+    return str(key or "") in _MODE_NAMES
+
+
+def clean_uid(value: object) -> str:
+    """UID declarado, reducido a digitos. Vacio si no queda ningun digito.
+
+    El UID de Free Fire es numerico: se acepta con espacios o guiones al
+    pegarlo y se guarda limpio. No se valida contra la fuente aqui, porque este
+    dato es una ficha de presentacion y no la consulta real.
+    """
+    digits = "".join(ch for ch in str(value or "") if ch.isdigit())
+    return digits[:MAX_UID_LENGTH]
+
+
+def clean_squad(value: object) -> str:
+    """Nombre de escuadra: espacios colapsados y recortado a la longitud publicada."""
+    return " ".join(str(value or "").split())[:MAX_SQUAD_LENGTH]
+
 
 def _num(value: int) -> str:
     """Miles con punto, como se escribe en espanol: ``1500`` -> ``1.500``."""
     return f"{value:,}".replace(",", ".")
+
+
+def nickname_for(user: dict) -> str:
+    """Nombre publico de la cuenta, en mayusculas, nunca el correo.
+
+    Se prefiere el apodo del alta; si no lo hay, el nombre de pila; y como
+    ultimo recurso la parte local del email, para que ninguna cuenta quede sin
+    nombre visible. El correo completo no se usa nunca como nombre.
+    """
+    for key in ("display_name", "first_name"):
+        value = " ".join(str(user.get(key, "") or "").split())
+        if value:
+            return value.upper()
+    return str(user.get("email", "")).split("@")[0].upper()
 
 
 def is_valid_avatar(key: str) -> bool:
@@ -127,17 +457,25 @@ def resolve_avatar(key: str) -> Avatar:
     return _BY_KEY.get(key, _BY_KEY[DEFAULT_AVATAR])
 
 
-def avatar_svg(key: str, *, size: int = 44) -> str:
-    """Dibuja un avatar de la coleccion, autocontenido y sin peticion."""
+def avatar_svg(key: str, *, size: int = 44, cls: str = "avsvg") -> str:
+    """Dibuja un avatar de la coleccion, autocontenido y sin peticion.
+
+    El lienzo es circular: se recorta con un ``clipPath`` en vez de redondear la
+    caja con CSS, para que el recorte valga igual dentro de una insignia, de un
+    chip del armazon o del avatar grande del perfil.
+    """
     a = resolve_avatar(key)
     gid = f"avg-{a.key}"
+    cid = f"avc-{a.key}"
     return (
-        f'<svg class="avsvg" viewBox="0 0 64 64" width="{size}" height="{size}" '
+        f'<svg class="{esc(cls)}" viewBox="0 0 64 64" width="{size}" height="{size}" '
         f'aria-hidden="true"><defs><linearGradient id="{gid}" x1="0" y1="0" '
         f'x2="1" y2="1"><stop offset="0" stop-color="{a.c1}"/>'
-        f'<stop offset="1" stop-color="{a.c2}"/></linearGradient></defs>'
-        f'<rect width="64" height="64" rx="20" fill="url(#{gid})"/>'
-        f"{a.glyph}</svg>"
+        f'<stop offset="1" stop-color="{a.c2}"/></linearGradient>'
+        f'<clipPath id="{cid}"><circle cx="32" cy="32" r="32"/></clipPath></defs>'
+        f'<g clip-path="url(#{cid})">'
+        f'<rect width="64" height="64" fill="url(#{gid})"/>'
+        f"{a.glyph}</g></svg>"
     )
 
 
@@ -206,9 +544,14 @@ def _level_card(movements: int, *, days: int | None) -> str:
         hint = f"Faltan {nxt - movements} movimientos para el siguiente nivel."
     since = f"{days} dias en Galaxy" if days is not None else "Cuenta nueva"
     return (
-        '<section class="pcard"><div class="phead"><h2>Nivel Galaxy</h2>'
-        f'<span class="ptag">{esc(name)}</span></div>'
-        f'<div class="pbar" role="progressbar" aria-valuenow="{pct}" '
+        '<section class="pcard">'
+        + _phead(
+            "Nivel Galaxy",
+            "chart",
+            "emerald",
+            right=f'<span class="ptag">{esc(name)}</span>',
+        )
+        + f'<div class="pbar" role="progressbar" aria-valuenow="{pct}" '
         f'aria-valuemin="0" aria-valuemax="100" aria-label="Progreso de nivel">'
         f'<span style="width:{pct}%"></span></div>'
         f'<p class="pdim" style="margin:8px 0 0">{esc(hint)} · {esc(since)}</p>'
@@ -237,19 +580,80 @@ def _plan_card(*, can_send: bool, reason: str, remaining: str) -> str:
     if remaining:
         state = f"{state} · {esc(remaining)}"
     tiers = "".join(
-        f'<a class="ptier" href="/planes"><b>{esc(p.name)}</b>'
+        f'<a class="ptier" href="/planes">'
+        + chrome.icon3d(icon, tone=chrome.tone_for(i), size="sm")
+        + f"<b>{esc(p.name)}</b>"
         f"<span>${p.price_usd}</span>"
         f'<i>{_num(p.likes_per_day)} likes/dia</i></a>'
-        for p in PLANS
+        for i, (p, icon) in enumerate(zip(PLANS, ("bolt", "spark", "crown")))
     )
     return (
-        '<section class="pcard"><div class="phead"><h2>Tu plan</h2>'
-        '<span class="ptag free">Gratis</span></div>'
-        f'<div class="ptable">{rows}</div>'
+        '<section class="pcard">'
+        + _phead(
+            "Tu plan",
+            "gift",
+            "gold",
+            right='<span class="ptag free">Gratis</span>',
+        )
+        + f'<div class="ptable">{rows}</div>'
         f'<p class="pdim" style="margin:10px 0 8px">{state}</p>'
         '<p class="pdim" style="margin:0 0 8px">Sube a VIP cuando quieras: los '
         "planes se pagan por separado y no cambian tu saldo de creditos.</p>"
         f'<div class="ptiers">{tiers}</div></section>'
+    )
+
+
+def _potenciar_card(
+    *, csrf: str, can_send: bool, reason: str, remaining: str, balance: int
+) -> str:
+    """Caja "Potenciar cuenta": solo el ID, sin preguntar la region.
+
+    Es la accion principal del perfil, asi que va compacta y con un degradado
+    propio (violeta/cian) que la separa de las cajas doradas de identidad. La
+    region vive plegada en un ``<details>``: quien la sepa la declara, quien no
+    la deja vacia y se guarda como "no declarada", nunca adivinada.
+    """
+    cost = int(settings.send_cost_credits)
+    likes = int(settings.send_likes)
+    regions = "".join(
+        f'<option value="{esc(r)}">{esc(r)}</option>' for r in settings.allowed_regions
+    )
+    if can_send:
+        action = (
+            f'<button class="pbtn potgo" type="submit">'
+            f"{chrome.icon('bolt')}Potenciar mi cuenta</button>"
+        )
+    else:
+        action = (
+            '<span class="pbtn potgo off" role="button" aria-disabled="true">'
+            f"{chrome.icon('clock')}{esc(reason)}</span>"
+        )
+    return (
+        '<section class="pcard potcard">'
+        + _phead("Potenciar cuenta", "bolt", "violet", right='<span class="ptag">ID</span>')
+        + '<p class="pdim potlead">Vamos a potenciar nuestra cuenta. Sube de nivel '
+        "mientras interactuas; solo necesitas tu ID.</p>"
+        '<form class="potform" method="post" action="/cuenta/envio">'
+        f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        '<div class="field potfld"><label for="p_uid">ID de Free Fire</label>'
+        '<input id="p_uid" name="uid" inputmode="numeric" required '
+        'placeholder="123456789" autocomplete="off"></div>'
+        '<details class="potmore"><summary>Region (opcional)</summary>'
+        '<div class="field" style="margin-top:10px">'
+        '<label for="p_region">Region</label>'
+        '<select id="p_region" name="region">'
+        '<option value="">No la se / prefiero no decirla</option>'
+        + regions
+        + "</select>"
+        '<span class="dim2 small">Si no la indicas, se guarda como "no declarada". '
+        "Nunca la adivinamos.</span></div></details>"
+        '<label class="potconsent">'
+        '<input type="checkbox" name="consent" value="true" required>'
+        "<span>Confirmo que tengo permiso para potenciar este ID.</span></label>"
+        f'<div class="potaction">{action}</div></form>'
+        f'<p class="pdim potcost">{likes} likes · {cost} creditos · saldo {balance}'
+        " · 1/hora, 3 al dia.</p>"
+        "</section>"
     )
 
 
@@ -269,6 +673,22 @@ def describe_send_state(can_send: bool, reason: str, remaining: int) -> str:
     if reason == "creditos_insuficientes":
         return "Sin creditos suficientes para el proximo envio."
     return "Envio no disponible en este momento."
+
+
+def _phead(title: str, icon: str, tone: str, *, right: str = "") -> str:
+    """Encabezado de una caja del perfil, con icono 3D y contenido a la derecha.
+
+    Centraliza el patron para que las ocho cajas del perfil no repitan el mismo
+    marcado y todas reciban el icono con volumen del pase M91. El icono y el
+    titulo van agrupados: ``.phead`` reparte el espacio entre los dos extremos,
+    asi que sin agrupar el icono quedaria pegado a la izquierda y el titulo en
+    medio.
+    """
+    return (
+        f'<div class="phead"><span class="phgroup">'
+        f'{chrome.icon3d(icon, tone=tone, size="sm")}'
+        f"<h2>{esc(title)}</h2></span>{right}</div>"
+    )
 
 
 def _stat(label: str, value: str, *, tone: str = "") -> str:
@@ -295,12 +715,184 @@ def _avatar_picker(current: str, *, csrf: str) -> str:
             f'<span class="avnm">{esc(a.label)}</span></button></form>'
         )
     return (
-        '<section class="pcard"><div class="phead"><h2>Tu avatar</h2>'
-        '<span class="ptag">6 estilos</span></div>'
-        '<p class="pdim">Elige como quieres aparecer. Se guarda en tu cuenta al '
+        '<section class="pcard">'
+        + _phead(
+            "Tu avatar",
+            "user",
+            "violet",
+            right='<span class="ptag">6 estilos</span>',
+        )
+        + '<p class="pdim">Elige como quieres aparecer. Se guarda en tu cuenta al '
         "instante.</p>"
         f'<div class="avg grid">{ "".join(cells) }</div></section>'
     )
+
+
+def _cover_picker(current: str, *, csrf: str) -> str:
+    """Rejilla de portadas. Cada una es un boton POST que guarda su clave."""
+    cells = []
+    for c in COVERS:
+        on = " on" if c.key == current else ""
+        cells.append(
+            f'<form method="post" action="/cuenta/perfil/portada" class="covcell{on}">'
+            f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+            f'<input type="hidden" name="cover" value="{esc(c.key)}">'
+            f'<button type="submit" title="{esc(c.label)}" '
+            f'aria-label="Elegir portada {esc(c.label)}"'
+            f'{" aria-current=\"true\"" if on else ""}>'
+            f"{cover_svg(c.key)}"
+            f'<span class="covnm">{esc(c.label)}</span></button></form>'
+        )
+    return (
+        '<section class="pcard">'
+        + _phead(
+            "Tu portada",
+            "eye",
+            "cyan",
+            right=f'<span class="ptag">{len(COVERS)} disenos</span>',
+        )
+        + '<p class="pdim">Elige el banner que quieres que te represente. Se aplica '
+        "al instante y se guarda en tu cuenta.</p>"
+        f'<div class="covgrid">{"".join(cells)}</div></section>'
+    )
+
+
+def _bio_editor(user: dict, *, csrf: str) -> str:
+    """Editor de la descripcion. Vacia = se vuelve a la de fabrica."""
+    current = " ".join(str(user.get("bio", "") or "").split())
+    hint = (
+        '<p class="pdim">Ahora mismo se muestra la descripcion de fabrica. Escribe '
+        "la tuya y la sustituira.</p>"
+        if is_default_bio(user)
+        else ""
+    )
+    return (
+        '<section class="pcard">'
+        + _phead(
+            "Sobre mi",
+            "mail",
+            "rose",
+            right=f'<span class="ptag">{len(current)}/{MAX_BIO_LENGTH}</span>',
+        )
+        + hint
+        + '<form method="post" action="/cuenta/perfil/bio" class="bioform">'
+        f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        '<label class="sr" for="pbio">Descripcion del perfil</label>'
+        f'<textarea id="pbio" name="bio" rows="3" maxlength="{MAX_BIO_LENGTH}" '
+        f'placeholder="{esc(DEFAULT_BIO)}" '
+        'aria-describedby="biohelp">'
+        f"{esc(current)}</textarea>"
+        f'<p class="pdim" id="biohelp">Se ve en tu perfil. Dejalo vacio para volver '
+        f"a la descripcion por defecto. Maximo {MAX_BIO_LENGTH} caracteres.</p>"
+        '<button class="pbtn" type="submit">Guardar descripcion</button>'
+        "</form></section>"
+    )
+
+
+def _select(
+    name: str, label: str, options: tuple[tuple[str, str], ...], current: str, *, icon: str
+) -> str:
+    """Un desplegable de la ficha. La primera opcion vacia significa "sin dato"."""
+    opts = [f'<option value=""{" selected" if not current else ""}>Sin indicar</option>']
+    for value, text in options:
+        sel = " selected" if value == current else ""
+        opts.append(f'<option value="{esc(value)}"{sel}>{esc(text)}</option>')
+    return (
+        f'<div class="pfcell"><label for="pf-{esc(name)}">{chrome.icon(icon)}'
+        f"<span>{esc(label)}</span></label>"
+        f'<select id="pf-{esc(name)}" name="{esc(name)}">{"".join(opts)}</select></div>'
+    )
+
+
+def _text_field(
+    name: str,
+    label: str,
+    value: str,
+    *,
+    icon: str,
+    placeholder: str = "",
+    maxlength: int = 60,
+    inputmode: str = "",
+) -> str:
+    """Un campo de texto de la ficha."""
+    im = f' inputmode="{esc(inputmode)}"' if inputmode else ""
+    return (
+        f'<div class="pfcell"><label for="pf-{esc(name)}">{chrome.icon(icon)}'
+        f"<span>{esc(label)}</span></label>"
+        f'<input id="pf-{esc(name)}" name="{esc(name)}" type="text" '
+        f'value="{esc(value)}" maxlength="{maxlength}"{im} '
+        f'placeholder="{esc(placeholder)}"></div>'
+    )
+
+
+def _player_editor(user: dict, *, csrf: str) -> str:
+    """Ficha de jugador: pais, estilo, modo, escuadra y UID declarado.
+
+    Todo son listas cerradas o texto corto, y todo es opcional: un campo vacio
+    se muestra como "sin indicar" en vez de inventar un valor. Nada de esto se
+    usa para consultar la fuente; es la carta de presentacion del perfil.
+    """
+    country = str(user.get("country", "") or "").upper()
+    style = str(user.get("play_style", "") or "")
+    mode = str(user.get("main_mode", "") or "")
+    squad = str(user.get("squad", "") or "")
+    uid = str(user.get("game_uid", "") or "")
+    return (
+        '<section class="pcard">'
+        + _phead(
+            "Ficha de jugador",
+            "crosshair",
+            "cyan",
+            right='<span class="ptag">Opcional</span>',
+        )
+        + '<p class="pdim">Estos datos visten tu perfil. Los que dejes sin indicar '
+        "no se muestran, y puedes cambiarlos o borrarlos cuando quieras.</p>"
+        '<form method="post" action="/cuenta/perfil/datos" class="pfform">'
+        f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        '<div class="pfgrid">'
+        + _select("country", "País", COUNTRIES, country, icon="shield")
+        + _select("play_style", "Estilo de juego", PLAY_STYLES, style, icon="bolt")
+        + _select("main_mode", "Modo principal", MAIN_MODES, mode, icon="crosshair")
+        + _text_field(
+            "squad",
+            "Escuadra o equipo",
+            squad,
+            icon="heart",
+            placeholder="Nombre de tu equipo",
+            maxlength=MAX_SQUAD_LENGTH,
+        )
+        + _text_field(
+            "game_uid",
+            "UID de Free Fire",
+            uid,
+            icon="user",
+            placeholder="Solo números",
+            maxlength=MAX_UID_LENGTH,
+            inputmode="numeric",
+        )
+        + "</div>"
+        '<button class="pbtn" type="submit">Guardar ficha</button>'
+        "</form></section>"
+    )
+
+
+def _chips(user: dict) -> str:
+    """Tira de datos de la ficha que si estan puestos. Vacia si no hay ninguno."""
+    pairs = (
+        ("shield", "País", country_name(user.get("country", ""))),
+        ("bolt", "Estilo", style_name(user.get("play_style", ""))),
+        ("crosshair", "Modo", mode_name(user.get("main_mode", ""))),
+        ("heart", "Escuadra", str(user.get("squad", "") or "")),
+        ("user", "UID", str(user.get("game_uid", "") or "")),
+    )
+    items = "".join(
+        f'<li class="pfchip">{chrome.icon(icon)}'
+        f'<span class="pfchip-k">{esc(label)}</span>'
+        f"<b>{esc(value)}</b></li>"
+        for icon, label, value in pairs
+        if value
+    )
+    return f'<ul class="pfchips">{items}</ul>' if items else ""
 
 
 def _info_card(user: dict, *, balance: int, movements: int) -> str:
@@ -320,9 +912,14 @@ def _info_card(user: dict, *, balance: int, movements: int) -> str:
         for k, v in rows
     )
     return (
-        '<section class="pcard"><div class="phead"><h2>Tu cuenta</h2>'
-        f'<span class="ptag">{esc(str(balance))} creditos</span></div>'
-        f'<div class="ptable">{body}</div></section>'
+        '<section class="pcard">'
+        + _phead(
+            "Tu cuenta",
+            "shieldstar",
+            "emerald",
+            right=f'<span class="ptag">{esc(str(balance))} creditos</span>',
+        )
+        + f'<div class="ptable">{body}</div></section>'
     )
 
 
@@ -336,20 +933,22 @@ def _actions(*, csrf: str) -> str:
     )
     cells = "".join(
         f'<a class="pact" href="{esc(href)}">'
-        f'<span class="pic" aria-hidden="true">{chrome.icon(icon)}</span>'
-        f"<span>{esc(label)}</span></a>"
-        for icon, label, href in links
+        + chrome.icon3d(icon, tone=chrome.tone_for(i), size="sm")
+        + f"<span>{esc(label)}</span></a>"
+        for i, (icon, label, href) in enumerate(links)
     )
     return (
-        '<section class="pcard"><div class="phead"><h2>Accesos</h2></div>'
-        f'<div class="pacts">{cells}</div></section>'
+        '<section class="pcard">'
+        + _phead("Accesos", "bolt", "violet")
+        + f'<div class="pacts">{cells}</div></section>'
     )
 
 
 def _logout(csrf: str) -> str:
     return (
-        '<section class="pcard pout"><div class="phead"><h2>Sesion</h2></div>'
-        '<p class="pdim">Cerrar la sesion borra la cookie de esta cuenta en este '
+        '<section class="pcard pout">'
+        + _phead("Sesion", "lock", "rose")
+        + '<p class="pdim">Cerrar la sesion borra la cookie de esta cuenta en este '
         "navegador. Tu saldo y tu historial se conservan.</p>"
         '<form method="post" action="/cuenta/salir">'
         f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
@@ -375,8 +974,16 @@ def profile_page(
     """Render de ``/cuenta/perfil``. Requiere sesion: el llamante ya la ha verificado."""
     current = str(user.get("avatar", "")) or DEFAULT_AVATAR
     avatar = resolve_avatar(current)
-    nick = str(user.get("email", "")).split("@")[0].upper()
+    cover = str(user.get("cover", "")) or DEFAULT_COVER
+    nick = nickname_for(user)
     days = _days_since(user.get("created_at"))
+    bio = bio_for(user)
+    custom_bio = not is_default_bio(user)
+    full_name = " ".join(
+        p for p in (str(user.get("first_name", "")), str(user.get("last_name", ""))) if p
+    ).strip()
+    handle = str(user.get("email", "")).split("@")[0]
+    _idx, level_name, _cur, _nxt = _level_for(movements)
 
     recent = ""
     for entry in ledger[:6]:
@@ -403,28 +1010,60 @@ def profile_page(
             "LIKES999 GALAXY — Mi perfil",
             description="Tu perfil en LIKES999 GALAXY: identidad, actividad y ajustes.",
         )
-        + chrome.header(active="cuenta")
-        + '<div class="wrap" style="max-width:680px">'
+        + chrome.header(active="cuenta", user=user)
+        + '<div class="wrap pfw">'
         + notice
-        # Cabecera de identidad
-        + '<section class="phero">'
-        + f'<div class="pav">{avatar_svg(current, size=76)}</div>'
-        + '<div class="pwho"><div class="pkick">Tu perfil</div>'
-        + f'<h1 class="ptitle">{esc(nick)}</h1>'
-        + f'<p class="psub">{esc(avatar.label)} · {esc(str(balance))} creditos</p>'
-        + "</div></section>"
-        + '<div class="pstats">'
+        # Cabecera de red social: portada a sangre, avatar circular con anillo
+        # neon y, debajo, la identidad. El avatar se monta sobre la portada
+        # (margen negativo) para que las dos piezas lean como una sola.
+        + '<section class="pfhero">'
+        + f'<div class="pfcover">{cover_svg(cover)}'
+        '<span class="pfcover-veil" aria-hidden="true"></span>'
+        f'<span class="pfcover-tag">{esc(resolve_cover(cover).label)}</span></div>'
+        + '<div class="pfid">'
+        + f'<span class="pfav">{avatar_svg(current, size=96)}</span>'
+        + '<div class="pfwho">'
+        + f'<h1 class="pfname">{esc(nick)}'
+        + (f'<span class="pfhandle">@{esc(handle)}</span>' if handle else "")
+        + "</h1>"
+        + f'<p class="pfmeta">{esc(avatar.label)} · Nivel {esc(level_name)}'
+        + (f" · {days} dias en Galaxy" if days is not None else "")
+        + "</p>"
+        + (
+            f'<p class="pffull">{esc(full_name)}</p>' if full_name else ""
+        )
+        + "</div></div>"
+        + f'<p class="pfbio{" factory" if not custom_bio else ""}">{esc(bio)}</p>'
+        + _chips(user)
+        + '<div class="pfstats">'
         + _stat("Creditos", str(balance), tone="gold")
         + _stat("Movimientos", str(movements))
         + _stat("Alta", _fmt_date(user.get("created_at")) or "—")
+        + _stat("Nivel", level_name, tone="neon")
         + "</div>"
+        + "</section>"
+        + _bio_editor(user, csrf=csrf)
+        + _player_editor(user, csrf=csrf)
+        + _cover_picker(cover, csrf=csrf)
         + _avatar_picker(current, csrf=csrf)
-        + _plan_card(can_send=can_send, reason=reason, remaining=remaining)
         + _level_card(movements, days=days)
+        + _potenciar_card(
+            csrf=csrf,
+            can_send=can_send,
+            reason=reason,
+            remaining=remaining,
+            balance=balance,
+        )
+        + _plan_card(can_send=can_send, reason=reason, remaining=remaining)
+        + '<section class="pcard">'
+        + _phead(
+            "Actividad reciente",
+            "clock",
+            "gold",
+            right='<a class="plink" href="/cuenta">Ver todo</a>',
+        )
+        + f'<ul class="plist">{recent}</ul></section>'
         + _info_card(user, balance=balance, movements=movements)
-        + '<section class="pcard"><div class="phead"><h2>Actividad reciente</h2>'
-        '<a class="plink" href="/cuenta">Ver todo</a></div>'
-        f'<ul class="plist">{recent}</ul></section>'
         + _actions(csrf=csrf)
         + _logout(csrf)
         + "</div>"
@@ -435,9 +1074,33 @@ def profile_page(
 
 __all__ = [
     "AVATARS",
+    "COUNTRIES",
+    "COVERS",
+    "MAIN_MODES",
+    "PLAY_STYLES",
     "DEFAULT_AVATAR",
+    "DEFAULT_BIO",
+    "DEFAULT_COVER",
+    "MAX_BIO_LENGTH",
+    "MAX_COVER_KEY",
+    "MAX_SQUAD_LENGTH",
+    "MAX_UID_LENGTH",
     "avatar_svg",
+    "bio_for",
+    "clean_squad",
+    "clean_uid",
+    "country_name",
+    "cover_svg",
+    "is_default_bio",
     "is_valid_avatar",
+    "is_valid_country",
+    "is_valid_cover",
+    "is_valid_mode",
+    "is_valid_style",
+    "mode_name",
+    "nickname_for",
     "profile_page",
     "resolve_avatar",
+    "resolve_cover",
+    "style_name",
 ]

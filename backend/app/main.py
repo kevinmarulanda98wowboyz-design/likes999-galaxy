@@ -2290,7 +2290,9 @@ def _public_limit(request: Request, *, write: bool) -> HTMLResponse | None:
 
 
 @app.get("/", response_class=HTMLResponse)
-def landing_endpoint(request: Request) -> HTMLResponse:
+def landing_endpoint(
+    request: Request, session: Session = Depends(get_session)
+) -> HTMLResponse:
     """Public home page: what the platform does today, honestly."""
     limited = _public_limit(request, write=False)
     if limited is not None:
@@ -2299,12 +2301,15 @@ def landing_endpoint(request: Request) -> HTMLResponse:
         views.landing(
             provider_available=public_portal.has_authorized_provider(),
             allowed_regions=list(settings.allowed_regions),
+            user=_user_chip(request, session),
         )
     )
 
 
 @app.get("/consulta", response_class=HTMLResponse)
-def public_profile_page(request: Request) -> HTMLResponse:
+def public_profile_page(
+    request: Request, session: Session = Depends(get_session)
+) -> HTMLResponse:
     """Public profile lookup page: type a UID, no registration.
 
     The page is static HTML plus one inline script (authorised by the CSP nonce)
@@ -2320,13 +2325,16 @@ def public_profile_page(request: Request) -> HTMLResponse:
         galaxy_app.app_shell(
             nonce=getattr(request.state, "csp_nonce", ""),
             payment_mode=plans.payment_mode(),
+            user=_user_chip(request, session),
             **_galaxy_uid_form(request),
         )
     )
 
 
 @app.get("/planes", response_class=HTMLResponse)
-def plans_endpoint(request: Request) -> HTMLResponse:
+def plans_endpoint(
+    request: Request, session: Session = Depends(get_session)
+) -> HTMLResponse:
     """Public pricing page (M75). Static HTML, no inline script.
 
     It publishes the official tiers and limits from ``app.plans`` (one source of
@@ -2337,12 +2345,17 @@ def plans_endpoint(request: Request) -> HTMLResponse:
     if limited is not None:
         return limited
     return HTMLResponse(
-        plans_page.plans_page(nonce=getattr(request.state, "csp_nonce", ""))
+        plans_page.plans_page(
+            nonce=getattr(request.state, "csp_nonce", ""),
+            user=_user_chip(request, session),
+        )
     )
 
 
 @app.get("/herramientas", response_class=HTMLResponse)
-def tools_endpoint(request: Request) -> HTMLResponse:
+def tools_endpoint(
+    request: Request, session: Session = Depends(get_session)
+) -> HTMLResponse:
     """Pagina de herramientas y APKs propios (M85). Estatica, sin script inline.
 
     Publica el catalogo desde ``app.tools_page.TOOLS`` (fuente unica de verdad) y
@@ -2354,7 +2367,10 @@ def tools_endpoint(request: Request) -> HTMLResponse:
     if limited is not None:
         return limited
     return HTMLResponse(
-        tools_page.tools_page(nonce=getattr(request.state, "csp_nonce", ""))
+        tools_page.tools_page(
+            nonce=getattr(request.state, "csp_nonce", ""),
+            user=_user_chip(request, session),
+        )
     )
 
 
@@ -2378,6 +2394,24 @@ def _account_user(request: Request, session: Session) -> tuple[User | None, str]
     if user_id is None:
         return None, token
     return accounts.get_user(session, user_id), token
+
+
+def _user_chip(request: Request, session: Session) -> dict | None:
+    """Datos minimos para el chip de sesion, o ``None`` sin sesion.
+
+    Solo se copian los campos que el chip pinta. Pasar el ORM entero a la capa
+    de plantillas invitaba a leer atributos que no hacen falta, y este helper
+    deja explicito que el chip no necesita ni el email ni el saldo.
+    """
+    user, _ = _account_user(request, session)
+    if user is None:
+        return None
+    return {
+        "display_name": user.display_name or "",
+        "first_name": user.first_name or "",
+        "email": user.email or "",
+        "avatar": user.avatar or "",
+    }
 
 
 def _account_ledger(session: Session, user: User, limit: int = 25) -> list[dict]:
@@ -2526,11 +2560,89 @@ def profile_set_avatar(
     )
 
 
+@app.post("/cuenta/perfil/portada", response_class=HTMLResponse)
+def profile_set_cover(
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    cover: str = Form(""),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Guarda la portada elegida. Protegido por CSRF, como el avatar."""
+    token = request.cookies.get(_ACCOUNT_COOKIE) or ""
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    user, _ = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta")
+
+    ok = accounts.set_cover(session, user, cover)
+    return _account_redirect(
+        "/cuenta/perfil?ok=portada" if ok else "/cuenta/perfil?ok=portada_invalida"
+    )
+
+
+@app.post("/cuenta/perfil/bio", response_class=HTMLResponse)
+def profile_set_bio(
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    bio: str = Form(""),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Guarda la descripcion. Vacia es valido: vuelve a la de fabrica."""
+    token = request.cookies.get(_ACCOUNT_COOKIE) or ""
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    user, _ = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta")
+
+    accounts.set_bio(session, user, bio)
+    return _account_redirect("/cuenta/perfil?ok=bio")
+
+
+@app.post("/cuenta/perfil/datos", response_class=HTMLResponse)
+def profile_set_card(
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    country: str = Form(""),
+    play_style: str = Form(""),
+    main_mode: str = Form(""),
+    squad: str = Form(""),
+    game_uid: str = Form(""),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Guarda la ficha de jugador. Cada campo se valida contra su catalogo."""
+    token = request.cookies.get(_ACCOUNT_COOKIE) or ""
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    user, _ = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta")
+
+    accounts.set_player_card(
+        session,
+        user,
+        country=country,
+        play_style=play_style,
+        main_mode=main_mode,
+        squad=squad,
+        game_uid=game_uid,
+    )
+    return _account_redirect("/cuenta/perfil?ok=datos")
+
+
 #: Mensajes de retorno de ``/perfil``, por clave corta de la query. Se traduce en
 #: el servidor y no se refleja nunca el texto de la query en la pagina.
 _PROFILE_MESSAGES: dict[str, tuple[str, str]] = {
     "avatar": ("Avatar actualizado.", "ok"),
     "avatar_invalido": ("Ese avatar no existe en la coleccion.", "warn"),
+    "portada": ("Portada actualizada.", "ok"),
+    "portada_invalida": ("Esa portada no existe en la coleccion.", "warn"),
+    "bio": ("Descripcion guardada.", "ok"),
+    "datos": ("Ficha de jugador actualizada.", "ok"),
 }
 
 
@@ -2563,6 +2675,9 @@ def account_register(
     request: Request,
     email: str = Form(""),
     password: str = Form(""),
+    first_name: str = Form(""),
+    last_name: str = Form(""),
+    display_name: str = Form(""),
     csrf_presented: str = Form("", alias="csrf_token"),
     session: Session = Depends(get_session),
 ) -> Response:
@@ -2577,7 +2692,14 @@ def account_register(
     csrf = csrf_token(request.cookies.get(_ACCOUNT_COOKIE) or "")
 
     try:
-        user, _bonus = accounts.register(session, email=email, password=password)
+        user, _bonus = accounts.register(
+            session,
+            email=email,
+            password=password,
+            first_name=first_name,
+            last_name=last_name,
+            display_name=display_name,
+        )
     except accounts.AccountError as exc:
         session.rollback()
         return HTMLResponse(
@@ -3053,6 +3175,7 @@ def galaxy_console(request: Request, session: Session = Depends(get_session)) ->
             payment_mode=plans.payment_mode(),
             credits=int(user.credits_balance) if user else None,
             signed_in=user is not None,
+            user=_user_chip(request, session),
             **_galaxy_uid_form(request),
         )
     )
@@ -3094,6 +3217,7 @@ def galaxy_submit_endpoint(
                     message=exc.message,
                     message_kind="bad",
                     payment_mode=plans.payment_mode(),
+                    user=_user_chip(request, session),
                     **_galaxy_uid_form(request),
                 ),
                 status_code=exc.status_code,

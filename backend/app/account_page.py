@@ -31,10 +31,12 @@ def _notice(message: str, kind: str = "") -> str:
     return f'<div class="note {esc(kind)}">{esc(message)}</div>' if message else ""
 
 
-def _auth_shell(*, title: str, body: str, nonce: str) -> str:
+def _auth_shell(
+    *, title: str, body: str, nonce: str, user: dict | None = None
+) -> str:
     return (
         chrome.head(f"LIKES999 GALAXY — {title}")
-        + chrome.header(active="cuenta")
+        + chrome.header(active="cuenta", user=user)
         + body
         + chrome.footer()
         + "</body></html>"
@@ -104,6 +106,32 @@ def register_page(*, csrf: str, message: str = "", message_kind: str = "") -> st
         "Sin tarjeta y sin letra pequeña.</p></div>"
         '<form class="authform" method="post" action="/cuenta/registro">'
         f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        + '<div class="afgrid">'
+        + _afield(
+            field_id="r_first",
+            name="first_name",
+            label="Nombre",
+            icon="user",
+            autocomplete="given-name",
+            placeholder="Kevin",
+        )
+        + _afield(
+            field_id="r_last",
+            name="last_name",
+            label="Apellidos",
+            icon="user",
+            autocomplete="family-name",
+            placeholder="Marulanda",
+        )
+        + "</div>"
+        + _afield(
+            field_id="r_nick",
+            name="display_name",
+            label="Nombre que se vera en la pagina",
+            icon="spark",
+            autocomplete="nickname",
+            placeholder="Tu apodo en Galaxy",
+        )
         + _afield(
             field_id="r_email",
             name="email",
@@ -239,10 +267,20 @@ def _send_panel(
                 "Gana mas con el boton de anuncios.</p>"
             )
 
+    regions = "".join(
+        f'<option value="{esc(r)}">{esc(r)}</option>'
+        for r in settings.allowed_regions
+    )
     return (
-        '<div class="card"><div class="galhead"><h2>Enviar likes gratis</h2>'
+        '<div class="card potcard">'
+        '<div class="galhead"><span class="potico">'
+        + chrome.icon3d("bolt", tone="violet", size="lg")
+        + "</span><h2>Potenciar cuenta</h2>"
         f'<span class="badge info">{likes} likes · {cost} creditos</span></div>'
-        '<p class="dim small">Un envio cuesta '
+        '<p class="dim small">Vamos a potenciar nuestra cuenta: sube de rango '
+        "progresivamente mientras interactuas en la pagina. Escribe tu UID y el "
+        "envio suma likes reales a tu perfil.</p>"
+        '<p class="dim small">Cada envio cuesta '
         f"<b>{cost} creditos</b>, entrega <b>{likes} likes</b> y espera "
         f"<b>{int(settings.send_cooldown_seconds) // 3600} h</b> entre envios. "
         f"Tope de <b>{limit} envios al dia</b> "
@@ -253,13 +291,15 @@ def _send_panel(
         '<div class="field"><label for="s_uid">UID de Free Fire</label>'
         '<input id="s_uid" name="uid" inputmode="numeric" required '
         'placeholder="123456789"></div>'
-        '<div class="field" style="margin-top:12px"><label for="s_region">Region</label>'
+        '<details class="potmore"><summary>Region (opcional)</summary>'
+        '<div class="field" style="margin-top:10px">'
+        '<label for="s_region">Region</label>'
         '<select id="s_region" name="region">'
-        '<option value="BR">Brasil (BR)</option>'
-        '<option value="LATAM">LATAM</option>'
-        '<option value="MX">Mexico (MX)</option>'
-        '<option value="CO">Colombia (CO)</option>'
-        '<option value="US">Estados Unidos (US)</option></select></div>'
+        '<option value="">No la se / prefiero no decirla</option>'
+        + regions
+        + "</select>"
+        '<span class="dim2 small">Si no la indicas, se guarda como "no declarada". '
+        "Nunca la adivinamos.</span></div></details>"
         '<label style="display:flex;gap:8px;align-items:flex-start;margin-top:14px">'
         '<input type="checkbox" name="consent" value="true" required '
         'style="width:auto;margin-top:3px">'
@@ -485,7 +525,7 @@ def account_page(
 
     return (
         chrome.head("LIKES999 GALAXY — Mi cuenta")
-        + chrome.header(active="cuenta", credits=balance)
+        + chrome.header(active="cuenta", credits=balance, user=user)
         + '<div class="wrap" style="max-width:640px">'
         + body
         + "</div>"

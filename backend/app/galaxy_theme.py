@@ -52,8 +52,16 @@ body[data-shell="app"] .tabbar button{flex:1;display:flex;flex-direction:column;
 body[data-shell="app"] .tabbar button svg{width:19px;height:19px}
 body[data-shell="app"] .tabbar button[aria-current="true"]{color:var(--primary)}
 body[data-shell="app"] .tabbar button[aria-current="true"] svg{filter:drop-shadow(0 0 6px rgba(230,193,105,.6))}
-body[data-shell="app"] .appcard{background:var(--grad-dark);border:1px solid var(--line);
- border-radius:var(--r);padding:14px;box-shadow:0 3px 10px rgba(0,0,0,.55)}
+/* M90: las cajas de la consola suben al mismo pase premium que las paginas
+   publicas. Dos capas de sombra (profunda + filo interior claro) y un brillo
+   de esquina que se difumina sobre el fondo. */
+body[data-shell="app"] .appcard{background:linear-gradient(180deg,rgba(28,30,36,.78),rgba(12,13,17,.9));
+ border:1px solid var(--line);
+ border-radius:var(--r-lg);padding:14px;
+ box-shadow:var(--sh-2),var(--sh-in);position:relative;overflow:hidden}
+body[data-shell="app"] .appcard::after{content:"";position:absolute;top:-58px;right:-50px;
+ width:172px;height:172px;border-radius:50%;pointer-events:none;
+ background:radial-gradient(circle,rgba(230,193,105,.16),transparent 68%)}
 body[data-shell="app"] .appcard.glow{border-color:rgba(230,193,105,.42);box-shadow:var(--glow)}
 body[data-shell="app"] .appcard h2{font-size:15px;font-weight:700}
 body[data-shell="app"] .appcard .lead{margin-top:5px;color:var(--dim);font-size:12.5px}
@@ -98,10 +106,10 @@ body[data-shell="app"] .regbar .sep{color:rgba(230,193,105,.55);padding:0 4px}
 body[data-shell="app"] .acts .abtn{width:auto;min-width:0}
 @media(max-width:360px){body[data-shell="app"] .acts{grid-template-columns:1fr}}
 
-body[data-shell="app"] .hero{position:relative;overflow:hidden;border-radius:var(--r);
+body[data-shell="app"] .hero{position:relative;overflow:hidden;border-radius:var(--r-lg);
  border:1px solid rgba(230,193,105,.55);background:var(--card);
- aspect-ratio:477/399;box-shadow:0 3px 10px rgba(0,0,0,.55)}
-body[data-shell="app"] .hero img{width:100%;height:100%;object-fit:cover}
+ aspect-ratio:477/399;box-shadow:var(--sh-2),var(--sh-in)}
+body[data-shell="app"] .hero img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
 body[data-shell="app"] .hero .veil{position:absolute;inset:0;
  background:linear-gradient(180deg,rgba(5,8,11,.10) 0%,rgba(5,8,11,.42) 45%,rgba(4,6,9,.88) 78%,rgba(3,5,8,.97) 100%)}
 body[data-shell="app"] .hero .tag-ff{position:absolute;left:16px;top:14px;font-family:var(--fcond);
@@ -114,7 +122,15 @@ body[data-shell="app"] .hero .booyah{position:absolute;right:14px;top:36px;trans
  text-shadow:0 2px 10px rgba(0,0,0,.9),0 0 18px rgba(230,193,105,.55)}
 body[data-shell="app"] .hero .copy{position:absolute;left:18px;bottom:16px;right:18px;max-width:none;
  display:flex;flex-direction:column;align-items:flex-start;text-shadow:0 2px 12px rgba(0,0,0,.85),0 1px 3px rgba(0,0,0,.9)}
-body[data-shell="app"] .hero .kick{font-family:var(--fcond);font-size:15px;font-weight:800;color:var(--accent)}
+/* La cinta de bienvenida y el sello FREE FIRE son ambos absolutos: el sello
+   arriba a la izquierda y la copia abajo. Si la copia crece demasiado en un
+   movil estrecho, su borde superior alcanza el sello y los dos textos se
+   montan. El sello se acota y la copia se dimensiona para dejarle hueco. */
+body[data-shell="app"] .hero .tag-ff{max-width:calc(100% - 32px);overflow:hidden;
+ text-overflow:ellipsis;white-space:nowrap}
+body[data-shell="app"] .hero .kick{font-family:var(--fbody);font-size:11.5px;font-weight:800;
+ letter-spacing:.16em;text-transform:uppercase;color:var(--accent);
+ text-shadow:0 2px 10px rgba(0,0,0,.95),0 1px 2px rgba(0,0,0,.9)}
 body[data-shell="app"] .hero h1{font-family:var(--fcond);font-size:34px;font-weight:800;font-style:italic;
  line-height:.84;letter-spacing:-.01em}
 body[data-shell="app"] .hero h1 span{color:var(--primary);text-shadow:0 2px 14px rgba(0,0,0,.9),0 0 22px rgba(230,193,105,.35)}
@@ -127,15 +143,41 @@ body[data-shell="app"] .hero .pill{margin-top:9px;display:inline-flex;align-item
  border:1px solid rgba(230,193,105,.6);border-radius:999px;padding:4px 12px;
  font-size:11.5px;font-weight:700;color:var(--primary2);white-space:nowrap;
  background:rgba(5,8,11,.72);backdrop-filter:blur(6px);text-shadow:none}
-body[data-shell="app"] .quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-body[data-shell="app"] .quick a{display:flex;flex-direction:column;align-items:center;justify-content:center;
- gap:8px;min-height:100px;padding:8px 4px;text-align:center;border-radius:14px;
- border:1px solid var(--line);background:var(--grad-dark);color:var(--ink);
- box-shadow:0 3px 10px rgba(0,0,0,.55);transition:border-color .18s,transform .18s}
-body[data-shell="app"] .quick a:hover{text-decoration:none;border-color:var(--primary);transform:translateY(-1px)}
-body[data-shell="app"] .quick a.hot{border-color:rgba(230,193,105,.5);background:var(--grad-warm)}
-body[data-shell="app"] .quick svg{width:29px;height:29px;color:var(--primary)}
-body[data-shell="app"] .quick .lb{font-size:12.5px;font-weight:600;line-height:1.15}
+/* En un movil estrecho la copia ocupa casi todo el alto del lienzo y su borde
+   superior alcanzaba el sello FREE FIRE. Con una altura minima el bloque de
+   texto cabe entero sin invadir la esquina. */
+@media(max-width:430px){
+ body[data-shell="app"] .hero{aspect-ratio:auto;height:308px}
+}
+/* Quienes somos: ilustracion 3D arriba y el texto debajo. La rejilla de datos
+   pasa a dos columnas cuando hay ancho, y a una sola en el telefono. */
+body[data-shell="app"] .about{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:12px}
+body[data-shell="app"] .about::after{content:"";position:absolute;inset:auto -30% -60% auto;width:220px;
+ height:220px;border-radius:50%;pointer-events:none;
+ background:radial-gradient(circle,rgba(230,193,105,.16),transparent 70%)}
+body[data-shell="app"] .aboutart{position:relative;border-radius:16px;overflow:hidden;
+ border:1px solid rgba(230,193,105,.24);background:#0a0812;
+ box-shadow:0 14px 34px -22px rgba(0,0,0,.95)}
+body[data-shell="app"] .aboutart svg{display:block;width:100%;height:auto}
+body[data-shell="app"] .aboutheart{transform-box:fill-box;transform-origin:center;
+ animation:heartup 3.4s ease-in-out infinite}
+@keyframes heartup{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@media (prefers-reduced-motion:reduce){body[data-shell="app"] .aboutheart{animation:none}}
+body[data-shell="app"] .abouttx{position:relative;display:flex;flex-direction:column;gap:9px}
+body[data-shell="app"] .abouttx .kick{margin:0;font-size:11px;font-weight:800;letter-spacing:.16em;
+ color:var(--primary)}
+body[data-shell="app"] .abouttx h2{font-size:19px;font-weight:800;line-height:1.2}
+body[data-shell="app"] .abouttx>p{margin:0;color:var(--dim);font-size:12.8px;line-height:1.55}
+body[data-shell="app"] .abouttx>p b{color:var(--ink)}
+body[data-shell="app"] .aboutgrid{display:grid;grid-template-columns:1fr;gap:9px;margin-top:2px}
+body[data-shell="app"] .aboutgrid article{border:1px solid var(--line);border-radius:13px;
+ padding:10px 12px;background:rgba(255,255,255,.02)}
+body[data-shell="app"] .aboutgrid h3{display:flex;align-items:center;gap:8px;font-size:13px;
+ font-weight:700;margin:0 0 5px}
+body[data-shell="app"] .aboutgrid h3 svg{width:16px;height:16px;color:var(--primary);flex:0 0 auto}
+body[data-shell="app"] .aboutgrid p{margin:0;color:var(--dim2);font-size:12px;line-height:1.5}
+body[data-shell="app"] .aboutacts{display:flex;flex-wrap:wrap;gap:9px;margin-top:4px}
+@media(min-width:520px){body[data-shell="app"] .aboutgrid{grid-template-columns:1fr 1fr}}
 body[data-shell="app"] .saldo{position:relative;overflow:hidden;display:flex;align-items:center;
  justify-content:space-between;gap:12px;border-radius:16px;padding:14px;
  border:1px solid var(--primary);background:var(--grad-warm);box-shadow:var(--glow)}
@@ -268,9 +310,17 @@ body[data-shell="app"] .tile .v{font-size:19px;font-weight:800;margin-top:5px;co
 body[data-shell="app"] .tile .v.gold{color:var(--primary)}
 body[data-shell="app"] .kv{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:6px 0}
 body[data-shell="app"] .kv b{color:var(--primary)}
-body[data-shell="app"] .gxcard{position:relative;overflow:hidden;border-radius:var(--r);padding:15px;
- border:1px solid var(--line2);background:var(--grad-warm);
- box-shadow:0 3px 10px rgba(0,0,0,.55)}
+body[data-shell="app"] .gxcard{position:relative;overflow:hidden;border-radius:var(--r-lg);padding:15px;
+ border:1px solid var(--line2);
+ background:
+  radial-gradient(130% 150% at 88% 0%,rgba(168,120,232,.14),transparent 62%),
+  radial-gradient(120% 140% at 0% 100%,rgba(122,169,232,.08),transparent 60%),
+  linear-gradient(180deg,rgba(26,24,38,.82),rgba(10,10,16,.92));
+ box-shadow:var(--sh-2),var(--sh-in)}
+body[data-shell="app"] .gxcard::after{content:"";position:absolute;top:-64px;left:-52px;
+ width:180px;height:180px;border-radius:50%;pointer-events:none;
+ background:radial-gradient(circle,rgba(230,193,105,.15),transparent 68%)}
+body[data-shell="app"] .gxstats{box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
 /* Cabecera del centro: emblema pequeno y titulo, sin masa extra. */
 body[data-shell="app"] .gxcard .gxhead{display:flex;align-items:center;gap:11px;padding-bottom:12px}
 body[data-shell="app"] .gxcard .gxhead .gxav{display:grid;place-items:center;width:38px;height:38px;

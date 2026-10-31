@@ -42,6 +42,7 @@ from .validation import (
     ValidationError,
     normalize_amount,
     normalize_region,
+    normalize_region_optional,
     normalize_uid,
     redact,
 )
@@ -322,8 +323,14 @@ def submit_request(
     actor: str = "",
     idempotency_key: str = "",
     uid_cooldown_seconds: int | None = None,
+    region_optional: bool = False,
 ) -> SubmitResult:
     """Run the full pipeline for one like request.
+
+    ``region_optional`` (default ``False``) keeps the strict contract for every
+    existing caller: a missing region is a rejection. The account "potenciar"
+    flow opts in, because there the user only has to give a UID; an empty region
+    is stored as "no declarada" and is never replaced by a guessed one.
 
     ``uid_cooldown_seconds`` overrides the strict per-UID cooldown for this
     call. ``None`` (the default) means "no extra cooldown beyond the configured
@@ -412,7 +419,11 @@ def submit_request(
         # 1. Validate.
         try:
             norm_uid = normalize_uid(uid)
-            norm_region = normalize_region(region)
+            norm_region = (
+                normalize_region_optional(region)
+                if region_optional
+                else normalize_region(region)
+            )
             norm_amount = normalize_amount(amount)
         except ValidationError as exc:
             # Record the attempt for abuse auditing, with values truncated to the

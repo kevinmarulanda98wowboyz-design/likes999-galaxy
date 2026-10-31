@@ -308,6 +308,27 @@ class User(Base):
     #: primero de la coleccion. Es una clave, no una ruta: no se guarda ningun
     #: fichero subido ni dato de imagen, solo el nombre de un dibujo del tema.
     avatar: Mapped[str] = mapped_column(String(32), default="")
+    #: Identidad declarada en el alta. ``display_name`` es el nombre publico que
+    #: el jugador quiere que se vea; si lo deja vacio se usa el de pila. No son
+    #: credenciales ni se usan para autenticar: solo para saludar y firmar.
+    first_name: Mapped[str] = mapped_column(String(60), default="")
+    last_name: Mapped[str] = mapped_column(String(60), default="")
+    display_name: Mapped[str] = mapped_column(String(60), default="")
+    #: Descripcion corta del perfil. Vacia = se muestra la de fabrica, que el
+    #: usuario puede sustituir cuando quiera desde su propio panel.
+    bio: Mapped[str] = mapped_column(String(280), default="")
+    #: Clave de la portada elegida (ver ``app.profile_page.COVERS``). Vacio = la
+    #: primera del catalogo. Igual que ``avatar``: es una clave del tema, no una
+    #: imagen subida, asi que no se guarda ningun fichero del usuario.
+    cover: Mapped[str] = mapped_column(String(32), default="")
+    #: Ficha de jugador que el usuario rellena a mano: pais, estilo, modo,
+    #: escuadra y UID declarado. Son datos de presentacion, nunca la consulta
+    #: real a la fuente. Vacio = el campo no se muestra en el perfil.
+    country: Mapped[str] = mapped_column(String(2), default="")
+    play_style: Mapped[str] = mapped_column(String(16), default="")
+    main_mode: Mapped[str] = mapped_column(String(12), default="")
+    squad: Mapped[str] = mapped_column(String(40), default="")
+    game_uid: Mapped[str] = mapped_column(String(12), default="")
 
     __table_args__ = (
         CheckConstraint("credits_balance >= 0", name="ck_users_credits_non_negative"),
@@ -326,6 +347,16 @@ class User(Base):
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "last_login_at": self.last_login_at.isoformat() if self.last_login_at else None,
             "avatar": self.avatar or "",
+            "first_name": self.first_name or "",
+            "last_name": self.last_name or "",
+            "display_name": self.display_name or "",
+            "bio": self.bio or "",
+            "cover": self.cover or "",
+            "country": self.country or "",
+            "play_style": self.play_style or "",
+            "main_mode": self.main_mode or "",
+            "squad": self.squad or "",
+            "game_uid": self.game_uid or "",
         }
 
 
@@ -884,6 +915,16 @@ def _apply_lightweight_migrations() -> None:
 #: ``api_clients``: solo se anaden si faltan, nunca se reescribe una fila.
 _USER_PROFILE_COLUMNS: dict[str, str] = {
     "avatar": "VARCHAR(32) DEFAULT ''",
+    "first_name": "VARCHAR(60) DEFAULT ''",
+    "last_name": "VARCHAR(60) DEFAULT ''",
+    "display_name": "VARCHAR(60) DEFAULT ''",
+    "bio": "VARCHAR(280) DEFAULT ''",
+    "cover": "VARCHAR(32) DEFAULT ''",
+    "country": "VARCHAR(2) DEFAULT ''",
+    "play_style": "VARCHAR(16) DEFAULT ''",
+    "main_mode": "VARCHAR(12) DEFAULT ''",
+    "squad": "VARCHAR(40) DEFAULT ''",
+    "game_uid": "VARCHAR(12) DEFAULT ''",
 }
 
 

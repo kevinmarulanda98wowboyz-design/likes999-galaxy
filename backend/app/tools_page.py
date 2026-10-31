@@ -172,7 +172,7 @@ def _channels_block() -> str:
     )
 
 
-def tools_page(*, nonce: str) -> str:
+def tools_page(*, nonce: str, user: dict | None = None) -> str:
     """Render de ``/herramientas``. ``nonce`` autoriza el script inline de la CSP."""
     cards = "".join(_tool_card(t) for t in TOOLS)
 
@@ -181,7 +181,7 @@ def tools_page(*, nonce: str) -> str:
             "LIKES999 GALAXY — Herramientas",
             description="Herramientas y aplicaciones propias de LIKES999 GALAXY, en desarrollo.",
         )
-        + chrome.header(active="herramientas")
+        + chrome.header(active="herramientas", user=user)
         + '<div class="wrap">'
         + '<section class="hero">'
         '<div class="kicker">Laboratorio</div>'

@@ -82,9 +82,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
    borde. En un movil eso anadia scroll horizontal a toda la pagina, asi que el
    recorte se hace en el documento y no se toca el efecto. */
 html,body{overflow-x:clip}
-/* iOS ignora ``user-scalable=no`` desde la version 10: el doble toque seguia
-   ampliando la pagina. ``manipulation`` desactiva ese zoom de doble toque y
-   deja intactos el desplazamiento y el pellizco del propio navegador. */
+/* El zoom por pellizco se mantiene habilitado (WCAG 1.4.4): el meta viewport no
+   declara ``user-scalable=no`` ni ``maximum-scale``. ``manipulation`` solo quita
+   el zoom por doble toque, que en una app se dispara sin querer. */
 html,body{touch-action:manipulation}
 html,body{margin:0;padding:0}
 /* Un <svg> inline sin width/height cae al tamano por defecto del elemento
@@ -1868,7 +1868,7 @@ def head(title: str, *, body_attrs: str = "", description: str = "") -> str:
     )
     return (
         '<!doctype html><html lang="es"><head><meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
         '<meta name="color-scheme" content="dark">'
         '<meta name="theme-color" content="#0a0b0e">'
         # Self-contained favicon: an inline SVG data URI. No request, no file to

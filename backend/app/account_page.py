@@ -381,6 +381,66 @@ def _receipt(send: dict) -> str:
     )
 
 
+def _ad_script(*, csrf: str) -> str:
+    """Script del modal de anuncio recompensado (un unico bloque IIFE).
+
+    Se emite junto a los otros dos scripts inline en un solo ``<script>``, asi
+    que **cualquier** desbalance de parentesis invalida los tres. Mantenerlo en
+    una funcion propia permite fijarlo con una prueba de balance.
+    """
+    token = csrf.replace("'", "\\'")
+    return (
+        "(function(){"
+        "var ov=document.getElementById('ov-credits');"
+        "var open=document.getElementById('open-credits');"
+        "var close=document.getElementById('cr-close');"
+        "var watch=document.getElementById('cr-watch');"
+        "var msg=document.getElementById('cr-msg');"
+        "if(open&&ov){open.addEventListener('click',function(){ov.classList.add('on');});}"
+        "if(close&&ov){close.addEventListener('click',function(){ov.classList.remove('on');});}"
+        "if(ov){ov.addEventListener('click',function(e){if(e.target===ov)ov.classList.remove('on');});}"
+        "var player=document.getElementById('cr-player');"
+        "var clock=document.getElementById('cr-clock');"
+        "var bar=document.getElementById('cr-bar');"
+        "var SECS=" + str(int(settings.ad_min_watch_seconds)) + ";"
+        "function pad(n){return (n<10?'0':'')+n;}"
+        "function runPlayer(done){"
+        "if(player)player.hidden=false;"
+        "var left=SECS;"
+        "function draw(){"
+        "if(clock)clock.textContent=pad(Math.floor(left/60))+':'+pad(left%60);"
+        "if(bar)bar.style.width=Math.round((SECS-left)*100/SECS)+'%';}"
+        "draw();"
+        "var iv=setInterval(function(){left--;draw();"
+        "if(left<=0){clearInterval(iv);done();}},1000);}"
+        "if(watch){watch.addEventListener('click',function(){"
+        "watch.disabled=true;if(msg)msg.textContent='Preparando el anuncio...';"
+        "fetch('/cuenta/anuncio/iniciar',{method:'POST',"
+        "headers:{'Content-Type':'application/json'},"
+        "body:JSON.stringify({csrf_token:'" + token + "'})})"
+        ".then(function(r){return r.json();})"
+        ".then(function(d){if(!d.token){throw new Error(d.message||'error');}"
+        "if(msg)msg.textContent='Anuncio en curso. No cierres esta ventana.';"
+        "runPlayer(function(){"
+        "fetch('/cuenta/anuncio/cobrar',{method:'POST',"
+        "headers:{'Content-Type':'application/json'},"
+        "body:JSON.stringify({csrf_token:'" + token + "',token:d.token})})"
+        ".then(function(r){return r.json();})"
+        ".then(function(c){if(c.ok){"
+        "if(msg)msg.textContent='\\u00a1+'+c.credits+' cr\\u00e9ditos a\\u00f1adidos con \\u00e9xito! Saldo: '+c.balance;"
+        "if(player)player.classList.add('done');"
+        "setTimeout(function(){location.reload();},1400);}"
+        "else{if(msg)msg.textContent=c.message||'No se pudo cobrar.';"
+        "watch.disabled=false;if(player)player.hidden=true;}})"
+        ".catch(function(){if(msg)msg.textContent='No se pudo cobrar.';"
+        "watch.disabled=false;if(player)player.hidden=true;});"
+        "});})"
+        ".catch(function(){if(msg)msg.textContent='No se pudo iniciar el anuncio.';watch.disabled=false;});"
+        "});}"
+        "})();"
+    )
+
+
 def account_page(
     *,
     nonce: str,
@@ -467,60 +527,7 @@ def account_page(
     scripts = (
         chrome.code_tabs_script()
         + chrome.cooldown_timer_script()
-        + (
-            "(function(){"
-            "var ov=document.getElementById('ov-credits');"
-            "var open=document.getElementById('open-credits');"
-            "var close=document.getElementById('cr-close');"
-            "var watch=document.getElementById('cr-watch');"
-            "var msg=document.getElementById('cr-msg');"
-            "if(open&&ov){open.addEventListener('click',function(){ov.classList.add('on');});}"
-            "if(close&&ov){close.addEventListener('click',function(){ov.classList.remove('on');});}"
-            "if(ov){ov.addEventListener('click',function(e){if(e.target===ov)ov.classList.remove('on');});}"
-            "var player=document.getElementById('cr-player');"
-            "var clock=document.getElementById('cr-clock');"
-            "var bar=document.getElementById('cr-bar');"
-            "var SECS=" + str(int(settings.ad_min_watch_seconds)) + ";"
-            "function pad(n){return (n<10?'0':'')+n;}"
-            "function runPlayer(done){"
-            "if(player)player.hidden=false;"
-            "var left=SECS;"
-            "function draw(){"
-            "if(clock)clock.textContent=pad(Math.floor(left/60))+':'+pad(left%60);"
-            "if(bar)bar.style.width=Math.round((SECS-left)*100/SECS)+'%';}"
-            "draw();"
-            "var iv=setInterval(function(){left--;draw();"
-            "if(left<=0){clearInterval(iv);done();}},1000);}"
-            "if(watch){watch.addEventListener('click',function(){"
-            "watch.disabled=true;if(msg)msg.textContent='Preparando el anuncio...';"
-            "fetch('/cuenta/anuncio/iniciar',{method:'POST',"
-            "headers:{'Content-Type':'application/json'},"
-            "body:JSON.stringify({csrf_token:'"
-            + csrf.replace("'", "\\'")
-            + "'})})"
-            ".then(function(r){return r.json();})"
-            ".then(function(d){if(!d.token){throw new Error(d.message||'error');}"
-            "if(msg)msg.textContent='Anuncio en curso. No cierres esta ventana.';"
-            "runPlayer(function(){"
-            "fetch('/cuenta/anuncio/cobrar',{method:'POST',"
-            "headers:{'Content-Type':'application/json'},"
-            "body:JSON.stringify({csrf_token:'"
-            + csrf.replace("'", "\\'")
-            + "',token:d.token})})"
-            ".then(function(r){return r.json();})"
-            ".then(function(c){if(c.ok){"
-            "if(msg)msg.textContent='\\u00a1+'+c.credits+' cr\\u00e9ditos a\\u00f1adidos con \\u00e9xito! Saldo: '+c.balance;"
-            "if(player)player.classList.add('done');"
-            "setTimeout(function(){location.reload();},1400);}"
-            "else{if(msg)msg.textContent=c.message||'No se pudo cobrar.';"
-            "watch.disabled=false;if(player)player.hidden=true;}})"
-            ".catch(function(){if(msg)msg.textContent='No se pudo cobrar.';"
-            "watch.disabled=false;if(player)player.hidden=true;});"
-            "});});})"
-            ".catch(function(){if(msg)msg.textContent='No se pudo iniciar el anuncio.';watch.disabled=false;});"
-            "});}"
-            "})();"
-        )
+        + _ad_script(csrf=csrf)
     )
 
     return (

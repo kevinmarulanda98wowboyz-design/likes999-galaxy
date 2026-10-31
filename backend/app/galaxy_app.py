@@ -1520,7 +1520,7 @@ def app_shell(
     return (
         '<!doctype html><html lang="es"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1,'
-        'maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">'
+        'viewport-fit=cover">'
         '<meta name="color-scheme" content="dark">'
         '<meta name="theme-color" content="#000000">'
         f'<link rel="icon" href="{chrome.FAVICON}">'

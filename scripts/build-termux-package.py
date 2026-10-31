@@ -58,6 +58,7 @@ APP_MODULES = [
     "app/providers/template.py",
     "app/public_portal.py",
     "app/ratelimit.py",
+    "app/seed.py",
     "app/service.py",
     "app/shared_state.py",
     "app/validation.py",

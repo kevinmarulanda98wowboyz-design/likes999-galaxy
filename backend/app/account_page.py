@@ -313,6 +313,12 @@ def _send_panel(
         'style="width:auto;margin-top:3px">'
         '<span class="dim small">Confirmo que tengo permiso para solicitar likes en '
         "este UID.</span></label>"
+        '<label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px">'
+        '<input type="checkbox" name="publish" value="true" '
+        'style="width:auto;margin-top:3px">'
+        '<span class="dim small">Publicar este envio en el feed de la comunidad '
+        "(se vera tu nombre, la region y el UID). Desmarcado, se queda solo en tu "
+        "panel.</span></label>"
         f'<div style="margin-top:14px">{action}</div></form>'
         + status
         + "</div>"

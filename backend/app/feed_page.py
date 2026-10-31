@@ -22,8 +22,10 @@ from __future__ import annotations
 import datetime as dt
 
 from . import chrome
+from . import ticker as ticker_mod
 from .brand import BRAND
 from .html import esc
+from .moderation import client_patterns
 
 #: Aviso de estado cuando no hay proveedor autorizado. Se mantiene palabra por
 #: palabra: es el contrato de honestidad que las pruebas fijan.
@@ -94,6 +96,48 @@ def _when(iso: str | None) -> str:
     return moment.strftime("%d/%m/%Y")
 
 
+def _likes_breakdown(post: dict) -> str:
+    """Desglose verde de likes entregados. Solo se pinta si el dato es real.
+
+    ``likes_added`` en ``None`` significa "esta publicacion no habla de likes",
+    que no es lo mismo que cero. Cuando hay un numero, se muestra en verde
+    brillante con el signo, y el acumulado aparte si difiere.
+    """
+    added = post.get("likes_added")
+    if added is None:
+        return ""
+    total = int(post.get("current_likes") or 0)
+    chip = f'<span class="gx-likes">+{int(added):,}</span>'.replace(",", ".")
+    extra = ""
+    if total and total != int(added):
+        extra = (
+            f'<span class="gx-likes-total">acumulado {total:,}</span>'.replace(",", ".")
+        )
+    return f'<div class="gx-likesrow">{chip}{extra}</div>'
+
+
+def _rank_chip(post: dict) -> str:
+    """Icono de rango al que alude la publicacion, si lo trae."""
+    url = post.get("rank_icon_url") or ""
+    if not url:
+        return ""
+    # Solo se admiten rutas propias: un icono remoto seria una peticion a un
+    # host de terceros que la CSP estricta bloquea, y un dato del usuario que
+    # apunta fuera no se pinta.
+    if not url.startswith("/"):
+        return ""
+    return (
+        f'<img class="gx-rank" src="{esc(url)}" alt="Rango" width="26" height="26" '
+        'loading="lazy">'
+    )
+
+
+def _official_chip(post: dict) -> str:
+    if not post.get("is_official"):
+        return ""
+    return '<span class="gx-official">OFICIAL</span>'
+
+
 def _post_card(post: dict, *, can_delete: bool) -> str:
     author = post.get("author") or {}
     name = author.get("display_name") or "Jugador"
@@ -122,9 +166,11 @@ def _post_card(post: dict, *, can_delete: bool) -> str:
         f'<div class="gx-av" aria-hidden="true">{esc(_initials(name))}</div>'
         '<div class="gx-body">'
         '<div class="gx-head">'
-        f'<span class="gx-name">{esc(name)}</span>{badge}{handle_html}'
+        f'<span class="gx-name">{esc(name)}</span>{badge}{_official_chip(post)}'
+        f'{handle_html}'
         f'<span class="gx-meta">{meta}</span></div>'
         f'<p class="gx-text">{esc(post.get("body"))}</p>'
+        f'{_likes_breakdown(post)}{_rank_chip(post)}'
         "</div>"
         f"{remove}"
         "</article>"
@@ -147,7 +193,10 @@ def _composer(*, csrf: str, user: dict | None, region_opts: str) -> str:
         '<label class="gx-sr" for="gx_region">Region (opcional)</label>'
         f'<select id="gx_region" name="region">{region_opts}</select>'
         '<button class="gx-btn" type="submit">Publicar</button>'
-        "</div></form>"
+        "</div>"
+        '<p class="gx-modwarn" id="gx_modwarn" hidden>Ese texto no pasara el filtro '
+        "de la comunidad. Revisalo antes de publicar.</p>"
+        "</form>"
     )
 
 
@@ -165,6 +214,30 @@ def _guest_cta() -> str:
     )
 
 
+def _moderation_script(nonce: str) -> str:
+    """Filtro de aviso en el cliente. Comodidad, no seguridad.
+
+    El servidor vuelve a filtrar al recibir el formulario, asi que evadir este
+    script no publica nada: solo ahorra al usuario el viaje de ida y vuelta. Se
+    emite con el nonce de la respuesta porque la CSP es ``default-src 'none'``.
+    """
+    if not nonce:
+        return ""
+    pattern = client_patterns()
+    return (
+        f'<script nonce="{esc(nonce)}">'
+        "(function(){"
+        "var t=document.getElementById('gx_body');"
+        "var w=document.getElementById('gx_modwarn');"
+        "if(!t||!w)return;"
+        f"var re={pattern};"
+        "function check(){w.hidden=!re.test(t.value);}"
+        "t.addEventListener('input',check);check();"
+        "})();"
+        "</script>"
+    )
+
+
 def feed_page(
     *,
     posts: list[dict],
@@ -174,6 +247,8 @@ def feed_page(
     allowed_regions: list[str],
     message: str = "",
     message_kind: str = "",
+    toasts: list[dict] | None = None,
+    nonce: str = "",
 ) -> str:
     """Portada social completa, lista para devolver como ``HTMLResponse``."""
     notice = _AVAILABLE_NOTICE if provider_available else _UNAVAILABLE_NOTICE
@@ -199,6 +274,8 @@ def feed_page(
 
     regions = ", ".join(esc(r) for r in allowed_regions)
     composer = _composer(csrf=csrf, user=user, region_opts=region_opts) if user else _guest_cta()
+    ticker = ticker_mod.toasts_html(toasts or [])
+    mod_script = _moderation_script(nonce) if user else ""
 
     return (
         chrome.head(BRAND.full_name, body_attrs=' class="gx-feed"')
@@ -233,6 +310,8 @@ def feed_page(
         + "<p class='gx-dim'>No veras 'me gusta' ni 'alcance': no son medibles "
         "de forma honesta y preferimos no mostrarlos a mostrarlos falsos.</p></div>"
         + "</aside></div></main>"
+        + ticker
+        + mod_script
         + chrome.footer()
         + "</body></html>"
     )

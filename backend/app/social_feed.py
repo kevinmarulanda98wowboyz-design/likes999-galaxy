@@ -23,6 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import SocialPost, User
+from . import moderation
 
 #: Longitud maxima del cuerpo de una publicacion. Coincide con la columna.
 MAX_POST_LENGTH = 500
@@ -80,13 +81,31 @@ def publish(
     body: object,
     game_uid: object = "",
     region: object = "",
+    likes_added: int | None = None,
+    rank_icon_url: object = "",
+    allow_feed_publish: bool = True,
 ) -> SocialPost:
-    """Publica en el feed a nombre de ``user``. Nunca marca la cuenta como verificada."""
+    """Publica en el feed a nombre de ``user``. Nunca marca la cuenta como verificada.
+
+    ``likes_added`` solo se rellena cuando la publicacion nace de una orden real;
+    ``None`` (por defecto) significa "texto libre, no habla de likes". El filtro
+    antispam corre **aqui**, en el servidor, para que no dependa de que el
+    cliente colabore.
+    """
+    text = normalise_body(body)
+    blocked = moderation.enforce(text)
+    if blocked is not None:
+        raise SocialError(blocked, moderation.BLOCK_MESSAGES[blocked])
+
     post = SocialPost(
         user_id=user.id,
-        body=normalise_body(body),
+        body=text,
         game_uid=normalise_game_uid(game_uid),
         region=(str(region).strip().upper()[:8] if region else ""),
+        likes_added=(int(likes_added) if likes_added is not None else None),
+        current_likes=(int(likes_added) if likes_added is not None else 0),
+        rank_icon_url=str(rank_icon_url or "").strip()[:255],
+        allow_feed_publish=bool(allow_feed_publish),
         created_at=dt.datetime.now(dt.timezone.utc),
     )
     session.add(post)
@@ -154,9 +173,14 @@ def feed(
     limit = max(1, min(int(limit), FEED_PAGE_SIZE))
     stmt = select(SocialPost).order_by(SocialPost.created_at.desc(), SocialPost.id.desc())
     if not include_deleted:
-        stmt = stmt.where(SocialPost.deleted_at.is_(None))
+        # El feed publico solo muestra lo que su autor marco como publicable: una
+        # publicacion nacida de una orden sin la casilla marcada se queda en el
+        # panel, no se difunde a todo el sitio.
+        stmt = stmt.where(
+            SocialPost.deleted_at.is_(None),
+            SocialPost.allow_feed_publish.is_(True),
+        )
     posts = list(session.execute(stmt.limit(limit)).scalars())
-
     items: list[dict] = []
     for post in posts:
         row = post.to_dict()

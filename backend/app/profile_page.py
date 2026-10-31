@@ -101,6 +101,44 @@ AVATARS: tuple[Avatar, ...] = (
         '<path d="M22 42V24l10-8 10 8v18H22Z" fill="#fff" fill-opacity=".9"/>'
         '<path d="M29 42V32h6v10h-6Z" fill="#0d1115" fill-opacity=".5"/>',
     ),
+    Avatar(
+        "zenit",
+        "Zenit",
+        "#6EE7F5",
+        "#1F7C8C",
+        '<circle cx="32" cy="32" r="13" fill="none" stroke="#fff" '
+        'stroke-opacity=".92" stroke-width="2.6"/>'
+        '<path d="M32 19v26M19 32h26" stroke="#fff" stroke-opacity=".5" '
+        'stroke-width="2"/>',
+    ),
+    Avatar(
+        "onyx",
+        "Onyx",
+        "#8E9BB3",
+        "#3A4256",
+        '<path d="M32 16l14 16-14 16-14-16 14-16Z" fill="#fff" fill-opacity=".9"/>'
+        '<path d="M32 24l7 8-7 8-7-8 7-8Z" fill="#0d1115" fill-opacity=".55"/>',
+    ),
+    Avatar(
+        "solar",
+        "Solar",
+        "#FFD86B",
+        "#C98A16",
+        '<circle cx="32" cy="32" r="9" fill="#fff" fill-opacity=".92"/>'
+        '<path d="M32 12v7M32 45v7M12 32h7M45 32h7M18 18l5 5M41 41l5 5'
+        'M46 18l-5 5M23 41l-5 5" stroke="#fff" stroke-opacity=".85" '
+        'stroke-width="2.4" stroke-linecap="round"/>',
+    ),
+    Avatar(
+        "cypher",
+        "Cypher",
+        "#C08BFF",
+        "#5A2FB0",
+        '<rect x="20" y="20" width="24" height="24" rx="4" fill="none" '
+        'stroke="#fff" stroke-opacity=".92" stroke-width="2.6"/>'
+        '<path d="M27 32l4 4 7-8" stroke="#fff" stroke-width="2.6" '
+        'stroke-linecap="round" stroke-linejoin="round"/>',
+    ),
 )
 
 _BY_KEY = {a.key: a for a in AVATARS}

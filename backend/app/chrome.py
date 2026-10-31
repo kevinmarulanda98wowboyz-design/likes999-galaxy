@@ -1758,6 +1758,63 @@ body.gx-feed .foot{color:#5a6478}
 }
 .gx-card h3{margin:0 0 7px;font-size:14.5px;color:#1b2130}
 .gx-dim{margin:0;color:#5a6478;font-size:13.5px;line-height:1.5}
+
+/* Desglose de likes entregados. El verde brillante marca un dato real: solo se
+   pinta cuando la publicacion nace de una orden con likes certificados. */
+.gx-likesrow{display:flex;align-items:center;gap:9px;margin-top:9px}
+.gx-likes{
+  display:inline-block;font-weight:750;font-size:14.5px;letter-spacing:.01em;
+  color:#0f9d58;background:rgba(15,157,88,.12);
+  border:1px solid rgba(15,157,88,.3);border-radius:999px;padding:3px 11px;
+}
+.gx-likes-total{color:#6b7688;font-size:12.5px}
+.gx-rank{margin-top:9px;border-radius:7px;display:block}
+/* Sello corporativo: solo lo llevan las publicaciones de la propia plataforma. */
+.gx-official{
+  font-size:10.5px;font-weight:750;letter-spacing:.09em;text-transform:uppercase;
+  color:#4a3bbf;background:rgba(90,116,234,.14);
+  border:1px solid rgba(90,116,234,.34);border-radius:6px;padding:2px 7px;
+}
+/* Aviso de moderacion antes de enviar (el servidor decide igual). */
+.gx-modwarn{
+  margin-top:9px;font-size:13px;color:#8a5a12;background:rgba(255,241,224,.9);
+  border:1px solid rgba(214,146,52,.4);border-radius:11px;padding:8px 11px;
+}
+
+/* Avisos flotantes de pedidos recientes (anonimizados). Esquina inferior
+   izquierda, en el flujo del documento: sin overlay a pantalla completa y sin
+   robar el foco, para no estorbar a quien esta leyendo o publicando. */
+.gx-toasts{
+  position:fixed;left:16px;bottom:16px;z-index:40;
+  display:flex;flex-direction:column;gap:8px;max-width:min(340px,88vw);
+  pointer-events:none;
+}
+.gx-toast{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  font-size:13px;color:#2c3547;
+  background:rgba(255,255,255,.86);backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.95);border-radius:13px;
+  padding:9px 13px;box-shadow:0 12px 30px rgba(31,49,90,.16);
+  animation:gx-fade 6s ease forwards;
+}
+.gx-toast-dot{
+  width:7px;height:7px;border-radius:50%;background:#22b573;flex:0 0 auto;
+  box-shadow:0 0 0 3px rgba(34,181,115,.18);
+}
+.gx-toast-uid{color:#7a86a0;font-size:12px}
+.gx-toast-when{margin-left:auto;color:#8a94a8;font-size:11.5px}
+@keyframes gx-fade{
+  0%{opacity:0;transform:translateY(8px)}
+  10%,80%{opacity:1;transform:none}
+  100%{opacity:0;transform:translateY(6px)}
+}
+@media(prefers-reduced-motion:reduce){
+  .gx-toast{animation:none}
+}
+@media(max-width:640px){
+  .gx-toasts{left:10px;right:10px;bottom:10px;max-width:none}
+}
 @media(prefers-reduced-motion:reduce){.gx-btn{transition:none}}
 """
 

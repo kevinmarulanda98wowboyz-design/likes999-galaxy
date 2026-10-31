@@ -335,9 +335,27 @@ class User(Base):
     #: usuario pudiera concederse no significaria nada. Por defecto en falso.
     is_verified: Mapped[bool] = mapped_column(default=False, index=True)
 
+    #: Perfil privado. Oculta la ficha del jugador en las superficies publicas
+    #: (``/consulta``). No es una promesa de cifrado: los datos siguen en la
+    #: base, solo dejan de pintarse para terceros.
+    is_private: Mapped[bool] = mapped_column(default=False)
+
+    #: Contadores de la capa social. Se mantienen como columnas enteras y no
+    #: como ``COUNT(*)`` por peticion: la cabecera de perfil los pinta en cada
+    #: carga y un recuento por consulta convertiria una vista en N+1. Nacen en
+    #: cero y solo los mueve una accion real del usuario (seguir, publicar).
+    followers_count: Mapped[int] = mapped_column(Integer, default=0)
+    following_count: Mapped[int] = mapped_column(Integer, default=0)
+    likes_received_count: Mapped[int] = mapped_column(Integer, default=0)
+
     __table_args__ = (
         CheckConstraint("credits_balance >= 0", name="ck_users_credits_non_negative"),
         CheckConstraint("sends_today >= 0", name="ck_users_sends_non_negative"),
+        CheckConstraint("followers_count >= 0", name="ck_users_followers_non_negative"),
+        CheckConstraint("following_count >= 0", name="ck_users_following_non_negative"),
+        CheckConstraint(
+            "likes_received_count >= 0", name="ck_users_likes_received_non_negative"
+        ),
     )
 
     def to_dict(self) -> dict:
@@ -363,6 +381,10 @@ class User(Base):
             "squad": self.squad or "",
             "game_uid": self.game_uid or "",
             "is_verified": bool(self.is_verified),
+            "is_private": bool(self.is_private),
+            "followers_count": int(self.followers_count or 0),
+            "following_count": int(self.following_count or 0),
+            "likes_received_count": int(self.likes_received_count or 0),
         }
 
 
@@ -399,6 +421,21 @@ class SocialPost(Base):
         DateTime(timezone=True), nullable=True
     )
 
+    #: Likes que esta publicacion certifica haber entregado, si nace de una
+    #: orden. ``None`` cuando es una publicacion de texto libre: la vista debe
+    #: distinguir "cero likes" de "no habla de likes".
+    likes_added: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    #: Total acumulado que el autor declara. Solo lo mueve un incremento real.
+    current_likes: Mapped[int] = mapped_column(Integer, default=0)
+    #: Icono de rango al que alude la publicacion, si lo hay.
+    rank_icon_url: Mapped[str] = mapped_column(String(255), default="")
+    #: Publicacion de la propia plataforma. Lo pinta la vista con el sello
+    #: corporativo; nunca lo activa el autor desde el formulario.
+    is_official: Mapped[bool] = mapped_column(default=False, index=True)
+    #: Permiso por publicacion para aparecer en el feed publico. Nace en falso:
+    #: publicar en tu panel no equivale a difundirlo a todo el sitio.
+    allow_feed_publish: Mapped[bool] = mapped_column(default=False)
+
     def to_dict(self) -> dict:
         return {
             "id": self.id,
@@ -407,6 +444,11 @@ class SocialPost(Base):
             "game_uid": self.game_uid or "",
             "region": self.region or "",
             "created_at": self.created_at.isoformat() if self.created_at else None,
+            "likes_added": None if self.likes_added is None else int(self.likes_added),
+            "current_likes": int(self.current_likes or 0),
+            "rank_icon_url": self.rank_icon_url or "",
+            "is_official": bool(self.is_official),
+            "allow_feed_publish": bool(self.allow_feed_publish),
         }
 
 
@@ -925,6 +967,23 @@ SessionLocal = sessionmaker(bind=_engine, autoflush=False, expire_on_commit=Fals
 def init_db() -> None:
     Base.metadata.create_all(bind=_engine)
     _apply_lightweight_migrations()
+    _seed_official_content()
+
+
+def _seed_official_content() -> None:
+    """Siembra la cuenta oficial y su bienvenida (M90). Idempotente.
+
+    Se importa ``seed`` aqui dentro y no arriba porque ``seed`` importa este
+    modulo: hacerlo a nivel de modulo seria un ciclo. La sesion se abre y se
+    cierra en el acto para no retener una conexion durante el arranque.
+    """
+    from . import seed
+
+    session = SessionLocal()
+    try:
+        seed.seed(session)
+    finally:
+        session.close()
 
 
 def _apply_lightweight_migrations() -> None:
@@ -960,6 +1019,8 @@ def _apply_lightweight_migrations() -> None:
     _migrate_api_clients_license_columns()
     _migrate_users_profile_columns()
     _migrate_users_verified_column()
+    _migrate_users_social_columns()
+    _migrate_social_posts_columns()
 
 
 #: Columnas que el perfil (M88) anade a ``users``. Mismo contrato que las de
@@ -1019,6 +1080,61 @@ def _migrate_users_verified_column() -> None:
                 text("ALTER TABLE users ADD COLUMN is_verified BOOLEAN DEFAULT 0")
             )
         logger.info("Migracion M89: anadida columna users.is_verified")
+
+
+#: Columnas sociales (M90) que se anaden a ``users`` en una base ya creada.
+#: Los tres contadores nacen en ``0``, nunca en un valor inventado: la cabecera
+#: de perfil no puede mostrar seguidores que nadie ha ganado.
+_USER_SOCIAL_COLUMNS: dict[str, str] = {
+    "is_private": "BOOLEAN DEFAULT 0",
+    "followers_count": "INTEGER DEFAULT 0",
+    "following_count": "INTEGER DEFAULT 0",
+    "likes_received_count": "INTEGER DEFAULT 0",
+}
+
+
+def _migrate_users_social_columns() -> None:
+    """Anade a ``users`` las columnas sociales de M90. Idempotente."""
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    if "users" not in inspector.get_table_names():
+        return
+
+    existing = {col["name"] for col in inspector.get_columns("users")}
+    for column, ddl in _USER_SOCIAL_COLUMNS.items():
+        if column not in existing:
+            with _engine.begin() as conn:
+                conn.execute(text(f"ALTER TABLE users ADD COLUMN {column} {ddl}"))
+            logger.info("Migracion M90: anadida columna users.%s", column)
+
+
+#: Columnas de la publicacion (M90) que se anaden a ``social_posts``.
+#: ``likes_added`` es ``NULL`` por defecto, no ``0``: "no habla de likes" y
+#: "entrego cero likes" son estados distintos y la vista los pinta distinto.
+_SOCIAL_POST_COLUMNS: dict[str, str] = {
+    "likes_added": "INTEGER",
+    "current_likes": "INTEGER DEFAULT 0",
+    "rank_icon_url": "VARCHAR(255) DEFAULT ''",
+    "is_official": "BOOLEAN DEFAULT 0",
+    "allow_feed_publish": "BOOLEAN DEFAULT 0",
+}
+
+
+def _migrate_social_posts_columns() -> None:
+    """Anade a ``social_posts`` las columnas de M90. Idempotente."""
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    if "social_posts" not in inspector.get_table_names():
+        return
+
+    existing = {col["name"] for col in inspector.get_columns("social_posts")}
+    for column, ddl in _SOCIAL_POST_COLUMNS.items():
+        if column not in existing:
+            with _engine.begin() as conn:
+                conn.execute(text(f"ALTER TABLE social_posts ADD COLUMN {column} {ddl}"))
+            logger.info("Migracion M90: anadida columna social_posts.%s", column)
 
 
 #: Columns M65 adds to ``api_clients``. Each entry is ``(name, ddl)``; the DDL is

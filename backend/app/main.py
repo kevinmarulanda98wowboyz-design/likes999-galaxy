@@ -48,6 +48,7 @@ from . import galaxy_web
 from . import plans
 from . import reseller
 from . import social_feed
+from . import ticker
 from . import admin_api_keys
 from . import plans_page
 from . import profile_page
@@ -2358,6 +2359,8 @@ def landing_endpoint(
             allowed_regions=list(settings.allowed_regions),
             message=message,
             message_kind=message_kind,
+            toasts=ticker.recent_toasts(session),
+            nonce=getattr(getattr(request, "state", None), "csp_nonce", ""),
         )
     )
 
@@ -2991,6 +2994,7 @@ def account_send(
     uid: str = Form(""),
     region: str = Form(""),
     consent: str = Form(""),
+    publish: str = Form(""),
     csrf_presented: str = Form("", alias="csrf_token"),
     session: Session = Depends(get_session),
 ) -> Response:
@@ -3040,12 +3044,44 @@ def account_send(
         session.rollback()
         return _panel(exc.message, "bad", exc.status_code)
 
+    if _form_true(publish):
+        _publish_send_to_feed(session, user, result)
+
     return _panel(
         f"Envio registrado: {result['likes']} likes para el UID {result['uid']}.",
         "ok",
         200,
         last_send=result,
     )
+
+
+def _publish_send_to_feed(session: Session, user: User, result: dict) -> None:
+    """Publica un envio aceptado en el feed, con el numero real de likes.
+
+    El desglose ``+N`` solo se rellena con ``result['likes']``, que es lo que el
+    sistema acaba de registrar. Nunca se inventa una cifra. Si la publicacion no
+    pasa el filtro (o falla por cualquier motivo), el envio ya esta hecho: no se
+    revierte por un fallo al publicar, y el usuario ya cobro sus likes.
+    """
+    likes = int(result.get("likes", 0))
+    uid_text = str(result.get("uid", ""))
+    region = str(result.get("region", ""))
+    body = (
+        f"Envio completado: +{likes} likes para el UID {uid_text}."
+        + (f" Region {region}." if region else "")
+    )
+    try:
+        social_feed.publish(
+            session,
+            user=user,
+            body=body,
+            game_uid=uid_text,
+            region=region,
+            likes_added=likes,
+            allow_feed_publish=True,
+        )
+    except social_feed.SocialError:
+        logger.info("Envio %s no publicado en el feed: filtro de contenido.", uid_text)
 
 
 @app.get("/privacidad", response_class=HTMLResponse)

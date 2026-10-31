@@ -413,6 +413,58 @@ Reglas de esta fase que **no** hay que "arreglar":
   está en todas las respuestas HTML, así que una recarga dura basta.
 
 
+## Capa social, moderación y avisos (Fase M90)
+
+Perfil ampliado, feed con desglose honesto, filtro antispam en servidor y un
+ticker de avisos anonimizado. El aislamiento no cambia: `dry_run=true`,
+proveedor `simulated`, despacho real bloqueado.
+
+- `backend/app/seed.py` — siembra la **cuenta oficial** y una publicación de
+  bienvenida. Idempotente (se puede reiniciar sin duplicar) y **sin métricas
+  fabricadas**: la bienvenida no declara likes porque con `dry_run` no se ha
+  entregado ninguno. La cuenta lleva `is_verified=True` pero **sin
+  `password_hash`**, así que no puede iniciar sesión: la insignia no es una
+  puerta trasera.
+- `backend/app/moderation.py` — filtro de contenido (lógica pura). `screen()`
+  devuelve el código de bloqueo o `None`; no lanza, para no crear un ciclo de
+  importación con `social_feed`. El normalizador **no quita espacios**: unir
+  palabras convertiría `eres un puto` en `eresunputo` y la frontera de palabra
+  ya no encontraría el término. Los dominios de spam se escriben sin punto
+  (`bitly`, no `bit\.ly`) porque el normalizador elimina los separadores
+  intercalados antes de comparar.
+- `backend/app/ticker.py` — avisos de actividad reciente. El UID va **enmascarado**
+  (`*******89`) y nunca aparece el autor. Sin filas no renderiza nada.
+- `backend/app/feed_page.py` — `_likes_breakdown()` pinta `+N` **solo** cuando
+  `likes_added` no es `None`; el sello oficial y el visor de UID acompañan. La
+  casilla "publicar en el feed" decide `allow_feed_publish`.
+- `backend/app/account_page.py` — el formulario de envío incorpora la casilla
+  `publish`; `main.account_send` publica el envío con el número real
+  (`_publish_send_to_feed`). Si la publicación no pasa el filtro, el envío **no
+  se revierte**: el usuario ya cobró sus likes y un fallo al difundir no es un
+  fallo al servir.
+
+Lecciones:
+
+61. **Un dato que no se puede medir no se siembra** (M90). El encargo pedía una
+    publicación con un "boost certificado de 9999 +6000". Con `dry_run` no se ha
+    enviado nada, así que esa cifra sería inventada. La prueba
+    `test_the_welcome_post_carries_no_fabricated_metrics` falla si alguien la
+    añade. Se implementó una bienvenida honesta en su lugar.
+62. **`init_db()` siembra, y eso mete `seed.py` en el paquete de Termux** (M90).
+    `portal_server.py` llama a `init_db()`, así que el cierre de importación del
+    portal creció. Si `seed` importara `profile_page` (y con él `plans`),
+    `test_extracted_package_serves_public_only` fallaría: el paquete solo lleva
+    la lista explícita de `APP_MODULES`. `seed` importa **solo** `db` y `brand`
+    por diseño, no por casualidad.
+63. **Bandit marca `password_hash=""` como B106** (M90). Un literal vacío en un
+    kwarg con nombre de contraseña cuenta como "hardcoded password". Se omite el
+    argumento y se deja que la columna aplique su valor por defecto.
+64. **La migración de Alembic y los modelos deben contar la misma historia**
+    (M90). `test_migrated_schema_matches_model_metadata` compara el esquema
+    migrado con `Base.metadata`: cada columna nueva exige su `sa.Column` en
+    `fe59321a2cf2_initial_schema_m67.py`, con el mismo `nullable` y los mismos
+    `CheckConstraint`.
+
 ## Despliegue (M73)
 - **Objetivo:** publicar el backend en Render, plan gratuito, desde GitHub.
 - **Cómo:** *Blueprint* `render.yaml` (runtime Python nativo, `rootDir: backend`).

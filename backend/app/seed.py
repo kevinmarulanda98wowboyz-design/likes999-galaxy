@@ -1,0 +1,111 @@
+"""Seeding oficial de GRIID.online: la cuenta de la casa y su bienvenida.
+
+Que siembra y que **no** siembra
+--------------------------------
+Siembra la cuenta oficial (``is_verified=True``) y una publicacion de
+bienvenida, para que la portada nunca arranque vacia. Ambas cosas son contenido
+real de la plataforma: la cuenta es de la casa y el texto lo firma la casa.
+
+Lo que **no** siembra es un "boost certificado de 9999 +6000". Ese numero seria
+una entrega que el sistema no ha hecho: con ``dry_run`` activo y sin proveedor
+autorizado no se envia ningun like, asi que anunciar un envio certificado de
+6.000 likes seria exactamente el dato fabricado que ``test_m82`` y
+``test_m86`` prohiben. La capacidad de pintar un desglose verde ``+N`` existe
+(``feed_page`` la usa cuando ``likes_added`` es real); lo que no se hace es
+inventar el dato al arrancar.
+
+Todo es idempotente: ``init_db`` puede correr cien veces y sigue habiendo una
+sola cuenta oficial y una sola bienvenida.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .brand import BRAND
+from .db import SocialPost, User
+
+#: Correo de la cuenta oficial. Es una cuenta normal con la insignia puesta, no
+#: un usuario especial: asi el feed la trata con el mismo codigo que a todas.
+OFFICIAL_EMAIL = "oficial@griid.online"
+
+#: Nombre publico de la cuenta oficial.
+OFFICIAL_DISPLAY_NAME = BRAND.name
+
+#: Texto de bienvenida. Sin metricas: dice lo que la plataforma es y lo que no
+#: promete, que es justo el contrato de honestidad del resto del sitio.
+WELCOME_BODY = (
+    f"Bienvenido a {BRAND.full_name}. Aqui la comunidad comparte sus partidas, "
+    "sus rangos y sus envios. Sin metricas infladas: lo que ves es lo que hay."
+)
+
+
+def _official_account(session: Session) -> User | None:
+    return session.execute(
+        select(User).where(User.email == OFFICIAL_EMAIL)
+    ).scalar_one_or_none()
+
+
+def ensure_official_account(session: Session) -> User:
+    """Crea la cuenta oficial si no existe y la devuelve. Idempotente.
+
+    La cuenta nace verificada porque la insignia la otorga la plataforma a si
+    misma como casa; no es un atajo para el usuario, que sigue sin poder
+    concedersela (ver ``social_feed.set_verified``).
+    """
+    user = _official_account(session)
+    if user is not None:
+        return user
+
+    user = User(
+        email=OFFICIAL_EMAIL,
+        # Sin ``password_hash`` la cuenta no puede iniciar sesion: el login exige
+        # una contrasena verificable y aqui no hay ninguna. Es la casa, no una
+        # puerta trasera.
+        display_name=OFFICIAL_DISPLAY_NAME,
+        first_name=BRAND.name,
+        bio=f"Cuenta oficial de {BRAND.full_name}.",
+        avatar="",
+        cover="",
+        country="CO",
+        is_verified=True,
+        is_private=False,
+    )
+    session.add(user)
+    session.commit()
+    return user
+
+
+def ensure_welcome_post(session: Session, user: User) -> SocialPost:
+    """Publica la bienvenida una sola vez. Idempotente.
+
+    La marca de "ya existe" es una publicacion oficial de esta cuenta: si la
+    hay, no se vuelve a sembrar. Asi un reinicio de Render no duplica el feed.
+    """
+    existing = session.execute(
+        select(SocialPost).where(
+            SocialPost.user_id == user.id, SocialPost.is_official.is_(True)
+        )
+    ).scalars().first()
+    if existing is not None:
+        return existing
+
+    post = SocialPost(
+        user_id=user.id,
+        body=WELCOME_BODY,
+        is_official=True,
+        allow_feed_publish=True,
+        created_at=dt.datetime.now(dt.timezone.utc),
+    )
+    session.add(post)
+    session.commit()
+    return post
+
+
+def seed(session: Session) -> None:
+    """Siembra todo lo oficial. Es el unico punto de entrada que llama ``init_db``."""
+    user = ensure_official_account(session)
+    ensure_welcome_post(session, user)

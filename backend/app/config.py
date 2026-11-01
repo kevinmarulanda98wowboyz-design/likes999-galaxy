@@ -558,6 +558,15 @@ class Settings:
         default_factory=lambda: _env_bool("LIKES999_TEST_MODE", False)
     )
 
+    #: Aplica las migraciones de Alembic durante el arranque (M67 pendiente).
+    #: Apagado por defecto: en la suite cada test crea su propia base con
+    #: ``create_all`` y encadenar Alembic por prueba multiplicaria el tiempo sin
+    #: comprobar nada nuevo. Se enciende en el despliegue, donde la base si
+    #: sobrevive entre arranques. Ver :mod:`app.auto_migrations`.
+    auto_migrate: bool = field(
+        default_factory=lambda: _env_bool("LIKES999_AUTO_MIGRATE", False)
+    )
+
     #: Serve the interactive API docs (``/docs``, ``/redoc``) and the OpenAPI
     #: schema (``/openapi.json``). They are unauthenticated and enumerate every
     #: route, including the admin panel's, so they are off in production and on

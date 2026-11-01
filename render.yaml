@@ -39,7 +39,7 @@ services:
     # No proxy-header flags: uvicorn's default trusted-proxy list is loopback
     # only, so on Render it will not rewrite the client IP from a header the
     # edge did not guarantee. See the "Client IP" section of the mission doc.
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    startCommand: gunicorn app.main:app --worker-class uvicorn.workers.UvicornWorker --workers 2 --bind 0.0.0.0:$PORT --timeout 120 --graceful-timeout 30 --access-logfile -
     healthCheckPath: /health
     # Deploy only when the CI workflow in .github/workflows/ci.yml is green:
     # `checksPass` makes Render wait for the GitHub checks before promoting a
@@ -59,6 +59,12 @@ services:
       # a real limitation, not a configuration mistake: see the mission doc.
       - key: LIKES999_DATABASE_URL
         value: sqlite:///./likes999.db
+      # Aplica Alembic en el arranque. En SQLite el fichero no sobrevive a un
+      # redeploy, asi que en la practica sella una base recien creada; queda
+      # encendido para que el dia que se adjunte un disco persistente el
+      # esquema se actualice solo, sin depender de un paso manual olvidado.
+      - key: LIKES999_AUTO_MIGRATE
+        value: "true"
       - key: LIKES999_ALLOWED_REGIONS
         value: BR,SAC,US,NA
 

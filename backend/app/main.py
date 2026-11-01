@@ -28,7 +28,7 @@ import logging
 import secrets
 from pathlib import Path
 
-from fastapi import Body, Depends, FastAPI, Form, HTTPException, Query, Request
+from fastapi import Body, Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -52,6 +52,7 @@ from . import plans
 from . import reseller
 from . import social_feed
 from . import social_graph
+from . import uploads
 from . import ranks
 from . import notifications as notifications_mod
 from . import history
@@ -199,6 +200,13 @@ _DESIGN_DIR = Path(__file__).resolve().parent / "static" / "design"
 if _DESIGN_DIR.is_dir():
     app.mount("/static/design", StaticFiles(directory=str(_DESIGN_DIR)), name="design")
 
+# Media subida por el usuario. El directorio se crea en el arranque si no
+# existe: en Render Free el sistema de ficheros es efimero, asi que lo subido
+# no sobrevive a un redeploy, pero el servicio no debe caerse por ello.
+_UPLOADS_DIR = Path(__file__).resolve().parent / "static" / "uploads"
+_UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/static/uploads", StaticFiles(directory=str(_UPLOADS_DIR)), name="uploads")
+
 # M67: /api/v1 es el prefijo canonico. /api sigue respondiendo, pero con la
 # cabecera Warning de deprecacion y una traza de auditoria en el log.
 api_versioning.install(app)
@@ -213,20 +221,34 @@ def _startup() -> None:
         logger.error("Configuracion insegura: %s", detail)
         raise RuntimeError(f"Configuracion insegura para el entorno: {detail}")
 
-    init_db()
+    from .startup_lock import startup_lock
 
-    # Resolve the session factory at call time: tests rebind the engine, so a
-    # module-level import would keep pointing at a stale engine.
-    session = db_module.SessionLocal()
-    try:
-        created = ensure_bootstrap_admin(session)
-        if created:
-            logger.warning(
-                "Cliente admin de arranque creado. Guarda la clave en un gestor de "
-                "secretos; no se volvera a mostrar. Rota con POST /api/clients."
-            )
-    finally:
-        session.close()
+    # Con varios workers ASGI el arranque corre una vez por worker: el candado
+    # serializa el bootstrap para que dos no creen el esquema a la vez.
+    with startup_lock():
+        init_db()
+
+        # Alembic tras ``init_db``: si la base nace vacia, ``create_all`` ya creo
+        # el esquema y Alembic solo sella la cabeza; si ya tenia sello, aplica lo
+        # que falte. Nunca recrea una tabla con datos (ver app.auto_migrations).
+        if settings.auto_migrate:
+            from .auto_migrations import apply_migrations
+
+            action = apply_migrations(db_module._engine, settings.database_url)
+            logger.info("Alembic en el arranque: %s", action)
+
+        # Resolve the session factory at call time: tests rebind the engine, so a
+        # module-level import would keep pointing at a stale engine.
+        session = db_module.SessionLocal()
+        try:
+            created = ensure_bootstrap_admin(session)
+            if created:
+                logger.warning(
+                    "Cliente admin de arranque creado. Guarda la clave en un gestor de "
+                    "secretos; no se volvera a mostrar. Rota con POST /api/clients."
+                )
+        finally:
+            session.close()
 
 
 def _client_ip(request: Request) -> str:
@@ -2439,6 +2461,42 @@ def feed_publish(
     except social_feed.SocialError as exc:
         return _account_redirect(f"/cuenta/feed?ok={exc.code}")
     return _account_redirect("/cuenta/feed?ok=publicado")
+
+
+@app.post("/cuenta/feed/subir", response_class=HTMLResponse)
+async def feed_upload(
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    file: UploadFile = File(...),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Sube una imagen y devuelve su URL publica.
+
+    El tipo se decide por los bytes, no por el nombre ni el ``Content-Type``:
+    un ``.png`` con HTML dentro, servido desde este mismo origen, seria XSS
+    almacenado contra la sesion del siguiente visitante. Ver
+    :mod:`app.uploads`.
+    """
+    limited = _public_limit(request, write=True)
+    if limited is not None:
+        return limited
+
+    user, token = _account_user(request, session)
+    if user is None:
+        return JSONResponse({"ok": False, "code": "sin_sesion"}, status_code=401)
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    data = await file.read()
+    try:
+        url = uploads.store_image(
+            data, raw_name=file.filename or "", upload_dir=_UPLOADS_DIR
+        )
+    except uploads.UploadError as exc:
+        return JSONResponse(
+            {"ok": False, "code": exc.code, "message": exc.message}, status_code=400
+        )
+    return JSONResponse({"ok": True, "url": url})
 
 
 @app.post("/cuenta/feed/{post_id}/borrar", response_class=HTMLResponse)

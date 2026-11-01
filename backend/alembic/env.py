@@ -40,7 +40,12 @@ if config.config_file_name is not None:
     # ``disable_existing_loggers=False`` keeps the application's loggers alive.
     # Alembic's ini logging section is meant for the CLI; without this flag the
     # default would switch off every logger already configured by the app.
-    fileConfig(config.config_file_name, disable_existing_loggers=False)
+    #
+    # Cuando Alembic se ejecuta desde el arranque de la aplicacion (ver
+    # ``app.auto_migrations``) el logging ya lo configuro el proceso: volver a
+    # aplicar la seccion del ini sustituiria esos handlers a mitad de vida.
+    if config.attributes.get("configure_logger", True):
+        fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 #: Autogenerate compares the live database against this metadata.
 target_metadata = Base.metadata

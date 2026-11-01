@@ -81,10 +81,17 @@ class TestBlueprintShape:
         assert _service()["branch"] == "main"
 
     def test_start_command_binds_port_and_host(self):
+        """El servidor escucha en 0.0.0.0 y en el $PORT que da Render.
+
+        El binario cambio de ``uvicorn`` a ``gunicorn`` con
+        ``UvicornWorker`` (M93): el invariante no es "usar uvicorn", es "escuchar
+        en todas las interfaces y en el puerto que inyecta la plataforma".
+        """
         start = _service()["startCommand"]
         assert "app.main:app" in start
-        assert "--host 0.0.0.0" in start
+        assert "0.0.0.0" in start
         assert "$PORT" in start
+        assert "UvicornWorker" in start
 
     def test_health_check_path_matches_a_real_route(self):
         assert _service()["healthCheckPath"] == "/health"

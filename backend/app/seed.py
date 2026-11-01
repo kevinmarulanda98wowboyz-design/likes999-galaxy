@@ -105,7 +105,82 @@ def ensure_welcome_post(session: Session, user: User) -> SocialPost:
     return post
 
 
+#: Cuentas semilla de la comunidad: la casa y tres
+#: moderadores de apoyo. Son cuentas normales con la insignia puesta, para que
+#: el directorio social y el widget de sugeridos no arranquen vacios. Igual que
+#: la cuenta oficial, nacen **sin** ``password_hash``: no son una puerta trasera,
+#: solo una cara y un nombre que la plataforma publica como suyos.
+#:
+#: No se les inventa actividad: sus contadores salen del grafo real (seguidores,
+#: publicaciones), que empieza en cero y crece con el uso.
+SEED_ACCOUNTS: tuple[dict[str, str], ...] = (
+    {
+        "email": "mod.brasil@griid.online",
+        "display_name": "Moderacion BR",
+        "first_name": "Moderacion",
+        "last_name": "Brasil",
+        "bio": "Moderador de apoyo de GRIID.online para la comunidad de Brasil.",
+        "country": "BR",
+    },
+    {
+        "email": "mod.andina@griid.online",
+        "display_name": "Moderacion Andina",
+        "first_name": "Moderacion",
+        "last_name": "Andina",
+        "bio": "Moderador de apoyo de GRIID.online para la region andina.",
+        "country": "CO",
+    },
+    {
+        "email": "mod.norte@griid.online",
+        "display_name": "Moderacion Norte",
+        "first_name": "Moderacion",
+        "last_name": "Norte",
+        "bio": "Moderador de apoyo de GRIID.online para Norteamerica.",
+        "country": "US",
+    },
+)
+
+
+def _seed_user(session: Session, spec: dict[str, str]) -> User | None:
+    """Devuelve la cuenta semilla, creandola si falta. Idempotente por email."""
+    existing = session.execute(
+        select(User).where(User.email == spec["email"])
+    ).scalar_one_or_none()
+    if existing is not None:
+        return existing
+    user = User(
+        email=spec["email"],
+        display_name=spec["display_name"],
+        first_name=spec["first_name"],
+        last_name=spec["last_name"],
+        bio=spec["bio"],
+        country=spec["country"],
+        avatar="",
+        cover="",
+        is_verified=True,
+        is_private=False,
+    )
+    session.add(user)
+    session.commit()
+    return user
+
+
+def ensure_seed_accounts(session: Session) -> list[User]:
+    """Crea las cuentas semilla que falten. Idempotente.
+
+    Un reinicio de Render vuelve a llamar a ``seed``: el filtro por email evita
+    que la comunidad se llene de duplicados en cada despliegue.
+    """
+    created: list[User] = []
+    for spec in SEED_ACCOUNTS:
+        user = _seed_user(session, spec)
+        if user is not None:
+            created.append(user)
+    return created
+
+
 def seed(session: Session) -> None:
     """Siembra todo lo oficial. Es el unico punto de entrada que llama ``init_db``."""
     user = ensure_official_account(session)
     ensure_welcome_post(session, user)
+    ensure_seed_accounts(session)

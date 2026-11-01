@@ -114,6 +114,7 @@ SOCIAL_LINKS: tuple[tuple[str, str, str], ...] = (
     ("book", "Como funciona", "/portal"),
     ("chat", "Consulta publica", "/consulta"),
     ("shield", "Privacidad", "/privacidad"),
+    ("bolt", "Soporte", "/soporte"),
 )
 
 

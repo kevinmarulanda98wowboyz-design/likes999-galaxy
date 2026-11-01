@@ -501,6 +501,8 @@ def feed_page(
     nonce: str = "",
     social: dict[int, dict] | None = None,
     can_interact: bool = False,
+    notifications: list[dict] | None = None,
+    unread: int = 0,
 ) -> str:
     """Portada social completa, lista para devolver como ``HTMLResponse``.
 
@@ -545,7 +547,9 @@ def feed_page(
 
     return (
         chrome.head(BRAND.full_name, body_attrs=' class="gx-feed"')
-        + chrome.header(active="", user=user)
+        + chrome.header(
+            active="", user=user, notifications=notifications, unread=unread
+        )
         + '<main class="gx-wrap">'
         + _hero(user=user)
         + notice

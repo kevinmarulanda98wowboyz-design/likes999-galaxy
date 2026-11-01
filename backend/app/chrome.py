@@ -24,6 +24,7 @@ to the identity is a change in one file.
 
 from __future__ import annotations
 
+import datetime as dt
 from contextvars import ContextVar
 
 from .banners import DEVELOPER, social_bar_html
@@ -55,6 +56,14 @@ PREMIUM_STYLE = r"""
  --bg:#0a0b0e;--bg2:#101114;--panel:rgba(22,22,26,.66);--panel2:rgba(28,28,33,.72);
  --line:#26262c;--line2:#33333b;--gold:#c9a34d;--gold2:#e6c169;--gold3:#8a6f2f;
  --goldw:#e6c169;
+ /* Acentos secundarios (M97). El dorado sigue siendo la identidad de marca,
+    pero un unico color para todo aplanaba la jerarquia: el ojo dejaba de
+    distinguir una herramienta de consola de un rango o de una llamada a la
+    accion. Se anaden dos familias controladas y se reserva el dorado elite
+    (--elite) para VIP, creditos y el CTA principal. */
+ --cyan2:#4fd6ff;--cyan3:#1f9fd0;      /* herramientas de consola y conexiones */
+ --violet:#a878e8;--violet2:#7c4fd0;   /* potenciadores y rangos */
+ --elite:#FFD700;--elite2:#ffe873;     /* VIP, creditos y llamada a la accion */
  --vio:#b08a3c;--vio2:#dcb96a;--cyan:#d8b45e;
  --neon:#e6c169;--neon2:#f0d79b;
  --txt:#e9e6df;--dim:#a49e91;--dim2:#7a7469;
@@ -1988,8 +1997,133 @@ body[data-shell="app"] .tabdock{display:none}
 @media(prefers-reduced-motion:reduce){.tabdock a{transition:none}}
 """
 
+
+#: M97 — capa de acabado global: jerarquia tipografica de 3 niveles, estabilidad
+#: tactil en movil y los acentos secundarios (cian de consola, violeta de rango,
+#: dorado elite). Se declara aparte y se concatena al final para que pueda
+#: ajustar reglas anteriores sin tener que reescribirlas.
+_M97_CSS = r"""
+/* --- Tipografia: una sola familia y tres niveles --------------------------
+   El cuerpo usa Inter (legible a tamano movil); los titulos, Barlow Condensed
+   en cursiva, que es la voz de marca. Tres niveles, sin cuarto: si todo
+   destacara, nada destacaria. */
+body{font-family:var(--fbody);-webkit-tap-highlight-color:transparent}
+/* Nivel 1: titulos principales, con brillo dorado. */
+.gx-title,.lvl1{font-family:var(--fcond);font-style:italic;font-weight:800;
+ letter-spacing:.4px;color:#f6e6bd;
+ text-shadow:0 0 18px rgba(230,193,105,.35),0 1px 0 rgba(0,0,0,.5)}
+/* Nivel 2: subtitulos y botones, peso medio y limpios. */
+.gx-sub,.lvl2{font-family:var(--fbody);font-weight:600;letter-spacing:.2px;color:#e9edf5}
+/* Nivel 3: cuerpo y descripciones, optimizado para lectura movil. */
+.gx-body-text,.lvl3{font-family:var(--fbody);font-weight:400;font-size:14.5px;
+ line-height:1.6;color:var(--dim)}
+/* --- Estabilidad tactil en movil ----------------------------
+   Sin zoom al enfocar: los campos no bajan de 16 px, que es el umbral por
+   debajo del cual iOS amplia la pagina al recibir el foco. El resaltado nativo
+   de toque se apaga y las transiciones quedan cortas y estables. */
+input,select,textarea{font-size:16px}
+button,a,.gx-btn,.abtn,.tabdock a,.chip{-webkit-tap-highlight-color:transparent;
+ touch-action:manipulation}
+button:active,a:active,.gx-btn:active,.abtn:active{transition:transform .08s ease}
+/* --- Acentos secundarios ---------------------------- */
+.tone-cyan{--tone:var(--cyan2);--tone2:var(--cyan3)}
+.tone-violet{--tone:var(--violet);--tone2:var(--violet2)}
+.tone-elite{--tone:var(--elite);--tone2:var(--elite2)}
+.hud{border:1px solid color-mix(in srgb,var(--tone,var(--gold2)) 38%,transparent);
+ box-shadow:inset 0 0 0 1px rgba(255,255,255,.03),
+ 0 0 22px -8px color-mix(in srgb,var(--tone,var(--gold2)) 55%,transparent)}
+.hud-dot{display:inline-block;width:7px;height:7px;border-radius:50%;
+ background:var(--tone,var(--gold2));box-shadow:0 0 8px var(--tone,var(--gold2));
+ animation:hudpulse 1.8s ease-in-out infinite}
+@keyframes hudpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.8)}}
+@media(prefers-reduced-motion:reduce){.hud-dot{animation:none}}
+/* --- Esfera de oro del boton flotante ---------------------------- */
+.coinfab .cficon svg{display:none}
+.coinfab .cficon{width:44px;height:44px;border-radius:50%;
+ background:
+  radial-gradient(circle at 34% 28%,#fff6d8 0%,#ffd95e 26%,#e6a91d 62%,#8a5f0a 100%);
+ box-shadow:0 0 0 2px rgba(255,232,140,.55),0 0 26px rgba(255,215,0,.5),
+  inset 0 -6px 12px rgba(120,80,0,.55),inset 0 5px 10px rgba(255,255,255,.4)}
+.coinfab{background:transparent;border:0;box-shadow:none}
+/* --- Menu lateral deslizante ----------------------------
+   Antes el desplegable caia centrado bajo el boton y tapaba la cabecera. Ahora
+   entra como panel lateral que se desliza desde el borde izquierdo, sin velo
+   que bloquee la interfaz: se puede seguir leyendo la pagina detras. */
+.mnav .drawer{
+ position:fixed;top:0;left:0;height:100dvh;width:min(320px,84vw);
+ transform:translateX(-102%);border-radius:0 22px 22px 0;
+ border-left:0;border-top:1px solid var(--line);border-right:1px solid var(--line);
+ grid-template-columns:1fr;align-content:start;gap:8px;
+ padding:calc(18px + env(safe-area-inset-top)) 16px 24px;
+ overflow-y:auto;animation:drawer-slide .3s cubic-bezier(.22,.61,.36,1) both}
+.mnav[open] .drawer{transform:translateX(0)}
+@keyframes drawer-slide{from{transform:translateX(-102%)}to{transform:translateX(0)}}
+@media (prefers-reduced-motion:reduce){.mnav .drawer{animation:none;transition:none}}
+.mnav .drawer .dh{padding:2px 4px 10px;font-size:11px}
+.mnav .drawer a{padding:13px 14px;font-size:13.5px}
+/* --- Centro de notificaciones ---------------------------- */
+.bellwrap{position:relative;flex:0 0 auto}
+.bellwrap>summary{list-style:none;width:40px;height:40px;display:grid;place-items:center;
+ border:1px solid var(--line);border-radius:12px;background:var(--nav-item);
+ color:var(--txt);cursor:pointer;position:relative}
+.bellwrap>summary::-webkit-details-marker{display:none}
+.bellwrap>summary:hover,.bellwrap[open]>summary{border-color:var(--gold2);color:var(--gold2)}
+.bellwrap .bell-dot{position:absolute;top:6px;right:6px;min-width:16px;height:16px;
+ padding:0 4px;border-radius:9px;background:var(--elite);color:#241a02;
+ font-size:10px;font-weight:800;display:grid;place-items:center;
+ box-shadow:0 0 10px rgba(255,215,0,.6)}
+.bellpanel{position:absolute;top:calc(100% + 8px);right:0;z-index:80;
+ width:min(360px,calc(100vw - 24px));max-height:min(70vh,460px);overflow-y:auto;
+ background:var(--card2);border:1px solid var(--line);border-radius:18px;
+ box-shadow:0 26px 60px -26px #000;padding:12px}
+.bellpanel .bh{display:flex;align-items:center;justify-content:space-between;
+ padding:2px 6px 10px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+ color:var(--dim2);font-weight:800}
+.bellpanel .bitem{display:flex;gap:10px;padding:10px 10px;border-radius:13px;
+ background:var(--nav-item);border:1px solid var(--line);margin-bottom:8px}
+.bellpanel .bitem:last-child{margin-bottom:0}
+.bellpanel .bav{width:34px;height:34px;border-radius:50%;flex:0 0 auto;display:grid;
+ place-items:center;font-weight:800;font-size:13px;color:#231703;
+ background:linear-gradient(140deg,#ffe9b8,#e6c169 55%,#c9a34d)}
+.bellpanel .btx{min-width:0;font-size:13px;color:var(--txt);line-height:1.4}
+.bellpanel .btx b{color:#f6e6bd}
+.bellpanel .bmt{color:var(--dim2);font-size:11px;margin-top:2px}
+.bellpanel .bempty{padding:22px 12px;text-align:center;color:var(--dim2);font-size:13px}
+/* --- Paginas de comunidad: directorio, historial y soporte ---------------- */
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.dcard{display:flex;align-items:center;gap:13px;padding:14px 16px;
+ background:var(--gx-card);border:1px solid var(--gx-line-soft);border-radius:var(--gx-r);
+ box-shadow:0 18px 44px -34px rgba(0,0,0,.95)}
+.dcard-av{flex:0 0 auto;width:64px;height:64px;border-radius:50%;overflow:hidden;
+ display:grid;place-items:center}
+.dcard-av .avsvg{width:100%;height:100%;display:block}
+.dcard-id{min-width:0;flex:1}
+.dcard-id h3{margin:0 0 3px;font-size:15.5px;color:#f3f6fc}
+.dcard-meta{margin:0;font-size:12px;color:var(--goldw);font-weight:600}
+.dcard-bio{margin:5px 0 0;font-size:12.5px;color:var(--gx-dim2);line-height:1.45}
+.dcard form{margin:0}
+.dcard .abtn{width:auto;padding:9px 15px;font-size:13px}
+.hcard{margin-top:16px;padding:18px 20px;background:var(--gx-card);
+ border:1px solid var(--gx-line-soft);border-radius:var(--gx-r)}
+.hcard h2{margin:0 0 12px}
+.hcard .plit{justify-content:flex-start}
+.hcard .plit .plr{flex:1}
+.hcard .plit .pld{margin-left:auto;font-size:12px;color:var(--gx-dim3)}
+.faqlist{margin-top:14px;display:flex;flex-direction:column;gap:10px}
+.faq{background:var(--gx-card);border:1px solid var(--gx-line-soft);
+ border-radius:var(--gx-r);padding:2px 4px}
+.faq>summary{list-style:none;cursor:pointer;padding:13px 14px;font-weight:650;
+ font-size:14.5px;color:#f3f6fc;display:flex;align-items:center;gap:9px}
+.faq>summary::-webkit-details-marker{display:none}
+.faq>summary::before{content:"+";color:var(--gold2);font-weight:800;font-size:16px;
+ width:16px;text-align:center;flex:0 0 auto}
+.faq[open]>summary::before{content:"–"}
+.faq>summary:hover{color:var(--goldw)}
+.faq>p{margin:0;padding:0 14px 14px 39px}
+"""
+
 #: La hoja unica del sitio: el estilo premium mas el armazon compartido.
-PREMIUM_STYLE = PREMIUM_STYLE + SHELL_CSS + _TABDOCK_CSS
+PREMIUM_STYLE = PREMIUM_STYLE + SHELL_CSS + _TABDOCK_CSS + _M97_CSS
 
 
 EMBLEM = (
@@ -2038,6 +2172,11 @@ _ICONS: dict[str, str] = {
     "cart": "M4 5h2l2.2 10.5h9.6L20 8H7M9.5 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm8 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z",
     "logout": "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h9",
     "spark": "M12 3v4m0 10v4M3 12h4m10 0h4M6.3 6.3l2.8 2.8m5.8 5.8l2.8 2.8m0-11.4l-2.8 2.8m-5.8 5.8l-2.8 2.8",
+    "home": "M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M10 21v-6h4v6",
+    "users": "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm7 0a3 3 0 1 0 0-6M2 20a7 7 0 0 1 14 0M17 20a6 6 0 0 0-2-4.5",
+    "bubble": "M4 5h16v11H9l-5 4V5Z",
+    "bell": "M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M13.7 20a2 2 0 0 1-3.4 0",
+    "help": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.6 9.4a2.5 2.5 0 0 1 4.9.6c0 1.7-2.5 2.5-2.5 2.5M12 16.5h.01",
     "eye": "M12 5.5c5 0 8.7 4.3 9.8 6.5-1.1 2.2-4.8 6.5-9.8 6.5S3.3 14.2 2.2 12C3.3 9.8 7 5.5 12 5.5Zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z",
     "lock": "M6 10V8a6 6 0 0 1 12 0v2M5 10h14v10H5V10Zm7 4v3",
     "mail": "M3 6h18v12H3V6Zm0 0l9 7 9-7",
@@ -2243,10 +2382,11 @@ _MENU_SECONDARY: tuple[tuple[str, str, str], ...] = (
     ("star", "Avatar y portada", "/cuenta/perfil#personalizacion"),
     ("gear", "Preferencias del perfil", "/cuenta/perfil#preferencias"),
     ("shieldstar", "Sesiones y dispositivos", "/cuenta/sesiones"),
+    ("users", "Directorio social", "/perfiles"),
+    ("clock", "Historial de actividad", "/historial"),
     ("shield", "Centro de privacidad y actividad", "/privacidad"),
     ("cart", "Tienda / API Keys", "/vendedores"),
-    ("chart", "Consulta publica de UID", "/consulta"),
-    ("help", "Soporte y terminos", "/portal"),
+    ("help", "Soporte y terminos", "/soporte"),
 )
 
 #: Iconos del desplegable, en el mismo trazo de 24x24 que el resto del tema.
@@ -2260,6 +2400,9 @@ _MNAV_ICONS: dict[str, str] = {
     "star": "M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3Z",
     "gear": "M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4ZM19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 2.6 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9.5 4.1a2 2 0 1 1 4 0A1.7 1.7 0 0 0 16.4 5.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21.4 11a2 2 0 1 1 0 4Z",
     "shieldstar": "M12 3l7.5 3v5.5c0 4.3-3 8.2-7.5 9.5-4.5-1.3-7.5-5.2-7.5-9.5V6L12 3Zm0 5l1.4 2.8 3.1.4-2.2 2.2.5 3.1-2.8-1.5-2.8 1.5.5-3.1-2.2-2.2 3.1-.4L12 8Z",
+    "clock": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7.5V12l3 2",
+    "users": "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm7 0a3 3 0 1 0 0-6M2 20a7 7 0 0 1 14 0M17 20a6 6 0 0 0-2-4.5",
+    "bell": "M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M13.7 20a2 2 0 0 1-3.4 0",
 }
 
 
@@ -2298,6 +2441,79 @@ def drawer(*, active: str = "") -> str:
     )
 
 
+def _ago(value) -> str:
+    """Etiqueta relativa de un instante, o vacio si no hay fecha.
+
+    ``notifications.collect`` devuelve el ``datetime`` en ``at``; aqui se
+    traduce a texto para el panel. Se calcula en el momento de pintar y no se
+    guarda: "hace 5 min" deja de ser cierto en cuanto pasa un minuto.
+    """
+    if not isinstance(value, dt.datetime):
+        return ""
+    moment = value if value.tzinfo else value.replace(tzinfo=dt.timezone.utc)
+    secs = max(0, int((dt.datetime.now(dt.timezone.utc) - moment).total_seconds()))
+    if secs < 60:
+        return "hace un momento"
+    if secs < 3600:
+        return f"hace {secs // 60} min"
+    if secs < 86400:
+        return f"hace {secs // 3600} h"
+    return f"hace {secs // 86400} d"
+
+
+def notification_bell(
+    *, notifications: list[dict] | None = None, unread: int = 0
+) -> str:
+    """Centro de notificaciones: campanita con panel desplegable (M97).
+
+    Es un ``<details>``: funciona sin JS y bajo cualquier CSP, igual que el menu
+    lateral. Solo se pinta con sesion (``notifications is not None``): a un
+    visitante sin cuenta no le corresponde ningun aviso, y un panel vacio solo
+    ocuparia sitio. El numero del globo sale de ``unread``, que cuenta hechos
+    reales (seguidores, comentarios, reacciones), no un valor decorativo.
+    """
+    if notifications is None:
+        return ""
+    if notifications:
+        rows = ""
+        for n in notifications:
+            actor = n.get("actor") or {}
+            name = actor.get("display_name") or "Jugador"
+            icon_name = {
+                "seguidor": "users",
+                "comentario": "bubble",
+                "reaccion": "heart",
+            }.get(n.get("kind"), "bell")
+            rows += (
+                '<a class="bitem" href="' + esc(n.get("href") or "/cuenta") + '">'
+                f'<span class="bav" aria-hidden="true">'
+                f"{esc((name or '?')[:1].upper())}</span>"
+                f'<span class="btx"><b>{esc(name)}</b> {esc(n.get("text"))}'
+                f'<span class="bmt">{esc(_ago(n.get("at")))}</span></span></a>'
+            )
+    else:
+        rows = (
+            '<p class="bempty">No tienes avisos por ahora. Cuando alguien te '
+            "siga, comente o reaccione a una publicacion tuya, aparecera aqui.</p>"
+        )
+    dot = (
+        f'<span class="bell-dot">{int(unread) if unread < 100 else "99+"}</span>'
+        if unread
+        else ""
+    )
+    return (
+        '<details class="bellwrap" id="notif">'
+        '<summary aria-label="Notificaciones" title="Notificaciones">'
+        + icon("bell")
+        + dot
+        + "</summary>"
+        '<div class="bellpanel" role="dialog" aria-label="Notificaciones">'
+        f'<p class="bh"><span>Avisos</span><span>{int(unread)} sin ver</span></p>'
+        + rows
+        + "</div></details>"
+    )
+
+
 def header(
     *,
     active: str,
@@ -2306,6 +2522,8 @@ def header(
     live: str = "",
     menu: bool = True,
     user: dict | None = None,
+    notifications: list[dict] | None = None,
+    unread: int = 0,
 ) -> str:
     """La barra superior unica de toda la plataforma.
 
@@ -2323,8 +2541,8 @@ def header(
         return f'<a class="{cls}" href="{href}">{esc(label)}</a>'
 
     links = (
-        nav("/galaxy", "Inicio", "inicio")
-        + nav("/galaxy#perfiles", "Perfiles", "perfiles")
+        nav("/", "Inicio", "inicio")
+        + nav("/perfiles", "Perfiles", "perfiles")
         + nav("/planes", "Planes", "planes")
         + nav("/herramientas", "Herramientas", "herramientas")
     )
@@ -2343,6 +2561,7 @@ def header(
         + nav_html
         + live
         + (coin_html(credits, href="/cuenta") if credits is not None else "")
+        + notification_bell(notifications=notifications, unread=unread)
         + session_chip(user)
         + right
         + "</div></header>"
@@ -2607,6 +2826,10 @@ def _tabdock_active_key() -> str:
     path = _ACTIVE_PATH.get() or "/"
     if path.startswith("/planes"):
         return "planes"
+    if path.startswith("/perfiles"):
+        return "perfiles"
+    if path.startswith("/historial"):
+        return "historial"
     if path.startswith("/consulta") or path.startswith("/perfil"):
         return "perfiles"
     if path.startswith("/galaxy"):
@@ -2628,9 +2851,9 @@ def tabdock() -> str:
     active = _tabdock_active_key()
     tabs = (
         ("inicio", "/", "home", "Inicio"),
-        ("perfiles", "/consulta", "user", "Perfiles"),
+        ("perfiles", "/perfiles", "users", "Perfiles"),
         ("likes", "/galaxy#likes", "heart", "Likes"),
-        ("historial", "/galaxy#historial", "clock", "Historial"),
+        ("historial", "/historial", "clock", "Historial"),
         ("planes", "/planes", "crown", "Planes"),
     )
     items = []

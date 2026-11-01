@@ -1034,3 +1034,54 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     real. El cobro lo decide el servidor con un token de un solo uso, no el
     temporizador del navegador: cerrar la pestana o adelantar el reloj no
     acredita nada.
+61. **Superficies de comunidad y campanita de avisos** (M98, PR #15).
+    `backend/app/community_pages.py` reune tres paginas publicas que la barra
+    inferior y el menu lateral ya enlazaban sin destino:
+    * `/perfiles`  — directorio de cuentas con insignia. La insignia solo la
+      concede un operador (`social_feed.set_verified`), asi que la lista no se
+      puede inventar; sin verificadas sale vacio y lo explica. Con sesion cada
+      tarjeta ofrece seguir con CSRF; sin sesion no se pinta el boton.
+    * `/historial` — solicitudes y creditos de la propia cuenta. Sin sesion no
+      finge un panel vacio: dice que hace falta entrar.
+    * `/soporte`   — FAQ y estado real del proveedor, leido de
+      `public_portal.has_authorized_provider()`, nunca de una constante.
+    La campanita (`chrome.notification_bell`) se pinta en toda superficie con
+    sesion. Leia una clave `when` que `notifications.collect` **nunca escribio**
+    (el dato real es el `datetime` en `at`), asi que la hora salia siempre
+    vacia; ahora `chrome._ago()` lo traduce a "hace X". Al tocar la cabecera,
+    recuerda que `chrome.header` recibe `notifications`/`unread` y que
+    `notifications is None` significa "sin sesion, no pinta nada".
+    `seed.SEED_ACCOUNTS` anade la cuenta de la casa y tres moderadores de
+    apoyo: insignia puesta y **sin `password_hash`** (una cara, no una puerta
+    trasera), idempotentes por email para que un reinicio de Render no duplique.
+62. **Los separadores de comentarios CSS no pueden pasar de 43 guiones** (M98).
+    El regex de token de los tests del portal es `[A-Za-z0-9_-]{43}`, asi que
+    una linea `/* ----...---- */` con 43+ guiones seguidos **coincide** y el
+    test toma la raya por un token valido: cinco pruebas de
+    `test_m17`/`test_m18`/`test_m19` fallan con un `404` desconcertante. El
+    maximo que ya existia en `chrome.py` era 37; mantenlo por debajo de 43.
+63. **El smoke no pasa HTML por la linea de comandos** (M98). Una pagina del
+    portal paso de los 128 KB de `ARG_MAX` al crecer la cabecera y la barra
+    inferior. `smoke.sh` interpolaba la respuesta en `python -c "...'''$P2'''..."`,
+    y el proceso moria con **"Argument list too long"** sin escribir nada; el
+    `check` siguiente comparaba la cadena vacia y fallaba con un
+    `FAIL UID borrado tras la retirada` que no tenia ninguna relacion con la
+    retirada. Regla: `curl -o "$PAGE"` y el extractor lee con `open("$PAGE")`.
+    Si un `check` del smoke falla sin un mensaje del servidor delante, mira
+    primero si hay un `Argument list too long` unas lineas mas arriba.
+
+64. **Un DSN que no sea SQLite mata el arranque en el import, no en el startup**
+    (M98). `app/db.py` construye su motor a nivel de modulo
+    (`_engine = _build_engine(settings.database_url)`). Si alguien apunta
+    `LIKES999_DATABASE_URL` a Postgres, SQLAlchemy intenta importar `psycopg`
+    ahi mismo y el proceso muere con un
+    `ModuleNotFoundError: No module named 'psycopg'` **antes** de que
+    `Settings.validate_for_environment` pueda explicar nada. En Render eso se
+    ve como un "Deploy failed" sin causa legible. `_build_engine` ahora rechaza
+    cualquier DSN que no empiece por `sqlite` con `UnsupportedDatabaseError` y
+    un mensaje en castellano. Cubierto por `tests/test_m98_db_dsn_guard.py`.
+    Antes de culpar al build, mira **primero** las variables de entorno del
+    servicio: el arranque se niega, con razon, si en produccion falta
+    `LIKES999_API_KEY_PEPPER`, `LIKES999_SESSION_SECRET` (>=32),
+    `LIKES999_ADMIN_PASSWORD_HASH` o `LIKES999_SESSION_COOKIE_SECURE`, o si
+    `LIKES999_DRY_RUN=false` con el proveedor `simulated`.

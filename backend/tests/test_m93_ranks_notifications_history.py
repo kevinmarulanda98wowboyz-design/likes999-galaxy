@@ -113,6 +113,55 @@ class TestRanks:
 
 
 # =========================================================================== #
+# 1b. El rango vive en el perfil, no en el feed
+# =========================================================================== #
+class TestRankBelongsToTheProfile:
+    """El feed se lee limpio; el rango se consulta entrando al perfil.
+
+    Repetir la medalla bajo cada publicacion ensuciaba la lista sin aportar nada
+    al leer: el rango es un dato de contexto de la cuenta, y su sitio es la
+    cabecera del perfil.
+    """
+
+    def test_the_feed_card_does_not_paint_a_rank(self, client, session):
+        user = _user(session, "feedrank@example.com", "Con Rango")
+        _post(session, user, "publicacion de prueba")
+        body = client.get("/comunidad").text
+        assert "publicacion de prueba" in body
+        # La regla CSS viaja en la hoja compartida; lo que no debe existir es el
+        # elemento: ni la medalla en el marcado ni su etiqueta accesible.
+        assert 'class="gx-rankbadge' not in body
+        assert 'aria-label="Rango ' not in body
+
+    def test_the_feed_payload_carries_no_rank_field(self, session):
+        from app import social_feed
+
+        user = _user(session, "norank@example.com")
+        _post(session, user)
+        rows = social_feed.feed(session)
+        assert rows and all("rank" not in row for row in rows)
+
+    def test_the_comment_payload_carries_no_rank_field(self, session):
+        from app import social_graph
+
+        user = _user(session, "crank@example.com")
+        post = _post(session, user)
+        session.add(
+            PostComment(post_id=post.id, user_id=user.id, body="un comentario")
+        )
+        session.commit()
+        rows = social_graph.comments_for(session, post.id)
+        assert rows and all("rank" not in row for row in rows)
+
+    def test_the_profile_header_paints_the_rank(self, client, session):
+        user = _user(session, "perfilrank@example.com", "Con Medalla")
+        _post(session, user)
+        body = client.get(f"/u/{user.id}").text
+        assert "gx-rankbadge" in body
+        assert "Bronce" in body
+
+
+# =========================================================================== #
 # 2. Notificaciones: derivadas de hechos, nunca fabricadas
 # =========================================================================== #
 class TestNotifications:

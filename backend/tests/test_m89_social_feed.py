@@ -74,6 +74,29 @@ class TestFeedHomepage:
         r = client.get("/")
         assert 'type="password"' not in r.text
 
+    def test_home_shows_only_official_comunicados(self, client, session):
+        """La portada no es el muro: un posteo de jugador no sube a ``/``.
+
+        Se publica desde una cuenta normal y se comprueba que el texto no llega a
+        la portada pero si a Comunidad. Es la regla de producto: arriba solo van
+        los avisos de las cuentas verificadas de GRIID.
+        """
+        user, _ = accounts.register(
+            session, email="jugador-m89@example.com", password="contrasena123"
+        )
+        session.commit()
+        social_feed.publish(session, user=user, body="posteo de jugador comun")
+
+        home = client.get("/")
+        assert "posteo de jugador comun" not in home.text
+        assert "posteo de jugador comun" in client.get("/comunidad").text
+
+    def test_the_community_route_is_the_full_wall(self, client):
+        r = client.get("/comunidad")
+        assert r.status_code == 200
+        assert "text/html" in r.headers["content-type"]
+        assert "gx-feed" in r.text
+
     def test_empty_feed_is_declared_not_filled_with_samples(self, session):
         """Un feed sin publicaciones visibles se dice vacio.
 
@@ -92,7 +115,13 @@ class TestFeedHomepage:
         assert social_feed.feed(session) == []
 
     def test_guest_sees_the_login_invitation_not_a_composer(self, client):
-        r = client.get("/")
+        """Comunidad es el muro: invita a publicar; la portada no.
+
+        En ``/comunidad`` el visitante ve la invitacion a entrar (sin composer);
+        en la portada ``/`` el contenido son los comunicados oficiales, asi que
+        no hay composer ni invitacion a publicar de jugador.
+        """
+        r = client.get("/comunidad")
         assert "Este es el feed de la comunidad" in r.text
         assert 'action="/cuenta/feed/publicar"' not in r.text
 
@@ -111,8 +140,10 @@ class TestPublishing:
         assert r.status_code == 303
         assert "ok=publicado" in r.headers["location"]
 
-        home = client.get("/")
-        assert "Busco escuadra para ranked" in home.text
+        # El muro completo vive en /comunidad: la publicacion de un jugador
+        # aparece ahi, no en la portada (que solo muestra comunicados oficiales).
+        community = client.get("/comunidad")
+        assert "Busco escuadra para ranked" in community.text
 
     def test_publishing_without_a_session_is_refused(self, client):
         r = client.post(
@@ -140,7 +171,7 @@ class TestPublishing:
             data={"body": "<script>alert(1)</script>", "csrf_token": _csrf(client)},
             follow_redirects=False,
         )
-        home = client.get("/")
+        home = client.get("/comunidad")
         assert "<script>alert(1)</script>" not in home.text
         assert "&lt;script&gt;" in home.text
 
@@ -269,7 +300,7 @@ class TestVerifiedBadge:
             data={"body": "sin insignia", "csrf_token": _csrf(client)},
             follow_redirects=False,
         )
-        home = client.get("/").text
+        home = client.get("/comunidad").text
         card = home.split("sin insignia", 1)[0].rsplit("<article", 1)[-1]
         assert "gx-verified" not in card
 

@@ -163,3 +163,60 @@ def social_bar_html() -> str:
 
     links = "".join(link(icon, label, href) for icon, label, href in SOCIAL_LINKS)
     return f'<nav class="social" aria-label="Enlaces del sitio">{links}</nav>'
+
+
+#: Banner oficial de la casa: no es un slot de patrocinio, es la tarjeta de
+#: presentacion de GRIID con la estetica Dark & Gold y acentos purpura. Se
+#: dibuja entero (SVG en linea + CSS del armazon), asi que no anade ninguna
+#: peticion y la CSP sigue en ``default-src 'none'``.
+OFFICIAL_BANNER_TITLE = "GRIID.online — la casa de la comunidad Free Fire"
+OFFICIAL_BANNER_TEXT = (
+    "Rankings por hechos, no por pagos. Sube clips, completa misiones y entra "
+    "al Salon de la Fama. Todo lo que se ve aqui se puede comprobar."
+)
+
+
+def official_banner(*, class_extra: str = "") -> str:
+    """Banner oficial Dark & Gold de la portada.
+
+    Deliberadamente **no** dice *Patrocinado*: es contenido de la casa, y
+    etiquetarlo como anuncio seria mentir en la direccion contraria. Los slots
+    de pago siguen siendo :func:`slot_html` y las unidades de red, ``app.ads``.
+    """
+    extra = f" {esc(class_extra)}" if class_extra else ""
+    return (
+        f'<aside class="official-banner{extra}" role="complementary" '
+        'aria-label="Banner oficial de GRIID.online">'
+        '<span class="ob-crest" aria-hidden="true">'
+        '<svg viewBox="0 0 48 48" width="40" height="40">'
+        "<defs>"
+        '<linearGradient id="obGold" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0" stop-color="#FFF1B1"/>'
+        '<stop offset=".5" stop-color="#FFC94D"/>'
+        '<stop offset="1" stop-color="#B8860B"/>'
+        "</linearGradient>"
+        "</defs>"
+        '<path d="M8 34 13 12l9 9 6-14 6 14 9-9 5 22Z" fill="url(#obGold)" '
+        'stroke="#7a5a12" stroke-width="1.1" stroke-linejoin="round"/>'
+        '<rect x="8" y="34" width="32" height="6" rx="2" fill="#6C4BD6"/>'
+        "</svg></span>"
+        '<div class="ob-copy">'
+        '<span class="ob-kicker">Comunidad oficial</span>'
+        f'<strong class="ob-title">{esc(OFFICIAL_BANNER_TITLE)}</strong>'
+        f'<span class="ob-text">{esc(OFFICIAL_BANNER_TEXT)}</span>'
+        "</div>"
+        '<a class="ob-cta" href="/planes">Ver planes</a>'
+        "</aside>"
+    )
+
+
+__all__ = [
+    "DEVELOPER",
+    "OFFICIAL_BANNER_TEXT",
+    "OFFICIAL_BANNER_TITLE",
+    "SLOTS",
+    "SOCIAL_LINKS",
+    "official_banner",
+    "slot_html",
+    "social_bar_html",
+]

@@ -149,7 +149,13 @@ DEFAULT_AVATAR = AVATARS[0].key
 
 @dataclass(frozen=True)
 class Frame:
-    """Un marco de avatar: clave, etiqueta, color del aro y halo del resplandor."""
+    """Un marco de avatar: clave, etiqueta, color del aro y halo del resplandor.
+
+    ``extra`` es CSS adicional que se anade al estilo inline: lo usan los marcos
+    con volumen (degradado, doble aro). ``unlock`` describe, en una linea, como
+    se consigue. Los marcos de recompensa llevan ``unlock`` porque no se eligen
+    a gusto: los otorga una mision o el Salon de la Fama.
+    """
 
     key: str
     label: str
@@ -157,6 +163,10 @@ class Frame:
     ring: str
     #: Color del halo que se difumina alrededor.
     glow: str
+    #: CSS adicional del aro (degradados, doble borde). Vacio = aro plano.
+    extra: str = ""
+    #: Como se consigue. Vacio = disponible para cualquiera desde el perfil.
+    unlock: str = ""
 
 
 #: Coleccion de marcos. El marco es una **eleccion guardada** (columna
@@ -167,7 +177,54 @@ FRAMES: tuple[Frame, ...] = (
     Frame("obsidiana", "Obsidiana", "#8E9BB3", "rgba(142,155,179,.55)"),
     Frame("brasa", "Brasa", "#FF7A45", "rgba(255,122,69,.60)"),
     Frame("neon", "Neon", "#4FD1A5", "rgba(79,209,165,.60)"),
+    # --- Marcos de recompensa (no se eligen: se desbloquean) --------------- #
+    Frame(
+        "semanal",
+        "Marco Semanal",
+        "#C7D3E3",
+        "rgba(199,211,227,.62)",
+        extra=(
+            "background:conic-gradient(from 210deg,#f4f7fb,#9aa8bb,#e8eef6,#7f8da0,"
+            "#f4f7fb);border-radius:50%"
+        ),
+        unlock="Constancia semanal: completa los retos de 7 dias.",
+    ),
+    Frame(
+        "mensual",
+        "Marco Mensual",
+        "#E6C169",
+        "rgba(79,209,165,.70)",
+        extra=(
+            "background:conic-gradient(from 150deg,#FFD98A,#0E8A6A,#4FD1A5,#E6C169,"
+            "#FFD98A);border-radius:50%"
+        ),
+        unlock="Mision mensual Estrella del Muro (50 seguidores).",
+    ),
+    Frame(
+        "granmaestro",
+        "Marco Gran Maestro",
+        "#B98CFF",
+        "rgba(185,140,255,.85)",
+        extra=(
+            "background:conic-gradient(from 120deg,#FFD98A,#B98CFF,#6C4BD6,#FFC94D,"
+            "#B98CFF);border-radius:50%;"
+            "box-shadow:0 0 0 3px rgba(10,11,14,.92),0 0 0 4.5px #B98CFF,"
+            "0 0 26px 4px rgba(185,140,255,.85),0 0 44px 10px rgba(255,201,77,.35)"
+        ),
+        unlock="TOP 3 del Salon de la Fama. Exclusivo y renovable.",
+    ),
 )
+
+#: Marcos que otorga el sistema. La clave es la mision que los concede; el
+#: valor, el marco que se aplica. Un marco de recompensa no se puede elegir a
+#: mano desde el perfil: lo pone el servidor cuando se cumple la condicion.
+REWARD_FRAMES: dict[str, str] = {
+    "m_seguidores": "mensual",
+    "m_top10": "granmaestro",
+}
+
+#: Marco exclusivo del Salon de la Fama, reservado al TOP 3 de cada categoria.
+GRAND_MASTER_FRAME = "granmaestro"
 
 _FRAMES_BY_KEY = {f.key: f for f in FRAMES}
 
@@ -530,9 +587,23 @@ def is_valid_avatar(key: str) -> bool:
 def is_valid_frame(key: str) -> bool:
     """True si la clave pertenece a la coleccion de marcos (o esta vacia).
 
-    Vacio es valido y significa "sin marco": es la forma de quitarselo.
+    Vacio es valido y significa "sin marco": es la forma de quitarselo. Incluye
+    los marcos de recompensa, que existen como clave aunque no se elijan a mano.
     """
     return key == "" or key in _FRAMES_BY_KEY
+
+
+def is_selectable_frame(key: str) -> bool:
+    """True si el usuario puede **elegir** ese marco desde su perfil.
+
+    Los marcos de recompensa (``unlock`` no vacio) quedan fuera: los otorga una
+    mision o el Salon de la Fama, no un clic. Vacio si es elegible (quitarse el
+    marco).
+    """
+    if key == "":
+        return True
+    f = _FRAMES_BY_KEY.get(key)
+    return f is not None and not f.unlock
 
 
 def resolve_frame(key: str) -> Frame | None:
@@ -554,10 +625,11 @@ def frame_style(key: str) -> str:
     f = resolve_frame(key)
     if f is None:
         return ""
-    return (
+    base = (
         f"box-shadow:0 0 0 3px rgba(10,11,14,.92),0 0 0 4.5px {f.ring},"
         f"0 0 20px 2px {f.glow}"
     )
+    return f"{base};{f.extra}" if f.extra else base
 
 
 def resolve_avatar(key: str) -> Avatar:
@@ -579,14 +651,21 @@ def avatar_svg(key: str, *, size: int = 44, cls: str = "avsvg") -> str:
     a = resolve_avatar(key)
     gid = f"avg-{a.key}"
     cid = f"avc-{a.key}"
+    hid = f"avh-{a.key}"
     return (
         f'<svg class="{esc(cls)}" viewBox="0 0 64 64" width="{size}" height="{size}" '
         f'aria-hidden="true"><defs><linearGradient id="{gid}" x1="0" y1="0" '
         f'x2="1" y2="1"><stop offset="0" stop-color="{a.c1}"/>'
         f'<stop offset="1" stop-color="{a.c2}"/></linearGradient>'
+        f'<radialGradient id="{hid}" cx="0.36" cy="0.26" r="0.55">'
+        '<stop offset="0" stop-color="#fff" stop-opacity=".55"/>'
+        '<stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'
         f'<clipPath id="{cid}"><circle cx="32" cy="32" r="32"/></clipPath></defs>'
         f'<g clip-path="url(#{cid})">'
         f'<rect width="64" height="64" fill="url(#{gid})"/>'
+        # Brillo superior: sin el, la esfera se lee plana. Es una capa mas del
+        # mismo dibujo, no un fichero externo (la CSP no permite peticiones).
+        f'<rect width="64" height="64" fill="url(#{hid})"/>'
         f"{a.glyph}</g></svg>"
     )
 
@@ -654,11 +733,11 @@ def _level_card(movements: int, *, days: int | None) -> str:
         span = max(1, nxt - current)
         pct = min(100, int(round((movements - current) * 100 / span)))
         hint = f"Faltan {nxt - movements} movimientos para el siguiente nivel."
-    since = f"{days} dias en Galaxy" if days is not None else "Cuenta nueva"
+    since = f"{days} dias en GRIID" if days is not None else "Cuenta nueva"
     return (
         '<section class="pcard">'
         + _phead(
-            "Nivel Galaxy",
+            "Nivel GRIID",
             "chart",
             "emerald",
             right=f'<span class="ptag">{esc(name)}</span>',
@@ -888,11 +967,30 @@ def _frame_picker(current: str, *, csrf: str) -> str:
 
     Incluye una celda "Sin marco" que envia el campo vacio: quitarse el marco es
     una eleccion legitima, no un estado sin salida.
+
+    Los marcos de recompensa aparecen en la rejilla pero **bloqueados**: se ven
+    (para que se entienda que existen y como se ganan) pero no son un boton, y
+    el servidor tampoco los aceptaria. Si el usuario lleva uno puesto, se marca
+    como equipado.
     """
     cells = []
     for f in FRAMES:
         on = " on" if f.key == current else ""
         ring = f"box-shadow:0 0 0 3px rgba(10,11,14,.92),0 0 0 4.5px {f.ring}"
+        if f.extra:
+            ring = f"{ring};{f.extra}"
+        swatch = f'<span class="avfrm" style="{ring}">'
+        if not f.extra:
+            swatch += f'<span class="avfrm-in" style="background:{f.glow}"></span>'
+        swatch += "</span>"
+        if f.unlock:
+            cells.append(
+                f'<div class="avcell locked{on}" title="{esc(f.unlock)}">'
+                f"{swatch}"
+                f'<span class="avnm">{esc(f.label)}</span>'
+                f'<span class="avlock">{chrome.icon("lock")}{esc(f.unlock)}</span></div>'
+            )
+            continue
         cells.append(
             f'<form method="post" action="/cuenta/perfil/marco" class="avcell{on}">'
             f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
@@ -900,8 +998,7 @@ def _frame_picker(current: str, *, csrf: str) -> str:
             f'<button type="submit" title="{esc(f.label)}" '
             f'aria-label="Elegir marco {esc(f.label)}"'
             f'{" aria-current=\"true\"" if on else ""}>'
-            f'<span class="avfrm" style="{ring}">'
-            f'<span class="avfrm-in" style="background:{f.glow}"></span></span>'
+            f"{swatch}"
             f'<span class="avnm">{esc(f.label)}</span></button></form>'
         )
     off = " on" if not current else ""
@@ -1257,7 +1354,7 @@ def profile_page(
         + (f'<span class="pfhandle">@{esc(handle)}</span>' if handle else "")
         + "</h1>"
         + f'<p class="pfmeta">{esc(avatar.label)} · Nivel {esc(level_name)}'
-        + (f" · {days} dias en Galaxy" if days is not None else "")
+        + (f" · {days} dias en GRIID" if days is not None else "")
         + "</p>"
         + (
             f'<p class="pffull">{esc(full_name)}</p>' if full_name else ""

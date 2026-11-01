@@ -93,8 +93,12 @@ class TestAlembicConfiguration:
         )
         heads = script.get_heads()
         assert len(heads) == 1, f"se esperaba una sola cabeza, hay {heads}"
+        # M94 y posteriores encadenan revisiones encima de la inicial, asi que la
+        # cabeza ya no es la raiz. Lo que sigue siendo invariante es que la
+        # cadena tenga un unico origen y que ese origen sea el esquema inicial.
         revision = script.get_revision(heads[0])
-        assert revision.down_revision is None
+        while revision.down_revision is not None:
+            revision = script.get_revision(revision.down_revision)
         assert "initial_schema_m67" in Path(revision.path).name
 
     def test_env_prefers_explicit_url_argument(self):

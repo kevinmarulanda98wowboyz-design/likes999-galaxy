@@ -138,7 +138,7 @@ def register_page(*, csrf: str, message: str = "", message_kind: str = "") -> st
             label="Nombre que se vera en la pagina",
             icon="spark",
             autocomplete="nickname",
-            placeholder="Tu apodo en Galaxy",
+            placeholder="Tu apodo en GRIID",
         )
         + _afield(
             field_id="r_email",
@@ -157,6 +157,14 @@ def register_page(*, csrf: str, message: str = "", message_kind: str = "") -> st
             type_="password",
             autocomplete="new-password",
             placeholder=f"Minimo {int(MIN_PASSWORD_LENGTH)} caracteres",
+        )
+        + _afield(
+            field_id="r_ref",
+            name="referral",
+            label="Codigo de invitacion (opcional)",
+            icon="gift",
+            autocomplete="off",
+            placeholder="Ej. 4F2A9C1B",
         )
         + '<button class="abtn" type="submit">Crear cuenta gratis</button>'
         "</form>"
@@ -191,7 +199,7 @@ def login_page(
         + '<div class="authcard">'
         '<div class="authhead">'
         f'<span class="authemblem" aria-hidden="true">{chrome.icon("lock")}</span>'
-        "<h1>ENTRA EN GALAXY</h1>"
+        "<h1>ENTRA EN GRIID</h1>"
         "<p>Consulta tu saldo, gana creditos viendo un video y pide tu envio de "
         "likes.</p></div>"
         '<form class="authform" method="post" action="/cuenta/entrar">'
@@ -328,6 +336,13 @@ def _send_panel(
 def _ad_modal() -> str:
     """Modal "Ganar Creditos Gratis". Cerrado por defecto; lo abre la moneda."""
     reward = int(settings.ad_reward_credits)
+    cap = max(0, int(settings.ad_max_per_day))
+    limit_note = (
+        f"Puedes ver hasta {cap} anuncios al dia: el tope protege la economia y "
+        "se renueva cada dia. Cada video se cobra una sola vez."
+        if cap > 0
+        else "Cada video se cobra una sola vez."
+    )
     return (
         '<div class="ov" id="ov-credits" role="dialog" aria-modal="true" '
         'aria-labelledby="cr-title"><div class="card" style="max-width:420px">'
@@ -336,8 +351,7 @@ def _ad_modal() -> str:
         "Cerrar</button></div>"
         '<p class="sub">Tus Creditos Gratis te esperan: mira un video rapido de '
         f"20s y suma <b>+{reward} creditos</b> a tu saldo.</p>"
-        '<p class="dim small">Puedes ver todos los anuncios que quieras: el saldo no '
-        "tiene tope. Cada video se cobra una sola vez.</p>"
+        f'<p class="dim small">{limit_note}</p>'
         '<button class="btn" type="button" id="cr-watch" style="margin-top:12px">'
         f"Ver anuncio (+{reward})</button>"
         '<div class="adplay" id="cr-player" hidden>'
@@ -493,6 +507,59 @@ def _history_card(history: list[dict]) -> str:
     )
 
 
+def _referral_card(referral: dict | None, *, nonce: str) -> str:
+    """Tarjeta del programa de referidos: codigo propio, invitados y ganado.
+
+    El enlace se compone en el cliente (con ``location.origin``) para no fijar
+    el dominio en el HTML: el mismo panel sirve en produccion y en local sin
+    que el enlace apunte al host equivocado.
+    """
+    if not referral:
+        return ""
+    code = esc(str(referral.get("code") or ""))
+    invited = int(referral.get("invited") or 0)
+    earned = int(referral.get("earned") or 0)
+    return (
+        '<div class="card" id="referrals"><h2>Invita y gana</h2>'
+        f'<p class="dim small">Comparte tu codigo. El invitado recibe '
+        f"<b>{int(referrals_signup_bonus())} creditos</b> y tu ganas "
+        f"<b>{int(referrals_commission())}</b> cuando hace su primera "
+        "publicacion, reaccion o envio.</p>"
+        '<div class="refcode">'
+        f'<code id="ref-code">{code}</code>'
+        '<button class="btn sec" type="button" id="ref-copy">Copiar enlace</button>'
+        "</div>"
+        '<p class="dim2 small" id="ref-note" role="status" aria-live="polite"></p>'
+        '<div class="tiles">'
+        f'<div class="tile"><div class="k">Invitados</div><div class="v count">{invited}</div></div>'
+        f'<div class="tile"><div class="k">Creditos ganados</div><div class="v count gold">{earned}</div></div>'
+        "</div>"
+        f'<script nonce="{esc(nonce)}">(function(){{'
+        "var b=document.getElementById('ref-copy');"
+        "var n=document.getElementById('ref-note');"
+        "if(!b)return;"
+        "b.addEventListener('click',function(){"
+        "var c=document.getElementById('ref-code').textContent;"
+        "var link=location.origin+'/cuenta?ref='+c;"
+        "if(navigator.clipboard&&navigator.clipboard.writeText){"
+        "navigator.clipboard.writeText(link).then(function(){if(n)n.textContent='Enlace copiado.';},"
+        "function(){if(n)n.textContent=link;});}else if(n){n.textContent=link;}"
+        "});})();</script></div>"
+    )
+
+
+def referrals_signup_bonus() -> int:
+    from . import referrals as _r
+
+    return _r.SIGNUP_BONUS
+
+
+def referrals_commission() -> int:
+    from . import referrals as _r
+
+    return _r.REFERRER_COMMISSION
+
+
 def account_page(
     *,
     nonce: str,
@@ -508,6 +575,7 @@ def account_page(
     history: list[dict] | None = None,
     notifications: list[dict] | None = None,
     unread: int = 0,
+    referral: dict | None = None,
 ) -> str:
     """Panel del usuario: saldo, anuncios, envio e historial de creditos."""
     rows = ""
@@ -546,7 +614,7 @@ def account_page(
         + send_block
         + '<div class="card"><div class="galhead"><h2>Mi perfil</h2>'
         '<a class="btn sec sm" href="/cuenta/perfil">Abrir perfil</a></div>'
-        '<p class="dim small">Tu avatar, tu nivel Galaxy, tu plan y los datos de la '
+        '<p class="dim small">Tu avatar, tu nivel GRIID, tu plan y los datos de la '
         "cuenta, en una sola pantalla.</p></div>"
         + '<div class="card">'
         + chrome.banner_art("cuenta")
@@ -564,6 +632,7 @@ def account_page(
         "<thead><tr><th>Motivo</th><th>Creditos</th><th>Saldo</th><th>Fecha</th>"
         "</tr></thead>"
         f"<tbody>{rows}</tbody></table></div></div>"
+        + _referral_card(referral, nonce=nonce)
         + '<div class="card"><h2>Planes VIP</h2>'
         '<p class="dim small">Los planes suman cuota y ventajas sobre la cuenta '
         "gratuita.</p>"

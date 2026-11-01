@@ -34,6 +34,7 @@ from sqlalchemy.orm import Session
 from .config import settings
 from .db import CreditLedger, User
 from .security import hash_password, verify_password
+from . import moderation
 
 #: Longitud maxima de un email almacenado.
 MAX_EMAIL_LENGTH = 255
@@ -54,12 +55,21 @@ def normalise_name(raw: object, *, field: str, label: str) -> str:
     """Limpia un nombre declarado. Vacio se admite: el campo es opcional.
 
     Se colapsan los espacios y se recortan los caracteres de control, para que
-    un nombre no pueda romper el saludo ni inyectar saltos de linea.
+    un nombre no pueda romper el saludo ni inyectar saltos de linea. Pasa por el
+    filtro de moderacion (el mismo de los comentarios) porque un nombre visible
+    es contenido publico: un apodo ofensivo o un "aaaa" de bot se rechaza igual.
     """
     value = " ".join(str(raw or "").split())
     if len(value) > MAX_NAME_LENGTH:
         raise AccountError(
             f"{field}_largo", f"{label} no puede pasar de {MAX_NAME_LENGTH} caracteres.", 400
+        )
+    blocked = moderation.screen_name(value)
+    if blocked is not None:
+        raise AccountError(
+            f"{field}_invalido",
+            f"{label} no es valido: {moderation.BLOCK_MESSAGES[blocked]}",
+            400,
         )
     return value
 
@@ -293,10 +303,14 @@ def set_frame(session: Session, user: User, key: str) -> bool:
     Vacio es valido y significa "sin marco", que es la forma de quitarselo.
     Mismo contrato que :func:`set_avatar`: la validacion vive aqui, en la unica
     puerta de escritura de ``users.frame``.
-    """
-    from .profile_page import is_valid_frame
 
-    if not is_valid_frame(key):
+    Solo se aceptan marcos **elegibles**: los de recompensa (Semanal, Mensual,
+    Gran Maestro) los otorga el sistema al cumplir una condicion, y dejarlos
+    poner a mano los vaciaria de significado.
+    """
+    from .profile_page import is_selectable_frame
+
+    if not is_selectable_frame(key):
         return False
     user.frame = key
     session.add(user)
@@ -309,10 +323,19 @@ def set_bio(session: Session, user: User, text: object) -> str:
 
     Se colapsan los espacios y se recorta a la longitud publicada. Vacio es un
     valor legitimo: significa "vuelve a la descripcion de fabrica", no un error.
+    Pasa por el filtro de moderacion: la bio es texto publico en el perfil, asi
+    que un insulto o un relleno de bot se rechaza con un error, no se guarda.
     """
     from .profile_page import MAX_BIO_LENGTH
 
     value = " ".join(str(text or "").split())[:MAX_BIO_LENGTH]
+    blocked = moderation.screen(value) if value else None
+    if blocked is not None:
+        raise AccountError(
+            "bio_invalida",
+            f"La descripcion no es valida: {moderation.BLOCK_MESSAGES[blocked]}",
+            400,
+        )
     user.bio = value
     session.add(user)
     session.commit()
@@ -344,7 +367,15 @@ def set_player_card(
     user.country = code if pp.is_valid_country(code) else ""
     user.play_style = style if pp.is_valid_style(style) else ""
     user.main_mode = mode if pp.is_valid_mode(mode) else ""
-    user.squad = pp.clean_squad(squad)
+    squad = pp.clean_squad(squad)
+    blocked = moderation.screen_name(squad) if squad else None
+    if blocked is not None:
+        raise AccountError(
+            "escuadra_invalida",
+            f"El nombre de escuadra no es valido: {moderation.BLOCK_MESSAGES[blocked]}",
+            400,
+        )
+    user.squad = squad
     user.game_uid = pp.clean_uid(game_uid)
     session.add(user)
     session.commit()

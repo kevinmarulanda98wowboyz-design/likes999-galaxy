@@ -1154,3 +1154,27 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     SQLite. `app/startup_lock.py` toma un `flock` de fichero alrededor del
     bootstrap. Medido: ~75 MB por worker; Render Free da 512 MB, asi que 2
     workers entran con holgura. No subir de 2 sin volver a medir.
+
+72. **La portada se llama *Home*, y su ruta también** (M95). La raíz `/` se
+    llama `home` en el enrutador (`@app.get("/", name="home")`, funcion
+    `home_endpoint`); `/index` es un alias que devuelve la misma respuesta, para
+    que escribir la URL a mano lleve a la portada y no a un 404. `/galaxy` sigue
+    siendo la consola premium de UID: son dos superficies distintas y no se
+    fusionan. La marca del *header* (`.bmark`) apunta a `/`.
+73. **El banner oficial no es un anuncio.** `app.banners.official_banner()` es la
+    tarjeta de la casa, y por eso **no** dice *Patrocinado* ni *Espacio
+    disponible*; los slots de pago son `slot_html` y las unidades de red,
+    `app.ads`. Se pinta **solo** en la portada (en Comunidad competiria con el
+    feed) y no emite ninguna peticion: el arte es SVG en linea y el CSS vive en
+    `HOF_CSS`, que `chrome.py` concatena una sola vez, asi que la pagina sigue
+    cargando **una sola hoja** (lo que fija `test_m86_no_demo_in_production`).
+    Al anadir un bloque nuevo, respeta esa regla o la ultima hoja reescribira a
+    la otra en silencio.
+74. **Un adorno nunca tumba la portada.** El podio del Salon de la Fama se
+    calcula en cada carga de `/`; va envuelto en *fail-soft* (se registra el
+    fallo, se revierte la sesion y el podio queda vacio con su estado vacio
+    honesto). La alternativa —dejar que una base sin migrar devuelva un 500 en
+    la pagina principal— es peor para el usuario y no protege nada. La regla
+    general: un bloque decorativo degrada **el bloque**, no la superficie. Esto
+    no toca la invariante central (el podio solo lee actividad ya medida; no
+    confirma ni despacha nada).

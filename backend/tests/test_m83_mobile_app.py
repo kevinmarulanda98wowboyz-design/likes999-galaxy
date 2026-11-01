@@ -53,8 +53,12 @@ class TestSingleConsole:
     def test_galaxy_serves_the_mobile_shell(self, client):
         body = client.get("/galaxy").text
         assert 'class="tabbar"' in body
-        assert 'class="drawer"' in body
         assert 'id="scr-inicio"' in body
+        # El antiguo panel lateral hamburguesa se sustituyo por un acceso
+        # compacto a la pantalla dedicada de Ajustes.
+        assert 'class="mset"' in body
+        assert 'href="/cuenta/ajustes"' in body
+        assert 'class="drawer"' not in body
 
     def test_consulta_serves_the_same_shell(self, client):
         a = client.get("/galaxy").text
@@ -84,13 +88,14 @@ class TestScreens:
     def test_tabs_switch_sections_without_a_navigation(self, client):
         """Cambiar de pestana no puede recargar: es la base de la sensacion app."""
         body = client.get("/galaxy").text
-        # Un boton por pestana, no un enlace que navegue. M92 sumo el feed, pero
-        # el feed *es* el inicio: la barra baja a los cinco accesos de uso diario.
+        # Un boton por pestana, no un enlace que navegue. La barra baja a los
+        # cinco destinos de uso diario; "Comunidad" (el feed) y "Perfiles" (mi
+        # identidad) son ahora pantallas propias, no la misma que Inicio.
         tabs = re.findall(r'<button type="button" data-go="([a-z]+)"', body)
         assert set(tabs) == {
             "inicio",
+            "comunidad",
             "perfiles",
-            "likes",
             "historial",
             "planes",
         }
@@ -257,10 +262,12 @@ class TestHonestStates:
 # 5. Feed verificado, cinta de registro y menu avanzado (M96)
 # --------------------------------------------------------------------------- #
 class TestVerifiedFeedAndMenu:
-    def test_the_home_screen_holds_the_community_feed(self, client):
+    def test_the_community_screen_holds_the_feed(self, client):
         body = client.get("/galaxy").text
         assert 'id="feed-home"' in body
-        # El feed ya no es una seccion aparte: vive dentro de Inicio.
+        # El feed tiene pantalla propia (Comunidad); ya no es Inicio ni una
+        # seccion suelta con id propio.
+        assert 'id="scr-comunidad"' in body
         assert 'id="scr-feed"' not in body
 
     def test_verified_authors_get_a_blue_seal(self, client):
@@ -278,12 +285,89 @@ class TestVerifiedFeedAndMenu:
         assert 'class="regbar"' in body
         assert "Registrate" in body
 
-    def test_the_hamburger_offers_the_advanced_account_menu(self, client):
+    def test_the_header_links_to_the_settings_screen(self, client):
+        """El acceso de Ajustes vive en la cabecera, no en un panel lateral."""
         body = client.get("/galaxy").text
-        for label in (
-            "Sesiones y dispositivos",
-            "Avatar y portada",
-            "Preferencias del perfil",
-            "Centro de privacidad y actividad",
+        assert 'class="mset"' in body
+        assert 'href="/cuenta/ajustes"' in body
+        assert 'class="drawer"' not in body
+
+    def test_the_settings_screen_groups_every_advanced_option(self, client):
+        """Ajustes agrupa en bloques lo que antes era un menu plano saturado."""
+        body = client.get("/cuenta/ajustes").text
+        for heading in (
+            "Cuenta y seguridad",
+            "Personalizacion",
+            "Tienda y desarrollo",
+            "Ayuda",
         ):
-            assert label in body, label
+            assert heading in body, heading
+        # Cada fila enlaza a una pagina real, no a un ancla muerta.
+        for href in (
+            "/cuenta",
+            "/cuenta/sesiones",
+            "/privacidad",
+            "/cuenta/perfil#personalizacion",
+            "/cuenta/perfil#preferencias",
+            "/vendedores",
+            "/planes",
+            "/soporte",
+            "/perfiles",
+        ):
+            assert href in body, href
+
+    def test_the_settings_screen_is_public_and_invites_to_register(self, client):
+        body = client.get("/cuenta/ajustes").text
+        assert "Crear mi cuenta gratis" in body
+        assert "GRIID" in body
+
+
+# --------------------------------------------------------------------------- #
+# 6. Perfiles con identidad propia y marca unificada (M98)
+# --------------------------------------------------------------------------- #
+class TestProfileScreenAndBrand:
+    def test_the_brand_is_griid_without_galaxy_leftovers(self, client):
+        """Ninguna superficie visible puede seguir diciendo "Galaxy"."""
+        body = client.get("/galaxy").text
+        assert "GRIID" in body
+        # Las rutas internas (``/galaxy``) pueden contener la palabra; lo que no
+        # puede quedar es marca visible: ni "Galaxy" ni "LIKES999 GALAXY".
+        assert ">Galaxy<" not in body
+        assert "GALAXY" not in body
+        assert "en Galaxy" not in body
+
+    def test_the_profile_tab_is_not_a_feed_duplicate(self, client):
+        """Perfiles tiene pantalla propia, distinta del muro de Comunidad."""
+        body = client.get("/galaxy").text
+        assert 'id="scr-perfiles"' in body
+        # El feed vive en su propia pantalla, no dentro de Perfiles.
+        profile = body.split('id="scr-perfiles"', 1)[1].split("</section>", 1)[0]
+        assert 'id="feed-home"' not in profile
+        # Y el centro de control lleva su boton directo de Ajustes.
+        assert "/cuenta/ajustes" in profile
+
+    def test_a_new_visitor_never_sees_an_empty_profile(self, client):
+        """Sin sesion la pantalla ofrece crear cuenta y explica que se gana."""
+        body = client.get("/galaxy").text
+        profile = body.split('id="scr-perfiles"', 1)[1].split("</section>", 1)[0]
+        assert "Crear mi cuenta gratis" in profile
+        assert 'id="result"' in profile
+
+    def test_the_identity_card_shows_credits_and_referral_code(self, client, session):
+        """Con sesion, la tarjeta lleva creditos y el codigo de referido."""
+        from app.accounts import register
+        from app import referrals
+
+        user, _ = register(
+            session, email="pf@example.com", password="clave-larga-1", display_name="Nova"
+        )
+        code = referrals.ensure_code(session, user)
+        session.commit()
+        client.post(
+            "/cuenta/entrar",
+            data={"email": "pf@example.com", "password": "clave-larga-1"},
+        )
+        body = client.get("/galaxy").text
+        assert 'id="pf-ref-code"' in body
+        assert code in body
+        assert "Tu codigo de referido" in body

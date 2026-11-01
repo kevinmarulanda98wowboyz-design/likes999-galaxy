@@ -344,6 +344,41 @@ class User(Base):
     #: no una imagen subida ni un dato de negocio.
     frame: Mapped[str] = mapped_column(String(32), default="")
 
+    # --- M94: referidos --- #
+    #: Codigo de referido propio, unico. Se deriva del id de forma determinista
+    #: y se guarda para poder buscarlo con un indice. Vacio = aun no asignado
+    #: (se rellena al primer ingreso, no en el alta, para no bloquear el registro).
+    referral_code: Mapped[str] = mapped_column(String(16), default="", index=True)
+    #: Quien invito a esta cuenta. ``NULL`` = se registro sin codigo.
+    referred_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True, index=True
+    )
+    #: La comision al referente ya se pago. Evita que un reintento pague dos
+    #: veces: la primera interaccion real del invitado solo acredita una vez.
+    referral_credited: Mapped[bool] = mapped_column(default=False)
+    #: ``True`` cuando el invitado ya hizo su primera interaccion (reaccionar,
+    #: comentar, publicar o enviar). El bono de bienvenida del invitado no
+    #: depende de esto; la comision del referente, si.
+    referral_activated: Mapped[bool] = mapped_column(default=False)
+
+    # --- M94: pase de clips --- #
+    #: UTC hasta el que esta cuenta tiene el pase de clips (sin tope diario).
+    #: Lo concede ganar la semana de clips. ``None`` = sin pase.
+    clip_pass_until: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    # --- M94: anti-fraude de referidos --- #
+    #: Huella de dispositivo declarada por el cliente (una cabecera opaca, no un
+    #: dato biometrico). Sirve para no acreditar dos cuentas desde el mismo
+    #: dispositivo. Vacio = el cliente no la mando; entonces no se aplica.
+    device_fingerprint: Mapped[str] = mapped_column(String(64), default="", index=True)
+
+    #: IP de origen de la ultima alta de esta cuenta. Sirve al tope antifraude
+    #: de registros por IP y dia. No es un dato de perfil ni se muestra nunca;
+    #: se guarda para poder contar altas recientes por host.
+    signup_ip: Mapped[str] = mapped_column(String(64), default="", index=True)
+
     #: Cuenta oficial verificada. Solo se activa por un operador (panel de
     #: administracion), nunca por el propio usuario: una insignia que el
     #: usuario pudiera concederse no significaria nada. Por defecto en falso.
@@ -459,6 +494,24 @@ class SocialPost(Base):
     #: publicar en tu panel no equivale a difundirlo a todo el sitio.
     allow_feed_publish: Mapped[bool] = mapped_column(default=False)
 
+    # --- M94: media y clips --- #
+    #: URL de la imagen adjunta (``/static/uploads/...``). Vacia = sin imagen.
+    #: El feed la pinta a sangre (full-bleed) para separar visualmente los posts.
+    media_url: Mapped[str] = mapped_column(String(255), default="")
+    #: URL del clip de video corto (``/static/uploads/...``). Vacia = sin clip.
+    clip_url: Mapped[str] = mapped_column(String(255), default="")
+    #: Duracion declarada del clip en segundos. Solo se aceptan clips cortos
+    #: (``CLIP_MAX_SECONDS``); el valor se guarda para poder auditarlo.
+    clip_seconds: Mapped[int] = mapped_column(Integer, default=0)
+    #: Marca del clip, con su mini-portada. Vacio = sin miniatura.
+    clip_poster_url: Mapped[str] = mapped_column(String(255), default="")
+    #: Semana ISO (``YYYY-Www``) a la que pertenece la publicacion para el
+    #: concurso de clips. Vacia = no participa. El reseteo semanal no borra
+    #: nada: la semana nueva empieza con la columna vacia para todos.
+    clip_week: Mapped[str] = mapped_column(String(8), default="", index=True)
+    #: Ganador de su semana de clips. Lo marca el cierre semanal, una sola vez.
+    clip_winner: Mapped[bool] = mapped_column(default=False, index=True)
+
     def to_dict(self) -> dict:
         return {
             "id": self.id,
@@ -472,6 +525,12 @@ class SocialPost(Base):
             "rank_icon_url": self.rank_icon_url or "",
             "is_official": bool(self.is_official),
             "allow_feed_publish": bool(self.allow_feed_publish),
+            "media_url": self.media_url or "",
+            "clip_url": self.clip_url or "",
+            "clip_seconds": int(self.clip_seconds or 0),
+            "clip_poster_url": self.clip_poster_url or "",
+            "clip_week": self.clip_week or "",
+            "clip_winner": bool(self.clip_winner),
         }
 
 
@@ -567,6 +626,28 @@ class CreditLedger(Base):
     #: Referencia externa (por ejemplo el UID del envio). Sin datos personales.
     reference: Mapped[str] = mapped_column(String(64), default="")
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class MissionClaim(Base):
+    """Reclamacion de la recompensa de una mision, de un solo uso por periodo.
+
+    Cada fila es un hecho consumado: "esta cuenta ya cobro la mision X en el
+    periodo P". La clave primaria es ``(user_id, mission_key, period)``, de modo
+    que un doble POST no puede pagar dos veces la misma mision en el mismo dia,
+    la misma semana o el mismo mes. El ``period`` es la etiqueta del periodo
+    (``2026-10-29`` / ``2026-W44`` / ``2026-10``), no una fecha: el reseteo se
+    calcula, no se almacena, asi que no hay un trabajo de limpieza que mantener.
+    """
+
+    __tablename__ = "mission_claims"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    mission_key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    period: Mapped[str] = mapped_column(String(12), primary_key=True)
+    credits: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
 
 
 class AdClaim(Base):
@@ -988,6 +1069,72 @@ class WhatsappEvent(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
+class ReferralEvent(Base):
+    """M94 — Libro mayor de referidos.
+
+    Cada fila es un hecho ya consumado, no una promesa: ``signup`` cuando el
+    invitado se registro con un codigo valido, ``commission`` cuando el
+    referente cobro por la primera interaccion del invitado. Se guarda aparte
+    del ``CreditLedger`` porque el referido tiene su propia pregunta ("cuantos
+    invitados activos trae cada cuenta") que el libro de creditos no responde
+    sin agregar por motivo.
+
+    ``referred_id`` es unico para ``signup``: un invitado no puede registrarse
+    dos veces, y la restriccion lo hace cumplir en la base, no solo en el codigo.
+    """
+
+    __tablename__ = "referral_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    #: Cuenta que invito (cobra la comision).
+    referrer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    #: Cuenta invitada.
+    referred_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    #: ``signup`` / ``commission``.
+    kind: Mapped[str] = mapped_column(String(16), default="")
+    #: Creditos movidos por este hecho. 0 en ``signup`` (el bono va al invitado).
+    credits: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+
+    __table_args__ = (
+        Index("uq_referral_signup", "referred_id", "kind", unique=True),
+    )
+
+
+class ClipWeekWinner(Base):
+    """M94 — Cierre semanal del concurso de clips.
+
+    Una fila por semana cerrada. Guarda el ganador y el pase que se le
+    concedio, para que el cierre sea **idempotente**: si el proceso corre dos
+    veces la misma semana (un reinicio, dos workers), la segunda vez ve la fila
+    y no vuelve a conceder el premio. La semana es la clave primaria, que es la
+    forma mas simple de que no se cierre dos veces.
+    """
+
+    __tablename__ = "clip_week_winners"
+
+    #: Semana ISO, ``YYYY-Www``. Clave primaria: una semana se cierra una vez.
+    week: Mapped[str] = mapped_column(String(8), primary_key=True)
+    #: Publicacion ganadora. ``NULL`` si la semana no tuvo clips.
+    post_id: Mapped[int | None] = mapped_column(
+        ForeignKey("social_posts.id"), nullable=True
+    )
+    winner_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    #: Likes que acumulo el ganador en su semana.
+    likes: Mapped[int] = mapped_column(Integer, default=0)
+    #: UTC hasta el que se le concedio el pase.
+    pass_until: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+
 def _build_engine(database_url: str):
     """Create an engine, hardening SQLite against concurrent writers.
 
@@ -1203,6 +1350,10 @@ _USER_SOCIAL_COLUMNS: dict[str, str] = {
     "likes_received_count": "INTEGER DEFAULT 0",
     #: M94: ultima apertura del centro de notificaciones. Nula = nunca abierto.
     "notifications_seen_at": "DATETIME",
+    #: M94: huella de dispositivo declarada por el cliente (cabecera opaca).
+    "device_fingerprint": "VARCHAR(64) DEFAULT ''",
+    #: Antifraude: IP de origen del alta, para el tope por host y dia.
+    "signup_ip": "VARCHAR(64) DEFAULT ''",
 }
 
 

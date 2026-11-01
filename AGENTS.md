@@ -1108,3 +1108,15 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     vacio o con unidades ("5s"). Cubierto por
     `tests/test_m98_env_parsing_robust.py`. Al anadir una variable nueva, usa el
     lector, no `int()`/`float()` a pelo.
+67. **Solo dos ramas: `main` y `dev`.** `main` es lo que corre en produccion y
+    solo recibe merges ya verificados; `dev` es la unica rama de trabajo, y
+    nace de `main`. El flujo es `dev` -> PR -> CI verde -> `main` -> Render.
+    No se crean ramas por mision: quince ramas `feat/*`, `fix/*`, `mXX-*` y
+    `views-*` se acumularon y produjeron dos sintomas reales de los que ya hay
+    nota arriba (una rama vieja que seguia redesplegando codigo obsoleto, y un
+    merge que revertia trabajo de `main`). Antes de fusionar una rama atrasada,
+    comparar con `git diff --stat origin/main origin/<rama>`: si ese diff
+    *borra* cientos de lineas de `main`, la rama es vieja y su trabajo ya esta
+    integrado, aunque sus commits no figuren como ancestros.
+    Los SHAs de las ramas retiradas el 2026-11-01 quedan en el historial de git
+    (y en el PR que las borro), asi que nada es irrecuperable.

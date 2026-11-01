@@ -1,0 +1,180 @@
+"""M93: media subida, migraciones en el arranque y candado entre workers."""
+
+from __future__ import annotations
+
+import sqlite3
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import auto_migrations, uploads
+from app.main import app
+
+
+# --------------------------------------------------------------------------- #
+# uploads.detect_image_type: el tipo lo deciden los bytes, no el nombre
+# --------------------------------------------------------------------------- #
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 40
+JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 40
+GIF = b"GIF89a" + b"\x00" * 40
+WEBP = b"RIFF" + b"\x00\x00\x00\x00" + b"WEBP" + b"\x00" * 20
+
+
+@pytest.mark.parametrize(
+    "data,expected",
+    [(PNG, "png"), (JPG, "jpg"), (GIF, "gif"), (WEBP, "webp")],
+)
+def test_detect_image_type_por_firma(data, expected):
+    assert uploads.detect_image_type(data) == expected
+
+
+def test_html_disfrazado_de_png_se_rechaza():
+    """Un fichero llamado .png con HTML dentro no es una imagen."""
+    assert uploads.detect_image_type(b"<html><script>alert(1)</script>") is None
+
+
+def test_riff_que_no_es_webp_se_rechaza():
+    """RIFF tambien es WAV/AVI: sin la marca WEBP no es una imagen aceptable."""
+    wav = b"RIFF" + b"\x00\x00\x00\x00" + b"WAVE" + b"\x00" * 20
+    assert uploads.detect_image_type(wav) is None
+
+
+def test_safe_stem_no_deja_travesia_de_rutas():
+    assert "/" not in uploads.safe_stem("../../etc/passwd")
+    assert ".." not in uploads.safe_stem("../../etc/passwd")
+
+
+def test_store_image_rechaza_no_imagen(tmp_path):
+    with pytest.raises(uploads.UploadError) as exc:
+        uploads.store_image(b"<script>x</script>", raw_name="a.png", upload_dir=tmp_path)
+    assert exc.value.code == "formato_no_soportado"
+
+
+def test_store_image_rechaza_vacio(tmp_path):
+    with pytest.raises(uploads.UploadError) as exc:
+        uploads.store_image(b"", raw_name="a.png", upload_dir=tmp_path)
+    assert exc.value.code == "vacio"
+
+
+def test_store_image_rechaza_demasiado_grande(tmp_path):
+    grande = PNG + b"\x00" * (uploads.MAX_UPLOAD_BYTES + 1)
+    with pytest.raises(uploads.UploadError) as exc:
+        uploads.store_image(grande, raw_name="a.png", upload_dir=tmp_path)
+    assert exc.value.code == "demasiado_grande"
+
+
+def test_store_image_nombra_el_servidor_y_guarda(tmp_path):
+    url = uploads.store_image(PNG, raw_name="Mi Foto!.PNG", upload_dir=tmp_path)
+    assert url.startswith("/static/uploads/")
+    assert url.endswith(".png")
+    # El nombre lo genera el servidor: el original no aparece entero.
+    assert "Mi Foto!" not in url
+    guardado = tmp_path / url.rsplit("/", 1)[-1]
+    assert guardado.read_bytes() == PNG
+
+
+def test_store_image_dos_subidas_no_colisionan(tmp_path):
+    a = uploads.store_image(PNG, raw_name="x.png", upload_dir=tmp_path)
+    b = uploads.store_image(PNG, raw_name="x.png", upload_dir=tmp_path)
+    assert a != b
+
+
+# --------------------------------------------------------------------------- #
+# Endpoint /cuenta/feed/subir
+# --------------------------------------------------------------------------- #
+
+def test_subir_sin_sesion_devuelve_401():
+    with TestClient(app) as client:
+        r = client.post(
+            "/cuenta/feed/subir",
+            files={"file": ("a.png", PNG, "image/png")},
+            follow_redirects=False,
+        )
+    assert r.status_code in (401, 403, 429)
+
+
+# --------------------------------------------------------------------------- #
+# auto_migrations: elegir el camino correcto segun el estado de la base
+# --------------------------------------------------------------------------- #
+
+def test_apply_migrations_base_vacia_hace_upgrade(tmp_path):
+    from sqlalchemy import create_engine
+
+    url = f"sqlite:///{tmp_path / 'vacia.db'}"
+    engine = create_engine(url)
+    assert auto_migrations.apply_migrations(engine, url) == "upgrade"
+    with sqlite3.connect(tmp_path / "vacia.db") as c:
+        assert c.execute("select count(*) from alembic_version").fetchone()[0] == 1
+
+
+def test_apply_migrations_base_poblada_sin_sello_hace_stamp(tmp_path, temp_db):
+    """Una base creada con create_all y sin sello se marca, no se re-migra."""
+    from app import db as db_module
+
+    db_module.init_db()
+    url = f"sqlite:///{temp_db}"
+    assert auto_migrations.apply_migrations(db_module._engine, url) == "stamp"
+
+
+def test_apply_migrations_con_sello_hace_upgrade(tmp_path):
+    from sqlalchemy import create_engine
+
+    url = f"sqlite:///{tmp_path / 'sellada.db'}"
+    engine = create_engine(url)
+    auto_migrations.apply_migrations(engine, url)
+    # Ya tiene sello: el segundo paso vuelve por ``upgrade`` (no-op).
+    assert auto_migrations.apply_migrations(engine, url) == "upgrade"
+
+
+# --------------------------------------------------------------------------- #
+# startup_lock: serializa el bootstrap entre workers
+# --------------------------------------------------------------------------- #
+
+def test_startup_lock_es_reentrante_tras_salir():
+    """El lock se libera al salir del contexto; se puede volver a tomar."""
+    from app.startup_lock import startup_lock
+
+    with startup_lock():
+        pass
+    with startup_lock():
+        pass
+
+
+# --------------------------------------------------------------------------- #
+# Carreras: la reaccion y el seguimiento van bajo BEGIN IMMEDIATE
+# --------------------------------------------------------------------------- #
+
+def test_toggle_like_y_follow_liberan_el_lock_de_escritura(session):
+    """Tras alternar, otra conexion puede tomar el lock de escritura.
+
+    Es la invariante que importa: la seccion tomaba ``BEGIN IMMEDIATE``, asi
+    que si no lo soltara, la siguiente escritura se quedaria esperando hasta
+    agotar ``busy_timeout``. No se comprueba ``in_transaction()`` porque un
+    SELECT posterior al ``commit`` (el recuento de likes) reabre una
+    transaccion de lectura, que en SQLite no toma lock.
+    """
+    from app import seed, social_graph
+    from app.db import SocialPost, SessionLocal, User
+
+    seed.seed(session)
+    autor = session.query(User).first()
+    post = SocialPost(user_id=autor.id, body="hola")
+    session.add(post)
+    session.commit()
+
+    otro = User(email="otro@ejemplo.com", password_hash="x")
+    session.add(otro)
+    session.commit()
+
+    social_graph.toggle_like(session, user=otro, post_id=post.id)
+    social_graph.follow(session, follower=otro, followee_id=autor.id)
+
+    # Otra conexion debe poder escribir de inmediato: si el lock siguiera
+    # tomado, este BEGIN IMMEDIATE no volveria hasta agotar el timeout.
+    otra = SessionLocal()
+    try:
+        otra.execute(__import__("sqlalchemy").text("BEGIN IMMEDIATE"))
+        otra.rollback()
+    finally:
+        otra.close()

@@ -30,7 +30,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import moderation
-from .db import Follow, PostComment, PostLike, SocialPost, User
+from .db import Follow, PostComment, PostLike, SocialPost, User, begin_immediate
 from .ranks import ranks_for_users
 
 #: Longitud maxima de un comentario. Mas corto que una publicacion: un comentario
@@ -104,14 +104,24 @@ def follow(session: Session, *, follower: User, followee_id: int) -> bool:
 
     Devuelve ``True`` si la relacion es nueva y ``False`` si ya existia. Seguir
     a quien ya se sigue no es un error: el boton ya estaba pulsado.
+
+    Bajo ``BEGIN IMMEDIATE`` por la misma razon que la reaccion: el "ya le
+    sigo?" y el insert que decide son dos pasos, y un doble toque del boton los
+    solapa.
     """
+    begin_immediate(session)
     target = session.get(User, int(followee_id))
     if target is None:
+        session.rollback()
         raise SocialGraphError("no_existe", "Esa cuenta no existe.")
     if target.id == follower.id:
+        session.rollback()
         raise SocialGraphError("a_ti_mismo", "No puedes seguirte a ti mismo.")
 
     if is_following(session, follower_id=follower.id, followee_id=target.id):
+        # La seccion ya tomo el lock de escritura: hay que soltarlo aunque no
+        # haya nada que escribir, o la conexion se queda con el.
+        session.rollback()
         return False
 
     session.add(Follow(follower_id=follower.id, followee_id=target.id))
@@ -312,9 +322,16 @@ def toggle_like(session: Session, *, user: User, post_id: int) -> dict:
 
     Devuelve el estado resultante. Un like se apaga volviendo a pulsar, que es
     lo que espera cualquiera que haya usado una red social.
+
+    La seccion entera va bajo ``BEGIN IMMEDIATE``: leer "existe ya el like" y
+    luego insertarlo o borrarlo es una carrera si dos peticiones del mismo
+    usuario llegan a la vez, y con el like activado desde la interfaz optimista
+    un doble toque es lo normal, no la excepcion.
     """
+    begin_immediate(session)
     post = session.get(SocialPost, int(post_id))
     if post is None or post.deleted_at is not None:
+        session.rollback()
         raise SocialGraphError("no_encontrada", "Esa publicacion no existe.")
 
     existing = session.execute(

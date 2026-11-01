@@ -1,5 +1,10 @@
 fastapi>=0.115
 uvicorn[standard]>=0.30
+# Servidor de proceso con varios workers ASGI (``-k uvicorn.workers.UvicornWorker``).
+# Render Free da 512 MB y un worker ronda los 75 MB, asi que dos entran con
+# holgura. El bootstrap de arranque se serializa entre workers con el candado de
+# ``app.startup_lock`` para que no creen el esquema a la vez.
+gunicorn>=21
 sqlalchemy>=2.0
 alembic>=1.13,<2.0
 pydantic>=2.7

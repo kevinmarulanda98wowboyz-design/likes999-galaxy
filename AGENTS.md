@@ -1069,3 +1069,19 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     retirada. Regla: `curl -o "$PAGE"` y el extractor lee con `open("$PAGE")`.
     Si un `check` del smoke falla sin un mensaje del servidor delante, mira
     primero si hay un `Argument list too long` unas lineas mas arriba.
+
+64. **Un DSN que no sea SQLite mata el arranque en el import, no en el startup**
+    (M98). `app/db.py` construye su motor a nivel de modulo
+    (`_engine = _build_engine(settings.database_url)`). Si alguien apunta
+    `LIKES999_DATABASE_URL` a Postgres, SQLAlchemy intenta importar `psycopg`
+    ahi mismo y el proceso muere con un
+    `ModuleNotFoundError: No module named 'psycopg'` **antes** de que
+    `Settings.validate_for_environment` pueda explicar nada. En Render eso se
+    ve como un "Deploy failed" sin causa legible. `_build_engine` ahora rechaza
+    cualquier DSN que no empiece por `sqlite` con `UnsupportedDatabaseError` y
+    un mensaje en castellano. Cubierto por `tests/test_m98_db_dsn_guard.py`.
+    Antes de culpar al build, mira **primero** las variables de entorno del
+    servicio: el arranque se niega, con razon, si en produccion falta
+    `LIKES999_API_KEY_PEPPER`, `LIKES999_SESSION_SECRET` (>=32),
+    `LIKES999_ADMIN_PASSWORD_HASH` o `LIKES999_SESSION_COOKIE_SECURE`, o si
+    `LIKES999_DRY_RUN=false` con el proveedor `simulated`.

@@ -37,6 +37,16 @@ from .config import settings
 
 logger = logging.getLogger(__name__)
 
+
+class UnsupportedDatabaseError(RuntimeError):
+    """A DSN this project does not implement was configured.
+
+    Raised at engine-build time so a misconfigured ``LIKES999_DATABASE_URL``
+    fails with a sentence an operator can act on, instead of a driver import
+    error from inside SQLAlchemy.
+    """
+
+
 #: Name of the partial unique index that makes ``idempotency_key`` authoritative
 #: at the database level. Kept in a constant so the model, the migration and the
 #: tests all agree on one spelling.
@@ -984,8 +994,23 @@ def _build_engine(database_url: str):
     ``busy_timeout`` makes a blocked writer wait for the lock instead of
     failing instantly with "database is locked". See :func:`_harden_sqlite` and
     :func:`begin_immediate` for how the admission path serialises.
+
+    Refuses a non-SQLite DSN *before* handing it to SQLAlchemy. This module
+    builds its engine at import time, so a stray ``LIKES999_DATABASE_URL``
+    pointing at Postgres used to surface as a raw ``ModuleNotFoundError:
+    psycopg`` from deep inside the dialect, killing the process before the
+    startup check in :meth:`Settings.validate_for_environment` could report it
+    in plain language. The refusal is the same one ``make_repository`` and
+    ``scripts/backup_db.py`` already make, just earlier and louder.
     """
     is_sqlite = database_url.startswith("sqlite")
+    if not is_sqlite:
+        raise UnsupportedDatabaseError(
+            f"LIKES999_DATABASE_URL no es SQLite: {database_url!r}. Solo 'sqlite' "
+            "esta implementado. El adaptador de PostgreSQL existe como hueco "
+            "explicito y no se activa hasta tener implementacion y pruebas "
+            "propias; no se cambia de base de datos en silencio."
+        )
     engine = create_engine(
         database_url,
         echo=False,

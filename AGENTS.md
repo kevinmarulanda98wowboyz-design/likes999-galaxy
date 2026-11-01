@@ -1034,3 +1034,29 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     real. El cobro lo decide el servidor con un token de un solo uso, no el
     temporizador del navegador: cerrar la pestana o adelantar el reloj no
     acredita nada.
+61. **Superficies de comunidad y campanita de avisos** (M98, PR #15).
+    `backend/app/community_pages.py` reune tres paginas publicas que la barra
+    inferior y el menu lateral ya enlazaban sin destino:
+    * `/perfiles`  — directorio de cuentas con insignia. La insignia solo la
+      concede un operador (`social_feed.set_verified`), asi que la lista no se
+      puede inventar; sin verificadas sale vacio y lo explica. Con sesion cada
+      tarjeta ofrece seguir con CSRF; sin sesion no se pinta el boton.
+    * `/historial` — solicitudes y creditos de la propia cuenta. Sin sesion no
+      finge un panel vacio: dice que hace falta entrar.
+    * `/soporte`   — FAQ y estado real del proveedor, leido de
+      `public_portal.has_authorized_provider()`, nunca de una constante.
+    La campanita (`chrome.notification_bell`) se pinta en toda superficie con
+    sesion. Leia una clave `when` que `notifications.collect` **nunca escribio**
+    (el dato real es el `datetime` en `at`), asi que la hora salia siempre
+    vacia; ahora `chrome._ago()` lo traduce a "hace X". Al tocar la cabecera,
+    recuerda que `chrome.header` recibe `notifications`/`unread` y que
+    `notifications is None` significa "sin sesion, no pinta nada".
+    `seed.SEED_ACCOUNTS` anade la cuenta de la casa y tres moderadores de
+    apoyo: insignia puesta y **sin `password_hash`** (una cara, no una puerta
+    trasera), idempotentes por email para que un reinicio de Render no duplique.
+62. **Los separadores de comentarios CSS no pueden pasar de 43 guiones** (M98).
+    El regex de token de los tests del portal es `[A-Za-z0-9_-]{43}`, asi que
+    una linea `/* ----...---- */` con 43+ guiones seguidos **coincide** y el
+    test toma la raya por un token valido: cinco pruebas de
+    `test_m17`/`test_m18`/`test_m19` fallan con un `404` desconcertante. El
+    maximo que ya existia en `chrome.py` era 37; mantenlo por debajo de 43.

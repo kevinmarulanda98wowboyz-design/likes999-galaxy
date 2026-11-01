@@ -24,6 +24,16 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def _env_float(name: str, default: float) -> float:
+    raw = os.environ.get(name)
+    if raw is None or raw.strip() == "":
+        return default
+    try:
+        return float(raw)
+    except ValueError:
+        return default
+
+
 def _env_list(name: str, default: list[str]) -> list[str]:
     raw = os.environ.get(name)
     if raw is None or raw.strip() == "":
@@ -415,7 +425,7 @@ class Settings:
 
     #: Per-delivery HTTP timeout, seconds.
     webhook_timeout_seconds: float = field(
-        default_factory=lambda: float(os.environ.get("LIKES999_WEBHOOK_TIMEOUT_SECONDS", "5"))
+        default_factory=lambda: _env_float("LIKES999_WEBHOOK_TIMEOUT_SECONDS", 5.0)
     )
 
     #: Bounded retries for a single delivery (technical recovery only).

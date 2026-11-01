@@ -1085,3 +1085,26 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     `LIKES999_API_KEY_PEPPER`, `LIKES999_SESSION_SECRET` (>=32),
     `LIKES999_ADMIN_PASSWORD_HASH` o `LIKES999_SESSION_COOKIE_SECURE`, o si
     `LIKES999_DRY_RUN=false` con el proveedor `simulated`.
+
+65. **"Application startup failed. Exiting" con exit 3 casi siempre son los
+    secretos, no el codigo** (M98). El mensaje exacto de Render es
+    `RuntimeError: Configuracion insegura para el entorno: ...` seguido de
+    `ERROR: Application startup failed. Exiting.` y codigo de salida **3**.
+    Lo lanza `_startup` (app/main.py) cuando `validate_for_environment` devuelve
+    problemas: en `production` exige `LIKES999_API_KEY_PEPPER`,
+    `LIKES999_SESSION_SECRET` (>=32), `LIKES999_ADMIN_PASSWORD_HASH` **o**
+    `LIKES999_ADMIN_PASSWORD`, y `LIKES999_SESSION_COOKIE_SECURE=true`. Ese
+    rechazo es correcto y esta fijado por tests: **no** se relaja. Se arregla en
+    el *Dashboard*, no en el repositorio. Genera el hash con
+    `python backend/scripts/render_secrets.py` y pega el valor una sola vez.
+    Reproducirlo en local es un `uvicorn app.main:app` con las variables del
+    Blueprint y sin los secretos: sale el mismo exit 3.
+66. **Toda variable que lee el operador degrada a su valor por defecto** (M98).
+    Un valor mal pegado en el Dashboard (`LIKES999_ADSTERRA_*`,
+    `LIKES999_WEBHOOK_TIMEOUT_SECONDS`) **no** puede tumbar el arranque: cada
+    lector usa `_env_int`/`_env_bool`/`_env_float`/`_env_list`, que devuelven el
+    defecto ante basura. El unico `float(os.environ.get(...))` crudo que quedaba
+    era `webhook_timeout_seconds` y moria con un `ValueError` crudo si venia
+    vacio o con unidades ("5s"). Cubierto por
+    `tests/test_m98_env_parsing_robust.py`. Al anadir una variable nueva, usa el
+    lector, no `int()`/`float()` a pelo.

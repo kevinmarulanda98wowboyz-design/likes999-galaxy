@@ -480,3 +480,19 @@ def test_flow_o_smoke_script_picks_a_free_port():
     assert "socket" in text and "getsockname" in text
     # The trap kills the server it started.
     assert "trap" in text and "kill" in text
+
+
+def test_flow_o_smoke_script_never_passes_html_as_an_argument():
+    """El HTML va por archivo, no por linea de comandos.
+
+    Una pagina del portal pasa ya de los 128 KB de ``ARG_MAX``: interpolar la
+    respuesta en ``python -c "..."`` mata el proceso con "Argument list too
+    long" y el smoke falla con un "UID borrado" que no tiene nada que ver.
+    """
+    import pathlib
+
+    script = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "smoke.sh"
+    text = script.read_text(encoding="utf-8")
+    assert "t=\'\'\'$P2\'\'\'" not in text, "el HTML vuelve a viajar como argumento"
+    # Ambas extracciones de token leen de un archivo guardado con curl -o.
+    assert text.count("t=open(") >= 2

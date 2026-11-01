@@ -241,9 +241,13 @@ check "openapi.json no expuesto = 404" "404" "$(curl -s -o /dev/null -w '%{http_
 check "/docs no expuesto = 404" "404" "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/docs")"
 
 # La retirada debe borrar tambien la IP del cliente (D-M5-1).
-P2="$(curl -s -X POST "http://127.0.0.1:$PORT/portal/solicitud" \
-  --data-urlencode 'uid=100000002' --data-urlencode 'region=BR' --data-urlencode 'consent=true')"
-PTOKEN2="$("$PY" -c "import re,html;t='''$P2''';m=re.search(r'class=\"mono\">([^<]+)</div>',t);print(html.unescape(m.group(1)).strip() if m else '')")"
+P2PAGE="$TMP/sub2.html"
+curl -s -o "$P2PAGE" -X POST "http://127.0.0.1:$PORT/portal/solicitud" \
+  --data-urlencode 'uid=100000002' --data-urlencode 'region=BR' --data-urlencode 'consent=true'
+# El HTML se lee de un archivo, nunca se interpola en la linea de comandos: la
+# cabecera y la barra inferior hacen que una pagina pase de los 128 KB de
+# ARG_MAX y el `python -c` muere con "Argument list too long".
+PTOKEN2="$("$PY" -c "import re,html;t=open('$P2PAGE').read();m=re.search(r'class=\"mono\">([^<]+)</div>',t);print(html.unescape(m.group(1)).strip() if m else '')")"
 curl -s -o /dev/null -X POST "http://127.0.0.1:$PORT/portal/retirar" --data-urlencode "token=$PTOKEN2"
 check "UID borrado tras la retirada" "0" \
   "$("$PY" -c "

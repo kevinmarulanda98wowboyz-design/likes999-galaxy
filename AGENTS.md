@@ -1060,3 +1060,12 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     test toma la raya por un token valido: cinco pruebas de
     `test_m17`/`test_m18`/`test_m19` fallan con un `404` desconcertante. El
     maximo que ya existia en `chrome.py` era 37; mantenlo por debajo de 43.
+63. **El smoke no pasa HTML por la linea de comandos** (M98). Una pagina del
+    portal paso de los 128 KB de `ARG_MAX` al crecer la cabecera y la barra
+    inferior. `smoke.sh` interpolaba la respuesta en `python -c "...'''$P2'''..."`,
+    y el proceso moria con **"Argument list too long"** sin escribir nada; el
+    `check` siguiente comparaba la cadena vacia y fallaba con un
+    `FAIL UID borrado tras la retirada` que no tenia ninguna relacion con la
+    retirada. Regla: `curl -o "$PAGE"` y el extractor lee con `open("$PAGE")`.
+    Si un `check` del smoke falla sin un mensaje del servidor delante, mira
+    primero si hay un `Argument list too long` unas lineas mas arriba.

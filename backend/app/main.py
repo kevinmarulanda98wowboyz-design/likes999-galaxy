@@ -29,6 +29,7 @@ import secrets
 from pathlib import Path
 
 from fastapi import Body, Depends, FastAPI, Form, HTTPException, Query, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select
@@ -180,6 +181,12 @@ app = FastAPI(
     redoc_url="/redoc" if settings.enable_api_docs else None,
     openapi_url="/openapi.json" if settings.enable_api_docs else None,
 )
+
+# Compresion de respuestas. El HTML del feed y la consola es texto muy
+# repetitivo y viaja en cada navegacion; comprimirlo recorta el peso de forma
+# notable sin tocar el contenido. El umbral deja intactas las respuestas
+# diminutas (cabeceras, redirecciones) donde el coste supera al ahorro.
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 # M63: webhooks B2B. Montado aparte; las rutas exigen clave de API.
 app.include_router(webhook_router)
@@ -2659,6 +2666,67 @@ def plans_endpoint(
     )
 
 
+@app.get("/u/{user_id}", response_class=HTMLResponse)
+def public_profile_endpoint(
+    user_id: int, request: Request, session: Session = Depends(get_session)
+) -> Response:
+    """Perfil publico de otra cuenta, estilo red social.
+
+    Cualquiera puede mirarlo: es la cara publica que el directorio enlaza. Solo
+    se pinta lo que la persona difundio al feed y las metricas reales del grafo.
+    Un id inexistente responde 404 en vez de inventar un perfil.
+    """
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+
+    person = session.get(User, int(user_id))
+    if person is None:
+        raise HTTPException(status_code=404, detail="Perfil no encontrado.")
+
+    viewer, token = _account_user(request, session)
+    csrf = csrf_token(token) if token else ""
+    following = bool(
+        viewer
+        and viewer.id != person.id
+        and social_graph.is_following(
+            session, follower_id=viewer.id, followee_id=person.id
+        )
+    )
+    posts = social_feed.posts_for_user(session, person.id)
+    counts = social_graph.social_counts_for(
+        session,
+        [int(p["id"]) for p in posts],
+        viewer_id=viewer.id if viewer else None,
+    )
+    stats = social_feed.counts_for_user(session, person.id)
+    bell, unread = _bell(session, viewer)
+    return HTMLResponse(
+        community_pages.profile_public_page(
+            profile={
+                "id": person.id,
+                "display_name": person.display_name,
+                "first_name": person.first_name,
+                "email": person.email,
+                "avatar": person.avatar or "",
+                "frame": person.frame or "",
+                "cover": person.cover or "",
+                "bio": person.bio or "",
+                "is_verified": bool(person.is_verified),
+                "handle": (person.email or "").split("@")[0],
+            },
+            stats=stats,
+            posts=posts,
+            social=counts,
+            viewer=viewer.to_dict() if viewer else None,
+            is_following=following,
+            csrf=csrf,
+            notifications=bell,
+            unread=unread,
+        )
+    )
+
+
 @app.get("/perfiles", response_class=HTMLResponse)
 def profiles_directory(
     request: Request, session: Session = Depends(get_session)
@@ -3713,6 +3781,7 @@ def galaxy_submit_endpoint(
     uid: str = Form(""),
     region: str = Form(""),
     consent: str = Form(""),
+    publish: str = Form(""),
     idempotency_key: str = Form(""),
     session: Session = Depends(get_session),
 ) -> HTMLResponse:
@@ -3762,6 +3831,23 @@ def galaxy_submit_endpoint(
             ),
             status_code=exc.status_code,
         )
+
+    # Difusion opcional al feed. Solo con sesion: sin cuenta no hay autor. Se
+    # publica el texto de la solicitud con los datos reales que devolvio el
+    # pipeline; nunca se inventa una cifra de likes. Si el filtro antispam la
+    # bloquea, la solicitud ya esta registrada y no se revierte por eso.
+    if _form_true(publish):
+        author, _token = _account_user(request, session)
+        if author is not None:
+            _publish_send_to_feed(
+                session,
+                author,
+                {
+                    "likes": row.likes_added or 0,
+                    "uid": row.uid,
+                    "region": row.declared_region,
+                },
+            )
 
     return HTMLResponse(
         galaxy_web.submission_page(

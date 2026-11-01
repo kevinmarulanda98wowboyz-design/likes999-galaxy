@@ -22,7 +22,14 @@ from . import chrome
 from .brand import BRAND
 from .db import User
 from .html import esc
-from .profile_page import avatar_svg, frame_style, nickname_for
+from .profile_page import (
+    _stat,
+    avatar_svg,
+    cover_svg,
+    frame_style,
+    is_valid_avatar,
+    nickname_for,
+)
 
 #: Tope del directorio. Es una pagina publica: se acota para que no pueda
 #: convertirse en un volcado completo de la tabla de cuentas.
@@ -90,7 +97,7 @@ def directory_page(
             '<article class="dcard">'
             + _avatar_block(person)
             + '<div class="dcard-id">'
-            f'<h3>{esc(name)}</h3>'
+            f'<h3><a class="dcard-link" href="/u/{int(person.id)}">{esc(name)}</a></h3>'
             f'<p class="dcard-meta">{meta}</p>'
             + (f'<p class="dcard-bio">{esc(bio)}</p>' if bio else "")
             + "</div>"
@@ -292,10 +299,135 @@ def support_page(
     )
 
 
+def profile_public_page(
+    *,
+    profile: dict,
+    stats: dict,
+    posts: list[dict],
+    social: dict[int, dict],
+    viewer: dict | None = None,
+    is_following: bool = False,
+    csrf: str = "",
+    notifications: list[dict] | None = None,
+    unread: int = 0,
+) -> str:
+    """Perfil publico de otra cuenta, estilo red social.
+
+    Es la cara que faltaba: hasta ahora solo existia el panel privado
+    (``/cuenta/perfil``) y el directorio, cuyas tarjetas no llevaban a ninguna
+    parte. Aqui se ven la identidad, las metricas reales del grafo y las
+    publicaciones que la persona difundio.
+
+    Reglas que respeta:
+
+    * **Metricas medidas o cero.** Seguidores, siguiendo y publicaciones salen
+      del grafo y de las filas reales; no se rellena con cifras de ejemplo.
+    * **Correo nunca.** El nombre publico sale de ``nickname_for``, que jamas
+      usa la direccion completa.
+    * **Seguir es una escritura.** El boton solo aparece con sesion y va con
+      CSRF; sin ella se invita a entrar en vez de fingir un boton inerte.
+    """
+    from .feed_page import _post_card  # import diferido: feed_page importa aqui
+
+    nick = nickname_for(profile)
+    handle = str(profile.get("handle", "") or "")
+    bio = str(profile.get("bio", "") or "").strip()
+    avatar_key = str(profile.get("avatar", "") or "")
+    frame_key = str(profile.get("frame", "") or "")
+    cover_key = str(profile.get("cover", "") or "")
+
+    frame_css = frame_style(frame_key)
+    frame_attr = f' style="{frame_css}"' if frame_css else ""
+    avatar_html = (
+        avatar_svg(avatar_key, size=96)
+        if is_valid_avatar(avatar_key)
+        else f'<span class="pfav-ini">{esc(nick[:1])}</span>'
+    )
+
+    verified = ""
+    if profile.get("is_verified"):
+        from .feed_page import verified_badge
+
+        verified = ' <span class="gx-verified-inline">' + verified_badge(size=22) + "</span>"
+
+    if viewer is None:
+        follow = (
+            '<a class="gx-btn" href="/cuenta">Entrar para seguir</a>'
+        )
+    elif int(viewer.get("id", 0)) == int(profile.get("id", 0)):
+        follow = '<a class="gx-btn gx-sec" href="/cuenta/perfil">Editar mi perfil</a>'
+    elif is_following:
+        follow = (
+            f'<form method="post" action="/cuenta/perfil/{int(profile["id"])}/dejar-de-seguir">'
+            f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+            '<button class="gx-btn gx-sec" type="submit">Dejar de seguir</button></form>'
+        )
+    else:
+        follow = (
+            f'<form method="post" action="/cuenta/perfil/{int(profile["id"])}/seguir">'
+            f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+            '<button class="gx-btn" type="submit">Seguir</button></form>'
+        )
+
+    cards = "".join(
+        _post_card(
+            p,
+            can_delete=False,
+            social=social.get(int(p["id"])),
+            csrf=csrf,
+            can_interact=viewer is not None,
+        )
+        for p in posts
+    )
+    if not cards:
+        cards = (
+            '<div class="gx-empty"><h3>Todavia sin publicaciones</h3>'
+            "<p>Esta cuenta no ha difundido nada al feed. No rellenamos el hueco "
+            "con contenido de ejemplo.</p></div>"
+        )
+
+    return (
+        chrome.head(
+            f"{BRAND.full_name} — {nick}",
+            body_attrs=' class="gx-feed"',
+            description=f"Perfil publico de {nick} en la comunidad.",
+        )
+        + chrome.header(
+            active="perfiles", user=viewer, notifications=notifications, unread=unread
+        )
+        + '<main class="wrap">'
+        + '<section class="pfhero">'
+        + f'<div class="pfcover">{cover_svg(cover_key)}'
+        '<span class="pfcover-veil" aria-hidden="true"></span></div>'
+        + '<div class="pfid">'
+        + f'<span class="pfav"{frame_attr}>{avatar_html}</span>'
+        + '<div class="pfwho">'
+        + f'<h1 class="pfname">{esc(nick)}{verified}'
+        + (f'<span class="pfhandle">@{esc(handle)}</span>' if handle else "")
+        + "</h1>"
+        + "</div></div>"
+        + (f'<p class="pfbio">{esc(bio)}</p>' if bio else "")
+        + '<div class="pfsocial">'
+        + _stat("Publicaciones", str(int(stats.get("posts", 0))))
+        + _stat("Seguidores", str(int(stats.get("followers", 0))))
+        + _stat("Siguiendo", str(int(stats.get("following", 0))))
+        + _stat("Me gusta", str(int(stats.get("likes", 0))), tone="gold")
+        + "</div>"
+        + f'<div class="pfactions">{follow}</div>'
+        + "</section>"
+        + '<h2 class="gx-sub">Publicaciones</h2>'
+        + f'<div class="gx-posts">{cards}</div>'
+        + "</main>"
+        + chrome.footer()
+        + "</body></html>"
+    )
+
+
 __all__ = [
     "MAX_DIRECTORY",
     "directory_page",
     "history_page",
+    "profile_public_page",
     "support_page",
     "verified_accounts",
 ]

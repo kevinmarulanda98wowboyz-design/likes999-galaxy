@@ -653,7 +653,12 @@ def _illus_solicitud() -> str:
     )
 
 
-def _screen_likes(*, allowed_regions: list[str], provider_available: bool) -> str:
+def _screen_likes(
+    *,
+    allowed_regions: list[str],
+    provider_available: bool,
+    signed_in: bool = False,
+) -> str:
     opts = "".join(
         f'<option value="{esc(r)}">{esc(r)}</option>' for r in allowed_regions
     )
@@ -687,7 +692,17 @@ def _screen_likes(*, allowed_regions: list[str], provider_available: bool) -> st
         "required><span>Acepto que se guarde mi UID y mi region para registrar y "
         "mostrar el estado de esta solicitud. Puedo retirarla con mi token.</span>"
         "</label>"
-        '<div class="sp12"></div>'
+        # El checkbox de difusion solo tiene sentido con sesion: sin cuenta no
+        # hay autor al que atribuir la publicacion, y el servidor la ignora.
+        + (
+            '<label class="consent"><input type="checkbox" name="publish" '
+            'value="true"><span>Publicar esta solicitud en el feed de la comunidad '
+            "(se vera tu nombre, la region y el UID). Desmarcado, se queda solo en "
+            "tu panel.</span></label>"
+            if signed_in
+            else ""
+        )
+        + '<div class="sp12"></div>'
         '<button class="abtn" type="submit">Registrar solicitud</button>'
         "</form>"
         '<div class="appcard"><h2>Estado del despacho</h2>'
@@ -1714,7 +1729,9 @@ def app_shell(
         )
         + _screen_perfiles()
         + _screen_likes(
-            allowed_regions=allowed_regions, provider_available=provider_available
+            allowed_regions=allowed_regions,
+            provider_available=provider_available,
+            signed_in=signed_in,
         )
         + _screen_historial(
             last_token=last_token,

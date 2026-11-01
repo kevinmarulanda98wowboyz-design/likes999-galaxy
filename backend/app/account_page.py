@@ -506,6 +506,8 @@ def account_page(
     message_kind: str = "",
     last_send: dict | None = None,
     history: list[dict] | None = None,
+    notifications: list[dict] | None = None,
+    unread: int = 0,
 ) -> str:
     """Panel del usuario: saldo, anuncios, envio e historial de creditos."""
     rows = ""
@@ -588,7 +590,10 @@ def account_page(
 
     return (
         chrome.head("GRIID.online — Mi cuenta")
-        + chrome.header(active="cuenta", credits=balance, user=user)
+        + chrome.header(
+            active="cuenta", credits=balance, user=user,
+            notifications=notifications, unread=unread,
+        )
         + '<div class="wrap" style="max-width:640px">'
         + body
         + "</div>"

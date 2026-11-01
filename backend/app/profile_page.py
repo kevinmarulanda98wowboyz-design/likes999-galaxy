@@ -1162,6 +1162,8 @@ def profile_page(
     rank_score: int = 0,
     rank_missing: int = 0,
     rank_span: int = 0,
+    notifications: list[dict] | None = None,
+    unread: int = 0,
 ) -> str:
     """Render de ``/cuenta/perfil``. Requiere sesion: el llamante ya la ha verificado."""
     current = str(user.get("avatar", "")) or DEFAULT_AVATAR
@@ -1221,7 +1223,10 @@ def profile_page(
             "GRIID.online — Mi perfil",
             description="Tu perfil en GRIID.online: identidad, actividad y ajustes.",
         )
-        + chrome.header(active="cuenta", user=user)
+        + chrome.header(
+            active="cuenta", user=user,
+            notifications=notifications, unread=unread,
+        )
         + '<div class="wrap pfw">'
         + notice
         # Cabecera de red social: portada a sangre, avatar circular con anillo

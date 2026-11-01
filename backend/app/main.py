@@ -42,6 +42,7 @@ from . import ads
 from . import api_versioning
 from . import credits
 from . import chrome
+from . import community_pages
 from . import db as db_module
 from . import feed_page
 from . import galaxy_app
@@ -2364,6 +2365,7 @@ def landing_endpoint(
     chip = _user_chip(request, session)
     ok = request.query_params.get("ok", "")
     message, message_kind = _feed_message(ok)
+    bell, unread = _bell(session, user)
     return HTMLResponse(
         feed_page.feed_page(
             posts=social_feed.feed(session),
@@ -2375,6 +2377,8 @@ def landing_endpoint(
             message_kind=message_kind,
             toasts=ticker.recent_toasts(session),
             nonce=getattr(getattr(request, "state", None), "csp_nonce", ""),
+            notifications=bell,
+            unread=unread,
         )
     )
 
@@ -2588,6 +2592,7 @@ def feed_publish_page(
     for post in posts:
         entry = counts.setdefault(int(post["id"]), {})
         entry["comment_list"] = social_graph.comments_for(session, int(post["id"]))
+    bell, unread = _bell(session, user)
     return HTMLResponse(
         feed_page.feed_page(
             posts=posts,
@@ -2599,6 +2604,8 @@ def feed_publish_page(
             message_kind=message_kind,
             social=counts,
             can_interact=True,
+            notifications=bell,
+            unread=unread,
         )
     )
 
@@ -2641,10 +2648,80 @@ def plans_endpoint(
     limited = _public_limit(request, write=False)
     if limited is not None:
         return limited
+    bell, unread = _bell(session, _account_user(request, session)[0])
     return HTMLResponse(
         plans_page.plans_page(
             nonce=getattr(request.state, "csp_nonce", ""),
             user=_user_chip(request, session),
+            notifications=bell,
+            unread=unread,
+        )
+    )
+
+
+@app.get("/perfiles", response_class=HTMLResponse)
+def profiles_directory(
+    request: Request, session: Session = Depends(get_session)
+) -> HTMLResponse:
+    """Directorio publico de cuentas oficiales. Lectura, sin sesion.
+
+    Solo lista cuentas con la insignia ya concedida por un operador: no hay
+    perfiles de relleno. Con sesion, cada tarjeta ofrece seguir a las demas.
+    """
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    user, token = _account_user(request, session)
+    bell, unread = _bell(session, user)
+    return HTMLResponse(
+        community_pages.directory_page(
+            session=session,
+            user=user.to_dict() if user else None,
+            csrf=csrf_token(token) if token else "",
+            notifications=bell,
+            unread=unread,
+        )
+    )
+
+
+@app.get("/historial", response_class=HTMLResponse)
+def history_endpoint(
+    request: Request, session: Session = Depends(get_session)
+) -> HTMLResponse:
+    """Historial propio: solicitudes y creditos. Sin sesion, invita a entrar."""
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    user, _token = _account_user(request, session)
+    bell, unread = _bell(session, user)
+    if user is None:
+        return HTMLResponse(community_pages.history_page())
+    return HTMLResponse(
+        community_pages.history_page(
+            user=user.to_dict(),
+            history=history.for_user(session, user),
+            ledger=_account_ledger(session, user),
+            notifications=bell,
+            unread=unread,
+        )
+    )
+
+
+@app.get("/soporte", response_class=HTMLResponse)
+def support_endpoint(
+    request: Request, session: Session = Depends(get_session)
+) -> HTMLResponse:
+    """Soporte: preguntas frecuentes y estado real del proveedor."""
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    user, _token = _account_user(request, session)
+    bell, unread = _bell(session, user)
+    return HTMLResponse(
+        community_pages.support_page(
+            provider_available=public_portal.has_authorized_provider(),
+            notifications=bell,
+            unread=unread,
         )
     )
 
@@ -2709,6 +2786,20 @@ def _user_chip(request: Request, session: Session) -> dict | None:
         "email": user.email or "",
         "avatar": user.avatar or "",
     }
+
+
+def _bell(session: Session, user: User | None) -> tuple[list[dict] | None, int]:
+    """Avisos y no leidos para la campanita del armazon, o ``(None, 0)``.
+
+    Solo se calcula con sesion: a un visitante no le corresponde ninguna
+    campana. Se resuelve una sola vez por respuesta y se pasa a la vista, para
+    que ``collect`` no se ejecute dos veces por pagina.
+    """
+    if user is None:
+        return None, 0
+    return notifications_mod.collect(session, user.id), notifications_mod.unread_count(
+        session, user.id
+    )
 
 
 def _account_ledger(session: Session, user: User, limit: int = 25) -> list[dict]:
@@ -2786,6 +2877,7 @@ def account_home(
         )
 
     allowed, reason, remaining = credits.can_send(user)
+    bell, unread = _bell(session, user)
     return HTMLResponse(
         account_page.account_page(
             nonce=getattr(request.state, "csp_nonce", ""),
@@ -2796,6 +2888,8 @@ def account_home(
             remaining=remaining,
             ledger=_account_ledger(session, user),
             history=history.for_user(session, user),
+            notifications=bell,
+            unread=unread,
         )
     )
 
@@ -2823,6 +2917,7 @@ def profile_home(
     message, message_kind = _profile_message(request.query_params.get("ok", ""))
     user_rank, rank_score = ranks.rank_for_user(session, user.id)
     missing, span = ranks.progress_to_next(rank_score)
+    bell, unread = _bell(session, user)
     return HTMLResponse(
         profile_page.profile_page(
             csrf=csrf_token(token),
@@ -2839,6 +2934,8 @@ def profile_home(
             rank_score=rank_score,
             rank_missing=missing,
             rank_span=span,
+            notifications=bell,
+            unread=unread,
         )
     )
 
@@ -3207,6 +3304,8 @@ def account_send(
     if not verify_csrf(token, csrf_presented):
         raise HTTPException(status_code=403, detail="Token CSRF invalido.")
 
+    bell, unread = _bell(session, user)
+
     def _panel(message: str, kind: str, status: int, last_send: dict | None = None) -> Response:
         allowed, reason, remaining = credits.can_send(user)
         return HTMLResponse(
@@ -3222,6 +3321,8 @@ def account_send(
                 message=message,
                 message_kind=kind,
                 last_send=last_send,
+                notifications=bell,
+                unread=unread,
             ),
             status_code=status,
         )

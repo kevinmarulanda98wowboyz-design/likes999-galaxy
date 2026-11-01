@@ -352,3 +352,95 @@ class TestSurfaces:
         )
         resp = client.post("/cuenta/notificaciones/visto", data={})
         assert resp.status_code == 403
+
+
+# =========================================================================== #
+# 4. Campanita de la cabecera (M97): pinta el hecho, no un texto de relleno
+# =========================================================================== #
+class TestHeaderBell:
+    """El panel se alimenta de ``notifications.collect`` tal cual.
+
+    El campo de fecha que trae ``collect`` es un ``datetime`` en ``at``; el
+    panel lo traduce a "hace X". Antes leia una clave ``when`` que nadie
+    escribia, asi que la hora nunca salia.
+    """
+
+    def test_no_session_means_no_bell(self):
+        from app import chrome
+
+        assert chrome.notification_bell(notifications=None) == ""
+
+    def test_a_session_without_alerts_gets_an_empty_panel(self):
+        from app import chrome
+
+        html = chrome.notification_bell(notifications=[], unread=0)
+        assert 'class="bellwrap"' in html
+        assert 'class="bempty"' in html
+        assert "bell-dot" not in html
+
+    def test_each_alert_shows_its_relative_time(self):
+        from app import chrome
+
+        now = dt.datetime.now(dt.timezone.utc)
+        html = chrome.notification_bell(
+            notifications=[
+                {
+                    "kind": "seguidor",
+                    "actor": {"display_name": "Ana"},
+                    "text": "empezo a seguirte.",
+                    "href": "/cuenta",
+                    "at": now - dt.timedelta(minutes=5),
+                }
+            ],
+            unread=1,
+        )
+        assert "hace 5 min" in html
+        assert "Ana" in html
+        assert '<span class="bell-dot">1</span>' in html
+
+    def test_an_old_alert_is_measured_in_days(self):
+        from app import chrome
+
+        assert chrome._ago(
+            dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=3)
+        ) == "hace 3 d"
+
+    def test_a_missing_date_paints_no_label(self):
+        """Sin fecha no se inventa un "hace un momento"."""
+        from app import chrome
+
+        assert chrome._ago(None) == ""
+        assert chrome._ago("2026-01-01") == ""
+
+    def test_a_naive_date_is_read_as_utc(self):
+        from app import chrome
+
+        naive = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
+        assert chrome._ago(naive) in ("hace un momento", "hace 1 min")
+
+    def test_the_bell_counts_up_to_99_plus(self):
+        from app import chrome
+
+        assert '<span class="bell-dot">99+</span>' in chrome.notification_bell(
+            notifications=[], unread=150
+        )
+
+    def test_a_real_follow_reaches_the_header(self, client, session):
+        """El camino completo: fila -> collect -> cabecera con la hora."""
+        target = _user(session, "cabecera@example.com", "Kevin")
+        fan = _user(session, "fan9@example.com", "Ana")
+        session.add(Follow(follower_id=fan.id, followee_id=target.id))
+        session.commit()
+
+        items = notifications.collect(session, target.id)
+        assert [i["kind"] for i in items] == ["seguidor"]
+        assert isinstance(items[0]["at"], dt.datetime)
+
+        from app import chrome
+
+        html = chrome.notification_bell(
+            notifications=items, unread=notifications.unread_count(session, target.id)
+        )
+        assert "empezo a seguirte." in html
+        assert "hace un momento" in html
+        assert "Ana" in html

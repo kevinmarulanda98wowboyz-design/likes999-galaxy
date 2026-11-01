@@ -106,7 +106,13 @@ def _notice(*, payments_on: bool) -> str:
     )
 
 
-def plans_page(*, nonce: str, user: dict | None = None) -> str:
+def plans_page(
+    *,
+    nonce: str,
+    user: dict | None = None,
+    notifications: list[dict] | None = None,
+    unread: int = 0,
+) -> str:
     """Render de ``/planes``. ``nonce`` autoriza el script inline bajo la CSP."""
     payments_on = checkout_enabled()
     top_code = max(PLANS, key=lambda p: p.price_usd).code
@@ -133,7 +139,10 @@ def plans_page(*, nonce: str, user: dict | None = None) -> str:
             description="Membresias VIP de GRIID.online con precios y limites publicados.",
         )
         # header (canonical chrome)
-        + chrome.header(active="planes", user=user)
+        + chrome.header(
+            active="planes", user=user,
+            notifications=notifications, unread=unread,
+        )
         # body
         + '<div class="wrap">'
         + '<section class="hero">'

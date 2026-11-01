@@ -37,8 +37,13 @@ _ASSET_BASE = "/static/design"
 
 
 def _asset(name: str) -> str:
-    """Ruta de una imagen local del tema, sin depender del host actual."""
-    return f"{_ASSET_BASE}/{name}.webp"
+    """Ruta de una imagen local del tema, con la marca de build.
+
+    Delega en ``chrome.asset`` para que la portada y el resto de superficies
+    compartan el mismo ``?v=``: si cada modulo montara su propia ruta, un render
+    reexportado se quedaria cacheado solo en unas paginas y en otras no.
+    """
+    return chrome.asset(name)
 
 #: Trazos de los iconos, en un solo sitio. Cada uno es el ``d`` de un ``<path>``
 #: sobre un ``viewBox`` de 24x24, sin relleno: se hereda el color del contenedor.

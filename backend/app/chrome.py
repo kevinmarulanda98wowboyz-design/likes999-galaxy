@@ -29,6 +29,7 @@ from contextvars import ContextVar
 
 from .banners import DEVELOPER, social_bar_html
 from .brand import BRAND
+from .config import settings
 from .html import build_meta, esc
 
 #: Ruta de la peticion en curso, para que la barra inferior global sepa que
@@ -1880,6 +1881,9 @@ a.gx-name:hover{color:var(--goldw);text-decoration:underline}
 .gx-like.on{color:#ff8fa3}
 .gx-like.on svg{fill:#ff8fa3;stroke:#ff8fa3}
 .gx-like.off{cursor:default}
+.gx-like.gx-busy{opacity:.6;cursor:progress}
+.gx-like.gx-busy svg{animation:gxpulse .9s ease-in-out infinite}
+@keyframes gxpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
 .gx-cmuted{color:var(--gx-dim3);font-size:13px;font-weight:600;
   display:inline-flex;align-items:center;gap:6px;padding:5px 9px}
 .gx-share{text-decoration:none}
@@ -2341,8 +2345,14 @@ def badge(name: str) -> str:
 
 
 def asset(name: str) -> str:
-    """Ruta de un render local del tema, sin host externo ni extension."""
-    return f"{DESIGN_ASSETS}/{name}.webp"
+    """Ruta de un render local del tema, sin host externo ni extension.
+
+    Lleva el hash de build como query (``?v=``) para que un render sustituido se
+    vuelva a pedir en vez de servirse de una cache de meses: el nombre del fichero
+    no cambia al reexportarlo, asi que sin la marca el navegador reutilizaria la
+    version vieja.
+    """
+    return f"{DESIGN_ASSETS}/{name}.webp?v={esc(settings.revision)}"
 
 
 def render(name: str, *, alt: str, cls: str = "rframe", tag: str = "") -> str:

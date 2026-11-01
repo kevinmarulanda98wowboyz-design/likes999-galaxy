@@ -2611,6 +2611,7 @@ def feed_publish_page(
             message_kind=message_kind,
             social=counts,
             can_interact=True,
+            nonce=getattr(getattr(request, "state", None), "csp_nonce", ""),
             notifications=bell,
             unread=unread,
         )

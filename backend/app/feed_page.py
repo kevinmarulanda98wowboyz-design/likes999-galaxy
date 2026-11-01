@@ -45,7 +45,6 @@ _AVAILABLE_NOTICE = (
 #: Portada de la raiz: el mismo render del tema que usa la consola, servido
 #: desde el propio origen (la CSP solo permite imagenes propias o del CDN
 #: declarado, asi que no se enlaza a ningun host externo).
-_HERO_ART = "/static/design/hero-banner-main.webp"
 
 
 def verified_badge(*, size: int = 18, label: str = "Cuenta oficial verificada") -> str:
@@ -274,12 +273,18 @@ def _social_bar(
     ccount = f'<span class="gx-count">{comments}</span>' if comments else ""
 
     if can_interact:
+        # La accion apunta a ``/cuenta/...``: es el unico prefijo donde el
+        # navegador manda la cookie de cuenta. El contador se pinta siempre (aun
+        # en cero) para que el cliente tenga un nodo estable que actualizar de
+        # forma optimista; sin JS el formulario sigue funcionando igual.
         heart = (
-            f'<form class="gx-act" method="post" action="/feed/{post_id}/me-gusta">'
+            f'<form class="gx-act gx-likeform" method="post" '
+            f'action="/cuenta/feed/{post_id}/me-gusta">'
             f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
             f'<button type="submit" class="gx-like{" on" if liked else ""}" '
             f'aria-pressed="{"true" if liked else "false"}" '
-            f'title="{label}">{_heart_svg()}<span>{label}</span>{count}</button></form>'
+            f'title="{label}">{_heart_svg()}<span class="gx-lbl">{label}</span>'
+            f'<span class="gx-count">{likes}</span></button></form>'
         )
     else:
         heart = (
@@ -335,7 +340,8 @@ def _comment_thread(
     form = ""
     if can_interact:
         form = (
-            f'<form class="gx-cform" method="post" action="/feed/{post_id}/comentar">'
+            f'<form class="gx-cform" method="post" '
+            f'action="/cuenta/feed/{post_id}/comentar">'
             f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
             '<label class="gx-sr" for="gxc_' f'{post_id}">Escribe un comentario</label>'
             f'<input id="gxc_{post_id}" name="body" maxlength="300" '
@@ -439,7 +445,7 @@ def _hero(*, user: dict | None = None) -> str:
             greeting = f'<p class="gx-kicker">Hola, {esc(who)}</p>'
     return (
         '<section class="gx-hero">'
-        f'<img class="gx-hero-img" src="{_HERO_ART}" '
+        f'<img class="gx-hero-img" src="{chrome.asset("hero-banner-main")}" '
         'alt="Jugador de Free Fire en accion">'
         '<span class="gx-hero-veil"></span>'
         '<div class="gx-hero-copy">'
@@ -490,6 +496,51 @@ def _moderation_script(nonce: str) -> str:
         f"var re={pattern};"
         "function check(){w.hidden=!re.test(t.value);}"
         "t.addEventListener('input',check);check();"
+        "})();"
+        "</script>"
+    )
+
+
+def _optimistic_like_script(nonce: str) -> str:
+    """Reaccion optimista sobre el corazon del feed. Mejora, no seguridad.
+
+    Intercepta el envio del formulario, pinta el cambio al instante y lo revierte
+    si la peticion falla o el servidor responde con un error. El formulario sigue
+    siendo un POST real: sin JS funciona igual (con recarga), y con JS el estado
+    del servidor manda en cuanto responde. Se emite con el nonce de la respuesta
+    porque la CSP es ``default-src 'none'``; ``connect-src 'self'`` ya permite el
+    ``fetch`` al propio origen.
+    """
+    if not nonce:
+        return ""
+    return (
+        f'<script nonce="{esc(nonce)}">'
+        "(function(){"
+        "function paint(f,on){"
+        "var b=f.querySelector('.gx-like');if(!b)return;"
+        "var c=b.querySelector('.gx-count');if(!c)return;"
+        "var n=parseInt(c.textContent,10)||0;"
+        "n=on?n+1:Math.max(0,n-1);c.textContent=String(n);"
+        "b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');"
+        "var l=b.querySelector('.gx-lbl');if(l)l.textContent=on?'Te gusta':'Me gusta';"
+        "}"
+        "document.addEventListener('submit',function(e){"
+        "var f=e.target;if(!f||!f.classList||!f.classList.contains('gx-likeform'))return;"
+        "e.preventDefault();"
+        "var btn=f.querySelector('.gx-like');"
+        "var wasOn=btn&&btn.classList.contains('on');"
+        "paint(f,!wasOn);"
+        "if(btn){btn.disabled=true;btn.classList.add('gx-busy');}"
+        "function done(){if(btn){btn.disabled=false;btn.classList.remove('gx-busy');}}"
+        "function send(n){"
+        "fetch(f.action,{method:'POST',body:new FormData(f),"
+        "credentials:'same-origin',redirect:'follow',headers:{'X-Requested-With':'fetch'}})"
+        ".then(function(r){if(!r.ok)throw new Error('http '+r.status);done();})"
+        ".catch(function(e){if(n>0){setTimeout(function(){send(n-1);},600);return;}"
+        "paint(f,wasOn);done();});"
+        "}"
+        "send(1);"
+        "});"
         "})();"
         "</script>"
     )
@@ -551,6 +602,7 @@ def feed_page(
     composer = _composer(csrf=csrf, user=user, region_opts=region_opts) if user else _guest_cta()
     ticker = ticker_mod.toasts_html(toasts or [])
     mod_script = _moderation_script(nonce) if user else ""
+    like_script = _optimistic_like_script(nonce) if can_interact else ""
 
     return (
         chrome.head(BRAND.full_name, body_attrs=' class="gx-feed"')
@@ -583,6 +635,7 @@ def feed_page(
         + "</aside></div></main>"
         + ticker
         + mod_script
+        + like_script
         + chrome.footer()
         + "</body></html>"
     )

@@ -717,13 +717,19 @@ class TestAccountPageInlineScript:
 
 
 # =========================================================================== #
-# 8. Zoom habilitado (accesibilidad WCAG 1.4.4)
+# 8. Zoom bloqueado (modo app nativa)
 # =========================================================================== #
-class TestViewportAllowsZoom:
-    """Ninguna plantilla puede bloquear el zoom por pellizco.
+class TestViewportLocksZoom:
+    """El producto pide comportamiento de app nativa: sin zoom por pellizco.
 
-    ``user-scalable=no`` y ``maximum-scale=1`` impiden ampliar el texto, lo que
-    incumple WCAG 1.4.4 y deja sin salida a quien no lee el tamano por defecto.
+    Es una decision explicita del responsable del producto (M99): la consola se
+    comporta como una aplicacion instalada, no como un documento. Se documenta
+    aqui para que el contrato sea visible y no una regresion silenciosa.
+
+    Compensacion de accesibilidad (WCAG 1.4.4): el texto base no baja de 15 px,
+    los contenedores usan unidades relativas y ``prefers-reduced-motion`` apaga
+    las animaciones. Quien necesite ampliar puede hacerlo con el zoom del
+    sistema operativo o del navegador, que este meta no afecta.
     """
 
     @staticmethod
@@ -734,14 +740,14 @@ class TestViewportAllowsZoom:
         assert match is not None, "la pagina no declara un meta viewport"
         return match.group(1)
 
-    def test_chrome_template_allows_zoom(self):
+    def test_chrome_template_locks_zoom(self):
         from app import chrome
 
         content = self._viewport(chrome.head("Prueba"))
-        assert "user-scalable=no" not in content
-        assert "maximum-scale" not in content
+        assert "user-scalable=no" in content
+        assert "maximum-scale=1.0" in content
 
-    def test_galaxy_template_allows_zoom(self):
+    def test_galaxy_template_locks_zoom(self):
         from app import galaxy_app
 
         content = self._viewport(
@@ -753,8 +759,23 @@ class TestViewportAllowsZoom:
                 allowed_regions=["BR"],
             )
         )
-        assert "user-scalable=no" not in content
-        assert "maximum-scale" not in content
+        assert "user-scalable=no" in content
+        assert "maximum-scale=1.0" in content
+
+
+# =========================================================================== #
+# 8b. Seleccion de texto desactivada fuera de los campos de formulario
+# =========================================================================== #
+class TestSelectionIsDisabledOutsideForms:
+    """Tocar y arrastrar no debe seleccionar texto: solo se escribe en inputs."""
+
+    def test_chrome_disables_selection_globally(self):
+        from app import chrome
+
+        css = chrome.PREMIUM_STYLE
+        assert "user-select:none" in css.replace(" ", "")
+        # Y se vuelve a habilitar en los campos donde el usuario escribe.
+        assert "input,textarea,select,[contenteditable]" in css.replace(" ", "")
 
 
 # =========================================================================== #

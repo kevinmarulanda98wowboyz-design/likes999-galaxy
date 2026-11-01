@@ -69,7 +69,18 @@ class TestFeedSharesTheConsoleTheme:
 class TestGalaxyThemeTokens:
     def test_the_feed_uses_a_dark_background(self, client):
         body = client.get("/").text
-        assert "linear-gradient(180deg,#0a0b0e 0%,#0d1017 100%)" in body
+        # El degradado de la portada es calido (Dark & Gold). El tono frio
+        # (#0d1017) que llevaba antes se sustituyo por #100c07: un halo azul y
+        # una cola de degradado gris-azulada eran la unica superficie de la
+        # portada que no seguia la paleta de marca.
+        assert "linear-gradient(180deg,#0a0b0e 0%,#100c07 100%)" in body
+
+    def test_no_cool_blue_tones_leak_into_the_home(self, client):
+        """La portada no vuelve a declarar tonos azules ni grises frios."""
+        body = client.get("/").text
+        for cool in ("#1877F2", "#7aa9e8", "#4fd6ff", "#1f9fd0", "#1c2331", "#0d1017"):
+            assert cool not in body, f"la portada todavia usa {cool}"
+        assert "90,116,234" not in body  # el halo azul del fondo
 
     def test_no_light_palette_leaks_into_any_surface(self, client):
         """Ninguna ruta puede volver a servir el fondo claro retirado."""

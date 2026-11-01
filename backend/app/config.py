@@ -700,6 +700,47 @@ class Settings:
         default_factory=lambda: _env_int("LIKES999_AD_MIN_WATCH_SECONDS", 15)
     )
 
+    #: Tope estricto de anuncios recompensados por usuario y dia UTC. Al llegar,
+    #: el boton se deshabilita hasta el dia siguiente. Blindaje de la economia:
+    #: sin tope, un script podria acunar creditos sin limite mirando anuncios.
+    ad_max_per_day: int = field(
+        default_factory=lambda: _env_int("LIKES999_AD_MAX_PER_DAY", 10)
+    )
+
+    # --- Misiones y antifraude ---------------------------------------------- #
+    #: Registros permitidos por direccion IP y dia UTC. Frena las granjas de
+    #: bots que crean cuentas en serie desde el mismo host.
+    signups_per_ip_per_day: int = field(
+        default_factory=lambda: _env_int("LIKES999_SIGNUPS_PER_IP_PER_DAY", 5)
+    )
+
+    #: Cuentas permitidas por huella de dispositivo. 1 cierra el auto-referido y
+    #: el auto-seguimiento por completo; se deja configurable por si una familia
+    #: legitima comparte un telefono.
+    signups_per_device: int = field(
+        default_factory=lambda: _env_int("LIKES999_SIGNUPS_PER_DEVICE", 1)
+    )
+
+    #: Antiguedad minima, en horas, para que una cuenta cuente como activa en
+    #: las misiones de referidos y seguidores. Una cuenta fantasma recien creada
+    #: no vale: hay que esperar.
+    mission_min_account_age_hours: int = field(
+        default_factory=lambda: _env_int("LIKES999_MISSION_MIN_ACCOUNT_AGE_HOURS", 6)
+    )
+
+    #: Acciones reales minimas (publicar, comentar o reaccionar) para que una
+    #: cuenta cuente como activa. 1 basta para excluir a la cuenta vacia.
+    mission_min_actions_required: int = field(
+        default_factory=lambda: _env_int("LIKES999_MISSION_MIN_ACTIONS", 1)
+    )
+
+    #: Si esta activo, copiar el enlace de referido cumple la mision diaria de
+    #: embajador. Apagado, la mision exige un referido real; encendido, basta el
+    #: gesto de compartir, que es lo que promete el texto de la mision.
+    mission_referral_share_credit: bool = field(
+        default_factory=lambda: _env_bool("LIKES999_MISSION_REFERRAL_SHARE_CREDIT", True)
+    )
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"

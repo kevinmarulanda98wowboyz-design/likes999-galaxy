@@ -23,9 +23,10 @@ body[data-shell="app"] h1,body[data-shell="app"] h2,body[data-shell="app"] h3{ma
 body[data-shell="app"] svg{width:1em;height:1em;flex:0 0 auto}
 body[data-shell="app"] :focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 body[data-shell="app"] .screen{display:none;padding-bottom:calc(var(--tabh) + 18px)}
-body[data-shell="app"] .screen.active{display:block;animation:fade .22s ease}
-@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){body[data-shell="app"] .screen.active{animation:none}}
+/* Cambio de pestana instantaneo: una app nativa no anima la entrada de cada
+   pantalla, y los 220 ms de fundido hacian que cada gesto se sintiera lento.
+   El foco visual lo dan los propios estados (``aria-current``), no una espera. */
+body[data-shell="app"] .screen.active{display:block}
 body[data-shell="app"] .wrap-app{width:100%;max-width:480px;margin:0 auto;padding:12px 12px 0;
  display:flex;flex-direction:column;gap:12px}
 /* La consola es una columna estrecha (``.wrap-app``, 480px). La barra inferior
@@ -40,7 +41,7 @@ body[data-shell="app"] .tabbar{position:fixed;left:50%;transform:translateX(-50%
  border-radius:16px 16px 0 0;
  background:
   radial-gradient(130% 160% at 50% 132%,rgba(230,193,105,.15),transparent 62%),
-  radial-gradient(90% 140% at 8% 120%,rgba(122,169,232,.10),transparent 60%),
+  radial-gradient(90% 140% at 8% 120%,rgba(230,193,105,.10),transparent 60%),
   linear-gradient(180deg,rgba(23,27,33,.72),rgba(7,9,12,.94));
  -webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);
  border-top:1px solid rgba(230,193,105,.15);
@@ -290,7 +291,7 @@ body[data-shell="app"] .note.ok{border-left-color:var(--ok);background:rgba(230,
 body[data-shell="app"] .note.bad{border-left-color:var(--bad);background:rgba(224,122,139,.10)}
 body[data-shell="app"] .note.warn{border-left-color:var(--warn);background:rgba(224,181,103,.10)}
 body[data-shell="app"] .banner{border-radius:10px;padding:12px 14px;font-size:13px;
- border-left:3px solid var(--info);background:rgba(122,169,232,.08)}
+ border-left:3px solid var(--info);background:rgba(230,193,105,.08)}
 body[data-shell="app"] .banner.warn{border-left-color:var(--warn);background:rgba(224,181,103,.10)}
 body[data-shell="app"] .banner.bad{border-left-color:var(--bad);background:rgba(224,122,139,.10)}
 body[data-shell="app"] .banner.ok{border-left-color:var(--ok);background:rgba(230,193,105,.09)}
@@ -299,7 +300,7 @@ body[data-shell="app"] .badge{display:inline-block;padding:3px 10px;border-radiu
 body[data-shell="app"] .badge.ok{background:rgba(230,193,105,.16);color:var(--ok)}
 body[data-shell="app"] .badge.warn{background:rgba(224,181,103,.16);color:var(--warn)}
 body[data-shell="app"] .badge.bad{background:rgba(224,122,139,.16);color:var(--bad)}
-body[data-shell="app"] .badge.info{background:rgba(122,169,232,.16);color:var(--info)}
+body[data-shell="app"] .badge.info{background:rgba(230,193,105,.16);color:var(--info)}
 body[data-shell="app"] .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 
 /* Galeria de equipamiento de la consulta. Cajas compactas con el mismo borde
@@ -332,7 +333,7 @@ body[data-shell="app"] .gxcard{position:relative;overflow:hidden;border-radius:v
  border:1px solid var(--line2);
  background:
   radial-gradient(130% 150% at 88% 0%,rgba(168,120,232,.14),transparent 62%),
-  radial-gradient(120% 140% at 0% 100%,rgba(122,169,232,.08),transparent 60%),
+  radial-gradient(120% 140% at 0% 100%,rgba(230,193,105,.08),transparent 60%),
   linear-gradient(180deg,rgba(26,24,38,.82),rgba(10,10,16,.92));
  box-shadow:var(--sh-2),var(--sh-in)}
 body[data-shell="app"] .gxcard::after{content:"";position:absolute;top:-64px;left:-52px;
@@ -569,6 +570,86 @@ body[data-shell="app"] .nrow .nico{display:inline-flex;align-items:center;justif
 body[data-shell="app"] .nrow .nico svg{width:16px;height:16px}
 body[data-shell="app"] .nrow .ntx{font-size:13px;line-height:1.45;color:var(--dim)}
 body[data-shell="app"] .nrow .ntx b{color:var(--text);font-weight:750}
+
+/* --- Tarjeta de identidad de Perfiles (Dark & Gold) ------------------------ */
+body[data-shell="app"] .pfid-card{gap:0}
+body[data-shell="app"] .pfid-top{display:flex;align-items:center;gap:13px}
+body[data-shell="app"] .pfid-av{flex:0 0 auto;width:72px;height:72px;border-radius:50%;
+ display:grid;place-items:center;overflow:hidden;
+ background:radial-gradient(circle at 50% 30%,rgba(230,193,105,.28),rgba(230,193,105,.06));
+ border:1px solid rgba(230,193,105,.5);
+ box-shadow:0 0 0 4px rgba(230,193,105,.1),0 0 22px -6px rgba(230,193,105,.6)}
+body[data-shell="app"] .pfid-av .avsvg{display:block;border-radius:50%}
+body[data-shell="app"] .pfid-av svg{width:32px;height:32px;color:var(--gold2)}
+body[data-shell="app"] .pfid-av .pfav-ini{font-size:28px;font-weight:800;color:var(--gold2)}
+body[data-shell="app"] .pfid-who{min-width:0}
+body[data-shell="app"] .pfid-name{font-size:18px;font-weight:800;color:var(--text);
+ display:flex;align-items:center;gap:6px;margin:0}
+body[data-shell="app"] .pfid-sub{margin:3px 0 0;font-size:12.5px;color:var(--dim)}
+body[data-shell="app"] .pfid-stats{display:grid;grid-template-columns:repeat(2,1fr);
+ gap:10px;margin-top:14px}
+body[data-shell="app"] .pfid-ref{margin-top:14px;padding-top:13px;
+ border-top:1px solid var(--line)}
+body[data-shell="app"] .pfid-ref-k{display:block;font-size:10px;text-transform:uppercase;
+ letter-spacing:.09em;color:var(--dim2);margin-bottom:2px}
+body[data-shell="app"] .pfid-ref .refcode{margin:8px 0 6px}
+body[data-shell="app"] .pfid-ref .refcode code{font-size:17px}
+body[data-shell="app"] .pfid-ref-note{margin:0;font-size:12px;line-height:1.5;color:var(--dim)}
+body[data-shell="app"] .pfacts{display:grid;grid-template-columns:1fr;gap:9px;margin-top:12px}
+body[data-shell="app"] .pfacts .abtn{width:100%;justify-content:flex-start;gap:10px}
+body[data-shell="app"] .pfacts .abtn svg{width:18px;height:18px}
+body[data-shell="app"] .pf-likes{color:var(--gold2);font-weight:800}
+/* Filas compactas de "Ultimos registros": delgadas, no tarjetas gigantes. */
+body[data-shell="app"] .pfrow{display:flex;align-items:center;gap:11px;padding:10px 2px;
+ border-bottom:1px solid var(--line)}
+body[data-shell="app"] .pfrow:last-of-type{border-bottom:0}
+body[data-shell="app"] .pfrow-ic{flex:0 0 30px;width:30px;height:30px;border-radius:9px;
+ display:inline-flex;align-items:center;justify-content:center;
+ background:rgba(230,193,105,.1);color:var(--gold2)}
+body[data-shell="app"] .pfrow-ic svg{width:15px;height:15px}
+body[data-shell="app"] .pfrow-tx{min-width:0;flex:1;display:flex;flex-direction:column}
+body[data-shell="app"] .pfrow-n{font-size:13px;font-weight:700;color:var(--text)}
+body[data-shell="app"] .pfrow-b{font-size:12px;color:var(--dim2);overflow:hidden;
+ text-overflow:ellipsis;white-space:nowrap}
+/* --- Misiones: pestanas Dark & Gold ------------------------------------- */
+body[data-shell="app"] .mstabs{display:flex;gap:6px;margin-top:12px;padding:4px;
+ background:rgba(0,0,0,.32);border:1px solid var(--line);border-radius:13px}
+body[data-shell="app"] .mstabs button{flex:1;min-width:0;padding:8px 4px;border:0;
+ border-radius:10px;background:none;color:var(--dim);font-size:11.5px;font-weight:700;
+ cursor:pointer;transition:color .15s,background .15s;white-space:nowrap;overflow:hidden;
+ text-overflow:ellipsis}
+body[data-shell="app"] .mstabs button[aria-selected="true"]{color:#1a1408;
+ background:linear-gradient(180deg,var(--gold2),var(--primary));
+ box-shadow:0 4px 14px -6px rgba(230,193,105,.7)}
+body[data-shell="app"] .mshead{display:flex;align-items:center;justify-content:space-between;
+ gap:10px;margin:12px 0 2px}
+body[data-shell="app"] .mscount{font-size:12px;color:var(--dim)}
+body[data-shell="app"] .mscount b{color:var(--gold2)}
+body[data-shell="app"] .msreset{font-size:11px;color:var(--dim2);font-variant-numeric:tabular-nums}
+body[data-shell="app"] .mspanel{display:none}
+body[data-shell="app"] .mspanel.active{display:block}
+body[data-shell="app"] .msitem{display:flex;gap:11px;align-items:center;padding:11px 0;
+ border-bottom:1px solid var(--line)}
+body[data-shell="app"] .msitem:last-of-type{border-bottom:0}
+body[data-shell="app"] .msitem-ic{flex:0 0 34px;width:34px;height:34px;border-radius:10px;
+ display:inline-flex;align-items:center;justify-content:center;
+ background:rgba(230,193,105,.1);color:var(--gold2)}
+body[data-shell="app"] .msitem-ic svg{width:17px;height:17px}
+body[data-shell="app"] .msitem-tx{flex:1;min-width:0}
+body[data-shell="app"] .msitem-n{font-size:13px;font-weight:700;color:var(--text)}
+body[data-shell="app"] .msitem-d{font-size:11.5px;color:var(--dim2);margin-top:1px}
+body[data-shell="app"] .msbar{height:5px;margin-top:6px;border-radius:4px;overflow:hidden;
+ background:rgba(255,255,255,.09)}
+body[data-shell="app"] .msbar i{display:block;height:100%;border-radius:4px;
+ background:linear-gradient(90deg,var(--primary),var(--gold2))}
+body[data-shell="app"] .msitem-cr{flex:0 0 auto;font-size:12px;font-weight:800;color:var(--gold2);
+ white-space:nowrap}
+body[data-shell="app"] .msitem .abtn{padding:7px 11px;font-size:11.5px;min-height:0}
+body[data-shell="app"] .msitem.done .msitem-ic{background:rgba(95,176,255,.14);color:#7cc0ff}
+body[data-shell="app"] .msitem.done .msitem-cr{color:var(--dim2)}
+body[data-shell="app"] .msbadge{display:inline-block;margin-left:6px;padding:1px 7px;
+ border-radius:20px;font-size:10px;font-weight:800;color:#1a1408;
+ background:linear-gradient(180deg,var(--gold2),var(--primary))}
 """
 
 __all__ = ["CONSOLE_CSS"]

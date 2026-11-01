@@ -36,6 +36,7 @@ APP_MODULES = [
     "app/domain.py",
     "app/event_trace.py",
     "app/evidence.py",
+    "app/hof_style.py",
     "app/html.py",
     "app/privacy.py",
     "app/api_keys.py",

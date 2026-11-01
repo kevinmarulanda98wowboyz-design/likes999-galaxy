@@ -31,7 +31,6 @@ from sqlalchemy.orm import Session
 
 from . import moderation
 from .db import Follow, PostComment, PostLike, SocialPost, User, begin_immediate
-from .ranks import ranks_for_users
 
 #: Longitud maxima de un comentario. Mas corto que una publicacion: un comentario
 #: es una respuesta, no un articulo.
@@ -70,6 +69,27 @@ def is_following(session: Session, *, follower_id: int, followee_id: int) -> boo
         ).scalar_one_or_none()
         is not None
     )
+
+
+def following_map(
+    session: Session, *, viewer_id: int, ids: set[int]
+) -> dict[int, bool]:
+    """De ``ids``, cuales sigue ``viewer_id``. Una sola consulta.
+
+    El feed pinta un boton de seguir por tarjeta; preguntar uno a uno seria una
+    consulta por publicacion. Se traen todas las aristas del visitante hacia ese
+    conjunto y se responde con un diccionario.
+    """
+    if not ids:
+        return {}
+    rows = session.execute(
+        select(Follow.followee_id).where(
+            Follow.follower_id == viewer_id,
+            Follow.followee_id.in_(list(ids)),
+        )
+    ).scalars().all()
+    followed = {int(r) for r in rows}
+    return {int(i): (int(i) in followed) for i in ids}
 
 
 def _refresh_follow_counts(session: Session, *user_ids: int) -> None:
@@ -244,11 +264,8 @@ def comments_for(session: Session, post_id: int, *, limit: int = 50) -> list[dic
         ).scalars()
     )
     out: list[dict] = []
-    authors = [c.user_id for c in rows]
-    ranks = ranks_for_users(session, authors)
     for comment in rows:
         author = session.get(User, comment.user_id)
-        rank = ranks.get(comment.user_id)
         out.append(
             {
                 "id": comment.id,
@@ -256,11 +273,6 @@ def comments_for(session: Session, post_id: int, *, limit: int = 50) -> list[dic
                 "body": comment.body or "",
                 "created_at": (
                     comment.created_at.isoformat() if comment.created_at else None
-                ),
-                "rank": (
-                    {"key": rank.key, "label": rank.label, "color": rank.color}
-                    if rank is not None
-                    else None
                 ),
                 "author": (
                     _public_card(author)

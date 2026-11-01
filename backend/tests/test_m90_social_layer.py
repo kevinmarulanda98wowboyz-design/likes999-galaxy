@@ -159,13 +159,13 @@ class TestFeedBreakdown:
     def test_the_breakdown_is_rendered_only_when_present(self, client, session):
         user = _user(session)
         social_feed.publish(session, user=user, body="texto normal sin likes")
-        body = client.get("/").text
+        body = client.get("/comunidad").text
         assert '<span class="gx-likes">' not in body
 
         social_feed.publish(
             session, user=user, body="con likes", likes_added=80, game_uid="999"
         )
-        body = client.get("/").text
+        body = client.get("/comunidad").text
         assert '<span class="gx-likes">' in body
         assert "+80" in body
 

@@ -23,6 +23,7 @@ from .brand import BRAND
 from .db import User
 from .html import esc
 from .profile_page import (
+    DEFAULT_AVATAR,
     _stat,
     avatar_svg,
     cover_svg,
@@ -305,6 +306,7 @@ def profile_public_page(
     stats: dict,
     posts: list[dict],
     social: dict[int, dict],
+    rank: dict | None = None,
     viewer: dict | None = None,
     is_following: bool = False,
     csrf: str = "",
@@ -317,6 +319,11 @@ def profile_public_page(
     (``/cuenta/perfil``) y el directorio, cuyas tarjetas no llevaban a ninguna
     parte. Aqui se ven la identidad, las metricas reales del grafo y las
     publicaciones que la persona difundio.
+
+    El rango de actividad se pinta **aqui y no en el feed**: es un dato de
+    contexto, y repetirlo bajo cada publicacion ensuciaba la lista sin aportar
+    nada en el momento de leer. Quien quiera saber el rango de alguien entra a
+    su perfil, que es donde ese dato importa.
 
     Reglas que respeta:
 
@@ -338,17 +345,34 @@ def profile_public_page(
 
     frame_css = frame_style(frame_key)
     frame_attr = f' style="{frame_css}"' if frame_css else ""
-    avatar_html = (
-        avatar_svg(avatar_key, size=96)
-        if is_valid_avatar(avatar_key)
-        else f'<span class="pfav-ini">{esc(nick[:1])}</span>'
-    )
+    # Sin avatar elegido se cae al paquete oficial (el primero de la coleccion),
+    # no a unas iniciales: el perfil siempre muestra un personaje de la casa.
+    if not is_valid_avatar(avatar_key):
+        avatar_key = DEFAULT_AVATAR
+    avatar_html = avatar_svg(avatar_key, size=96)
 
     verified = ""
     if profile.get("is_verified"):
         from .feed_page import verified_badge
 
         verified = ' <span class="gx-verified-inline">' + verified_badge(size=22) + "</span>"
+
+    # El rango solo se pinta si viene resuelto: sin el no hay medalla, que es
+    # mejor que una vacia.
+    rank_badge = ""
+    if rank and rank.get("label"):
+        color = str(rank.get("color") or "#e6c169")
+        label = str(rank["label"])
+        rank_badge = (
+            f'<span class="gx-rankbadge pf-rank" role="img" '
+            f'style="--rc:{esc(color)}" aria-label="Rango {esc(label)}" '
+            f'title="Rango {esc(label)}">'
+            '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">'
+            '<path d="M12 2.6l2.6 1.7 3.1-.1 1 3 2.6 1.7-.9 3 .9 3-2.6 1.7-1 3'
+            '-3.1-.1L12 21.4l-2.6-1.7-3.1.1-1-3L2.7 15l.9-3-.9-3 2.6-1.7 1-3 3.1.1L12 2.6Z" '
+            'fill="currentColor"/></svg>'
+            f"<span>{esc(label)}</span></span>"
+        )
 
     if viewer is None:
         follow = (
@@ -376,6 +400,10 @@ def profile_public_page(
             social=social.get(int(p["id"])),
             csrf=csrf,
             can_interact=viewer is not None,
+            # En el perfil publico el boton de seguir de cada tarjeta seria
+            # redundante: el boton grande de la cabecera ya gobierna esta
+            # relacion. Se pasa solo el estado, sin pintarlo por publicacion.
+            follow_target=None,
         )
         for p in posts
     )
@@ -405,6 +433,7 @@ def profile_public_page(
         + f'<h1 class="pfname">{esc(nick)}{verified}'
         + (f'<span class="pfhandle">@{esc(handle)}</span>' if handle else "")
         + "</h1>"
+        + (f'<div class="pfrank">{rank_badge}</div>' if rank_badge else "")
         + "</div></div>"
         + (f'<p class="pfbio">{esc(bio)}</p>' if bio else "")
         + '<div class="pfsocial">'

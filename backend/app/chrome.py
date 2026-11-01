@@ -30,6 +30,7 @@ from contextvars import ContextVar
 from .banners import DEVELOPER, social_bar_html
 from .brand import BRAND
 from .config import settings
+from .hof_style import HOF_CSS
 from .html import build_meta, esc
 
 #: Ruta de la peticion en curso, para que la barra inferior global sepa que
@@ -62,13 +63,13 @@ PREMIUM_STYLE = r"""
     distinguir una herramienta de consola de un rango o de una llamada a la
     accion. Se anaden dos familias controladas y se reserva el dorado elite
     (--elite) para VIP, creditos y el CTA principal. */
- --cyan2:#4fd6ff;--cyan3:#1f9fd0;      /* herramientas de consola y conexiones */
+ --cyan2:#dcb96a;--cyan3:#b08a3c;      /* herramientas de consola y conexiones */
  --violet:#a878e8;--violet2:#7c4fd0;   /* potenciadores y rangos */
  --elite:#FFD700;--elite2:#ffe873;     /* VIP, creditos y llamada a la accion */
  --vio:#b08a3c;--vio2:#dcb96a;--cyan:#d8b45e;
  --neon:#e6c169;--neon2:#f0d79b;
  --txt:#e9e6df;--dim:#a49e91;--dim2:#7a7469;
- --ok:#e6c169;--warn:#e8a33d;--bad:#e07a8b;--info:#7aa9e8;
+ --ok:#e6c169;--warn:#e8a33d;--bad:#e07a8b;--info:#d9a94d;
  --r:18px;--r-sm:12px;--sh:0 22px 55px -28px rgba(0,0,0,.6);
  /* Tokens del pase premium: radios mas generosos, sombras en dos capas (una
     profunda que separa la caja del fondo y una interior clara que simula el
@@ -77,7 +78,7 @@ PREMIUM_STYLE = r"""
  --sh-2:0 30px 70px -34px rgba(0,0,0,.98),0 2px 6px rgba(0,0,0,.5);
  --sh-in:inset 0 1px 0 rgba(255,255,255,.055);
  --halo-gold:rgba(230,193,105,.20);--halo-violet:rgba(168,120,232,.18);
- --halo-cyan:rgba(122,169,232,.16);--halo-amber:rgba(232,163,61,.17);
+ --halo-cyan:rgba(230,193,105,.16);--halo-amber:rgba(232,163,61,.17);
  --halo-rose:rgba(214,120,190,.15);
  /* Tokens del armazon y de la consola. Antes vivian en el :root propio de la
     consola; al compartir una sola hoja hay que declararlos aqui o cada var()
@@ -105,9 +106,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
    borde. En un movil eso anadia scroll horizontal a toda la pagina, asi que el
    recorte se hace en el documento y no se toca el efecto. */
 html,body{overflow-x:clip}
-/* El zoom por pellizco se mantiene habilitado (WCAG 1.4.4): el meta viewport no
-   declara ``user-scalable=no`` ni ``maximum-scale``. ``manipulation`` solo quita
-   el zoom por doble toque, que en una app se dispara sin querer. */
+/* Modo app nativa (M99): el meta viewport bloquea el zoom por pellizco, igual
+   que una aplicacion instalada. ``manipulation`` quita ademas el zoom por doble
+   toque, que en una app se dispara sin querer al tocar dos veces un boton. */
 html,body{touch-action:manipulation}
 html,body{margin:0;padding:0}
 /* Un <svg> inline sin width/height cae al tamano por defecto del elemento
@@ -199,7 +200,7 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
    (``object-fit:cover``) y centra el sujeto. ``aspect-ratio`` reserva el alto
    antes de que cargue la imagen, asi la rejilla no salta. */
 .rframe{position:relative;width:100%;aspect-ratio:4/3;border-radius:16px;overflow:hidden;
- border:1px solid var(--line2);background:radial-gradient(circle at 50% 38%,#1c2331,#0b0d12);
+ border:1px solid var(--line2);background:radial-gradient(circle at 50% 38%,#241d10,#0b0d12);
  display:grid;place-items:center}
 .rframe img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
 .rframe.sq{aspect-ratio:1/1}
@@ -248,7 +249,7 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
 .hint strong{color:var(--gold2);cursor:pointer}
 /* ---- banners ---- */
 .banner{border-radius:var(--r-sm);padding:13px 16px;margin:16px 0;font-size:13.5px;
- border-left:3px solid var(--info);background:rgba(122,169,232,.08);color:var(--txt)}
+ border-left:3px solid var(--info);background:rgba(230,193,105,.08);color:var(--txt)}
 .banner.warn{border-left-color:var(--warn);background:rgba(224,181,103,.09)}
 .banner.bad{border-left-color:var(--bad);background:rgba(224,122,139,.10)}
 .banner.ok{border-left-color:var(--ok);background:rgba(230,193,105,.09)}
@@ -262,7 +263,7 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
 .badge.ok,.confirmada{background:rgba(230,193,105,.16);color:var(--ok)}
 .badge.warn,.ambigua,.declarada{background:rgba(224,181,103,.16);color:var(--warn)}
 .badge.bad,.desconocida{background:rgba(224,122,139,.16);color:var(--bad)}
-.badge.info{background:rgba(122,169,232,.16);color:var(--info)}
+.badge.info{background:rgba(230,193,105,.16);color:var(--info)}
 /* ---- recibo de envio (/cuenta) ---- */
 .payline{display:flex;justify-content:space-between;gap:12px;padding:9px 0;
  border-bottom:1px solid var(--line);font-size:13px}
@@ -293,7 +294,7 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
 .ring{--p:0;width:54px;height:54px;border-radius:50%;flex:0 0 auto;
  background:conic-gradient(var(--gold) calc(var(--p)*1%),rgba(255,255,255,.06) 0);
  display:grid;place-items:center;position:relative}
-.ring::after{content:"";position:absolute;inset:6px;border-radius:50%;background:#141821}
+.ring::after{content:"";position:absolute;inset:6px;border-radius:50%;background:#16110a}
 .ring b{position:relative;font-size:12px;color:var(--gold2)}
 .gauge .k{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--dim2)}
 .gauge .v{font-size:15px;font-weight:700}
@@ -350,11 +351,11 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
 .item .sl{font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--dim2)}
 .item .rar{position:absolute;top:8px;left:8px;font-size:9.5px;font-weight:800;
  padding:2px 7px;border-radius:999px;letter-spacing:.4px}
-.rar.BLUE{background:rgba(122,169,232,.9);color:#0d1420}
+.rar.BLUE{background:rgba(230,193,105,.9);color:#0d1420}
 .rar.PURPLE{background:rgba(179,192,234,.9);color:#141a2c}
 .rar.GOLD,.rar.RED{background:linear-gradient(92deg,var(--goldw),#c9a94f);color:#1a1408}
 .rar.ORANGE{background:rgba(226,168,120,.9);color:#241a10}
-.rar.GRAY,.rar.DEFAULT{background:rgba(154,164,189,.85);color:#141821}
+.rar.GRAY,.rar.DEFAULT{background:rgba(176,166,140,.85);color:#16110a}
 /* ---- modal ---- */
 .modal{position:fixed;inset:0;background:rgba(3,4,8,.78);backdrop-filter:blur(6px);
  display:none;align-items:center;justify-content:center;padding:18px;z-index:60}
@@ -579,7 +580,7 @@ header.top{-webkit-backdrop-filter:blur(14px) saturate(140%);
    provoca jank en GPU modestas. Donde no hay ``backdrop-filter``, los paneles
    caen a un fondo opaco equivalente en vez de quedar translucidos y sucios. */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
- .panel,.resultcard,.pcard,.stat,.gauge,.slot,.adslot,header.top{background:#12141a}
+ .panel,.resultcard,.pcard,.stat,.gauge,.slot,.adslot,header.top{background:#14100a}
 }
 /* Acento neon cian en los bordes activos y el foco, junto al dorado. */
 nav.menu a.on{border-color:rgba(230,193,105,.45);
@@ -640,8 +641,8 @@ border-radius:var(--r-sm);padding:16px;margin-bottom:14px}
  radial-gradient(110% 120% at 0% 100%,rgba(201,163,77,.07),transparent 60%)}
 .wing-neon{--wing:radial-gradient(120% 130% at 50% 0%,rgba(240,215,155,.15),transparent 64%),
  radial-gradient(100% 120% at 10% 100%,rgba(230,193,105,.06),transparent 60%)}
-.wing-cyan{--wing:radial-gradient(120% 130% at 85% 5%,rgba(122,169,232,.14),transparent 62%),
- radial-gradient(110% 120% at 0% 100%,rgba(122,169,232,.06),transparent 60%)}
+.wing-cyan{--wing:radial-gradient(120% 130% at 85% 5%,rgba(230,193,105,.14),transparent 62%),
+ radial-gradient(110% 120% at 0% 100%,rgba(230,193,105,.06),transparent 60%)}
 .wing-violet{--wing:radial-gradient(120% 130% at 15% 0%,rgba(176,138,60,.15),transparent 62%),
  radial-gradient(110% 120% at 100% 100%,rgba(200,150,220,.07),transparent 60%)}
 .wing-rose{--wing:radial-gradient(120% 130% at 90% 0%,rgba(224,122,139,.13),transparent 62%),
@@ -658,8 +659,8 @@ border-radius:var(--r-sm);padding:16px;margin-bottom:14px}
   radial-gradient(110% 120% at 100% 100%,rgba(230,193,105,.05),transparent 60%)}
 .wrap>*:nth-child(5n+2).card,.wrap>*:nth-child(5n+2).panel,
 .wrap-app>*:nth-child(5n+2).card,.wrap-app>*:nth-child(5n+2).panel{
- --wing:radial-gradient(120% 130% at 85% 5%,rgba(122,169,232,.13),transparent 62%),
-  radial-gradient(110% 120% at 0% 100%,rgba(122,169,232,.05),transparent 60%)}
+ --wing:radial-gradient(120% 130% at 85% 5%,rgba(230,193,105,.13),transparent 62%),
+  radial-gradient(110% 120% at 0% 100%,rgba(230,193,105,.05),transparent 60%)}
 .wrap>*:nth-child(5n+3).card,.wrap>*:nth-child(5n+3).panel,
 .wrap-app>*:nth-child(5n+3).card,.wrap-app>*:nth-child(5n+3).panel{
  --wing:radial-gradient(120% 130% at 12% 0%,rgba(110,196,164,.12),transparent 62%),
@@ -731,6 +732,10 @@ body[data-shell="app"] .appcard .banner svg{height:118px}
  letter-spacing:.5px;text-shadow:0 3px 18px rgba(0,0,0,.6)}
 .pfhandle{font-family:var(--fsans);font-size:12.5px;font-weight:600;
  color:var(--dim2);letter-spacing:0}
+/* Medalla de rango en la cabecera del perfil: es el unico sitio donde se pinta
+   el rango de actividad, para que el feed quede limpio. */
+.pfrank{margin:7px 0 0}
+.pfrank .gx-rankbadge{font-size:11px;padding:2px 9px 2px 6px}
 .pfmeta{margin:6px 0 0;font-size:12.5px;color:var(--dim)}
 .pffull{margin:3px 0 0;font-size:11.5px;color:var(--dim2)}
 .pfbio{margin:14px 18px 0;font-size:13.5px;line-height:1.6;color:var(--txt);
@@ -877,9 +882,21 @@ body[data-shell="app"] .appcard .banner svg{height:118px}
 /* Muestra de marco: un anillo del color de la coleccion con el halo dentro.
    Es un adorno de la rejilla, no un avatar: solo comunica el color elegido. */
 .avfrm{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;
- background:radial-gradient(circle at 50% 35%,#1c2331,#12141a)}
+ background:radial-gradient(circle at 50% 35%,#241d10,#14100a)}
 .avfrm-in{width:26px;height:26px;border-radius:50%;display:block;opacity:.85}
 .avfrm-off{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.14)}
+/* Marco de recompensa bloqueado: se ve la muestra y como se gana, pero no es
+   un boton. El candado va en la etiqueta, no encima del aro. */
+.avcell.locked{display:flex;flex-direction:column;align-items:center;gap:7px;
+ padding:11px 6px;border-radius:14px;color:var(--dim2);
+ border:1px dashed rgba(185,140,255,.35);
+ background:linear-gradient(180deg,rgba(185,140,255,.06),rgba(0,0,0,.18))}
+.avcell.locked .avnm{font-size:11.5px;font-weight:700;color:var(--dim)}
+.avcell.locked .avlock{display:inline-flex;align-items:center;gap:4px;
+ font-size:9.5px;line-height:1.3;text-align:center;color:#b98cff}
+.avcell.locked .avlock svg{width:11px;height:11px}
+.avcell.locked.on{border-style:solid;border-color:var(--gold2);
+ box-shadow:0 0 0 1px rgba(230,193,105,.35),0 6px 16px -10px var(--gold2)}
 /* Marca de "elegido" sobre la celda activa: un punto dorado con el visto.
    Va en CSS y no en el marcado para que el POST que guarda la clave siga
    siendo el unico contrato entre la rejilla y el servidor. */
@@ -1038,7 +1055,7 @@ text-decoration:none;color:var(--txt)}
 .danger{background:var(--bad);color:#1a0f12}
 .ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
 /* Request lifecycle states, used by the admin request table. */
-.recibida,.en_cola{background:rgba(122,169,232,.16);color:var(--info)}
+.recibida,.en_cola{background:rgba(230,193,105,.16);color:var(--info)}
 .enviada_por_proveedor{background:rgba(201,163,77,.18);color:var(--vio2)}
 .incierta,.no_disponible,.paused{background:rgba(224,181,103,.16);color:var(--warn)}
 .rechazada,.error{background:rgba(224,122,139,.16);color:var(--bad)}
@@ -1049,7 +1066,7 @@ text-decoration:none;color:var(--txt)}
 .brand .nm i{color:var(--gold);font-style:normal}
 .brand .nm u{color:var(--gold2);text-decoration:none}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--warn); box-shadow:none}
-.hero::before{content:"";position:absolute;inset:0;pointer-events:none; background: radial-gradient(520px 200px at 15% 0%,rgba(230,193,105,.13),transparent 70%), radial-gradient(400px 180px at 100% 100%,rgba(122,169,232,.08),transparent 70%)}
+.hero::before{content:"";position:absolute;inset:0;pointer-events:none; background: radial-gradient(520px 200px at 15% 0%,rgba(230,193,105,.13),transparent 70%), radial-gradient(400px 180px at 100% 100%,rgba(230,193,105,.08),transparent 70%)}
 .hero>*{position:relative}
 h1.title{font-size:clamp(25px,6.2vw,40px);margin:0 0 8px;letter-spacing:.6px; font-weight:800;line-height:1.05}
 h1.title em{font-style:normal;background:linear-gradient(90deg,var(--gold2),var(--gold)); -webkit-background-clip:text;background-clip:text;color:transparent}
@@ -1058,29 +1075,41 @@ h1.title em{font-style:normal;background:linear-gradient(90deg,var(--gold2),var(
 .autoreg .tag{border:1px solid var(--line2);background:var(--panel);border-radius:999px; padding:4px 10px;font-weight:600}
 .panel.sq{border-radius:6px}
 .panel h2{font-size:15px;margin:0 0 12px;letter-spacing:.4px}
-.pcard .cover{height:96px;background: linear-gradient(120deg,rgba(230,193,105,.22),transparent 60%), linear-gradient(300deg,rgba(122,169,232,.16),transparent 60%),#131316; border-bottom:1px solid var(--line)}
+.pcard .cover{height:96px;background: linear-gradient(120deg,rgba(230,193,105,.22),transparent 60%), linear-gradient(300deg,rgba(230,193,105,.16),transparent 60%),#15110b; border-bottom:1px solid var(--line)}
 .pcard .body{padding:0 18px 18px;margin-top:-46px}
 .prow{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap}
 .pid{min-width:0;flex:1 1 220px;padding-bottom:4px}
 .badge.gold{border-color:#8a7442;color:var(--goldw);background:rgba(230,193,105,.08)}
-.tile{border:1px solid var(--line);border-radius:15px;background:linear-gradient(180deg,#1a1408,#131316); padding:11px;cursor:pointer;text-align:left;color:var(--txt);display:flex;flex-direction:column; gap:9px;transition:transform .12s ease,border-color .12s ease;font:inherit}
+.tile{border:1px solid var(--line);border-radius:15px;background:linear-gradient(180deg,#1a1408,#15110b); padding:11px;cursor:pointer;text-align:left;color:var(--txt);display:flex;flex-direction:column; gap:9px;transition:transform .12s ease,border-color .12s ease;font:inherit}
 .tile:hover{transform:translateY(-2px);border-color:var(--gold3)}
 .tile:active{transform:translateY(0)}
-.tile .frame{position:relative;width:100%;aspect-ratio:1/1;border-radius:11px; background:radial-gradient(circle at 50% 40%,#1c2331,#131316);border:1px solid var(--line); display:flex;align-items:center;justify-content:center;overflow:hidden}
+.tile .frame{position:relative;width:100%;aspect-ratio:1/1;border-radius:11px; background:radial-gradient(circle at 50% 40%,#241d10,#15110b);border:1px solid var(--line); display:flex;align-items:center;justify-content:center;overflow:hidden}
 .tile .frame img{width:100%;height:100%;object-fit:contain;display:block; opacity:0;transition:opacity .35s ease}
 .tile .frame img.on{opacity:1}
 .tile .frame .noimg{color:var(--dim2);font-size:10.5px;text-align:center;padding:8px;line-height:1.35}
+/* M94 — tarjeta de referidos del panel de cuenta. */
+.refcode{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.refcode code{
+  font-family:var(--fcond);font-size:20px;font-weight:800;letter-spacing:2px;
+  color:#f6e6bd;padding:7px 14px;border-radius:11px;
+  background:rgba(230,193,105,.08);
+  box-shadow:inset 0 0 0 1px rgba(230,193,105,.35)}
+#referrals .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:10px}
+#referrals .tile{cursor:default;gap:4px}
+#referrals .tile:hover{transform:none}
+#referrals .tile .k{font-size:11.5px;color:var(--dim2)}
+#referrals .tile .v{font-size:22px;font-weight:800}
 .tile .tname{font-size:13px;font-weight:700;line-height:1.3;margin:0; display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden; min-height:2.6em}
 .tile .tmeta{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .tile .slot{font-size:10px;letter-spacing:.6px;text-transform:uppercase;color:var(--dim2); font-weight:700}
 .r-PURPLE .frame{border-color:#9b8ce0}
-.r-BLUE .frame{border-color:#7aa9e8}
+.r-BLUE .frame{border-color:#d9a94d}
 .r-GREEN .frame{border-color:var(--gold2)}
 .r-GOLD .frame{border-color:var(--goldw)}
 .r-RED .frame{border-color:#e07a8b}
 .r-ORANGE .frame{border-color:#e2a878}
 .empty svg{width:52px;height:52px;opacity:.5;margin-bottom:12px}
-.modal .big{width:100%;aspect-ratio:1/1;border-radius:15px;background:#131316; border:1px solid var(--line);display:flex;align-items:center;justify-content:center; overflow:hidden;margin-bottom:14px}
+.modal .big{width:100%;aspect-ratio:1/1;border-radius:15px;background:#15110b; border:1px solid var(--line);display:flex;align-items:center;justify-content:center; overflow:hidden;margin-bottom:14px}
 .modal .big img{width:100%;height:100%;object-fit:contain}
 .modal h3{margin:0 0 4px;font-size:18px}
 .top{position:sticky;top:0;z-index:20;backdrop-filter:blur(10px); background:rgba(14,17,22,.82);border-bottom:1px solid var(--line)}
@@ -1324,7 +1353,7 @@ body[data-shell="app"] .hero img{border-radius:inherit}
 .i3d.violet{--i3a:#cbb2ff;--i3b:#8b5cf6;--i3c:#4c2a9e;
  --i3glow:rgba(168,120,232,.6)}
 .i3d.cyan{--i3a:#b6e6ff;--i3b:#38a9e8;--i3c:#1c5f8c;
- --i3glow:rgba(122,169,232,.6)}
+ --i3glow:rgba(230,193,105,.6)}
 .i3d.rose{--i3a:#ffc3e0;--i3b:#e0629f;--i3c:#8e2f5e;
  --i3glow:rgba(214,120,190,.55)}
 .i3d.emerald{--i3a:#b7f2d8;--i3b:#2fb587;--i3c:#136b52;
@@ -1582,6 +1611,15 @@ body[data-shell="app"] .appbar .inner{max-width:480px}
    borde superior siempre nace del borde inferior de la barra, sin subir ni
    solaparse con ella. */
 .mnav{position:static;flex:0 0 auto;order:-1}
+/* Acceso compacto a Ajustes: ocupa el sitio del antiguo boton hamburguesa, con
+   el mismo tamano para no mover la cabecera, pero lleva a la pantalla dedicada
+   en vez de abrir un panel encima de la pagina. */
+.mset{position:static;flex:0 0 auto;order:-1;width:40px;height:40px;
+ display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;
+ background:var(--nav-item);color:var(--txt);text-decoration:none;
+ transition:border-color .15s,color .15s}
+.mset:hover,.mset:focus-visible{border-color:var(--gold2);color:var(--gold2)}
+.mset svg{width:20px;height:20px}
 .mnav>summary{list-style:none;width:40px;height:40px;display:grid;place-items:center;
  border:1px solid var(--line);border-radius:12px;background:var(--nav-item);
  color:var(--txt);cursor:pointer;transition:border-color .15s,color .15s}
@@ -1677,15 +1715,21 @@ body[data-shell="app"] .appbar .inner{max-width:480px}
 .coinfab.gate>summary::-webkit-details-marker{display:none}
 .coinfab.gate[open] .coingate{opacity:1;transform:none;pointer-events:auto}
 .coingate{position:absolute;right:0;bottom:calc(100% + 12px);width:min(288px,78vw);
- display:flex;flex-direction:column;gap:6px;padding:15px 16px;border-radius:18px;
+ display:flex;flex-direction:column;gap:8px;padding:16px 17px;border-radius:16px;
  opacity:0;transform:translateY(6px);pointer-events:none;
  transition:opacity .18s ease,transform .18s ease;
  background:linear-gradient(180deg,rgba(30,30,36,.97),rgba(14,15,19,.98));
  border:1px solid rgba(230,193,105,.34);
  box-shadow:0 26px 60px -28px rgba(0,0,0,.98),inset 0 1px 0 rgba(255,255,255,.05)}
-.coingate .cgt{margin:0;font-size:14px;font-weight:800;color:var(--gold2)}
-.coingate .cgb{margin:0;font-size:12.5px;line-height:1.5;color:var(--dim)}
-.coingate .abtn{margin-top:10px}
+.coingate .cgt{margin:0;font-size:14px;font-weight:800;color:var(--gold2);line-height:1.3}
+.coingate .cgb{margin:0;font-size:12.5px;line-height:1.55;color:var(--dim)}
+.coingate .abtn{margin-top:6px;width:100%;min-height:42px;line-height:1.2;
+ text-align:center;white-space:normal}
+/* En pantallas estrechas el aviso ocupa el ancho disponible bajo el boton y no
+   se aprieta contra el borde: margenes simetricos y nada de solapes. */
+@media (max-width:420px){
+  .coingate{width:calc(100vw - 28px);max-width:320px;padding:15px 16px}
+}
 @media (prefers-reduced-motion:reduce){.coingate{transition:none}}
 /* La consola lleva barra inferior fija: el boton se aparta a la derecha para no
    competir con las pestanas. */
@@ -1695,8 +1739,12 @@ body[data-shell="app"] .coinfab{bottom:calc(var(--tabh) + 16px);right:14px;
 /* Insignia de cuenta oficial verificada, reutilizable en cualquier pagina.
    El color sigue al texto para funcionar igual sobre la consola oscura y
    sobre el feed claro, sin declarar dos paletas. */
-.gx-verified{display:inline-flex;color:#1877F2;vertical-align:middle}
-.gx-verified-inline{display:inline-flex;vertical-align:middle;color:#1877F2}
+/* La insignia sigue al dorado de marca, no a un azul ajeno a la paleta: la
+   identidad es Dark & Gold y un sello azul era la ultima superficie que
+   desentonaba. ``currentColor`` deja que el contenedor decida el tono. */
+.gx-verified{display:inline-flex;color:var(--gold2);vertical-align:middle}
+.gx-verified-inline{display:inline-flex;vertical-align:middle;color:var(--gold2)}
+.gx-seal{color:var(--gold2)}
 
 /* --- Portada social (feed), tema Galaxy (Dark & Gold) ---------------------
    Vive aqui y no en su propio modulo porque la regla del proyecto es una sola
@@ -1708,9 +1756,8 @@ body[data-shell="app"] .coinfab{bottom:calc(var(--tabh) + 16px);right:14px;
 body.gx-feed{
   background:
     radial-gradient(1100px 600px at 12% -8%, rgba(230,193,105,.10) 0%, transparent 60%),
-    radial-gradient(900px 520px at 88% 0%, rgba(90,116,234,.09) 0%, transparent 55%),
-    linear-gradient(180deg,#0a0b0e 0%,#0d1017 100%);
-  color:#e9edf5; min-height:100vh;
+    linear-gradient(180deg,#0a0b0e 0%,#100c07 100%);
+  color:#efe8d8; min-height:100vh;
   /* Radio unico de la familia de tarjetas del feed: antes cada bloque eligio el
      suyo (14/18/20 px) y el conjunto se leia desigual. El hero conserva un
      radio mayor porque es la pieza destacada, no una tarjeta mas. */
@@ -1720,9 +1767,9 @@ body.gx-feed{
   --gx-card:rgba(24,25,31,.62);
   --gx-line:rgba(230,193,105,.20);
   --gx-line-soft:rgba(255,255,255,.09);
-  --gx-txt:#e9edf5;
-  --gx-dim2:#a8b2c4;
-  --gx-dim3:#7a86a0;
+  --gx-txt:#efe8d8;
+  --gx-dim2:#b3a892;
+  --gx-dim3:#8a8070;
 }
 body.gx-feed .foot{color:var(--gx-dim3)}
 .gx-wrap{max-width:1120px;margin:0 auto;padding:22px 16px 64px}
@@ -1758,7 +1805,7 @@ body.gx-feed .foot{color:var(--gx-dim3)}
 }
 .gx-hero h1{
   margin:14px 0 8px;font-size:clamp(30px,5vw,46px);line-height:1.05;
-  letter-spacing:-.02em;color:#f3f6fc;
+  letter-spacing:-.02em;color:#f6e6bd;
 }
 .gx-lead{margin:0 0 18px;color:var(--gx-dim2);font-size:16px;max-width:62ch}
 .gx-btn{
@@ -1807,7 +1854,7 @@ body.gx-feed .foot{color:var(--gx-dim3)}
 .gx-compose-main{flex:1;min-width:0}
 .gx-cav-big{flex:0 0 44px;width:44px;height:44px;border-radius:50%;overflow:hidden;
   display:grid;place-items:center;border:1px solid var(--gx-line);
-  background:radial-gradient(circle at 50% 35%,#1c2331,#12141a)}
+  background:radial-gradient(circle at 50% 35%,#241d10,#14100a)}
 .gx-cav-big svg{width:44px;height:44px}
 .gx-btn svg{vertical-align:-3px;margin-right:2px}
 .gx-row input,.gx-row select{
@@ -1816,6 +1863,18 @@ body.gx-feed .foot{color:var(--gx-dim3)}
 }
 .gx-row input{width:150px}
 .gx-row .gx-btn{margin-left:auto}
+/* M94: fila de adjuntos del compositor. Los botones son etiquetas de un input
+   de fichero oculto; el estado de la subida se anuncia en la nota. */
+.gx-row-media{gap:8px}
+.gx-attach{
+  display:inline-flex;align-items:center;gap:6px;cursor:pointer;
+  font-size:12.5px;font-weight:650;color:var(--gx-dim2);
+  padding:7px 12px;border-radius:10px;
+  box-shadow:inset 0 0 0 1px var(--gx-line-soft);
+  transition:color .15s,box-shadow .15s}
+.gx-attach:hover{color:var(--gold2);box-shadow:inset 0 0 0 1px rgba(230,193,105,.45)}
+.gx-attach-note{font-size:12px;color:var(--gx-dim3);align-self:center}
+.gx-attach-note:empty{display:none}
 .gx-guest{display:flex;flex-direction:column;gap:12px}
 .gx-guest p{margin:0;color:var(--gx-dim2);font-size:14px}
 .gx-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -1833,17 +1892,45 @@ body.gx-feed .foot{color:var(--gx-dim3)}
 }
 .gx-av .avsvg,.gx-cav .avsvg{width:100%;height:100%;display:block;border-radius:50%}
 .gx-av-ver{
-  box-shadow:0 0 0 2px #1877F2,0 0 12px rgba(24,119,242,.55);
+  box-shadow:0 0 0 2px var(--gold2),0 0 12px var(--halo-gold);
 }
 .gx-cav .avsvg{width:26px;height:26px}
 .gx-body{min-width:0;flex:1}
 .gx-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.gx-name{font-weight:700;color:#f3f6fc;font-size:15px}
+/* M94: la cabecera pasa a ser avatar + columna (nombre arriba, meta debajo).
+   El nombre y el boton de seguir comparten linea, como en un muro social. */
+.gx-head{align-items:flex-start;flex-wrap:nowrap;gap:11px}
+.gx-who{min-width:0;flex:1}
+.gx-nameline{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.gx-meta{margin-left:0}
+.gx-follow{margin:0 0 0 auto;display:inline-flex}
+.gx-fbtn{
+  border:0;cursor:pointer;font:inherit;font-size:12.5px;font-weight:700;
+  padding:5px 13px;border-radius:999px;color:#231703;
+  background:linear-gradient(140deg,#ffe9b8,#e6c169 60%,#c9a34d);
+  transition:filter .15s,transform .08s}
+.gx-fbtn:hover{filter:brightness(1.08)}
+.gx-fbtn:active{transform:scale(.97)}
+.gx-fbtn-on{
+  background:transparent;color:var(--gx-dim2);
+  box-shadow:inset 0 0 0 1px var(--gx-line-soft)}
+.gx-fbtn-on:hover{color:#ff9b9b;box-shadow:inset 0 0 0 1px rgba(214,80,80,.5)}
+/* M94: la media sale del padding de la tarjeta (full-bleed) para que su borde
+   toque el de la tarjeta. Es la division visual que separa una publicacion de
+   la siguiente; el margen lateral se anula solo en este bloque. */
+.gx-media{
+  margin:12px -16px -4px;padding:0;overflow:hidden;
+  background:rgba(0,0,0,.28)}
+.gx-media img,.gx-media video{
+  display:block;width:100%;height:auto;max-height:70vh;object-fit:cover}
+.gx-media-clip video{background:#000}
+@media(max-width:560px){.gx-media{margin:11px -14px -4px}}
+.gx-name{font-weight:700;color:#f6e6bd;font-size:15px}
 a.gx-name{text-decoration:none}
 a.gx-name:hover{color:var(--goldw);text-decoration:underline}
 .gx-handle{color:var(--gx-dim3);font-size:13px}
 .gx-meta{color:var(--gx-dim3);font-size:12.5px;margin-left:auto}
-.gx-text{margin:7px 0 0;color:#dde3ee;font-size:15px;line-height:1.55;word-wrap:break-word}
+.gx-text{margin:7px 0 0;color:#ddd3c0;font-size:15px;line-height:1.55;word-wrap:break-word}
 .gx-del{margin:0}
 .gx-del button{
   border:0;background:transparent;color:var(--gx-dim3);cursor:pointer;font-size:19px;
@@ -1854,7 +1941,7 @@ a.gx-name:hover{color:var(--goldw);text-decoration:underline}
   text-align:center;padding:38px 20px;border-radius:var(--gx-r);
   background:var(--gx-card);border:1px dashed rgba(230,193,105,.3);color:var(--gx-dim2);
 }
-.gx-empty h3{margin:0 0 6px;color:#f3f6fc}
+.gx-empty h3{margin:0 0 6px;color:#f6e6bd}
 .gx-empty p{margin:0;font-size:14px}
 .gx-side{display:flex;flex-direction:column;gap:14px}
 .gx-card{
@@ -1863,7 +1950,7 @@ a.gx-name:hover{color:var(--goldw);text-decoration:underline}
   border:1px solid var(--gx-line-soft);border-radius:var(--gx-r);padding:16px 18px;
   box-shadow:0 18px 44px -34px rgba(0,0,0,.95);
 }
-.gx-card h3{margin:0 0 7px;font-size:14.5px;color:#f3f6fc}
+.gx-card h3{margin:0 0 7px;font-size:14.5px;color:#f6e6bd}
 .gx-dim{margin:0;color:var(--gx-dim2);font-size:13.5px;line-height:1.5}
 
 /* Barra de acciones: reaccionar y comentar. Los dos gestos viven bajo el texto,
@@ -1916,8 +2003,8 @@ a.gx-name:hover{color:var(--goldw);text-decoration:underline}
   place-items:center;font-size:10.5px;font-weight:750;color:#231703;
   background:linear-gradient(140deg,#ffe9b8,#e6c169 60%,#c9a34d)}
 .gx-cbody{min-width:0;flex:1;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
-.gx-cname{font-weight:700;font-size:13px;color:#f3f6fc}
-.gx-ctext{margin:0;font-size:13.5px;color:#dde3ee;line-height:1.45;
+.gx-cname{font-weight:700;font-size:13px;color:#f6e6bd}
+.gx-ctext{margin:0;font-size:13.5px;color:#ddd3c0;line-height:1.45;
   word-wrap:break-word;flex:1 1 100%}
 .gx-cform{display:flex;gap:8px;align-items:center}
 .gx-cform input{
@@ -1958,7 +2045,7 @@ a.gx-name:hover{color:var(--goldw);text-decoration:underline}
 }
 .gx-toast{
   display:flex;align-items:center;gap:8px;flex-wrap:wrap;
-  font-size:13px;color:#dde3ee;
+  font-size:13px;color:#ddd3c0;
   background:linear-gradient(180deg,rgba(30,30,36,.95),rgba(16,17,21,.97));
   backdrop-filter:blur(14px);
   -webkit-backdrop-filter:blur(14px);
@@ -1999,14 +2086,14 @@ body[data-shell="app"] .tabdock{display:none}
  height:var(--tabh);border-radius:16px 16px 0 0;
  background:
   radial-gradient(130% 160% at 50% 132%,rgba(230,193,105,.15),transparent 62%),
-  radial-gradient(90% 140% at 8% 120%,rgba(122,169,232,.10),transparent 60%),
+  radial-gradient(90% 140% at 8% 120%,rgba(230,193,105,.10),transparent 60%),
   linear-gradient(180deg,rgba(23,27,33,.72),rgba(7,9,12,.94));
  -webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);
  border-top:1px solid rgba(230,193,105,.15);
  box-shadow:0 -12px 32px -20px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.04);
  box-sizing:border-box;padding-bottom:env(safe-area-inset-bottom)}
 .tabdock a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;
- padding:5px 2px 4px;color:#7a86a0;font-size:9.5px;font-weight:600;
+ padding:5px 2px 4px;color:#8a8070;font-size:9.5px;font-weight:600;
  text-decoration:none;min-height:var(--tabh);transition:color .15s}
 .tabdock a svg{width:19px;height:19px}
 .tabdock a[aria-current="page"]{color:#e6c169}
@@ -2030,7 +2117,7 @@ body{font-family:var(--fbody);-webkit-tap-highlight-color:transparent}
  letter-spacing:.4px;color:#f6e6bd;
  text-shadow:0 0 18px rgba(230,193,105,.35),0 1px 0 rgba(0,0,0,.5)}
 /* Nivel 2: subtitulos y botones, peso medio y limpios. */
-.gx-sub,.lvl2{font-family:var(--fbody);font-weight:600;letter-spacing:.2px;color:#e9edf5}
+.gx-sub,.lvl2{font-family:var(--fbody);font-weight:600;letter-spacing:.2px;color:#efe8d8}
 /* Nivel 3: cuerpo y descripciones, optimizado para lectura movil. */
 .gx-body-text,.lvl3{font-family:var(--fbody);font-weight:400;font-size:14.5px;
  line-height:1.6;color:var(--dim)}
@@ -2054,13 +2141,44 @@ button:active,a:active,.gx-btn:active,.abtn:active{transition:transform .08s eas
  animation:hudpulse 1.8s ease-in-out infinite}
 @keyframes hudpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.8)}}
 @media(prefers-reduced-motion:reduce){.hud-dot{animation:none}}
-/* --- Esfera de oro del boton flotante ---------------------------- */
+/* --- Esfera de oro del boton flotante: 3D real con anillo giratorio ------
+   El boton exterior queda transparente: la esfera vive en ``.cficon``. El
+   relieve sale de tres capas de sombra (luz superior, oclusion inferior y un
+   halo dorado) mas un degradado radial descentrado, que es lo que hace leer la
+   pieza como una moneda con volumen y no como un circulo plano. La animacion
+   toca solo ``transform`` y ``opacity`` (nada de layout) para no costar en
+   moviles, y se apaga con ``prefers-reduced-motion``. */
 .coinfab .cficon svg{display:none}
-.coinfab .cficon{width:44px;height:44px;border-radius:50%;
+.coinfab .cficon{position:relative;width:46px;height:46px;border-radius:50%;
  background:
-  radial-gradient(circle at 34% 28%,#fff6d8 0%,#ffd95e 26%,#e6a91d 62%,#8a5f0a 100%);
- box-shadow:0 0 0 2px rgba(255,232,140,.55),0 0 26px rgba(255,215,0,.5),
-  inset 0 -6px 12px rgba(120,80,0,.55),inset 0 5px 10px rgba(255,255,255,.4)}
+  radial-gradient(circle at 32% 26%,#fffdf3 0%,#ffeaa6 16%,#ffd25e 40%,
+   #e0a11c 66%,#9c6a0c 88%,#6b4705 100%);
+ box-shadow:
+  inset 0 2px 3px rgba(255,255,255,.85),
+  inset 0 -7px 12px rgba(90,58,0,.6),
+  inset 0 0 0 1px rgba(255,236,170,.5),
+  0 10px 20px -8px rgba(0,0,0,.85),
+  0 0 22px -2px rgba(255,206,84,.55)}
+/* Anillo perimetrico que gira despacio (una vuelta cada 20 s). La mascara deja
+   visible solo el filo exterior, asi el brillo recorre el borde sin tapar la
+   cara de la moneda. */
+.coinfab .cficon::before{content:"";position:absolute;inset:-6px;
+ border-radius:50%;pointer-events:none;
+ background:conic-gradient(from 0deg,rgba(255,226,140,0) 0deg,
+  rgba(255,236,158,.95) 36deg,rgba(255,226,140,0) 100deg);
+ -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 1px));
+ mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 1px));
+ animation:coinring 20s linear infinite}
+/* Brillo especular fijo en la cara superior: late muy suave, una vez por ciclo. */
+.coinfab .cficon::after{content:"";position:absolute;left:22%;top:12%;
+ width:46%;height:34%;border-radius:50%;pointer-events:none;
+ background:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.9),
+  rgba(255,255,255,0) 70%);
+ animation:coinsheen 20s ease-in-out infinite}
+@keyframes coinring{to{transform:rotate(360deg)}}
+@keyframes coinsheen{0%,86%,100%{opacity:.5}93%{opacity:.95}}
+@media(prefers-reduced-motion:reduce){
+ .coinfab .cficon::before,.coinfab .cficon::after{animation:none}}
 .coinfab{background:transparent;border:0;box-shadow:none}
 /* --- Menu lateral deslizante ----------------------------
    Antes el desplegable caia centrado bajo el boton y tapaba la cabecera. Ahora
@@ -2115,7 +2233,7 @@ button:active,a:active,.gx-btn:active,.abtn:active{transition:transform .08s eas
  display:grid;place-items:center}
 .dcard-av .avsvg{width:100%;height:100%;display:block}
 .dcard-id{min-width:0;flex:1}
-.dcard-id h3{margin:0 0 3px;font-size:15.5px;color:#f3f6fc}
+.dcard-id h3{margin:0 0 3px;font-size:15.5px;color:#f6e6bd}
 .dcard-link{color:inherit;text-decoration:none}
 .dcard-link:hover{color:var(--goldw);text-decoration:underline}
 .dcard-meta{margin:0;font-size:12px;color:var(--goldw);font-weight:600}
@@ -2132,17 +2250,38 @@ button:active,a:active,.gx-btn:active,.abtn:active{transition:transform .08s eas
 .faq{background:var(--gx-card);border:1px solid var(--gx-line-soft);
  border-radius:var(--gx-r);padding:2px 4px}
 .faq>summary{list-style:none;cursor:pointer;padding:13px 14px;font-weight:650;
- font-size:14.5px;color:#f3f6fc;display:flex;align-items:center;gap:9px}
+ font-size:14.5px;color:#f6e6bd;display:flex;align-items:center;gap:9px}
 .faq>summary::-webkit-details-marker{display:none}
 .faq>summary::before{content:"+";color:var(--gold2);font-weight:800;font-size:16px;
  width:16px;text-align:center;flex:0 0 auto}
 .faq[open]>summary::before{content:"–"}
 .faq>summary:hover{color:var(--goldw)}
 .faq>p{margin:0;padding:0 14px 14px 39px}
+/* --- Pantalla de Ajustes (/cuenta/ajustes) -------------------------------- */
+.settitle{margin:18px 0 6px;font-size:26px;font-weight:850;letter-spacing:-.5px;
+ color:#f6e6bd}
+.setcard{padding:6px 4px 4px;margin-top:14px}
+.setcard-h{margin:0;padding:14px 16px 8px;font-size:11px;font-weight:800;
+ text-transform:uppercase;letter-spacing:.11em;color:var(--gold2)}
+.setrow{display:flex;align-items:center;gap:13px;padding:13px 16px;
+ text-decoration:none;color:var(--txt);border-top:1px solid var(--gx-line-soft);
+ transition:background .15s,color .15s}
+.setrow:first-of-type{border-top:0}
+.setrow:hover,.setrow:focus-visible{background:rgba(230,193,105,.07);color:#fff}
+.setrow-ic{flex:0 0 auto;width:38px;height:38px;border-radius:11px;display:grid;
+ place-items:center;background:rgba(230,193,105,.11);color:var(--gold2)}
+.setrow-ic svg{width:19px;height:19px}
+.setrow-tx{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+.setrow-t{font-size:14.5px;font-weight:700;color:var(--txt)}
+.setrow-s{font-size:12.5px;color:var(--dim);line-height:1.4}
+.setrow-arw{flex:0 0 auto;color:var(--dim2);display:grid;place-items:center}
+.setrow-arw svg{width:18px;height:18px}
+@media(max-width:420px){.setrow{padding:12px 13px;gap:11px}
+ .setrow-ic{width:34px;height:34px}.settitle{font-size:24px}}
 """
 
 #: La hoja unica del sitio: el estilo premium mas el armazon compartido.
-PREMIUM_STYLE = PREMIUM_STYLE + SHELL_CSS + _TABDOCK_CSS + _M97_CSS
+PREMIUM_STYLE = PREMIUM_STYLE + SHELL_CSS + _TABDOCK_CSS + _M97_CSS + HOF_CSS
 
 
 EMBLEM = (
@@ -2154,7 +2293,7 @@ EMBLEM = (
     'stroke-width="2.5"/>'
     '<path d="M32 14l4.6 10.4L47 26l-7.6 7.3 1.8 10.7L32 39.4 22.8 44l1.8-10.7L17 26l10.4-1.6z" '
     'fill="url(#g)"/>'
-    '<circle cx="32" cy="32" r="2.6" fill="#131316"/></svg>'
+    '<circle cx="32" cy="32" r="2.6" fill="#15110b"/></svg>'
 )
 
 #: Self-contained favicon: a gold shield on the dark theme, as an SVG data URI.
@@ -2383,7 +2522,8 @@ def head(title: str, *, body_attrs: str = "", description: str = "") -> str:
     )
     return (
         '<!doctype html><html lang="es"><head><meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1.0, '
+        'maximum-scale=1.0, user-scalable=no, viewport-fit=cover">'
         '<meta name="color-scheme" content="dark">'
         '<meta name="theme-color" content="#0a0b0e">'
         # Self-contained favicon: an inline SVG data URI. No request, no file to
@@ -2440,6 +2580,11 @@ def _mnav_icon(name: str) -> str:
         f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
         f'<path d="{d}"/></svg>'
     )
+
+
+#: Alias publico: la pantalla de Ajustes dibuja los mismos iconos que el antiguo
+#: desplegable, en el mismo trazo de 24x24 que el resto del tema.
+mnav_icon = _mnav_icon
 
 
 def drawer(*, active: str = "") -> str:
@@ -2567,6 +2712,7 @@ def header(
 
     links = (
         nav("/", "Inicio", "inicio")
+        + nav("/comunidad", "Comunidad", "comunidad")
         + nav("/perfiles", "Perfiles", "perfiles")
         + nav("/planes", "Planes", "planes")
         + nav("/herramientas", "Herramientas", "herramientas")
@@ -2579,8 +2725,11 @@ def header(
     )
     return (
         '<header class="appbar"><div class="inner">'
-        + drawer(active=active)
-        + '<a class="bmark" href="/galaxy">' + EMBLEM
+        + '<a class="mset" href="/cuenta/ajustes" aria-label="Ajustes" '
+        'title="Ajustes">'
+        + _mnav_icon("gear")
+        + "</a>"
+        + '<a class="bmark" href="/">' + EMBLEM
         + '<span class="bt"><span class="bname">GRIID</span>'
         '<span class="bsub">ONLINE</span></span></a>'
         + nav_html

@@ -3,7 +3,7 @@
 Reglas (todas configurables en :mod:`app.config`)
 -------------------------------------------------
 * Registro: bono de bienvenida de **20** creditos, una sola vez.
-* Anuncio recompensado: **+15** creditos, sin tope de acumulacion.
+* Anuncio recompensado: **+15** creditos, con tope de **10** al dia por cuenta.
 * Envio gratuito: cuesta **50** creditos y entrega **80** likes.
 * Cooldown: **1 hora** entre envios.
 * Tope diario: **3** envios por usuario y dia UTC (240 likes/dia).
@@ -30,13 +30,14 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from . import clips
 from . import sessions
 from .config import settings
-from .db import AdClaim, CreditLedger, User, begin_immediate
+from .db import AdClaim, CreditLedger, SessionLocal, User, begin_immediate
 from .domain import RequestSource
 from .service import submit_request
 
@@ -102,13 +103,45 @@ def issue_ad_token(user: User) -> str:
     )
 
 
+def ads_claimed_today(user_id: int, *, now: dt.datetime | None = None) -> int:
+    """Anuncios recompensados ya cobrados por la cuenta en el dia UTC.
+
+    Se cuenta desde ``ad_claims``, que ya registra cada cobro: el tope no lleva
+    un contador propio que pueda desincronizarse del libro real.
+    """
+    moment = now or _utcnow()
+    start = moment.astimezone(dt.timezone.utc).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    session = SessionLocal()
+    try:
+        return int(
+            session.execute(
+                select(func.count())
+                .select_from(AdClaim)
+                .where(AdClaim.user_id == int(user_id), AdClaim.created_at >= start)
+            ).scalar_one()
+        )
+    finally:
+        session.close()
+
+
+def ads_remaining_today(user: int | None = None, *, now: dt.datetime | None = None) -> int:
+    """Cuantos anuncios le quedan a la cuenta hoy. 0 = tope alcanzado."""
+    if user is None:
+        return max(0, int(settings.ad_max_per_day))
+    return max(0, int(settings.ad_max_per_day) - ads_claimed_today(user, now=now))
+
+
 def claim_ad_reward(session: Session, user: User, *, token: str) -> int:
     """Acredita ``ad_reward_credits`` por un anuncio visto. Devuelve los creditos.
 
     Rechaza un token invalido o caducado, un token de otro usuario, uno
-    reclamado antes de tiempo y uno ya consumido. La reclamacion y el abono se
-    escriben en la misma transaccion; la clave primaria de ``ad_claims`` es lo
-    que impide reutilizar el token bajo concurrencia.
+    reclamado antes de tiempo, uno ya consumido y uno que supere el tope diario
+    (``ad_max_per_day``). La reclamacion y el abono se escriben en la misma
+    transaccion; la clave primaria de ``ad_claims`` es lo que impide reutilizar
+    el token bajo concurrencia, y el conteo dentro de la transaccion es lo que
+    impide pasarse del tope aunque dos peticiones lleguen a la vez.
     """
     payload = sessions.verify_payload(token)
     if not payload:
@@ -138,6 +171,7 @@ def claim_ad_reward(session: Session, user: User, *, token: str) -> int:
 
     digest = _digest(token)
     reward = max(0, int(settings.ad_reward_credits))
+    cap = max(0, int(settings.ad_max_per_day))
 
     begin_immediate(session)
     try:
@@ -147,6 +181,26 @@ def claim_ad_reward(session: Session, user: User, *, token: str) -> int:
             raise CreditError(
                 "token_ya_usado", "Este anuncio ya se cobro.", 409
             )
+        # El tope se comprueba **dentro** de la misma transaccion que acredita,
+        # con el bloqueo de escritura ya tomado: dos peticiones simultaneas no
+        # pueden leer 9 y cobrar las dos el decimo.
+        if cap > 0:
+            start = _utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+            claimed = int(
+                session.execute(
+                    select(func.count())
+                    .select_from(AdClaim)
+                    .where(AdClaim.user_id == user.id, AdClaim.created_at >= start)
+                ).scalar_one()
+            )
+            if claimed >= cap:
+                session.rollback()
+                raise CreditError(
+                    "limite_anuncios",
+                    f"Alcanzaste el limite de {cap} anuncios recompensados hoy. "
+                    "Vuelve manana.",
+                    429,
+                )
         user.credits_balance = int(user.credits_balance or 0) + reward
         session.add(AdClaim(token_digest=digest, user_id=user.id, credits=reward))
         _ledger(session, user, reason="ad_reward", amount=reward)
@@ -195,13 +249,19 @@ def can_send(user: User, *, now: dt.datetime | None = None) -> tuple[bool, str, 
     decision real se toma dentro de la transaccion de :func:`send_likes`. Existe
     para que la UI pueda deshabilitar el boton y pintar el temporizador sin
     consumir el envio.
+
+    El pase de clips (M94) quita el **tope diario**, no el cooldown ni el coste:
+    el ganador de la semana puede enviar mas veces al dia, pero sigue pagando
+    creditos y respetando la espera entre envios.
     """
     if int(user.credits_balance or 0) < int(settings.send_cost_credits):
         return False, "creditos_insuficientes", 0
     remaining = cooldown_remaining(user, now=now)
     if remaining > 0:
         return False, "cooldown_activo", remaining
-    if sends_used_today(user, now=now) >= int(settings.max_sends_per_day):
+    if not clips.has_pass(user, now=now) and sends_used_today(
+        user, now=now
+    ) >= int(settings.max_sends_per_day):
         return False, "limite_diario", 0
     return True, "", 0
 
@@ -273,7 +333,9 @@ def send_likes(
                 f"Debes esperar {fresh_remaining} segundos antes del proximo envio.",
                 429,
             )
-        if sends_used_today(user, now=moment) >= int(settings.max_sends_per_day):
+        if not clips.has_pass(user, now=moment) and sends_used_today(
+            user, now=moment
+        ) >= int(settings.max_sends_per_day):
             session.rollback()
             raise CreditError(
                 "limite_diario",

@@ -46,3 +46,7 @@ backend/app/static/design/previews/
 # Media subida por usuarios (efimera, nunca en git)
 backend/app/static/uploads/*
 !backend/app/static/uploads/.gitkeep
+
+# Capturas QA temporales (sin referencias en el codigo)
+backend/app/static/_tmpview/
+backend/app/static/design/_sheet.png

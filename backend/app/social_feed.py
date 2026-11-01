@@ -24,7 +24,6 @@ from sqlalchemy.orm import Session
 
 from .db import Follow, SocialPost, User
 from . import moderation
-from .ranks import ranks_for_users
 
 #: Longitud maxima del cuerpo de una publicacion. Coincide con la columna.
 MAX_POST_LENGTH = 500
@@ -85,6 +84,11 @@ def publish(
     likes_added: int | None = None,
     rank_icon_url: object = "",
     allow_feed_publish: bool = True,
+    media_url: object = "",
+    clip_url: object = "",
+    clip_seconds: int = 0,
+    clip_poster_url: object = "",
+    clip_week: str = "",
 ) -> SocialPost:
     """Publica en el feed a nombre de ``user``. Nunca marca la cuenta como verificada.
 
@@ -92,11 +96,21 @@ def publish(
     ``None`` (por defecto) significa "texto libre, no habla de likes". El filtro
     antispam corre **aqui**, en el servidor, para que no dependa de que el
     cliente colabore.
+
+    ``media_url`` y ``clip_url`` deben ser rutas internas de ``/static/uploads``
+    (las produce :mod:`app.uploads`). Se comprueba el prefijo y se rechaza
+    cualquier otra cosa: una URL externa en el feed seria un canal de phishing
+    dentro de la propia plataforma.
     """
     text = normalise_body(body)
     blocked = moderation.enforce(text)
     if blocked is not None:
         raise SocialError(blocked, moderation.BLOCK_MESSAGES[blocked])
+
+    media = _internal_media(media_url)
+    clip = _internal_media(clip_url)
+    if media and clip:
+        raise SocialError("media_ambigua", "Una publicacion lleva imagen o clip, no ambos.")
 
     post = SocialPost(
         user_id=user.id,
@@ -107,11 +121,32 @@ def publish(
         current_likes=(int(likes_added) if likes_added is not None else 0),
         rank_icon_url=str(rank_icon_url or "").strip()[:255],
         allow_feed_publish=bool(allow_feed_publish),
+        media_url=media,
+        clip_url=clip,
+        clip_seconds=(int(clip_seconds) if clip and int(clip_seconds) > 0 else 0),
+        clip_poster_url=_internal_media(clip_poster_url) if clip else "",
+        clip_week=(str(clip_week)[:8] if clip else ""),
         created_at=dt.datetime.now(dt.timezone.utc),
     )
     session.add(post)
     session.commit()
     return post
+
+
+def _internal_media(value: object) -> str:
+    """Normaliza una URL de media o devuelve ``""``.
+
+    Solo se aceptan rutas del propio despliegue bajo ``/static/uploads/``. Es
+    una lista blanca, no una lista negra: lo que no empieza por ese prefijo se
+    descarta en silencio (el hueco queda vacio, que es honesto).
+    """
+    url = str(value or "").strip()[:255]
+    if url.startswith("/static/uploads/"):
+        # Sin ``..`` ni esquema: la ruta la genera el servidor, pero no se
+        # confia en ello al pintarla.
+        if ".." not in url and "//" not in url[1:]:
+            return url
+    return ""
 
 
 def delete_post(session: Session, *, user: User, post_id: int) -> bool:
@@ -167,13 +202,22 @@ def _author_chip(session: Session, user_id: int) -> dict:
 
 
 def feed(
-    session: Session, *, limit: int = FEED_PAGE_SIZE, include_deleted: bool = False
+    session: Session,
+    *,
+    limit: int = FEED_PAGE_SIZE,
+    include_deleted: bool = False,
+    official_only: bool = False,
 ) -> list[dict]:
     """Ultimas publicaciones, mas recientes primero, ya con el autor resuelto.
 
     Filtra las retiradas salvo que ``include_deleted`` sea cierto (uso interno
     de moderacion). El limite se acota para que la portada no pueda pedir un
     volcado completo por accidente.
+
+    Con ``official_only`` solo devuelve publicaciones de cuentas verificadas. Lo
+    usa la portada: alli van los comunicados de GRIID (reglas, torneos, el video
+    de bienvenida), nunca lo que publica un jugador cualquiera. El muro completo
+    vive en Comunidad, que llama sin este filtro.
     """
     limit = max(1, min(int(limit), FEED_PAGE_SIZE))
     stmt = select(SocialPost).order_by(SocialPost.created_at.desc(), SocialPost.id.desc())
@@ -185,24 +229,17 @@ def feed(
             SocialPost.deleted_at.is_(None),
             SocialPost.allow_feed_publish.is_(True),
         )
+    if official_only:
+        stmt = stmt.join(User, User.id == SocialPost.user_id).where(
+            User.is_verified.is_(True)
+        )
     posts = list(session.execute(stmt.limit(limit)).scalars())
-    # El rango se resuelve por lote para todos los autores del feed: una consulta
-    # por tarjeta seria N+1 sobre una lista de hasta 30.
-    ranks = ranks_for_users(session, [p.user_id for p in posts])
     items: list[dict] = []
     for post in posts:
         row = post.to_dict()
         row["author"] = _author_chip(session, post.user_id)
-        row["rank"] = _rank_dict(ranks.get(post.user_id))
         items.append(row)
     return items
-
-
-def _rank_dict(rank) -> dict | None:
-    """Rango listo para pintar, o ``None`` si no hay cuenta detras."""
-    if rank is None:
-        return None
-    return {"key": rank.key, "label": rank.label, "color": rank.color}
 
 
 def count_posts(session: Session) -> int:
@@ -285,11 +322,9 @@ def posts_for_user(
         .limit(cap)
     )
     posts = list(session.execute(stmt).scalars())
-    ranks = ranks_for_users(session, [p.user_id for p in posts])
     items: list[dict] = []
     for post in posts:
         row = post.to_dict()
         row["author"] = _author_chip(session, post.user_id)
-        row["rank"] = _rank_dict(ranks.get(post.user_id))
         items.append(row)
     return items

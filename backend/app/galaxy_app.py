@@ -98,7 +98,7 @@ def _verified_seal(*, size: int = 15, label: str = "Cuenta oficial verificada") 
         f'title="{esc(label)}">'
         '<path d="M12 1.8l2.3 1.7 2.8-.2 1.1 2.6 2.4 1.5-.7 2.7.7 2.7'
         '-2.4 1.5-1.1 2.6-2.8-.2L12 22.2l-2.3-1.7-2.8.2-1.1-2.6-2.4-1.5'
-        '.7-2.7-.7-2.7 2.4-1.5 1.1-2.6 2.8.2L12 1.8Z" fill="#1877F2"/>'
+        '.7-2.7-.7-2.7 2.4-1.5 1.1-2.6 2.8.2L12 1.8Z" fill="currentColor"/>'
         '<path d="M10.7 15.6l5.1-5.1-1.4-1.4-3.7 3.7-1.6-1.6-1.4 1.4 3 3Z" '
         'fill="#fff"/></svg>'
     )
@@ -169,17 +169,18 @@ def _appbar(
 
 
 def _tabbar() -> str:
-    """Barra inferior fija: los cinco accesos de uso diario.
+    """Barra inferior fija: los cinco destinos de uso diario.
 
-    El feed es la pantalla de inicio de la consola, asi que "Inicio" y "Feed"
-    eran el mismo destino con dos etiquetas: cinco botones, no seis. Se
-    conserva la clave ``inicio`` (la seccion activa al cargar) y se rotula
-    "Inicio" para no romper el resto del script ni el hash de la URL.
+    "Comunidad" es el muro social (el feed) y tiene pantalla propia: antes el
+    feed vivia dentro de Inicio, asi que Inicio era a la vez portada y muro, y
+    Perfiles no tenia contenido propio. Ahora cada pestana es un sitio distinto:
+    Inicio (portada y consulta), Comunidad (el feed), Perfiles (mi identidad y el
+    resultado de la ultima consulta), Historial y Planes.
     """
     tabs = [
         ("inicio", "home", "Inicio"),
+        ("comunidad", "users", "Comunidad"),
         ("perfiles", "user", "Perfiles"),
-        ("likes", "heart", "Likes"),
         ("historial", "clock", "Historial"),
         ("planes", "crown", "Planes"),
     ]
@@ -409,10 +410,108 @@ def _like_boost() -> str:
     )
 
 
+def _weekly_pass_widget(summary: dict | None) -> str:
+    """Mini-widget del ranking semanal del Pase Epico.
+
+    Dice el estado real de la semana: cuantos clips compiten, cuantos likes
+    legitimos suman y quien va primero. Sin votos, lo declara en vez de mostrar
+    un ganador inventado. Si el backend no entrego resumen, el widget explica la
+    regla sin cifras: nunca pinta un cero que parezca un dato medido.
+    """
+    if not summary:
+        return (
+            '<div class="appcard" id="weekly-pass">'
+            '<h2>Pase Epico semanal</h2>'
+            '<p class="lead">El clip con mas Me gusta de la semana gana un pase '
+            "que quita el tope diario de envios. El cierre es el domingo a "
+            "medianoche.</p></div>"
+        )
+    clips = int(summary.get("clips") or 0)
+    likes = int(summary.get("likes") or 0)
+    leader = summary.get("leader") or None
+    ends = summary.get("ends_at")
+    if leader:
+        state = (
+            '<p class="lead">Va primero '
+            f'<b class="gold">{esc(str(leader.get("name") or "Jugador"))}</b> '
+            f'con <b class="gold">{int(leader.get("likes") or 0)}</b> Me gusta.</p>'
+        )
+    elif clips:
+        state = (
+            '<p class="lead">Ya compiten '
+            f'<b class="gold">{clips}</b> clips, pero nadie ha votado todavia. '
+            "El primer Me gusta pone a alguien en cabeza.</p>"
+        )
+    else:
+        state = (
+            '<p class="lead">Todavia no hay clips esta semana. Sube el tuyo y '
+            "abre el ranking.</p>"
+        )
+    when = ""
+    if ends is not None:
+        when = (
+            '<p class="lead">Cierra el '
+            f'<b>{esc(ends.strftime("%d/%m/%Y"))}</b> a medianoche (UTC).</p>'
+        )
+    return (
+        '<div class="appcard" id="weekly-pass">'
+        '<h2>Pase Epico semanal</h2>'
+        f"{state}"
+        f'<div class="tiles">'
+        f'<div class="tile"><div class="k">Clips en juego</div>'
+        f'<div class="v gold">{clips}</div></div>'
+        f'<div class="tile"><div class="k">Me gusta legitimos</div>'
+        f'<div class="v">{likes}</div></div>'
+        "</div>"
+        f"{when}"
+        '<a class="abtn ghost wide" href="#comunidad">Ver los clips</a>'
+        "</div>"
+    )
+
+
+def _official_feed(posts: list[dict] | None) -> str:
+    """Anuncios oficiales de la portada: solo cuentas verificadas de GRIID.
+
+    La portada no es el muro. Aqui van los comunicados del equipo (reglas,
+    torneos, el video de bienvenida); lo que publica cualquier jugador vive en
+    Comunidad. Si no hay ningun comunicado, la tarjeta lo dice y ofrece el muro,
+    en lugar de rellenar el hueco con publicaciones de jugadores.
+    """
+    if posts:
+        items = "".join(
+            '<article class="feedrow off">'
+            '<span class="fav" aria-hidden="true">' + _svg("spark") + "</span>"
+            '<span class="ftx">'
+            '<span class="fn">'
+            + esc((p.get("author") or {}).get("display_name") or "GRIID")
+            + _verified_seal()
+            + "</span>"
+            f'<span class="fb">{esc((p.get("body") or "")[:140])}</span>'
+            "</span></article>"
+            for p in posts[:6]
+        )
+        return (
+            '<div class="appcard glow" id="official-home">'
+            '<h2>Anuncios oficiales</h2>'
+            '<p class="lead">Reglas, torneos y avisos del equipo de GRIID.</p>'
+            f"{items}</div>"
+        )
+    return (
+        '<div class="appcard" id="official-home">'
+        '<h2>Anuncios oficiales</h2>'
+        '<p class="lead">El equipo publica aqui las reglas, los torneos y los '
+        "avisos. Todavia no hay ningun comunicado: no lo rellenamos con "
+        "publicaciones de jugadores.</p>"
+        '<a class="abtn ghost" href="#comunidad">Ver el muro de la comunidad</a>'
+        "</div>"
+    )
+
+
 def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
                    provider_available: bool, source_ready: bool = True,
-                   feed_posts: list[dict] | None = None,
-                   signed_in: bool = False) -> str:
+                   signed_in: bool = False,
+                   official_posts: list[dict] | None = None,
+                   weekly: dict | None = None) -> str:
     if is_real_source and source_ready:
         note = "La fuente activa devuelve el perfil real del UID."
     elif is_real_source:
@@ -433,8 +532,9 @@ def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
             provider_available=provider_available,
             source_ready=source_ready,
         )
-        + _screen_feed(posts=feed_posts, signed_in=signed_in)
         + _community()
+        + _official_feed(official_posts)
+        + _weekly_pass_widget(weekly)
         + '<div class="appcard glow">'
         '<h2>Consultar un UID</h2>'
         '<form id="uidform" class="field-app" autocomplete="off">'
@@ -542,12 +642,13 @@ def _community() -> str:
 
 
 def _screen_feed(*, posts: list[dict] | None = None, signed_in: bool = False) -> str:
-    """Feed de la comunidad: publicaciones reales, mas recientes primero.
+    """Pantalla Comunidad: el muro social con las publicaciones reales.
 
-    Se pinta dentro de la pantalla de inicio (el feed *es* el inicio de la
-    consola) y muestra lo que el backend devuelve de verdad, con la insignia de
-    cuenta oficial cuando el autor la tiene. Sin publicaciones no se rellena con
-    contenido de ejemplo: el estado vacio lo dice con esas palabras.
+    Tiene pantalla propia porque es lo que se visita a diario, y asi Inicio deja
+    de ser a la vez portada y muro. Muestra lo que el backend devuelve de verdad,
+    con la insignia de cuenta oficial cuando el autor la tiene. Sin publicaciones
+    no se rellena con contenido de ejemplo: el estado vacio lo dice con esas
+    palabras.
     """
     if posts:
         items = "".join(
@@ -564,7 +665,7 @@ def _screen_feed(*, posts: list[dict] | None = None, signed_in: bool = False) ->
             + "</span>"
             f'<span class="fb">{esc((p.get("body") or "")[:140])}</span>'
             "</span></article>"
-            for p in posts[:6]
+            for p in posts[:12]
         )
     else:
         items = (
@@ -576,32 +677,259 @@ def _screen_feed(*, posts: list[dict] | None = None, signed_in: bool = False) ->
     cta = "/cuenta/feed" if signed_in else "/"
     cta_label = "Escribir en el feed" if signed_in else "Ver el muro completo"
     return (
+        '<section class="screen" id="scr-comunidad" aria-label="Comunidad">'
+        '<div class="wrap-app">'
         '<div class="appcard" id="feed-home">'
-        '<h2>Feed de la comunidad</h2>'
+        '<h2>Comunidad</h2>'
         '<p class="lead">Lo ultimo que comparten los jugadores de GRIID.</p>'
         f"{items}"
         f'<a class="abtn wide" href="{esc(cta)}">{esc(cta_label)}</a>'
         "</div>"
+        "</div></section>"
     )
 
 
-def _screen_perfiles() -> str:
-    """Pantalla Perfiles: el resultado de la consulta vive en ``#result``.
+def _pf_avatar(user: dict) -> str:
+    """Avatar circular de la tarjeta de identidad.
 
-    La tarjeta de jugador, la tira de rangos y el inventario los pinta el script
-    a partir de la respuesta de ``/api/public/scan``; esta seccion solo aporta el
-    marco y el estado de carga, para que la pantalla nunca quede vacia.
+    Sin foto elegida no se deja un hueco ni unas iniciales: se cae al avatar
+    oficial de la plataforma (el primero de la coleccion), que es el paquete por
+    defecto. ``resolve_avatar`` ya garantiza una clave valida.
     """
+    from .profile_page import DEFAULT_AVATAR, avatar_svg, is_valid_avatar
+
+    key = str(user.get("avatar") or "")
+    if not is_valid_avatar(key):
+        key = DEFAULT_AVATAR
+    return avatar_svg(key, size=72)
+
+
+def _missions_card(missions_data: dict | None, *, csrf: str = "") -> str:
+    """Tarjeta de misiones con pestanas Diarias / Semanales / Mensuales.
+
+    Solo se pinta con sesion: sin cuenta no hay progreso que mostrar, y una
+    tarjeta vacia seria una promesa de algo que no existe. El estado de las
+    pestanas se resuelve en el cliente (``data-ms``), sin recargar la pagina.
+    """
+    if not missions_data:
+        return ""
+    categories = missions_data.get("categories") or {}
+    order = missions_data.get("order") or list(categories)
+    if not order:
+        return ""
+    tabs = []
+    panels = []
+    for idx, key in enumerate(order):
+        cat = categories.get(key)
+        if not cat:
+            continue
+        active = " active" if idx == 0 else ""
+        selected = "true" if idx == 0 else "false"
+        tabs.append(
+            f'<button type="button" role="tab" data-ms="{esc(key)}" '
+            f'aria-selected="{selected}">{esc(cat.get("label") or key)}</button>'
+        )
+        items = []
+        for item in cat.get("items") or []:
+            claimed = bool(item.get("claimed"))
+            complete = bool(item.get("complete"))
+            state = " done" if (claimed or complete) else ""
+            if claimed:
+                action = '<span class="msitem-cr">Cobrada</span>'
+            elif complete:
+                action = (
+                    f'<button class="abtn" type="button" data-ms-claim="{esc(item.get("key"))}">'
+                    f'Cobrar +{int(item.get("credits") or 0)}</button>'
+                )
+            else:
+                action = f'<span class="msitem-cr">+{int(item.get("credits") or 0)}</span>'
+            pct = int(item.get("pct") or 0)
+            items.append(
+                f'<div class="msitem{state}">'
+                f'<span class="msitem-ic" aria-hidden="true">{_svg(item.get("icon") or "star")}</span>'
+                '<div class="msitem-tx">'
+                f'<div class="msitem-n">{esc(item.get("label") or "")}</div>'
+                f'<div class="msitem-d">{esc(item.get("detail") or "")} · '
+                f'{int(item.get("progress") or 0)}/{int(item.get("goal") or 1)}</div>'
+                f'<div class="msbar" role="progressbar" aria-valuenow="{pct}" '
+                f'aria-valuemin="0" aria-valuemax="100"><i style="width:{pct}%"></i></div>'
+                "</div>"
+                f"{action}"
+                "</div>"
+            )
+        done = int(cat.get("done") or 0)
+        total = int(cat.get("total") or 0)
+        panels.append(
+            f'<div class="mspanel{active}" role="tabpanel" data-msp="{esc(key)}">'
+            '<div class="mshead">'
+            f'<span class="mscount">Completadas <b>{done}</b> de {total}</span>'
+            f'<span class="msreset" data-ms-reset="{esc(key)}" '
+            f'data-ms-seconds="{int(cat.get("reset_seconds") or 0)}"></span>'
+            "</div>"
+            + "".join(items)
+            + "</div>"
+        )
+    return (
+        '<div class="appcard" id="ms-card">'
+        '<h2>Misiones<span class="msbadge">Gana creditos</span></h2>'
+        '<p class="lead">Cumple retos reales y cobra creditos. Se renuevan solas '
+        "cada dia, semana y mes.</p>"
+        f'<input type="hidden" id="ms-csrf" value="{esc(csrf)}">'
+        f'<div class="mstabs" role="tablist" aria-label="Categorias de misiones">'
+        + "".join(tabs)
+        + "</div>"
+        + "".join(panels)
+        + "</div>"
+    )
+
+
+def _screen_perfiles(
+    *,
+    user: dict | None = None,
+    credits: int | None = None,
+    referral: dict | None = None,
+    social: dict | None = None,
+    recent: list[dict] | None = None,
+    missions_data: dict | None = None,
+    csrf: str = "",
+) -> str:
+    """Pantalla Perfiles: mi identidad, mis accesos y el resultado de la consulta.
+
+    No es un duplicado del feed. La cabecera es la tarjeta de identidad (avatar,
+    nombre, creditos y codigo de referido), y debajo van los accesos de uso
+    diario. Para que una cuenta nueva nunca vea un hueco en blanco, se anade una
+    lista compacta de "Ultimos registros" con actividad real de la comunidad: si
+    no hay publicaciones, cae a las ultimas cuentas creadas, que siempre existen.
+    El resultado de la ultima consulta de UID sigue viviendo en ``#result``.
+    """
+    if user:
+        from .profile_page import nickname_for
+
+        name = nickname_for(user)
+        verified = (
+            f'<span class="gx-verified-inline">{_verified_seal()}</span>'
+            if user.get("is_verified")
+            else ""
+        )
+        balance = "—" if credits is None else f"{int(credits):,}".replace(",", ".")
+        code = esc(str((referral or {}).get("code") or ""))
+        invited = int((referral or {}).get("invited") or 0)
+        earned = int((referral or {}).get("earned") or 0)
+        identity = (
+            '<div class="appcard glow pfid-card">'
+            '<div class="pfid-top">'
+            f'<span class="pfid-av" aria-hidden="true">{_pf_avatar(user)}</span>'
+            '<div class="pfid-who">'
+            f'<h2 class="pfid-name">{esc(name)}{verified}</h2>'
+            '<p class="pfid-sub">Tu cuenta en GRIID</p>'
+            "</div></div>"
+            '<div class="pfid-stats">'
+            '<div class="tile"><div class="k">Creditos</div>'
+            f'<div class="v gold">{esc(balance)}</div></div>'
+            '<div class="tile"><div class="k">Invitados</div>'
+            f'<div class="v">{invited}</div></div>'
+            "</div>"
+            + (
+                '<div class="pfid-ref">'
+                '<span class="pfid-ref-k">Tu codigo de referido</span>'
+                f'<span class="refcode"><code id="pf-ref-code">{code}</code>'
+                '<button class="abtn ghost sm" type="button" id="pf-ref-copy" '
+                'aria-label="Copiar mi enlace de referido">Copiar enlace</button>'
+                "</span>"
+                '<p class="pfid-ref-note" id="pf-ref-note" role="status" '
+                'aria-live="polite">Comparte tu codigo: ganas '
+                f"{earned} creditos por cada invitado que participa.</p>"
+                "</div>"
+                if code
+                else ""
+            )
+            + "</div>"
+        )
+        actions = (
+            '<div class="appcard">'
+            '<h2>Accesos rapidos</h2>'
+            '<div class="pfacts">'
+            '<a class="abtn" href="/cuenta/ajustes">'
+            + _svg("gear")
+            + "<span>Ajustes / Configuracion</span></a>"
+            '<a class="abtn ghost" href="/cuenta/perfil">'
+            + _svg("user")
+            + "<span>Editar mi perfil</span></a>"
+            '<a class="abtn ghost" href="/cuenta/feed">'
+            + _svg("play")
+            + "<span>Subir un clip</span></a>"
+            '<a class="abtn ghost" href="/historial">'
+            + _svg("chart")
+            + "<span>Mis likes</span></a>"
+            "</div>"
+            + (
+                '<p class="lead">Likes acumulados: '
+                f'<b class="pf-likes">{int((social or {}).get("likes") or 0)}</b> · '
+                f'Publicaciones: {int((social or {}).get("posts") or 0)} · '
+                f'Seguidores: {int((social or {}).get("followers") or 0)}.</p>'
+            )
+            + "</div>"
+        )
+    else:
+        identity = (
+            '<div class="appcard glow pfid-card">'
+            '<div class="pfid-top">'
+            '<span class="pfid-av" aria-hidden="true">' + _svg("user") + "</span>"
+            '<div class="pfid-who">'
+            '<h2 class="pfid-name">Tu perfil en GRIID</h2>'
+            '<p class="pfid-sub">Entra o crea tu cuenta gratis</p>'
+            "</div></div>"
+            '<p class="lead">Con una cuenta guardas tu avatar, tus creditos y tu '
+            "codigo de referido. Sin tarjeta y sin contrasena de Free Fire.</p>"
+            '<a class="abtn wide" href="/cuenta">Crear mi cuenta gratis</a>'
+            "</div>"
+        )
+        actions = (
+            '<div class="appcard">'
+            '<h2>Que puedes hacer</h2>'
+            '<div class="pfacts">'
+            '<a class="abtn" href="/cuenta">' + _svg("user") + "<span>Crear cuenta</span></a>"
+            '<a class="abtn ghost" href="/consulta">'
+            + _svg("shield")
+            + "<span>Consultar un UID</span></a>"
+            '<a class="abtn ghost" href="/cuenta/ajustes">'
+            + _svg("gear")
+            + "<span>Ajustes / Configuracion</span></a>"
+            "</div></div>"
+        )
+
+    if recent:
+        rows = "".join(
+            '<div class="pfrow">'
+            f'<span class="pfrow-ic" aria-hidden="true">{_svg(item.get("icon") or "spark")}</span>'
+            f'<span class="pfrow-tx"><span class="pfrow-n">{esc(item.get("name") or "Jugador")}</span>'
+            f'<span class="pfrow-b">{esc(item.get("text") or "")}</span></span></div>'
+            for item in recent[:6]
+        )
+    else:
+        rows = (
+            '<p class="lead">Todavia sin movimiento. En cuanto alguien publique, '
+            "lo veras aqui.</p>"
+        )
+
     return (
         '<section class="screen" id="scr-perfiles" aria-label="Perfiles">'
         '<div class="wrap-app">'
-        '<div class="appcard">'
-        + chrome.banner_art("consulta")
-        + '<h2>Perfil consultado</h2>'
-        '<p class="lead">Aqui aparece el resultado de la ultima consulta.</p></div>'
-        '<div id="load" class="appcard" aria-hidden="true" style="display:none">'
+        + identity
+        + actions
+        + _missions_card(missions_data, csrf=csrf)
+        + '<div class="appcard">'
+        '<h2>Perfil consultado</h2>'
+        '<p class="lead">Aqui aparece el resultado de la ultima consulta de UID.</p>'
+        '<div id="load" aria-hidden="true" style="display:none">'
         '<p class="lead">Consultando el perfil…</p></div>'
         '<div id="result"></div>'
+        "</div>"
+        '<div class="appcard">'
+        '<h2>Ultimos registros</h2>'
+        '<p class="lead">Actividad reciente de la comunidad.</p>'
+        f"{rows}"
+        "</div>"
         "</div></section>"
     )
 
@@ -1114,7 +1442,10 @@ _SCRIPT = r"""
  }
 
  /* ---------------- pantallas ---------------- */
- var TABS=["inicio","perfiles","likes","historial","planes"];
+ /* TABS es la lista de pantallas validas, no la barra: "likes" sigue siendo un
+    destino real (el formulario de solicitud) al que se llega desde los accesos
+    del inicio, aunque no tenga boton propio en la barra. */
+ var TABS=["inicio","comunidad","perfiles","likes","historial","planes"];
  function go(name){
    if(TABS.indexOf(name)<0) name="inicio";
    TABS.forEach(function(k){
@@ -1129,6 +1460,68 @@ _SCRIPT = r"""
    var s=$("scr-"+name);
    if(s){var h=s.querySelector("h1,h2"); if(h){h.setAttribute("tabindex","-1");h.focus();}}
  }
+
+ /* ---------------- misiones: pestanas, cuenta atras y cobro ---------------- */
+ /* Las pestanas son estado local: se alterna ``aria-selected`` y se muestra el
+    panel que toca, sin recargar. La cuenta atras se calcula desde el servidor
+    (``data-ms-seconds``) y se refresca cada segundo. El cobro llama al endpoint
+    y, si sale bien, recarga la pantalla para que el saldo y el progreso sean
+    los del servidor, no una copia optimista. */
+ (function(){
+   var tabs=document.querySelectorAll(".mstabs button[data-ms]");
+   if(!tabs.length) return;
+   function show(key){
+     Array.prototype.forEach.call(tabs,function(b){
+       b.setAttribute("aria-selected",b.getAttribute("data-ms")===key?"true":"false");
+     });
+     Array.prototype.forEach.call(document.querySelectorAll(".mspanel"),function(p){
+       p.classList.toggle("active",p.getAttribute("data-msp")===key);
+     });
+   }
+   Array.prototype.forEach.call(tabs,function(b){
+     b.addEventListener("click",function(){show(b.getAttribute("data-ms"));});
+   });
+   function pad(n){return (n<10?"0":"")+n;}
+   function tick(){
+     Array.prototype.forEach.call(
+       document.querySelectorAll("[data-ms-reset]"),
+       function(elm){
+         var left=parseInt(elm.getAttribute("data-ms-seconds"),10)||0;
+         if(left<=0){elm.textContent="Renovando…";return;}
+         var d=Math.floor(left/86400),h=Math.floor((left%86400)/3600),
+             m=Math.floor((left%3600)/60),s=left%60;
+         elm.textContent="Se renueva en "+
+           (d>0?d+"d ":"")+pad(h)+":"+pad(m)+":"+pad(s);
+         elm.setAttribute("data-ms-seconds",String(left-1));
+       });
+   }
+   tick();
+   setInterval(tick,1000);
+   Array.prototype.forEach.call(
+     document.querySelectorAll("[data-ms-claim]"),
+     function(btn){
+       btn.addEventListener("click",function(){
+         var key=btn.getAttribute("data-ms-claim");
+         var token=$("ms-csrf");
+         btn.disabled=true;
+         var body="mission_key="+encodeURIComponent(key)+
+           (token?"&csrf_token="+encodeURIComponent(token.value):"");
+         fetch("/cuenta/misiones/cobrar",{
+           method:"POST",
+           headers:{"Content-Type":"application/x-www-form-urlencoded"},
+           body:body
+         }).then(function(r){return r.json();}).then(function(resp){
+           if(resp&&resp.ok){location.reload();return;}
+           btn.disabled=false;
+           if(resp&&resp.message){
+             var note=document.createElement("span");
+             note.className="msitem-d"; note.textContent=resp.message;
+             btn.parentNode.appendChild(note);
+           }
+         }).catch(function(){btn.disabled=false;});
+       });
+     });
+ })();
 
  /* ---------------- menu desplegable ---------------- */
  /* El desplegable de accesos secundarios es un <details>: abre y cierra solo,
@@ -1633,16 +2026,30 @@ var adCancel=$("ad-cancel");
    function(b){b.addEventListener("click",function(){go(b.getAttribute("data-go"));});}
  );
 
+ /* Copiar el enlace de referido desde la tarjeta de identidad. El enlace se
+    compone con location.origin para no fijar el dominio en el HTML. */
+ var refCopy=$("pf-ref-copy");
+ if(refCopy) refCopy.addEventListener("click",function(){
+   var c=$("pf-ref-code"); var n=$("pf-ref-note");
+   if(!c) return;
+   var link=location.origin+"/cuenta?ref="+c.textContent;
+   if(navigator.clipboard&&navigator.clipboard.writeText){
+     navigator.clipboard.writeText(link).then(function(){
+       if(n) n.textContent="Enlace copiado.";},
+       function(){if(n) n.textContent=link;});
+   }else if(n){n.textContent=link;}
+ });
+
  /* Los accesos rapidos del inicio son anclas (#enviar, #perfiles, #planes). Sin
     un destino con ese id, el toque no abre nada: se mapean a su pantalla aqui.
     Se lee el fragmento de la URL para no recargar la pagina. */
- var HASH_SCREEN={inicio:"inicio",perfiles:"perfiles",likes:"likes",
-                  historial:"historial",planes:"planes",enviar:"likes"};
+ var HASH_SCREEN={inicio:"inicio",comunidad:"comunidad",perfiles:"perfiles",
+                  likes:"likes",historial:"historial",planes:"planes",
+                  enviar:"likes"};
  function applyHash(){
    var h=(location.hash||"").replace("#","");
    var s=HASH_SCREEN[h];
    if(s) go(s);
-   if(drawer&&drawer.classList.contains("on")) closeDrawer();
  }
  if(location.hash) applyHash();
  window.addEventListener("hashchange",applyHash);
@@ -1673,9 +2080,15 @@ def app_shell(
     signed_in: bool = False,
     user: dict | None = None,
     feed_posts: list[dict] | None = None,
+    official_posts: list[dict] | None = None,
+    weekly: dict | None = None,
     notifications: list[dict] | None = None,
     unread: int = 0,
     csrf: str = "",
+    referral: dict | None = None,
+    social: dict | None = None,
+    recent: list[dict] | None = None,
+    missions_data: dict | None = None,
 ) -> str:
     """Devuelve el documento completo de la consola movil (``/galaxy``).
 
@@ -1690,8 +2103,8 @@ def app_shell(
     )
     return (
         '<!doctype html><html lang="es"><head><meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width,initial-scale=1,'
-        'viewport-fit=cover">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1.0, '
+        'maximum-scale=1.0, user-scalable=no, viewport-fit=cover">'
         '<meta name="color-scheme" content="dark">'
         '<meta name="theme-color" content="#000000">'
         f'<link rel="icon" href="{chrome.FAVICON}">'
@@ -1729,10 +2142,20 @@ def app_shell(
             is_real_source=is_real_source,
             provider_available=provider_available,
             source_ready=source_ready,
-            feed_posts=feed_posts,
             signed_in=signed_in,
+            official_posts=official_posts,
+            weekly=weekly,
         )
-        + _screen_perfiles()
+        + _screen_feed(posts=feed_posts, signed_in=signed_in)
+        + _screen_perfiles(
+            user=user,
+            credits=credits,
+            referral=referral,
+            social=social,
+            recent=recent,
+            missions_data=missions_data,
+            csrf=csrf,
+        )
         + _screen_likes(
             allowed_regions=allowed_regions,
             provider_available=provider_available,

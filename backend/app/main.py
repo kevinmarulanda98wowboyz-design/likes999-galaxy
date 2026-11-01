@@ -40,15 +40,20 @@ from .banners import DEVELOPER
 from .brand import BRAND
 from . import account_page
 from . import ads
+from . import antifraud
 from . import api_versioning
 from . import credits
 from . import chrome
+from . import clips
 from . import community_pages
 from . import db as db_module
 from . import feed_page
 from . import galaxy_app
 from . import galaxy_web
+from . import hall_of_fame
+from . import missions
 from . import plans
+from . import referrals
 from . import reseller
 from . import social_feed
 from . import social_graph
@@ -61,6 +66,7 @@ from . import admin_api_keys
 from . import plans_page
 from . import profile_page
 from . import sessions_page
+from . import settings_page
 from . import tools_page
 from .plans import get_plan
 from . import public_portal
@@ -245,8 +251,18 @@ def _startup() -> None:
             if created:
                 logger.warning(
                     "Cliente admin de arranque creado. Guarda la clave en un gestor de "
-                    "secretos; no se volvera a mostrar. Rota con POST /api/clients."
+                    "secretos; no se volvera a mostrar. Rotar con POST /api/clients."
                 )
+            # M94: cierra las semanas de clips ya terminadas. Es idempotente
+            # (una semana se sella una vez), asi que correr en cada arranque no
+            # concede el premio dos veces.
+            try:
+                closed = clips.close_due_weeks(session)
+                if closed:
+                    logger.info("Semanas de clips cerradas: %s", ", ".join(closed))
+            except Exception:  # noqa: BLE001 — el cierre no debe impedir el arranque
+                session.rollback()
+                logger.exception("No se pudo cerrar la semana de clips.")
         finally:
             session.close()
 
@@ -2377,16 +2393,49 @@ def _public_limit(request: Request, *, write: bool) -> HTMLResponse | None:
     )
 
 
-@app.get("/", response_class=HTMLResponse)
-def landing_endpoint(
+@app.get("/", response_class=HTMLResponse, name="home")
+def home_endpoint(
     request: Request, session: Session = Depends(get_session)
 ) -> HTMLResponse:
-    """Portada social: el feed de GRIID.online es la pantalla de inicio.
+    """Inicio (raiz ``/``): solo los comunicados oficiales de GRIID.
 
-    Se lee sin cuenta. Publicar requiere sesion (la cookie firmada), que es lo
-    que permite firmar el nombre del autor. El aviso de estado y las regiones se
-    calculan igual que antes: la honestidad no depende del rediseno.
+    La portada no es el muro. Aqui van los avisos del equipo (reglas, torneos,
+    el video de bienvenida), que firman las cuentas verificadas; el muro completo
+    de los jugadores vive en ``/comunidad``. Asi la portada se lee de un vistazo
+    y el feed de la comunidad no compite con el mensaje de la casa.
+
+    La vista principal es **Home**; ``/galaxy`` es la consola premium de UID, una
+    superficie distinta. ``/index`` es un alias de la raiz para quien la escriba
+    a mano: no crea una segunda vista, devuelve la misma respuesta.
     """
+    return _social_feed_response(request, session, official_only=True)
+
+
+@app.get("/index", response_class=HTMLResponse, include_in_schema=False)
+def index_endpoint(
+    request: Request, session: Session = Depends(get_session)
+) -> HTMLResponse:
+    """Alias de la raiz: la misma portada, sin una segunda vista que mantener."""
+    return _social_feed_response(request, session, official_only=True)
+
+
+@app.get("/comunidad", response_class=HTMLResponse)
+def community_feed_endpoint(
+    request: Request, session: Session = Depends(get_session)
+) -> HTMLResponse:
+    """Comunidad (``/comunidad``): el muro completo de los jugadores.
+
+    Es el feed de siempre, sin el filtro de cuentas verificadas: aqui si aparece
+    lo que publica cualquier jugador. Comparte plantilla con la portada, para que
+    las dos superficies no puedan divergir en tema ni en contrato de honestidad.
+    """
+    return _social_feed_response(request, session, official_only=False)
+
+
+def _social_feed_response(
+    request: Request, session: Session, *, official_only: bool
+) -> HTMLResponse:
+    """Render del feed social, con o sin el filtro de solo-oficiales."""
     limited = _public_limit(request, write=False)
     if limited is not None:
         return limited
@@ -2395,9 +2444,24 @@ def landing_endpoint(
     ok = request.query_params.get("ok", "")
     message, message_kind = _feed_message(ok)
     bell, unread = _bell(session, user)
+    # El Salon de la Fama es de la portada, no del muro: se calcula solo para la
+    # raiz. Un podio vacio es una lista vacia, y la vista lo pinta como tal.
+    #
+    # El calculo es decorativo, no una decision de seguridad: si la lectura
+    # falla (esquema sin migrar, base bloqueada), la portada se sirve igual con
+    # el podio en blanco. Tumbar la Home entera por un adorno seria peor que
+    # mostrarlo vacio, y el estado vacio ya es honesto ("aun sin datos").
+    hall = None
+    if official_only:
+        try:
+            hall = hall_of_fame.podium(session)
+        except Exception:  # noqa: BLE001 - adorno: nunca debe romper la portada
+            logger.exception("No se pudo calcular el Salon de la Fama.")
+            session.rollback()
+            hall = {key: [] for key, _, _ in hall_of_fame.CATEGORIES}
     return HTMLResponse(
         feed_page.feed_page(
-            posts=social_feed.feed(session),
+            posts=social_feed.feed(session, official_only=official_only),
             user=chip,
             csrf=csrf_token(token),
             provider_available=public_portal.has_authorized_provider(),
@@ -2408,6 +2472,9 @@ def landing_endpoint(
             nonce=getattr(getattr(request, "state", None), "csp_nonce", ""),
             notifications=bell,
             unread=unread,
+            official_only=official_only,
+            weekly=clips.week_summary(session) if official_only else None,
+            hall=hall,
         )
     )
 
@@ -2441,9 +2508,18 @@ def feed_publish(
     body: str = Form(""),
     game_uid: str = Form(""),
     region: str = Form(""),
+    media_url: str = Form(""),
+    clip_url: str = Form(""),
+    clip_seconds: int = Form(0),
     session: Session = Depends(get_session),
 ) -> Response:
-    """Publica en el feed. Requiere sesion y CSRF, como el resto de escrituras."""
+    """Publica en el feed. Requiere sesion y CSRF, como el resto de escrituras.
+
+    ``media_url`` y ``clip_url`` los produce el endpoint de subida; se validan
+    otra vez en ``social_feed.publish`` (lista blanca de ``/static/uploads/``).
+    Publicar es una interaccion real, asi que activa el referido si esta cuenta
+    llego invitada.
+    """
     limited = _public_limit(request, write=True)
     if limited is not None:
         return limited
@@ -2454,12 +2530,24 @@ def feed_publish(
     if not verify_csrf(token, csrf_presented):
         raise HTTPException(status_code=403, detail="Token CSRF invalido.")
 
+    week = clips.current_week() if clip_url else ""
     try:
         social_feed.publish(
-            session, user=user, body=body, game_uid=game_uid, region=region
+            session,
+            user=user,
+            body=body,
+            game_uid=game_uid,
+            region=region,
+            media_url=media_url,
+            clip_url=clip_url,
+            clip_seconds=clip_seconds,
+            clip_week=week,
         )
     except social_feed.SocialError as exc:
         return _account_redirect(f"/cuenta/feed?ok={exc.code}")
+    # Primera interaccion real: si esta cuenta fue invitada, el referente cobra.
+    referrals.activate(session, user=user)
+    session.commit()
     return _account_redirect("/cuenta/feed?ok=publicado")
 
 
@@ -2490,6 +2578,41 @@ async def feed_upload(
     data = await file.read()
     try:
         url = uploads.store_image(
+            data, raw_name=file.filename or "", upload_dir=_UPLOADS_DIR
+        )
+    except uploads.UploadError as exc:
+        return JSONResponse(
+            {"ok": False, "code": exc.code, "message": exc.message}, status_code=400
+        )
+    return JSONResponse({"ok": True, "url": url})
+
+
+@app.post("/cuenta/feed/subir-clip", response_class=HTMLResponse)
+async def feed_upload_clip(
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    file: UploadFile = File(...),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Sube un clip de video corto y devuelve su URL publica.
+
+    Igual que la imagen, el tipo se decide por los bytes. La duracion de 30 s la
+    valida el cliente (el servidor no decodifica el contenedor); aqui se acota lo
+    que el servidor si controla: tamano y formato. Ver :mod:`app.uploads`.
+    """
+    limited = _public_limit(request, write=True)
+    if limited is not None:
+        return limited
+
+    user, token = _account_user(request, session)
+    if user is None:
+        return JSONResponse({"ok": False, "code": "sin_sesion"}, status_code=401)
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    data = await file.read()
+    try:
+        url = uploads.store_video(
             data, raw_name=file.filename or "", upload_dir=_UPLOADS_DIR
         )
     except uploads.UploadError as exc:
@@ -2658,6 +2781,14 @@ def feed_publish_page(
         entry = counts.setdefault(int(post["id"]), {})
         entry["comment_list"] = social_graph.comments_for(session, int(post["id"]))
     bell, unread = _bell(session, user)
+    # Quien sigue el visitante, restringido a los autores que aparecen en el
+    # feed. Se resuelve en una consulta y no en N: el feed puede traer decenas
+    # de publicaciones de autores distintos.
+    author_ids = {
+        int((p.get("author") or {}).get("id") or 0) for p in posts
+    }
+    author_ids.discard(0)
+    follow_map = social_graph.following_map(session, viewer_id=user.id, ids=author_ids)
     return HTMLResponse(
         feed_page.feed_page(
             posts=posts,
@@ -2672,6 +2803,7 @@ def feed_publish_page(
             nonce=getattr(getattr(request, "state", None), "csp_nonce", ""),
             notifications=bell,
             unread=unread,
+            follow_targets=follow_map,
         )
     )
 
@@ -2759,6 +2891,7 @@ def public_profile_endpoint(
         viewer_id=viewer.id if viewer else None,
     )
     stats = social_feed.counts_for_user(session, person.id)
+    person_rank, _score = ranks.rank_for_user(session, person.id)
     bell, unread = _bell(session, viewer)
     return HTMLResponse(
         community_pages.profile_public_page(
@@ -2773,6 +2906,11 @@ def public_profile_endpoint(
                 "bio": person.bio or "",
                 "is_verified": bool(person.is_verified),
                 "handle": (person.email or "").split("@")[0],
+            },
+            rank={
+                "key": person_rank.key,
+                "label": person_rank.label,
+                "color": person_rank.color,
             },
             stats=stats,
             posts=posts,
@@ -3017,8 +3155,26 @@ def account_home(
             history=history.for_user(session, user),
             notifications=bell,
             unread=unread,
+            referral=referrals.stats_for(session, user),
         )
     )
+
+
+@app.get("/cuenta/ajustes", response_class=HTMLResponse)
+def account_settings(
+    request: Request,
+    session: Session = Depends(get_session),
+) -> Response:
+    """Pantalla dedicada de Ajustes (M99). Sustituye al menu hamburguesa.
+
+    Es publica a proposito: sin sesion agrupa los mismos accesos y ofrece el
+    alta, en vez de esconder media pantalla. Cada fila enlaza a una pagina real.
+    """
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    user, _token = _account_user(request, session)
+    return HTMLResponse(settings_page.settings_page(user=_user_chip(request, session)))
 
 
 @app.get("/cuenta/perfil", response_class=HTMLResponse)
@@ -3180,7 +3336,11 @@ def profile_set_bio(
     if user is None:
         return _account_redirect("/cuenta")
 
-    accounts.set_bio(session, user, bio)
+    try:
+        accounts.set_bio(session, user, bio)
+    except accounts.AccountError:
+        session.rollback()
+        return _account_redirect("/cuenta/perfil?ok=bio_invalida")
     return _account_redirect("/cuenta/perfil?ok=bio")
 
 
@@ -3204,15 +3364,19 @@ def profile_set_card(
     if user is None:
         return _account_redirect("/cuenta")
 
-    accounts.set_player_card(
-        session,
-        user,
-        country=country,
-        play_style=play_style,
-        main_mode=main_mode,
-        squad=squad,
-        game_uid=game_uid,
-    )
+    try:
+        accounts.set_player_card(
+            session,
+            user,
+            country=country,
+            play_style=play_style,
+            main_mode=main_mode,
+            squad=squad,
+            game_uid=game_uid,
+        )
+    except accounts.AccountError:
+        session.rollback()
+        return _account_redirect("/cuenta/perfil?ok=datos_invalidos")
     return _account_redirect("/cuenta/perfil?ok=datos")
 
 
@@ -3224,7 +3388,9 @@ _PROFILE_MESSAGES: dict[str, tuple[str, str]] = {
     "portada": ("Portada actualizada.", "ok"),
     "portada_invalida": ("Esa portada no existe en la coleccion.", "warn"),
     "bio": ("Descripcion guardada.", "ok"),
+    "bio_invalida": ("Esa descripcion no esta permitida en la comunidad.", "warn"),
     "datos": ("Ficha de jugador actualizada.", "ok"),
+    "datos_invalidos": ("El nombre de escuadra no esta permitido.", "warn"),
     "marco": ("Marco actualizado.", "ok"),
     "marco_invalido": ("Ese marco no existe en la coleccion.", "warn"),
 }
@@ -3262,10 +3428,17 @@ def account_register(
     first_name: str = Form(""),
     last_name: str = Form(""),
     display_name: str = Form(""),
+    referral: str = Form(""),
     csrf_presented: str = Form("", alias="csrf_token"),
     session: Session = Depends(get_session),
 ) -> Response:
-    """Crea la cuenta, acredita el bono de bienvenida y abre sesion."""
+    """Crea la cuenta, acredita el bono de bienvenida y abre sesion.
+
+    Si llega un codigo de referido valido (``referral``), el invitado recibe su
+    bono extra. La huella de dispositivo se toma de una cabecera opaca que pone
+    el cliente: no es un dato personal, solo sirve para no acreditar dos cuentas
+    del mismo aparato.
+    """
     limited = _public_limit(request, write=True)
     if limited is not None:
         return limited
@@ -3274,6 +3447,24 @@ def account_register(
     # endpoint anonimo, como el login de administracion. La proteccion real de
     # esta ruta es el limite de peticiones por IP.
     csrf = csrf_token(request.cookies.get(_ACCOUNT_COOKIE) or "")
+
+    device = _device_fingerprint(request)
+    client_ip = _client_ip(request)
+    # Antifraude antes de tocar la base: si los topes de IP o de dispositivo
+    # estan alcanzados, no se crea nada. Un fallo al evaluarlos tambien rechaza
+    # (fail-closed), porque un guardia roto no puede ser una via libre.
+    try:
+        antifraud.guard_registration(
+            session, ip=client_ip, device_fingerprint=device
+        )
+    except antifraud.AntifraudError as exc:
+        session.rollback()
+        return HTMLResponse(
+            account_page.register_page(
+                csrf=csrf, message=exc.message, message_kind="bad"
+            ),
+            status_code=exc.status_code,
+        )
 
     try:
         user, _bonus = accounts.register(
@@ -3292,12 +3483,45 @@ def account_register(
             ),
             status_code=exc.status_code,
         )
+
+    # La huella y la IP quedan en la cuenta: la huella cierra el auto-referido
+    # (dos cuentas del mismo aparato no se acreditan), la IP alimenta el tope
+    # por host y dia. Ninguna se muestra en el perfil.
+    if device:
+        user.device_fingerprint = device
+    if client_ip:
+        user.signup_ip = client_ip[:64]
+    session.flush()
+
+    # El referido se aplica despues del alta y **no** puede tumbar el registro:
+    # un codigo mal escrito no debe costarle la cuenta a nadie.
+    try:
+        referrals.register_signup(
+            session,
+            user=user,
+            code=referral,
+            device_fingerprint=device,
+        )
+    except Exception:  # noqa: BLE001 — el alta ya ocurrio; se registra y sigue
+        logger.exception("Fallo al aplicar el referido; el alta continua.")
+
     session.commit()
 
     response = _account_redirect("/cuenta")
     _set_account_cookie(response, user)
     logger.info("Cuenta creada (id %s)", user.id)
     return response
+
+
+def _device_fingerprint(request: Request) -> str:
+    """Huella de dispositivo que manda el cliente, saneada.
+
+    Es una cabecera opaca (``X-Device-Id``). No se valida su contenido mas alla
+    de recortarla: es una pista para el anti-fraude, no una credencial. Vacia
+    cuando el cliente no la manda, y entonces la regla no se aplica.
+    """
+    raw = request.headers.get("x-device-id", "") or ""
+    return "".join(c for c in raw if c.isalnum() or c in "-_")[:64]
 
 
 @app.post("/cuenta/entrar", response_class=HTMLResponse)
@@ -3403,6 +3627,37 @@ def account_ad_claim(
         session.rollback()
         return JSONResponse(
             {"ok": False, "message": exc.message}, status_code=exc.status_code
+        )
+    return JSONResponse(
+        {"ok": True, "credits": reward, "balance": int(user.credits_balance or 0)}
+    )
+
+
+@app.post("/cuenta/misiones/cobrar", response_class=JSONResponse)
+def account_mission_claim(
+    request: Request,
+    payload: dict = Body(default={}),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Cobra la recompensa de una mision completada.
+
+    Requiere sesion y CSRF, como el resto de escrituras. La comprobacion de que
+    la mision esta completa y sin cobrar la hace :mod:`app.missions` dentro de
+    una transaccion ``BEGIN IMMEDIATE``: un doble POST no paga dos veces.
+    """
+    user, token = _account_user(request, session)
+    if user is None:
+        return JSONResponse({"ok": False, "message": "Sesion requerida."}, status_code=401)
+    if not verify_csrf(token, str(payload.get("csrf_token") or "")):
+        return JSONResponse({"ok": False, "message": "Token CSRF invalido."}, status_code=403)
+
+    try:
+        reward = missions.claim(session, user.id, str(payload.get("mission_key") or ""))
+    except missions.MissionError as exc:
+        session.rollback()
+        return JSONResponse(
+            {"ok": False, "code": exc.code, "message": exc.message},
+            status_code=exc.status_code,
         )
     return JSONResponse(
         {"ok": True, "credits": reward, "balance": int(user.credits_balance or 0)}
@@ -3695,6 +3950,36 @@ def portal_withdraw_endpoint(
 # --------------------------------------------------------------------------- #
 # M70 — Premium web interface: UID console + reseller (vendor) panel
 # --------------------------------------------------------------------------- #
+def _recent_activity(session: Session, *, limit: int = 6) -> list[dict]:
+    """Actividad reciente para "Ultimos registros" de la pantalla Perfiles.
+
+    Para que una cuenta nueva nunca vea un hueco en blanco, la lista se rellena
+    primero con las ultimas publicaciones difundidas y, si no las hay, con las
+    ultimas cuentas creadas. Todo son hechos de la base: no se inventa actividad.
+    """
+    items: list[dict] = []
+    for post in social_feed.feed(session, limit=limit):
+        author = post.get("author") or {}
+        items.append(
+            {
+                "icon": "spark",
+                "name": author.get("display_name") or "Jugador",
+                "text": (post.get("body") or "")[:80],
+            }
+        )
+    if items:
+        return items
+    people = list(
+        session.execute(
+            select(User).order_by(User.created_at.desc(), User.id.desc()).limit(limit)
+        ).scalars()
+    )
+    for person in people:
+        name = (person.display_name or person.first_name or "").strip() or "Jugador"
+        items.append({"icon": "user", "name": name, "text": "Se unio a GRIID"})
+    return items
+
+
 def _galaxy_uid_form(request: Request) -> dict:
     """Shared view context for the premium UID console."""
     galaxy = get_galaxy_service()
@@ -3814,10 +4099,21 @@ def galaxy_console(request: Request, session: Session = Depends(get_session)) ->
     notifications = None
     unread = 0
     csrf = ""
+    referral = None
+    social = None
+    missions_data = None
+    recent: list[dict] = []
     if user is not None:
         notifications = notifications_mod.collect(session, user.id)
         unread = notifications_mod.unread_count(session, user.id)
         csrf = csrf_token(token)
+        referral = referrals.stats_for(session, user)
+        social = social_feed.counts_for_user(session, user.id)
+        # La visita de hoy cumple la mision diaria de explorador: se cobra al
+        # instante, una sola vez por dia. Si ya estaba cobrada, no pasa nada.
+        missions.credit_instant(session, user.id, "d_explorador")
+        missions_data = missions.snapshot(session, user.id)
+    recent = _recent_activity(session)
     return HTMLResponse(
         galaxy_app.app_shell(
             nonce=nonce,
@@ -3825,10 +4121,16 @@ def galaxy_console(request: Request, session: Session = Depends(get_session)) ->
             credits=int(user.credits_balance) if user else None,
             signed_in=user is not None,
             user=_user_chip(request, session),
-            feed_posts=social_feed.feed(session, limit=6),
+            feed_posts=social_feed.feed(session, limit=12),
+            official_posts=social_feed.feed(session, limit=6, official_only=True),
+            weekly=clips.week_summary(session),
             notifications=notifications,
             unread=unread,
             csrf=csrf,
+            referral=referral,
+            social=social,
+            recent=recent,
+            missions_data=missions_data,
             **_galaxy_uid_form(request),
         )
     )

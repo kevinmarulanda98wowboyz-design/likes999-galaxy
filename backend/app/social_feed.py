@@ -148,6 +148,7 @@ def _author_chip(session: Session, user_id: int) -> dict:
     user = session.get(User, user_id)
     if user is None:
         return {
+            "id": 0,
             "display_name": "Cuenta retirada",
             "avatar": "",
             "frame": "",
@@ -156,6 +157,7 @@ def _author_chip(session: Session, user_id: int) -> dict:
         }
     name = (user.display_name or user.first_name or "").strip()
     return {
+        "id": int(user.id),
         "display_name": name or "Jugador",
         "avatar": user.avatar or "",
         "frame": user.frame or "",
@@ -259,3 +261,35 @@ def count_following(session: Session, user_id: int) -> int:
             .where(Follow.follower_id == int(user_id))
         ).scalar_one()
     )
+
+
+def posts_for_user(
+    session: Session, user_id: int, *, limit: int = FEED_PAGE_SIZE
+) -> list[dict]:
+    """Publicaciones de una cuenta, mas recientes primero.
+
+    Es la vista que pinta el perfil publico de otra persona. Solo devuelve lo
+    que su autor marco como difundible y no retiro: lo privado de cada cuenta no
+    se asoma por aqui. El autor se resuelve con el mismo chip que el feed para
+    que la tarjeta se vea identica en las dos superficies.
+    """
+    cap = max(1, min(int(limit), FEED_PAGE_SIZE))
+    stmt = (
+        select(SocialPost)
+        .where(
+            SocialPost.user_id == int(user_id),
+            SocialPost.deleted_at.is_(None),
+            SocialPost.allow_feed_publish.is_(True),
+        )
+        .order_by(SocialPost.created_at.desc(), SocialPost.id.desc())
+        .limit(cap)
+    )
+    posts = list(session.execute(stmt).scalars())
+    ranks = ranks_for_users(session, [p.user_id for p in posts])
+    items: list[dict] = []
+    for post in posts:
+        row = post.to_dict()
+        row["author"] = _author_chip(session, post.user_id)
+        row["rank"] = _rank_dict(ranks.get(post.user_id))
+        items.append(row)
+    return items

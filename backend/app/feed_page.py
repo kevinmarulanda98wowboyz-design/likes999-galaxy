@@ -226,13 +226,20 @@ def _post_card(
     # declarar una clase por cada color de la coleccion.
     av_style = f' style="{frame_css}"' if frame_css else ""
     av_cls = "gx-av" + (" gx-av-ver" if verified and not frame_css else "")
+    author_id = int(author.get("id") or 0)
+    if author_id:
+        name_html = (
+            f'<a class="gx-name" href="/u/{author_id}">{esc(name)}</a>'
+        )
+    else:
+        name_html = f'<span class="gx-name">{esc(name)}</span>'
     return (
         '<article class="gx-post">'
         f'<div class="{av_cls}"{av_style} aria-hidden="true">'
         f'{_avatar_html(author.get("avatar"), name, size=44, cls="avsvg")}</div>'
         '<div class="gx-body">'
         '<div class="gx-head">'
-        f'<span class="gx-name">{esc(name)}</span>{badge}{rank_chip(post.get("rank"))}'
+        f'{name_html}{badge}{rank_chip(post.get("rank"))}'
         f'{_official_chip(post)}'
         f'{handle_html}'
         f'<span class="gx-meta">{meta}</span></div>'

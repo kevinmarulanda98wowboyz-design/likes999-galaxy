@@ -495,6 +495,19 @@ def _num(value: int) -> str:
     return f"{value:,}".replace(",", ".")
 
 
+def _verified_mark(user: dict) -> str:
+    """Sello azul de cuenta oficial junto al nombre del perfil.
+
+    Import diferido de ``feed_page``: ese modulo importa de aqui (avatar y
+    marco), asi que un import en el nivel superior crearia un ciclo.
+    """
+    from .feed_page import verified_badge
+
+    if not user.get("is_verified"):
+        return ""
+    return ' <span class="gx-verified-inline">' + verified_badge(size=20) + "</span>"
+
+
 def nickname_for(user: dict) -> str:
     """Nombre publico de la cuenta, en mayusculas, nunca el correo.
 
@@ -1240,6 +1253,7 @@ def profile_page(
         + f'<span class="pfav"{frame_attr}>{avatar_svg(current, size=96)}</span>'
         + '<div class="pfwho">'
         + f'<h1 class="pfname">{esc(nick)}'
+        + (_verified_mark(user) if user.get("is_verified") else "")
         + (f'<span class="pfhandle">@{esc(handle)}</span>' if handle else "")
         + "</h1>"
         + f'<p class="pfmeta">{esc(avatar.label)} · Nivel {esc(level_name)}'

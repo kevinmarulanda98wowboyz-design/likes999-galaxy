@@ -574,6 +574,12 @@ h2,.galhead h2{letter-spacing:.2px}
  backdrop-filter:blur(14px) saturate(140%)}
 header.top{-webkit-backdrop-filter:blur(14px) saturate(140%);
  backdrop-filter:blur(14px) saturate(140%)}
+/* Movil de gama baja: el desenfoque a pantalla completa al hacer scroll
+   provoca jank en GPU modestas. Donde no hay ``backdrop-filter``, los paneles
+   caen a un fondo opaco equivalente en vez de quedar translucidos y sucios. */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ .panel,.resultcard,.pcard,.stat,.gauge,.slot,.adslot,header.top{background:#12141a}
+}
 /* Acento neon cian en los bordes activos y el foco, junto al dorado. */
 nav.menu a.on{border-color:rgba(230,193,105,.45);
  background:linear-gradient(180deg,rgba(230,193,105,.10),rgba(230,193,105,.06))}
@@ -738,6 +744,11 @@ body[data-shell="app"] .appcard .banner svg{height:118px}
  padding:14px 18px 0}
 .pfsocial .pstat{margin:0;border-color:rgba(230,193,105,.28);
  background:linear-gradient(180deg,rgba(230,193,105,.07),rgba(20,20,24,.55))}
+/* Perfil publico de otra cuenta: acciones (seguir) y lista de publicaciones.
+   El perfil privado no usa estas dos piezas. */
+.pfactions{display:flex;gap:9px;padding:14px 18px 0;flex-wrap:wrap}
+.pfactions form{margin:0}
+.gx-posts{display:flex;flex-direction:column;gap:14px;margin-top:12px}
 @media(max-width:560px){
  .pfstats{grid-template-columns:repeat(2,1fr)}
  .pfsocial{grid-template-columns:repeat(3,1fr);padding:12px 14px 0}
@@ -1683,8 +1694,8 @@ body[data-shell="app"] .coinfab{bottom:calc(var(--tabh) + 16px);right:14px;
 /* Insignia de cuenta oficial verificada, reutilizable en cualquier pagina.
    El color sigue al texto para funcionar igual sobre la consola oscura y
    sobre el feed claro, sin declarar dos paletas. */
-.gx-verified{display:inline-flex;color:#e6c169;vertical-align:middle}
-.gx-verified-inline{display:inline-flex;vertical-align:middle;color:#e6c169}
+.gx-verified{display:inline-flex;color:#1877F2;vertical-align:middle}
+.gx-verified-inline{display:inline-flex;vertical-align:middle;color:#1877F2}
 
 /* --- Portada social (feed), tema Galaxy (Dark & Gold) ---------------------
    Vive aqui y no en su propio modulo porque la regla del proyecto es una sola
@@ -1821,12 +1832,14 @@ body.gx-feed .foot{color:var(--gx-dim3)}
 }
 .gx-av .avsvg,.gx-cav .avsvg{width:100%;height:100%;display:block;border-radius:50%}
 .gx-av-ver{
-  box-shadow:0 0 0 2px #FFD700,0 0 12px rgba(255,215,0,.55);
+  box-shadow:0 0 0 2px #1877F2,0 0 12px rgba(24,119,242,.55);
 }
 .gx-cav .avsvg{width:26px;height:26px}
 .gx-body{min-width:0;flex:1}
 .gx-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .gx-name{font-weight:700;color:#f3f6fc;font-size:15px}
+a.gx-name{text-decoration:none}
+a.gx-name:hover{color:var(--goldw);text-decoration:underline}
 .gx-handle{color:var(--gx-dim3);font-size:13px}
 .gx-meta{color:var(--gx-dim3);font-size:12.5px;margin-left:auto}
 .gx-text{margin:7px 0 0;color:#dde3ee;font-size:15px;line-height:1.55;word-wrap:break-word}
@@ -2099,6 +2112,8 @@ button:active,a:active,.gx-btn:active,.abtn:active{transition:transform .08s eas
 .dcard-av .avsvg{width:100%;height:100%;display:block}
 .dcard-id{min-width:0;flex:1}
 .dcard-id h3{margin:0 0 3px;font-size:15.5px;color:#f3f6fc}
+.dcard-link{color:inherit;text-decoration:none}
+.dcard-link:hover{color:var(--goldw);text-decoration:underline}
 .dcard-meta{margin:0;font-size:12px;color:var(--goldw);font-weight:600}
 .dcard-bio{margin:5px 0 0;font-size:12.5px;color:var(--gx-dim2);line-height:1.45}
 .dcard form{margin:0}

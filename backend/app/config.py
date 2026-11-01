@@ -181,9 +181,7 @@ class Settings:
 
     #: Timeout, in seconds, for a dispatch request.
     provider_timeout_seconds: float = field(
-        default_factory=lambda: float(
-            os.environ.get("LIKES999_PROVIDER_TIMEOUT", "15")
-        )
+        default_factory=lambda: _env_float("LIKES999_PROVIDER_TIMEOUT", 15.0)
     )
 
     # ------------------------------------------------------------------ #
@@ -275,9 +273,7 @@ class Settings:
     #: Timeout, in seconds, for a read-only profile lookup. Kept short so a
     #: hung provider degrades to INDETERMINADA instead of blocking a worker.
     profile_api_timeout_seconds: float = field(
-        default_factory=lambda: float(
-            os.environ.get("LIKES999_PROFILE_API_TIMEOUT", "10")
-        )
+        default_factory=lambda: _env_float("LIKES999_PROFILE_API_TIMEOUT", 10.0)
     )
 
     #: Minimum length of an issued API key secret part.

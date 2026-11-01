@@ -46,6 +46,34 @@ class TestFloatReaderIsTolerant:
         monkeypatch.delenv("LIKES999_WEBHOOK_TIMEOUT_SECONDS", raising=False)
         assert _env_float("LIKES999_WEBHOOK_TIMEOUT_SECONDS", 5.0) == 5.0
 
+    @pytest.mark.parametrize(
+        "var, default",
+        [
+            ("LIKES999_WEBHOOK_TIMEOUT_SECONDS", 5.0),
+            ("LIKES999_PROVIDER_TIMEOUT", 15.0),
+            ("LIKES999_PROFILE_API_TIMEOUT", 10.0),
+        ],
+    )
+    @pytest.mark.parametrize("raw", ["abc", "", "15s", "1,5"])
+    def test_no_timeout_can_break_settings_construction(
+        self, var, default, raw, monkeypatch
+    ):
+        """Los tres timeouts se leen igual: basura -> defecto, nunca ValueError."""
+        monkeypatch.setenv(var, raw)
+        assert _env_float(var, default) == default
+
+    def test_a_bad_timeout_does_not_break_a_real_settings_object(self, monkeypatch):
+        monkeypatch.setenv("LIKES999_PROVIDER_TIMEOUT", "15s")
+        monkeypatch.setenv("LIKES999_PROFILE_API_TIMEOUT", "")
+        monkeypatch.setenv("LIKES999_WEBHOOK_TIMEOUT_SECONDS", "no")
+        # Reconstruir Settings de verdad: es lo que hacia el proceso al arrancar.
+        from app.config import Settings
+
+        fresh = Settings()
+        assert fresh.provider_timeout_seconds == 15.0
+        assert fresh.profile_api_timeout_seconds == 10.0
+        assert fresh.webhook_timeout_seconds == 5.0
+
     def test_the_other_readers_keep_the_same_shape(self, monkeypatch):
         monkeypatch.setenv("LIKES999_WEBHOOK_MAX_ATTEMPTS", "tres")
         monkeypatch.setenv("LIKES999_ADS_ENABLED", "quizas")

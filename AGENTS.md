@@ -1120,3 +1120,37 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     integrado, aunque sus commits no figuren como ancestros.
     Los SHAs de las ramas retiradas el 2026-11-01 quedan en el historial de git
     (y en el PR que las borro), asi que nada es irrecuperable.
+68. **`with_for_update()` no existe en SQLite.** El dialecto no emite la
+    clausula: es un no-op silencioso, no un error. Una seccion de
+    leer-y-luego-escribir "protegida" con `SELECT ... FOR UPDATE` no esta
+    protegida en absoluto. El idioma de este proyecto es
+    `db.begin_immediate(session)`, que toma el lock de escritura por adelantado
+    y serializa la seccion entre conexiones *y* entre procesos. Ya se usaba en
+    `credits.py`/`repository.py`/`service.py`; M93 lo extendio a
+    `social_graph.toggle_like` y `social_graph.follow`. Si una seccion abre
+    `BEGIN IMMEDIATE`, **todo** camino de salida debe soltar el lock
+    (`commit` o `rollback`), incluidos los `return` tempranos: si no, la
+    siguiente escritura espera hasta agotar `busy_timeout`.
+69. **La media subida se valida por bytes, no por nombre.** `app/uploads.py`
+    decide el tipo con los magic bytes (JPG/PNG/GIF/WebP) y rechaza lo demas.
+    Un `.png` con HTML dentro servido desde el mismo origen que la sesion es
+    XSS almacenado. El nombre del fichero lo genera el servidor
+    (`secrets.token_hex`) y se sirve desde `/static/uploads/`, que esta en
+    `.gitignore` salvo `.gitkeep`: la media de usuario nunca entra en git. En
+    Render Free el disco es efimero, asi que lo subido no sobrevive a un
+    redeploy; el servicio no debe caerse por ello.
+70. **Alembic en el arranque, pero nunca a ciegas.** `app/auto_migrations.py`
+    elige entre `upgrade` (base vacia o ya sellada), `stamp` (base poblada sin
+    sello *y* `compare_metadata` sin diferencias) y `skipped` (cualquier otro
+    estado, fail-closed). Un `upgrade head` sobre una base que no conoce Alembic
+    recrea tablas y, en SQLite con `render_as_batch`, copia y reemplaza: eso es
+    perdida de datos. El interruptor es `LIKES999_AUTO_MIGRATE`, apagado en la
+    suite (cada test crea su base con `create_all`) y encendido en `render.yaml`.
+    Si se cambia un modelo, **regenerar la revision** o el `compare_metadata`
+    dejara de cuadrar y el arranque pasara a `skipped` en silencio.
+71. **Varios workers ASGI exigen candado en el arranque.** Con
+    `gunicorn -k uvicorn.workers.UvicornWorker -w N` cada worker ejecuta
+    `_startup`, y sin serializar dos crean el esquema a la vez sobre el mismo
+    SQLite. `app/startup_lock.py` toma un `flock` de fichero alrededor del
+    bootstrap. Medido: ~75 MB por worker; Render Free da 512 MB, asi que 2
+    workers entran con holgura. No subir de 2 sin volver a medir.

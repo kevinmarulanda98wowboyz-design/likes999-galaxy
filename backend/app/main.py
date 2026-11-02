@@ -2397,26 +2397,23 @@ def _public_limit(request: Request, *, write: bool) -> HTMLResponse | None:
 def home_endpoint(
     request: Request, session: Session = Depends(get_session)
 ) -> HTMLResponse:
-    """Inicio (raiz ``/``): solo los comunicados oficiales de GRIID.
+    """Inicio (raiz ``/``): la consola avanzada, servida de frente.
 
-    La portada no es el muro. Aqui van los avisos del equipo (reglas, torneos,
-    el video de bienvenida), que firman las cuentas verificadas; el muro completo
-    de los jugadores vive en ``/comunidad``. Asi la portada se lee de un vistazo
-    y el feed de la comunidad no compite con el mensaje de la casa.
-
-    La vista principal es **Home**; ``/galaxy`` es la consola premium de UID, una
-    superficie distinta. ``/index`` es un alias de la raiz para quien la escriba
-    a mano: no crea una segunda vista, devuelve la misma respuesta.
+    Antes la raiz era una portada intermedia con un boton "Abrir la consola" que
+    saltaba a ``/galaxy``: dos superficies con el mismo destino y un clic de mas.
+    Ahora ``/`` es la consola misma. Los bloques informativos de la casa
+    (quienes somos, que hacemos, como funciona) viven dentro de la consola, asi
+    que no se pierde nada. El flujo anonimo sigue en ``/portal``.
     """
-    return _social_feed_response(request, session, official_only=True)
+    return _galaxy_console_response(request, session)
 
 
 @app.get("/index", response_class=HTMLResponse, include_in_schema=False)
 def index_endpoint(
     request: Request, session: Session = Depends(get_session)
 ) -> HTMLResponse:
-    """Alias de la raiz: la misma portada, sin una segunda vista que mantener."""
-    return _social_feed_response(request, session, official_only=True)
+    """Alias de la raiz: la misma consola, sin una segunda vista que mantener."""
+    return _galaxy_console_response(request, session)
 
 
 @app.get("/comunidad", response_class=HTMLResponse)
@@ -4088,6 +4085,16 @@ def account_notifications_seen(
 @app.get("/galaxy", response_class=HTMLResponse)
 def galaxy_console(request: Request, session: Session = Depends(get_session)) -> HTMLResponse:
     """Premium public UID console (M70). Static HTML + one nonce-script."""
+    return _galaxy_console_response(request, session)
+
+
+def _galaxy_console_response(request: Request, session: Session) -> HTMLResponse:
+    """Documento de la consola avanzada: la superficie principal del sitio.
+
+    Es la misma respuesta para ``/``, ``/index`` y ``/galaxy``: la raiz ya no es
+    una portada intermedia con un boton que salta a la consola, sino la consola
+    misma. El flujo anonimo sigue vivo en ``/portal``.
+    """
     limited = _public_limit(request, write=False)
     if limited is not None:
         return limited
@@ -4114,6 +4121,16 @@ def galaxy_console(request: Request, session: Session = Depends(get_session)) ->
         missions.credit_instant(session, user.id, "d_explorador")
         missions_data = missions.snapshot(session, user.id)
     recent = _recent_activity(session)
+    # El Salon de la Fama es un adorno de portada: si la lectura falla (esquema
+    # sin migrar, base bloqueada), la consola se sirve igual con el podio vacio.
+    # Tumbar la superficie principal por un adorno seria peor que mostrarlo en
+    # blanco, y el estado vacio ya es honesto.
+    try:
+        hall = hall_of_fame.podium(session)
+    except Exception:  # noqa: BLE001 - adorno: nunca debe romper la portada
+        logger.exception("No se pudo calcular el Salon de la Fama.")
+        session.rollback()
+        hall = {key: [] for key, _, _ in hall_of_fame.CATEGORIES}
     return HTMLResponse(
         galaxy_app.app_shell(
             nonce=nonce,
@@ -4124,6 +4141,7 @@ def galaxy_console(request: Request, session: Session = Depends(get_session)) ->
             feed_posts=social_feed.feed(session, limit=12),
             official_posts=social_feed.feed(session, limit=6, official_only=True),
             weekly=clips.week_summary(session),
+            hall=hall,
             notifications=notifications,
             unread=unread,
             csrf=csrf,

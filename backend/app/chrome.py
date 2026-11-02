@@ -3002,6 +3002,8 @@ def _tabdock_active_key() -> str:
         return "planes"
     if path.startswith("/perfiles"):
         return "perfiles"
+    if path.startswith("/comunidad"):
+        return "comunidad"
     if path.startswith("/historial"):
         return "historial"
     if path.startswith("/consulta") or path.startswith("/perfil"):
@@ -3017,16 +3019,22 @@ def tabdock() -> str:
     """Barra de navegacion inferior comun a todas las paginas publicas.
 
     Es la pieza que hace que la web se lea como una sola app: la misma barra
-    fija (Inicio, Perfiles, Likes, Historial, Planes) acompania al visitante en
-    ``/``, ``/planes``, ``/consulta``, ``/cuenta`` y demas. Cada destino es una
-    ruta real y se marca con ``aria-current="page"`` el que corresponde a la
-    ruta en curso, sin que cada vista tenga que declararlo.
+    fija (Inicio, Comunidad, Perfiles, Historial, Planes) acompania al visitante
+    en ``/``, ``/planes``, ``/consulta``, ``/cuenta`` y demas. Cada destino es
+    una ruta publica real y se marca con ``aria-current="page"`` el que
+    corresponde a la ruta en curso, sin que cada vista tenga que declararlo.
+
+    La barra no cruza de superficie: sus cinco destinos viven en la web publica
+    (mismo ancho y misma cabecera). La consola de UID, que tiene su propio
+    layout y su propia barra, se abre desde su llamada explicita ("Abrir la
+    consola") y no desde un toque perdido entre pestañas: antes "Likes" llevaba
+    a ``/galaxy#likes`` y el visitante sentia que saltaba a otra web.
     """
     active = _tabdock_active_key()
     tabs = (
         ("inicio", "/", "home", "Inicio"),
-        ("perfiles", "/perfiles", "users", "Perfiles"),
-        ("likes", "/galaxy#likes", "heart", "Likes"),
+        ("comunidad", "/comunidad", "users", "Comunidad"),
+        ("perfiles", "/perfiles", "user", "Perfiles"),
         ("historial", "/historial", "clock", "Historial"),
         ("planes", "/planes", "crown", "Planes"),
     )

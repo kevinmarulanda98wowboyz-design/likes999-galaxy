@@ -208,7 +208,7 @@ def _post_card(
         name_html = f'<span class="gx-name">{esc(name)}</span>'
 
     return (
-        '<article class="gx-post">'
+        f'<article class="gx-post" id="post-{int(post_id)}">'
         '<div class="gx-head">'
         f'<div class="{av_cls}"{av_style} aria-hidden="true">'
         f'{_avatar_html(author.get("avatar"), name, size=44, cls="avsvg")}</div>'
@@ -332,8 +332,9 @@ def _social_bar(
         '<div class="gx-actions">'
         f"{heart}"
         f'<span class="gx-act gx-cmuted">{_bubble_svg()}<span>Comentarios</span>{ccount}</span>'
-        f'<a class="gx-act gx-cmuted gx-share" href="/galaxy#feed" '
-        f'title="Compartir publicacion">{_share_svg()}<span>Compartir</span></a>'
+        f'<button type="button" class="gx-act gx-cmuted gx-share" '
+        f'data-share-post="{int(post_id)}" '
+        f'title="Compartir publicacion">{_share_svg()}<span>Compartir</span></button>'
         "</div>"
     )
 
@@ -576,7 +577,6 @@ def _hero(*, user: dict | None = None) -> str:
         "<strong>@kevinff.98</strong>: publica, sigue UIDs y comparte tus "
         "partidas. Sin pedir tu contrasena ni codigos de acceso.</p>"
         '<div class="gx-actions">'
-        '<a class="gx-btn" href="/galaxy">Abrir la consola</a>'
         '<a class="gx-btn gx-sec" href="/portal">Registrar una solicitud</a>'
         '<a class="gx-btn gx-sec" href="/portal/consulta">Consultar mi solicitud</a>'
         "</div></div></section>"
@@ -721,6 +721,41 @@ def _optimistic_like_script(nonce: str) -> str:
     )
 
 
+def _share_script(nonce: str) -> str:
+    """Comparte la publicacion sin salir de la pagina.
+
+    Antes el boton era un enlace a ``/galaxy#feed``: sacaba al visitante de la
+    web publica y lo metia en la consola, el mismo salto de superficie que se
+    corrigio en la barra inferior. Ahora usa la Web Share API cuando existe
+    (movil) y cae al portapapeles con un aviso breve; sin ninguno de los dos no
+    se hace nada, pero tampoco se navega a otro sitio.
+    """
+    if not nonce:
+        return ""
+    return (
+        f'<script nonce="{esc(nonce)}">'
+        "(function(){"
+        "function flash(btn,txt){"
+        "var l=btn.querySelector('span:last-child');if(!l)return;"
+        "var old=l.textContent;l.textContent=txt;"
+        "setTimeout(function(){l.textContent=old;},1600);}"
+        "document.addEventListener('click',function(e){"
+        "var btn=e.target&&e.target.closest?e.target.closest('.gx-share'):null;"
+        "if(!btn)return;"
+        "var url=location.origin+location.pathname+'#post-'+btn.getAttribute('data-share-post');"
+        "var title=document.title;"
+        "if(navigator.share){"
+        "navigator.share({title:title,url:url}).catch(function(){});return;}"
+        "if(navigator.clipboard&&navigator.clipboard.writeText){"
+        "navigator.clipboard.writeText(url).then(function(){flash(btn,'Enlace copiado');},"
+        "function(){flash(btn,'No se pudo');});return;}"
+        "flash(btn,'Copia la barra');"
+        "});"
+        "})();"
+        "</script>"
+    )
+
+
 def feed_page(
     *,
     posts: list[dict],
@@ -797,6 +832,7 @@ def feed_page(
     ticker = ticker_mod.toasts_html(toasts or [])
     mod_script = _moderation_script(nonce) if user else ""
     like_script = _optimistic_like_script(nonce) if can_interact else ""
+    share_script = _share_script(nonce)
     upload_script = _uploader_script(nonce) if user else ""
 
     # En la portada (solo oficiales) no se invita a publicar: el muro de los
@@ -871,6 +907,7 @@ def feed_page(
         + ticker
         + mod_script
         + like_script
+        + share_script
         + upload_script
         + chrome.footer()
         + "</body></html>"

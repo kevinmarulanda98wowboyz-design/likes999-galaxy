@@ -75,11 +75,11 @@ class TestFeedHomepage:
         assert 'type="password"' not in r.text
 
     def test_home_shows_only_official_comunicados(self, client, session):
-        """La portada no es el muro: un posteo de jugador no sube a ``/``.
+        """Inicio no es el muro: un posteo de jugador no sube a la pantalla de inicio.
 
-        Se publica desde una cuenta normal y se comprueba que el texto no llega a
-        la portada pero si a Comunidad. Es la regla de producto: arriba solo van
-        los avisos de las cuentas verificadas de GRIID.
+        Se publica desde una cuenta normal y se comprueba que el texto no cae en
+        la pantalla de inicio pero si en la de Comunidad. Es la regla de producto:
+        arriba solo van los avisos de las cuentas verificadas de GRIID.
         """
         user, _ = accounts.register(
             session, email="jugador-m89@example.com", password="contrasena123"
@@ -87,8 +87,15 @@ class TestFeedHomepage:
         session.commit()
         social_feed.publish(session, user=user, body="posteo de jugador comun")
 
-        home = client.get("/")
-        assert "posteo de jugador comun" not in home.text
+        home = client.get("/").text
+        # El documento unico lleva todas las pantallas: el posteo vive en la de
+        # Comunidad, que va despues del inicio. Se comprueba que no cae dentro
+        # de ``scr-inicio``, no que falte del documento entero.
+        ini = home.index('id="scr-inicio"')
+        com = home.index('id="scr-comunidad"')
+        assert ini < com
+        assert "posteo de jugador comun" not in home[ini:com]
+        assert "posteo de jugador comun" in home[com:]
         assert "posteo de jugador comun" in client.get("/comunidad").text
 
     def test_the_community_route_is_the_full_wall(self, client):

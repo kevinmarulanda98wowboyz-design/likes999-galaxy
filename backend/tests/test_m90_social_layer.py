@@ -206,5 +206,9 @@ class TestIsolationInvariants:
 
     def test_no_demo_data_leaks_into_the_feed(self, client):
         body = client.get("/").text
+        # El nombre fabricado de la fuente de demostracion es el dato que no
+        # puede filtrarse. ``data-source="sample"`` no es una fuga: es la
+        # etiqueta honesta de que la fuente activa no es real, y el perfil
+        # publico la exige (ver ``test_public_profile``).
         assert "Muestra-1906" not in body
-        assert "sample" not in body.lower()
+        assert "Muestra-" not in body

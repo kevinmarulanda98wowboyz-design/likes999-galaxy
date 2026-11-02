@@ -43,12 +43,24 @@ class TestHomeIsTheRoot:
         home = client.get("/")
         index = client.get("/index")
         assert home.status_code == index.status_code == 200
-        assert index.text == home.text
+        # El nonce de la CSP es aleatorio por respuesta, asi que no puede
+        # compararse en crudo: se normaliza. Lo que se fija es que ``/index``
+        # sirve la misma vista, no una segunda.
+        norm = lambda t: re.sub(r'nonce="[^"]*"', 'nonce="N"', t)
+        assert norm(index.text) == norm(home.text)
 
-    def test_galaxy_sigue_siendo_la_consola_premium(self, client):
-        """Home y la consola son dos superficies: no se fusionan."""
-        assert client.get("/galaxy").status_code == 200
-        assert client.get("/galaxy").text != client.get("/").text
+    def test_galaxy_es_la_misma_superficie_que_la_raiz(self, client):
+        """Home y la consola son una sola app: ``/`` sirve la consola.
+
+        La portada estatica y su boton "Abrir la consola" desaparecieron: pedir
+        ``/`` es pedir la consola, y ``/galaxy`` sigue siendo el mismo render (el
+        nonce de la CSP es aleatorio por respuesta, asi que se normaliza).
+        """
+        home = client.get("/")
+        galaxy = client.get("/galaxy")
+        assert home.status_code == galaxy.status_code == 200
+        norm = lambda t: re.sub(r'nonce="[^"]*"', 'nonce="N"', t)
+        assert norm(galaxy.text) == norm(home.text)
 
     def test_la_marca_del_header_vuelve_al_inicio(self, client):
         assert '<a class="bmark" href="/">' in client.get("/").text

@@ -3051,7 +3051,7 @@ def tabdock() -> str:
     )
 
 
-def footer() -> str:
+def footer(*, tabdock_bar: bool = True) -> str:
     """Pie compacto: dos renglones como maximo en cualquier ancho.
 
     Antes eran tres bloques apilados (barra social, tarjeta alta del
@@ -3059,6 +3059,11 @@ def footer() -> str:
     Ahora la marca, el chip del desarrollador y los accesos comparten el primer
     renglon, y la nota legal ocupa el segundo. En movil la barra de accesos baja
     sola a su propia linea sin crecer mas.
+
+    ``tabdock_bar=False`` omite la barra inferior publica: la consola ya trae la
+    suya (``tabbar``), y pintar las dos dejaba dos navegaciones en el mismo
+    documento. El CSS las ocultaba, pero seguian en el HTML y cualquier fallo de
+    hoja las dejaba a la vista.
     """
     return (
         '<footer class="foot"><div class="footin">'
@@ -3071,5 +3076,5 @@ def footer() -> str:
         "cerrada. Free Fire LATAM y Brasil.</p>"
         f'<p class="footcopy">{BRAND.copyright_line}</p>'
         "</div></footer>"
-        + tabdock()
+        + (tabdock() if tabdock_bar else "")
     )

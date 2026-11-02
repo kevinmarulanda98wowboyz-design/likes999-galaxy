@@ -25,7 +25,9 @@ from __future__ import annotations
 
 from . import chrome
 from .ads import ad_unit_html, ads_ready
-from .banners import slot_html, social_bar_html
+from .banners import official_banner, slot_html, social_bar_html
+from .config import settings
+from .feed_page import _AVAILABLE_NOTICE, _UNAVAILABLE_NOTICE
 from .galaxy_theme import CONSOLE_CSS
 from .html import esc
 from .plans import PLANS
@@ -394,6 +396,7 @@ def _about() -> str:
         '<div class="aboutacts">'
         '<a class="abtn" href="/consulta">Consultar un UID</a>'
         '<a class="abtn ghost" href="/planes">Ver planes</a>'
+        '<a class="abtn ghost" href="/portal/consulta">Consultar mi solicitud</a>'
         "</div></div></section>"
     )
 
@@ -511,7 +514,8 @@ def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
                    provider_available: bool, source_ready: bool = True,
                    signed_in: bool = False,
                    official_posts: list[dict] | None = None,
-                   weekly: dict | None = None) -> str:
+                   weekly: dict | None = None,
+                   hall: dict | None = None) -> str:
     if is_real_source and source_ready:
         note = "La fuente activa devuelve el perfil real del UID."
     elif is_real_source:
@@ -521,10 +525,28 @@ def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
     else:
         note = ("La fuente activa es de demostracion: el perfil que veas es de ejemplo, "
                 "no el real de ese UID.")
+    notice_block = _AVAILABLE_NOTICE if provider_available else _UNAVAILABLE_NOTICE
+    # Banner oficial de la casa + Salon de la Fama + guia de marcos. Vivia en la
+    # antigua portada; al servir la consola en la raiz hay que traerlo aqui o se
+    # perderia, y es pieza de la casa: el TOP 3 de cada categoria con su marco.
+    hall_block = ""
+    if hall is not None:
+        from . import hall_of_fame as hof_mod
+        from . import hall_of_fame_page as hof
+
+        hall_block = (
+            official_banner()
+            + hof.hall_of_fame_card(
+                categories=list(hof_mod.CATEGORIES),
+                podiums=hall,
+            )
+            + hof.frames_guide()
+        )
     return (
         '<section class="screen active" id="scr-inicio" aria-label="Inicio">'
         '<div class="wrap-app">'
         + _hero()
+        + notice_block
         + _saldo()
         + _about()
         + _galaxy_center(
@@ -545,6 +567,7 @@ def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
         "</form>"
         f'<p class="lead">{esc(note)}</p>'
         "</div>"
+        + hall_block
         + slot_html("top")
         + '<div class="appcard">'
         '<div class="tiles">'
@@ -1236,6 +1259,17 @@ def _screen_planes() -> str:
 # --------------------------------------------------------------------------- #
 # Modales: anuncio premiado y pago
 # --------------------------------------------------------------------------- #
+def _ad_watch_seconds() -> int:
+    """Segundos que dura el anuncio premiado de la consola.
+
+    Sale de la misma configuracion que valida el backend al cobrar
+    (``ad_min_watch_seconds``): si el reloj dijera 5 s y la puerta exigiera 15,
+    la barra llenaria antes de que el cobro fuera aceptable y la consulta se
+    quedaria sin ejecutar. Una sola fuente para las dos puntas.
+    """
+    return max(1, int(settings.ad_min_watch_seconds))
+
+
 def _reward_stage(*, nonce: str = "") -> str:
     """Escenario del anuncio premiado.
 
@@ -1249,7 +1283,7 @@ def _reward_stage(*, nonce: str = "") -> str:
         return '<div class="adstage real">' + unit + "</div>"
     return (
         '<div class="adstage"><div class="play">&#9654;</div>'
-        '<div id="ad-note">Video simulado de 5 s</div></div>'
+        f'<div id="ad-note">Video simulado de {_ad_watch_seconds()} s</div></div>'
     )
 
 
@@ -1345,7 +1379,7 @@ def _modals(*, payment_mode: str = "off", nonce: str = "") -> str:
         + '<div class="prog"><i id="ad-bar"></i></div>'
         '<div style="display:flex;justify-content:space-between;margin-top:8px;'
         'font-size:11.5px;color:#8b96a8"><span id="ad-state">Preparando…</span>'
-        '<span class="count" id="ad-count">5 s</span></div>'
+        f'<span class="count" id="ad-count">{_ad_watch_seconds()} s</span></div>'
         '<div class="row2">'
         '<button class="abtn ghost" id="ad-cancel" type="button">Cancelar</button>'
         "</div>"
@@ -1578,7 +1612,7 @@ _SCRIPT = r"""
  }
 
  /* ---------------- anuncio premiado ---------------- */
- var pending=null,adTimer=null,adLeft=5;
+ var pending=null,adTimer=null,adLeft=__AD_SECS__;
  function stopAd(){
    if(adTimer){window.clearInterval(adTimer);adTimer=null;}
    var bar=$("ad-bar"); if(bar) bar.style.width="0%";
@@ -1593,17 +1627,17 @@ _SCRIPT = r"""
      return;
    }
    pending={uid:uid};
-   adLeft=5;
+   adLeft=__AD_SECS__;
    $("ad-state").textContent="Reproduciendo…";
    $("ad-count").textContent=adLeft+" s";
    /* Con una red configurada el marco lo llena la unidad real y no existe
       ``ad-note``: se toca solo si esta, para no romper el reloj del premio. */
-   var note=$("ad-note"); if(note) note.textContent="Video simulado de 5 s";
+   var note=$("ad-note"); if(note) note.textContent="Video simulado de __AD_SECS__ s";
    $("ad-bar").style.width="0%";
    openOv("ov-ad");
    adTimer=window.setInterval(function(){
      adLeft--;
-     var pct=((5-Math.max(adLeft,0))/5)*100;
+     var pct=((__AD_SECS__-Math.max(adLeft,0))/__AD_SECS__)*100;
      $("ad-bar").style.width=pct+"%";
      $("ad-count").textContent=Math.max(adLeft,0)+" s";
      if(adLeft<=0){
@@ -2082,6 +2116,7 @@ def app_shell(
     feed_posts: list[dict] | None = None,
     official_posts: list[dict] | None = None,
     weekly: dict | None = None,
+    hall: dict | None = None,
     notifications: list[dict] | None = None,
     unread: int = 0,
     csrf: str = "",
@@ -2106,7 +2141,7 @@ def app_shell(
         '<meta name="viewport" content="width=device-width, initial-scale=1.0, '
         'maximum-scale=1.0, user-scalable=no, viewport-fit=cover">'
         '<meta name="color-scheme" content="dark">'
-        '<meta name="theme-color" content="#000000">'
+        '<meta name="theme-color" content="#0a0b0e">'
         f'<link rel="icon" href="{chrome.FAVICON}">'
         '<meta name="description" content="Consulta publica de perfil de Free Fire '
         'por UID: nombre, nivel, rango BR y CS, region y equipamiento. Sin registro '
@@ -2145,6 +2180,7 @@ def app_shell(
             signed_in=signed_in,
             official_posts=official_posts,
             weekly=weekly,
+            hall=hall,
         )
         + _screen_feed(posts=feed_posts, signed_in=signed_in)
         + _screen_perfiles(
@@ -2173,12 +2209,14 @@ def app_shell(
         + _tabbar()
         + notice
         + slot_html("footer")
-        + chrome.footer()
+        + chrome.footer(tabdock_bar=False)
         + _modals(payment_mode=payment_mode, nonce=nonce)
         + _notif_panel(notifications=notifications, csrf=csrf)
         + '<div class="ov" id="ov-item" role="dialog" aria-modal="true" '
         'aria-label="Detalle del objeto"><div class="card" id="modalbody"></div></div>'
-        + f'<script nonce="{esc(nonce)}">{_SCRIPT}</script></body></html>'
+        + f'<script nonce="{esc(nonce)}">'
+        + _SCRIPT.replace("__AD_SECS__", str(_ad_watch_seconds()))
+        + "</script></body></html>"
     )
 
 

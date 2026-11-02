@@ -130,10 +130,16 @@ class TestRewardedAd:
         assert "Anuncio de ejemplo" in body
 
     def test_progress_is_driven_by_a_real_clock(self, client):
+        from app.config import settings
+
         body = client.get("/galaxy").text
         script = body.split('<script nonce="', 1)[1]
         assert "setInterval" in script
-        assert "adLeft=5" in script
+        # El reloj sale de ``ad_min_watch_seconds``, la misma puerta que valida
+        # el cobro en el backend: si dijera 5 s y la puerta exigiera 15, la barra
+        # llenaria antes de que la recompensa fuera aceptable.
+        secs = int(settings.ad_min_watch_seconds)
+        assert f"adLeft={secs}" in script
         # La barra avanza de verdad: se calcula el porcentaje, no se salta al 100.
         assert "ad-bar" in script
         assert "style.width=pct" in script or "style.width" in script

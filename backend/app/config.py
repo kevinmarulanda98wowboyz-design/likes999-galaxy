@@ -589,6 +589,17 @@ class Settings:
         default_factory=lambda: _env_bool("LIKES999_AUTO_MIGRATE", False)
     )
 
+    #: Siembra el escaparate de demostracion al arrancar (ver
+    #: :mod:`app.demo_seed`). **Apagado por defecto**: encendido rellena el podio
+    #: y el Pase Epico con un grafo real de cuentas de demostracion, que es lo
+    #: que evita que el Salon de la Fama quede en "Puesto libre" tras el disco
+    #: efimero de Render. Apagado, la base nace honesta y vacia, que es el
+    #: comportamiento de la suite y de cualquier despliegue que no lo pida. Las
+    #: cuentas sembradas no pueden iniciar sesion (nacen sin contrasena).
+    demo_seed: bool = field(
+        default_factory=lambda: _env_bool("LIKES999_DEMO_SEED", False)
+    )
+
     #: Serve the interactive API docs (``/docs``, ``/redoc``) and the OpenAPI
     #: schema (``/openapi.json``). They are unauthenticated and enumerate every
     #: route, including the admin panel's, so they are off in production and on

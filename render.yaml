@@ -79,6 +79,16 @@ services:
         value: "true"
       - key: LIKES999_ALLOWED_REGIONS
         value: BR,SAC,US,NA
+      # Escaparate de demostracion (ver ``app.demo_seed``). Render Free sirve la
+      # base sobre un disco efimero: cada redeploy borra SQLite y el Salon de la
+      # Fama volveria a "Puesto libre". Encendido, el arranque siembra un grafo
+      # real de cuentas de demostracion (perfiles de elite tipo ZETA_ELITE_99)
+      # con sus publicaciones, reacciones, seguimientos y referidos, para que el
+      # podio y el Pase Epico midan hechos en vez de inventar cifras. Es
+      # idempotente y las cuentas sembradas no pueden iniciar sesion (nacen sin
+      # contrasena). Apagado, la base nace honesta y vacia.
+      - key: LIKES999_DEMO_SEED
+        value: "true"
 
       # --- Fuente de perfil: NO se sirve la demo en produccion -------------
       # El defecto del codigo es la fuente de ejemplo (``offline-sample``), que

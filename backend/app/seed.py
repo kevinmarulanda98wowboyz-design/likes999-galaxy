@@ -184,3 +184,12 @@ def seed(session: Session) -> None:
     user = ensure_official_account(session)
     ensure_welcome_post(session, user)
     ensure_seed_accounts(session)
+    # Escaparate de demostracion, **apagado por defecto**. Encendido con
+    # ``LIKES999_DEMO_SEED``, rellena el podio y el Pase Epico con un grafo real
+    # de cuentas de demostracion para que el disco efimero de Render no deje el
+    # Salon de la Fama en "Puesto libre". Se importa aqui dentro (y no arriba)
+    # para no cargar el modulo en el camino normal, que es el apagado.
+    from . import demo_seed
+
+    if demo_seed.enabled():
+        demo_seed.seed_demo(session)

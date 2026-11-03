@@ -33,6 +33,7 @@ APP_MODULES = [
     "app/chrome.py",
     "app/config.py",
     "app/db.py",
+    "app/demo_seed.py",
     "app/dispatch_state.py",
     "app/domain.py",
     "app/event_trace.py",

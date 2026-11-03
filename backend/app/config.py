@@ -362,6 +362,17 @@ class Settings:
         default_factory=lambda: _env_int("LIKES999_SESSION_TTL", 3600)
     )
 
+    #: Player session lifetime, in seconds. Long by default (30 days).
+    #:
+    #: The admin panel wants a *short* session: it holds elevated powers and a
+    #: shared machine should drop it fast. A player account is the opposite: it
+    #: is a normal "stay signed in" login, and reusing the 1-hour admin TTL meant
+    #: every player was logged out an hour after signing up. That is the bug the
+    #: user reported as "al crear cuentas no se recuerda".
+    account_session_ttl_seconds: int = field(
+        default_factory=lambda: _env_int("LIKES999_ACCOUNT_SESSION_TTL", 30 * 24 * 3600)
+    )
+
     #: True when session cookies should carry the ``Secure`` flag. On by
     #: default outside development so a cookie is never sent over plain HTTP;
     #: in development it is off so the panel works over local HTTP.
@@ -549,6 +560,17 @@ class Settings:
         default_factory=lambda: _env_bool("LIKES999_TRUST_FORWARDED_FOR", False)
     )
 
+    #: Cuantos proxies de confianza hay delante de la aplicacion. Con ``1`` (el
+    #: caso de Render, un solo borde) la IP real es la **ultima** entrada de
+    #: ``X-Forwarded-For``: esa la anade nuestro propio borde, y un cliente no
+    #: puede falsificarla (lo que envia el se antepone y queda a la izquierda).
+    #: Tomar la primera, en cambio, dejaria que cualquiera eligiera su propia
+    #: cubeta de limite escribiendo la cabecera. ``0`` desactiva el uso de la
+    #: cabecera por completo. Solo se aplica con ``trust_forwarded_for`` activo.
+    forwarded_for_hops: int = field(
+        default_factory=lambda: _env_int("LIKES999_FORWARDED_FOR_HOPS", 1)
+    )
+
     #: Test-only hardening. When true, only loopback clients may reach the admin
     #: panel and the data API; the public portal stays reachable from the LAN.
     #: ``scripts/run_test_server.sh`` enables it so a phone on the same Wi-Fi can
@@ -631,6 +653,76 @@ class Settings:
     )
 
     # ------------------------------------------------------------------ #
+    # Google Sign-In (M101) — optional, fail-closed and off by default.
+    # ------------------------------------------------------------------ #
+    #: Client id of the Google OAuth "Web application" credential. Public by
+    #: nature (it travels in the browser), so it is not a secret; it is read
+    #: from the environment so the same image works in dev and production.
+    google_client_id: str = field(
+        default_factory=lambda: (
+            os.environ.get("GOOGLE_CLIENT_ID")
+            or os.environ.get("LIKES999_GOOGLE_CLIENT_ID")
+            or ""
+        ).strip()
+    )
+
+    #: Client secret of the same credential. It never reaches the browser: it is
+    #: only used server-to-server when exchanging the authorization code for the
+    #: ID token. Empty means the flow is not usable, so the button stays hidden.
+    google_client_secret: str = field(
+        default_factory=lambda: (
+            os.environ.get("GOOGLE_CLIENT_SECRET")
+            or os.environ.get("LIKES999_GOOGLE_CLIENT_SECRET")
+            or ""
+        ).strip()
+    )
+
+    #: Google OAuth endpoints. Overridable so tests can point them at a local
+    #: stub; both are public URLs, never credentials.
+    google_auth_uri: str = field(
+        default_factory=lambda: os.environ.get(
+            "GOOGLE_AUTH_URI", "https://accounts.google.com/o/oauth2/v2/auth"
+        ).strip()
+    )
+    google_token_uri: str = field(
+        default_factory=lambda: os.environ.get(
+            "GOOGLE_TOKEN_URI", "https://oauth2.googleapis.com/token"
+        ).strip()
+    )
+
+    #: Google's public JWKS endpoint, used to fetch the RSA keys that sign the
+    #: ID tokens. Overridable so tests can point at a local key set; it is a
+    #: public URL either way, never a credential.
+    google_jwks_uri: str = field(
+        default_factory=lambda: os.environ.get(
+            "GOOGLE_JWKS_URI", "https://www.googleapis.com/oauth2/v3/certs"
+        ).strip()
+    )
+
+    #: Public origin of this deployment, used to build the OAuth redirect URI
+    #: that must match the one registered in the Google console. Falls back to
+    #: the request's own origin when empty, which is correct behind Render's
+    #: proxy because the forwarded host is the public host.
+    google_redirect_base: str = field(
+        default_factory=lambda: (
+            os.environ.get("LIKES999_PUBLIC_BASE_URL")
+            or os.environ.get("GOOGLE_REDIRECT_BASE")
+            or ""
+        ).strip().rstrip("/")
+    )
+
+    @property
+    def google_oauth_enabled(self) -> bool:
+        """True only when both halves of the credential are configured.
+
+        There is no separate on/off switch on purpose: the code exchange needs
+        the id *and* the secret, so with either missing the flow cannot finish.
+        Requiring both here means an unconfigured deployment never renders a
+        Google button that would dead-end at the callback.
+        """
+        return bool(self.google_client_id and self.google_client_secret)
+
+    # ------------------------------------------------------------------ #
     # Advertising (M76) — Adsterra units, fail-closed and off by default.
     # ------------------------------------------------------------------ #
     #: Master switch for the third-party ad units. Off by default: while it is
@@ -697,7 +789,7 @@ class Settings:
     #: Un anuncio de 20 s no puede recompensarse en 0 s: este margen es lo que
     #: evita que un script reclame el bono instantaneamente.
     ad_min_watch_seconds: int = field(
-        default_factory=lambda: _env_int("LIKES999_AD_MIN_WATCH_SECONDS", 15)
+        default_factory=lambda: _env_int("LIKES999_AD_MIN_WATCH_SECONDS", 20)
     )
 
     #: Tope estricto de anuncios recompensados por usuario y dia UTC. Al llegar,

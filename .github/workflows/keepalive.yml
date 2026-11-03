@@ -1,0 +1,47 @@
+name: Keep-alive
+
+# Evita que la instancia de Render Free se duerma por inactividad.
+#
+# Por que un cron de GitHub y no una tarea de fondo en la app: Render cuenta
+# como actividad el trafico que ENTRA por su borde. Un `asyncio` dentro del
+# proceso no sirve de nada, porque cuando la instancia esta dormida ese proceso
+# tampoco esta corriendo. El ping tiene que venir de fuera.
+#
+# Se pide `/healthz`, no `/`: es un literal sin tocar la base de datos, asi que
+# una base lenta no hace fallar la sonda (y no gasta CPU del plan Free).
+#
+# El cron de GitHub es "best effort": en horas punta puede retrasarse. Por eso se
+# pide cada 10 minutos (el spin-down es a los ~15) en vez de ir al limite.
+#
+# Alternativa mas puntual: apuntar UptimeRobot (gratis) a
+# https://griid.online/healthz cada 5 minutos. Ambas cosas pueden convivir.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    name: Ping /healthz
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake the instance and check the probe
+        run: |
+          url="https://griid.online/healthz"
+          # Render arranca en frio en decenas de segundos: se dan varios intentos
+          # con margen para que el primero, que la despierta, no marque el job
+          # como fallido mientras la instancia todavia esta levantando.
+          for i in 1 2 3 4 5; do
+            code=$(curl -sS -o /tmp/body -w "%{http_code}" --max-time 60 -L "$url" || echo "000")
+            echo "intento $i: HTTP $code  $(cat /tmp/body 2>/dev/null)"
+            if [ "$code" = "200" ]; then
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::La sonda /healthz no respondio 200 tras 5 intentos."
+          exit 1

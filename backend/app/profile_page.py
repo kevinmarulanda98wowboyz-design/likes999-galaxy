@@ -146,6 +146,10 @@ _BY_KEY = {a.key: a for a in AVATARS}
 #: Avatar por defecto cuando la cuenta no ha elegido ninguno.
 DEFAULT_AVATAR = AVATARS[0].key
 
+#: Contador para ids de SVG unicos (ver :func:`_next_svg_uid`). Vive en el
+#: proceso; no necesita ser atomico porque un render de pagina ocurre en un hilo.
+_SVG_UID = 0
+
 
 @dataclass(frozen=True)
 class Frame:
@@ -562,7 +566,7 @@ def _verified_mark(user: dict) -> str:
 
     if not user.get("is_verified"):
         return ""
-    return ' <span class="gx-verified-inline">' + verified_badge(size=20) + "</span>"
+    return ' <span class="gx-verified-inline">' + verified_badge(size=24) + "</span>"
 
 
 def nickname_for(user: dict) -> str:
@@ -577,6 +581,23 @@ def nickname_for(user: dict) -> str:
         if value:
             return value.upper()
     return str(user.get("email", "")).split("@")[0].upper()
+
+
+def _public_handle(nick: str) -> str:
+    """Identificador publico (``@algo``) derivado del apodo, no del correo.
+
+    Un nick es un nombre publico por definicion; la parte local de un email es un
+    dato de la cuenta y no tiene por que aparecer en un perfil. Se conservan solo
+    letras, numeros, punto, guion y guion bajo, y se acota el largo: un handle no
+    es un parrafo.
+    """
+    out = []
+    for ch in nick.lower():
+        if ch.isalnum() or ch in "._-":
+            out.append(ch)
+        elif ch.isspace():
+            out.append("_")
+    return "".join(out).strip("._-")[:24]
 
 
 def is_valid_avatar(key: str) -> bool:
@@ -632,6 +653,23 @@ def frame_style(key: str) -> str:
     return f"{base};{f.extra}" if f.extra else base
 
 
+#: Marcos con geometria propia (M106). El resto son aros circulares: no
+#: declaran forma y su contenedor no recibe ``data-frame``, de modo que quedan
+#: exactamente como estaban.
+SHAPED_FRAMES = frozenset({"semanal", "mensual", "granmaestro"})
+
+
+def frame_shape_attr(key: str) -> str:
+    """Atributo ``data-frame`` para el contenedor del avatar, o cadena vacia.
+
+    Solo lo reciben los marcos de recompensa con geometria (ver
+    ``premium_frames``): el atributo activa la placa hexagonal, octogonal o de
+    estrella que va detras del avatar. Una clave plana o desconocida devuelve
+    cadena vacia, asi que no hay superficie nueva que validar.
+    """
+    return f' data-frame="{esc(key)}"' if key in SHAPED_FRAMES else ""
+
+
 def resolve_avatar(key: str) -> Avatar:
     """Avatar de ``key``, o el de por defecto si la clave no existe.
 
@@ -641,17 +679,42 @@ def resolve_avatar(key: str) -> Avatar:
     return _BY_KEY.get(key, _BY_KEY[DEFAULT_AVATAR])
 
 
+def _next_svg_uid() -> int:
+    """Contador global para ids de SVG unicos dentro de una pagina.
+
+    Un mismo avatar o sello puede repetirse muchas veces en una vista (una lista
+    de perfiles, los comentarios de un post). Los ids de sus ``defs`` tienen que
+    ser distintos o el navegador resuelve todos contra el primero.
+    """
+    global _SVG_UID
+    _SVG_UID += 1
+    return _SVG_UID
+
+
+def reset_svg_uids() -> None:
+    """Reinicia el contador de ids de SVG. Lo llama el middleware por peticion."""
+    global _SVG_UID
+    _SVG_UID = 0
+
+
 def avatar_svg(key: str, *, size: int = 44, cls: str = "avsvg") -> str:
     """Dibuja un avatar de la coleccion, autocontenido y sin peticion.
 
     El lienzo es circular: se recorta con un ``clipPath`` en vez de redondear la
     caja con CSS, para que el recorte valga igual dentro de una insignia, de un
     chip del armazon o del avatar grande del perfil.
+
+    Los ids del ``defs`` llevan un contador global unico. Antes se derivaban solo
+    de la clave del avatar, asi que el mismo avatar repetido en una pagina
+    (lista de perfiles, comentarios, seguidores) emitia varios ``id`` iguales: el
+    navegador solo conserva el primero y los demas pasan a pintarse con el
+    degradado y el recorte de aquel. El contador hace cada dibujo independiente.
     """
     a = resolve_avatar(key)
-    gid = f"avg-{a.key}"
-    cid = f"avc-{a.key}"
-    hid = f"avh-{a.key}"
+    uniq = _next_svg_uid()
+    gid = f"avg-{a.key}-{uniq}"
+    cid = f"avc-{a.key}-{uniq}"
+    hid = f"avh-{a.key}-{uniq}"
     return (
         f'<svg class="{esc(cls)}" viewBox="0 0 64 64" width="{size}" height="{size}" '
         f'aria-hidden="true"><defs><linearGradient id="{gid}" x1="0" y1="0" '
@@ -844,14 +907,12 @@ def _potenciar_card(
 
     Es la accion principal del perfil, asi que va compacta y con un degradado
     propio (violeta/cian) que la separa de las cajas doradas de identidad. La
-    region vive plegada en un ``<details>``: quien la sepa la declara, quien no
-    la deja vacia y se guarda como "no declarada", nunca adivinada.
+    region ya no se pregunta: se detecta a partir del UID y, si la fuente no
+    puede fijar una sola, se guarda como "no declarada", nunca adivinada. El
+    consentimiento se recogio al crear la cuenta, asi que aqui no se repite.
     """
     cost = int(settings.send_cost_credits)
     likes = int(settings.send_likes)
-    regions = "".join(
-        f'<option value="{esc(r)}">{esc(r)}</option>' for r in settings.allowed_regions
-    )
     if can_send:
         action = (
             f'<button class="pbtn potgo" type="submit">'
@@ -872,18 +933,8 @@ def _potenciar_card(
         '<div class="field potfld"><label for="p_uid">ID de Free Fire</label>'
         '<input id="p_uid" name="uid" inputmode="numeric" required '
         'placeholder="123456789" autocomplete="off"></div>'
-        '<details class="potmore"><summary>Region (opcional)</summary>'
-        '<div class="field" style="margin-top:10px">'
-        '<label for="p_region">Region</label>'
-        '<select id="p_region" name="region">'
-        '<option value="">No la se / prefiero no decirla</option>'
-        + regions
-        + "</select>"
-        '<span class="dim2 small">Si no la indicas, se guarda como "no declarada". '
-        "Nunca la adivinamos.</span></div></details>"
-        '<label class="potconsent">'
-        '<input type="checkbox" name="consent" value="true" required>'
-        "<span>Confirmo que tengo permiso para potenciar este ID.</span></label>"
+        '<p class="pdim potcost">La region se detecta automaticamente a partir del '
+        "ID.</p>"
         f'<div class="potaction">{action}</div></form>'
         f'<p class="pdim potcost">{likes} likes · {cost} creditos · saldo {balance}'
         " · 1/hora, 3 al dia.</p>"
@@ -979,7 +1030,8 @@ def _frame_picker(current: str, *, csrf: str) -> str:
         ring = f"box-shadow:0 0 0 3px rgba(10,11,14,.92),0 0 0 4.5px {f.ring}"
         if f.extra:
             ring = f"{ring};{f.extra}"
-        swatch = f'<span class="avfrm" style="{ring}">'
+        shape = frame_shape_attr(f.key)
+        swatch = f'<span class="avfrm"{shape} style="{ring}">'
         if not f.extra:
             swatch += f'<span class="avfrm-in" style="background:{f.glow}"></span>'
         swatch += "</span>"
@@ -1255,6 +1307,43 @@ def _logout(csrf: str) -> str:
     )
 
 
+def _privacy_card(user: dict, *, csrf: str) -> str:
+    """Control de perfil restringido (estilo Facebook): oculta la cara publica.
+
+    Un perfil restringido no desaparece de la base ni se borra: deja de pintarse
+    para terceros en ``/u/{id}`` y el directorio. El aviso explica exactamente que
+    se oculta y que no, porque una promesa vaga ("tu privacidad") no informa.
+    """
+    is_private = bool(user.get("is_private"))
+    state = (
+        '<span class="ptag warn">Restringido</span>'
+        if is_private
+        else '<span class="ptag ok">Publico</span>'
+    )
+    # El boton dice la accion contraria al estado actual, que es lo que espera
+    # quien lo pulsa: si esta publico, ofrece restringir, y al reves. El campo
+    # oculto lleva el estado *destino*, no el actual.
+    next_value = "" if is_private else "on"
+    label = "Hacer mi perfil publico" if is_private else "Restringir mi perfil"
+    hint = (
+        "Ahora mismo tu ficha no se muestra a terceros: quien abra tu perfil "
+        "publico vera un aviso en vez de tus datos."
+        if is_private
+        else "Ahora mismo cualquiera con el enlace puede ver tu ficha publica y "
+        "las publicaciones que hayas difundido."
+    )
+    return (
+        '<section class="pcard" id="privacidad">'
+        + _phead("Perfil restringido", "shield", "violet", right=state)
+        + f'<p class="pdim">{hint}</p>'
+        '<form method="post" action="/cuenta/perfil/privacidad" class="bioform">'
+        f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        f'<input type="hidden" name="private" value="{esc(next_value)}">'
+        f'<button class="pbtn" type="submit">{esc(label)}</button>'
+        "</form></section>"
+    )
+
+
 def profile_page(
     *,
     csrf: str,
@@ -1281,6 +1370,7 @@ def profile_page(
     frame_key = str(user.get("frame", ""))
     frame_css = frame_style(frame_key)
     frame_attr = f' style="{frame_css}"' if frame_css else ""
+    frame_shape = frame_shape_attr(frame_key)
     cover = str(user.get("cover", "")) or DEFAULT_COVER
     nick = nickname_for(user)
     days = _days_since(user.get("created_at"))
@@ -1289,7 +1379,9 @@ def profile_page(
     full_name = " ".join(
         p for p in (str(user.get("first_name", "")), str(user.get("last_name", ""))) if p
     ).strip()
-    handle = str(user.get("email", "")).split("@")[0]
+    # El identificador publico sale del apodo, nunca del correo: la parte local
+    # de un email es un dato de la cuenta y no debe asomar en el perfil.
+    handle = _public_handle(nick)
     _idx, level_name, _cur, _nxt = _level_for(movements)
 
     recent = ""
@@ -1347,7 +1439,7 @@ def profile_page(
         '<span class="pfcover-veil" aria-hidden="true"></span>'
         f'<span class="pfcover-tag">{esc(resolve_cover(cover).label)}</span></div>'
         + '<div class="pfid">'
-        + f'<span class="pfav"{frame_attr}>{avatar_svg(current, size=96)}</span>'
+        + f'<span class="pfav"{frame_shape}{frame_attr}>{avatar_svg(current, size=96)}</span>'
         + '<div class="pfwho">'
         + f'<h1 class="pfname">{esc(nick)}'
         + (_verified_mark(user) if user.get("is_verified") else "")
@@ -1401,6 +1493,7 @@ def profile_page(
         )
         + f'<ul class="plist">{recent}</ul></section>'
         + _info_card(user, balance=balance, movements=movements)
+        + _privacy_card(user, csrf=csrf)
         + _actions(csrf=csrf)
         + _logout(csrf)
         + "</div>"
@@ -1430,6 +1523,7 @@ __all__ = [
     "clean_uid",
     "country_name",
     "cover_svg",
+    "frame_shape_attr",
     "frame_style",
     "is_default_bio",
     "is_valid_avatar",

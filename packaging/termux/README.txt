@@ -75,7 +75,8 @@ Abre el navegador y escribe exactamente:
     http://127.0.0.1:8000/
 
 Si usaste otro puerto, cambia 8000 por el tuyo. La pagina muestra arriba, bien
-visible: "Modo de prueba: no se envian likes reales".
+visible, el estado honesto del despacho: modo simulacion activo, sin proveedor
+autorizado, asi que no se envia ningun like real.
 
 
 --------------------------------------------------------------------------------

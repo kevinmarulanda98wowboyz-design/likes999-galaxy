@@ -34,7 +34,7 @@ def client(temp_db):
 def _register(client, email="jugador@example.com", password="contrasena123"):
     return client.post(
         "/cuenta/registro",
-        data={"email": email, "password": password, "csrf_token": ""},
+        data={"email": email, "password": password, "csrf_token": "", "terms": "si"},
         follow_redirects=False,
     )
 
@@ -57,8 +57,10 @@ class TestFeedHomepage:
 
     def test_home_never_promises_a_delivery_without_provider(self, client):
         r = client.get("/")
-        assert "Servicio no disponible" in r.text
-        assert "no se enviara ningun like" in r.text
+        # Con dry_run encendido la portada declara el sistema activo; lo que no
+        # puede es prometer una entrega real.
+        assert "SISTEMA ACTIVO" in r.text
+        assert "sin env\u00edo real" in r.text
 
     def test_home_keeps_the_registration_and_tracking_links(self, client):
         r = client.get("/")

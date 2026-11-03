@@ -41,6 +41,18 @@ services:
     # edge did not guarantee. See the "Client IP" section of the mission doc.
     startCommand: gunicorn app.main:app --worker-class uvicorn.workers.UvicornWorker --workers 2 --bind 0.0.0.0:$PORT --timeout 120 --graceful-timeout 30 --access-logfile -
     healthCheckPath: /health
+    # Keep-alive (importante en el plan Free): la instancia se duerme tras unos
+    # minutos sin trafico ENTRANTE y despierta con el siguiente visitante (un
+    # arranque en frio de decenas de segundos). Una tarea de fondo dentro del
+    # proceso NO lo evita: con la instancia dormida ese proceso tampoco corre, y
+    # un auto-ping interno no cuenta como trafico entrante. La forma correcta es
+    # un monitor externo que pida `/healthz` (o `/ping`, su alias) cada 5-10
+    # minutos: esa peticion SI entra por el borde de Render y reinicia el
+    # temporizador de inactividad. `/healthz` es la sonda barata: responde un
+    # literal sin tocar la base de datos, asi que una BD lenta no la hace fallar.
+    # Nota honesta: algunos articulos citan un tope mensual de horas de instancia
+    # en el plan Free; si Render lo aplica, ningun ping lo evita. Esto reduce los
+    # arranques en frio, que es lo que el usuario percibe como "se cayo".
     # Deploy only when the CI workflow in .github/workflows/ci.yml is green:
     # `checksPass` makes Render wait for the GitHub checks before promoting a
     # push to `main`. A red build never reaches production.
@@ -128,6 +140,50 @@ services:
       - key: LIKES999_ADSTERRA_CONTAINER
         sync: false
 
+      # --- Fuente real del perfil de Free Fire ------------------------------
+      # Credenciales del proveedor autorizado. Vacias en el repositorio a
+      # proposito: son un valor de negocio del operador y nunca un secreto
+      # versionado. Mientras falten, la consola responde `fuente_no_configurada`
+      # con el UID en blanco: un despliegue honesto pero vacio, nunca un dato
+      # inventado. Se piden en el Dashboard (sync: false).
+      - key: LIKES999_PROFILE_API_BASE_URL
+        sync: false
+      - key: LIKES999_PROFILE_API_KEY
+        sync: false
+
+      # --- Identidad del responsable de datos (M-privacidad) ---------------
+      # Sin estos dos valores la pagina de privacidad muestra un marcador y la
+      # beta publica queda bloqueada: el sistema no inventa una identidad legal.
+      # Los rellena el operador en el Dashboard.
+      - key: LIKES999_PRIVACY_CONTROLLER
+        sync: false
+      - key: LIKES999_PRIVACY_CONTACT
+        sync: false
+
+      # --- Google Sign-In (M101) -------------------------------------------
+      # Opcional y fail-closed. Sin las DOS mitades el boton "Continuar con
+      # Google" no se pinta, para no ofrecer un flujo que muere en el callback.
+      # El id es publico (viaja en el navegador); el secreto solo se usa
+      # servidor a servidor y por eso vive en el Dashboard, no aqui.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+
+      # --- Pasarela de pago (PayPal) ----------------------------------------
+      # El enlace de cobro y las credenciales del Sandbox. Vacios en el
+      # repositorio: los rellena el operador en el Dashboard. Aunque esten
+      # puestos, `checkout_enabled()` sigue exigiendo un proveedor autorizado,
+      # asi que ningun boton cobra mientras el envio real este apagado.
+      - key: LIKES999_PAYMENTS_ENABLED
+        value: "false"
+      - key: LIKES999_PAYPAL_BASE_URL
+        sync: false
+      - key: PAYPAL_CLIENT_ID
+        sync: false
+      - key: PAYPAL_CLIENT_SECRET
+        sync: false
+
       # --- Security --------------------------------------------------------
       # Off in production by design; declared explicitly so an operator cannot
       # flip it by accident in the Dashboard and think it is the default.
@@ -135,10 +191,17 @@ services:
         value: "false"
       - key: LIKES999_SESSION_COOKIE_SECURE
         value: "true"
-      # Client IP stays the Render edge address until the operator verifies how
-      # the edge treats X-Forwarded-For. Left false on purpose (fail-closed).
+      # Client IP behind Render's edge. Render's proxy always appends the real
+      # client address as the LAST entry of X-Forwarded-For, and a visitor can
+      # only prepend entries to the left, so the last one cannot be forged.
+      # Trusting the header lets each visitor get their own rate-limit bucket;
+      # with it off, every request shares the edge's IP, so 60 public reads per
+      # hour are consumed by the whole site at once and real visitors hit
+      # "Demasiadas solicitudes". One hop = read the last entry (see _client_ip).
       - key: LIKES999_TRUST_FORWARDED_FOR
-        value: "false"
+        value: "true"
+      - key: LIKES999_FORWARDED_FOR_HOPS
+        value: "1"
       # Never enabled in production; declared so the startup check is explicit.
       - key: LIKES999_TEST_MODE
         value: "false"

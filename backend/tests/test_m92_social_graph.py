@@ -212,11 +212,66 @@ class TestLikes:
         post = self._post(session, beto)
 
         first = sg.toggle_like(session, user=ana, post_id=post.id)
-        assert first == {"post_id": post.id, "liked": True, "likes": 1}
+        assert first["liked"] is True
+        assert first["likes"] == 1
+        assert first["reaction"] == "like"
+        assert first["breakdown"] == [
+            {"key": "like", "label": "Me gusta", "emoji": "\U0001f44d",
+             "tone": "#e6c169", "count": 1}
+        ]
 
         second = sg.toggle_like(session, user=ana, post_id=post.id)
-        assert second == {"post_id": post.id, "liked": False, "likes": 0}
+        assert second["liked"] is False
+        assert second["likes"] == 0
+        assert second["reaction"] == ""
+        assert second["breakdown"] == []
         assert session.query(PostLike).count() == 0
+
+    def test_toggle_without_kind_clears_any_reaction(self, session):
+        """El formulario sin JavaScript no manda tipo: sigue quitando lo que haya."""
+        ana = _user(session, "ana@x.com", "Ana")
+        beto = _user(session, "beto@x.com", "Beto")
+        post = self._post(session, beto)
+        sg.toggle_like(session, user=ana, post_id=post.id, kind="fire")
+
+        cleared = sg.toggle_like(session, user=ana, post_id=post.id)
+        assert cleared["liked"] is False
+        assert cleared["likes"] == 0
+
+    def test_reaction_can_be_changed_without_adding_a_row(self, session):
+        """Cambiar de reaccion reescribe la fila: el total es de personas, no de toques."""
+        ana = _user(session, "ana@x.com", "Ana")
+        beto = _user(session, "beto@x.com", "Beto")
+        post = self._post(session, beto)
+        sg.toggle_like(session, user=ana, post_id=post.id, kind="like")
+
+        changed = sg.toggle_like(session, user=ana, post_id=post.id, kind="fire")
+        assert changed["likes"] == 1
+        assert changed["reaction"] == "fire"
+        assert changed["breakdown"] == [
+            {"key": "fire", "label": "Increible", "emoji": "\U0001f525",
+             "tone": "#ff9a3d", "count": 1}
+        ]
+        assert session.query(PostLike).count() == 1
+
+    def test_same_reaction_twice_removes_it(self, session):
+        ana = _user(session, "ana@x.com", "Ana")
+        beto = _user(session, "beto@x.com", "Beto")
+        post = self._post(session, beto)
+        sg.toggle_like(session, user=ana, post_id=post.id, kind="love")
+
+        off = sg.toggle_like(session, user=ana, post_id=post.id, kind="love")
+        assert off["liked"] is False
+        assert off["likes"] == 0
+
+    def test_unknown_reaction_falls_back_to_like(self, session):
+        ana = _user(session, "ana@x.com", "Ana")
+        beto = _user(session, "beto@x.com", "Beto")
+        post = self._post(session, beto)
+
+        state = sg.toggle_like(session, user=ana, post_id=post.id, kind="<script>")
+        assert state["reaction"] == "like"
+        assert state["likes"] == 1
 
     def test_like_count_is_the_row_count(self, session):
         ana = _user(session, "ana@x.com", "Ana")
@@ -253,11 +308,116 @@ class TestLikes:
         sg.add_comment(session, user=ana, post_id=first.id, body="hola")
 
         counts = sg.social_counts_for(session, [first.id, second.id], viewer_id=ana.id)
-        assert counts[first.id] == {"comments": 1, "likes": 1, "liked": True}
-        assert counts[second.id] == {"comments": 0, "likes": 0, "liked": False}
+        assert counts[first.id]["comments"] == 1
+        assert counts[first.id]["likes"] == 1
+        assert counts[first.id]["liked"] is True
+        assert counts[first.id]["reaction"] == "like"
+        assert counts[first.id]["breakdown"][0]["key"] == "like"
+        assert counts[first.id]["saves"] == 0
+        assert counts[first.id]["saved"] is False
+        assert counts[first.id]["shares"] == 0
+        assert counts[second.id] == {
+            "comments": 0,
+            "likes": 0,
+            "liked": False,
+            "reaction": "",
+            "saves": 0,
+            "saved": False,
+            "shares": 0,
+            "breakdown": [],
+        }
+
+    def test_breakdown_groups_by_kind(self, session):
+        ana = _user(session, "ana@x.com", "Ana")
+        beto = _user(session, "beto@x.com", "Beto")
+        carla = _user(session, "carla@x.com", "Carla")
+        post = self._post(session, beto)
+        sg.toggle_like(session, user=ana, post_id=post.id, kind="fire")
+        sg.toggle_like(session, user=carla, post_id=post.id, kind="fire")
+
+        counts = sg.social_counts_for(session, [post.id], viewer_id=ana.id)
+        assert counts[post.id]["likes"] == 2
+        assert counts[post.id]["breakdown"] == [
+            {"key": "fire", "label": "Increible", "emoji": "\U0001f525",
+             "tone": "#ff9a3d", "count": 2}
+        ]
 
     def test_social_counts_without_posts_is_empty(self, session):
         assert sg.social_counts_for(session, [], viewer_id=1) == {}
+
+
+# --------------------------------------------------------------------------- #
+# Guardados y compartidos
+# --------------------------------------------------------------------------- #
+class TestSavesAndShares:
+    """Guardados y compartidos (M101): contadores respaldados por filas reales.
+
+    La invariante es la misma que la de los likes: el numero que se pinta es un
+    ``COUNT(*)`` de filas escritas, no un valor declarado. Guardar alterna; un
+    compartido es un hecho que se acumula y que cuenta incluso sin sesion.
+    """
+
+    def _post(self, session, user) -> SocialPost:
+        post = SocialPost(user_id=user.id, body="hola", allow_feed_publish=True)
+        session.add(post)
+        session.commit()
+        return post
+
+    def test_save_toggles_on_and_off(self, session):
+        ana = _user(session, "ana@x.com", "Ana")
+        beto = _user(session, "beto@x.com", "Beto")
+        post = self._post(session, beto)
+
+        first = sg.toggle_save(session, user=ana, post_id=post.id)
+        assert first["saved"] is True
+        assert first["saves"] == 1
+
+        second = sg.toggle_save(session, user=ana, post_id=post.id)
+        assert second["saved"] is False
+        assert second["saves"] == 0
+
+    def test_two_saves_are_two_people(self, session):
+        ana = _user(session, "ana@x.com", "Ana")
+        beto = _user(session, "beto@x.com", "Beto")
+        post = self._post(session, beto)
+
+        sg.toggle_save(session, user=ana, post_id=post.id)
+        state = sg.toggle_save(session, user=beto, post_id=post.id)
+        assert state["saves"] == 2
+        assert state["saved"] is True
+
+    def test_save_on_missing_post_raises(self, session):
+        ana = _user(session, "ana@x.com", "Ana")
+        with pytest.raises(sg.SocialGraphError) as exc:
+            sg.toggle_save(session, user=ana, post_id=9999)
+        assert exc.value.code == "no_encontrada"
+
+    def test_share_accumulates_and_counts_without_session(self, session):
+        beto = _user(session, "beto@x.com", "Beto")
+        post = self._post(session, beto)
+
+        first = sg.record_share(session, post_id=post.id, user=beto)
+        assert first["shares"] == 1
+        # Un visitante sin cuenta tambien cuenta: el gesto ocurrio de verdad.
+        second = sg.record_share(session, post_id=post.id, user=None)
+        assert second["shares"] == 2
+
+    def test_share_on_missing_post_raises(self, session):
+        with pytest.raises(sg.SocialGraphError) as exc:
+            sg.record_share(session, post_id=9999, user=None)
+        assert exc.value.code == "no_encontrada"
+
+    def test_counts_batch_includes_saves_and_shares(self, session):
+        ana = _user(session, "ana@x.com", "Ana")
+        beto = _user(session, "beto@x.com", "Beto")
+        post = self._post(session, beto)
+        sg.toggle_save(session, user=ana, post_id=post.id)
+        sg.record_share(session, post_id=post.id, user=ana)
+
+        counts = sg.social_counts_for(session, [post.id], viewer_id=ana.id)
+        assert counts[post.id]["saves"] == 1
+        assert counts[post.id]["saved"] is True
+        assert counts[post.id]["shares"] == 1
 
 
 # --------------------------------------------------------------------------- #

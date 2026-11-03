@@ -107,6 +107,18 @@ def publish(
     if blocked is not None:
         raise SocialError(blocked, moderation.BLOCK_MESSAGES[blocked])
 
+    # M105: una cuenta silenciada no publica hasta que venza el silencio. El
+    # guard vive aqui, en el servicio, y no solo en la ruta, para que cualquier
+    # llamante (panel, API, semilla) quede cubierto. Se importa dentro de la
+    # funcion porque ``mod_ops`` importa este modulo.
+    from . import mod_ops
+
+    if mod_ops.mute_state(user)["muted"]:
+        raise SocialError(
+            "silenciado",
+            "Tu cuenta esta silenciada temporalmente y no puede publicar.",
+        )
+
     media = _internal_media(media_url)
     clip = _internal_media(clip_url)
     if media and clip:
@@ -188,6 +200,7 @@ def _author_chip(session: Session, user_id: int) -> dict:
             "avatar": "",
             "frame": "",
             "is_verified": False,
+            "is_moderator": False,
             "handle": "",
         }
     name = (user.display_name or user.first_name or "").strip()
@@ -197,6 +210,7 @@ def _author_chip(session: Session, user_id: int) -> dict:
         "avatar": user.avatar or "",
         "frame": user.frame or "",
         "is_verified": bool(user.is_verified),
+        "is_moderator": bool(user.is_moderator),
         "handle": (user.email or "").split("@")[0],
     }
 
@@ -207,6 +221,7 @@ def feed(
     limit: int = FEED_PAGE_SIZE,
     include_deleted: bool = False,
     official_only: bool = False,
+    include_archived: bool = False,
 ) -> list[dict]:
     """Ultimas publicaciones, mas recientes primero, ya con el autor resuelto.
 
@@ -229,6 +244,11 @@ def feed(
             SocialPost.deleted_at.is_(None),
             SocialPost.allow_feed_publish.is_(True),
         )
+        if not include_archived:
+            # M105: una publicacion archivada por moderacion deja de pintarse,
+            # pero sigue en la base (y en el panel de moderacion) para poder
+            # rendir cuentas. ``include_archived`` es para esa vista interna.
+            stmt = stmt.where(SocialPost.archived_at.is_(None))
     if official_only:
         stmt = stmt.join(User, User.id == SocialPost.user_id).where(
             User.is_verified.is_(True)

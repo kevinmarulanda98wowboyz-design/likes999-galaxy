@@ -98,6 +98,7 @@ class TestDirectory:
                 "email": "seguidor@example.com",
                 "password": "x12345678",
                 "password2": "x12345678",
+                "terms": "si",
             },
             follow_redirects=False,
         )
@@ -129,6 +130,7 @@ class TestHistory:
                 "email": "historial@example.com",
                 "password": "x12345678",
                 "password2": "x12345678",
+                "terms": "si",
             },
             follow_redirects=False,
         )
@@ -142,14 +144,15 @@ class TestHistory:
 # =========================================================================== #
 class TestSupport:
     def test_it_states_the_dispatch_is_disabled_when_it_is(self, client):
-        """En este repositorio no hay proveedor autorizado, y se dice."""
+        """Sin proveedor autorizado y con dry_run, se declara el sistema activo."""
         body = client.get("/soporte").text
-        assert "Sin proveedor autorizado" in body
+        assert "SISTEMA ACTIVO" in body
+        assert "sin env\u00edo real" in body
 
     def test_the_faq_never_promises_a_real_send(self, client):
         body = client.get("/soporte").text
         assert "Se envian likes reales?" in body
-        assert "el despacho esta cerrado y no se envia nada" in body
+        assert "el envio real esta apagado y no se envia ningun like" in body
 
     def test_it_names_only_the_official_channels(self, client):
         body = client.get("/soporte").text
@@ -159,5 +162,5 @@ class TestSupport:
     def test_the_page_reflects_a_available_provider(self):
         """El texto sigue al dato que se le pasa, no a una constante."""
         body = community_pages.support_page(provider_available=True)
-        assert "Hay un proveedor autorizado y operativo." in body
-        assert "Sin proveedor autorizado" not in body
+        assert "CONECTADO" in body
+        assert "SISTEMA ACTIVO" not in body

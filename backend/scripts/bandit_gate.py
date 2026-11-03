@@ -68,6 +68,11 @@ KNOWN_LOW = {
     # caller and never reads app data. The B404 is the import notice.
     ("B404", "backend/app/android_agent.py"),
     ("B603", "backend/app/android_agent.py"),
+    # Una cuenta abierta solo con Google no tiene contrasena local: la fila se
+    # crea con el hash vacio y el acceso por email queda cerrado para ella (el
+    # login comprueba que haya hash antes de comparar). No es una credencial
+    # filtrada, es la ausencia deliberada de una.
+    ("B106", "backend/app/accounts.py"),
 }
 
 #: MEDIUM findings that are knowingly accepted, with the reason. Kept tiny: a

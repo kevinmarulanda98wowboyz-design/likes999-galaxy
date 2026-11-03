@@ -161,8 +161,19 @@ class TestProductionHardening:
     def test_session_cookie_secure(self):
         assert _env_map()["LIKES999_SESSION_COOKIE_SECURE"]["value"] == "true"
 
-    def test_forwarded_for_not_trusted_by_default(self):
-        assert _env_map()["LIKES999_TRUST_FORWARDED_FOR"]["value"] == "false"
+    def test_forwarded_for_is_trusted_behind_the_render_edge(self):
+        # Render's edge always appends the real client address as the LAST entry
+        # of X-Forwarded-For, and a visitor can only prepend entries to the left.
+        # Trusting the header (reading the last entry) gives each visitor their
+        # own rate-limit bucket. With it off, every request shares the edge's IP
+        # and the whole site drains the 60-reads-per-hour budget at once, so real
+        # visitors hit "Demasiadas solicitudes". See _client_ip in app/main.py.
+        assert _env_map()["LIKES999_TRUST_FORWARDED_FOR"]["value"] == "true"
+
+    def test_forwarded_for_hops_is_declared(self):
+        # One hop = read the last entry. Declared explicitly so an operator
+        # cannot leave it at an unsafe value by omission.
+        assert _env_map()["LIKES999_FORWARDED_FOR_HOPS"]["value"] == "1"
 
     def test_test_mode_off(self):
         assert _env_map()["LIKES999_TEST_MODE"]["value"] == "false"

@@ -121,7 +121,14 @@ def week_summary(session: Session, *, week: str | None = None) -> dict:
     if rows and int(rows[0][2]) > 0:
         winner = session.get(User, int(rows[0][1]))
         if winner is not None:
-            leader = {"name": winner.display_name, "likes": int(rows[0][2])}
+            # El avatar viaja con el lider para que la tarjeta de Inicio pueda
+            # destacarlo sin una consulta extra. Es una clave del tema, no una
+            # imagen subida: no se publica ningun dato privado.
+            leader = {
+                "name": winner.display_name,
+                "likes": int(rows[0][2]),
+                "avatar": str(winner.avatar or ""),
+            }
 
     _, ends = week_bounds(target)
     return {

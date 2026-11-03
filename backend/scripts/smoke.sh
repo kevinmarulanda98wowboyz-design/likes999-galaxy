@@ -187,7 +187,7 @@ check "gateway no crea solicitudes" "$GREQS_BEFORE" "$GREQS_AFTER"
 
 echo "15) PORTAL PUBLICO: token opaco, sin enumeracion, envio real bloqueado"
 check "portal publico = 200" "200" "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/portal")"
-check "portal avisa envio deshabilitado" "True" "$(curl -s "http://127.0.0.1:$PORT/portal" | grep -q 'Envio real deshabilitado' && echo True || echo False)"
+check "portal avisa envio deshabilitado" "True" "$(curl -s "http://127.0.0.1:$PORT/portal" | grep -q 'sin envio real\|sin envío real' && echo True || echo False)"
 check "portal no pide contrasena" "False" "$(curl -s "http://127.0.0.1:$PORT/portal" | grep -q 'type=\"password\"' && echo True || echo False)"
 check "solicitud sin consentimiento = 400" "400" "$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$PORT/portal/solicitud" --data-urlencode 'uid=100000001' --data-urlencode 'region=US')"
 check "consentimiento falso no vale = 400" "400" "$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$PORT/portal/solicitud" --data-urlencode 'uid=100000001' --data-urlencode 'region=US' --data-urlencode 'consent=on')"

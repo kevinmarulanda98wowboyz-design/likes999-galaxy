@@ -239,7 +239,7 @@ def submission_page(
         + "</div>"
         + "</section>"
         + tracking_block
-        + '<div class="panel"><a class="btn sec" href="/galaxy">Volver a la consola</a> '
+        + '<div class="panel"><a class="btn sec" href="/">Volver al inicio</a> '
         '<a class="btn sec" href="/portal/consulta" style="margin-left:8px">Consultar estado</a>'
         "</div></div>"
         + _footer()

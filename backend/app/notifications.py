@@ -80,6 +80,15 @@ def collect(session: Session, user_id: int, *, limit: int = MAX_NOTIFICATIONS) -
     uid = int(user_id)
     cap = max(1, min(int(limit), MAX_NOTIFICATIONS))
 
+    # Marca de "ya leido": la misma que usa ``unread_count``. Se resuelve una vez
+    # para poder marcar cada fila en la propia lista, sin repetir la consulta.
+    viewer = session.get(User, uid)
+    since = _as_aware(viewer.notifications_seen_at) if viewer is not None else None
+
+    def _seen(at: dt.datetime | None) -> bool:
+        # Sin marca previa nada esta leido; con marca, todo lo anterior a ella.
+        return bool(since is not None and at is not None and at <= since)
+
     items: list[dict] = []
 
     follows = session.execute(
@@ -96,6 +105,7 @@ def collect(session: Session, user_id: int, *, limit: int = MAX_NOTIFICATIONS) -
                 "text": "empezo a seguirte.",
                 "href": "/cuenta",
                 "at": _as_aware(row.created_at),
+                "seen": _seen(_as_aware(row.created_at)),
             }
         )
 
@@ -118,6 +128,7 @@ def collect(session: Session, user_id: int, *, limit: int = MAX_NOTIFICATIONS) -
                 "text": "comento tu publicacion.",
                 "href": "/cuenta/feed",
                 "at": _as_aware(comment.created_at),
+                "seen": _seen(_as_aware(comment.created_at)),
             }
         )
 
@@ -136,6 +147,7 @@ def collect(session: Session, user_id: int, *, limit: int = MAX_NOTIFICATIONS) -
                 "text": "reacciono a tu publicacion.",
                 "href": "/cuenta/feed",
                 "at": _as_aware(like.created_at),
+                "seen": _seen(_as_aware(like.created_at)),
             }
         )
 

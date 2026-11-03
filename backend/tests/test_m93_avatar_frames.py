@@ -35,7 +35,7 @@ def session(temp_db):
 def _register(client: TestClient, email: str = "frame@test.com") -> None:
     client.post(
         "/cuenta/registro",
-        data={"email": email, "password": "secreto-1234", "csrf_token": ""},
+        data={"email": email, "password": "secreto-1234", "csrf_token": "", "terms": "si"},
         follow_redirects=False,
     )
 
@@ -43,7 +43,7 @@ def _register(client: TestClient, email: str = "frame@test.com") -> None:
 def _login(client: TestClient, email: str = "frame@test.com") -> None:
     client.post(
         "/cuenta/entrar",
-        data={"email": email, "password": "secreto-1234", "csrf_token": ""},
+        data={"email": email, "password": "secreto-1234", "csrf_token": "", "terms": "si"},
         follow_redirects=False,
     )
 

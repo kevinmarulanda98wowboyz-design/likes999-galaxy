@@ -31,6 +31,10 @@ from .banners import DEVELOPER, social_bar_html
 from .brand import BRAND
 from .config import settings
 from .hof_style import HOF_CSS
+from .premium_frames import FRAMES_CSS
+from .premium_aaa import AAA_CSS
+from .premium_panels import PANELS_CSS
+from .premium_social import SOCIAL_CSS
 from .html import build_meta, esc
 
 #: Ruta de la peticion en curso, para que la barra inferior global sepa que
@@ -42,6 +46,20 @@ _ACTIVE_PATH: ContextVar[str] = ContextVar("chrome_active_path", default="")
 def set_active_path(path: str) -> None:
     """Fija la ruta activa de esta peticion (la llama el middleware)."""
     _ACTIVE_PATH.set(path or "")
+
+
+def reset_svg_uids() -> None:
+    """Reinicia el contador de ids de SVG al empezar cada peticion.
+
+    El contador (``profile_page._SVG_UID``) garantiza que dos avatares o
+    insignias iguales en la misma pagina no compartan ``id``. Reiniciarlo por
+    peticion hace ademas que dos respuestas de la misma vista salgan identicas:
+    sin el reinicio, el sufijo del contador haria que ``/`` y ``/index`` no
+    coincidieran byte a byte aunque sirvan el mismo documento.
+    """
+    from . import profile_page
+
+    profile_page.reset_svg_uids()
 
 
 PREMIUM_STYLE = r"""
@@ -94,6 +112,19 @@ PREMIUM_STYLE = r"""
  --tabh:56px;
  --fbody:'Inter','Roboto',system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
  --fcond:'Barlow Condensed','Roboto Condensed','Arial Narrow',system-ui,sans-serif;
+ /* Escala tipografica unica (M75). Antes la hoja usaba 27 tamanos distintos
+    (9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5, 13, 13.5, ...) sin criterio: la misma
+    jerarquia se pintaba a 12, 12.5 y 13 px segun la pantalla, que es lo que
+    hacia que la app se viera desordenada. Ahora hay tres niveles de titulo y
+    dos de texto, y cada regla cita un token en vez de un numero suelto.
+      t-h1   titulo principal de pagina (lo mas importante)
+      t-h2   titulo intermedio: secciones y tarjetas
+      t-h3   titulo menor: rotulos y encabezados de fila
+      t-body texto de lectura
+      t-sm   texto secundario: apoyos y notas
+      t-xs   micro: insignias, contadores y etiquetas */
+ --t-h1:26px;--t-h2:19px;--t-h3:15px;
+ --t-body:14.5px;--t-sm:12.5px;--t-xs:11px;
 }
 *{box-sizing:border-box}
 /* Nada de zoom ni de "arrastrar para guardar" sobre las imagenes: el armazon y
@@ -111,6 +142,13 @@ html,body{overflow-x:clip}
    toque, que en una app se dispara sin querer al tocar dos veces un boton. */
 html,body{touch-action:manipulation}
 html,body{margin:0;padding:0}
+/* Desplazamiento suave en toda la app: los enlaces internos (``#personalizacion``
+   en el perfil, los atajos de Ajustes) se mueven en lugar de saltar. El margen
+   de scroll deja libre la barra superior, que es ``sticky``: sin el, el destino
+   de un ancla nace debajo de la barra. Con ``prefers-reduced-motion`` el salto
+   vuelve a ser instantaneo, que es lo que pide quien padece mareo por movimiento. */
+html{scroll-behavior:smooth;scroll-padding-top:74px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 /* Un <svg> inline sin width/height cae al tamano por defecto del elemento
    reemplazado (300x150) y desborda su caja. 1em como base y cada contenedor
    lo ajusta; asi ningun icono deforma su tarjeta. */
@@ -159,12 +197,12 @@ header.top{position:sticky;top:0;z-index:30;backdrop-filter:blur(12px);
 .brand .sb{font-size:11px;letter-spacing:2.4px;text-transform:uppercase;color:var(--dim2)}
 nav.menu{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
 nav.menu a{padding:8px 13px;border-radius:11px;border:1px solid transparent;
- color:var(--dim);font-size:13px;font-weight:600;white-space:nowrap}
+ color:var(--dim);font-size:13.5px;font-weight:600;white-space:nowrap}
 nav.menu a:hover{color:var(--txt);background:rgba(255,255,255,.04)}
 nav.menu a.on{color:var(--gold2);border-color:var(--line2);background:rgba(230,193,105,.08)}
 nav.menu a.soon{opacity:.45;cursor:not-allowed}
 .pill{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;
- border:1px solid var(--line2);background:rgba(255,255,255,.03);font-size:12px;color:var(--dim)}
+ border:1px solid var(--line2);background:rgba(255,255,255,.03);font-size:12.5px;color:var(--dim)}
 .pill .dot{width:7px;height:7px;border-radius:50%;background:var(--dim2)}
 .pill.ok .dot{background:var(--ok)}
 .pill.warn .dot{background:var(--warn)}
@@ -177,7 +215,7 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
  background:linear-gradient(180deg,rgba(28,28,33,.55),rgba(18,18,22,.62))}
 .pitchcard h3{margin:10px 0 6px;font-size:15px;font-weight:800;color:var(--gold2)}
 .pitchcard p{margin:0;font-size:12.5px;line-height:1.55;color:var(--dim)}
-.pitchcard code{font-size:11.5px;color:var(--gold2)}
+.pitchcard code{font-size:12.5px;color:var(--gold2)}
 .pitchic{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:11px;
  border:1px solid rgba(230,193,105,.4);background:rgba(230,193,105,.10)}
 .pitchic svg{width:19px;height:19px;color:var(--gold2)}
@@ -211,7 +249,7 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
 .showcase{display:grid;grid-template-columns:minmax(0,300px) 1fr;gap:22px;
  align-items:center;margin:16px 0;padding:18px;border-radius:18px;
  border:1px solid var(--line);background:linear-gradient(145deg,rgba(230,193,105,.06),rgba(10,11,14,.9) 60%)}
-.showcase h2{margin:0 0 8px;font-size:19px;font-weight:800;color:var(--gold2)}
+.showcase h2{margin:0 0 8px;font-size:20px;font-weight:800;color:var(--gold2)}
 .showcase p{margin:0;color:var(--dim);font-size:13.5px;line-height:1.6}
 @media(max-width:640px){.showcase{grid-template-columns:1fr;gap:16px}
  .showcase .rframe{max-width:300px;margin:0 auto}}
@@ -242,10 +280,10 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
 .btn.vio{background:linear-gradient(92deg,var(--vio2),var(--vio));color:#1a1408;box-shadow:0 10px 26px rgba(201,163,77,.24)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .autoreg{display:flex;align-items:center;gap:9px;justify-content:center;margin:16px auto 0;
- color:var(--dim);font-size:13px;max-width:640px;flex-wrap:wrap}
-.tag{font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:var(--gold2);
+ color:var(--dim);font-size:13.5px;max-width:640px;flex-wrap:wrap}
+.tag{font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:var(--gold2);
  border:1px solid var(--gold3);border-radius:999px;padding:3px 9px;background:rgba(230,193,105,.08)}
-.hint{text-align:center;color:var(--dim2);font-size:13px;margin:14px 0 0}
+.hint{text-align:center;color:var(--dim2);font-size:13.5px;margin:14px 0 0}
 .hint strong{color:var(--gold2);cursor:pointer}
 /* ---- banners ---- */
 .banner{border-radius:var(--r-sm);padding:13px 16px;margin:16px 0;font-size:13.5px;
@@ -266,12 +304,12 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
 .badge.info{background:rgba(230,193,105,.16);color:var(--info)}
 /* ---- recibo de envio (/cuenta) ---- */
 .payline{display:flex;justify-content:space-between;gap:12px;padding:9px 0;
- border-bottom:1px solid var(--line);font-size:13px}
+ border-bottom:1px solid var(--line);font-size:13.5px}
 .payline:last-of-type{border-bottom:0}
 .payline span{color:var(--dim)}
 .payline b{color:var(--gold2);font-variant-numeric:tabular-nums;
  font-weight:800;word-break:break-all;text-align:right}
-.honest{margin-top:12px;font-size:11.5px;color:var(--dim2);line-height:1.55;
+.honest{margin-top:12px;font-size:12.5px;color:var(--dim2);line-height:1.55;
  border-left:2px solid var(--gold3);padding-left:10px}
 .card.receipt{border-color:var(--gold3);box-shadow:0 0 0 1px rgba(230,193,105,.10),
  0 14px 34px rgba(0,0,0,.34);background:linear-gradient(180deg,
@@ -282,11 +320,11 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
 .avatar{width:96px;height:96px;border-radius:20px;object-fit:cover;
  border:1px solid var(--line2);background:rgba(6,8,14,.7)}
 .avatar.ph{display:flex;align-items:center;justify-content:center;color:var(--dim2);font-size:11px;text-align:center}
-.pname{font-size:24px;margin:0 0 4px;font-weight:800;letter-spacing:-.4px}
+.pname{font-size:26px;margin:0 0 4px;font-weight:800;letter-spacing:-.4px}
 .uidrow{display:flex;align-items:center;gap:10px;margin:4px 0 8px;flex-wrap:wrap}
-.uid{font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--dim);font-size:13px}
+.uid{font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--dim);font-size:13.5px}
 .badges{display:flex;flex-wrap:wrap;gap:7px;margin-top:2px}
-.btn.sm{padding:8px 12px;font-size:12px;border-radius:10px;box-shadow:none}
+.btn.sm{padding:8px 12px;font-size:12.5px;border-radius:10px;box-shadow:none}
 /* ---- gauges ---- */
 .gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:12px;margin-top:18px}
 .gauge{display:flex;align-items:center;gap:13px;background:var(--panel2);border:1px solid var(--line);
@@ -295,14 +333,14 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
  background:conic-gradient(var(--gold) calc(var(--p)*1%),rgba(255,255,255,.06) 0);
  display:grid;place-items:center;position:relative}
 .ring::after{content:"";position:absolute;inset:6px;border-radius:50%;background:#16110a}
-.ring b{position:relative;font-size:12px;color:var(--gold2)}
+.ring b{position:relative;font-size:12.5px;color:var(--gold2)}
 .gauge .k{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--dim2)}
 .gauge .v{font-size:15px;font-weight:700}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:16px}
 .stat{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-sm);padding:12px}
 .stat .k{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--dim2)}
-.stat .v{font-size:19px;font-weight:800;color:var(--gold2);margin-top:3px}
-.stat .v.na{color:var(--dim2);font-size:14px;font-weight:600}
+.stat .v{font-size:20px;font-weight:800;color:var(--gold2);margin-top:3px}
+.stat .v.na{color:var(--dim2);font-size:14.5px;font-weight:600}
 /* ---- centro galaxy (M76 dashboard) ---- */
 .gxcard{position:relative;overflow:hidden;border-radius:var(--r);padding:16px;
  border:1px solid var(--line2);margin:0 0 16px;
@@ -311,15 +349,15 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
 .gxcard .gxhead{display:flex;align-items:center;gap:12px;padding-bottom:13px}
 .gxcard .gxhead .gxav{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;
  background:rgba(5,6,11,.55);border:1px solid var(--line2);flex:0 0 auto}
-.gxcard .gxhead .gxt{font-size:17px;font-weight:800;letter-spacing:.2px}
-.gxcard .gxhead .gxs{font-size:12px;color:var(--dim)}
+.gxcard .gxhead .gxt{font-size:18px;font-weight:800;letter-spacing:.2px}
+.gxcard .gxhead .gxs{font-size:12.5px;color:var(--dim)}
 .gxstats{display:grid;grid-template-columns:repeat(3,1fr);border-radius:var(--r-sm);
  border:1px solid rgba(255,255,255,.14);background:rgba(5,6,11,.42);overflow:hidden}
 .gxstat{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;
  text-align:center}
 .gxstat+.gxstat{border-left:1px solid rgba(255,255,255,.14)}
 .gxstat .k{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px}
-.gxstat .v{font-size:17px;font-weight:800}
+.gxstat .v{font-size:18px;font-weight:800}
 .gxstat .v.neon{color:var(--neon2)}
 .gxstat .v.gold{color:var(--goldw)}
 .gxgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:13px 0 0}
@@ -335,7 +373,7 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
 /* ---- equipment boxes ---- */
 .chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
 .chip{padding:7px 13px;border-radius:999px;border:1px solid var(--line2);
- background:rgba(255,255,255,.03);color:var(--dim);font-size:12px;font-weight:600;cursor:pointer}
+ background:rgba(255,255,255,.03);color:var(--dim);font-size:12.5px;font-weight:600;cursor:pointer}
 .chip.on{color:var(--gold2);border-color:var(--gold3);background:rgba(230,193,105,.1)}
 .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:12px}
 .item{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-sm);
@@ -345,11 +383,11 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
 .item .thumb{aspect-ratio:1/1;border-radius:10px;background:rgba(6,8,14,.7);
  display:grid;place-items:center;overflow:hidden;border:1px solid var(--line)}
 .item .thumb img{width:100%;height:100%;object-fit:contain}
-.item .thumb .ph{color:var(--dim2);font-size:10px;text-align:center;padding:6px}
+.item .thumb .ph{color:var(--dim2);font-size:11px;text-align:center;padding:6px}
 .item .nm{font-size:12.5px;margin:8px 0 3px;font-weight:700;line-height:1.25;
  overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.item .sl{font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--dim2)}
-.item .rar{position:absolute;top:8px;left:8px;font-size:9.5px;font-weight:800;
+.item .sl{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--dim2)}
+.item .rar{position:absolute;top:8px;left:8px;font-size:10.5px;font-weight:800;
  padding:2px 7px;border-radius:999px;letter-spacing:.4px}
 .rar.BLUE{background:rgba(230,193,105,.9);color:#0d1420}
 .rar.PURPLE{background:rgba(179,192,234,.9);color:#141a2c}
@@ -362,7 +400,7 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
 .modal.on{display:flex}
 .modal .box{background:var(--panel2);border:1px solid var(--line2);border-radius:var(--r);
  max-width:440px;width:100%;padding:20px;box-shadow:var(--sh)}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px;margin-top:10px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13.5px;margin-top:10px}
 .kv .k{color:var(--dim2)}.kv .v{text-align:right;word-break:break-word}
 /* ---- loader ---- */
 .load{display:none;flex-direction:column;align-items:center;gap:14px;padding:34px}
@@ -377,30 +415,30 @@ nav.menu a.soon{opacity:.45;cursor:not-allowed}
 .empty{text-align:center;color:var(--dim);padding:30px 12px}
 .empty h3{margin:0 0 8px;color:var(--txt)}
 /* ---- forms (likes / vendor) ---- */
-label{display:block;font-size:13px;color:var(--dim);margin:12px 0 5px}
+label{display:block;font-size:13.5px;color:var(--dim);margin:12px 0 5px}
 /* 16px es el minimo de los campos, no una preferencia estetica: iOS hace zoom
    a toda la pagina cuando se enfoca un campo por debajo de esa medida. */
 input,select,textarea{font:inherit;font-size:16px;width:100%;padding:13px 14px;border-radius:11px;
  border:1px solid var(--line2);background:rgba(6,8,14,.85);color:var(--txt)}
 input:focus,select:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(230,193,105,.12)}
-.check{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:13px;color:var(--dim)}
+.check{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:13.5px;color:var(--dim)}
 .check input{width:auto;min-width:22px;height:22px;padding:0;margin-top:2px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:560px){.grid2{grid-template-columns:1fr}}
-table{width:100%;border-collapse:collapse;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
 th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{color:var(--dim2);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
 .mono{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
-.token{background:rgba(6,8,14,.8);border:1px dashed var(--gold);border-radius:11px;padding:13px;font-size:13px}
+.token{background:rgba(6,8,14,.8);border:1px dashed var(--gold);border-radius:11px;padding:13px;font-size:13.5px}
 .note{border-left:3px solid var(--gold);background:rgba(230,193,105,.08);padding:11px 14px;
- border-radius:8px;font-size:13px;margin-bottom:12px}
+ border-radius:8px;font-size:13.5px;margin-bottom:12px}
 .note.bad{border-left-color:var(--bad);background:rgba(224,122,139,.10)}
 .note.ok{border-left-color:var(--ok);background:rgba(230,193,105,.09)}
 .dim{color:var(--dim)}.dim2{color:var(--dim2)}
 .small{font-size:12.5px}
 .sq{border-left:3px solid var(--vio)}
 footer.foot{border-top:1px solid var(--line);margin-top:14px;padding:12px 16px;
- color:var(--dim2);font-size:12px}
+ color:var(--dim2);font-size:12.5px}
 .footin{max-width:1160px;margin:0 auto;display:flex;flex-direction:column;gap:6px;
  text-align:center;align-items:center}
 .footrow{display:flex;align-items:center;justify-content:center;gap:6px 14px;flex-wrap:wrap}
@@ -408,12 +446,12 @@ footer.foot{border-top:1px solid var(--line);margin-top:14px;padding:12px 16px;
  white-space:nowrap}
 .footbrand b{color:var(--txt)}
 .footlegal{justify-content:space-between;gap:10px;color:var(--dim2)}
-.footnote{margin:0;color:var(--dim2);font-size:11.5px;line-height:1.4}
+.footnote{margin:0;color:var(--dim2);font-size:12.5px;line-height:1.4}
 .footcopy{margin:0;color:#5B6068;font-size:11px;line-height:1.4}
 /* Enlaces del pie: texto plano subrayado, nunca botones. El pie es una linea
    de servicio de dos renglones como maximo. */
 .social{display:inline-flex;flex-wrap:wrap;gap:12px;margin:0}
-.social a{color:var(--dim);font-size:12px;font-weight:600;text-decoration:underline;
+.social a{color:var(--dim);font-size:12.5px;font-weight:600;text-decoration:underline;
  text-underline-offset:3px;text-decoration-color:rgba(230,193,105,.40);
  white-space:nowrap}
 .social a:hover{color:var(--gold2);text-decoration-color:var(--gold2)}
@@ -421,13 +459,13 @@ footer.foot{border-top:1px solid var(--line);margin-top:14px;padding:12px 16px;
 /* Chip del desarrollador: texto subrayado, sin caja. El relleno vertical sube
    el area tactil a 24 px, el minimo comodo para un dedo. */
 .devtt{display:inline-flex;align-items:center;gap:6px;
- color:var(--dim);font-weight:700;font-size:12px;text-decoration:underline;
+ color:var(--dim);font-weight:700;font-size:12.5px;text-decoration:underline;
  text-underline-offset:3px;text-decoration-color:rgba(230,193,105,.45);
  white-space:nowrap;padding:5px 2px;min-height:24px}
 .devtt:hover{color:var(--gold2);text-decoration-color:var(--gold2)}
 .devtt svg{width:14px;height:14px;flex:0 0 auto;color:var(--gold2)}
 .devtt .devt{font-variant-numeric:tabular-nums}
-.devk{font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim2)}
+.devk{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim2)}
 @media(max-width:560px){
  /* En movil, marca + dev arriba y los enlaces debajo: dos filas, sin apilar
     cada enlace en su propio renglon. */
@@ -444,9 +482,9 @@ footer.foot{border-top:1px solid var(--line);margin-top:14px;padding:12px 16px;
  display:grid;gap:6px}
 .slot .slabel{position:absolute;top:-9px;left:14px;background:var(--bg2);
  border:1px solid var(--line2);border-radius:999px;padding:1px 9px;
- font-size:9.5px;letter-spacing:.9px;text-transform:uppercase;color:var(--dim2)}
+ font-size:10.5px;letter-spacing:.9px;text-transform:uppercase;color:var(--dim2)}
 .slot .stitle{display:flex;align-items:center;gap:8px;margin:2px 0 0;font-weight:800;
- font-size:14px;color:var(--gold2)}
+ font-size:14.5px;color:var(--gold2)}
 .slot .stitle svg{color:var(--gold);flex:0 0 auto}
 .slot .stext{margin:0;color:var(--dim);font-size:12.5px}
 .slot .scta{margin:6px 0 0}
@@ -456,7 +494,7 @@ footer.foot{border-top:1px solid var(--line);margin-top:14px;padding:12px 16px;
    el area tactil llega a los 24 px minimos sin cambiar el aspecto del texto. */
 .social{display:inline-flex;flex-wrap:wrap;gap:2px 12px;margin:0}
 .social a{display:inline-flex;align-items:center;gap:6px;color:var(--dim);
- font-size:12px;font-weight:600;text-decoration:underline;text-underline-offset:3px;
+ font-size:12.5px;font-weight:600;text-decoration:underline;text-underline-offset:3px;
  text-decoration-color:rgba(230,193,105,.40);white-space:nowrap;
  padding:5px 2px;min-height:24px}
 .social a:hover{color:var(--gold2);text-decoration-color:var(--gold2)}
@@ -472,15 +510,15 @@ footer.foot{border-top:1px solid var(--line);margin-top:14px;padding:12px 16px;
 .item:focus-visible{outline:2px solid var(--vio2);outline-offset:2px}
 @media(max-width:640px){.slot{padding:14px 14px}}
 
-/* -------------------- */
+/* ------------ */
 /* M75 — refinamiento visual. Bordes neon sutiles, tipografia nitida y una  */
 /* composicion mas calmada. Solo CSS: no anade recursos ni scripts.          */
-/* -------------------- */
+/* ------------ */
 /* Header mas compacto y minimalista. */
 .top .inner{padding:9px 16px;gap:12px}
 .emblem{width:38px;height:38px}
-.brand .nm{font-size:17px}
-.brand .sb{font-size:10px;letter-spacing:2.1px}
+.brand .nm{font-size:18px}
+.brand .sb{font-size:11px;letter-spacing:2.1px}
 nav.menu a{padding:7px 12px;font-size:12.5px}
 header.top{box-shadow:0 1px 0 rgba(255,255,255,.05),0 14px 34px -26px rgba(0,0,0,.85)}
 nav.menu a{transition:color .15s,background .15s,border-color .15s}
@@ -522,7 +560,7 @@ h2,.galhead h2{letter-spacing:.2px}
  display:grid;gap:6px;min-height:60px}
 .adslot .slabel{position:absolute;top:-9px;left:14px;background:var(--bg2);
  border:1px solid var(--line2);border-radius:999px;padding:1px 9px;
- font-size:9.5px;letter-spacing:.9px;text-transform:uppercase;color:var(--dim2)}
+ font-size:10.5px;letter-spacing:.9px;text-transform:uppercase;color:var(--dim2)}
 /* M76 — result / status screen. A calm, high-contrast log: one row per fact,
    each with its icon, and a prominent status flag. */
 .resultcard{position:relative;border:1px solid var(--line2);border-radius:var(--r);
@@ -540,10 +578,10 @@ h2,.galhead h2{letter-spacing:.2px}
 .ric{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;
  border:1px solid var(--line2);background:rgba(230,193,105,.06);color:var(--gold2)}
 .ric svg{width:17px;height:17px}
-.rlabel{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--dim2);
+.rlabel{font-size:12.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--dim2);
  font-weight:700}
 .rval{font-size:20px;font-weight:800;color:var(--gold2);font-family:ui-monospace,Menlo,Consolas,monospace}
-.rval.na{color:var(--dim2);font-size:14px;font-family:inherit}
+.rval.na{color:var(--dim2);font-size:14.5px;font-family:inherit}
 /* M85 — banda antes/despues. Solo se dibuja con dos contadores medidos; el
    resto del tiempo dice por que no hay numero en vez de fabricar un delta. */
 .rdelta{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;
@@ -551,7 +589,7 @@ h2,.galhead h2{letter-spacing:.2px}
  background:linear-gradient(135deg,rgba(230,193,105,.10),rgba(230,193,105,.02));
  box-shadow:inset 0 0 0 1px rgba(230,193,105,.06)}
 .rdslot{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:88px}
-.rdk{font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--dim2);
+.rdk{font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--dim2);
  font-weight:700}
 .rdv{font-size:26px;font-weight:800;color:var(--txt);
  font-family:ui-monospace,Menlo,Consolas,monospace}
@@ -592,13 +630,13 @@ nav.menu a.on{border-color:rgba(230,193,105,.45);
  .modal.on .box{animation:none}
  .item{transition:none}
 }
-/* -------------------- */
+/* ------------ */
 /* Bridge: markup shared with the admin panel.                        */
 /* The admin pages are built from generic classes (.card, .row, .grid, */
 /* .pager) that predate this stylesheet. They are defined here so the  */
 /* panel looks native on the premium palette instead of carrying a     */
 /* second, older theme of its own.                                    */
-/* -------------------- */
+/* ------------ */
 /* Base elements the admin markup relies on but the premium shell declares
    only for its own components. Sized to match the premium scale. */
 h1{font-size:20px;margin:0 0 10px}
@@ -711,7 +749,7 @@ body[data-shell="app"] .appcard .banner svg{height:118px}
 .pfcover .covsvg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .pfcover-veil{position:absolute;inset:0;pointer-events:none;
  background:linear-gradient(180deg,transparent 45%,rgba(10,11,14,.55) 100%)}
-.pfcover-tag{position:absolute;right:10px;top:10px;font-size:10px;font-weight:700;
+.pfcover-tag{position:absolute;right:10px;top:10px;font-size:11px;font-weight:700;
  letter-spacing:.14em;text-transform:uppercase;color:var(--goldw);
  padding:4px 9px;border-radius:999px;background:rgba(10,11,14,.55);
  border:1px solid rgba(230,193,105,.35);backdrop-filter:blur(3px)}
@@ -730,23 +768,24 @@ body[data-shell="app"] .appcard .banner svg{height:118px}
 .pfname{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;margin:0;
  font-family:var(--fcond);font-size:30px;line-height:1.05;font-weight:800;
  letter-spacing:.5px;text-shadow:0 3px 18px rgba(0,0,0,.6)}
-.pfhandle{font-family:var(--fsans);font-size:12.5px;font-weight:600;
+.pfhandle{font-family:var(--fbody);font-size:var(--t-sm);font-weight:600;
  color:var(--dim2);letter-spacing:0}
 /* Medalla de rango en la cabecera del perfil: es el unico sitio donde se pinta
    el rango de actividad, para que el feed quede limpio. */
 .pfrank{margin:7px 0 0}
 .pfrank .gx-rankbadge{font-size:11px;padding:2px 9px 2px 6px}
 .pfmeta{margin:6px 0 0;font-size:12.5px;color:var(--dim)}
-.pffull{margin:3px 0 0;font-size:11.5px;color:var(--dim2)}
+.pffull{margin:3px 0 0;font-size:12.5px;color:var(--dim2)}
 .pfbio{margin:14px 18px 0;font-size:13.5px;line-height:1.6;color:var(--txt);
  border-left:2px solid rgba(230,193,105,.45);padding-left:12px}
 .pfbio.factory{color:var(--dim)}
 .pfstats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;
  padding:16px 18px 18px}
 .pfstats .pstat{margin:0}
-/* Fila de contadores sociales, sobre la de creditos. Tres columnas: son los
-   tres numeros que la base puede sostener sin inventar nada. */
-.pfsocial{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;
+/* Fila de contadores sociales, sobre la de creditos. Rejilla fluida: el perfil
+   privado pinta 3 numeros y el publico 4, y con columnas fijas la cuarta caia
+   sola a una fila huerfana. ``auto-fit`` reparte lo que haya sin dejar huecos. */
+.pfsocial{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:9px;
  padding:14px 18px 0}
 .pfsocial .pstat{margin:0;border-color:rgba(230,193,105,.28);
  background:linear-gradient(180deg,rgba(230,193,105,.07),rgba(20,20,24,.55))}
@@ -754,12 +793,18 @@ body[data-shell="app"] .appcard .banner svg{height:118px}
    El perfil privado no usa estas dos piezas. */
 .pfactions{display:flex;gap:9px;padding:14px 18px 0;flex-wrap:wrap}
 .pfactions form{margin:0}
+/* Encabezado de seccion del perfil (p. ej. "Publicaciones"). El perfil publico
+   lo usaba como ``.gx-sub`` suelto, sin el margen ni el filete que separan la
+   seccion de la cabecera; aqui comparte un solo estilo en las dos variantes. */
+.pfsec{margin:20px 0 0;padding-bottom:9px;font-family:var(--fcond);
+ font-size:var(--t-h2);font-weight:800;letter-spacing:.3px;color:#f6e6bd;
+ border-bottom:1px solid var(--line)}
 .gx-posts{display:flex;flex-direction:column;gap:14px;margin-top:12px}
 @media(max-width:560px){
  .pfstats{grid-template-columns:repeat(2,1fr)}
- .pfsocial{grid-template-columns:repeat(3,1fr);padding:12px 14px 0}
+ .pfsocial{padding:12px 14px 0}
  .pfid{gap:12px;padding:0 14px;margin-top:-40px}
- .pfname{font-size:24px}
+ .pfname{font-size:26px}
  .pfbio{margin:12px 14px 0}
 }
 /* Rejilla de portadas: 2 columnas, cada una con su boton POST. */
@@ -771,14 +816,14 @@ body[data-shell="app"] .appcard .banner svg{height:118px}
  transition:transform .14s,border-color .14s,color .14s}
 .covcell button:hover{transform:translateY(-2px);border-color:var(--gold2);color:var(--txt)}
 .covcell .covsvg{display:block;width:100%;height:auto;aspect-ratio:3/1}
-.covcell .covnm{font-size:11.5px;font-weight:700;padding:0 8px 9px;letter-spacing:.2px}
+.covcell .covnm{font-size:12.5px;font-weight:700;padding:0 8px 9px;letter-spacing:.2px}
 .covcell.on button{border-color:var(--gold2);color:var(--gold2);
  box-shadow:0 0 0 1px rgba(230,193,105,.4),0 0 18px -4px rgba(230,193,105,.5)}
 @media(max-width:420px){.covgrid{grid-template-columns:1fr}}
 .bioform{margin:0}
 .bioform textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:84px;
  padding:11px 12px;border-radius:var(--r-sm);border:1px solid var(--line2);
- background:rgba(5,8,11,.55);color:var(--txt);font:inherit;font-size:13px;
+ background:rgba(5,8,11,.55);color:var(--txt);font:inherit;font-size:13.5px;
  line-height:1.55}
 .bioform textarea:focus{outline:none;border-color:var(--gold2);
  box-shadow:0 0 0 3px rgba(230,193,105,.16)}
@@ -791,7 +836,7 @@ body[data-shell="app"] .appcard .banner svg{height:118px}
 .pfcell label svg{width:14px;height:14px;color:var(--gold3)}
 .pfcell select,.pfcell input{width:100%;box-sizing:border-box;padding:10px 11px;
  border-radius:var(--r-sm);border:1px solid var(--line2);background:rgba(5,8,11,.55);
- color:var(--txt);font:inherit;font-size:13px}
+ color:var(--txt);font:inherit;font-size:13.5px}
 .pfcell select{appearance:none;cursor:pointer;
  background-image:linear-gradient(45deg,transparent 50%,var(--dim2) 50%),
                   linear-gradient(135deg,var(--dim2) 50%,transparent 50%);
@@ -806,9 +851,9 @@ body[data-shell="app"] .appcard .banner svg{height:118px}
  padding:0}
 .pfchip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;
  border-radius:999px;border:1px solid rgba(230,193,105,.28);
- background:rgba(230,193,105,.07);font-size:11.5px;color:var(--dim)}
+ background:rgba(230,193,105,.07);font-size:12.5px;color:var(--dim)}
 .pfchip svg{width:13px;height:13px;color:var(--gold3)}
-.pfchip-k{text-transform:uppercase;letter-spacing:.08em;font-size:9.5px;
+.pfchip-k{text-transform:uppercase;letter-spacing:.08em;font-size:10.5px;
  font-weight:700;color:var(--dim2)}
 .pfchip b{color:var(--goldw);font-weight:700}
 @media(max-width:560px){.pfchips{margin:12px 14px 0}}
@@ -820,7 +865,7 @@ body[data-shell="app"] .appcard .banner svg{height:118px}
  box-shadow:0 0 0 1px rgba(230,193,105,.35),0 6px 18px -8px rgba(0,0,0,.9)}
 .pav .avsvg{display:block;border-radius:22px}
 .pwho{min-width:0}
-.pkick{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim2);
+.pkick{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim2);
  font-weight:800}
 .ptitle{margin:2px 0 3px;font-family:var(--fcond);font-size:30px;line-height:1;
  font-weight:800;letter-spacing:.5px}
@@ -829,9 +874,9 @@ body[data-shell="app"] .appcard .banner svg{height:118px}
 .pstat{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 6px;
  border-radius:var(--r-sm);border:1px solid var(--line);background:var(--nav-item);
  text-align:center;min-width:0}
-.pstat .pk{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim2);
+.pstat .pk{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim2);
  font-weight:700}
-.pstat .pv{font-size:17px;font-weight:800;font-family:var(--fcond);letter-spacing:.4px}
+.pstat .pv{font-size:18px;font-weight:800;font-family:var(--fcond);letter-spacing:.4px}
 .pstat .pv.gold{color:var(--gold2)}
 .pstat .pv.neon{color:var(--neon)}
 .pcard{margin-top:12px;padding:15px;border-radius:var(--r);border:1px solid var(--line);
@@ -839,10 +884,10 @@ body[data-shell="app"] .appcard .banner svg{height:118px}
 .pcard .phead{display:flex;align-items:center;justify-content:space-between;gap:10px;
  margin-bottom:9px}
 .pcard .phead h2{margin:0;font-size:14.5px;font-weight:800;letter-spacing:.2px}
-.ptag{font-size:10.5px;font-weight:700;padding:4px 9px;border-radius:999px;
+.ptag{font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;
  color:var(--gold2);border:1px solid rgba(230,193,105,.4);background:rgba(230,193,105,.09);
  white-space:nowrap}
-.pdim{margin:0 0 10px;font-size:12px;color:var(--dim)}
+.pdim{margin:0 0 10px;font-size:12.5px;color:var(--dim)}
 .ptag.free{color:var(--ok);border-color:rgba(79,209,165,.4);background:rgba(79,209,165,.10)}
 .pbar{height:8px;border-radius:999px;overflow:hidden;background:rgba(5,8,11,.6);
  border:1px solid var(--line)}
@@ -856,11 +901,11 @@ body[data-shell="app"] .appcard .banner svg{height:118px}
 .ptier:hover{border-color:var(--gold2);transform:translateY(-1px);text-decoration:none}
 .ptier b{font-size:12.5px;color:var(--txt)}
 .ptier span{font-size:15px;font-weight:800;font-family:var(--fcond);color:var(--gold2)}
-.ptier i{font-style:normal;font-size:10.5px;color:var(--dim2)}
+.ptier i{font-style:normal;font-size:11px;color:var(--dim2)}
 @media(max-width:420px){.ptiers{grid-template-columns:1fr}}
 .ptable{display:flex;flex-direction:column}
 .prow{display:flex;align-items:center;justify-content:space-between;gap:12px;
- padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+ padding:9px 0;border-top:1px solid var(--line);font-size:13.5px}
 .prow:first-child{border-top:0}
 .prow .pk{color:var(--dim);flex:0 0 auto}
 .prow .pval{font-weight:700;text-align:right;overflow:hidden;text-overflow:ellipsis;
@@ -875,7 +920,7 @@ body[data-shell="app"] .appcard .banner svg{height:118px}
 .avcell button:hover{transform:translateY(-2px);color:var(--txt)}
 .avcell .avsvg{border-radius:20px;transition:filter .2s}
 .avcell button:hover .avsvg{filter:drop-shadow(0 0 9px rgba(255,255,255,.28))}
-.avcell .avnm{font-size:11.5px;font-weight:700;letter-spacing:.2px}
+.avcell .avnm{font-size:12.5px;font-weight:700;letter-spacing:.2px}
 .avcell.on button{border-color:var(--gold2);color:var(--gold2);
  box-shadow:0 0 0 1px rgba(230,193,105,.35),0 6px 16px -10px var(--gold2)}
 .avcell.on .avsvg{filter:drop-shadow(0 0 8px rgba(230,193,105,.55))}
@@ -891,9 +936,9 @@ body[data-shell="app"] .appcard .banner svg{height:118px}
  padding:11px 6px;border-radius:14px;color:var(--dim2);
  border:1px dashed rgba(185,140,255,.35);
  background:linear-gradient(180deg,rgba(185,140,255,.06),rgba(0,0,0,.18))}
-.avcell.locked .avnm{font-size:11.5px;font-weight:700;color:var(--dim)}
+.avcell.locked .avnm{font-size:12.5px;font-weight:700;color:var(--dim)}
 .avcell.locked .avlock{display:inline-flex;align-items:center;gap:4px;
- font-size:9.5px;line-height:1.3;text-align:center;color:#b98cff}
+ font-size:10.5px;line-height:1.3;text-align:center;color:#b98cff}
 .avcell.locked .avlock svg{width:11px;height:11px}
 .avcell.locked.on{border-style:solid;border-color:var(--gold2);
  box-shadow:0 0 0 1px rgba(230,193,105,.35),0 6px 16px -10px var(--gold2)}
@@ -903,7 +948,7 @@ body[data-shell="app"] .appcard .banner svg{height:118px}
 .avcell.on button,.covcell.on button{position:relative}
 .avcell.on button::after,.covcell.on button::after{
  content:"✓";position:absolute;top:7px;right:7px;width:19px;height:19px;
- display:grid;place-items:center;border-radius:50%;font-size:12px;font-weight:800;
+ display:grid;place-items:center;border-radius:50%;font-size:12.5px;font-weight:800;
  color:#231703;background:var(--grad-button);
  border:1px solid rgba(255,241,177,.6);box-shadow:0 4px 12px -4px rgba(0,0,0,.8)}
 @media(max-width:420px){.avg{grid-template-columns:repeat(2,1fr)}}
@@ -924,10 +969,10 @@ body[data-shell="app"] .appcard .banner svg{height:118px}
 .plit:first-child{border-top:0}
 .plit.empty{color:var(--dim);display:block;line-height:1.5}
 .plit .plr{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.plit .pla{font-weight:800;font-family:var(--fcond);font-size:14px;letter-spacing:.4px}
+.plit .pla{font-weight:800;font-family:var(--fcond);font-size:14.5px;letter-spacing:.4px}
 .plit .pla.ok{color:var(--ok)}
 .plit .pla.warn{color:#ffd166}
-.plink{font-size:11.5px;font-weight:700;color:var(--gold2);text-decoration:none}
+.plink{font-size:12.5px;font-weight:700;color:var(--gold2);text-decoration:none}
 .pbtn{display:inline-flex;align-items:center;justify-content:center;gap:9px;width:100%;
  padding:13px;border-radius:var(--r-sm);cursor:pointer;font:inherit;font-size:13.5px;
  font-weight:800;border:1px solid var(--line2);background:var(--nav-item);color:var(--txt);
@@ -965,35 +1010,76 @@ a,button,input,select,textarea{transition:color .16s,border-color .16s,backgroun
  .plan,.pact,.gxlink,.avcell{animation:none}
  a,button,input,select,textarea{transition:none}
 }
-/* ---- Acceso y alta (M88): una sola tarjeta, con el borde vivo y el formulario
-   como protagonista. Los campos llevan icono y el foco dibuja un halo tenue; el
-   resto de la pagina queda deliberadamente en silencio. ---- */
+/* ---- Acceso y alta (M88 / M101): una sola tarjeta, con el borde vivo y el
+   formulario como protagonista. Los campos llevan icono y el foco dibuja un
+   halo tenue; el resto de la pagina queda deliberadamente en silencio. ---- */
 .authwrap{max-width:470px;margin:0 auto;padding:22px 16px 44px}
-.authcard{position:relative;overflow:hidden;padding:24px 20px 22px;border-radius:22px;
- border:1px solid var(--line2);background:var(--card2);
- box-shadow:0 22px 50px -30px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.04)}
+/* Cristal profundo (M106): fondo obsidiana translucido con desenfoque real. El
+   borde interior claro simula el canto del vidrio y el halo dorado de la
+   esquina da profundidad sin salir de la paleta de marca. */
+.authcard{position:relative;overflow:hidden;padding:26px 22px 24px;border-radius:24px;
+ border:1px solid rgba(230,193,105,.20);
+ background:linear-gradient(168deg,rgba(30,28,22,.82),rgba(10,11,14,.92) 68%);
+ backdrop-filter:blur(16px) saturate(1.2);
+ -webkit-backdrop-filter:blur(16px) saturate(1.2);
+ box-shadow:0 30px 70px -34px rgba(0,0,0,.98),
+  inset 0 1px 0 rgba(255,255,255,.06),0 0 0 1px rgba(255,255,255,.02)}
 .authcard::before{content:"";position:absolute;inset:-1px -1px auto;height:2px;
- background:linear-gradient(90deg,transparent,var(--gold2),transparent);opacity:.85}
-.authcard::after{content:"";position:absolute;top:-70px;right:-60px;width:190px;height:190px;
+ background:linear-gradient(90deg,transparent,var(--gold2),transparent);opacity:.9}
+.authcard::after{content:"";position:absolute;top:-80px;right:-70px;width:220px;height:220px;
  border-radius:50%;pointer-events:none;
- background:radial-gradient(circle,rgba(230,193,105,.16),transparent 68%)}
+ background:radial-gradient(circle,rgba(230,193,105,.20),transparent 66%)}
 .authhead{position:relative;text-align:center;margin-bottom:18px}
-.authemblem{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 12px;
- border-radius:18px;color:var(--gold2);
+.authemblem{position:relative;display:grid;place-items:center;width:60px;height:60px;
+ margin:0 auto 12px;border-radius:20px;color:var(--gold2);
  border:1px solid rgba(230,193,105,.34);background:rgba(230,193,105,.08);
- box-shadow:0 0 24px -8px var(--gold2)}
-.authemblem svg{width:27px;height:27px}
-.authhead h1{margin:0 0 6px;font-family:var(--fcond);font-size:33px;line-height:1;
+ box-shadow:0 0 26px -6px var(--gold2),inset 0 1px 0 rgba(255,255,255,.08);
+ animation:authPulse 3.4s var(--ease-soft,cubic-bezier(.4,0,.2,1)) infinite}
+.authemblem svg{width:28px;height:28px}
+@keyframes authPulse{0%,100%{box-shadow:0 0 22px -8px var(--gold2),
+ inset 0 1px 0 rgba(255,255,255,.08)}50%{box-shadow:0 0 34px -4px var(--gold2),
+ inset 0 1px 0 rgba(255,255,255,.08)}}
+.authhead h1{margin:0 0 6px;font-family:var(--fcond);font-size:34px;line-height:1;
  font-weight:800;letter-spacing:.5px}
-.authhead p{margin:0;font-size:13px;color:var(--dim);line-height:1.5}
+.authhead p{margin:0;font-size:13.5px;color:var(--dim);line-height:1.5}
+/* ---- Alta premium (M101) ------------
+   La tarjeta de registro era la mas pobre del sitio: un titulo y cuatro
+   campos apilados. Aqui gana jerarquia sin cambiar de tema: una chapa con el
+   bono real, el formulario en dos columnas donde cabe, y una barra de
+   requisitos que informa antes de enviar. Nada de esto inventa un dato: el
+   bono sale de la configuracion y los requisitos se comprueban en el servidor. */
+.authhero{position:relative;text-align:center;margin-bottom:16px}
+.authbadge{display:inline-flex;align-items:center;gap:8px;margin-bottom:12px;
+ padding:6px 13px 6px 7px;border-radius:999px;font-size:12px;font-weight:800;
+ letter-spacing:.04em;color:#241a02;
+ background:linear-gradient(92deg,#ffe9b8,#e6c169 55%,#c9a34d);
+ box-shadow:0 10px 24px -14px rgba(230,193,105,.9),
+  inset 0 1px 0 rgba(255,255,255,.4)}
+.authbadge .ai{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;
+ background:rgba(36,26,2,.16)}
+.authbadge .ai svg{width:13px;height:13px}
+.authhero h1{margin:0 0 7px;font-family:var(--fcond);font-size:33px;line-height:1.03;
+ font-weight:800;letter-spacing:.4px;color:#f6e6bd}
+.authhero p{margin:0 auto;max-width:40ch;font-size:13.5px;color:var(--dim);line-height:1.55}
+.authgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media(max-width:520px){.authgrid{grid-template-columns:1fr}}
+.authdiv{display:flex;align-items:center;gap:12px;margin:17px 0 3px;
+ font-size:11.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+ color:var(--dim2)}
+.authdiv::before,.authdiv::after{content:"";flex:1;height:1px;
+ background:linear-gradient(90deg,transparent,var(--line2),transparent)}
 .authform .afield{margin-top:13px}
-.authform label{display:block;margin-bottom:6px;font-size:11.5px;font-weight:700;
+.authform label{display:block;margin-bottom:6px;font-size:12.5px;font-weight:700;
  letter-spacing:.08em;text-transform:uppercase;color:var(--dim2)}
 .ainput{position:relative;display:flex;align-items:center}
 .ainput>svg{position:absolute;left:13px;width:18px;height:18px;color:var(--dim2);
  pointer-events:none;transition:color .18s}
-.ainput input{width:100%;padding:14px 46px 14px 41px;font-size:16px;border-radius:13px;
- color:var(--txt);border:1px solid var(--line2);background:rgba(6,9,12,.75)}
+.ainput input{width:100%;padding:14px 46px 14px 41px;font-size:16px;border-radius:14px;
+ color:var(--txt);border:1px solid var(--line2);
+ background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(6,9,12,.78));
+ backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+ transition:border-color var(--dur,.24s) var(--ease,cubic-bezier(.22,.61,.36,1)),
+  box-shadow var(--dur,.24s) var(--ease,cubic-bezier(.22,.61,.36,1))}
 .ainput input::placeholder{color:var(--dim2)}
 .ainput input:focus{outline:none;border-color:var(--gold2);
  box-shadow:0 0 0 3px rgba(230,193,105,.13),0 0 20px -10px var(--gold2)}
@@ -1009,24 +1095,63 @@ a,button,input,select,textarea{transition:color .16s,border-color .16s,backgroun
 .arow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;
  font-size:12.5px;color:var(--dim)}
 .arow a{color:var(--gold2);font-weight:700}
-/* Nombre y apellidos comparten renglon en el alta; en un movil estrecho bajan
-   a uno por linea sin desbordar la tarjeta. */
+/* Requisitos de contrasena: cada linea se marca sola con :valid sobre el campo.
+   Sin JS: si el script no corre, la lista sigue siendo informativa y el
+   servidor es quien manda. */
+.apassreq{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-top:9px}
+.apassreq span{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--dim2);
+ transition:color .18s}
+.apassreq svg{width:13px;height:13px;opacity:.5;transition:opacity .18s,color .18s}
+.apassreq span.ok{color:var(--gold2)}
+.apassreq span.ok svg{opacity:1}
 .afgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 @media(max-width:520px){.afgrid{grid-template-columns:1fr}}
-.acheck{display:flex;align-items:flex-start;gap:9px;margin-top:14px;font-size:12.5px;
- color:var(--dim);cursor:pointer;line-height:1.45}
-.acheck input{flex:0 0 auto;width:17px;height:17px;margin-top:1px;accent-color:#e6c169}
-.abtn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;
+/* Consentimiento: casilla real, con los dos enlaces legales al lado. La
+   politica y los terminos abren en pestana nueva para no perder el alta. */
+.acheck{display:flex;align-items:flex-start;gap:10px;margin-top:15px;padding:12px 13px;
+ border-radius:13px;font-size:12.5px;color:var(--dim);cursor:pointer;line-height:1.5;
+ border:1px solid var(--line);background:rgba(255,255,255,.02)}
+.acheck:focus-within{border-color:var(--gold2);background:rgba(230,193,105,.06)}
+.acheck input{flex:0 0 auto;width:18px;height:18px;margin-top:1px;accent-color:#e6c169;
+ cursor:pointer}
+.acheck a{color:var(--gold2);font-weight:700;text-decoration:underline;
+ text-underline-offset:2px}
+.acheck a:hover{color:#ffd777}
+.abtn{position:relative;overflow:hidden;display:flex;align-items:center;
+ justify-content:center;gap:9px;width:100%;
  margin-top:16px;padding:15px;border:0;border-radius:14px;cursor:pointer;font:inherit;
  font-size:14.5px;font-weight:800;letter-spacing:.3px;color:#17120a;
  background:linear-gradient(92deg,var(--gold2),#ffd777);
- box-shadow:0 14px 30px -16px rgba(230,193,105,.75)}
-.abtn:hover{filter:brightness(1.05);transform:translateY(-1px)}
+ box-shadow:0 14px 30px -16px rgba(230,193,105,.75);
+ transition:transform var(--dur,.24s) var(--ease,cubic-bezier(.22,.61,.36,1)),
+  box-shadow var(--dur,.24s) var(--ease,cubic-bezier(.22,.61,.36,1)),
+  filter var(--dur,.24s) var(--ease,cubic-bezier(.22,.61,.36,1))}
+/* Barrido de brillo al pasar el raton: un destello que cruza el boton, puro CSS.
+   Refuerza la accion principal sin cambiar su color. */
+.abtn::before{content:"";position:absolute;top:0;bottom:0;left:-60%;width:45%;
+ pointer-events:none;transform:skewX(-18deg);
+ background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);
+ transition:left .55s var(--ease,cubic-bezier(.22,.61,.36,1))}
+.abtn:hover::before{left:120%}
+.abtn:hover{filter:brightness(1.05);transform:translateY(-2px);
+ box-shadow:0 20px 40px -16px rgba(230,193,105,.9)}
 .abtn svg{width:18px;height:18px}
+/* Separador con la palabra "o" entre el alta con Google y el alta con email. */
+.aoauth{margin-top:14px}
+.authsep{display:flex;align-items:center;gap:12px;margin:16px 0;font-size:11.5px;
+ font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--dim2)}
+.authsep::before,.authsep::after{content:"";flex:1;height:1px;
+ background:linear-gradient(90deg,transparent,var(--line2),transparent)}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;
+ padding:14px;border-radius:14px;cursor:pointer;font:inherit;font-size:14px;
+ font-weight:700;color:var(--txt);text-decoration:none;
+ border:1px solid var(--line2);background:rgba(255,255,255,.04)}
+.gbtn:hover{border-color:var(--gold2);background:rgba(230,193,105,.07);text-decoration:none}
+.gbtn svg{width:19px;height:19px;flex:0 0 auto}
 .afoot{margin:14px 0 0;text-align:center;font-size:12.5px;color:var(--dim)}
 .afoot a{color:var(--gold2);font-weight:700}
 .atrust{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:14px;
- padding-top:13px;border-top:1px solid var(--line);font-size:11.5px;color:var(--dim2)}
+ padding-top:13px;border-top:1px solid var(--line);font-size:12.5px;color:var(--dim2)}
 .atrust svg{width:15px;height:15px;color:var(--gold2)}
 .aside{max-width:470px;margin:0 auto}
 .aside .acard{display:flex;align-items:center;gap:11px;margin-top:11px;padding:13px 14px;
@@ -1035,8 +1160,8 @@ a,button,input,select,textarea{transition:color .16s,border-color .16s,backgroun
  border-radius:11px;color:var(--gold2);background:rgba(230,193,105,.08);
  border:1px solid rgba(230,193,105,.26)}
 .aside .acard .ai svg{width:17px;height:17px}
-.aside .acard b{display:block;font-size:13px}
-.aside .acard span{font-size:12px;color:var(--dim)}
+.aside .acard b{display:block;font-size:13.5px}
+.aside .acard span{font-size:12.5px;color:var(--dim)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .row>*{flex:1 1 auto;min-width:0}
 .row input,.row select,.row button,.row form{max-width:100%}
@@ -1086,7 +1211,7 @@ h1.title em{font-style:normal;background:linear-gradient(90deg,var(--gold2),var(
 .tile .frame{position:relative;width:100%;aspect-ratio:1/1;border-radius:11px; background:radial-gradient(circle at 50% 40%,#241d10,#15110b);border:1px solid var(--line); display:flex;align-items:center;justify-content:center;overflow:hidden}
 .tile .frame img{width:100%;height:100%;object-fit:contain;display:block; opacity:0;transition:opacity .35s ease}
 .tile .frame img.on{opacity:1}
-.tile .frame .noimg{color:var(--dim2);font-size:10.5px;text-align:center;padding:8px;line-height:1.35}
+.tile .frame .noimg{color:var(--dim2);font-size:11px;text-align:center;padding:8px;line-height:1.35}
 /* M94 — tarjeta de referidos del panel de cuenta. */
 .refcode{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
 .refcode code{
@@ -1097,11 +1222,11 @@ h1.title em{font-style:normal;background:linear-gradient(90deg,var(--gold2),var(
 #referrals .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:10px}
 #referrals .tile{cursor:default;gap:4px}
 #referrals .tile:hover{transform:none}
-#referrals .tile .k{font-size:11.5px;color:var(--dim2)}
+#referrals .tile .k{font-size:12.5px;color:var(--dim2)}
 #referrals .tile .v{font-size:22px;font-weight:800}
-.tile .tname{font-size:13px;font-weight:700;line-height:1.3;margin:0; display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden; min-height:2.6em}
+.tile .tname{font-size:13.5px;font-weight:700;line-height:1.3;margin:0; display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden; min-height:2.6em}
 .tile .tmeta{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.tile .slot{font-size:10px;letter-spacing:.6px;text-transform:uppercase;color:var(--dim2); font-weight:700}
+.tile .slot{font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--dim2); font-weight:700}
 .r-PURPLE .frame{border-color:#9b8ce0}
 .r-BLUE .frame{border-color:#d9a94d}
 .r-GREEN .frame{border-color:var(--gold2)}
@@ -1126,11 +1251,11 @@ h1.title em{font-style:normal;background:linear-gradient(90deg,var(--gold2),var(
 ul.feat{list-style:none;padding:0;margin:12px 0 16px;display:grid;gap:7px}
 ul.feat li{display:flex;gap:9px;align-items:flex-start;font-size:13.5px;color:var(--txt);
  line-height:1.35}
-ul.feat li .k{display:block;color:var(--dim2);font-size:11.5px;margin-top:2px}
+ul.feat li .k{display:block;color:var(--dim2);font-size:12.5px;margin-top:2px}
 ul.feat li .tick{color:var(--ok);flex:none;margin-top:2px}
 .btn.off{border:1px dashed var(--line2);background:rgba(255,255,255,.02); color:var(--dim);cursor:not-allowed}
 .btn.off:hover{filter:none}
-.btnnote{font-size:11.5px;color:var(--dim2);text-align:center;margin-top:9px}
+.btnnote{font-size:12.5px;color:var(--dim2);text-align:center;margin-top:9px}
 td.n{color:var(--gold2);font-weight:700}
 .faq{display:grid;gap:10px}
 .faq details{border:1px solid var(--line);border-radius:12px;padding:12px 14px; background:rgba(255,255,255,.015)}
@@ -1157,13 +1282,47 @@ pre.code code{white-space:pre}
  color:var(--gold2);background:rgba(230,193,105,.08);padding:1px 5px;border-radius:5px}
 
 
-/* --- M86: moneda de creditos, pestañas de codigo y temporizador ---------- */
-.coin{display:inline-flex;align-items:center;gap:7px;background:rgba(230,193,105,.10);
- border:1px solid var(--gold3);border-radius:999px;padding:5px 12px;font-weight:800;
- font-size:12.5px;color:var(--gold2);transition:box-shadow .18s ease,border-color .18s ease}
-.coin:hover{box-shadow:var(--gold-glow);border-color:var(--gold2)}
-.coin .cicon{font-size:14px;line-height:1}
+/* --- M86 / M107: moneda de creditos, pestañas de codigo y temporizador ----
+   La capsula es ahora un contenedor HUD: cristal profundo con desenfoque real,
+   canto de oro neon y un destello que la recorre al pasar el cursor. El icono
+   es la moneda holografica (nucleo con bisel). Todo con tokens de movimiento. */
+.coin{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:7px;
+ border-radius:999px;padding:5px 13px 5px 9px;font-weight:800;
+ font-size:12.5px;color:var(--gold2);
+ border:1px solid rgba(230,193,105,.5);
+ background:linear-gradient(180deg,rgba(230,193,105,.14),rgba(230,193,105,.05));
+ backdrop-filter:blur(16px) saturate(1.25);
+ -webkit-backdrop-filter:blur(16px) saturate(1.25);
+ box-shadow:0 8px 20px -14px rgba(0,0,0,.9),
+  inset 0 1px 0 rgba(255,246,216,.28);
+ transition:box-shadow var(--dur,.24s) var(--ease,cubic-bezier(.22,.61,.36,1)),
+  border-color var(--dur,.24s) var(--ease,cubic-bezier(.22,.61,.36,1)),
+  transform var(--dur,.24s) var(--ease,cubic-bezier(.22,.61,.36,1))}
+/* Destello que cruza la capsula: realce, no neón. Solo ``left`` (no toca
+   layout) y se apaga con menos movimiento. */
+.coin::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:42%;
+ pointer-events:none;transform:skewX(-18deg);opacity:0;
+ background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);
+ transition:left .6s var(--ease,cubic-bezier(.22,.61,.36,1)),
+  opacity var(--dur,.24s) var(--ease,cubic-bezier(.22,.61,.36,1))}
+.coin:hover{border-color:var(--gold2);
+ box-shadow:0 0 0 1px rgba(230,193,105,.4),0 10px 26px -12px rgba(230,193,105,.5),
+  inset 0 1px 0 rgba(255,246,216,.35)}
+.coin:hover::after{left:120%;opacity:1}
+.coin:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
+/* El icono flota despacio: lee como ficha viva, no como estampa fija. */
+.coin .cicon{display:grid;place-items:center;width:22px;height:22px;line-height:0;
+ filter:drop-shadow(0 0 7px rgba(230,193,105,.55));
+ animation:coinFloat 4.6s var(--ease-soft,cubic-bezier(.4,0,.2,1)) infinite}
+.coin .cicon svg{display:block}
+@keyframes coinFloat{0%,100%{transform:translateY(0) rotate(0deg)}
+ 50%{transform:translateY(-2px) rotate(-4deg)}}
 .coin .cnum{font-variant-numeric:tabular-nums}
+.coin.hud .cnum{font-family:var(--fcond);font-size:14.5px;letter-spacing:.02em}
+@media (prefers-reduced-motion:reduce){
+ .coin .cicon{animation:none}
+ .coin,.coin::after{transition:none}
+ .coin:hover::after{opacity:0}}
 
 /* Brillo dorado suave al pasar el cursor. Deliberadamente contenido: es un
    realce, no un neón que compita con el texto. */
@@ -1182,7 +1341,7 @@ pre.code code{white-space:pre}
  border-radius:50%;background:radial-gradient(circle,rgba(230,193,105,.30),transparent 70%);
  pointer-events:none}
 .labhead{position:relative;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.labhead h2{margin:0;font-size:19px;font-weight:800;letter-spacing:.2px;color:var(--gold2)}
+.labhead h2{margin:0;font-size:20px;font-weight:800;letter-spacing:.2px;color:var(--gold2)}
 .labic{display:inline-flex;align-items:center;justify-content:center;color:var(--gold2)}
 .labtxt{position:relative;margin:12px 0 0;color:var(--dim);font-size:13.5px;line-height:1.6}
 .labcta{position:relative;margin:12px 0 0;font-size:13.5px;font-weight:700;color:var(--gold2)}
@@ -1198,7 +1357,7 @@ pre.code code{white-space:pre}
 /* Pestañas de codigo (cURL / Python / Node) */
 .codetabs{display:flex;gap:6px;margin:12px 0 0;flex-wrap:wrap;align-items:center}
 .codetabs button{background:transparent;border:1px solid var(--line);color:var(--dim);
- border-radius:999px;padding:5px 13px;font-size:12px;font-weight:700;cursor:pointer}
+ border-radius:999px;padding:5px 13px;font-size:12.5px;font-weight:700;cursor:pointer}
 .codetabs button[aria-selected="true"]{color:var(--gold2);border-color:var(--gold3);
  background:rgba(230,193,105,.10)}
 .codetabs .copy{margin-left:auto;border-color:var(--gold3);color:var(--gold2)}
@@ -1207,7 +1366,7 @@ pre.code code{white-space:pre}
 
 /* Temporizador del cooldown, con barra de progreso dorada */
 .timer{margin-top:12px}
-.timer .trow{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);
+.timer .trow{display:flex;justify-content:space-between;font-size:12.5px;color:var(--dim);
  margin-bottom:6px}
 .timer .tval{color:var(--gold2);font-weight:800;font-variant-numeric:tabular-nums}
 .bar{height:8px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden;
@@ -1226,7 +1385,7 @@ pre.code code{white-space:pre}
 .adplay.done .adframe{border-color:var(--gold2);color:var(--gold2)}
 .adframe svg{width:34px;height:34px}
 .adlabel{font-size:12.5px;letter-spacing:.4px;text-transform:uppercase;color:var(--dim)}
-.adrow{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);
+.adrow{display:flex;justify-content:space-between;font-size:12.5px;color:var(--dim);
  margin:10px 0 6px}
 .adrow .tval{color:var(--gold2);font-weight:800;font-variant-numeric:tabular-nums}
 
@@ -1309,9 +1468,13 @@ body[data-shell="app"] .hero img{border-radius:inherit}
 .panel.sq{border-radius:var(--r-lg)}
 @media (prefers-reduced-motion:reduce){
  .card,.panel,.pcard,.plan,.slot{transition:none}
+ .authemblem{animation:none}
+ .abtn::before{display:none}
+ .abtn,.ainput input{transition:none}
+ .abtn:hover{transform:none}
 }
 
-/* ------------------------
+/* ------------
    M91 — iconos 3D, borde animado y botones con difuminado premium.
 
    Tres piezas nuevas, todas en SVG/CSS puro (la CSP no deja cargar nada de
@@ -1323,9 +1486,9 @@ body[data-shell="app"] .hero img{border-radius:inherit}
       pseudo-elemento con un degradado conico girando por detras del borde.
    3. ``.btn`` — algunos botones ganan un halo difuminado; el resto sigue
       sobrio para que el brillo no pierda sentido.
-   ------------------------ */
+   ------------ */
 
-/* --- Iconos 3D ------------------------ */
+/* --- Iconos 3D ------------ */
 .i3d{position:relative;display:grid;place-items:center;flex:0 0 auto;
  width:52px;height:52px;border-radius:16px;isolation:isolate;
  background:
@@ -1365,7 +1528,7 @@ body[data-shell="app"] .hero img{border-radius:inherit}
 .i3d.lg{width:64px;height:64px;border-radius:20px}
 .i3d.lg svg{width:32px;height:32px}
 
-/* --- Borde de luz que recorre toda la caja ------------------------------ */
+/* --- Borde de luz que recorre toda la caja ------------ */
 /* La luz es un aro pintado con una mascara que deja solo el filo, y el
    degradado conico gira. ``@property`` permite animar el angulo: sin el, un
    degradado conico no se puede interpolar y el aro quedaria quieto (que es
@@ -1397,7 +1560,7 @@ body[data-shell="app"] .hero img{border-radius:inherit}
   background:linear-gradient(180deg,rgba(230,193,105,.55),rgba(230,193,105,.12))}
 }
 
-/* --- Botones: difuminado premium en algunos ----------------------------- */
+/* --- Botones: difuminado premium en algunos ------------ */
 /* El halo se reserva para el boton principal de cada bloque (``.btn`` a
    secas y ``.btn.vio``). El secundario se queda plano a proposito: si todo
    brilla, nada destaca. */
@@ -1418,7 +1581,7 @@ body[data-shell="app"] .hero img{border-radius:inherit}
  background:linear-gradient(180deg,rgba(255,255,255,.35),transparent 60%);
  pointer-events:none;opacity:.7}
 
-/* --- Caja Potenciar cuenta (panel de cuenta) ---------------------------- */
+/* --- Caja Potenciar cuenta (panel de cuenta) ------------ */
 /* Color propio (violeta/cian) para que no se confunda con las cajas doradas
    del perfil: aqui el acento dice "accion", no "rango". */
 .potcard{position:relative;border:1px solid rgba(139,124,255,.45);
@@ -1435,7 +1598,7 @@ body[data-shell="app"] .hero img{border-radius:inherit}
 .potmore[open]>summary::before{content:"- "}
 .potmore>summary:hover{color:var(--txt)}
 
-/* --- Caja "Potenciar cuenta" del perfil --------------------------------- */
+/* --- Caja "Potenciar cuenta" del perfil ------------ */
 .pcard.potcard{margin-top:12px}
 .potcard .potlead{margin:2px 0 12px;font-size:12.5px;line-height:1.5}
 .potform{display:grid;gap:0}
@@ -1443,7 +1606,7 @@ body[data-shell="app"] .hero img{border-radius:inherit}
 .potcard .potfld input{width:100%}
 .potconsent{display:flex;gap:9px;align-items:flex-start;margin-top:12px}
 .potconsent input{width:auto;margin-top:3px}
-.potconsent span{font-size:12px;color:var(--dim)}
+.potconsent span{font-size:12.5px;color:var(--dim)}
 .potaction{margin-top:13px}
 .pbtn.potgo{width:100%;gap:9px;font-weight:800;
  border:1px solid rgba(139,124,255,.55);
@@ -1452,7 +1615,7 @@ body[data-shell="app"] .hero img{border-radius:inherit}
 .pbtn.potgo:hover{border-color:rgba(139,124,255,.9);transform:translateY(-1px)}
 .pbtn.potgo.off{opacity:.6;cursor:not-allowed;transform:none}
 .pbtn.potgo svg{width:18px;height:18px}
-.potcost{margin:10px 0 0;font-size:11.5px}
+.potcost{margin:10px 0 0;font-size:12.5px}
 /* En pantalla ancha el ID y el boton comparten renglon: la caja baja a la
    mitad de alto sin perder el campo de texto comodo. */
 @media(min-width:640px){
@@ -1464,7 +1627,7 @@ body[data-shell="app"] .hero img{border-radius:inherit}
  .pbtn.potgo{width:auto;white-space:nowrap}
 }
 
-/* --- Encabezado de caja con icono 3D (perfil) -------------------------- */
+/* --- Encabezado de caja con icono 3D (perfil) ------------ */
 .phgroup{display:flex;align-items:center;gap:11px;min-width:0}
 .pcard .phead h2{font-size:15px}
 /* Las pestañas de plan del perfil son mas anchas y llevan su propio icono. */
@@ -1475,48 +1638,201 @@ body[data-shell="app"] .hero img{border-radius:inherit}
 .pact .i3d svg{width:18px;height:18px}
 .pact:hover .i3d{transform:translateY(-2px) rotateX(8deg) rotateY(-8deg) scale(1.04)}
 
-/* --- Planes en horizontal ------------------------ */
-/* Antes eran tres tarjetas altas y estrechas que obligaban a leer en columna.
-   Ahora cada plan es una fila ancha: icono 3D, contenido y compra, de un
-   vistazo y sin scroll lateral. */
-.viprows{display:grid;gap:14px;margin:18px 0}
-.viprow{position:relative;display:grid;
- grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:center;
- padding:18px 20px;border-radius:var(--r-lg);border:1px solid var(--line);
- background:linear-gradient(180deg,rgba(28,30,36,.78),rgba(12,13,17,.9));
+/* --- Planes: tarjetas compactas en tres columnas ------------
+   Antes cada plan era una fila ancha (icono, texto y compra en linea), que en
+   el movil se estiraba en vertical y obligaba a media pantalla de scroll por
+   tarjeta. Ahora son tres tarjetas verticales cortas: el plan se lee entero de
+   un vistazo, sin scroll de sobra. La de arriba (Pro) lleva el aro de luz. */
+.viprows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;
+ margin:18px 0;align-items:stretch}
+.viprow{position:relative;display:flex;flex-direction:column;gap:0;
+ padding:16px;border-radius:var(--r-lg);
+ /* Cristal esfumado: el fondo translucido deja pasar el halo de la pagina y el
+    desenfoque lo funde, en vez de una caja opaca que tapa el ambiente. */
+ border:1px solid rgba(230,193,105,.26);
+ background:linear-gradient(180deg,rgba(34,34,40,.62),rgba(14,15,19,.78));
+ backdrop-filter:blur(14px) saturate(1.2);
+ -webkit-backdrop-filter:blur(14px) saturate(1.2);
  box-shadow:var(--sh-2),var(--sh-in)}
-.viprow.rec{border-color:rgba(230,193,105,.42)}
-.viprow.hot{border-color:rgba(230,193,105,.62);
- background:linear-gradient(180deg,rgba(38,34,22,.85),rgba(14,13,10,.92));
- box-shadow:0 34px 74px -34px rgba(0,0,0,.98),0 0 34px -10px rgba(230,193,105,.42),var(--sh-in)}
-.viprow .prbody{min-width:0}
-.viprow .prhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.viprow h2{margin:0;font-family:var(--fcond);font-size:26px;font-weight:800;
+.viprow.rec{border-color:rgba(230,193,105,.46)}
+.viprow.hot{border-color:rgba(230,193,105,.72);
+ background:linear-gradient(180deg,rgba(46,40,24,.66),rgba(16,14,10,.82));
+ box-shadow:0 30px 64px -34px rgba(0,0,0,.98),
+  0 0 34px -10px rgba(230,193,105,.45),var(--sh-in)}
+.viprow .pricon{line-height:0;margin-bottom:10px}
+.viprow .prhead{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.viprow h2{margin:0;font-family:var(--fcond);font-size:22px;font-weight:800;
  letter-spacing:.4px}
-.viprow .prtag{margin:3px 0 0;font-size:12.5px;color:var(--dim)}
-.viprow ul.feat{margin:10px 0 0;grid-template-columns:repeat(2,minmax(0,1fr));
- display:grid;gap:5px 18px}
-.viprow .prbuy{display:flex;flex-direction:column;align-items:flex-end;gap:8px;
- text-align:right;min-width:190px}
-.viprow .price{margin:0}
-.viprow .price b{font-size:38px}
-.viprow .prbuy .btn,.viprow .prbuy .btn.off{width:100%;padding:13px 18px;font-size:14px}
-.viprow .btnnote{font-size:11.5px;color:var(--dim2)}
+.viprow .prtag{margin:4px 0 0;font-size:12.5px;color:var(--dim);line-height:1.45}
+.viprow ul.feat{margin:12px 0 0;display:grid;grid-template-columns:1fr;gap:7px}
+.viprow .prbuy{display:flex;flex-direction:column;gap:9px;margin-top:auto;
+ padding-top:14px}
+.viprow .price{margin:0;display:flex;align-items:baseline;gap:7px}
+.viprow .price b{font-size:34px}
+.viprow .prbuy .btn,.viprow .prbuy .btn.off{width:100%;padding:12px 16px;font-size:14.5px}
+.viprow .btnnote{font-size:11.5px;color:var(--dim2);text-align:center}
 @media(max-width:820px){
- .viprow{grid-template-columns:auto minmax(0,1fr);gap:14px}
- .viprow .prbuy{grid-column:1 / -1;align-items:stretch;text-align:left;
-  min-width:0;border-top:1px solid var(--line);padding-top:12px}
+ .viprows{grid-template-columns:1fr;gap:12px}
+ .viprow{padding:15px}
  .viprow ul.feat{grid-template-columns:1fr}
 }
-@media(max-width:460px){
- .viprow{grid-template-columns:1fr;padding:16px}
- .viprow .pricon{justify-self:start}
- .viprow h2{font-size:22px}
-}
+/* La barra inferior de la consola es fija: sin este hueco el ultimo boton de
+   plan quedaria debajo y no se podria pulsar. */
+.viprows{padding-bottom:calc(var(--tabh) + 8px)}
+/* --- Banda de planes: cabecera horizontal sobria ------------ */
+.planband{position:relative;overflow:hidden;margin:0 0 16px;padding:16px 18px;
+ border-radius:var(--r);border:1px solid rgba(230,193,105,.3);
+ background:linear-gradient(115deg,rgba(32,30,24,.85),rgba(12,12,15,.92) 62%);
+ display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.planband .pbmark{flex:none;line-height:0}
+.planband .pbtx{min-width:0}
+.planband .pbk{font-size:11px;font-weight:700;letter-spacing:.16em;
+ text-transform:uppercase;color:var(--goldw)}
+.planband .pbt{margin:3px 0 0;font-family:var(--fcond);font-size:20px;font-weight:800;
+ letter-spacing:.3px;color:#f6e6bd}
+.planband .pbs{margin:3px 0 0;font-size:12.5px;color:var(--dim)}
+
+/* --- Banner cinematografico del Historial (M100) ------------
+   Cabecera 3D de cristal esmerilado con filo metalico dorado y un haz de luz
+   que la recorre. El fondo es un degradado propio, no una imagen: la CSP
+   deny-by-default sigue cerrada y no se pide ningun recurso remoto. */
+.hcinema{position:relative;overflow:hidden;isolation:isolate;
+ margin:0 0 18px;padding:26px 22px 24px;border-radius:22px;
+ border:1px solid rgba(230,193,105,.42);
+ background:
+  radial-gradient(120% 150% at 12% -20%,rgba(230,193,105,.20),transparent 58%),
+  radial-gradient(90% 130% at 100% 0%,rgba(201,163,77,.14),transparent 62%),
+  linear-gradient(160deg,rgba(30,30,36,.72),rgba(12,13,17,.86));
+ -webkit-backdrop-filter:blur(16px) saturate(150%);
+ backdrop-filter:blur(16px) saturate(150%);
+ box-shadow:0 30px 66px -40px rgba(0,0,0,.98),
+  0 0 0 1px rgba(255,240,200,.05) inset,
+  0 1px 0 rgba(255,246,216,.16) inset}
+/* Filo metalico: un degradado dorado que recorre el borde superior. */
+.hcinema::before{content:"";position:absolute;left:0;right:0;top:0;height:1.5px;
+ background:linear-gradient(90deg,transparent,rgba(255,236,158,.95) 22%,
+  rgba(230,193,105,.85) 50%,rgba(255,236,158,.95) 78%,transparent);
+ pointer-events:none}
+/* Haz de luz diagonal que barre la tarjeta. Solo ``transform`` y ``opacity``:
+   no provoca reflujo ni repintados de layout. */
+.hcinema::after{content:"";position:absolute;top:-60%;left:-60%;width:60%;height:220%;
+ transform:rotate(18deg) translateX(-120%);
+ background:linear-gradient(90deg,transparent,rgba(255,246,216,.13),transparent);
+ pointer-events:none;animation:hcsweep 9s ease-in-out infinite}
+@keyframes hcsweep{
+ 0%,72%,100%{transform:rotate(18deg) translateX(-120%);opacity:0}
+ 78%{opacity:1}
+ 96%{transform:rotate(18deg) translateX(320%);opacity:0}}
+.hcinema .hcmark{position:relative;z-index:2;display:grid;place-items:center;
+ width:58px;height:58px;border-radius:17px;margin-bottom:14px;
+ border:1px solid rgba(230,193,105,.5);
+ background:linear-gradient(150deg,rgba(255,233,184,.22),rgba(230,193,105,.06));
+ box-shadow:0 14px 30px -16px rgba(0,0,0,.9),
+  0 0 22px -8px rgba(230,193,105,.55),inset 0 1px 0 rgba(255,246,216,.28)}
+.hcinema .hcmark svg{width:27px;height:27px;color:var(--gold2)}
+.hcinema .hck{position:relative;z-index:2;margin:0;font-size:11px;font-weight:800;
+ letter-spacing:.2em;text-transform:uppercase;color:var(--goldw)}
+.hcinema h1{position:relative;z-index:2;margin:6px 0 0;font-family:var(--fcond);
+ font-size:34px;font-weight:800;font-style:italic;letter-spacing:-.01em;
+ line-height:1.04;color:#f8ecc9;
+ text-shadow:0 2px 16px rgba(0,0,0,.9),0 0 26px rgba(230,193,105,.28)}
+.hcinema h1 em{color:var(--gold2);font-style:italic}
+.hcinema .hcs{position:relative;z-index:2;margin:9px 0 0;font-size:13.5px;
+ line-height:1.55;color:var(--dim);max-width:54ch}
+.hcinema .hcstats{position:relative;z-index:2;display:flex;flex-wrap:wrap;gap:9px;
+ margin-top:16px}
+.hcinema .hcstat{display:flex;flex-direction:column;gap:1px;padding:9px 14px;
+ border-radius:13px;border:1px solid rgba(230,193,105,.26);
+ background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(5,8,11,.4));
+ box-shadow:inset 0 1px 0 rgba(255,246,216,.14)}
+.hcinema .hcstat .k{font-size:10px;letter-spacing:.13em;text-transform:uppercase;
+ color:var(--dim2);font-weight:700}
+.hcinema .hcstat .v{font-family:var(--fcond);font-size:21px;font-weight:800;
+ color:var(--goldw);font-variant-numeric:tabular-nums}
+@media(max-width:520px){.hcinema{padding:22px 17px 20px;border-radius:19px}
+ .hcinema h1{font-size:29px}}
+@media(prefers-reduced-motion:reduce){.hcinema::after{animation:none;opacity:0}}
+
+/* --- Cinta de noticias en vivo ------------
+   Marquesina horizontal sin JS: la pista se duplica y se desplaza al 50%, asi
+   el bucle es continuo y sin salto. ``overflow:hidden`` recorta lo que sale. */
+.newsrail{position:relative;overflow:hidden;margin:0 0 18px;
+ border:1px solid rgba(230,193,105,.28);border-radius:14px;
+ background:linear-gradient(90deg,rgba(24,25,31,.72),rgba(12,13,17,.82));
+ -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+ display:flex;align-items:center}
+.newsrail .nrtag{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;
+ padding:10px 13px;font-size:10.5px;font-weight:800;letter-spacing:.14em;
+ text-transform:uppercase;color:#241a02;white-space:nowrap;
+ background:linear-gradient(180deg,#ffe9b8,#e6c169 60%,#c9a34d);
+ border-right:1px solid rgba(230,193,105,.4)}
+.newsrail .nrtag .nrdot{width:7px;height:7px;border-radius:50%;background:#241a02;
+ animation:nrpulse 1.8s ease-in-out infinite}
+@keyframes nrpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.72)}}
+.newsrail .nrtrack{display:flex;gap:38px;white-space:nowrap;
+ padding:10px 0 10px 18px;animation:nrscroll 34s linear infinite;
+ will-change:transform}
+.newsrail:hover .nrtrack{animation-play-state:paused}
+.newsrail .nritem{display:inline-flex;align-items:center;gap:9px;font-size:13px;
+ color:var(--dim);white-space:nowrap}
+.newsrail .nritem b{color:#f6e6bd;font-weight:700}
+.newsrail .nritem .nric{color:var(--gold2);line-height:0;flex:0 0 auto}
+.newsrail .nritem .nric svg{width:15px;height:15px}
+@keyframes nrscroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.newsrail .nrtrack{animation:none}
+ .newsrail .nrtag .nrdot{animation:none}}
+
+/* --- Moneda interactiva ------------
+   El disco reacciona: gira al pasar el cursor, se hunde al pulsarlo y suelta
+   un destello. Todo con ``transform``/``opacity`` para no tocar el layout.
+   ``translateZ(0)`` lo promueve a su propia capa de composicion: sin esto el
+   navegador lo repinta junto al documento en cada fotograma de scroll y el
+   disco parece "bailar" unos pixeles mientras se desplaza la pagina. */
+.coinfab{transform:translateZ(0);will-change:transform;
+ transition:transform .22s cubic-bezier(.2,.8,.3,1),filter .22s}
+.coinfab:hover .cficon{transform:rotate(-12deg) scale(1.08)}
+.coinfab:active{transform:translateZ(0) translateY(1px) scale(.94)}
+.coinfab .cficon{transition:transform .28s cubic-bezier(.2,.8,.3,1)}
+.coinfab:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
+/* Destello que sale del disco al pulsarlo. */
+.coinfab .cfspark{position:absolute;inset:-6px;border-radius:50%;pointer-events:none;
+ border:2px solid rgba(255,236,158,.9);opacity:0}
+.coinfab:active .cfspark{animation:cfpop .5s ease-out}
+@keyframes cfpop{from{opacity:.9;transform:scale(.7)}to{opacity:0;transform:scale(1.5)}}
+@media(prefers-reduced-motion:reduce){
+ .coinfab,.coinfab .cficon{transition:none}
+ .coinfab:hover .cficon{transform:none}
+ .coinfab:active .cfspark{animation:none}}
+
+/* --- Panel de notificaciones (rediseno) ------------
+   Cabecera con contador, filas con avatar de color por tipo y punto de no
+   leido, y un pie que lleva al historial completo. */
+.bellpanel .bh{display:flex;align-items:center;justify-content:space-between;
+ gap:10px;padding:2px 6px 12px}
+.bellpanel .bh .bht{font-size:12.5px;font-weight:800;letter-spacing:.02em;
+ color:#f6e6bd;text-transform:none}
+.bellpanel .bh .bhc{font-size:10.5px;font-weight:800;letter-spacing:.1em;
+ text-transform:uppercase;color:#241a02;padding:3px 9px;border-radius:999px;
+ background:linear-gradient(180deg,#ffe9b8,#e6c169 60%,#c9a34d);
+ box-shadow:0 0 12px -2px rgba(230,193,105,.6)}
+.bellpanel .bitem{position:relative;transition:background .15s,transform .15s}
+.bellpanel .bitem:hover{background:rgba(230,193,105,.09);transform:translateX(2px)}
+.bellpanel .bitem.unread::before{content:"";position:absolute;left:3px;top:50%;
+ margin-top:-3px;width:6px;height:6px;border-radius:50%;background:var(--elite);
+ box-shadow:0 0 8px rgba(255,215,0,.7)}
+.bellpanel .bav{color:#231703}
+.bellpanel .bav.k-seguidor{background:linear-gradient(140deg,#bfe0ff,#5FB0FF 55%,#2A6BC4)}
+.bellpanel .bav.k-comentario{background:linear-gradient(140deg,#ffe9b8,#e6c169 55%,#c9a34d)}
+.bellpanel .bav.k-reaccion{background:linear-gradient(140deg,#ffc9d4,#e07a8b 55%,#b04a5c)}
+.bellpanel .bfoot{display:block;text-align:center;margin-top:8px;padding:10px;
+ border-radius:12px;border:1px solid var(--line);background:var(--nav-item);
+ font-size:12.5px;font-weight:700;color:var(--gold2);text-decoration:none}
+.bellpanel .bfoot:hover{border-color:var(--gold2);background:rgba(230,193,105,.1);
+ text-decoration:none}
 """
 
 SHELL_CSS = r"""
-/* ---- Armazon unico de la aplicacion -------------------------------------
+/* ---- Armazon unico de la aplicacion ------------
    Una sola barra superior para TODAS las superficies: marca, navegacion
    primaria, saldo y un menu desplegable con los accesos secundarios. La
    navegacion primaria va en linea; el desplegable (un <details>, sin JS) solo
@@ -1547,7 +1863,7 @@ body[data-shell="app"] .appbar .inner{max-width:480px}
 .uchip .uava svg{width:26px;height:26px;display:block;border-radius:9px}
 .uchip .uname{font-weight:800;font-size:12.5px;white-space:nowrap;overflow:hidden;
  text-overflow:ellipsis;min-width:0}
-.uchip .urole{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;
+.uchip .urole{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;
  color:var(--dim2);white-space:nowrap;flex:0 0 auto}
 @media(max-width:640px){
  /* En movil el chip se queda en el avatar: el apodo ya vive en el perfil y el
@@ -1572,11 +1888,11 @@ body[data-shell="app"] .appbar .inner{max-width:480px}
  background:linear-gradient(92deg,var(--gold2),var(--gold) 45%,var(--vio2));
  -webkit-background-clip:text;background-clip:text;color:transparent}
 .bname i{font-style:normal;-webkit-text-fill-color:var(--gold2);color:var(--gold2)}
-.bsub{font-size:9.5px;letter-spacing:.3em;text-transform:uppercase;
+.bsub{font-size:10.5px;letter-spacing:.3em;text-transform:uppercase;
  color:var(--dim2);margin-top:3px}
 .appbar nav.menu{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
 .appbar nav.menu a{padding:8px 13px;border-radius:11px;border:1px solid transparent;
- color:var(--dim);font-size:13px;font-weight:600;white-space:nowrap;
+ color:var(--dim);font-size:13.5px;font-weight:600;white-space:nowrap;
  text-decoration:none;transition:color .15s,background .15s,border-color .15s}
 .appbar nav.menu a:hover{color:var(--txt);background:rgba(255,255,255,.04);
  text-decoration:none}
@@ -1585,7 +1901,7 @@ body[data-shell="app"] .appbar .inner{max-width:480px}
 /* CTA de acceso/registro en la barra. Solo se pinta sin sesion, para que la
    entrada al alta sea visible y no viva unicamente en el desplegable. */
 .appbar .cta{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;
- padding:7px 12px;border-radius:10px;font-size:12px;font-weight:700;
+ padding:7px 12px;border-radius:10px;font-size:12.5px;font-weight:700;
  color:#231703;background:var(--grad-button);white-space:nowrap;text-decoration:none;
  border:1px solid rgba(255,241,177,.5);box-shadow:0 0 10px rgba(230,193,105,.22)}
 .appbar .cta:hover{filter:brightness(1.07);text-decoration:none}
@@ -1594,16 +1910,65 @@ body[data-shell="app"] .appbar .inner{max-width:480px}
    subrayado del navegador y se veian como de otra web. */
 .appbar .hback{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;
  padding:7px 11px;border-radius:10px;border:1px solid var(--line);
- background:var(--nav-item);color:var(--txt);font-size:12px;font-weight:700;
+ background:var(--nav-item);color:var(--txt);font-size:12.5px;font-weight:700;
  white-space:nowrap;text-decoration:none;transition:border-color .15s,color .15s}
 .appbar .hback:hover{border-color:var(--gold2);color:var(--gold2);text-decoration:none}
 .appbar .hback svg{width:15px;height:15px}
-.appbar .hsub{color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;
+.appbar .hsub{color:var(--dim);font-size:12.5px;white-space:nowrap;overflow:hidden;
  text-overflow:ellipsis;max-width:22ch}
 .appbar .hlinks{display:inline-flex;gap:14px;flex:0 0 auto}
-.appbar .hlinks a{color:var(--dim);font-size:12px;font-weight:600;
+.appbar .hlinks a{color:var(--dim);font-size:12.5px;font-weight:600;
  text-decoration:none;white-space:nowrap}
 .appbar .hlinks a:hover{color:var(--gold2);text-decoration:none}
+/* ---- Buscador de la barra ------------
+   Una pastilla compacta entre la marca y la navegacion. Es un <form> GET a
+   /buscar: funciona sin JavaScript y bajo la CSP mas estricta (default-src
+   'none'), porque no ejecuta nada. En pantallas estrechas se encoge a un boton
+   con la lupa que lleva a la misma pagina, en vez de robarle ancho al saldo y
+   al chip de sesion, que son los datos que no pueden desaparecer. */
+.hsearch{display:flex;align-items:center;gap:8px;flex:1 1 200px;min-width:0;
+ max-width:300px;padding:6px 6px 6px 12px;border-radius:999px;
+ border:1px solid var(--line);background:rgba(255,255,255,.035);
+ transition:border-color .18s,background .18s}
+.hsearch:focus-within{border-color:var(--gold2);background:rgba(230,193,105,.07)}
+.hsearch svg{width:16px;height:16px;flex:0 0 auto;color:var(--dim2)}
+.hsearch:focus-within svg{color:var(--gold2)}
+.hsearch input{flex:1 1 auto;min-width:0;padding:4px 0;border:0;background:none;
+ color:var(--txt);font-size:13.5px}
+.hsearch input::placeholder{color:var(--dim2)}
+.hsearch input:focus{outline:none}
+.hsearch button{flex:0 0 auto;padding:6px 13px;border:0;border-radius:999px;
+ cursor:pointer;font:inherit;font-size:12px;font-weight:800;color:#231703;
+ background:var(--grad-button);white-space:nowrap}
+.hsearch button:hover{filter:brightness(1.07)}
+/* Sin sesion la barra va mas cargada (marca + buscador + navegacion + entrar):
+   el buscador cede ancho antes que cualquier boton. */
+@media(max-width:1000px){.hsearch{max-width:210px}}
+@media(max-width:760px){
+ /* En pantallas estrechas el buscador es solo la lupa enlazada
+    (``.hsearch-mini``). El campo colapsado dibujaba una segunda lupa
+    identica que no enviaba nada: dos botones para lo mismo apretaban la
+    marca hasta recortar "GRIID". */
+ .hsearch{display:none}
+}
+/* La pastilla estrecha es un enlace a /buscar; su etiqueta se lee en el lector. */
+.hsearch-mini{display:none}
+@media(max-width:760px){.hsearch-mini{display:inline-flex}}
+.sres{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;
+ border:1px solid var(--line);background:var(--card2);text-decoration:none;color:var(--txt);
+ margin-bottom:9px;transition:border-color .16s,transform .16s}
+.sres:hover{border-color:var(--gold2);transform:translateX(2px);text-decoration:none}
+.sres-ic{flex:0 0 auto;display:grid;place-items:center;width:38px;height:38px;
+ border-radius:11px;color:var(--gold2);background:rgba(230,193,105,.1)}
+.sres-ic svg{width:18px;height:18px}
+.sres-tx{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+.sres-t{font-size:14.5px;font-weight:700}
+.sres-s{font-size:12.5px;color:var(--dim);line-height:1.4}
+.sres-go{flex:0 0 auto;color:var(--dim2)}
+.sres-go svg{width:17px;height:17px}
+.sgroup{margin-bottom:22px}
+.sgroup-h{margin:0 0 10px;font-size:11px;font-weight:800;letter-spacing:.11em;
+ text-transform:uppercase;color:var(--gold2)}
 @media(max-width:860px){.appbar .hsub{display:none}}
 @media(max-width:640px){.appbar .hlinks{display:none}}
 /* El panel se ancla a la barra (``.appbar .inner`` ya es el ancestro
@@ -1639,7 +2004,7 @@ body[data-shell="app"] .appbar .inner{max-width:480px}
 @keyframes draweropen{from{opacity:0;transform:translate(-50%,-8px)}
  to{opacity:1;transform:translate(-50%,0)}}
 @media (prefers-reduced-motion:reduce){.mnav .drawer{animation:none}}
-.mnav .drawer .dh{grid-column:1/-1;padding:0 4px 6px;font-size:10.5px;
+.mnav .drawer .dh{grid-column:1/-1;padding:0 4px 6px;font-size:11px;
  letter-spacing:.14em;text-transform:uppercase;color:var(--dim2);font-weight:800}
 .mnav .drawer a{display:flex;align-items:center;gap:9px;padding:11px 13px;
  border-radius:13px;color:var(--txt);font-size:12.5px;font-weight:600;line-height:1.25;
@@ -1656,7 +2021,7 @@ body[data-shell="app"] .appbar .inner{max-width:480px}
 @media(max-width:400px){
  .mnav .drawer{grid-template-columns:1fr;padding:10px}
 }
-.appbar .live{display:inline-flex;align-items:center;gap:6px;font-size:10px;
+.appbar .live{display:inline-flex;align-items:center;gap:6px;font-size:11px;
  font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);
  border:1px solid var(--line);background:var(--nav-item);padding:6px 10px;
  border-radius:999px;white-space:nowrap;flex:0 0 auto}
@@ -1666,14 +2031,30 @@ body[data-shell="app"] .appbar .inner{max-width:480px}
  animation:pulse 1.8s ease-in-out infinite}
 .appbar .live.warn{color:#ffd166;border-color:rgba(255,209,102,.4)}
 .appbar .live.warn .dot{background:#ffd166}
+.appbar .live.sim{color:var(--gold2);border-color:rgba(230,193,105,.45)}
+.appbar .live.sim .dot{background:var(--gold2)}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){.appbar .live.on .dot{animation:none}}
-@media(max-width:640px){
+@media(max-width:1080px){
+ /* El menu superior y la barra inferior listan los mismos cinco destinos, y la
+    barra esta en todas las paginas publicas. Dejarlo visible hasta 640 px hacia
+    que, entre 641 y 1080 px, convivieran menu (hasta 545 px), buscador y marca:
+    "GRIID" se aplastaba hasta 2 px. Por debajo de 1080 px manda la barra
+    inferior, que es la navegacion que ya conoce el usuario en pantalla estrecha. */
  .appbar nav.menu{display:none}
+}
+@media(max-width:1140px){
+ /* En las paginas secundarias (p. ej. /soporte) la fila suma marca, buscador,
+    CTA y el chip "Atras". El texto del chip cede antes que la marca: el icono
+    de volver se lee solo y la etiqueta sigue en el lector de pantalla. */
+ .appbar .hback span{display:none}
+ .appbar .hback{padding:7px 9px}
+}
+@media(max-width:640px){
  .appbar .inner{gap:8px;padding:8px 12px}
  .bname{font-size:15px}
  .bsub{letter-spacing:.22em}
- .appbar .live{font-size:9.5px;padding:5px 8px}
+ .appbar .live{font-size:10.5px;padding:5px 8px}
  .appbar .cta{padding:6px 9px;font-size:11px}
  .bmark{gap:8px}
  .bmark img{width:32px;height:32px}
@@ -1681,10 +2062,10 @@ body[data-shell="app"] .appbar .inner{max-width:480px}
 @media(max-width:400px){
  /* Un solo renglon incluso en movil: el boton de acceso se acorta y la
     insignia de estado se reduce, pero nada baja a una segunda fila. */
- .appbar .live{padding:4px 7px;font-size:9px}
+ .appbar .live{padding:4px 7px;font-size:10.5px}
  .appbar .live .dot{width:5px;height:5px}
- .appbar .cta{padding:6px 8px;font-size:10.5px}
- .bname{font-size:14px}
+ .appbar .cta{padding:6px 8px;font-size:11px}
+ .bname{font-size:14.5px}
  .bmark img{width:30px;height:30px}
  .mnav>summary{width:36px;height:36px}
 }
@@ -1721,7 +2102,7 @@ body[data-shell="app"] .appbar .inner{max-width:480px}
  background:linear-gradient(180deg,rgba(30,30,36,.97),rgba(14,15,19,.98));
  border:1px solid rgba(230,193,105,.34);
  box-shadow:0 26px 60px -28px rgba(0,0,0,.98),inset 0 1px 0 rgba(255,255,255,.05)}
-.coingate .cgt{margin:0;font-size:14px;font-weight:800;color:var(--gold2);line-height:1.3}
+.coingate .cgt{margin:0;font-size:14.5px;font-weight:800;color:var(--gold2);line-height:1.3}
 .coingate .cgb{margin:0;font-size:12.5px;line-height:1.55;color:var(--dim)}
 .coingate .abtn{margin-top:6px;width:100%;min-height:42px;line-height:1.2;
  text-align:center;white-space:normal}
@@ -1737,16 +2118,16 @@ body[data-shell="app"] .coinfab{bottom:calc(var(--tabh) + 16px);right:14px;
  width:52px;height:52px}
 
 /* Insignia de cuenta oficial verificada, reutilizable en cualquier pagina.
-   El color sigue al texto para funcionar igual sobre la consola oscura y
-   sobre el feed claro, sin declarar dos paletas. */
-/* La insignia sigue al dorado de marca, no a un azul ajeno a la paleta: la
-   identidad es Dark & Gold y un sello azul era la ultima superficie que
-   desentonaba. ``currentColor`` deja que el contenedor decida el tono. */
-.gx-verified{display:inline-flex;color:var(--gold2);vertical-align:middle}
-.gx-verified-inline{display:inline-flex;vertical-align:middle;color:var(--gold2)}
+   El disco trae su propio azul en el SVG (marca de red social), asi que aqui
+   solo se alinea y se le da un halo suave. Antes heredaba el dorado por
+   ``currentColor`` y sobre fondo claro se perdia. */
+.gx-verified{display:inline-flex;align-items:center;vertical-align:-.28em;
+ filter:drop-shadow(0 1px 3px rgba(11,95,208,.45))}
+.gx-verified svg{display:block}
+.gx-verified-inline{display:inline-flex;align-items:center;vertical-align:-.28em}
 .gx-seal{color:var(--gold2)}
 
-/* --- Portada social (feed), tema Galaxy (Dark & Gold) ---------------------
+/* --- Portada social (feed), tema Galaxy (Dark & Gold) ------------
    Vive aqui y no en su propio modulo porque la regla del proyecto es una sola
    hoja de estilo por pagina: dos hojas con clases solapadas se reescribirian en
    silencio. Todo va bajo body.gx-feed, que solo lleva la portada. La portada
@@ -1798,7 +2179,7 @@ body.gx-feed .foot{color:var(--gx-dim3)}
 .gx-hero-copy{position:relative;z-index:2;padding:30px 28px}
 @media(max-width:600px){.gx-hero-copy{padding:22px 18px}.gx-hero:has(.gx-hero-img){min-height:300px}}
 .gx-kicker{
-  display:inline-block;font-size:12px;font-weight:700;letter-spacing:.14em;
+  display:inline-block;font-size:12.5px;font-weight:700;letter-spacing:.14em;
   text-transform:uppercase;color:var(--gold2);
   background:rgba(230,193,105,.12);border:1px solid rgba(230,193,105,.28);
   border-radius:999px;padding:5px 12px;
@@ -1810,7 +2191,7 @@ body.gx-feed .foot{color:var(--gx-dim3)}
 .gx-lead{margin:0 0 18px;color:var(--gx-dim2);font-size:16px;max-width:62ch}
 .gx-btn{
   display:inline-flex;align-items:center;gap:8px;border:0;cursor:pointer;
-  font:inherit;font-weight:700;font-size:14px;padding:11px 18px;border-radius:12px;
+  font:inherit;font-weight:700;font-size:14.5px;padding:11px 18px;border-radius:12px;
   background:var(--grad-button);color:#231703;text-decoration:none;
   box-shadow:0 10px 24px -12px rgba(230,193,105,.85);
   transition:transform .12s ease,box-shadow .12s ease;
@@ -1821,7 +2202,7 @@ body.gx-feed .foot{color:var(--gx-dim3)}
   border:1px solid var(--gx-line-soft);box-shadow:none;
 }
 .gx-note{
-  margin:16px 0 0;padding:13px 16px;border-radius:14px;font-size:14px;
+  margin:16px 0 0;padding:13px 16px;border-radius:14px;font-size:14.5px;
   background:var(--gx-card);border:1px solid var(--gx-line-soft);
   color:var(--gx-dim2);backdrop-filter:blur(12px);
 }
@@ -1859,7 +2240,7 @@ body.gx-feed .foot{color:var(--gx-dim3)}
 .gx-btn svg{vertical-align:-3px;margin-right:2px}
 .gx-row input,.gx-row select{
   border-radius:11px;padding:10px 12px;border:1px solid var(--gx-line-soft);
-  background:rgba(5,8,11,.55);font:inherit;font-size:14px;color:var(--gx-txt);
+  background:rgba(5,8,11,.55);font:inherit;font-size:14.5px;color:var(--gx-txt);
 }
 .gx-row input{width:150px}
 .gx-row .gx-btn{margin-left:auto}
@@ -1873,13 +2254,13 @@ body.gx-feed .foot{color:var(--gx-dim3)}
   box-shadow:inset 0 0 0 1px var(--gx-line-soft);
   transition:color .15s,box-shadow .15s}
 .gx-attach:hover{color:var(--gold2);box-shadow:inset 0 0 0 1px rgba(230,193,105,.45)}
-.gx-attach-note{font-size:12px;color:var(--gx-dim3);align-self:center}
+.gx-attach-note{font-size:12.5px;color:var(--gx-dim3);align-self:center}
 .gx-attach-note:empty{display:none}
 .gx-guest{display:flex;flex-direction:column;gap:12px}
-.gx-guest p{margin:0;color:var(--gx-dim2);font-size:14px}
+.gx-guest p{margin:0;color:var(--gx-dim2);font-size:14.5px}
 .gx-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .gx-post{
-  display:flex;gap:13px;padding:16px;margin-bottom:12px;position:relative;
+  display:block;padding:16px;margin-bottom:12px;position:relative;
   background:var(--gx-card);backdrop-filter:blur(14px) saturate(140%);
   -webkit-backdrop-filter:blur(14px) saturate(140%);
   border:1px solid var(--gx-line-soft);border-radius:var(--gx-r);
@@ -1928,12 +2309,12 @@ body.gx-feed .foot{color:var(--gx-dim3)}
 .gx-name{font-weight:700;color:#f6e6bd;font-size:15px}
 a.gx-name{text-decoration:none}
 a.gx-name:hover{color:var(--goldw);text-decoration:underline}
-.gx-handle{color:var(--gx-dim3);font-size:13px}
+.gx-handle{color:var(--gx-dim3);font-size:13.5px}
 .gx-meta{color:var(--gx-dim3);font-size:12.5px;margin-left:auto}
 .gx-text{margin:7px 0 0;color:#ddd3c0;font-size:15px;line-height:1.55;word-wrap:break-word}
 .gx-del{margin:0}
 .gx-del button{
-  border:0;background:transparent;color:var(--gx-dim3);cursor:pointer;font-size:19px;
+  border:0;background:transparent;color:var(--gx-dim3);cursor:pointer;font-size:20px;
   line-height:1;padding:2px 6px;border-radius:8px;
 }
 .gx-del button:hover{background:rgba(214,80,80,.16);color:#ff9b9b}
@@ -1942,7 +2323,7 @@ a.gx-name:hover{color:var(--goldw);text-decoration:underline}
   background:var(--gx-card);border:1px dashed rgba(230,193,105,.3);color:var(--gx-dim2);
 }
 .gx-empty h3{margin:0 0 6px;color:#f6e6bd}
-.gx-empty p{margin:0;font-size:14px}
+.gx-empty p{margin:0;font-size:14.5px}
 .gx-side{display:flex;flex-direction:column;gap:14px}
 .gx-card{
   background:var(--gx-card);backdrop-filter:blur(14px);
@@ -1953,32 +2334,94 @@ a.gx-name:hover{color:var(--goldw);text-decoration:underline}
 .gx-card h3{margin:0 0 7px;font-size:14.5px;color:#f6e6bd}
 .gx-dim{margin:0;color:var(--gx-dim2);font-size:13.5px;line-height:1.5}
 
-/* Barra de acciones: reaccionar y comentar. Los dos gestos viven bajo el texto,
-   separados por un filete fino, como en cualquier muro moderno. */
+/* Barra de acciones: reaccionar, comentar y compartir. Los gestos viven bajo el
+   texto, separados por un filete fino, como en cualquier muro moderno. */
 .gx-actions{
   display:flex;align-items:center;gap:6px;margin-top:11px;padding-top:9px;
+  flex-wrap:wrap;row-gap:4px;
   border-top:1px solid var(--gx-line-soft)}
 .gx-act{margin:0;display:inline-flex}
+.gx-rwrap{position:relative;display:inline-flex;margin:0}
+
+/* El boton de reaccion toma el color de la reaccion puesta (--rc). En reposo es
+   gris; con reaccion, su tono. La transicion es corta: la barra no debe bailar. */
 .gx-like,.gx-act>span.gx-like{
   display:inline-flex;align-items:center;gap:6px;border:0;cursor:pointer;
-  background:transparent;font:inherit;font-size:13px;font-weight:650;
+  background:transparent;font:inherit;font-size:13.5px;font-weight:650;
   color:var(--gx-dim2);padding:5px 9px;border-radius:9px;
-  transition:color .15s,background .15s}
+  transition:color .15s,background .15s,transform .1s}
 .gx-like:hover{background:rgba(230,193,105,.10);color:var(--gold2)}
-.gx-like.on{color:#ff8fa3}
-.gx-like.on svg{fill:#ff8fa3;stroke:#ff8fa3}
+.gx-like.on{color:var(--rc,#e6c169)}
+.gx-like.on svg{stroke:var(--rc,#e6c169)}
 .gx-like.off{cursor:default}
 .gx-like.gx-busy{opacity:.6;cursor:progress}
 .gx-like.gx-busy svg{animation:gxpulse .9s ease-in-out infinite}
 @keyframes gxpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
-.gx-cmuted{color:var(--gx-dim3);font-size:13px;font-weight:600;
+
+/* Selector de reacciones: una pildora que sube sobre el boton al posarse o al
+   enfocar. Se controla por CSS (hover / focus-within) y, en tactil, por la
+   clase .gx-open que pone el script: sin JS igual funciona el boton principal. */
+.gx-rpick{
+  position:absolute;bottom:calc(100% + 9px);left:0;z-index:40;
+  display:flex;gap:3px;padding:7px 8px;border-radius:999px;
+  background:linear-gradient(180deg,rgba(34,31,24,.98),rgba(17,16,13,.99));
+  border:1px solid var(--gx-line);
+  box-shadow:0 24px 48px -20px rgba(0,0,0,.96),
+             0 1px 0 rgba(255,255,255,.05) inset;
+  opacity:0;visibility:hidden;transform:translateY(7px) scale(.9);
+  transform-origin:left bottom;
+  transition:opacity .16s ease,transform .16s ease,visibility .16s}
+.gx-rwrap:hover .gx-rpick,.gx-rwrap:focus-within .gx-rpick,.gx-rwrap.gx-open .gx-rpick{
+  opacity:1;visibility:visible;transform:translateY(0) scale(1)}
+.gx-rpick-form{margin:0;display:inline-flex}
+.gx-rpick-b{
+  width:38px;height:38px;border:0;border-radius:50%;cursor:pointer;
+  display:grid;place-items:center;background:transparent;
+  color:var(--rc,#e6c169);
+  transition:transform .12s ease,background .12s ease}
+.gx-rpick-b:hover{transform:translateY(-4px) scale(1.16);
+  background:color-mix(in srgb,var(--rc,#e6c169) 18%,transparent)}
+.gx-rpick-b:active{transform:scale(.94)}
+.gx-rpick-b.on{background:color-mix(in srgb,var(--rc,#e6c169) 22%,transparent);
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--rc,#e6c169) 55%,transparent) inset}
+.gx-rpick-b svg{width:21px;height:21px}
+
+/* Resumen estilo Facebook: los emotes apilados y el total de personas. El
+   numero es de personas, no de toques: el servidor guarda una reaccion por
+   cuenta y publicacion. */
+.gx-rsum{display:inline-flex;align-items:center;gap:7px;margin-top:9px}
+.gx-rsum[hidden]{display:none}
+.gx-rstack{display:inline-flex}
+.gx-rico{
+  width:22px;height:22px;border-radius:50%;display:grid;place-items:center;
+  color:var(--rc,#e6c169);background:rgba(12,11,9,.9);
+  box-shadow:0 0 0 1.5px rgba(10,9,7,.95);
+  margin-left:-6px}
+.gx-rico:first-child{margin-left:0}
+.gx-rico svg{width:14px;height:14px}
+.gx-rtotal{font-size:13px;font-weight:700;color:var(--gx-dim2)}
+.gx-rx{display:block}
+
+.gx-cmuted{color:var(--gx-dim3);font-size:13.5px;font-weight:600;
   display:inline-flex;align-items:center;gap:6px;padding:5px 9px}
 .gx-share{text-decoration:none}
 .gx-share:hover{color:var(--gold2);background:rgba(230,193,105,.10);border-radius:9px}
-.gx-actions .gx-act+.gx-act,.gx-actions .gx-act+.gx-share{
+/* M101: compartir y guardar son formularios POST (registran el hecho real), no
+   botones con JS. El formulario no debe romper la fila: se despoja de su caja. */
+.gx-shareform,.gx-saveform{margin:0;display:inline-flex}
+/* Guardar reutiliza el aspecto del boton de reaccion pero con su propio tono al
+   estar activo: el guardado es un estado distinto del "me gusta", y pintarlos
+   igual confundiria cual de los dos esta puesto. */
+.gx-save.on{color:var(--gold2)}
+.gx-save.on svg{stroke:var(--gold2);fill:rgba(230,193,105,.16)}
+.gx-actions .gx-act+.gx-act,.gx-actions .gx-act+.gx-share,
+.gx-actions .gx-act+.gx-shareform,.gx-actions .gx-act+.gx-saveform,
+.gx-actions .gx-rwrap+.gx-act,.gx-actions .gx-rwrap+.gx-share,
+.gx-actions .gx-rwrap+.gx-shareform,.gx-actions .gx-rwrap+.gx-saveform,
+.gx-actions .gx-saveform+.gx-shareform,.gx-actions .gx-shareform+.gx-saveform{
   border-left:1px solid var(--gx-line-soft);padding-left:11px;margin-left:2px}
 .gx-count{
-  font-weight:750;font-size:12px;color:var(--gx-dim2);
+  font-weight:750;font-size:12.5px;color:var(--gx-dim2);
   background:rgba(255,255,255,.07);border-radius:999px;padding:1px 7px;min-width:18px;
   text-align:center}
 .gx-btn-sm{font-size:12.5px;padding:8px 13px;border-radius:10px}
@@ -1987,7 +2430,7 @@ a.gx-name:hover{color:var(--goldw);text-decoration:underline}
    trae la variable --rc desde el servidor, para que la tabla de rangos viva en
    un solo sitio (app/ranks.py) y no duplicada en la hoja. */
 .gx-rankbadge{
-  display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:750;
+  display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:750;
   color:var(--rc,#e6c169);background:color-mix(in srgb,var(--rc,#e6c169) 14%,transparent);
   border:1px solid color-mix(in srgb,var(--rc,#e6c169) 38%,transparent);
   border-radius:999px;padding:1px 7px 1px 5px;letter-spacing:.2px;
@@ -2000,10 +2443,10 @@ a.gx-name:hover{color:var(--goldw);text-decoration:underline}
 .gx-comment{display:flex;gap:9px;align-items:flex-start}
 .gx-cav{
   flex:0 0 26px;width:26px;height:26px;border-radius:50%;display:grid;
-  place-items:center;font-size:10.5px;font-weight:750;color:#231703;
+  place-items:center;font-size:11px;font-weight:750;color:#231703;
   background:linear-gradient(140deg,#ffe9b8,#e6c169 60%,#c9a34d)}
 .gx-cbody{min-width:0;flex:1;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
-.gx-cname{font-weight:700;font-size:13px;color:#f6e6bd}
+.gx-cname{font-weight:700;font-size:13.5px;color:#f6e6bd}
 .gx-ctext{margin:0;font-size:13.5px;color:#ddd3c0;line-height:1.45;
   word-wrap:break-word;flex:1 1 100%}
 .gx-cform{display:flex;gap:8px;align-items:center}
@@ -2025,13 +2468,13 @@ a.gx-name:hover{color:var(--goldw);text-decoration:underline}
 .gx-rank{margin-top:9px;border-radius:7px;display:block}
 /* Sello corporativo: solo lo llevan las publicaciones de la propia plataforma. */
 .gx-official{
-  font-size:10.5px;font-weight:750;letter-spacing:.09em;text-transform:uppercase;
+  font-size:11px;font-weight:750;letter-spacing:.09em;text-transform:uppercase;
   color:#f0d79b;background:rgba(230,193,105,.14);
   border:1px solid rgba(230,193,105,.34);border-radius:6px;padding:2px 7px;
 }
 /* Aviso de moderacion antes de enviar (el servidor decide igual). */
 .gx-modwarn{
-  margin-top:9px;font-size:13px;color:#f0d79b;background:rgba(230,193,105,.12);
+  margin-top:9px;font-size:13.5px;color:#f0d79b;background:rgba(230,193,105,.12);
   border:1px solid rgba(230,193,105,.36);border-radius:11px;padding:8px 11px;
 }
 
@@ -2045,7 +2488,7 @@ a.gx-name:hover{color:var(--goldw);text-decoration:underline}
 }
 .gx-toast{
   display:flex;align-items:center;gap:8px;flex-wrap:wrap;
-  font-size:13px;color:#ddd3c0;
+  font-size:13.5px;color:#ddd3c0;
   background:linear-gradient(180deg,rgba(30,30,36,.95),rgba(16,17,21,.97));
   backdrop-filter:blur(14px);
   -webkit-backdrop-filter:blur(14px);
@@ -2057,8 +2500,8 @@ a.gx-name:hover{color:var(--goldw);text-decoration:underline}
   width:7px;height:7px;border-radius:50%;background:#22b573;flex:0 0 auto;
   box-shadow:0 0 0 3px rgba(34,181,115,.18);
 }
-.gx-toast-uid{color:var(--gx-dim3);font-size:12px}
-.gx-toast-when{margin-left:auto;color:var(--gx-dim3);font-size:11.5px}
+.gx-toast-uid{color:var(--gx-dim3);font-size:12.5px}
+.gx-toast-when{margin-left:auto;color:var(--gx-dim3);font-size:12.5px}
 @keyframes gx-fade{
   0%{opacity:0;transform:translateY(8px)}
   10%,80%{opacity:1;transform:none}
@@ -2093,7 +2536,7 @@ body[data-shell="app"] .tabdock{display:none}
  box-shadow:0 -12px 32px -20px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.04);
  box-sizing:border-box;padding-bottom:env(safe-area-inset-bottom)}
 .tabdock a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;
- padding:5px 2px 4px;color:#8a8070;font-size:9.5px;font-weight:600;
+ padding:5px 2px 4px;color:#8a8070;font-size:10.5px;font-weight:600;
  text-decoration:none;min-height:var(--tabh);transition:color .15s}
 .tabdock a svg{width:19px;height:19px}
 .tabdock a[aria-current="page"]{color:#e6c169}
@@ -2107,21 +2550,24 @@ body[data-shell="app"] .tabdock{display:none}
 #: dorado elite). Se declara aparte y se concatena al final para que pueda
 #: ajustar reglas anteriores sin tener que reescribirlas.
 _M97_CSS = r"""
-/* --- Tipografia: una sola familia y tres niveles --------------------------
+/* --- Tipografia: una sola familia y tres niveles ------------
    El cuerpo usa Inter (legible a tamano movil); los titulos, Barlow Condensed
    en cursiva, que es la voz de marca. Tres niveles, sin cuarto: si todo
    destacara, nada destacaria. */
 body{font-family:var(--fbody);-webkit-tap-highlight-color:transparent}
 /* Nivel 1: titulos principales, con brillo dorado. */
 .gx-title,.lvl1{font-family:var(--fcond);font-style:italic;font-weight:800;
+ font-size:var(--t-h1);
  letter-spacing:.4px;color:#f6e6bd;
  text-shadow:0 0 18px rgba(230,193,105,.35),0 1px 0 rgba(0,0,0,.5)}
 /* Nivel 2: subtitulos y botones, peso medio y limpios. */
-.gx-sub,.lvl2{font-family:var(--fbody);font-weight:600;letter-spacing:.2px;color:#efe8d8}
+.gx-sub,.lvl2{font-family:var(--fbody);font-weight:600;letter-spacing:.2px;
+ font-size:var(--t-h2);color:#efe8d8}
 /* Nivel 3: cuerpo y descripciones, optimizado para lectura movil. */
-.gx-body-text,.lvl3{font-family:var(--fbody);font-weight:400;font-size:14.5px;
+.gx-body-text,.lvl3{font-family:var(--fbody);font-weight:400;
+ font-size:var(--t-body);
  line-height:1.6;color:var(--dim)}
-/* --- Estabilidad tactil en movil ----------------------------
+/* --- Estabilidad tactil en movil ------------
    Sin zoom al enfocar: los campos no bajan de 16 px, que es el umbral por
    debajo del cual iOS amplia la pagina al recibir el foco. El resaltado nativo
    de toque se apaga y las transiciones quedan cortas y estables. */
@@ -2129,7 +2575,7 @@ input,select,textarea{font-size:16px}
 button,a,.gx-btn,.abtn,.tabdock a,.chip{-webkit-tap-highlight-color:transparent;
  touch-action:manipulation}
 button:active,a:active,.gx-btn:active,.abtn:active{transition:transform .08s ease}
-/* --- Acentos secundarios ---------------------------- */
+/* --- Acentos secundarios ------------ */
 .tone-cyan{--tone:var(--cyan2);--tone2:var(--cyan3)}
 .tone-violet{--tone:var(--violet);--tone2:var(--violet2)}
 .tone-elite{--tone:var(--elite);--tone2:var(--elite2)}
@@ -2180,7 +2626,7 @@ button:active,a:active,.gx-btn:active,.abtn:active{transition:transform .08s eas
 @media(prefers-reduced-motion:reduce){
  .coinfab .cficon::before,.coinfab .cficon::after{animation:none}}
 .coinfab{background:transparent;border:0;box-shadow:none}
-/* --- Menu lateral deslizante ----------------------------
+/* --- Menu lateral deslizante ------------
    Antes el desplegable caia centrado bajo el boton y tapaba la cabecera. Ahora
    entra como panel lateral que se desliza desde el borde izquierdo, sin velo
    que bloquee la interfaz: se puede seguir leyendo la pagina detras. */
@@ -2196,7 +2642,7 @@ button:active,a:active,.gx-btn:active,.abtn:active{transition:transform .08s eas
 @media (prefers-reduced-motion:reduce){.mnav .drawer{animation:none;transition:none}}
 .mnav .drawer .dh{padding:2px 4px 10px;font-size:11px}
 .mnav .drawer a{padding:13px 14px;font-size:13.5px}
-/* --- Centro de notificaciones ---------------------------- */
+/* --- Centro de notificaciones ------------ */
 .bellwrap{position:relative;flex:0 0 auto}
 .bellwrap>summary{list-style:none;width:40px;height:40px;display:grid;place-items:center;
  border:1px solid var(--line);border-radius:12px;background:var(--nav-item);
@@ -2205,7 +2651,7 @@ button:active,a:active,.gx-btn:active,.abtn:active{transition:transform .08s eas
 .bellwrap>summary:hover,.bellwrap[open]>summary{border-color:var(--gold2);color:var(--gold2)}
 .bellwrap .bell-dot{position:absolute;top:6px;right:6px;min-width:16px;height:16px;
  padding:0 4px;border-radius:9px;background:var(--elite);color:#241a02;
- font-size:10px;font-weight:800;display:grid;place-items:center;
+ font-size:11px;font-weight:800;display:grid;place-items:center;
  box-shadow:0 0 10px rgba(255,215,0,.6)}
 .bellpanel{position:absolute;top:calc(100% + 8px);right:0;z-index:80;
  width:min(360px,calc(100vw - 24px));max-height:min(70vh,460px);overflow-y:auto;
@@ -2218,12 +2664,12 @@ button:active,a:active,.gx-btn:active,.abtn:active{transition:transform .08s eas
  background:var(--nav-item);border:1px solid var(--line);margin-bottom:8px}
 .bellpanel .bitem:last-child{margin-bottom:0}
 .bellpanel .bav{width:34px;height:34px;border-radius:50%;flex:0 0 auto;display:grid;
- place-items:center;font-weight:800;font-size:13px;color:#231703;
+ place-items:center;font-weight:800;font-size:13.5px;color:#231703;
  background:linear-gradient(140deg,#ffe9b8,#e6c169 55%,#c9a34d)}
-.bellpanel .btx{min-width:0;font-size:13px;color:var(--txt);line-height:1.4}
+.bellpanel .btx{min-width:0;font-size:13.5px;color:var(--txt);line-height:1.4}
 .bellpanel .btx b{color:#f6e6bd}
 .bellpanel .bmt{color:var(--dim2);font-size:11px;margin-top:2px}
-.bellpanel .bempty{padding:22px 12px;text-align:center;color:var(--dim2);font-size:13px}
+.bellpanel .bempty{padding:22px 12px;text-align:center;color:var(--dim2);font-size:13.5px}
 /* --- Paginas de comunidad: directorio, historial y soporte ---------------- */
 .dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
 .dcard{display:flex;align-items:center;gap:13px;padding:14px 16px;
@@ -2233,19 +2679,31 @@ button:active,a:active,.gx-btn:active,.abtn:active{transition:transform .08s eas
  display:grid;place-items:center}
 .dcard-av .avsvg{width:100%;height:100%;display:block}
 .dcard-id{min-width:0;flex:1}
-.dcard-id h3{margin:0 0 3px;font-size:15.5px;color:#f6e6bd}
+.dcard-id h3{margin:0 0 3px;font-size:15px;color:#f6e6bd}
 .dcard-link{color:inherit;text-decoration:none}
 .dcard-link:hover{color:var(--goldw);text-decoration:underline}
-.dcard-meta{margin:0;font-size:12px;color:var(--goldw);font-weight:600}
+.dcard-meta{margin:0;font-size:12.5px;color:var(--goldw);font-weight:600}
 .dcard-bio{margin:5px 0 0;font-size:12.5px;color:var(--gx-dim2);line-height:1.45}
+.drestricted{color:var(--violet,#8b7cff);font-weight:700}
+/* Perfil restringido: mismo armazon que la ficha publica, con un velo y un
+   candado que dejan claro que hay contenido detras, pero reservado. */
+.pflock{position:relative;overflow:hidden}
+.pflock-veil{position:absolute;inset:0;z-index:0;display:grid;place-items:center;
+ background:
+  radial-gradient(120% 90% at 50% 0%,rgba(139,124,255,.18),transparent 70%),
+  repeating-linear-gradient(135deg,rgba(255,255,255,.03) 0 12px,transparent 12px 24px)}
+.pflock-veil svg{width:74px;height:74px;color:rgba(230,193,105,.55);
+ filter:drop-shadow(0 0 18px rgba(139,124,255,.5))}
+.pflock>.pfid,.pflock>.pfbio,.pflock>.pfactions{position:relative;z-index:1}
+.pflock .pfhandle{text-transform:lowercase}
 .dcard form{margin:0}
-.dcard .abtn{width:auto;padding:9px 15px;font-size:13px}
+.dcard .abtn{width:auto;padding:9px 15px;font-size:13.5px}
 .hcard{margin-top:16px;padding:18px 20px;background:var(--gx-card);
  border:1px solid var(--gx-line-soft);border-radius:var(--gx-r)}
 .hcard h2{margin:0 0 12px}
 .hcard .plit{justify-content:flex-start}
 .hcard .plit .plr{flex:1}
-.hcard .plit .pld{margin-left:auto;font-size:12px;color:var(--gx-dim3)}
+.hcard .plit .pld{margin-left:auto;font-size:12.5px;color:var(--gx-dim3)}
 .faqlist{margin-top:14px;display:flex;flex-direction:column;gap:10px}
 .faq{background:var(--gx-card);border:1px solid var(--gx-line-soft);
  border-radius:var(--gx-r);padding:2px 4px}
@@ -2257,17 +2715,33 @@ button:active,a:active,.gx-btn:active,.abtn:active{transition:transform .08s eas
 .faq[open]>summary::before{content:"–"}
 .faq>summary:hover{color:var(--goldw)}
 .faq>p{margin:0;padding:0 14px 14px 39px}
-/* --- Pantalla de Ajustes (/cuenta/ajustes) -------------------------------- */
+/* --- Pantalla de Ajustes (/cuenta/ajustes) ------------ */
 .settitle{margin:18px 0 6px;font-size:26px;font-weight:850;letter-spacing:-.5px;
  color:#f6e6bd}
+/* Cabecera de pagina secundaria: titulo y apoyo centrados.
+   Las paginas secundarias (ajustes, sesiones, perfiles, historial, soporte,
+   herramientas) vivian cada una a su aire: titulo a la izquierda en una,
+   centrado en otra. Este bloque unifica el criterio sin que cada vista repita
+   estilos en linea. */
+.pagehead{text-align:center;margin:6px 0 22px}
+.pagehead h1{margin:0 0 6px}
+.pagehead .pagehead-sub{color:var(--dim);font-size:14.5px;line-height:1.5;
+ margin:0 auto;max-width:52ch}
+.pagehead .abtn{margin-top:14px}
 .setcard{padding:6px 4px 4px;margin-top:14px}
 .setcard-h{margin:0;padding:14px 16px 8px;font-size:11px;font-weight:800;
  text-transform:uppercase;letter-spacing:.11em;color:var(--gold2)}
 .setrow{display:flex;align-items:center;gap:13px;padding:13px 16px;
  text-decoration:none;color:var(--txt);border-top:1px solid var(--gx-line-soft);
- transition:background .15s,color .15s}
+ transition:background .15s,color .15s;-webkit-tap-highlight-color:transparent;
+ touch-action:manipulation;cursor:pointer}
 .setrow:first-of-type{border-top:0}
 .setrow:hover,.setrow:focus-visible{background:rgba(230,193,105,.07);color:#fff}
+/* La fila responde al toque en el mismo instante: sin esto, en movil el
+   navegador espera a saber si hay doble toque (para el zoom) y la pulsacion
+   parece no registrarse, que era el "retardo" que se notaba en Ajustes. */
+.setrow:active{background:rgba(230,193,105,.13)}
+.setrow:focus-visible{outline:2px solid var(--gold2);outline-offset:-2px}
 .setrow-ic{flex:0 0 auto;width:38px;height:38px;border-radius:11px;display:grid;
  place-items:center;background:rgba(230,193,105,.11);color:var(--gold2)}
 .setrow-ic svg{width:19px;height:19px}
@@ -2276,12 +2750,50 @@ button:active,a:active,.gx-btn:active,.abtn:active{transition:transform .08s eas
 .setrow-s{font-size:12.5px;color:var(--dim);line-height:1.4}
 .setrow-arw{flex:0 0 auto;color:var(--dim2);display:grid;place-items:center}
 .setrow-arw svg{width:18px;height:18px}
+/* El buscador de Ajustes: una fila mas del bloque, con el campo dentro. */
+.setsearch{display:flex;gap:9px;padding:13px 16px;border-top:1px solid var(--gx-line-soft)}
+.setsearch input{flex:1 1 auto;min-width:0}
+.setsearch button{flex:0 0 auto}
+/* Herramientas propias dentro de Ajustes: rejilla de tarjetas con borde neon.
+   Mismo lenguaje que /herramientas, pero mas compacto para caber en la columna
+   de Ajustes y no obligar a saltar de pantalla para saber que existe. */
+.settools{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+ gap:12px;padding:6px 16px 16px}
+.settool{position:relative;display:flex;flex-direction:column;gap:6px;
+ padding:15px;border-radius:16px;border:1px solid var(--gx-line-soft);
+ background:linear-gradient(160deg,rgba(230,193,105,.07),rgba(15,18,21,.9) 46%);
+ overflow:hidden}
+.settool::after{content:"";position:absolute;inset:0;border-radius:16px;
+ pointer-events:none;box-shadow:inset 0 0 0 1px rgba(230,193,105,.14)}
+.settool-h{display:flex;align-items:center;gap:10px}
+.settool-h .setrow-ic{width:34px;height:34px;border-radius:10px}
+.settool-n{font-size:14.5px;font-weight:800;color:var(--txt);line-height:1.25}
+.settool-s{font-size:12.5px;color:var(--dim);line-height:1.5;margin:0}
+.settool-m{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+ margin-top:auto;padding-top:10px}
+.settool-m .dim2{font-size:11.5px}
+.settool-m .badge{font-size:10.5px;padding:3px 8px}
 @media(max-width:420px){.setrow{padding:12px 13px;gap:11px}
- .setrow-ic{width:34px;height:34px}.settitle{font-size:24px}}
+ .setrow-ic{width:34px;height:34px}.settitle{font-size:26px}
+ .settools{grid-template-columns:1fr;padding:6px 12px 14px}}
 """
 
-#: La hoja unica del sitio: el estilo premium mas el armazon compartido.
-PREMIUM_STYLE = PREMIUM_STYLE + SHELL_CSS + _TABDOCK_CSS + _M97_CSS + HOF_CSS
+#: La hoja unica del sitio: el estilo premium mas el armazon compartido. El
+#: ultimo pase es la capa AAA (movimiento comun, elevacion 3D, patron HUD), que
+#: se anade al final para refinar lo anterior sin reescribirlo; detras van las
+#: capas de paneles (Planes e Historial) y social (Comunidad y Perfil), que
+#: consumen los tokens que define la AAA.
+PREMIUM_STYLE = (
+    PREMIUM_STYLE
+    + SHELL_CSS
+    + _TABDOCK_CSS
+    + _M97_CSS
+    + HOF_CSS
+    + AAA_CSS
+    + PANELS_CSS
+    + SOCIAL_CSS
+    + FRAMES_CSS
+)
 
 
 EMBLEM = (
@@ -2568,6 +3080,8 @@ _MNAV_ICONS: dict[str, str] = {
     "clock": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7.5V12l3 2",
     "users": "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm7 0a3 3 0 1 0 0-6M2 20a7 7 0 0 1 14 0M17 20a6 6 0 0 0-2-4.5",
     "bell": "M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M13.7 20a2 2 0 0 1-3.4 0",
+    "search": "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.3-4.3",
+    "arrow": "M5 12h14M13 6l6 6-6 6",
 }
 
 
@@ -2649,27 +3163,36 @@ def notification_bell(
         for n in notifications:
             actor = n.get("actor") or {}
             name = actor.get("display_name") or "Jugador"
-            icon_name = {
-                "seguidor": "users",
-                "comentario": "bubble",
-                "reaccion": "heart",
-            }.get(n.get("kind"), "bell")
+            kind = str(n.get("kind") or "")
+            cls = {
+                "seguidor": "k-seguidor",
+                "comentario": "k-comentario",
+                "reaccion": "k-reaccion",
+            }.get(kind, "")
             rows += (
-                '<a class="bitem" href="' + esc(n.get("href") or "/cuenta") + '">'
-                f'<span class="bav" aria-hidden="true">'
+                '<a class="bitem' + (" unread" if not n.get("seen", True) else "")
+                + '" href="' + esc(n.get("href") or "/cuenta") + '">'
+                f'<span class="bav {cls}" aria-hidden="true">'
                 f"{esc((name or '?')[:1].upper())}</span>"
                 f'<span class="btx"><b>{esc(name)}</b> {esc(n.get("text"))}'
                 f'<span class="bmt">{esc(_ago(n.get("at")))}</span></span></a>'
             )
+        foot = '<a class="bfoot" href="/historial">Ver toda mi actividad</a>'
     else:
         rows = (
             '<p class="bempty">No tienes avisos por ahora. Cuando alguien te '
             "siga, comente o reaccione a una publicacion tuya, aparecera aqui.</p>"
         )
+        foot = ""
     dot = (
         f'<span class="bell-dot">{int(unread) if unread < 100 else "99+"}</span>'
         if unread
         else ""
+    )
+    count = (
+        f'<span class="bhc">{int(unread)} sin ver</span>'
+        if unread
+        else '<span class="bhc">Al dia</span>'
     )
     return (
         '<details class="bellwrap" id="notif">'
@@ -2678,9 +3201,54 @@ def notification_bell(
         + dot
         + "</summary>"
         '<div class="bellpanel" role="dialog" aria-label="Notificaciones">'
-        f'<p class="bh"><span>Avisos</span><span>{int(unread)} sin ver</span></p>'
+        f'<p class="bh"><span class="bht">Avisos</span>{count}</p>'
         + rows
+        + foot
         + "</div></details>"
+    )
+
+
+def back_chip(href: str = "/", label: str = "Atras") -> str:
+    """Chip de "volver" para las paginas secundarias, con una sola definicion.
+
+    Antes cada familia de paginas lo pintaba (o no) por su cuenta: las vistas de
+    ``views`` lo incluian y apuntaban a ``/galaxy``, mientras que las paginas de
+    comunidad (``/soporte``, ``/u/<id>``) no tenian ninguna forma de volver. Con
+    la raiz unificada, ``/galaxy`` ya no es una superficie aparte: el destino
+    natural es ``/``. Tenerlo en un solo sitio evita que un cambio futuro deje a
+    unas paginas con boton y a otras sin el.
+    """
+    return (
+        f'<a class="hback" href="{esc(href)}" aria-label="{esc(label)}">'
+        f'{icon("back")}<span>{esc(label)}</span></a>'
+    )
+
+
+def search_box(*, query: str = "") -> str:
+    """Buscador de la barra superior.
+
+    Es un ``<form>`` con metodo GET a ``/buscar``: se envia con Enter, sin
+    JavaScript, y funciona bajo la CSP ``default-src 'none'``. El campo se
+    rellena con la consulta actual en la pagina de resultados, para poder
+    afinarla sin volver a escribirla.
+
+    En pantallas estrechas el campo se oculta y queda la lupa como enlace a la
+    misma pagina: el ancho de la barra es el recurso mas escaso y el buscador no
+    puede desplazar al saldo ni al chip de sesion.
+    """
+    return (
+        '<form class="hsearch" method="get" action="/buscar" role="search">'
+        + _mnav_icon("search")
+        + '<label class="sr" for="hq">Buscar en GRIID</label>'
+        f'<input id="hq" name="q" type="search" value="{esc(query)}" '
+        'placeholder="Buscar paginas, objetos, cuentas…" autocomplete="off" '
+        'maxlength="80">'
+        "<button type=\"submit\">Buscar</button>"
+        "</form>"
+        '<a class="hsearch-mini mset" href="/buscar" aria-label="Buscar" '
+        'title="Buscar">'
+        + _mnav_icon("search")
+        + "</a>"
     )
 
 
@@ -2694,6 +3262,9 @@ def header(
     user: dict | None = None,
     notifications: list[dict] | None = None,
     unread: int = 0,
+    settings_html: str = "",
+    search_query: str = "",
+    search: bool = True,
 ) -> str:
     """La barra superior unica de toda la plataforma.
 
@@ -2705,15 +3276,27 @@ def header(
     ``menu=False`` omite los enlaces primarios. Lo usa la consola: alli la
     navegacion es su barra inferior, y repetir los mismos destinos arriba
     dejaria dos barras de navegacion diciendo lo mismo.
+
+    Sin sesion la barra lleva la entrada al acceso. Antes el unico camino era la
+    cinta de registro: quien ya tenia cuenta no tenia boton para entrar y debia
+    escribir la URL a mano. La clase ``cta`` ya estaba en la hoja y no la usaba
+    nadie; ahora es el boton de entrar.
     """
     def nav(href: str, label: str, key: str) -> str:
         cls = "on" if key == active else ""
         return f'<a class="{cls}" href="{href}">{esc(label)}</a>'
 
+    # El orden y los destinos primarios son los mismos que los de la barra
+    # inferior (``tabdock``). Antes diferian: la cabecera ponia "Planes" y
+    # "Herramientas" donde la barra ponia "Historial" y "Planes", asi que en
+    # escritorio (donde se ven las dos) tocar la cuarta posicion llevaba a un
+    # sitio en la de arriba y a otro en la de abajo. "Herramientas" va al final
+    # como acceso secundario, fuera del tramo que comparten ambas barras.
     links = (
         nav("/", "Inicio", "inicio")
         + nav("/comunidad", "Comunidad", "comunidad")
         + nav("/perfiles", "Perfiles", "perfiles")
+        + nav("/historial", "Historial", "historial")
         + nav("/planes", "Planes", "planes")
         + nav("/herramientas", "Herramientas", "herramientas")
     )
@@ -2725,17 +3308,28 @@ def header(
     )
     return (
         '<header class="appbar"><div class="inner">'
-        + '<a class="mset" href="/cuenta/ajustes" aria-label="Ajustes" '
-        'title="Ajustes">'
-        + _mnav_icon("gear")
-        + "</a>"
+        + (
+            settings_html
+            or '<a class="mset" href="/cuenta/ajustes" aria-label="Ajustes" '
+            'title="Ajustes">'
+            + _mnav_icon("gear")
+            + "</a>"
+        )
         + '<a class="bmark" href="/">' + EMBLEM
         + '<span class="bt"><span class="bname">GRIID</span>'
         '<span class="bsub">ONLINE</span></span></a>'
+        + (search_box(query=search_query) if search else "")
         + nav_html
         + live
         + (coin_html(credits, href="/cuenta") if credits is not None else "")
         + notification_bell(notifications=notifications, unread=unread)
+        + (
+            ""
+            if user
+            else '<a class="cta" href="/cuenta/entrar">'
+            + icon("user")
+            + "<span>Entrar</span></a>"
+        )
         + session_chip(user)
         + right
         + "</div></header>"
@@ -2784,26 +3378,36 @@ def session_chip(user: dict | None) -> str:
 
 
 def coin_html(balance: int, *, href: str = "", label: str = "Creditos") -> str:
-    """Moneda dorada con el saldo de creditos.
+    """Capsula HUD de monedas con el saldo de creditos.
 
-    Es un enlace cuando se pasa ``href``, para que la moneda sea la via de
-    entrada al modal de creditos en lugar de un adorno inerte. El numero se
-    escapa y se marca ``tabular-nums`` para que no "baile" al cambiar.
+    El icono es la misma moneda holografica de la capsula de saldo, reducida a
+    un nucleo con bisel y brillo (ver ``.coin .cicon`` en la hoja). Es un enlace
+    cuando se pasa ``href``, para que la moneda sea la via de entrada al modal de
+    creditos en lugar de un adorno inerte. El numero se escapa y se marca
+    ``tabular-nums`` para que no "baile" al cambiar.
     """
     inner = (
         '<span class="cicon" aria-hidden="true">'
-        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" '
-        'stroke="currentColor" stroke-width="1.9" stroke-linecap="round" '
-        'stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/>'
-        '<path d="M12 7.5v9M14.4 9.6c-.6-.9-1.6-1.3-2.7-1.1-1.2.2-1.9 1-1.7 2'
-        '.2.2 1 1 1.4 2.2 1.6 1.3.2 2.2.7 2.3 1.8.1 1.2-.7 2-2 2.2-1.2.2-2.2-.2-2.8-1.1"/>'
+        '<svg viewBox="0 0 24 24" width="16" height="16">'
+        "<defs>"
+        '<linearGradient id="ci-rim" x1=".1" y1="0" x2=".9" y2="1">'
+        '<stop offset="0" stop-color="#FFFBE9"/><stop offset=".45" stop-color="#E6C169"/>'
+        '<stop offset="1" stop-color="#7A5208"/></linearGradient>'
+        '<radialGradient id="ci-core" cx=".36" cy=".3" r=".8">'
+        '<stop offset="0" stop-color="#FFFDF2"/><stop offset=".35" stop-color="#FFDD84"/>'
+        '<stop offset="1" stop-color="#B8892F"/></radialGradient>'
+        "</defs>"
+        '<circle cx="12" cy="12" r="10" fill="url(#ci-rim)"/>'
+        '<circle cx="12" cy="12" r="7.2" fill="url(#ci-core)"/>'
+        '<path d="M12 6.6 13.2 9.6l3.2.2-2.5 2 .8 3.1-2.7-1.6-2.7 1.6.8-3.1-2.5-2'
+        ' 3.2-.2Z" fill="#6E4C0A" opacity=".6"/>'
         "</svg></span>"
         f'<span class="cnum">{int(balance)}</span>'
         f'<span class="dim2 small">{esc(label)}</span>'
     )
     attrs = f' href="{esc(href)}"' if href else ""
     tag = "a" if href else "span"
-    return f'<{tag} class="coin"{attrs}>{inner}</{tag}>'
+    return f'<{tag} class="coin hud"{attrs}>{inner}</{tag}>'
 
 
 def coin_fab(*, href: str, registered: bool) -> str:
@@ -2823,12 +3427,14 @@ def coin_fab(*, href: str, registered: bool) -> str:
             '<a class="coinfab" href="' + esc(href) + '" '
             'aria-label="Ver mis creditos" title="Mis creditos">'
             + _coin_icon(26)
-            + "</a>"
+            + '<span class="cfspark" aria-hidden="true"></span>'
+            "</a>"
         )
     return (
         '<details class="coinfab gate" id="coinfab">'
         '<summary aria-label="Conseguir monedas" title="Conseguir monedas">'
         + _coin_icon(26)
+        + '<span class="cfspark" aria-hidden="true"></span>'
         + "</summary>"
         '<div class="coingate" role="dialog" aria-label="Monedas">'
         '<p class="cgt">Necesitas una cuenta</p>'
@@ -2973,6 +3579,24 @@ def cooldown_timer_script() -> str:
     )
 
 
+def confirm_script() -> str:
+    """JS que pide confirmacion antes de enviar los formularios marcados.
+
+    Sustituye a los ``onsubmit="return confirm(...)"`` en linea, que la CSP
+    (``script-src 'nonce-...'``, sin ``unsafe-inline``) bloqueaba: el dialogo
+    nunca aparecia y la accion destructiva se ejecutaba sin preguntar. Se
+    engancha a ``[data-confirm]`` y solo cancela si el usuario dice que no; el
+    texto viaja en el atributo, no en el codigo.
+    """
+    return (
+        "(function(){"
+        "document.querySelectorAll('form[data-confirm]').forEach(function(f){"
+        "f.addEventListener('submit',function(e){"
+        "if(!window.confirm(f.getAttribute('data-confirm'))){e.preventDefault();}"
+        "});});})();"
+    )
+
+
 def developer_html() -> str:
     """Chip compacto del desarrollador para el pie.
 
@@ -2996,8 +3620,18 @@ def developer_html() -> str:
 
 
 def _tabdock_active_key() -> str:
-    """Que destino de la barra inferior corresponde a la ruta en curso."""
+    """Que destino de la barra inferior corresponde a la ruta en curso.
+
+    Devuelve ``""`` cuando la ruta no pertenece a ninguno de los cinco destinos:
+    un perfil publico (``/u/<id>``), el buscador, el alta o las paginas legales
+    no son "Inicio". Marcarlos como Inicio era una afirmacion falsa que ademas
+    contradecia a la cabecera, que en ``/u/<id>`` si marcaba "Perfiles". Sin
+    coincidencia no se resalta nada: es honesto y deja la barra como navegacion,
+    no como un indicador que miente.
+    """
     path = _ACTIVE_PATH.get() or "/"
+    if path in ("/", "/index", "/galaxy"):
+        return "inicio"
     if path.startswith("/planes"):
         return "planes"
     if path.startswith("/perfiles"):
@@ -3006,13 +3640,10 @@ def _tabdock_active_key() -> str:
         return "comunidad"
     if path.startswith("/historial"):
         return "historial"
-    if path.startswith("/consulta") or path.startswith("/perfil"):
+    # La consola de UID y el perfil publico son, ambos, la cara "Perfiles".
+    if path.startswith("/consulta") or path.startswith("/perfil") or path.startswith("/u/"):
         return "perfiles"
-    if path.startswith("/galaxy"):
-        # La consola lleva su propia barra; aqui solo se marca Inicio para que,
-        # si algun dia se pinta, no quede sin estado.
-        return "inicio"
-    return "inicio"
+    return ""
 
 
 def tabdock() -> str:

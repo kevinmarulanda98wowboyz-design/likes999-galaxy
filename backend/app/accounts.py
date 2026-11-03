@@ -388,6 +388,139 @@ def set_player_card(
     }
 
 
+def set_private(session: Session, user: User, private: object) -> bool:
+    """Marca o desmarca el perfil como restringido y devuelve el estado nuevo.
+
+    Un perfil restringido deja de pintarse para terceros en las superficies
+    publicas (``/u/{id}`` y el directorio): la cara publica queda detras de un
+    aviso y solo la ve su dueno. No es cifrado ni una promesa de borrado: los
+    datos siguen en la base, solo se deja de mostrar la ficha a quien no eres tu.
+
+    Acepta los valores que manda un ``checkbox`` de HTML (``on``, ``1``, ``true``,
+    ``si``) ademas de un booleano, porque un campo ausente y un campo sin marcar
+    llegan igual y hay que distinguir "activar" de "desactivar" sin ambiguedad.
+    """
+    value = private
+    if isinstance(value, str):
+        on = value.strip().lower() in {"1", "true", "on", "yes", "si", "sí"}
+    else:
+        on = bool(value)
+    user.is_private = on
+    session.add(user)
+    session.commit()
+    return on
+
+
+def login_with_google(
+    session: Session,
+    *,
+    sub: object,
+    email: object,
+    display_name: object = "",
+    allow_link_by_email: bool = True,
+) -> tuple[User, bool]:
+    """Alta o acceso con Google. Devuelve ``(user, es_nueva)``.
+
+    Orden de resolucion, del mas fiable al menos:
+
+    1. **Por ``sub``.** Si ya hay una cuenta vinculada a ese identificador de
+       Google, entra. Es el camino normal en visitas repetidas y no depende del
+       email, que en Google puede cambiar.
+    2. **Por email verificado.** Si el ``sub`` es nuevo pero el email ya existe y
+       Google lo dio por verificado, se *vincula*: la cuenta es la misma persona.
+       Sin verificacion de email no se vincula nunca, porque cualquiera podria
+       reclamar la direccion de otro.
+    3. **Cuenta nueva.** Ni ``sub`` ni email conocidos: se crea como cualquier
+       alta, con el bono de bienvenida. La contrasena queda vacia: esa cuenta se
+       abre con Google, no con una clave local.
+
+    La vinculacion por email se puede desactivar (``allow_link_by_email=False``)
+    para entornos donde se prefiera el camino estricto por ``sub``.
+    """
+    sub_value = "".join(str(sub or "").strip())[:64]
+    if not sub_value:
+        raise AccountError(
+            "google_sin_sujeto",
+            "Google no devolvio un identificador de cuenta.",
+            400,
+        )
+    norm_email = ""
+    if str(email or "").strip():
+        try:
+            norm_email = normalise_email(email)
+        except AccountError:
+            # Un email raro de Google no debe tumbar el acceso: si hay ``sub``,
+            # la cuenta se resuelve por el. Solo se pierde la via de vinculacion.
+            norm_email = ""
+
+    # 1) Cuenta ya vinculada a este ``sub``.
+    linked = session.execute(
+        select(User).where(User.google_sub == sub_value)
+    ).scalar_one_or_none()
+    if linked is not None:
+        linked.last_login_at = _utcnow()
+        session.commit()
+        return linked, False
+
+    # 2) Vinculacion por email verificado.
+    if allow_link_by_email and norm_email:
+        existing = session.execute(
+            select(User).where(User.email == norm_email)
+        ).scalar_one_or_none()
+        if existing is not None:
+            existing.google_sub = sub_value
+            existing.last_login_at = _utcnow()
+            session.commit()
+            return existing, False
+
+    # 3) Alta nueva. El email es obligatorio para crear la fila (es la clave de
+    #    la tabla); sin uno verificado no se inventa una direccion.
+    if not norm_email:
+        raise AccountError(
+            "google_sin_email",
+            "Google no devolvio un email verificado para crear la cuenta.",
+            400,
+        )
+    nick = ""
+    try:
+        nick = normalise_name(display_name, field="apodo", label="El nombre publico")
+    except AccountError:
+        nick = ""
+
+    user = User(
+        email=norm_email,
+        password_hash="",
+        credits_balance=0,
+        welcome_bonus_granted=False,
+        display_name=nick,
+        google_sub=sub_value,
+        last_login_at=_utcnow(),
+    )
+    session.add(user)
+    try:
+        session.flush()
+    except IntegrityError:
+        session.rollback()
+        # Carrera con otra alta del mismo email: se resuelve leyendo la fila que
+        # gano y vinculandola, en vez de fallar el acceso.
+        existing = session.execute(
+            select(User).where(User.email == norm_email)
+        ).scalar_one_or_none()
+        if existing is not None:
+            existing.google_sub = sub_value
+            session.commit()
+            return existing, False
+        raise AccountError(
+            "email_ya_registrado",
+            "Ya existe una cuenta con ese email.",
+            409,
+        )
+
+    grant_welcome_bonus(session, user)
+    session.flush()
+    return user, True
+
+
 __all__ = [
     "AccountError",
     "MAX_EMAIL_LENGTH",
@@ -397,6 +530,7 @@ __all__ = [
     "authenticate",
     "display_name_for",
     "get_user",
+    "login_with_google",
     "normalise_email",
     "normalise_name",
     "register",
@@ -404,6 +538,7 @@ __all__ = [
     "set_bio",
     "set_cover",
     "set_player_card",
+    "set_private",
     "grant_welcome_bonus",
     "subject_for",
     "user_id_from_subject",

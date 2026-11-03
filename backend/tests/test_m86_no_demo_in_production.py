@@ -19,6 +19,7 @@ toque no abria ninguna pantalla.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -65,10 +66,29 @@ class TestBlueprintDoesNotShipTheDemo:
         assert _env_map()["LIKES999_PROFILE_RESOLVER"]["value"] == "remote-http"
 
     def test_ninguna_credencial_de_proveedor_se_guarda_en_el_repo(self):
-        """Las credenciales se declaran en el Dashboard, no como valor en el repo."""
-        keys = set(_env_map())
-        assert "LIKES999_PROFILE_API_KEY" not in keys
-        assert "LIKES999_PROFILE_API_BASE_URL" not in keys
+        """Las credenciales se declaran en el Dashboard, no como valor en el repo.
+
+        Declarar la *clave* en el Blueprint con ``sync: false`` es correcto (es el
+        mismo patron que ``LIKES999_PAYPAL_BASE_URL``): el operador la rellena en
+        el Dashboard y el repositorio nunca guarda el valor. Lo que no puede
+        pasar es que viaje un valor, ni que se cuele una credencial sin declarar
+        que se pide. Se comprueba la invariante real, no la ausencia de la clave.
+        """
+        env = _env_map()
+        for key in (
+            "LIKES999_PROFILE_API_KEY",
+            "LIKES999_PROFILE_API_BASE_URL",
+        ):
+            if key in env:
+                assert env[key].get("sync") is False, key
+                assert "value" not in env[key], key
+
+    def test_no_hay_valor_de_credencial_de_proveedor_en_el_blueprint(self):
+        """La invariante fuerte: ningun valor de credencial, declarada o no."""
+        raw = BLUEPRINT.read_text(encoding="utf-8")
+        assert not re.search(
+            r"key:\s*LIKES999_PROFILE_API_(?:KEY|BASE_URL)\s*\n\s*value:", raw
+        )
 
 
 # --------------------------------------------------------------------------- #
@@ -117,7 +137,11 @@ class TestUnconfiguredRealSourceIsHonest:
         body = client.get("/galaxy").text
         assert 'data-real="0"' in body
         assert 'data-source-ready="1"' in body
-        assert "Sin proveedor" in body
+        # Con dry_run encendido la consola declara el sistema activo (procesa
+        # sin enviar nada real) en vez de "Sin proveedor". Sigue siendo honesta:
+        # no afirma ni una fuente real ni un envio real.
+        assert "SISTEMA ACTIVO" in body
+        assert "Sin proveedor" not in body
 
 
 # --------------------------------------------------------------------------- #
@@ -177,3 +201,95 @@ class TestDailyLimitsComeFromPlans:
 
         assert [p.code for p in PLANS] == ["starter", "pro", "elite"]
         assert [p.likes_per_day for p in PLANS] == [1500, 3500, 6000]
+
+
+# --------------------------------------------------------------------------- #
+# 4. La navegacion no deja botones muertos ni pierde el "atras"
+# --------------------------------------------------------------------------- #
+class TestConsoleNavigationIsWired:
+    """La barra baja y los accesos internos mueven la misma consola.
+
+    Antes el listener se enlazaba solo a ``#tabbar button``, asi que cualquier
+    otro control con ``data-go`` (p. ej. "Mis likes") quedaba inerte: se veia
+    como un boton pero no hacia nada. Y el cambio de pantalla no tocaba la URL,
+    de modo que el "atras" del navegador no volvia a la pestana anterior.
+    """
+
+    def test_todos_los_controles_data_go_reciben_listener(self, client):
+        script = client.get("/galaxy").text.split('<script nonce="', 1)[1]
+        assert 'querySelectorAll("[data-go]")' in script
+        # El unico uso que queda de la barra es refrescar aria-current, no
+        # enlazar el clic: si volviera a usarse para el listener, los accesos
+        # internos (p. ej. "Mis likes") quedarian inertes otra vez.
+        assert "document.querySelectorAll(\"#tabbar button\")" in script
+        assert 'b.addEventListener("click"' in script
+
+    def test_cambiar_de_pantalla_empuja_una_entrada_de_historial(self, client):
+        script = client.get("/galaxy").text.split('<script nonce="', 1)[1]
+        # Un toque del usuario empuja la pestana para que "atras" la deshaga...
+        assert "location.hash=name" in script
+        # ...y reflejar un fragmento ya existente la reemplaza, sin bucle.
+        assert "history.replaceState" in script
+
+    def test_sin_fragmento_la_consola_vuelve_a_inicio(self, client):
+        """Volver atras desde una pestana deja la URL sin fragmento: portada."""
+        script = client.get("/galaxy").text.split('<script nonce="', 1)[1]
+        assert 'go(HASH_SCREEN[h]||"inicio",{replace:true})' in script
+
+    def test_la_navegacion_sigue_sin_recargar_la_pagina(self, client):
+        script = client.get("/galaxy").text.split('<script nonce="', 1)[1]
+        assert "location.href" not in script
+        assert "window.location" not in script
+
+
+# --------------------------------------------------------------------------- #
+# 5. Las dos barras no pueden contradecirse
+# --------------------------------------------------------------------------- #
+class TestNavigationBarsAgree:
+    """Cabecera y barra inferior listan los mismos destinos primarios.
+
+    En escritorio se ven las dos a la vez. Antes la cabecera ponia "Planes" y
+    "Herramientas" donde la barra ponia "Historial" y "Planes": tocar la cuarta
+    posicion llevaba a un sitio en una barra y a otro en la otra. Ese es el
+    "salto a una pagina que no era" que reportaba el uso real.
+    """
+
+    PRIMARIOS = ["/", "/comunidad", "/perfiles", "/historial", "/planes"]
+
+    def _bars(self, client, path="/planes"):
+        import re
+
+        body = client.get(path).text
+        menu = re.search(r'<nav class="menu"[^>]*>(.*?)</nav>', body, re.S)
+        dock = re.search(r'<nav class="tabdock"[^>]*>(.*?)</nav>', body, re.S)
+        assert menu and dock, "faltan la cabecera o la barra inferior"
+        hdr = re.findall(r'href="([^"]+)"', menu.group(1))
+        low = re.findall(r'href="([^"]+)"', dock.group(1))
+        return hdr, low
+
+    def test_los_cinco_destinos_primarios_coinciden_y_en_el_mismo_orden(self, client):
+        hdr, low = self._bars(client)
+        assert low == self.PRIMARIOS
+        assert hdr[:5] == self.PRIMARIOS
+
+    def test_la_barra_no_marca_una_pestana_que_no_corresponde(self, client):
+        """Una ruta sin destino propio no debe resaltar "Inicio" en falso."""
+        import re
+
+        for path in ("/buscar", "/privacidad", "/terminos", "/cuenta/ajustes"):
+            body = client.get(path).text
+            dock = re.search(r'<nav class="tabdock"[^>]*>(.*?)</nav>', body, re.S)
+            activos = re.findall(r'href="([^"]+)" aria-current="page"', dock.group(1))
+            assert activos == [], f"{path} resalta {activos} sin corresponderle"
+
+    def test_el_perfil_publico_se_marca_como_perfiles_en_ambas_barras(self, client):
+        import re
+
+        body = client.get("/u/1").text
+        dock = re.search(r'<nav class="tabdock"[^>]*>(.*?)</nav>', body, re.S)
+        assert re.search(r'href="/perfiles" aria-current="page"', dock.group(1))
+        assert re.search(r'<a class="on" href="/perfiles"', body)
+
+    def test_comunidad_se_marca_en_la_cabecera_del_feed(self, client):
+        body = client.get("/comunidad").text
+        assert '<a class="on" href="/comunidad"' in body

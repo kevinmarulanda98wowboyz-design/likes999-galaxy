@@ -72,6 +72,16 @@ def _plan_card(plan, *, payments_on: bool, index: int, top: bool) -> str:
             '<div class="btnnote">Cobro no habilitado todavia.</div>'
         )
     rec = '<span class="tag">Recomendado</span>' if plan.recommended else ""
+    # Insignia flotante sobre el canto de la tarjeta. El plan mas caro (Elite)
+    # lleva la de "Elite" en tono frio; el recomendado (Pro), la de "Mas
+    # popular". Una por tarjeta: dos cintas iguales en la misma rejilla no
+    # informarian de nada.
+    if top:
+        flag = '<span class="vipflag">Élite</span>'
+    elif plan.recommended:
+        flag = '<span class="vipflag">Más popular</span>'
+    else:
+        flag = ""
     tone = "gold" if top else chrome.tone_for(index)
     icon = chrome.icon3d("crown" if top else "bolt", tone=tone, size="lg")
     classes = "viprow ringspin"
@@ -81,14 +91,32 @@ def _plan_card(plan, *, payments_on: bool, index: int, top: bool) -> str:
         classes += " hot"
     return (
         f'<article class="{classes}">'
+        f"{flag}"
         f'<span class="pricon">{icon}</span>'
-        '<div class="prbody">'
         f'<div class="prhead"><h2>{esc(plan.name)}</h2>{rec}</div>'
         + (f'<p class="prtag">{esc(plan.tagline)}</p>' if plan.tagline else "")
-        + f'<ul class="feat">{features}</ul></div>'
+        + f'<ul class="feat">{features}</ul>'
         f'<div class="prbuy"><div class="price"><b>${plan.price_usd}</b>'
         "<span>USD / mes</span></div>"
         f"{button}</div></article>"
+    )
+
+
+def _planband() -> str:
+    """Cabecera horizontal de la seccion de planes.
+
+    Sustituye a la ilustracion decorativa que abria la comparativa: una banda
+    sobria con el emblema, el titulo y una linea de apoyo. El emblema es el SVG
+    de marca que ya dibuja el armazon (sin imagen externa, la CSP sigue cerrada).
+    """
+    return (
+        '<div class="planband">'
+        f'<span class="pbmark">{chrome.badge("crown")}</span>'
+        '<div class="pbtx">'
+        '<div class="pbk">Membresias VIP</div>'
+        '<p class="pbt">Starter · Pro · Elite</p>'
+        '<p class="pbs">Elige el nivel que acompaña tu ritmo en Free Fire.</p>'
+        "</div></div>"
     )
 
 
@@ -144,7 +172,7 @@ def plans_page(
             notifications=notifications, unread=unread,
         )
         # body
-        + '<div class="wrap">'
+        + '<main class="wrap">'
         + '<section class="hero">'
         '<div class="kicker">Membresias VIP</div>'
         '<h1 class="title">ELIGE <em>TU PLAN</em></h1>'
@@ -154,11 +182,11 @@ def plans_page(
         "cumplir.</p>"
         "</section>"
         + _notice(payments_on=payments_on)
+        + _planband()
         + f'<div class="viprows">{cards}</div>'
         + ad_unit_html(nonce=nonce)
         # comparison table
         + '<section class="panel">'
-        + chrome.banner_art("planes")
         + '<h2>Comparativa detallada</h2>'
         '<div style="overflow-x:auto"><table><thead><tr>'
         "<th>Plan</th><th>Precio</th><th>Likes/dia</th><th>Consultas UID</th>"
@@ -199,7 +227,7 @@ def plans_page(
         "marca y tu margen. Planes desde $15 al mes.</p>"
         '<p style="margin-top:14px"><a class="btn" href="/vendedores">Ver la API '
         "mayorista</a></p></section>"
-        "</div>"
+        "</main>"
         # footer (canonical chrome)
         + chrome.footer()
         + "</body></html>"

@@ -89,8 +89,10 @@ class TestGalaxyConsole:
         assert 'href="/vendedores"' in r.text
 
     def test_galaxy_shows_test_notice(self, client):
+        """La consola declara que no sale ningun like real, sin rotularse de demo."""
         r = client.get("/galaxy")
-        assert "no se envian likes reales" in r.text
+        assert "No se envian likes reales" in r.text
+        assert "SISTEMA ACTIVO" in r.text
 
     def test_galaxy_has_no_password_field_on_console(self, client):
         r = client.get("/galaxy")

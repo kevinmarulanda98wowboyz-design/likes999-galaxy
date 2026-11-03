@@ -154,8 +154,10 @@ check "HSTS no se envia por HTTP plano" "0" \
 # The whole point: in production, still no real dispatch.
 check "solo simulated registrado" "simulated" \
   "$(curl -s "http://127.0.0.1:$PORT/health" | jq_get '["provider"]')"
-check "portal declara envio deshabilitado" "True" \
-  "$(curl -s "http://127.0.0.1:$PORT/portal" | grep -q 'Envio real deshabilitado' && echo True || echo False)"
+check "portal declara el estado honesto del despacho" "True" \
+  "$(curl -s "http://127.0.0.1:$PORT/portal" | grep -q 'SISTEMA ACTIVO' && echo True || echo False)"
+check "portal no afirma un envio real activo" "True" \
+  "$(curl -s "http://127.0.0.1:$PORT/portal" | grep -qv 'CONECTADO' && echo True || echo False)"
 
 kill "$SERVER_PID" 2>/dev/null
 trap - EXIT

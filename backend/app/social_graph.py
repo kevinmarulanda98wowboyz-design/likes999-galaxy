@@ -30,7 +30,16 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import moderation
-from .db import Follow, PostComment, PostLike, SocialPost, User, begin_immediate
+from .db import (
+    Follow,
+    PostComment,
+    PostLike,
+    PostSave,
+    PostShare,
+    SocialPost,
+    User,
+    begin_immediate,
+)
 
 #: Longitud maxima de un comentario. Mas corto que una publicacion: un comentario
 #: es una respuesta, no un articulo.
@@ -40,6 +49,43 @@ MAX_COMMENT_LENGTH = 300
 #: envio (``domain.MAX_LIKES_PER_REQUEST``): una publicacion no puede certificar
 #: mas likes de los que un pedido puede entregar.
 MAX_LIKES_PER_POST = 6000
+
+#: Catalogo de reacciones, en el orden en que se muestran en el selector. Es la
+#: unica fuente de verdad: la interfaz no declara emojis ni colores por su
+#: cuenta, los pide de aqui. ``like`` es la reaccion por defecto (el pulgar), de
+#: modo que la fila sin ``kind`` de una base anterior a M100 se lee como pulgar.
+#:
+#: ``tone`` es el color de marca de cada reaccion; la hoja de estilos lo recibe
+#: como variable, asi que anadir una reaccion aqui la pinta sin tocar el CSS.
+REACTIONS: tuple[dict[str, str], ...] = (
+    {"key": "like", "label": "Me gusta", "emoji": "\U0001f44d", "tone": "#e6c169"},
+    {"key": "love", "label": "Me encanta", "emoji": "\u2764\ufe0f", "tone": "#ff6b8b"},
+    {"key": "fire", "label": "Increible", "emoji": "\U0001f525", "tone": "#ff9a3d"},
+    {"key": "wow", "label": "Asombroso", "emoji": "\U0001f62e", "tone": "#ffd166"},
+    {"key": "haha", "label": "Me divierte", "emoji": "\U0001f602", "tone": "#7ee0ac"},
+    {"key": "clap", "label": "Bravo", "emoji": "\U0001f44f", "tone": "#8fd0ff"},
+)
+
+#: Reaccion que se aplica cuando no se elige ninguna.
+DEFAULT_REACTION = "like"
+
+_REACTION_BY_KEY = {item["key"]: item for item in REACTIONS}
+
+
+def normalise_reaction(kind: object) -> str:
+    """Devuelve una clave de reaccion valida. Lo que no se reconoce es el pulgar.
+
+    Se normaliza en el borde (endpoint y servicio) para que una base editada a
+    mano o un formulario manipulado no puedan meter texto libre en ``kind``: la
+    columna solo admite claves del catalogo.
+    """
+    key = str(kind or "").strip().lower()
+    return key if key in _REACTION_BY_KEY else DEFAULT_REACTION
+
+
+def reaction_meta(kind: object) -> dict[str, str]:
+    """Metadatos de una reaccion (etiqueta, emoji, color), ya normalizada."""
+    return _REACTION_BY_KEY[normalise_reaction(kind)]
 
 
 class SocialGraphError(Exception):
@@ -329,17 +375,59 @@ def has_liked(session: Session, *, post_id: int, user_id: int) -> bool:
     )
 
 
-def toggle_like(session: Session, *, user: User, post_id: int) -> dict:
-    """Alterna la reaccion de ``user`` sobre ``post_id``.
+def my_reaction(session: Session, *, post_id: int, user_id: int) -> str:
+    """Reaccion que esa cuenta tiene puesta, o "" si no ha reaccionado."""
+    row = session.execute(
+        select(PostLike.kind).where(
+            PostLike.post_id == int(post_id), PostLike.user_id == int(user_id)
+        )
+    ).scalar_one_or_none()
+    return normalise_reaction(row) if row is not None else ""
 
-    Devuelve el estado resultante. Un like se apaga volviendo a pulsar, que es
-    lo que espera cualquiera que haya usado una red social.
 
-    La seccion entera va bajo ``BEGIN IMMEDIATE``: leer "existe ya el like" y
-    luego insertarlo o borrarlo es una carrera si dos peticiones del mismo
-    usuario llegan a la vez, y con el like activado desde la interfaz optimista
-    un doble toque es lo normal, no la excepcion.
+def reaction_breakdown(session: Session, post_id: int) -> list[dict]:
+    """Cuenta de reacciones por tipo, en el orden del catalogo.
+
+    Solo se devuelven las reacciones con al menos una fila: un desglose lleno de
+    ceros no es informacion. El total (la suma) es lo que se muestra en grande.
     """
+    rows = session.execute(
+        select(PostLike.kind, func.count())
+        .where(PostLike.post_id == int(post_id))
+        .group_by(PostLike.kind)
+    ).all()
+    counts = {normalise_reaction(kind): int(n) for kind, n in rows}
+    return [
+        {**item, "count": counts[item["key"]]}
+        for item in REACTIONS
+        if counts.get(item["key"])
+    ]
+
+
+def toggle_like(
+    session: Session, *, user: User, post_id: int, kind: object = None
+) -> dict:
+    """Aplica o alterna la reaccion de ``user`` sobre ``post_id``.
+
+    Dos modos, y el modo lo elige quien llama:
+
+    * **Sin ``kind``** (vacio o ``None``): alterna. Si ya habia cualquier
+      reaccion, la retira; si no habia, pone el pulgar. Es el comportamiento
+      historico y el del formulario sin JavaScript, que no manda el tipo.
+    * **Con ``kind``**: fija esa reaccion. Si no habia ninguna, la crea; si era
+      otra, la cambia; si era la misma, la retira (segundo toque = quitar).
+
+    Todo va bajo ``BEGIN IMMEDIATE`` porque leer "que reaccion tengo" y luego
+    escribirla es una carrera si el usuario toca dos veces, y con la interfaz
+    optimista el doble toque es lo normal, no la excepcion.
+
+    Devuelve el estado resultante con el desglose completo, para que el cliente
+    pinte el resumen sin volver a preguntar.
+    """
+    raw = str(kind or "").strip().lower()
+    toggle_mode = raw == ""
+    want = normalise_reaction(raw)
+
     begin_immediate(session)
     post = session.get(SocialPost, int(post_id))
     if post is None or post.deleted_at is not None:
@@ -352,34 +440,165 @@ def toggle_like(session: Session, *, user: User, post_id: int) -> dict:
         )
     ).scalar_one_or_none()
 
-    if existing is not None:
+    if existing is None:
+        # Sin reaccion previa se crea con la elegida (o el pulgar en modo
+        # alternar). Los dos modos coinciden en este caso.
+        session.add(
+            PostLike(
+                post_id=post.id,
+                user_id=user.id,
+                kind=want,
+                created_at=_utcnow(),
+            )
+        )
+    elif toggle_mode or normalise_reaction(existing.kind) == want:
         session.delete(existing)
-        liked = False
     else:
-        session.add(PostLike(post_id=post.id, user_id=user.id, created_at=_utcnow()))
-        liked = True
+        existing.kind = want
+
+    try:
+        session.flush()
+    except IntegrityError:
+        # Dos peticiones a la vez: la segunda choca con el indice unico. No se
+        # inventa un estado: se lee el que quedo y se devuelve ese.
+        session.rollback()
+        return _reaction_state(session, post.id, user.id)
+
+    session.commit()
+    return _reaction_state(session, post.id, user.id)
+
+
+def _reaction_state(session: Session, post_id: int, user_id: int) -> dict:
+    """Estado de reacciones de una publicacion para una cuenta concreta."""
+    return {
+        "post_id": int(post_id),
+        "liked": has_liked(session, post_id=post_id, user_id=user_id),
+        "likes": like_count(session, post_id),
+        "reaction": my_reaction(session, post_id=post_id, user_id=user_id),
+        "breakdown": reaction_breakdown(session, post_id),
+    }
+
+
+def save_count(session: Session, post_id: int) -> int:
+    """Guardados reales de una publicacion."""
+    return int(
+        session.execute(
+            select(func.count())
+            .select_from(PostSave)
+            .where(PostSave.post_id == int(post_id))
+        ).scalar_one()
+    )
+
+
+def has_saved(session: Session, *, post_id: int, user_id: int) -> bool:
+    """``True`` si esa cuenta ya guardo esa publicacion."""
+    return (
+        session.execute(
+            select(PostSave.id).where(
+                PostSave.post_id == int(post_id), PostSave.user_id == int(user_id)
+            )
+        ).scalar_one_or_none()
+        is not None
+    )
+
+
+def share_count(session: Session, post_id: int) -> int:
+    """Compartidos reales de una publicacion.
+
+    Cuenta gestos, no personas: compartir dos veces es compartir dos veces. La
+    interfaz lo rotula como "compartidos", que es lo que la fila mide.
+    """
+    return int(
+        session.execute(
+            select(func.count())
+            .select_from(PostShare)
+            .where(PostShare.post_id == int(post_id))
+        ).scalar_one()
+    )
+
+
+def toggle_save(session: Session, *, user: User, post_id: int) -> dict:
+    """Guarda o deja de guardar ``post_id`` para ``user``.
+
+    Alterna, como la reaccion: un segundo toque retira el guardado. Va bajo
+    ``BEGIN IMMEDIATE`` porque leer el estado y escribirlo es una carrera si el
+    usuario toca dos veces. El indice unico es la red de seguridad: si dos
+    peticiones coinciden, la segunda choca y se lee el estado que quedo en vez
+    de inventar uno.
+    """
+    begin_immediate(session)
+    post = session.get(SocialPost, int(post_id))
+    if post is None or post.deleted_at is not None:
+        session.rollback()
+        raise SocialGraphError("no_encontrada", "Esa publicacion no existe.")
+
+    existing = session.execute(
+        select(PostSave).where(
+            PostSave.post_id == post.id, PostSave.user_id == user.id
+        )
+    ).scalar_one_or_none()
+    if existing is None:
+        session.add(PostSave(post_id=post.id, user_id=user.id, created_at=_utcnow()))
+    else:
+        session.delete(existing)
 
     try:
         session.flush()
     except IntegrityError:
         session.rollback()
-        return {
-            "post_id": post.id,
-            "liked": has_liked(session, post_id=post.id, user_id=user.id),
-            "likes": like_count(session, post.id),
-        }
+        return _save_state(session, post.id, user.id)
 
     session.commit()
-    return {"post_id": post.id, "liked": liked, "likes": like_count(session, post.id)}
+    return _save_state(session, post.id, user.id)
+
+
+def record_share(
+    session: Session, *, post_id: int, user: User | None = None
+) -> dict:
+    """Registra un compartido real de ``post_id`` y devuelve el total.
+
+    Sin sesion tambien cuenta: el gesto ocurrio de verdad y el visitante lo
+    puede ver en su propia pantalla, asi que el total que se le devuelve es el
+    real, no el suyo. Lo que no se hace es atribuir ese compartido a una cuenta
+    que no se tiene.
+    """
+    begin_immediate(session)
+    post = session.get(SocialPost, int(post_id))
+    if post is None or post.deleted_at is not None:
+        session.rollback()
+        raise SocialGraphError("no_encontrada", "Esa publicacion no existe.")
+    session.add(
+        PostShare(
+            post_id=post.id,
+            user_id=(user.id if user is not None else None),
+            created_at=_utcnow(),
+        )
+    )
+    session.flush()
+    total = share_count(session, post.id)
+    session.commit()
+    return {"post_id": int(post.id), "shares": total}
+
+
+def _save_state(session: Session, post_id: int, user_id: int) -> dict:
+    """Estado de guardados de una publicacion para una cuenta concreta."""
+    return {
+        "post_id": int(post_id),
+        "saved": has_saved(session, post_id=post_id, user_id=user_id),
+        "saves": save_count(session, post_id),
+    }
 
 
 def social_counts_for(
     session: Session, post_ids: list[int], *, viewer_id: int | None = None
 ) -> dict[int, dict]:
-    """Comentarios y reacciones de varias publicaciones, en dos consultas.
+    """Comentarios y reacciones de varias publicaciones, en pocas consultas.
 
     Se resuelve en lote y no una consulta por publicacion: el feed pinta hasta 30
-    tarjetas y un bucle dejaria 60 consultas por carga.
+    tarjetas y un bucle dejaria 60 consultas por carga. Ademas del total, cada
+    entrada trae el **desglose** por tipo de reaccion y **cual** puso el
+    visitante, para que el resumen estilo Facebook (los emotes apilados con el
+    numero) se pinte sin una peticion extra.
     """
     ids = [int(i) for i in post_ids]
     if not ids:
@@ -391,37 +610,76 @@ def social_counts_for(
         .group_by(PostComment.post_id)
     ).all()
     like_rows = session.execute(
-        select(PostLike.post_id, func.count())
+        select(PostLike.post_id, PostLike.kind, func.count())
         .where(PostLike.post_id.in_(ids))
-        .group_by(PostLike.post_id)
+        .group_by(PostLike.post_id, PostLike.kind)
     ).all()
-    comments = {int(pid): int(n) for pid, n in comment_rows}
-    likes = {int(pid): int(n) for pid, n in like_rows}
+    save_rows = session.execute(
+        select(PostSave.post_id, func.count())
+        .where(PostSave.post_id.in_(ids))
+        .group_by(PostSave.post_id)
+    ).all()
+    share_rows = session.execute(
+        select(PostShare.post_id, func.count())
+        .where(PostShare.post_id.in_(ids))
+        .group_by(PostShare.post_id)
+    ).all()
 
-    mine: set[int] = set()
+    comments = {int(pid): int(n) for pid, n in comment_rows}
+    saves = {int(pid): int(n) for pid, n in save_rows}
+    shares = {int(pid): int(n) for pid, n in share_rows}
+    # Un diccionario por publicacion con la cuenta de cada tipo de reaccion. El
+    # desglose se arma luego en el orden del catalogo, no en el que devuelva la
+    # base, para que los emotes salgan siempre igual.
+    by_kind: dict[int, dict[str, int]] = {}
+    for pid, kind, n in like_rows:
+        bucket = by_kind.setdefault(int(pid), {})
+        key = normalise_reaction(kind)
+        bucket[key] = bucket.get(key, 0) + int(n)
+
+    mine: dict[int, str] = {}
+    saved: set[int] = set()
     if viewer_id:
-        mine = {
+        for pid, kind in session.execute(
+            select(PostLike.post_id, PostLike.kind).where(
+                PostLike.post_id.in_(ids), PostLike.user_id == int(viewer_id)
+            )
+        ).all():
+            mine[int(pid)] = normalise_reaction(kind)
+        saved = {
             int(pid)
             for (pid,) in session.execute(
-                select(PostLike.post_id).where(
-                    PostLike.post_id.in_(ids), PostLike.user_id == int(viewer_id)
+                select(PostSave.post_id).where(
+                    PostSave.post_id.in_(ids), PostSave.user_id == int(viewer_id)
                 )
             ).all()
         }
 
-    return {
-        pid: {
+    result: dict[int, dict] = {}
+    for pid in ids:
+        counts = by_kind.get(pid, {})
+        result[pid] = {
             "comments": comments.get(pid, 0),
-            "likes": likes.get(pid, 0),
+            "likes": sum(counts.values()),
             "liked": pid in mine,
+            "reaction": mine.get(pid, ""),
+            "saves": saves.get(pid, 0),
+            "saved": pid in saved,
+            "shares": shares.get(pid, 0),
+            "breakdown": [
+                {**item, "count": counts[item["key"]]}
+                for item in REACTIONS
+                if counts.get(item["key"])
+            ],
         }
-        for pid in ids
-    }
+    return result
 
 
 __all__ = [
+    "DEFAULT_REACTION",
     "MAX_COMMENT_LENGTH",
     "MAX_LIKES_PER_POST",
+    "REACTIONS",
     "SocialGraphError",
     "add_comment",
     "comments_for",
@@ -431,9 +689,18 @@ __all__ = [
     "followers_of",
     "following_of",
     "has_liked",
+    "has_saved",
     "is_following",
     "like_count",
+    "my_reaction",
+    "normalise_reaction",
+    "reaction_breakdown",
+    "reaction_meta",
+    "record_share",
+    "save_count",
+    "share_count",
     "social_counts_for",
     "toggle_like",
+    "toggle_save",
     "unfollow",
 ]

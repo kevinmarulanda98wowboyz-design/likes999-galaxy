@@ -97,6 +97,7 @@ def _restore_settings():
         "test_mode",
         "session_secret",
         "session_ttl_seconds",
+        "account_session_ttl_seconds",
         "session_cookie_secure",
         "public_reads_per_hour",
         "public_writes_per_hour",

@@ -21,15 +21,24 @@ from sqlalchemy.orm import Session
 from . import chrome
 from .brand import BRAND
 from .db import User
+from .dispatch_state import (
+    ACTIVE_SYSTEM,
+    CONNECTED,
+    CONNECTED_LINE,
+    CONTROLLED_LINE,
+    is_simulating,
+)
 from .html import esc
 from .profile_page import (
     DEFAULT_AVATAR,
     _stat,
     avatar_svg,
     cover_svg,
+    frame_shape_attr,
     frame_style,
     is_valid_avatar,
     nickname_for,
+    resolve_cover,
 )
 
 #: Tope del directorio. Es una pagina publica: se acota para que no pueda
@@ -39,10 +48,12 @@ MAX_DIRECTORY = 60
 
 def _avatar_block(user: User) -> str:
     """Avatar con su marco, igual que en el feed y el perfil."""
-    frame_css = frame_style(str(user.frame or ""))
+    frame_key = str(user.frame or "")
+    frame_css = frame_style(frame_key)
     style = f' style="{frame_css}"' if frame_css else ""
     return (
-        f'<span class="dcard-av"{style} aria-hidden="true">'
+        f'<span class="dcard-av"{frame_shape_attr(frame_key)}{style} '
+        'aria-hidden="true">'
         + avatar_svg(str(user.avatar or ""), size=64)
         + "</span>"
     )
@@ -83,12 +94,18 @@ def directory_page(
         name = nickname_for(
             {"display_name": person.display_name, "first_name": person.first_name}
         )
-        bio = (person.bio or "").strip()
+        is_private = bool(person.is_private)
+        # Un perfil restringido sigue apareciendo en el directorio (la cuenta
+        # existe y es oficial) pero se marca como tal y no se pinta su bio: es
+        # justo el dato que su dueno quiso reservar.
+        bio = "" if is_private else (person.bio or "").strip()
         meta = "Cuenta oficial"
         if person.country:
             meta += f" · {esc(person.country)}"
+        if is_private:
+            meta += ' · <span class="drestricted">Perfil restringido</span>'
         action = ""
-        if viewer_id and person.id != viewer_id:
+        if viewer_id and person.id != viewer_id and not is_private:
             action = (
                 f'<form method="post" action="/cuenta/perfil/{int(person.id)}/seguir">'
                 f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
@@ -124,9 +141,9 @@ def directory_page(
             active="perfiles", user=user, notifications=notifications, unread=unread
         )
         + '<main class="wrap">'
-        '<h1 class="gx-title">Perfiles oficiales</h1>'
-        '<p class="gx-sub">Cuentas con la insignia oficial. La concede el equipo; '
-        "ninguna se autoconcede el sello.</p>"
+        '<div class="pagehead"><h1 class="gx-title">Perfiles oficiales</h1>'
+        '<p class="pagehead-sub">Cuentas con la insignia oficial. La concede el '
+        "equipo; ninguna se autoconcede el sello.</p></div>"
         '<div class="dgrid">'
         + body
         + "</div></main>"
@@ -148,6 +165,7 @@ def _movement_rows(history: list[dict]) -> str:
             f'<span class="plr">UID {esc(entry.get("uid", ""))}'
             f'{" · " + esc(entry.get("region", "")) if entry.get("region") else ""}</span>'
             f'<span class="pla {esc(entry.get("tone", ""))}">'
+            '<span class="hdot" aria-hidden="true"></span>'
             f'{esc(entry.get("status_text", ""))}</span>'
             f'<span class="pld">{esc(entry.get("created_at", ""))}</span></li>'
         )
@@ -165,9 +183,129 @@ def _credit_rows(ledger: list[dict]) -> str:
             '<li class="plit">'
             f'<span class="plr">{esc(entry.get("reason", ""))}</span>'
             f'<span class="pla {"ok" if amount >= 0 else "warn"}">'
+            '<span class="hdot" aria-hidden="true"></span>'
             f"{sign}{amount}</span></li>"
         )
     return rows
+
+
+def _history_filter(*, has_requests: bool, has_credits: bool) -> str:
+    """Barra de filtrado rapido del historial, sin JavaScript.
+
+    Son tres ``<input type="radio">`` nativos que la hoja de estilos lee con
+    ``:checked``. Al ser controles reales, se recorren con las flechas del
+    teclado y el lector de pantalla los anuncia; un ``role="tab"`` sobre un
+    ``<div>`` no haria ninguna de las dos cosas. Los radios van antes de la barra
+    porque el CSS los alcanza con ``~``.
+
+    El estado del filtro es solo de presentacion: no toca ningun dato ni pide
+    nada al servidor. Solo se ofrece la pestana de un tipo de actividad si esa
+    actividad existe, para no llevar a un panel vacio.
+    """
+    req_tab = (
+        '<label class="hftab" for="hflt-req">Solicitudes</label>'
+        if has_requests
+        else ""
+    )
+    crd_tab = (
+        '<label class="hftab" for="hflt-crd">Creditos</label>' if has_credits else ""
+    )
+    # Con un solo tipo de actividad no hay nada que filtrar: se pinta la barra
+    # igualmente para no dejar un hueco, pero con una sola pestana activa.
+    cols = 1 + (1 if has_requests else 0) + (1 if has_credits else 0)
+    return (
+        f'<div class="hfilter" data-cols="{cols}">'
+        '<input class="sr" type="radio" name="hflt" id="hflt-all" checked>'
+        + ('<input class="sr" type="radio" name="hflt" id="hflt-req">' if has_requests else "")
+        + ('<input class="sr" type="radio" name="hflt" id="hflt-crd">' if has_credits else "")
+        + '<div class="hfbar">'
+        '<span class="hfink" aria-hidden="true"></span>'
+        '<label class="hftab" for="hflt-all">Todo</label>'
+        + req_tab
+        + crd_tab
+        + "</div>"
+    )
+
+
+def _history_panel(*, kind: str, path: str, title: str, rows: str) -> str:
+    """Panel de actividad con estetica de terminal.
+
+    La barra superior imita la de una consola (tres luces y una ruta), pero es
+    puro CSS y marcado decorativo: la ruta es el nombre real de la seccion, no
+    una ruta de fichero inventada.
+    """
+    return (
+        f'<section class="hpanel" data-kind="{esc(kind)}">'
+        '<div class="hterm-bar" aria-hidden="true">'
+        "<i></i><i></i><i></i>"
+        f'<span class="hterm-path">{esc(path)}</span></div>'
+        f'<h2 class="gx-sub">{esc(title)}</h2>'
+        f'<ul class="plist">{rows}</ul></section>'
+    )
+
+
+def _news_rail(items: list[dict] | None) -> str:
+    """Cinta de noticias en vivo. Marquesina sin JS, con la pista duplicada.
+
+    Cada elemento es un hecho real que el backend conoce (un comunicado de la
+    casa, una cuenta oficial nueva). Si no hay ninguno, la cinta no se pinta:
+    una marquesina vacia girando no informa de nada. La pista se emite dos veces
+    porque la animacion la desplaza al 50%: al llegar al final del primer juego
+    el segundo ocupa su lugar y el bucle es continuo, sin salto.
+    """
+    if not items:
+        return ""
+    def one(item: dict) -> str:
+        ic = chrome.icon(item.get("icon") or "spark")
+        return (
+            '<span class="nritem">'
+            f'<span class="nric" aria-hidden="true">{ic}</span>'
+            f'<b>{esc(item.get("title", ""))}</b> {esc(item.get("text", ""))}</span>'
+        )
+
+    track = "".join(one(i) for i in items)
+    return (
+        '<div class="newsrail" role="marquee" aria-label="Novedades en vivo">'
+        '<span class="nrtag"><span class="nrdot" aria-hidden="true"></span>En vivo</span>'
+        '<div class="nrtrack" aria-hidden="true">' + track + track + "</div>"
+        "</div>"
+    )
+
+
+def _history_banner(*, user: dict | None, stats: dict | None) -> str:
+    """Cabecera cinematografica del Historial.
+
+    Bloque 3D de cristal con filo dorado. Las cifras que muestra salen de
+    ``stats`` (hechos reales de la cuenta); si no hay datos no se inventan
+    numeros: la banda se pinta sin las celdas.
+    """
+    cells = ""
+    if stats:
+        pairs = [
+            ("Solicitudes", stats.get("requests")),
+            ("Movimientos", stats.get("movements")),
+            ("Creditos", stats.get("credits")),
+            ("Seguidores", stats.get("followers")),
+        ]
+        cells = "".join(
+            f'<span class="hcstat"><span class="k">{esc(k)}</span>'
+            f'<span class="v">{int(v)}</span></span>'
+            for k, v in pairs
+            if v is not None
+        )
+    if cells:
+        cells = f'<div class="hcstats">{cells}</div>'
+    kicker = "Mi actividad" if user else "Actividad de la cuenta"
+    return (
+        '<section class="hcinema" aria-label="Historial">'
+        f'<span class="hcmark" aria-hidden="true">{chrome.icon("clock")}</span>'
+        f'<p class="hck">{esc(kicker)}</p>'
+        "<h1>Historial<em> GRIID.online</em></h1>"
+        '<p class="hcs">Solo hechos registrados: cada estado sale de una medicion '
+        "real del contador, nunca de un mensaje de exito.</p>"
+        + cells
+        + "</section>"
+    )
 
 
 def history_page(
@@ -177,6 +315,8 @@ def history_page(
     ledger: list[dict] | None = None,
     notifications: list[dict] | None = None,
     unread: int = 0,
+    stats: dict | None = None,
+    news: list[dict] | None = None,
 ) -> str:
     """Historial de la propia cuenta: solicitudes y creditos.
 
@@ -196,11 +336,22 @@ def history_page(
             "</div></div>"
         )
     else:
+        has_req = bool(history)
+        has_crd = bool(ledger)
         inner = (
-            '<section class="hcard"><h2 class="gx-sub">Solicitudes registradas</h2>'
-            f'<ul class="plist">{_movement_rows(history or [])}</ul></section>'
-            '<section class="hcard"><h2 class="gx-sub">Movimientos de creditos</h2>'
-            f'<ul class="plist">{_credit_rows(ledger or [])}</ul></section>'
+            _history_filter(has_requests=has_req, has_credits=has_crd)
+            + _history_panel(
+                kind="req",
+                path="solicitudes",
+                title="Solicitudes registradas",
+                rows=_movement_rows(history or []),
+            )
+            + _history_panel(
+                kind="crd",
+                path="creditos",
+                title="Movimientos de creditos",
+                rows=_credit_rows(ledger or []),
+            )
         )
 
     return (
@@ -213,9 +364,8 @@ def history_page(
             active="historial", user=user, notifications=notifications, unread=unread
         )
         + '<main class="wrap">'
-        '<h1 class="gx-title">Historial</h1>'
-        '<p class="gx-sub">Solo hechos registrados: cada estado sale de una '
-        "medicion real del contador, nunca de un mensaje de exito.</p>"
+        + _history_banner(user=user, stats=stats)
+        + _news_rail(news)
         + inner
         + "</main>"
         + chrome.footer()
@@ -228,8 +378,8 @@ def history_page(
 _FAQ: tuple[tuple[str, str], ...] = (
     (
         "Se envian likes reales?",
-        "No. Mientras no exista un proveedor autorizado, el despacho esta "
-        "cerrado y no se envia nada. Puedes registrar y seguir tu solicitud.",
+        "No. Mientras no exista un proveedor autorizado, el envio real esta "
+        "apagado y no se envia ningun like. Puedes registrar y seguir tu solicitud.",
     ),
     (
         "Pedis mi contrasena o un codigo?",
@@ -262,11 +412,15 @@ def support_page(
     unread: int = 0,
 ) -> str:
     """Soporte: preguntas frecuentes y estado real del servicio."""
-    state = (
-        "Hay un proveedor autorizado y operativo."
-        if provider_available
-        else "Sin proveedor autorizado: el envio real esta deshabilitado."
-    )
+    if provider_available:
+        state = CONNECTED + ": " + CONNECTED_LINE
+    elif is_simulating():
+        state = ACTIVE_SYSTEM + ": " + CONTROLLED_LINE
+    else:
+        state = (
+            "Sin proveedor autorizado y sin entorno controlado: el envio real "
+            "esta apagado."
+        )
     faq = "".join(
         f'<details class="faq"><summary>{esc(q)}</summary>'
         f'<p class="gx-dim">{esc(a)}</p></details>'
@@ -279,11 +433,16 @@ def support_page(
             description="Preguntas frecuentes y estado del servicio.",
         )
         + chrome.header(
-            active="soporte", user=user, notifications=notifications, unread=unread
+            active="soporte",
+            user=user,
+            notifications=notifications,
+            unread=unread,
+            right=chrome.back_chip(),
         )
         + '<main class="wrap">'
-        '<h1 class="gx-title">Soporte</h1>'
-        f'<p class="gx-sub"><span class="hud-dot"></span> {esc(state)}</p>'
+        '<div class="pagehead"><h1 class="gx-title">Soporte</h1>'
+        f'<p class="pagehead-sub"><span class="hud-dot"></span> {esc(state)}</p>'
+        "</div>"
         '<div class="faqlist">'
         + faq
         + "</div>"
@@ -345,6 +504,7 @@ def profile_public_page(
 
     frame_css = frame_style(frame_key)
     frame_attr = f' style="{frame_css}"' if frame_css else ""
+    frame_shape = frame_shape_attr(frame_key)
     # Sin avatar elegido se cae al paquete oficial (el primero de la coleccion),
     # no a unas iniciales: el perfil siempre muestra un personaje de la casa.
     if not is_valid_avatar(avatar_key):
@@ -355,7 +515,7 @@ def profile_public_page(
     if profile.get("is_verified"):
         from .feed_page import verified_badge
 
-        verified = ' <span class="gx-verified-inline">' + verified_badge(size=22) + "</span>"
+        verified = ' <span class="gx-verified-inline">' + verified_badge(size=26) + "</span>"
 
     # El rango solo se pinta si viene resuelto: sin el no hay medalla, que es
     # mejor que una vacia.
@@ -384,7 +544,7 @@ def profile_public_page(
         follow = (
             f'<form method="post" action="/cuenta/perfil/{int(profile["id"])}/dejar-de-seguir">'
             f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
-            '<button class="gx-btn gx-sec" type="submit">Dejar de seguir</button></form>'
+            '<button class="gx-btn gx-sec" type="submit">Siguiendo</button></form>'
         )
     else:
         follow = (
@@ -421,14 +581,19 @@ def profile_public_page(
             description=f"Perfil publico de {nick} en la comunidad.",
         )
         + chrome.header(
-            active="perfiles", user=viewer, notifications=notifications, unread=unread
+            active="perfiles",
+            user=viewer,
+            notifications=notifications,
+            unread=unread,
+            right=chrome.back_chip(),
         )
-        + '<main class="wrap">'
+        + '<main class="wrap pfw">'
         + '<section class="pfhero">'
         + f'<div class="pfcover">{cover_svg(cover_key)}'
-        '<span class="pfcover-veil" aria-hidden="true"></span></div>'
+        '<span class="pfcover-veil" aria-hidden="true"></span>'
+        f'<span class="pfcover-tag">{esc(resolve_cover(cover_key).label)}</span></div>'
         + '<div class="pfid">'
-        + f'<span class="pfav"{frame_attr}>{avatar_html}</span>'
+        + f'<span class="pfav"{frame_shape}{frame_attr}>{avatar_html}</span>'
         + '<div class="pfwho">'
         + f'<h1 class="pfname">{esc(nick)}{verified}'
         + (f'<span class="pfhandle">@{esc(handle)}</span>' if handle else "")
@@ -444,8 +609,80 @@ def profile_public_page(
         + "</div>"
         + f'<div class="pfactions">{follow}</div>'
         + "</section>"
-        + '<h2 class="gx-sub">Publicaciones</h2>'
+        + '<h2 class="pfsec">Publicaciones</h2>'
         + f'<div class="gx-posts">{cards}</div>'
+        + "</main>"
+        + chrome.footer()
+        + "</body></html>"
+    )
+
+
+def profile_restricted_page(
+    *,
+    profile: dict,
+    viewer: dict | None = None,
+    notifications: list[dict] | None = None,
+    unread: int = 0,
+) -> str:
+    """Aviso de perfil restringido, estilo Facebook.
+
+    Se muestra en lugar de la ficha cuando su dueno la restringio. No inventa
+    nada del perfil: ensena solo el nombre publico y el avatar (que ya eran
+    visibles en el directorio) y explica por que el resto esta oculto. Ofrece
+    volver al directorio o entrar, para que la pantalla no sea un callejon sin
+    salida.
+    """
+    nick = nickname_for(profile)
+    avatar_key = str(profile.get("avatar", "") or "")
+    frame_key = str(profile.get("frame", "") or "")
+    if not is_valid_avatar(avatar_key):
+        avatar_key = DEFAULT_AVATAR
+    frame_css = frame_style(frame_key)
+    frame_attr = f' style="{frame_css}"' if frame_css else ""
+    frame_shape = frame_shape_attr(frame_key)
+
+    if viewer is None:
+        cta = (
+            '<a class="gx-btn" href="/cuenta">Entrar y seguir</a>'
+            '<a class="gx-btn gx-sec" href="/perfiles">Ver el directorio</a>'
+        )
+    else:
+        cta = '<a class="gx-btn" href="/perfiles">Ver el directorio</a>'
+
+    return (
+        chrome.head(
+            f"{BRAND.full_name} — Perfil restringido",
+            body_attrs=' class="gx-feed"',
+            description="Este perfil esta restringido por su dueno.",
+        )
+        + chrome.header(
+            active="perfiles",
+            user=viewer,
+            notifications=notifications,
+            unread=unread,
+            right=chrome.back_chip(),
+        )
+        + '<main class="wrap pfw">'
+        + '<section class="pfhero pflock">'
+        + '<div class="pflock-veil" aria-hidden="true">'
+        + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+        '<rect x="4" y="10.5" width="16" height="10" rx="2.5"/>'
+        '<path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>'
+        '<circle cx="12" cy="15.5" r="1.3"/></svg>'
+        + "</div>"
+        + '<div class="pfid">'
+        + f'<span class="pfav"{frame_shape}{frame_attr}>{avatar_svg(avatar_key, size=96)}</span>'
+        + '<div class="pfwho">'
+        + f'<h1 class="pfname">{esc(nick)}'
+        + '<span class="pfhandle">perfil restringido</span></h1>'
+        + "</div></div>"
+        + '<p class="pfbio">Esta persona ha restringido su perfil. Su ficha, sus '
+        "estadisticas y sus publicaciones solo las ve ella. No mostramos nada en su "
+        "lugar: preferimos un aviso honesto a una version recortada que confunda."
+        "</p>"
+        + f'<div class="pfactions">{cta}</div>'
+        + "</section>"
         + "</main>"
         + chrome.footer()
         + "</body></html>"
@@ -457,6 +694,7 @@ __all__ = [
     "directory_page",
     "history_page",
     "profile_public_page",
+    "profile_restricted_page",
     "support_page",
     "verified_accounts",
 ]

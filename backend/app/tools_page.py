@@ -182,7 +182,7 @@ def tools_page(*, nonce: str, user: dict | None = None) -> str:
             description="Herramientas y aplicaciones propias de GRIID.online, en desarrollo.",
         )
         + chrome.header(active="herramientas", user=user)
-        + '<div class="wrap">'
+        + '<main class="wrap">'
         + '<section class="hero">'
         '<div class="kicker">Laboratorio</div>'
         '<h1 class="title">NUESTRAS <em>HERRAMIENTAS</em></h1>'
@@ -211,7 +211,7 @@ def tools_page(*, nonce: str, user: dict | None = None) -> str:
         + f'<div class="grid grid-cards">{cards}</div>'
         + _channels_block()
         + ad_unit_html(nonce=nonce)
-        + "</div>"
+        + "</main>"
         + chrome.footer()
         + "</body></html>"
     )

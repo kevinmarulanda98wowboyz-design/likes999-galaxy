@@ -81,6 +81,14 @@ class TestKeepAliveProbe:
         monkeypatch.setattr(main.db_module, "get_session", _boom)
         assert client.get("/healthz").status_code == 200
 
+    def test_ping_is_the_same_probe_as_healthz(self, client):
+        """``/ping`` existe para los monitores que solo piden esa ruta.
+
+        Debe responder exactamente lo mismo que ``/healthz``: si divergieran,
+        un monitor veria un cuerpo distinto segun la ruta que eligiera.
+        """
+        assert client.get("/ping").json() == client.get("/healthz").json()
+
 
 class TestLikeAmountCeiling:
     """Tope de likes por solicitud: 6.000, la cuota diaria del plan Elite."""

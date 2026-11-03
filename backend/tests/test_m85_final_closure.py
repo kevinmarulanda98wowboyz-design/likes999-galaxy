@@ -76,9 +76,15 @@ class TestFooterSlot:
         assert "position:fixed" not in html
         assert "z-index" not in html
 
-    def test_the_footer_slot_is_rendered_on_the_console(self, client):
+    def test_the_footer_slot_is_not_rendered_on_the_console(self, client):
+        """El pie de la consola queda limpio: el slot de partners se retiro.
+
+        La consola es una app, no un documento: un recuadro de patrocinio al
+        final no aporta nada y ensuciaba la interfaz. El slot sigue existiendo en
+        la hoja de estilos para las paginas de contenido.
+        """
         body = _strip_scripts(client.get("/galaxy").text)
-        assert "Espacio para partners en el pie" in body
+        assert "Espacio para partners en el pie" not in body
 
     def test_an_unknown_slot_still_renders_nothing(self):
         assert banners.slot_html("no_existe") == ""

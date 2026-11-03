@@ -82,7 +82,7 @@ def session(temp_db):
 def _register(client, email="jugador@example.com", password="contrasena123"):
     return client.post(
         "/cuenta/registro",
-        data={"email": email, "password": password, "csrf_token": ""},
+        data={"email": email, "password": password, "csrf_token": "", "terms": "si"},
         follow_redirects=False,
     )
 
@@ -90,7 +90,7 @@ def _register(client, email="jugador@example.com", password="contrasena123"):
 def _login(client, email="jugador@example.com", password="contrasena123"):
     return client.post(
         "/cuenta/entrar",
-        data={"email": email, "password": password, "csrf_token": ""},
+        data={"email": email, "password": password, "csrf_token": "", "terms": "si"},
         follow_redirects=False,
     )
 

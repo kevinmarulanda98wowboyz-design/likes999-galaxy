@@ -22,25 +22,48 @@ from __future__ import annotations
 import datetime as dt
 
 from . import chrome
+from . import social_graph
 from . import ticker as ticker_mod
 from .ads import ad_unit_html
 from .banners import official_banner
 from .brand import BRAND
+from .dispatch_state import (
+    ACTIVE_SYSTEM,
+    CONNECTED,
+    CONNECTED_LINE,
+    CONTROLLED_LINE,
+    is_simulating,
+)
 from .html import esc
 from .moderation import client_patterns
-from .profile_page import avatar_svg, frame_style, is_valid_avatar
+from .profile_page import (
+    _next_svg_uid,
+    avatar_svg,
+    frame_shape_attr,
+    frame_style,
+    is_valid_avatar,
+)
 
-#: Aviso de estado cuando no hay proveedor autorizado. Se mantiene palabra por
-#: palabra: es el contrato de honestidad que las pruebas fijan.
+#: Aviso de estado cuando no hay proveedor autorizado. El hecho (no se entrega
+#: nada) se mantiene palabra por palabra: es el contrato de honestidad que las
+#: pruebas fijan.
 _UNAVAILABLE_NOTICE = (
-    '<div class="gx-note">Servicio no disponible para entregar likes: no hay '
-    "ningun proveedor autorizado. Puedes registrar y seguir tu solicitud; "
-    "no se enviara ningun like.</div>"
+    '<div class="gx-note">El envio real esta apagado: no hay ningun proveedor '
+    "autorizado. Puedes registrar y seguir tu solicitud; no se enviara ningun "
+    "like.</div>"
+)
+
+#: Con ``dry_run`` encendido el sistema *si* procesa (registro, cooldown, cuota),
+#: asi que "Servicio no disponible" se quedaba corto. Se dice lo que hay: sistema
+#: activo en entorno controlado, y sigue sin prometerse ninguna entrega real.
+_SIMULATION_NOTICE = (
+    '<div class="gx-note gx-warn"><strong>' + ACTIVE_SYSTEM + ":</strong> "
+    + CONTROLLED_LINE + "</div>"
 )
 
 _AVAILABLE_NOTICE = (
-    '<div class="gx-note gx-ok">Hay un proveedor autorizado y operativo. '
-    "Puedes registrar tu solicitud.</div>"
+    '<div class="gx-note gx-ok"><strong>' + CONNECTED + ":</strong> "
+    + CONNECTED_LINE + " Puedes registrar tu solicitud.</div>"
 )
 
 #: Portada de la raiz: el mismo render del tema que usa la consola, servido
@@ -48,23 +71,35 @@ _AVAILABLE_NOTICE = (
 #: declarado, asi que no se enlaza a ningun host externo).
 
 
-def verified_badge(*, size: int = 18, label: str = "Cuenta oficial verificada") -> str:
-    """Insignia de cuenta oficial verificada: un sello con marca de verificacion.
+def verified_badge(*, size: int = 22, label: str = "Cuenta oficial verificada") -> str:
+    """Insignia de cuenta oficial verificada, estilo red social.
+
+    Es un disco azul con degradado, filo claro y una marca blanca gruesa: la
+    forma que ya reconoce cualquiera de un vistazo, en vez de un sello poligonal
+    que a tamano pequeno se lee como una mancha. El tamano por defecto sube a 22
+    px para que la marca se distinga sin acercarse.
 
     Es un SVG en linea (sin peticion de red, sin dependencia de fuente) con
     ``role="img"`` y un ``<title>`` accesible, para que el distintivo se anuncie
     tambien a quien usa lector de pantalla en vez de quedar como decoracion.
     """
+    s = int(size)
+    uniq = _next_svg_uid()
     return (
         f'<span class="gx-verified" role="img" aria-label="{esc(label)}" '
         f'title="{esc(label)}">'
-        f'<svg viewBox="0 0 24 24" width="{int(size)}" height="{int(size)}" '
-        'fill="none" aria-hidden="true">'
-        '<path d="M12 2.4l2.2 1.6 2.7-.2 1 2.5 2.3 1.4-.7 2.6.7 2.6-2.3 1.4-1 2.5'
-        '-2.7-.2L12 21.6l-2.2-1.6-2.7.2-1-2.5-2.3-1.4.7-2.6-.7-2.6 2.3-1.4 1-2.5'
-        ' 2.7.2L12 2.4Z" fill="currentColor"/>'
-        '<path d="M8.6 12.2l2.3 2.3 4.5-4.6" stroke="#fff" stroke-width="1.9" '
-        'stroke-linecap="round" stroke-linejoin="round"/>'
+        f'<svg viewBox="0 0 24 24" width="{s}" height="{s}" aria-hidden="true">'
+        # Id unico por instancia: la misma insignia repetida en una lista de
+        # comentarios emitia varios <defs> con el mismo id, y el navegador
+        # resolvia todos contra el primero.
+        f'<defs><linearGradient id="gxv-{s}-{uniq}" x1="0" y1="0" x2="0" y2="1">'
+        '<stop offset="0" stop-color="#4CA0FF"/><stop offset=".5" stop-color="#1877F2"/>'
+        '<stop offset="1" stop-color="#0B5FD0"/></linearGradient></defs>'
+        f'<circle cx="12" cy="12" r="11" fill="url(#gxv-{s}-{uniq})"/>'
+        '<circle cx="12" cy="12" r="11" fill="none" stroke="#fff" '
+        'stroke-opacity=".28" stroke-width="1.2"/>'
+        '<path d="M7.1 12.4l3.1 3.1 6.7-6.9" fill="none" stroke="#fff" '
+        'stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'
         "</svg></span>"
     )
 
@@ -121,6 +156,51 @@ def _likes_breakdown(post: dict) -> str:
             f'<span class="gx-likes-total">acumulado {total:,}</span>'.replace(",", ".")
         )
     return f'<div class="gx-likesrow">{chip}{extra}</div>'
+
+
+def _reaction_icons() -> str:
+    """Icono SVG de una reaccion, en linea.
+
+    Se dibuja a mano: nada de emoji como imagen ni de fuentes externas, porque
+    la CSP es ``default-src 'none'``. El color lo pone el contenedor con la
+    variable ``--rc``; el nombre accesible de la reaccion viaja en el ``title``
+    del resumen, no aqui (el icono es decorativo, ``aria-hidden``).
+    """
+    return (
+        '<svg class="gx-rx" viewBox="0 0 24 24" width="18" height="18" '
+        'fill="none" stroke="currentColor" stroke-width="1.9" '
+        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<circle cx="12" cy="12" r="9.2"/>'
+        '<path d="M8.4 13.6c.9 1.6 2.1 2.4 3.6 2.4s2.7-.8 3.6-2.4"/>'
+        '<path d="M9 9.6h.01M15 9.6h.01"/></svg>'
+    )
+
+
+def _reaction_summary(post_id: int, likes: int, breakdown: list[dict]) -> str:
+    """Resumen estilo Facebook: los emotes apilados y el total de reacciones.
+
+    Se pinta solo cuando hay reacciones reales. Cada emote va con su color (el
+    ``tone`` del catalogo del servidor, no un color elegido en la vista) y el
+    numero es el total de personas que reaccionaron, no la suma de toques: el
+    servidor garantiza una reaccion por cuenta y publicacion.
+    """
+    if not likes:
+        return ""
+    icons = "".join(
+        f'<span class="gx-rico" style="--rc:{esc(item["tone"])}" '
+        f'aria-hidden="true">{_reaction_icon(item["key"])}</span>'
+        for item in (breakdown or [])[:3]
+    )
+    names = ", ".join(
+        f'{esc(item["label"])} ({int(item["count"])})' for item in (breakdown or [])
+    )
+    return (
+        f'<div class="gx-rsum" data-rsum="{int(post_id)}" '
+        f'title="{esc(names)}">'
+        f'<span class="gx-rstack">{icons}</span>'
+        f'<span class="gx-rtotal">{int(likes):,}</span>'.replace(",", ".")
+        + "</div>"
+    )
 
 
 def _official_chip(post: dict) -> str:
@@ -191,13 +271,21 @@ def _post_card(
     likes = int(social.get("likes") or 0)
     comments = int(social.get("comments") or 0)
     liked = bool(social.get("liked"))
+    breakdown = list(social.get("breakdown") or [])
+    my_kind = str(social.get("reaction") or ("like" if liked else ""))
+    saves = int(social.get("saves") or 0)
+    saved = bool(social.get("saved"))
+    shares = int(social.get("shares") or 0)
 
     verified = bool(author.get("is_verified"))
-    frame_css = frame_style(str(author.get("frame") or ""))
+    frame_key = str(author.get("frame") or "")
+    frame_css = frame_style(frame_key)
     # El marco elegido se aplica sobre el contenedor del avatar. El aro de
     # verificado es otro estado distinto; el marco va por estilo inline para no
-    # declarar una clase por cada color de la coleccion.
+    # declarar una clase por cada color de la coleccion. ``data-frame`` solo
+    # aparece en los marcos de recompensa, que llevan geometria propia.
     av_style = f' style="{frame_css}"' if frame_css else ""
+    av_frame = frame_shape_attr(frame_key)
     av_cls = "gx-av" + (" gx-av-ver" if verified and not frame_css else "")
     author_id = int(author.get("id") or 0)
     if author_id:
@@ -210,18 +298,21 @@ def _post_card(
     return (
         f'<article class="gx-post" id="post-{int(post_id)}">'
         '<div class="gx-head">'
-        f'<div class="{av_cls}"{av_style} aria-hidden="true">'
+        f'<div class="{av_cls}"{av_frame}{av_style} aria-hidden="true">'
         f'{_avatar_html(author.get("avatar"), name, size=44, cls="avsvg")}</div>'
         '<div class="gx-who">'
         f'<div class="gx-nameline">{name_html}{badge}'
         f'{_official_chip(post)}{_follow_button(follow_target, author_id, csrf)}</div>'
         f'<div class="gx-meta">{handle_html}{" &middot; " if handle_html else ""}{meta}</div>'
         "</div></div>"
+        '<div class="gx-body">'
         f'<p class="gx-text">{esc(post.get("body"))}</p>'
         f'{_post_media(post)}'
         f'{_likes_breakdown(post)}'
-        f'{_social_bar(post_id=post_id, likes=likes, comments=comments, liked=liked, csrf=csrf, can_interact=can_interact)}'
+        f'{_reaction_summary(post_id, likes, breakdown)}'
+        f'{_social_bar(post_id=post_id, likes=likes, comments=comments, liked=liked, my_kind=my_kind, csrf=csrf, can_interact=can_interact, saves=saves, saved=saved, shares=shares)}'
         f'{_comment_thread(post_id=post_id, comments=social.get("comment_list") or [], csrf=csrf, can_interact=can_interact)}'
+        "</div>"
         f"{remove}"
         "</article>"
     )
@@ -288,63 +379,137 @@ def _post_media(post: dict) -> str:
     return ""
 
 
+def _reaction_picker(post_id: int, my_kind: str, csrf: str) -> str:
+    """Selector de reacciones: los emotes que aparecen al posarse sobre el boton.
+
+    Es un grupo de formularios POST, uno por reaccion, con la misma ruta que el
+    boton principal y ``kind`` distinto. Sin JavaScript el usuario igual puede
+    reaccionar (los formularios se envian con su boton), solo que sin la
+    animacion de apertura; el comportamiento por defecto no se rompe nunca.
+
+    El estado ``aria-pressed`` marca cual tiene puesta el visitante, y el
+    catalogo viene del servidor: la vista no inventa emojis ni colores.
+    """
+    buttons = []
+    for item in social_graph.REACTIONS:
+        on = " on" if item["key"] == my_kind else ""
+        pressed = "true" if item["key"] == my_kind else "false"
+        buttons.append(
+            f'<form class="gx-rpick-form" method="post" '
+            f'action="/cuenta/feed/{int(post_id)}/me-gusta">'
+            f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+            f'<input type="hidden" name="kind" value="{esc(item["key"])}">'
+            f'<button type="submit" class="gx-rpick-b{on}" '
+            f'style="--rc:{esc(item["tone"])}" '
+            f'aria-pressed="{pressed}" '
+            f'aria-label="{esc(item["label"])}" title="{esc(item["label"])}">'
+            f'{_reaction_icon(item["key"])}</button></form>'
+        )
+    return (
+        f'<div class="gx-rpick" data-rpick="{int(post_id)}" role="group" '
+        f'aria-label="Elige una reaccion">{"".join(buttons)}</div>'
+    )
+
+
 def _social_bar(
     *,
     post_id: int,
     likes: int,
     comments: int,
     liked: bool,
+    my_kind: str,
     csrf: str,
     can_interact: bool,
+    saves: int = 0,
+    saved: bool = False,
+    shares: int = 0,
 ) -> str:
-    """Barra de acciones de una publicacion: reaccionar y comentar.
+    """Barra de acciones de una publicacion: reaccionar, comentar y compartir.
 
-    El corazon es un formulario POST y no un boton con JS: la reaccion es una
-    escritura y sin sesion no puede ocurrir, asi que el estado del servidor es
-    la unica verdad. Con sesion se alterna; sin ella el contador se muestra en
-    solo lectura, que es lo honesto: un visitante no tiene cuenta que reaccionar.
+    El boton de reaccion es un formulario POST y no un boton con JS: la reaccion
+    es una escritura y sin sesion no puede ocurrir, asi que el estado del
+    servidor es la unica verdad. Con sesion, el boton abre el selector de
+    reacciones al posarse o al enfocar (lo hace el CSS, no el JS) y cada emote
+    es su propio formulario. Sin sesion, el contador se muestra en solo lectura,
+    que es lo honesto: un visitante no tiene cuenta con la que reaccionar.
     """
-    label = "Me gusta" if not liked else "Te gusta"
-    count = f'<span class="gx-count">{likes}</span>' if likes else ""
-    ccount = f'<span class="gx-count">{comments}</span>' if comments else ""
+    meta = social_graph.reaction_meta(my_kind) if my_kind else None
+    label = meta["label"] if meta else "Me gusta"
+    tone = meta["tone"] if meta else "#8a8070"
 
     if can_interact:
-        # La accion apunta a ``/cuenta/...``: es el unico prefijo donde el
-        # navegador manda la cookie de cuenta. El contador se pinta siempre (aun
-        # en cero) para que el cliente tenga un nodo estable que actualizar de
-        # forma optimista; sin JS el formulario sigue funcionando igual.
         heart = (
+            f'<div class="gx-rwrap">'
             f'<form class="gx-act gx-likeform" method="post" '
             f'action="/cuenta/feed/{post_id}/me-gusta">'
             f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
             f'<button type="submit" class="gx-like{" on" if liked else ""}" '
+            f'style="--rc:{esc(tone)}" '
             f'aria-pressed="{"true" if liked else "false"}" '
-            f'title="{label}">{_heart_svg()}<span class="gx-lbl">{label}</span>'
+            f'aria-haspopup="true" '
+            f'title="{esc(label)}">{_reaction_icon(my_kind or "like")}'
+            f'<span class="gx-lbl">{esc(label)}</span>'
             f'<span class="gx-count">{likes}</span></button></form>'
+            f'{_reaction_picker(post_id, my_kind, csrf)}'
+            f"</div>"
         )
     else:
+        count = f'<span class="gx-count">{likes}</span>' if likes else ""
         heart = (
             f'<span class="gx-act"><span class="gx-like off">'
-            f"{_heart_svg()}<span>Me gusta</span>{count}</span></span>"
+            f"{_reaction_icon('like')}<span>Me gusta</span>{count}</span></span>"
         )
 
+    ccount = f'<span class="gx-count">{comments}</span>' if comments else ""
+    # Compartir registra un hecho real: el contador que se pinta es el que
+    # devuelve el servidor, no un "+1" optimista. Por eso el boton es POST con
+    # el token de sesion cuando la hay; sin sesion sigue contando (el gesto
+    # ocurre), y el endpoint lo acepta con el limite por IP.
+    scount = f'<span class="gx-count">{shares}</span>' if shares else ""
+    share = (
+        f'<form class="gx-act gx-shareform" method="post" '
+        f'action="/cuenta/feed/{int(post_id)}/compartir">'
+        f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        f'<button type="submit" class="gx-act gx-cmuted gx-share" '
+        f'data-share-post="{int(post_id)}" '
+        f'title="Compartir publicacion">{_share_svg()}'
+        f"<span>Compartir</span>{scount}</button></form>"
+    )
+    # Guardar solo existe con sesion: es una lista personal, y sin cuenta no hay
+    # donde guardarla. El formulario es POST y alterna, como la reaccion.
+    if can_interact:
+        save = (
+            f'<form class="gx-act gx-saveform" method="post" '
+            f'action="/cuenta/feed/{int(post_id)}/guardar">'
+            f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+            f'<button type="submit" class="gx-like gx-save{" on" if saved else ""}" '
+            f'aria-pressed="{"true" if saved else "false"}" '
+            f'title="{"Quitar de guardados" if saved else "Guardar publicacion"}">'
+            f'{_bookmark_svg()}<span class="gx-lbl">'
+            f'{"Guardado" if saved else "Guardar"}</span>'
+            f'{"<span class=\'gx-count\'>" + str(int(saves)) + "</span>" if saves else ""}'
+            f"</button></form>"
+        )
+    else:
+        save = ""
     return (
         '<div class="gx-actions">'
         f"{heart}"
         f'<span class="gx-act gx-cmuted">{_bubble_svg()}<span>Comentarios</span>{ccount}</span>'
-        f'<button type="button" class="gx-act gx-cmuted gx-share" '
-        f'data-share-post="{int(post_id)}" '
-        f'title="Compartir publicacion">{_share_svg()}<span>Compartir</span></button>'
+        f"{save}"
+        f"{share}"
         "</div>"
     )
 
 
 def _comment_avatar(author: dict) -> str:
     """Avatar de un comentario con su marco, si el autor eligio uno."""
-    frame_css = frame_style(str(author.get("frame") or ""))
+    frame_key = str(author.get("frame") or "")
+    frame_css = frame_style(frame_key)
     style = f' style="{frame_css}"' if frame_css else ""
+    frame_attr = frame_shape_attr(frame_key)
     return (
-        f'<span class="gx-cav"{style} aria-hidden="true">'
+        f'<span class="gx-cav"{frame_attr}{style} aria-hidden="true">'
         + _avatar_html(
             author.get("avatar"),
             author.get("display_name") or "Jugador",
@@ -367,7 +532,7 @@ def _comment_thread(
         + _comment_avatar(c.get("author") or {})
         + '<div class="gx-cbody">'
         f'<span class="gx-cname">{esc((c.get("author") or {}).get("display_name") or "Jugador")}</span>'
-        f'{verified_badge(size=13) if (c.get("author") or {}).get("is_verified") else ""}'
+        f'{verified_badge(size=16) if (c.get("author") or {}).get("is_verified") else ""}'
         f'<p class="gx-ctext">{esc(c.get("body"))}</p>'
         "</div></div>"
         for c in comments
@@ -389,12 +554,25 @@ def _comment_thread(
 
 
 def _heart_svg() -> str:
+    """Corazon del pulgar "Me gusta". Se usa para la reaccion ``like``."""
     return (
-        '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" '
-        'stroke="currentColor" stroke-width="2" stroke-linejoin="round" '
+        '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" '
+        'stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" '
         'aria-hidden="true"><path d="M12 20.5S3.5 14.8 3.5 9.2A4.7 4.7 0 0 1 12 6.4'
         'a4.7 4.7 0 0 1 8.5 2.8c0 5.6-8.5 11.3-8.5 11.3Z"/></svg>'
     )
+
+
+def _reaction_icon(key: str) -> str:
+    """Icono de una reaccion concreta.
+
+    El pulgar lleva el corazon de siempre; el resto comparten un trazo generico.
+    Todos heredan el color del contenedor (``--rc``) y son decorativos: el
+    nombre accesible lo pone el boton con ``aria-label``.
+    """
+    if social_graph.normalise_reaction(key) == "like":
+        return _heart_svg()
+    return _reaction_icons()
 
 
 def _bubble_svg() -> str:
@@ -412,6 +590,16 @@ def _share_svg() -> str:
         'stroke="currentColor" stroke-width="2" stroke-linecap="round" '
         'stroke-linejoin="round" aria-hidden="true">'
         '<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 3v12M8 7l4-4 4 4"/>'
+        "</svg>"
+    )
+
+
+def _bookmark_svg() -> str:
+    return (
+        '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" '
+        'stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+        'stroke-linejoin="round" aria-hidden="true">'
+        '<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/>'
         "</svg>"
     )
 
@@ -561,7 +749,14 @@ def _hero(*, user: dict | None = None) -> str:
     """
     greeting = ""
     if user:
-        who = user.get("display_name") or user.get("email") or ""
+        # Nunca el correo completo en un saludo visible: como mucho su parte
+        # local, que es el mismo ultimo recurso que usa el resto del sitio.
+        who = (
+            user.get("display_name")
+            or user.get("first_name")
+            or str(user.get("email") or "").split("@")[0]
+        )
+        who = " ".join(str(who).split())
         if who:
             greeting = f'<p class="gx-kicker">Hola, {esc(who)}</p>'
     return (
@@ -677,44 +872,156 @@ def _uploader_script(nonce: str) -> str:
 
 
 def _optimistic_like_script(nonce: str) -> str:
-    """Reaccion optimista sobre el corazon del feed. Mejora, no seguridad.
+    """Reaccion optimista estilo Facebook. Mejora, no seguridad.
 
-    Intercepta el envio del formulario, pinta el cambio al instante y lo revierte
-    si la peticion falla o el servidor responde con un error. El formulario sigue
-    siendo un POST real: sin JS funciona igual (con recarga), y con JS el estado
-    del servidor manda en cuanto responde. Se emite con el nonce de la respuesta
-    porque la CSP es ``default-src 'none'``; ``connect-src 'self'`` ya permite el
-    ``fetch`` al propio origen.
+    Intercepta el envio de cualquiera de los formularios de reaccion (el boton
+    principal y cada emote del selector), pinta el cambio al instante y lo
+    revierte si la peticion falla. El servidor responde JSON con el estado
+    exacto (total y desglose) y el script lo pinta: lo que se ve al final es lo
+    que quedo guardado, no una suposicion del cliente.
+
+    El formulario sigue siendo un POST real: sin JS funciona igual (con recarga),
+    y el boton principal sin JS no manda ``kind``, con lo que alterna como antes.
+    Se emite con el nonce porque la CSP es ``default-src 'none'``; ``connect-src
+    'self'`` ya permite el ``fetch`` al propio origen.
+    """
+    if not nonce:
+        return ""
+    # Etiquetas del catalogo, para que el cliente muestre el nombre humano de la
+    # reaccion ("Increible") y no su clave ("fire"). Se serializa desde el
+    # servidor: la vista no declara nombres por su cuenta.
+    labels = "{" + ",".join(
+        f'"{item["key"]}":"{item["label"]}"' for item in social_graph.REACTIONS
+    ) + "}"
+    return (
+        f'<script nonce="{esc(nonce)}">'
+        "(function(){"
+        f"var L={labels};"
+        "function label(k){return L[k]||'Me gusta';}"
+        # Pinta un nodo de resumen a partir del desglose que devuelve el servidor.
+        "function summary(card,likes,breakdown){"
+        "if(!card)return;"
+        "var box=card.querySelector('.gx-rsum');"
+        "if(!likes){if(box)box.hidden=true;return;}"
+        "if(!box){"
+        "box=document.createElement('div');box.className='gx-rsum';"
+        "var acts=card.querySelector('.gx-actions');"
+        "if(acts&&acts.parentNode)acts.parentNode.insertBefore(box,acts);else card.appendChild(box);}"
+        "box.hidden=false;box.innerHTML='';"
+        "var stack=document.createElement('span');stack.className='gx-rstack';"
+        "(breakdown||[]).slice(0,3).forEach(function(it){"
+        "var o=document.createElement('span');o.className='gx-rico';"
+        "o.style.setProperty('--rc',it.tone);"
+        "o.appendChild(document.createElement('span'));"
+        "o.firstChild.className='gx-rxdot';"
+        "o.firstChild.style.background=it.tone;"
+        "stack.appendChild(o);});"
+        "var total=document.createElement('span');total.className='gx-rtotal';"
+        "total.textContent=String(likes);"
+        "box.appendChild(stack);box.appendChild(total);}"
+        # Pinta el boton principal y el emote activo del selector.
+        "function paint(card,reaction,likes){"
+        "var b=card.querySelector('.gx-like');"
+        "if(b){"
+        "var on=!!reaction;"
+        "b.classList.toggle('on',on);"
+        "b.setAttribute('aria-pressed',on?'true':'false');"
+        "var c=b.querySelector('.gx-count');if(c)c.textContent=String(likes);"
+        "var l=b.querySelector('.gx-lbl');"
+        "if(l)l.textContent=on?label(reaction):'Me gusta';}"
+        "card.querySelectorAll('.gx-rpick-b').forEach(function(x){"
+        "var k=x.parentNode.querySelector('input[name=kind]');"
+        "var sel=k&&k.value===reaction;"
+        "x.classList.toggle('on',!!sel);"
+        "x.setAttribute('aria-pressed',sel?'true':'false');});}"
+        "document.addEventListener('submit',function(e){"
+        "var f=e.target;"
+        "if(!f||!f.classList||!f.classList.contains('gx-likeform')"
+        "&&!f.classList.contains('gx-rpick-form'))return;"
+        "var card=f.closest('.gx-post');if(!card)return;"
+        "e.preventDefault();"
+        # Estado actual leido del DOM: que reaccion esta marcada y cuantas hay.
+        "var curBtn=card.querySelector('.gx-rpick-b.on');"
+        "var curIn=curBtn?curBtn.parentNode.querySelector('input[name=kind]'):null;"
+        "var cur=curIn?curIn.value:'';"
+        "var likeBtn=card.querySelector('.gx-like');"
+        "var prevLikes=parseInt((likeBtn&&likeBtn.querySelector('.gx-count')||{}).textContent,10)||0;"
+        "var kindInput=f.querySelector('input[name=kind]');"
+        "var kind=kindInput?kindInput.value:'';"
+        "var wasOn=!!cur;"
+        "var next;"
+        "if(!kind){next=wasOn?'':'like';}"
+        "else{next=(cur===kind)?'':kind;}"
+        "var delta=(next&&!wasOn)?1:(!next&&wasOn)?-1:0;"
+        "paint(card,next,Math.max(0,prevLikes+delta));"
+        "var btn=f.querySelector('button');"
+        "if(btn){btn.disabled=true;btn.classList.add('gx-busy');}"
+        "function done(){if(btn){btn.disabled=false;btn.classList.remove('gx-busy');}}"
+        "function send(n){"
+        "fetch(f.action,{method:'POST',body:new FormData(f),"
+        "credentials:'same-origin',redirect:'follow',headers:{'X-Requested-With':'fetch'}})"
+        ".then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.json();})"
+        ".then(function(s){paint(card,s.reaction||'',s.likes||0);"
+        "summary(card,s.likes||0,s.breakdown||[]);done();})"
+        ".catch(function(){if(n>0){setTimeout(function(){send(n-1);},600);return;}"
+        "paint(card,cur,prevLikes);done();});}"
+        "send(1);"
+        "});"
+        # En tactil no hay hover: el primer toque abre el selector y el segundo
+        # elige. En raton, el hover ya lo abre y este codigo no interfiere.
+        "if(matchMedia('(hover:none)').matches){"
+        "document.addEventListener('click',function(e){"
+        "var b=e.target&&e.target.closest?e.target.closest('.gx-like'):null;"
+        "if(!b)return;var w=b.closest('.gx-rwrap');"
+        "if(w&&!w.classList.contains('gx-open')){e.preventDefault();"
+        "document.querySelectorAll('.gx-rwrap.gx-open').forEach(function(o){"
+        "o.classList.remove('gx-open');});w.classList.add('gx-open');}});}"
+        "})();"
+        "</script>"
+    )
+
+
+def _optimistic_save_script(nonce: str) -> str:
+    """Guardado optimista: alterna al instante y confirma con el servidor.
+
+    Mismo criterio que la reaccion: el formulario es un ``POST`` real (sin JS
+    funciona con recarga) y el script solo adelanta el pintado. Lo que queda al
+    final es lo que el servidor confirmo, no una suposicion del cliente: si la
+    peticion falla, se revierte el estado que habia.
+
+    Se emite con el nonce porque la CSP es ``default-src 'none'``; ``connect-src
+    'self'`` ya permite el ``fetch`` al propio origen.
     """
     if not nonce:
         return ""
     return (
         f'<script nonce="{esc(nonce)}">'
         "(function(){"
-        "function paint(f,on){"
-        "var b=f.querySelector('.gx-like');if(!b)return;"
-        "var c=b.querySelector('.gx-count');if(!c)return;"
-        "var n=parseInt(c.textContent,10)||0;"
-        "n=on?n+1:Math.max(0,n-1);c.textContent=String(n);"
-        "b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');"
-        "var l=b.querySelector('.gx-lbl');if(l)l.textContent=on?'Te gusta':'Me gusta';"
-        "}"
+        "function paint(card,saved,saves){"
+        "var b=card.querySelector('.gx-save');if(!b)return;"
+        "b.classList.toggle('on',saved);"
+        "b.setAttribute('aria-pressed',saved?'true':'false');"
+        "var l=b.querySelector('.gx-lbl');if(l)l.textContent=saved?'Guardado':'Guardar';"
+        "var c=b.querySelector('.gx-count');"
+        "if(saves>0){if(!c){c=document.createElement('span');c.className='gx-count';"
+        "b.appendChild(c);}c.textContent=String(saves);}"
+        "else if(c){c.remove();}}"
         "document.addEventListener('submit',function(e){"
-        "var f=e.target;if(!f||!f.classList||!f.classList.contains('gx-likeform'))return;"
+        "var f=e.target;"
+        "if(!f||!f.classList||!f.classList.contains('gx-saveform'))return;"
+        "var card=f.closest('.gx-post');if(!card)return;"
         "e.preventDefault();"
-        "var btn=f.querySelector('.gx-like');"
-        "var wasOn=btn&&btn.classList.contains('on');"
-        "paint(f,!wasOn);"
-        "if(btn){btn.disabled=true;btn.classList.add('gx-busy');}"
-        "function done(){if(btn){btn.disabled=false;btn.classList.remove('gx-busy');}}"
-        "function send(n){"
+        "var btn=f.querySelector('.gx-save');if(!btn)return;"
+        "var wasOn=btn.classList.contains('on');"
+        "var prev=parseInt((btn.querySelector('.gx-count')||{}).textContent,10)||0;"
+        "paint(card,!wasOn,Math.max(0,prev+(wasOn?-1:1)));"
+        "btn.disabled=true;"
         "fetch(f.action,{method:'POST',body:new FormData(f),"
-        "credentials:'same-origin',redirect:'follow',headers:{'X-Requested-With':'fetch'}})"
-        ".then(function(r){if(!r.ok)throw new Error('http '+r.status);done();})"
-        ".catch(function(e){if(n>0){setTimeout(function(){send(n-1);},600);return;}"
-        "paint(f,wasOn);done();});"
-        "}"
-        "send(1);"
+        "credentials:'same-origin',redirect:'follow',"
+        "headers:{'X-Requested-With':'fetch'}})"
+        ".then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.json();})"
+        ".then(function(s){paint(card,!!s.saved,s.saves||0);btn.disabled=false;})"
+        ".catch(function(){paint(card,wasOn,prev);btn.disabled=false;});"
         "});"
         "})();"
         "</script>"
@@ -722,13 +1029,18 @@ def _optimistic_like_script(nonce: str) -> str:
 
 
 def _share_script(nonce: str) -> str:
-    """Comparte la publicacion sin salir de la pagina.
+    """Comparte la publicacion y registra el gesto, sin salir de la pagina.
 
     Antes el boton era un enlace a ``/galaxy#feed``: sacaba al visitante de la
     web publica y lo metia en la consola, el mismo salto de superficie que se
-    corrigio en la barra inferior. Ahora usa la Web Share API cuando existe
-    (movil) y cae al portapapeles con un aviso breve; sin ninguno de los dos no
-    se hace nada, pero tampoco se navega a otro sitio.
+    corrigio en la barra inferior. Ahora el boton es un formulario ``POST`` que
+    registra el compartido real en el servidor y, ademas, abre la Web Share API
+    (movil) o copia el enlace. El contador que queda en pantalla es el total que
+    devuelve el servidor, no un "+1" del cliente: se comparte y se cuenta, en ese
+    orden, para que el numero nunca adelante al hecho.
+
+    El formulario sigue siendo un ``POST`` real: sin JS, enviarlo redirige y el
+    compartido se registra igual (solo se pierde el dialogo nativo del sistema).
     """
     if not nonce:
         return ""
@@ -736,20 +1048,36 @@ def _share_script(nonce: str) -> str:
         f'<script nonce="{esc(nonce)}">'
         "(function(){"
         "function flash(btn,txt){"
-        "var l=btn.querySelector('span:last-child');if(!l)return;"
+        "var l=btn.querySelector('.gx-lbl')||btn.querySelector('span:last-child');"
+        "if(!l)return;"
         "var old=l.textContent;l.textContent=txt;"
         "setTimeout(function(){l.textContent=old;},1600);}"
-        "document.addEventListener('click',function(e){"
-        "var btn=e.target&&e.target.closest?e.target.closest('.gx-share'):null;"
-        "if(!btn)return;"
-        "var url=location.origin+location.pathname+'#post-'+btn.getAttribute('data-share-post');"
-        "var title=document.title;"
-        "if(navigator.share){"
-        "navigator.share({title:title,url:url}).catch(function(){});return;}"
+        "function native(url,title){"
+        "if(navigator.share){navigator.share({title:title,url:url}).catch(function(){});return;}"
         "if(navigator.clipboard&&navigator.clipboard.writeText){"
-        "navigator.clipboard.writeText(url).then(function(){flash(btn,'Enlace copiado');},"
-        "function(){flash(btn,'No se pudo');});return;}"
-        "flash(btn,'Copia la barra');"
+        "navigator.clipboard.writeText(url).catch(function(){});return;}}"
+        "document.addEventListener('submit',function(e){"
+        "var f=e.target;"
+        "if(!f||!f.classList||!f.classList.contains('gx-shareform'))return;"
+        "e.preventDefault();"
+        "var btn=f.querySelector('.gx-share');if(!btn)return;"
+        "var id=btn.getAttribute('data-share-post');"
+        "var url=location.origin+location.pathname+'#post-'+id;"
+        "native(url,document.title);"
+        "btn.disabled=true;"
+        "fetch(f.action,{method:'POST',body:new FormData(f),"
+        "credentials:'same-origin',redirect:'follow',"
+        "headers:{'X-Requested-With':'fetch'}})"
+        ".then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.json();})"
+        ".then(function(s){"
+        # El contador se pinta con el total del servidor. Si no habia contador
+        # (cero compartidos), se crea ahora: el primer gesto es el que lo estrena.
+        "var c=btn.querySelector('.gx-count');"
+        "if(!c){c=document.createElement('span');c.className='gx-count';"
+        "btn.appendChild(c);}"
+        "c.textContent=String(s.shares||0);"
+        "btn.disabled=false;flash(btn,'Compartido');})"
+        ".catch(function(){btn.disabled=false;flash(btn,'No se pudo');});"
         "});"
         "})();"
         "</script>"
@@ -786,7 +1114,12 @@ def feed_page(
     pinta el mini-widget del ranking semanal del Pase Epico y, con ``hall``, el
     Salon de la Fama y la guia de marcos.
     """
-    notice = _AVAILABLE_NOTICE if provider_available else _UNAVAILABLE_NOTICE
+    if provider_available:
+        notice = _AVAILABLE_NOTICE
+    elif is_simulating():
+        notice = _SIMULATION_NOTICE
+    else:
+        notice = _UNAVAILABLE_NOTICE
     if message:
         notice = (
             f'<div class="gx-note {"gx-ok" if message_kind == "ok" else "gx-warn"}">'
@@ -832,8 +1165,17 @@ def feed_page(
     ticker = ticker_mod.toasts_html(toasts or [])
     mod_script = _moderation_script(nonce) if user else ""
     like_script = _optimistic_like_script(nonce) if can_interact else ""
+    save_script = _optimistic_save_script(nonce) if can_interact else ""
     share_script = _share_script(nonce)
     upload_script = _uploader_script(nonce) if user else ""
+    # El overlay del Salón de la Fama solo se emite en la portada (donde se pinta
+    # el bloque). El script se emite con el mismo criterio, para no dejar codigo
+    # suelto cuando no hay overlay.
+    hof_script = ""
+    if official_only and hall is not None:
+        from . import hall_of_fame_page as hof_mod
+
+        hof_script = hof_mod.hall_of_fame_video_script(nonce)
 
     # En la portada (solo oficiales) no se invita a publicar: el muro de los
     # jugadores es Comunidad, y el composer ahi solo confundiria el mensaje de la
@@ -871,13 +1213,14 @@ def feed_page(
                 podiums=hall,
                 csrf=csrf,
             )
+            + hof.hall_of_fame_video_modal()
             + hof.frames_guide()
         )
 
     return (
         chrome.head(BRAND.full_name, body_attrs=' class="gx-feed"')
         + chrome.header(
-            active="", user=user, notifications=notifications, unread=unread
+            active="comunidad", user=user, notifications=notifications, unread=unread
         )
         + '<main class="gx-wrap">'
         + _hero(user=user)
@@ -886,14 +1229,14 @@ def feed_page(
         + '<div class="gx-grid">'
         + '<section class="gx-col">'
         + lead_block
-        + f'<div class="gx-feedlist">{cards}</div>'
+        + f'<div class="gx-posts">{cards}</div>'
         + "</section>"
         + '<aside class="gx-side">'
         + '<div class="gx-card"><h3>Regiones disponibles</h3>'
         + f"<p class='gx-dim'>{regions}</p></div>"
         + '<div class="gx-card"><h3>Que significa la insignia</h3>'
         + "<p class='gx-dim'>El sello "
-        + verified_badge(size=16, label="Ejemplo de sello")
+        + verified_badge(size=20, label="Ejemplo de sello")
         + " distingue a las cuentas oficiales. Lo otorga el equipo de "
         + f"{esc(BRAND.full_name)}; no se puede activar desde el perfil.</p></div>"
         + '<div class="gx-card"><h3>Sin metricas inventadas</h3>'
@@ -907,7 +1250,9 @@ def feed_page(
         + ticker
         + mod_script
         + like_script
+        + save_script
         + share_script
+        + hof_script
         + upload_script
         + chrome.footer()
         + "</body></html>"

@@ -7,7 +7,7 @@ Cubre dos cambios de cierre:
    tener credenciales **no** abre el cobro: la unica puerta sigue siendo
    ``checkout_enabled()``, que ademas exige un proveedor autorizado. El modal
    refleja el estado real (``off`` / ``sandbox`` / ``live``) en vez de decir
-   siempre "Pasarela simulada".
+   siempre un rotulo fijo de simulacion.
 
 2. **``autoDeployTrigger: checksPass``** en ``render.yaml``: un push a ``main``
    despliega solo cuando la CI esta verde.
@@ -100,10 +100,10 @@ class TestPaymentMode:
 # 2. El modal dice la verdad sobre su estado
 # =========================================================================== #
 class TestModalHonesto:
-    def test_sin_credenciales_el_modal_dice_simulada(self, client, restore_payments):
+    def test_sin_credenciales_el_modal_dice_no_habilitado(self, client, restore_payments):
         _set_sandbox("", "")
         body = client.get("/galaxy").text
-        assert "Pasarela simulada" in body
+        assert "Cobro no habilitado" in body
         assert "no cobra nada" in body
 
     def test_con_credenciales_el_modal_dice_sandbox(self, client, restore_payments):
@@ -131,7 +131,7 @@ class TestModalHonesto:
         _set_sandbox("", "")
         body = client.get("/galaxy").text
         assert "Pagar con PayPal" not in body
-        assert "Simular la suscripcion" in body
+        assert "Confirmar el plan" in body
 
     def test_el_boton_nombra_paypal_solo_en_el_ensayo(self, client, restore_payments):
         _set_sandbox("client-id-de-prueba", "client-secret-de-prueba")

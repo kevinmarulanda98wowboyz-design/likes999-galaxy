@@ -185,7 +185,7 @@ def official_banner(*, class_extra: str = "") -> str:
     """
     extra = f" {esc(class_extra)}" if class_extra else ""
     return (
-        f'<aside class="official-banner{extra}" role="complementary" '
+        f'<aside class="official-banner aaa-hud aaa-scan{extra}" role="complementary" '
         'aria-label="Banner oficial de GRIID.online">'
         '<span class="ob-crest" aria-hidden="true">'
         '<svg viewBox="0 0 48 48" width="40" height="40">'

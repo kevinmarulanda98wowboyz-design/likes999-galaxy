@@ -26,7 +26,10 @@ import hmac
 import ipaddress
 import logging
 import secrets
+from base64 import urlsafe_b64encode
+from hashlib import sha256
 from pathlib import Path
+from urllib.parse import quote, urlencode
 
 from fastapi import Body, Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.gzip import GZipMiddleware
@@ -46,15 +49,18 @@ from . import credits
 from . import chrome
 from . import clips
 from . import community_pages
+from . import search_page
 from . import db as db_module
 from . import feed_page
 from . import galaxy_app
 from . import galaxy_web
+from . import google_auth
 from . import hall_of_fame
 from . import missions
 from . import plans
 from . import referrals
 from . import reseller
+from . import seed
 from . import social_feed
 from . import social_graph
 from . import uploads
@@ -275,11 +281,25 @@ def _client_ip(request: Request) -> str:
     Exposed directly to the internet, an attacker can send any value in that
     header, and trusting it would hand them a fresh rate-limit bucket per
     request.
+
+    Cuando se confia en la cabecera, la IP se toma contando desde la **derecha**
+    (``forwarded_for_hops`` posiciones). Nuestro borde anade la ultima entrada y
+    el cliente solo puede anteponer las suyas por la izquierda, asi que la
+    entrada de la derecha es la que no se puede falsificar. Con el valor por
+    defecto (un salto) se lee la ultima; leer la primera dejaria que un visitante
+    eligiera su propia cubeta de limite escribiendo la cabecera, que es
+    exactamente el agujero que ``trust_forwarded_for`` cerrado evita.
     """
     if settings.trust_forwarded_for:
         forwarded = request.headers.get("x-forwarded-for", "")
         if forwarded:
-            return forwarded.split(",")[0].strip()
+            hops = int(settings.forwarded_for_hops or 0)
+            parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+            if parts and hops > 0:
+                # ``hops`` posiciones desde el final; si la cabecera trae menos
+                # entradas de las esperadas, se usa la mas antigua disponible.
+                idx = len(parts) - min(hops, len(parts))
+                return parts[idx]
     return request.client.host if request.client else ""
 
 
@@ -409,6 +429,7 @@ def _csp_header(nonce: str) -> str:
         "style-src 'unsafe-inline'; "
         "font-src 'self'; "
         f"img-src {src('img-src', img_base)}; "
+        "media-src 'self'; "
         f"connect-src {src('connect-src', connect_base)}; "
         "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
         + frame_part
@@ -438,6 +459,12 @@ async def _security_headers(request: Request, call_next):
     url = getattr(request, "url", None)
     if url is not None:
         chrome.set_active_path(url.path)
+    # Los ids de los SVG (avatares, insignias) llevan un contador por proceso
+    # para no repetirse dentro de una pagina. Se reinicia aqui, en el unico
+    # punto por el que pasa toda peticion, para que dos respuestas de la misma
+    # vista salgan identicas byte a byte: sin esto, comparar dos renders del
+    # mismo documento fallaba solo por el sufijo del contador.
+    chrome.reset_svg_uids()
 
     response = await call_next(request)
     for name, value in _SECURITY_HEADERS.items():
@@ -560,6 +587,22 @@ def healthz() -> dict[str, str]:
     No revela nada: es un literal publico y sin estado.
     """
     return {"status": "ok", "service": BRAND.domain}
+
+
+@app.get("/ping")
+def ping() -> dict[str, str]:
+    """Alias de ``/healthz`` para los monitores que solo saben pedir ``/ping``.
+
+    Delega en ``healthz`` a proposito: una sola sonda, un solo cuerpo. Si se
+    copiara el diccionario, el dia que cambie el de ``/healthz`` este se
+    quedaria atras sin que nadie lo note.
+
+    Mantener despierta la instancia es trabajo de un monitor externo que pida
+    esta ruta desde fuera cada pocos minutos: una peticion interna no cuenta como
+    trafico entrante y, con la instancia dormida, el proceso que la haria tampoco
+    esta corriendo. Ver la nota de keep-alive en ``render.yaml``.
+    """
+    return healthz()
 
 
 # --------------------------------------------------------------------------- #
@@ -2647,14 +2690,24 @@ def feed_delete(
 def feed_toggle_like(
     post_id: int,
     request: Request,
+    kind: str = Form(""),
     csrf_presented: str = Form("", alias="csrf_token"),
     session: Session = Depends(get_session),
 ) -> Response:
-    """Alterna la reaccion propia sobre una publicacion.
+    """Aplica la reaccion propia sobre una publicacion.
+
+    ``kind`` es el tipo de reaccion ("like", "love", "fire"...). Sin el, se
+    aplica el pulgar, que es la reaccion historica: el formulario sin JavaScript
+    manda solo el token y sigue funcionando igual que antes.
 
     Escribe bajo ``/cuenta`` porque es el unico prefijo donde el navegador manda
     la cookie de cuenta (esta acotada a ese path por seguridad). Sin sesion no
     hay reaccion posible: no se inventa una identidad de invitado.
+
+    Si la peticion viene de la interfaz optimista (``X-Requested-With: fetch``),
+    responde JSON con el estado resultante (total, desglose y reaccion propia)
+    en vez de redirigir: asi el cliente pinta el resumen exacto que quedo en el
+    servidor sin recargar. Sin esa cabecera, redirige como siempre.
     """
     limited = _public_limit(request, write=True)
     if limited is not None:
@@ -2667,10 +2720,88 @@ def feed_toggle_like(
         raise HTTPException(status_code=403, detail="Token CSRF invalido.")
 
     try:
-        social_graph.toggle_like(session, user=user, post_id=post_id)
+        state = social_graph.toggle_like(
+            session, user=user, post_id=post_id, kind=kind
+        )
     except social_graph.SocialGraphError as exc:
         return _account_redirect(f"/cuenta/feed?ok={exc.code}")
+
+    if request.headers.get("x-requested-with", "").lower() == "fetch":
+        return JSONResponse(state)
     return _account_redirect("/cuenta/feed?ok=reaccionado")
+
+
+@app.post("/cuenta/feed/{post_id}/guardar", response_class=HTMLResponse)
+def feed_toggle_save(
+    post_id: int,
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Guarda o deja de guardar una publicacion, y devuelve el estado real.
+
+    Igual que la reaccion: es una escritura, vive bajo ``/cuenta`` (donde el
+    navegador manda la cookie de cuenta) y sin sesion no ocurre. La interfaz
+    optimista manda ``X-Requested-With: fetch`` y recibe JSON con el total de
+    guardados ya escritos, no una estimacion.
+    """
+    limited = _public_limit(request, write=True)
+    if limited is not None:
+        return limited
+
+    user, token = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta/feed?ok=sin_sesion")
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    try:
+        state = social_graph.toggle_save(session, user=user, post_id=post_id)
+    except social_graph.SocialGraphError as exc:
+        return _account_redirect(f"/cuenta/feed?ok={exc.code}")
+
+    if request.headers.get("x-requested-with", "").lower() == "fetch":
+        return JSONResponse(state)
+    return _account_redirect("/cuenta/feed?ok=guardado")
+
+
+@app.post("/cuenta/feed/{post_id}/compartir", response_class=HTMLResponse)
+def feed_record_share(
+    post_id: int,
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Registra un compartido real de una publicacion.
+
+    Este si cuenta sin sesion: compartir es un gesto que ocurre de verdad aunque
+    quien lo hace no tenga cuenta, y el total que se devuelve es el medido en el
+    servidor. La cookie de cuenta, cuando la hay, solo sirve para atribuir el
+    gesto a esa cuenta; nunca para inventar una.
+
+    El endpoint es ``POST`` y exige el token CSRF de la sesion cuando la hay,
+    porque un ``GET`` que escribe se dispararia con un simple prefetch del
+    navegador y contaria compartidos que nadie hizo.
+    """
+    limited = _public_limit(request, write=True)
+    if limited is not None:
+        return limited
+
+    user, token = _account_user(request, session)
+    # Con sesion se exige CSRF; sin ella no hay token que verificar, y el gesto
+    # se acepta igual (igual que el alta publica). Se limita por IP, que es lo
+    # que de verdad frena el abuso.
+    if user is not None and not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    try:
+        state = social_graph.record_share(session, post_id=post_id, user=user)
+    except social_graph.SocialGraphError as exc:
+        return _account_redirect(f"/cuenta/feed?ok={exc.code}")
+
+    if request.headers.get("x-requested-with", "").lower() == "fetch":
+        return JSONResponse(state)
+    return _account_redirect("/cuenta/feed?ok=compartido")
 
 
 @app.post("/cuenta/feed/{post_id}/comentar", response_class=HTMLResponse)
@@ -2874,6 +3005,29 @@ def public_profile_endpoint(
 
     viewer, token = _account_user(request, session)
     csrf = csrf_token(token) if token else ""
+
+    # Perfil restringido: terceros ven un aviso, nunca la ficha. El dueno si
+    # entra a la suya (no tendria sentido esconderle sus propios datos). La
+    # decision se toma aqui, antes de leer publicaciones, para no filtrar ni un
+    # titulo de lo que la persona quiso reservar.
+    is_owner = bool(viewer and viewer.id == person.id)
+    if bool(person.is_private) and not is_owner:
+        bell, unread = _bell(session, viewer)
+        return HTMLResponse(
+            community_pages.profile_restricted_page(
+                profile={
+                    "id": person.id,
+                    "display_name": person.display_name,
+                    "avatar": person.avatar or "",
+                    "frame": person.frame or "",
+                },
+                viewer=viewer.to_dict() if viewer else None,
+                notifications=bell,
+                unread=unread,
+            ),
+            status_code=200,
+        )
+
     following = bool(
         viewer
         and viewer.id != person.id
@@ -2956,8 +3110,9 @@ def history_endpoint(
         return limited
     user, _token = _account_user(request, session)
     bell, unread = _bell(session, user)
+    news = _history_news(session)
     if user is None:
-        return HTMLResponse(community_pages.history_page())
+        return HTMLResponse(community_pages.history_page(news=news))
     return HTMLResponse(
         community_pages.history_page(
             user=user.to_dict(),
@@ -2965,8 +3120,142 @@ def history_endpoint(
             ledger=_account_ledger(session, user),
             notifications=bell,
             unread=unread,
+            stats=_history_stats(session, user),
+            news=news,
         )
     )
+
+
+def _history_stats(session: Session, user: User) -> dict:
+    """Cifras reales de la cuenta para la cabecera cinematografica.
+
+    Cada numero sale de una fila que existe; ninguno es un valor de adorno. Los
+    seguidores se cuentan de las aristas reales, no de una columna declarada.
+    """
+    counts = social_feed.counts_for_user(session, int(user.id))
+    return {
+        "requests": len(history.for_user(session, user)),
+        "movements": _account_movement_count(session, user),
+        "credits": int(user.credits_balance or 0),
+        "followers": counts.get("followers", 0),
+    }
+
+
+def _history_news(session: Session) -> list[dict]:
+    """Novedades reales para la cinta en vivo.
+
+    Se toman los ultimos comunicados oficiales (publicaciones de cuentas
+    verificadas) y, si faltan, la cuenta oficial como titular. Nunca se inventa
+    un titular: si no hay ningun hecho, la lista vuelve vacia y la cinta no se
+    pinta.
+    """
+    items: list[dict] = []
+    for post in social_feed.feed(session, limit=4, official_only=True):
+        author = (post.get("author") or {}).get("display_name") or "GRIID"
+        body = " ".join(str(post.get("body") or "").split())
+        if not body:
+            continue
+        items.append(
+            {
+                "icon": "spark",
+                "title": author,
+                "text": body[:120] + ("…" if len(body) > 120 else ""),
+            }
+        )
+    # Actividad reciente real, ya anonimizada por ``ticker`` (region, UID
+    # enmascarado y hora): da sensacion de movimiento sin publicar quien pidio.
+    for row in ticker.recent_toasts(session, limit=3):
+        region = row.get("region") or ""
+        items.append(
+            {
+                "icon": "bolt",
+                "title": region or "Comunidad",
+                "text": f"pedido de {int(row.get('amount', 0)):,} likes · "
+                f"UID {row.get('uid', '')} · {row.get('when', '')}".replace(",", "."),
+            }
+        )
+    if not items:
+        official = session.execute(
+            select(User).where(User.email == seed.OFFICIAL_EMAIL)
+        ).scalar_one_or_none()
+        if official is not None:
+            items.append(
+                {
+                    "icon": "crown",
+                    "title": official.display_name or "GRIID",
+                    "text": "Cuenta oficial activa. Publica tus partidas y sigue "
+                    "tu actividad aqui.",
+                }
+            )
+    return items
+
+
+@app.get("/buscar", response_class=HTMLResponse)
+def search_endpoint(
+    request: Request,
+    q: str = Query("", max_length=80),
+    session: Session = Depends(get_session),
+) -> HTMLResponse:
+    """Buscador global. Publico, de solo lectura, sin JavaScript.
+
+    Indexa solo lo que existe: las paginas del sitio, el catalogo de
+    herramientas, los objetos del catalogo real y las cuentas con insignia
+    oficial. Sin coincidencias lo dice; nunca rellena con resultados inventados.
+    """
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    user, _token = _account_user(request, session)
+    bell, unread = _bell(session, user)
+    galaxy = get_galaxy_service()
+    catalog_ready = bool(galaxy.catalog.available)
+    items: list[dict] = []
+    if q.strip() and catalog_ready:
+        found, _total = galaxy.catalog.search(q, limit=6)
+        items = [galaxy.catalog.enrich(item.item_id, slot=item.slot) for item in found]
+    people = _search_people(session, q)
+    return HTMLResponse(
+        search_page.search_page(
+            query=q,
+            pages=search_page.search_pages(q) if q.strip() else list(search_page.SITE_INDEX),
+            tools=search_page.search_tools(q),
+            items=items,
+            people=people,
+            user=_user_chip(request, session),
+            notifications=bell,
+            unread=unread,
+        )
+    )
+
+
+def _search_people(session: Session, query: str, *, limit: int = 6) -> list[dict]:
+    """Cuentas oficiales cuyo apodo coincide con la consulta.
+
+    Reutiliza el mismo criterio que el directorio (``verified_accounts``): solo
+    aparecen cuentas con la insignia que concede un operador. Un perfil privado
+    sale con su nombre y sin datos reservados.
+    """
+    if not query.strip():
+        return []
+    from .profile_page import nickname_for
+
+    needle = search_page._fold(query)
+    out: list[dict] = []
+    for person in community_pages.verified_accounts(session, limit=60):
+        name = nickname_for(
+            {"display_name": person.display_name, "first_name": person.first_name}
+        )
+        if needle not in search_page._fold(name):
+            continue
+        meta = "Cuenta oficial"
+        if person.country:
+            meta += f" · {person.country}"
+        if person.is_private:
+            meta += " · Perfil restringido"
+        out.append({"id": person.id, "name": name, "meta": meta})
+        if len(out) >= limit:
+            break
+    return out
 
 
 @app.get("/soporte", response_class=HTMLResponse)
@@ -3042,11 +3331,19 @@ def _user_chip(request: Request, session: Session) -> dict | None:
     user, _ = _account_user(request, session)
     if user is None:
         return None
+    from . import mod_ops
+
+    mute = mod_ops.mute_state(user)
     return {
         "display_name": user.display_name or "",
         "first_name": user.first_name or "",
         "email": user.email or "",
         "avatar": user.avatar or "",
+        "is_verified": bool(user.is_verified),
+        "is_moderator": bool(user.is_moderator),
+        "muted": bool(mute["muted"]),
+        "mute_reason": mute["reason"],
+        "mute_seconds_left": mute["seconds_left"],
     }
 
 
@@ -3110,11 +3407,14 @@ def _account_redirect(url: str) -> RedirectResponse:
 
 
 def _set_account_cookie(response: Response, user: User) -> None:
-    token = create_session(accounts.subject_for(user))
+    token = create_session(
+        accounts.subject_for(user),
+        ttl_seconds=settings.account_session_ttl_seconds,
+    )
     response.set_cookie(
         _ACCOUNT_COOKIE,
         token,
-        max_age=settings.session_ttl_seconds,
+        max_age=settings.account_session_ttl_seconds,
         httponly=True,
         samesite="lax",
         secure=settings.session_cookie_secure,
@@ -3135,7 +3435,10 @@ def account_home(
     user, token = _account_user(request, session)
     if user is None:
         return HTMLResponse(
-            account_page.register_page(csrf=csrf_token(token))
+            account_page.register_page(
+                csrf=csrf_token(token),
+                nonce=getattr(request.state, "csp_nonce", ""),
+            )
         )
 
     allowed, reason, remaining = credits.can_send(user)
@@ -3171,7 +3474,14 @@ def account_settings(
     if limited is not None:
         return limited
     user, _token = _account_user(request, session)
-    return HTMLResponse(settings_page.settings_page(user=_user_chip(request, session)))
+    bell, unread = _bell(session, user)
+    return HTMLResponse(
+        settings_page.settings_page(
+            user=_user_chip(request, session),
+            notifications=bell,
+            unread=unread,
+        )
+    )
 
 
 @app.get("/cuenta/perfil", response_class=HTMLResponse)
@@ -3390,11 +3700,33 @@ _PROFILE_MESSAGES: dict[str, tuple[str, str]] = {
     "datos_invalidos": ("El nombre de escuadra no esta permitido.", "warn"),
     "marco": ("Marco actualizado.", "ok"),
     "marco_invalido": ("Ese marco no existe en la coleccion.", "warn"),
+    "privacidad": ("Perfil restringido: tu ficha ya no se muestra a terceros.", "ok"),
+    "publico": ("Perfil publico: tu ficha vuelve a mostrarse a terceros.", "ok"),
 }
 
 
 def _profile_message(key: str) -> tuple[str, str]:
     return _PROFILE_MESSAGES.get(key, ("", ""))
+
+
+@app.post("/cuenta/perfil/privacidad", response_class=HTMLResponse)
+def profile_set_private(
+    request: Request,
+    csrf_presented: str = Form("", alias="csrf_token"),
+    private: str = Form(""),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Restringe o publica el perfil. El campo ``private`` lleva el estado destino."""
+    token = request.cookies.get(_ACCOUNT_COOKIE) or ""
+    if not verify_csrf(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+
+    user, _ = _account_user(request, session)
+    if user is None:
+        return _account_redirect("/cuenta")
+
+    now_private = accounts.set_private(session, user, private)
+    return _account_redirect("/cuenta/perfil?ok=" + ("privacidad" if now_private else "publico"))
 
 
 @app.get("/cuenta/entrar", response_class=HTMLResponse)
@@ -3417,6 +3749,197 @@ def account_login_form(
     )
 
 
+# --------------------------------------------------------------------------- #
+# Google Sign-In (M101)
+# --------------------------------------------------------------------------- #
+#: Cookie temporal que guarda el ``state`` y el ``code_verifier`` del flujo de
+#: Google. Es efimera (vive unos minutos) y ``HttpOnly``: el navegador la
+#: devuelve en el callback sin que ningun script pueda leerla.
+_GOOGLE_FLOW_COOKIE = "likes999_goflow"
+
+#: Cuanto dura el viaje de ida y vuelta a Google. Corto a proposito: es el
+#: tiempo que se le da a la persona para elegir su cuenta.
+_GOOGLE_FLOW_TTL = 600
+
+
+def _google_redirect_uri(request: Request) -> str:
+    """URI de redireccion que debe coincidir con la registrada en Google.
+
+    Se prefiere el origen configurado (``LIKES999_PUBLIC_BASE_URL``) porque
+    detras del proxy de Render la peticion interna no siempre refleja el host
+    publico. Sin configuracion se usa el origen de la propia peticion.
+    """
+    base = settings.google_redirect_base
+    if not base:
+        base = str(request.base_url).rstrip("/")
+    return f"{base}/cuenta/google/callback"
+
+
+def _pkce_pair() -> tuple[str, str]:
+    """Genera ``(verifier, challenge)`` para PKCE (S256)."""
+    verifier = secrets.token_urlsafe(48)
+    digest = sha256(verifier.encode("ascii")).digest()
+    challenge = urlsafe_b64encode(digest).decode("ascii").rstrip("=")
+    return verifier, challenge
+
+
+def _google_error_redirect(code: str) -> RedirectResponse:
+    """Vuelve al acceso con un aviso legible, sin exponer el detalle tecnico."""
+    return _account_redirect(f"/cuenta/entrar?google={quote(code)}")
+
+
+@app.get("/cuenta/google", response_class=HTMLResponse)
+def account_google_start(
+    request: Request,
+    next: str = Query("", alias="next"),
+) -> Response:
+    """Inicia el acceso con Google.
+
+    Construye la URL de autorizacion con PKCE y un ``state`` aleatorio que viaja
+    en una cookie ``HttpOnly``: al volver, el callback comprueba que coincide.
+    Ese doble amarre (state + verifier) es lo que impide que un ``code`` ajeno
+    se canjee desde otro navegador.
+    """
+    limited = _public_limit(request, write=True)
+    if limited is not None:
+        return limited
+
+    if not settings.google_oauth_enabled:
+        return _google_error_redirect("no_configurado")
+
+    state = secrets.token_urlsafe(24)
+    verifier, challenge = _pkce_pair()
+    # ``next`` solo se acepta si es una ruta interna: un destino absoluto seria
+    # un redirect abierto. Se sanea a una barra inicial.
+    target = next if next.startswith("/") and not next.startswith("//") else "/cuenta"
+
+    params = {
+        "client_id": settings.google_client_id,
+        "redirect_uri": _google_redirect_uri(request),
+        "response_type": "code",
+        "scope": "openid email profile",
+        "state": state,
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+        "prompt": "select_account",
+    }
+    authorize_url = settings.google_auth_uri + "?" + urlencode(params)
+
+    response = _account_redirect(authorize_url)
+    # El state, el verifier y el destino viajan juntos y firmados por el propio
+    # servidor en la cookie. Firmar evita que un tercero inyecte un verifier.
+    payload = f"{state}|{verifier}|{target}"
+    response.set_cookie(
+        _GOOGLE_FLOW_COOKIE,
+        create_session(payload, ttl_seconds=_GOOGLE_FLOW_TTL),
+        max_age=_GOOGLE_FLOW_TTL,
+        httponly=True,
+        samesite="lax",
+        secure=settings.session_cookie_secure,
+        path="/",
+    )
+    return response
+
+
+@app.get("/cuenta/google/callback", response_class=HTMLResponse)
+def account_google_callback(
+    request: Request,
+    code: str = Query(""),
+    state: str = Query(""),
+    error: str = Query(""),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Callback de Google: valida el state, canjea el codigo y abre sesion."""
+    limited = _public_limit(request, write=True)
+    if limited is not None:
+        return limited
+
+    if not settings.google_oauth_enabled:
+        return _google_error_redirect("no_configurado")
+
+    if error:
+        # El usuario cancelo o Google denego el consentimiento: se informa sin
+        # tratarlo como un fallo del sistema.
+        return _google_error_redirect("cancelado")
+
+    flow_token = request.cookies.get(_GOOGLE_FLOW_COOKIE) or ""
+    payload = verify_session(flow_token)
+    if not payload:
+        return _google_error_redirect("expirado")
+    parts = payload.split("|")
+    if len(parts) != 3:
+        return _google_error_redirect("expirado")
+    expected_state, verifier, target = parts
+
+    if not state or not hmac.compare_digest(state, expected_state):
+        # Un state que no coincide es un intento de CSRF o una cookie robada.
+        return _google_error_redirect("estado_invalido")
+    if not code:
+        return _google_error_redirect("sin_codigo")
+
+    redirect_uri = _google_redirect_uri(request)
+    try:
+        tokens = google_auth.exchange_code(
+            code=code, redirect_uri=redirect_uri, code_verifier=verifier
+        )
+    except google_auth.GoogleAuthError as exc:
+        logger.warning("Fallo el canje de Google: %s", exc.code)
+        return _google_error_redirect(exc.code)
+
+    id_token = str(tokens.get("id_token", "") or "")
+    try:
+        claims = google_auth.verify_id_token(id_token)
+    except google_auth.GoogleAuthError as exc:
+        logger.warning("Fallo la verificacion del token de Google: %s", exc.code)
+        return _google_error_redirect(exc.code)
+
+    identity = google_auth.claims_identity(claims)
+    try:
+        user, is_new = accounts.login_with_google(
+            session,
+            sub=identity["sub"],
+            email=identity["email"],
+            display_name=identity["name"],
+        )
+    except accounts.AccountError as exc:
+        session.rollback()
+        return _google_error_redirect(exc.code)
+
+    # Antifraude: se aplica el mismo tope de altas por IP que en el registro con
+    # contrasena. Si el host ya creo demasiadas cuentas, no se acredita esta.
+    if is_new:
+        try:
+            antifraud.guard_registration(
+                session, ip=_client_ip(request), device_fingerprint=_device_fingerprint(request)
+            )
+        except antifraud.AntifraudError as exc:
+            session.rollback()
+            logger.info("Alta con Google frenada por antifraude: %s", exc.message)
+            return _google_error_redirect("limite")
+        if _device_fingerprint(request):
+            user.device_fingerprint = _device_fingerprint(request)
+        if _client_ip(request):
+            user.signup_ip = _client_ip(request)[:64]
+        session.commit()
+
+    response = _account_redirect(target if target.startswith("/") else "/cuenta")
+    _set_account_cookie(response, user)
+    # La cookie de flujo ya no sirve: se borra para que el state no se reutilice.
+    response.delete_cookie(_GOOGLE_FLOW_COOKIE, path="/")
+    logger.info("Acceso con Google (id %s, nueva %s)", user.id, is_new)
+    return response
+
+
+def _consent_given(value: str) -> bool:
+    """True si el alta trae el consentimiento marcado.
+
+    La casilla del navegador es una ayuda, no una garantia: el cliente puede
+    saltarse el ``required``. Por eso el valor se comprueba aqui, en el servidor,
+    que es el unico punto que no se puede eludir.
+    """
+    return str(value or "").strip().lower() in {"si", "sí", "1", "true", "on", "yes"}
+
+
 @app.post("/cuenta/registro", response_class=HTMLResponse)
 def account_register(
     request: Request,
@@ -3426,6 +3949,7 @@ def account_register(
     last_name: str = Form(""),
     display_name: str = Form(""),
     referral: str = Form(""),
+    terms: str = Form(""),
     csrf_presented: str = Form("", alias="csrf_token"),
     session: Session = Depends(get_session),
 ) -> Response:
@@ -3435,6 +3959,10 @@ def account_register(
     bono extra. La huella de dispositivo se toma de una cabecera opaca que pone
     el cliente: no es un dato personal, solo sirve para no acreditar dos cuentas
     del mismo aparato.
+
+    El consentimiento (``terms``) se comprueba aqui, no solo con el ``required``
+    del navegador: una casilla que el cliente puede saltarse no es un
+    consentimiento. Sin el, no se crea la cuenta.
     """
     limited = _public_limit(request, write=True)
     if limited is not None:
@@ -3444,6 +3972,18 @@ def account_register(
     # endpoint anonimo, como el login de administracion. La proteccion real de
     # esta ruta es el limite de peticiones por IP.
     csrf = csrf_token(request.cookies.get(_ACCOUNT_COOKIE) or "")
+    nonce = getattr(request.state, "csp_nonce", "")
+
+    if not _consent_given(terms):
+        return HTMLResponse(
+            account_page.register_page(
+                csrf=csrf,
+                message="Debes aceptar los terminos y la politica de privacidad.",
+                message_kind="bad",
+                nonce=nonce,
+            ),
+            status_code=400,
+        )
 
     device = _device_fingerprint(request)
     client_ip = _client_ip(request)
@@ -3458,7 +3998,7 @@ def account_register(
         session.rollback()
         return HTMLResponse(
             account_page.register_page(
-                csrf=csrf, message=exc.message, message_kind="bad"
+                csrf=csrf, message=exc.message, message_kind="bad", nonce=nonce
             ),
             status_code=exc.status_code,
         )
@@ -3476,7 +4016,7 @@ def account_register(
         session.rollback()
         return HTMLResponse(
             account_page.register_page(
-                csrf=csrf, message=exc.message, message_kind="bad"
+                csrf=csrf, message=exc.message, message_kind="bad", nonce=nonce
             ),
             status_code=exc.status_code,
         )
@@ -3706,12 +4246,15 @@ def account_send(
             status_code=status,
         )
 
-    if not _form_true(consent):
-        return _panel(
-            "Debes confirmar que tienes permiso para solicitar likes en ese UID.",
-            "bad",
-            400,
-        )
+    # El consentimiento se pide una sola vez, al crear la cuenta: repetirlo en
+    # cada envio es friccion sin valor juridico (la base del tratamiento no
+    # cambia entre envios). Aqui solo queda el limite de abuso.
+
+    # La region ya no se pregunta: se detecta a partir del UID. Si la fuente no
+    # puede fijar una sola region, se deja vacia y se guarda como "no declarada";
+    # nunca se adivina una region.
+    if not region:
+        region = _auto_region_for(uid)
 
     try:
         result = credits.send_likes(session, user, uid=uid, region=region)
@@ -3731,6 +4274,34 @@ def account_send(
         200,
         last_send=result,
     )
+
+
+def _auto_region_for(uid: object) -> str:
+    """Region detectada a partir del UID, o ``""`` si no hay una sola clara.
+
+    Solo devuelve una region cuando el resolvedor da una respuesta concluyente
+    (``RESUELTA``). Ante ambiguedad, error o UID invalido devuelve vacio: el
+    flujo de envio lo guarda como "no declarada". Es la misma disciplina que en
+    la consulta publica, donde una region jamas se adivina.
+    """
+    from .providers.profile import ResolutionStatus
+
+    try:
+        norm = normalize_uid(uid)
+    except ValidationError:
+        return ""
+    try:
+        result = active_resolver().resolve(norm)
+    except Exception:
+        # Una fuente de deteccion caida no puede romper el envio: se sigue sin
+        # region, que es un estado valido ("no declarada").
+        return ""
+    if result.status is ResolutionStatus.RESUELTA and result.region:
+        try:
+            return normalize_region(result.region)
+        except ValidationError:
+            return ""
+    return ""
 
 
 def _publish_send_to_feed(session: Session, user: User, result: dict) -> None:
@@ -3774,6 +4345,25 @@ def privacy_endpoint(request: Request) -> HTMLResponse:
         return limited
     return HTMLResponse(
         views.privacy_page(
+            controller_name=settings.privacy_controller_name,
+            controller_contact=settings.privacy_controller_contact,
+            provider_available=public_portal.has_authorized_provider(),
+        )
+    )
+
+
+@app.get("/terminos", response_class=HTMLResponse)
+def terms_endpoint(request: Request) -> HTMLResponse:
+    """Terminos del servicio. Misma disciplina que la politica de privacidad.
+
+    La vista no inventa identidad legal ni promete entrega: deja el hueco
+    explicito mientras falten los datos del responsable.
+    """
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    return HTMLResponse(
+        views.terms_page(
             controller_name=settings.privacy_controller_name,
             controller_contact=settings.privacy_controller_contact,
             provider_available=public_portal.has_authorized_provider(),
@@ -3875,7 +4465,11 @@ def portal_status_form_endpoint(request: Request) -> HTMLResponse:
     limited = _public_limit(request, write=False)
     if limited is not None:
         return limited
-    return HTMLResponse(views.portal_status_form())
+    return HTMLResponse(
+        views.portal_status_form(
+            nonce=getattr(request.state, "csp_nonce", ""),
+        )
+    )
 
 
 @app.post("/portal/consulta", response_class=HTMLResponse)
@@ -3896,6 +4490,7 @@ def portal_status_endpoint(
             views.portal_status_form(
                 message="No se encontro ninguna solicitud con ese token.",
                 message_kind="bad",
+                nonce=getattr(request.state, "csp_nonce", ""),
             ),
             status_code=404,
         )
@@ -3933,6 +4528,7 @@ def portal_withdraw_endpoint(
             views.portal_status_form(
                 message="No se encontro ninguna solicitud con ese token.",
                 message_kind="bad",
+                nonce=getattr(request.state, "csp_nonce", ""),
             ),
             status_code=404,
         )
@@ -3940,6 +4536,7 @@ def portal_withdraw_endpoint(
         views.portal_status_form(
             message="Consentimiento retirado. Tus datos han sido borrados.",
             message_kind="ok",
+            nonce=getattr(request.state, "csp_nonce", ""),
         )
     )
 
@@ -4746,6 +5343,7 @@ def admin_participant_detail(
             events=events,
             error=error,
             message=message,
+            nonce=getattr(request.state, "csp_nonce", ""),
         )
     )
 

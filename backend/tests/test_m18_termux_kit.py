@@ -113,7 +113,7 @@ class TestKitFiles:
         text = (TERMUX_DIR / "README.txt").read_text(encoding="utf-8")
         assert "GRIID.online" in text
         assert "127.0.0.1:8000" in text
-        assert "no se envian likes reales" in text.lower()
+        assert "no se envia ningun like real" in text.lower()
 
     def test_readme_documents_every_script(self):
         text = (TERMUX_DIR / "README.txt").read_text(encoding="utf-8")

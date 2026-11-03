@@ -16,7 +16,16 @@ stored-XSS defect found in the old panel.
 from __future__ import annotations
 
 from . import chrome
+from .brand import BRAND
+from .dispatch_state import (
+    ACTIVE_SYSTEM,
+    CONNECTED,
+    CONNECTED_LINE,
+    CONTROLLED_LINE,
+    is_simulating,
+)
 from .html import esc, shorten_uid
+
 
 def _header(subtitle: str, *, links: str = "", user: dict | None = None) -> str:
     """Premium chrome header plus a subtitle and any page-specific links.
@@ -32,9 +41,8 @@ def _header(subtitle: str, *, links: str = "", user: dict | None = None) -> str:
     going through the drawer.
     """
     right = (
-        f'<a class="hback" href="/galaxy">{chrome.icon("back")}'
-        "<span>Atras</span></a>"
-        f'<span class="hsub">{esc(subtitle)}</span>'
+        chrome.back_chip()
+        + f'<span class="hsub">{esc(subtitle)}</span>'
         + (f'<span class="hlinks">{links}</span>' if links else "")
     )
     return chrome.header(active="", right=right, user=user)
@@ -58,13 +66,18 @@ def portal_home(
     if message:
         notice = f'<div class="note {esc(message_kind)}">{esc(message)}</div>'
     if not provider_available:
-        notice += (
-            '<div class="note">Envio real deshabilitado: no hay ningun proveedor '
-            "autorizado y operativo. Puedes registrar y seguir tu solicitud; "
-            "no se enviara ningun like y no se te cobrara nada.</div>"
-            '<div class="note"><strong>Estado del proveedor:</strong> '
-            "No disponible; no hay proveedor autorizado.</div>"
-        )
+        if is_simulating():
+            notice += (
+                '<div class="note warn"><strong>' + esc(ACTIVE_SYSTEM) + ":</strong> "
+                + esc(CONTROLLED_LINE) + " No se te cobrara nada.</div>"
+            )
+        else:
+            notice += (
+                '<div class="note">Envio real deshabilitado: no hay ningun proveedor '
+                "autorizado y el modo controlado esta apagado. Puedes registrar y "
+                "seguir tu solicitud; no se enviara ningun like y no se te cobrara "
+                "nada.</div>"
+            )
     tracking_block = ""
     if last_token:
         tracking_block = (
@@ -81,7 +94,7 @@ def portal_home(
             '<a href="/portal/consulta">Consultar estado</a> '
             '<a href="/privacidad">Privacidad</a>',
         )
-        + '<div class="wrap">'
+        + '<main class="wrap">'
         + notice
         + tracking_block
         + """
@@ -93,7 +106,7 @@ def portal_home(
  <p class="dim">Este formulario sirve para <strong>registrar y seguir una
  solicitud</strong> con tu UID publico, y para que puedas comprobar el
  estado de tu propio registro. No es un servicio de entrega de likes: hoy no hay
- ningun proveedor autorizado, asi que no se enviara nada.</p>
+ ningun proveedor autorizado, asi que no se enviara ningun like real.</p>
  <p class="dim">Introduce tu UID publico de Free Fire. Nunca te pediremos tu
  contrasena ni un codigo de acceso.</p>
  <form method="post" action="/portal/solicitud">
@@ -134,7 +147,7 @@ def portal_home(
  token de seguimiento se guarda solo como hash: nadie puede leerlo de la base de
  datos. <a href="/privacidad">Ver la pagina de privacidad</a>.</p>
 </div>
-</div>""" + chrome.footer() + "</body></html>"
+</main>""" + chrome.footer() + "</body></html>"
     )
 
 
@@ -180,13 +193,14 @@ def portal_submission(
     # El aviso vivia en la barra flotante que se retiro por ruido visual. Aqui
     # sigue diciendo lo mismo, donde el participante acaba de actuar.
     intro += (
-        '<div class="note"><strong>Sin envio real.</strong> No se envian likes '
-        "reales: no hay ningun proveedor autorizado en este despliegue.</div>"
+        '<div class="note"><strong>Env\u00edo real apagado.</strong> No se env\u00edan '
+        "likes reales: no hay ning\u00fan proveedor autorizado en este "
+        "despliegue.</div>"
     )
     return (
         chrome.head(heading)
         + _header(heading)
-        + '<div class="wrap">'
+        + '<main class="wrap">'
         + f'<div class="card"><h1>{esc(heading)}</h1>'
         + '<div class="token"><div class="dim">Token de seguimiento</div>'
         + f'<div class="mono">{esc(token)}</div></div>'
@@ -205,16 +219,18 @@ def portal_submission(
         + f"<tr><th>Fecha</th><td>{esc(created_at)}</td></tr>"
         + "</table></div>"
         + '<div class="card"><a href="/portal">Volver al inicio</a></div>'
-        + "</div>" + chrome.footer() + "</body></html>"
+        + "</main>" + chrome.footer() + "</body></html>"
     )
 
 
-def portal_status_form(message: str = "", message_kind: str = "") -> str:
+def portal_status_form(
+    message: str = "", message_kind: str = "", nonce: str = ""
+) -> str:
     notice = f'<div class="note {esc(message_kind)}">{esc(message)}</div>' if message else ""
     return (
-        chrome.head("Consultar estado")
+        chrome.head(f"{BRAND.full_name} — Consultar estado")
         + _header("Consultar estado")
-        + '<div class="wrap">'
+        + '<main class="wrap">'
         + notice
         + """
 <div class="card">
@@ -231,14 +247,17 @@ def portal_status_form(message: str = "", message_kind: str = "") -> str:
 <div class="card"><h2>Retirar consentimiento</h2>
  <p class="dim">Esto borra tu UID y tus datos de la solicitud.</p>
  <form method="post" action="/portal/retirar"
-       onsubmit="return confirm('¿Seguro que quieres retirar el consentimiento y borrar tus datos? Esta accion no se puede deshacer.');">
+       data-confirm="¿Seguro que quieres retirar el consentimiento y borrar tus datos? Esta accion no se puede deshacer.">
   <label for="token2">Token de seguimiento</label>
   <input id="token2" name="token" class="mono" autocomplete="off" required>
   <button type="submit" class="danger">Retirar y borrar mis datos</button>
  </form>
 </div>
 <div class="card"><a href="/portal">Volver al inicio</a></div>
-</div>""" + chrome.footer() + "</body></html>"
+</main>"""
+        + f'<script nonce="{esc(nonce)}">{chrome.confirm_script()}</script>'
+        + chrome.footer()
+        + "</body></html>"
     )
 
 
@@ -270,20 +289,21 @@ def privacy_page(
 
     if provider_available:
         delivery = (
-            '<div class="note ok">Hay un proveedor autorizado y operativo.</div>'
+            '<div class="note ok">' + esc(CONNECTED) + " \u2014 "
+            + esc(CONNECTED_LINE) + "</div>"
         )
     else:
         delivery = (
             '<div class="note">Este sistema <strong>no ofrece entrega confirmada de '
             "likes</strong> mientras no exista una integracion autorizada. Hoy no hay "
             "ningun proveedor autorizado: puedes registrar y seguir tu solicitud, "
-            "pero no se enviara ningun like.</div>"
+            "pero no se enviara ningun like real.</div>"
         )
 
     return (
-        chrome.head("Privacidad - GRIID.online")
+        chrome.head(f"{BRAND.full_name} — Privacidad")
         + _header("Privacidad", links='<a href="/portal">Registrar solicitud</a>')
-        + '<div class="wrap">'
+        + '<main class="wrap">'
         + '<div class="card">'
         + chrome.banner_art("privacidad")
         + "<h1>Privacidad y tratamiento de datos</h1>"
@@ -389,7 +409,143 @@ def privacy_page(
  esa informacion ni afirma cumplimiento normativo.</p>
 </div>
 <div class="card"><a href="/portal">Volver al inicio</a></div>
-</div>""" + chrome.footer() + "</body></html>"
+</main>""" + chrome.footer() + "</body></html>"
+    )
+
+
+def terms_page(
+    *,
+    controller_name: str,
+    controller_contact: str,
+    provider_available: bool,
+) -> str:
+    """Pagina publica de terminos del servicio.
+
+    Mismo criterio de honestidad que la politica de privacidad: no inventa una
+    identidad legal, no promete una entrega que el sistema no puede hacer y deja
+    explicito el hueco mientras falten los datos del responsable. Los terminos
+    describen lo que el servicio **hace hoy**, no lo que le gustaria hacer.
+    """
+    if controller_name and controller_contact:
+        responsible = (
+            f"<p><strong>Responsable del servicio:</strong> {esc(controller_name)}"
+            f"<br><strong>Contacto:</strong> {esc(controller_contact)}</p>"
+        )
+    else:
+        responsible = (
+            '<div class="note bad"><strong>Informacion del responsable pendiente.</strong> '
+            "El operador todavia no ha completado el nombre y el contacto del "
+            "responsable. Mientras falten, estos terminos no pueden considerarse "
+            "completos.</div>"
+        )
+
+    if provider_available:
+        delivery = (
+            '<div class="note ok">' + esc(CONNECTED) + " \u2014 "
+            + esc(CONNECTED_LINE) + "</div>"
+        )
+    else:
+        delivery = (
+            '<div class="note">Este sistema <strong>no ofrece entrega confirmada de '
+            "likes</strong> mientras no exista una integracion autorizada. Hoy no hay "
+            "ningun proveedor autorizado: puedes registrar y seguir tu solicitud, "
+            "pero no se enviara ningun like real.</div>"
+        )
+
+    return (
+        chrome.head(f"{BRAND.full_name} — Terminos")
+        + _header("Terminos", links='<a href="/privacidad">Privacidad</a>')
+        + '<main class="wrap">'
+        + '<div class="card">'
+        + chrome.banner_art("privacidad")
+        + "<h1>Terminos del servicio</h1>"
+        + delivery
+        + responsible
+        + "</div>"
+        + """
+<div class="card">
+ <h2>1. Aceptacion</h2>
+ <p class="dim">Al crear una cuenta o registrar una solicitud aceptas estos terminos
+ y la <a href="/privacidad">politica de privacidad</a>. Si no estas de acuerdo, no
+ uses el servicio.</p>
+</div>
+<div class="card">
+ <h2>2. Que es este servicio</h2>
+ <p class="dim">GRIID.online es una plataforma de comunidad para jugadores de Free
+ Fire. Permite crear una cuenta, ganar creditos, participar en el muro social y
+ registrar solicitudes de likes sobre un UID. <strong>No esta afiliada ni
+ patrocinada por Garena ni por Free Fire.</strong></p>
+</div>
+<div class="card">
+ <h2>3. Tu cuenta</h2>
+ <ul class="dim">
+  <li>Debes dar un email valido y una contrasena de al menos 8 caracteres. La
+  contrasena se guarda unicamente como hash: nunca la almacenamos en claro.</li>
+  <li>Eres responsable de mantener el acceso a tu cuenta y de no compartir tu
+  contrasena.</li>
+  <li>Una persona, una cuenta. El alta duplicada desde el mismo dispositivo puede
+  quedar sin el bono de bienvenida.</li>
+ </ul>
+</div>
+<div class="card">
+ <h2>4. Creditos y envios</h2>
+ <ul class="dim">
+  <li>Los creditos se ganan con actividad real (misiones, anuncios, referidos) o se
+  compran en los planes. No tienen valor monetario fuera de la plataforma y no son
+  reembolsables ni transferibles.</li>
+  <li>Cada envio cuesta los creditos que la interfaz indica y aplica el cooldown y el
+  tope diario vigentes. Las cifras exactas se muestran antes de confirmar.</li>
+  <li><strong>El envio real esta apagado mientras no haya un proveedor
+  autorizado.</strong> Un envio registrado valida el flujo, el cooldown y la cuota;
+  no es una promesa de likes entregados.</li>
+  <li>Si un envio no es aceptado, los creditos se devuelven: solo se paga por un
+  envio que quedo registrado.</li>
+ </ul>
+</div>
+<div class="card">
+ <h2>5. Uso aceptable</h2>
+ <p class="dim">Te comprometes a usar el servicio solo sobre UIDs para los que tengas
+ permiso, a no automatizar el alta ni el cobro de recompensas, y a no publicar
+ contenido ilegal, ofensivo o de terceros sin su consentimiento. Podemos retirar
+ contenido o suspender cuentas que incumplan estas reglas.</p>
+</div>
+<div class="card">
+ <h2>6. Contenido que publicas</h2>
+ <p class="dim">Conservas la titularidad del contenido que subes. Al publicarlo nos
+ concedes permiso para mostrarlo dentro de la plataforma. Eres responsable de tener
+ los derechos sobre lo que publicas. Puedes retirar tus publicaciones cuando
+ quieras.</p>
+</div>
+<div class="card">
+ <h2>7. Planes y pagos</h2>
+ <p class="dim">Los planes (Starter, Pro y Elite) son membresias con los limites que
+ se detallan en <a href="/planes">Planes</a>. Mientras la pasarela de pago no este
+ activa, los botones de compra estan inertes y la pagina lo indica: no se cobra
+ nada. Ninguna compra activa la entrega real de likes por si misma.</p>
+</div>
+<div class="card">
+ <h2>8. Disponibilidad y responsabilidad</h2>
+ <p class="dim">El servicio se ofrece "tal cual", sin garantia de disponibilidad
+ continua. No respondemos de danos derivados del uso ni de decisiones tomadas a
+ partir de los datos mostrados. Los datos de perfil provienen de fuentes publicas y
+ pueden contener errores o estar desactualizados.</p>
+</div>
+<div class="card">
+ <h2>9. Cambios en los terminos</h2>
+ <p class="dim">Podemos actualizar estos terminos para reflejar cambios del servicio
+ o de la ley. La version vigente es siempre la publicada en esta pagina. El uso
+ continuado tras un cambio implica su aceptacion.</p>
+</div>
+<div class="card">
+ <h2>10. Ley aplicable y contacto</h2>
+ <p class="dim">Estos terminos se rigen por la legislacion aplicable en la
+ jurisdiccion del responsable indicado arriba. Para cualquier duda sobre estos
+ terminos, usa el contacto del responsable. Mientras ese contacto no este
+ completado, no hay un canal definido y la beta publica permanece bloqueada.</p>
+</div>
+<div class="card"><a href="/privacidad">Politica de privacidad</a> ·
+ <a href="/portal">Volver al inicio</a></div>
+</main>""" + chrome.footer() + "</body></html>"
     )
 
 
@@ -403,14 +559,14 @@ def portal_rejection(message: str = "", message_kind: str = "bad") -> str:
     return (
         chrome.head("Solicitud no aceptada")
         + _header("Solicitud no aceptada")
-        + '<div class="wrap">'
+        + '<main class="wrap">'
         + '<div class="card"><h1>Solicitud no aceptada</h1>'
         + f'<div class="note {esc(message_kind)}"><strong>Tu solicitud no fue '
         "aceptada.</strong> " + esc(reason) + "</div>"
         + '<p class="dim">No se ha creado ninguna solicitud y no se ha emitido '
         "ningun token de seguimiento, porque la peticion no fue aceptada.</p></div>"
         + '<div class="card"><a href="/portal">Volver al formulario</a></div>'
-        + "</div>" + chrome.footer() + "</body></html>"
+        + "</main>" + chrome.footer() + "</body></html>"
     )
 
 
@@ -422,7 +578,7 @@ def admin_login(message: str = "", message_kind: str = "") -> str:
     return (
         chrome.head("Acceso administrativo")
         + _header("Acceso administrativo")
-        + '<div class="wrap" style="max-width:420px">'
++ '<main class="wrap" style="max-width:420px">'
         + notice
         + """
 <div class="card">
@@ -437,7 +593,7 @@ def admin_login(message: str = "", message_kind: str = "") -> str:
  </form>
  <p class="dim" style="margin-top:12px">El acceso queda registrado. No hay
  credenciales por defecto.</p>
-</div></div></body></html>"""
+</div></main></body></html>"""
     )
 
 
@@ -495,7 +651,7 @@ def admin_dashboard(
     return (
         chrome.head("Panel")
         + _admin_header(user, csrf, "resumen")
-        + '<div class="wrap">'
+        + '<main class="wrap">'
         + f'<div class="note">Modo: <b>{esc(mode)}</b>. Proveedor activo: '
         + f"<b>{esc(provider)}</b>. Ninguna cifra se muestra como entrega "
         "confirmada sin evidencia de contador antes/despues.</div>"
@@ -505,7 +661,7 @@ def admin_dashboard(
         "consentimiento retirado se purgan pasado el plazo configurado. La purga "
         "se ejecuta con <span class='mono'>POST /api/followers/purge</span> "
         "(rol admin) o mediante el planificador documentado.</p></div>"
-        + "</div></body></html>"
+        + "</div></main></body></html>"
     )
 
 
@@ -575,7 +731,7 @@ def admin_participants(
     return (
         chrome.head("Participantes")
         + _admin_header(user, csrf, "participantes")
-        + '<div class="wrap">'
+        + '<main class="wrap">'
         + notice
         + '<div class="card"><h1>Participantes</h1>'
         + '<p class="dim">La busqueda por UID exige coincidencia completa para '
@@ -595,7 +751,7 @@ def admin_participants(
         + f'<div class="pager"><div>{prev_link}</div>'
         + f'<div class="dim">Pagina {esc(page)} de {esc(max(1, pages))} '
         + f"&middot; {esc(total)} registros</div><div>{next_link}</div></div></div>"
-        + "</div></body></html>"
+        + "</div></main></body></html>"
     )
 
 
@@ -607,6 +763,7 @@ def admin_participant_detail(
     events: list[dict],
     error: str = "",
     message: str = "",
+    nonce: str = "",
 ) -> str:
     notice = f'<div class="note bad">{esc(error)}</div>' if error else ""
     if message:
@@ -623,7 +780,7 @@ def admin_participant_detail(
     return (
         chrome.head("Participante")
         + _admin_header(user, csrf, "participantes")
-        + '<div class="wrap">'
+        + '<main class="wrap">'
         + notice
         + '<div class="card"><h1>Participante #' + esc(follower["id"]) + "</h1>"
         + "<table>"
@@ -654,8 +811,8 @@ def admin_participant_detail(
         + "</button></form></div>"
         + '<div class="row" style="margin-top:10px">'
         + f'<form method="post" action="/admin/participantes/{esc(follower["id"])}/revoke" style="flex:1 1 260px" '
-        + "onsubmit=\"return confirm('¿Retirar el consentimiento y borrar los datos "
-        + "de este participante? Esta accion no se puede deshacer.');\">"
+        + 'data-confirm="¿Retirar el consentimiento y borrar los datos '
+        + 'de este participante? Esta accion no se puede deshacer.">'
         + f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
         + f'<button type="submit" class="danger" {disabled}>Retirar consentimiento y borrar</button>'
         + "</form></div></div>"
@@ -664,7 +821,9 @@ def admin_participant_detail(
         + rows
         + "</tbody></table></div>"
         + '<div class="card"><a href="/admin/participantes">Volver a la lista</a></div>'
-        + "</div></body></html>"
+        + "</div></main>"
+        + f'<script nonce="{esc(nonce)}">{chrome.confirm_script()}</script>'
+        + "</body></html>"
     )
 
 
@@ -695,11 +854,11 @@ def admin_requests(
     return (
         chrome.head("Solicitudes")
         + _admin_header(user, csrf, "solicitudes")
-        + '<div class="wrap">' + notice
+        + '<main class="wrap">' + notice
         + '<div class="card"><h1>Solicitudes recientes</h1>'
         + '<p class="dim">Un estado de exito del proveedor no se muestra como '
         "confirmado. Solo la verificacion independiente lo hace.</p>"
-        + table + "</div></div></body></html>"
+        + table + "</div></main></body></html>"
     )
 
 
@@ -715,10 +874,10 @@ def error_page(*, title: str, message: str, status: int,
     return (
         chrome.head(title)
         + _header(f"Error {status}")
-        + '<div class="wrap" style="max-width:520px"><div class="card">'
+        + '<main class="wrap" style="max-width:520px"><div class="card">'
         + f"<h1>{esc(title)}</h1><p class='dim'>{esc(message)}</p>"
         + links
-        + "</div></div></body></html>"
+        + "</div></main></body></html>"
     )
 
 
@@ -733,19 +892,24 @@ def landing(
     regions = ", ".join(esc(r) for r in allowed_regions)
     if provider_available:
         availability = (
-            '<div class="note ok">Hay un proveedor autorizado y operativo. '
-            "Puedes registrar tu solicitud.</div>"
+            '<div class="note ok">' + esc(CONNECTED) + " \u2014 "
+            + esc(CONNECTED_LINE) + " Puedes registrar tu solicitud.</div>"
+        )
+    elif is_simulating():
+        availability = (
+            '<div class="note warn"><strong>' + esc(ACTIVE_SYSTEM) + ":</strong> "
+            + esc(CONTROLLED_LINE) + "</div>"
         )
     else:
         availability = (
-            '<div class="note">Servicio no disponible para entregar likes: no hay '
-            "ningun proveedor autorizado. Puedes registrar y seguir tu solicitud; "
-            "no se enviara ningun like.</div>"
+            '<div class="note">El envio real esta apagado: no hay ningun proveedor '
+            "autorizado. Puedes registrar y seguir tu solicitud; no se enviara "
+            "ningun like.</div>"
         )
     return (
         chrome.head("GRIID.online")
         + _header("Inicio", user=user)
-        + '<div class="wrap">'
+        + '<main class="wrap">'
         + '<div class="card"><h1>GRIID.online</h1>'
         + "<p class='dim'>Plataforma para <strong>registrar y seguir</strong> "
         "solicitudes de likes de Free Fire usando tu UID publico. No pedimos tu "
@@ -785,5 +949,5 @@ def landing(
         + "</div></div>"
         + '<div class="card"><h2>Regiones disponibles</h2>'
         + f"<p class='dim'>{regions}</p></div>"
-        + "</div>" + chrome.footer() + "</body></html>"
+        + "</main>" + chrome.footer() + "</body></html>"
     )

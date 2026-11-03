@@ -360,6 +360,7 @@ class TestSurfaces:
                 "email": "panel@example.com",
                 "password": "x12345678",
                 "password2": "x12345678",
+                "terms": "si",
             },
         )
         body = client.get("/cuenta").text
@@ -374,6 +375,7 @@ class TestSurfaces:
                 "email": "campana@example.com",
                 "password": "x12345678",
                 "password2": "x12345678",
+                "terms": "si",
             },
             follow_redirects=False,
         )
@@ -397,6 +399,7 @@ class TestSurfaces:
                 "email": "csrf@example.com",
                 "password": "x12345678",
                 "password2": "x12345678",
+                "terms": "si",
             },
         )
         resp = client.post("/cuenta/notificaciones/visto", data={})

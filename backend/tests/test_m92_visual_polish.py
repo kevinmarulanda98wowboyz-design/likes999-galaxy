@@ -33,7 +33,7 @@ def client(temp_db):
 def _register(client, email="jugador@example.com", password="contrasena123"):
     return client.post(
         "/cuenta/registro",
-        data={"email": email, "password": password, "csrf_token": ""},
+        data={"email": email, "password": password, "csrf_token": "", "terms": "si"},
         follow_redirects=False,
     )
 
@@ -76,11 +76,19 @@ class TestGalaxyThemeTokens:
         assert "linear-gradient(180deg,#0a0b0e 0%,#100c07 100%)" in body
 
     def test_no_cool_blue_tones_leak_into_the_home(self, client):
-        """La portada no vuelve a declarar tonos azules ni grises frios."""
+        """La portada no vuelve a declarar tonos azules ni grises frios.
+
+        La insignia de cuenta verificada es la unica excepcion: su disco azul es
+        la marca de red social que el visitante ya reconoce, y el azul vive
+        dentro de su propio degradado, no en el fondo ni en el texto. Todo lo
+        demas sigue vetado.
+        """
         body = client.get("/").text
-        for cool in ("#1877F2", "#7aa9e8", "#4fd6ff", "#1f9fd0", "#1c2331", "#0d1017"):
+        for cool in ("#7aa9e8", "#4fd6ff", "#1f9fd0", "#1c2331", "#0d1017"):
             assert cool not in body, f"la portada todavia usa {cool}"
         assert "90,116,234" not in body  # el halo azul del fondo
+        # El azul solo puede venir de la insignia verificada.
+        assert body.count("#1877F2") <= body.count("gx-verified")
 
     def test_no_light_palette_leaks_into_any_surface(self, client):
         """Ninguna ruta puede volver a servir el fondo claro retirado."""
@@ -194,4 +202,7 @@ class TestIsolationIsUntouched:
 
     def test_the_feed_still_promises_nothing_without_a_provider(self, client):
         body = client.get("/").text
-        assert "Servicio no disponible" in body
+        # Sin proveedor autorizado y con dry_run encendido el feed declara el
+        # sistema activo; lo que no puede es prometer una entrega real.
+        assert "SISTEMA ACTIVO" in body
+        assert "sin env\u00edo real" in body

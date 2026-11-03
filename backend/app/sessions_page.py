@@ -75,9 +75,9 @@ def sessions_page(
     return (
         chrome.head("GRIID.online — Sesiones y dispositivos")
         + chrome.header(active="cuenta", user=user)
-        + '<div class="wrap" style="max-width:640px">'
+        + '<main class="wrap" style="max-width:640px">'
         + body
-        + "</div>"
+        + "</main>"
         + chrome.footer()
         + f'<script nonce="{esc(nonce)}"></script></body></html>'
     )

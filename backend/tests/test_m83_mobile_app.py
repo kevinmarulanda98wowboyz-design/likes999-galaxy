@@ -54,11 +54,13 @@ class TestSingleConsole:
         body = client.get("/galaxy").text
         assert 'class="tabbar"' in body
         assert 'id="scr-inicio"' in body
-        # El antiguo panel lateral hamburguesa se sustituyo por un acceso
-        # compacto a la pantalla dedicada de Ajustes.
+        # El antiguo panel lateral hamburguesa se sustituyo por un cajon de
+        # Ajustes en la propia consola: la tuerca es un boton que abre el panel
+        # y la pantalla dedicada sigue enlazada desde dentro.
         assert 'class="mset"' in body
+        assert 'id="btn-settings"' in body
+        assert 'id="drawer-settings"' in body
         assert 'href="/cuenta/ajustes"' in body
-        assert 'class="drawer"' not in body
 
     def test_consulta_serves_the_same_shell(self, client):
         a = client.get("/galaxy").text
@@ -163,17 +165,17 @@ class TestRewardedAd:
     def test_the_ad_does_not_promise_likes(self, client):
         """El anuncio desbloquea la consulta; no promete ninguna entrega."""
         body = client.get("/galaxy").text
-        assert "despacho de likes sigue deshabilitado" in body
+        assert "el envio real sigue deshabilitado" in body
 
 
 # --------------------------------------------------------------------------- #
 # 4. La pasarela es una simulacion
 # --------------------------------------------------------------------------- #
 class TestCheckoutIsSimulated:
-    def test_the_modal_is_labelled_as_a_simulation(self, client):
+    def test_the_modal_declares_the_checkout_is_not_enabled(self, client):
         body = client.get("/galaxy").text
         assert 'id="ov-pay"' in body
-        assert "Pasarela simulada" in body
+        assert "Cobro no habilitado" in body
         assert "no llama a ninguna pasarela" in body
 
     def test_the_plans_come_from_the_single_source(self, client):
@@ -209,7 +211,9 @@ class TestDispatchStaysOff:
     def test_the_page_states_the_real_gate(self, client):
         body = client.get("/galaxy").text
         assert "Envio real" in body
-        assert "Deshabilitado" in body
+        # El sistema procesa en simulacion, pero nunca dice que el envio real
+        # este activo.
+        assert "Sistema activo" in body
         assert "proveedor autorizado" in body.lower()
 
     def test_dry_run_and_simulated_provider_are_still_on(self):
@@ -284,7 +288,9 @@ class TestVerifiedFeedAndMenu:
             official = ensure_official_account(s)
             ensure_welcome_post(s, official)
         body = client.get("/galaxy").text
-        assert "gx-seal" in body
+        # La consola y el muro comparten la misma pieza de sello (``gx-verified``):
+        # antes habia dos dibujos distintos y se veian diferentes.
+        assert "gx-verified" in body
 
     def test_the_registration_ribbon_is_shown_without_a_session(self, client):
         body = client.get("/galaxy").text
@@ -292,11 +298,12 @@ class TestVerifiedFeedAndMenu:
         assert "Registrate" in body
 
     def test_the_header_links_to_the_settings_screen(self, client):
-        """El acceso de Ajustes vive en la cabecera, no en un panel lateral."""
+        """El acceso de Ajustes vive en la cabecera y abre el cajon."""
         body = client.get("/galaxy").text
         assert 'class="mset"' in body
+        assert 'id="btn-settings"' in body
+        assert 'id="drawer-settings"' in body
         assert 'href="/cuenta/ajustes"' in body
-        assert 'class="drawer"' not in body
 
     def test_the_settings_screen_groups_every_advanced_option(self, client):
         """Ajustes agrupa en bloques lo que antes era un menu plano saturado."""
@@ -326,6 +333,31 @@ class TestVerifiedFeedAndMenu:
         body = client.get("/cuenta/ajustes").text
         assert "Crear mi cuenta gratis" in body
         assert "GRIID" in body
+
+    def test_the_settings_screen_surfaces_the_tools_lab(self, client):
+        """Las herramientas propias se ven desde Ajustes, con su estado real.
+
+        Antes solo vivian en ``/herramientas``: quien no pasaba por esa pagina
+        no sabia que el laboratorio existia. El bloque reutiliza el catalogo
+        unico (``tools_page.TOOLS``) y no promete ninguna descarga mientras el
+        estado sea ``en_desarrollo``.
+        """
+        from app.tools_page import TOOLS
+
+        body = client.get("/cuenta/ajustes").text
+        assert "Herramientas propias" in body
+        assert 'class="settool"' in body
+        assert 'href="/herramientas"' in body
+        for tool in TOOLS:
+            assert tool.name in body, tool.name
+            assert tool.available is False
+        # Cada tarjeta lleva su icono dibujado: un ``mnav_icon`` sin el trazo
+        # dejaba la chapa vacia en las herramientas que no viven en la barra.
+        assert body.count('class="settool"') == len(TOOLS)
+        assert body.count('<svg viewBox="0 0 24 24"') >= len(TOOLS)
+        # En desarrollo: el bloque no puede ofrecer un boton de descarga.
+        assert "Descargar" not in body
+        assert "En desarrollo" in body
 
 
 # --------------------------------------------------------------------------- #

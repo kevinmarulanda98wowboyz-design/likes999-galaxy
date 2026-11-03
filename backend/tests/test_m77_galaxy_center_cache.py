@@ -74,7 +74,7 @@ class TestGalaxyCenter:
         body = client.get("/galaxy").text
         assert 'class="gxgrid"' in body
         assert body.count('class="gxlink') >= 3
-        for href in ("/vendedores", "/planes", "/galaxy#enviar"):
+        for href in ("/vendedores", "/planes", "#enviar"):
             assert f'href="{href}"' in body
         grid = body.split('class="gxgrid"', 1)[1].split("</section>", 1)[0]
         assert 'href="/consulta"' not in grid
@@ -95,12 +95,18 @@ class TestGalaxyCenter:
             assert fabricated not in body, fabricated
 
     def test_center_panel_reports_the_real_dispatch_gate(self, client):
-        """El estado "Envio real" refleja el gate, no una promesa."""
+        """El estado "Envio real" refleja el gate, no una promesa.
+
+        Con ``dry_run`` encendido y sin proveedor autorizado el sistema esta en
+        simulacion: procesa la solicitud pero no envia nada real. Antes decia
+        "Deshabilitado", que era pesimismo (el sistema si procesa). Lo que no
+        puede pasar nunca es que se anuncie "Activo".
+        """
         body = client.get("/galaxy").text
         assert "Envio real" in body
-        # Sin proveedor autorizado (el unico estado posible hoy) no puede
-        # anunciarse como activo.
-        assert "Deshabilitado" in body
+        # El valor exacto de la celda, no una palabra que pueda aparecer suelta.
+        assert '<span class="v neon">\u26a1 SISTEMA ACTIVO</span>' in body
+        assert '<span class="v neon">\U0001f7e2 CONECTADO</span>' not in body
 
 
 # --------------------------------------------------------------------------- #

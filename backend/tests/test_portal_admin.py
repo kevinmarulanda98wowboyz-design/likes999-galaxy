@@ -56,7 +56,10 @@ class TestPortalHome:
         """With only the simulated provider, the portal must say so plainly."""
         r = client.get("/portal")
         assert r.status_code == 200
-        assert "Envio real deshabilitado" in r.text
+        # El sistema procesa en entorno controlado; el portal no puede decir que
+        # el envio real este activo.
+        assert "SISTEMA ACTIVO" in r.text
+        assert "sin env\u00edo real" in r.text
 
     def test_portal_never_asks_for_a_password_field(self, client):
         r = client.get("/portal")
@@ -654,10 +657,15 @@ class TestMission11Landing:
         assert 'href="/portal/consulta"' in r.text
 
     def test_home_says_service_is_unavailable_without_provider(self, client):
-        """The honest state: no authorized provider means no delivery."""
+        """The honest state: no authorized provider means no real delivery.
+
+        With ``dry_run`` on the system is *processing* in a controlled
+        environment, so the page says exactly that instead of the old,
+        pessimistic "no disponible".
+        """
         r = client.get("/")
-        assert "Servicio no disponible" in r.text
-        assert "no se enviara ningun like" in r.text
+        assert "SISTEMA ACTIVO" in r.text
+        assert "sin env\u00edo real" in r.text
 
     def test_home_never_claims_a_confirmed_delivery(self, client):
         r = client.get("/")

@@ -384,6 +384,23 @@ class User(Base):
     #: usuario pudiera concederse no significaria nada. Por defecto en falso.
     is_verified: Mapped[bool] = mapped_column(default=False, index=True)
 
+    #: Identificador estable de Google (``sub``) cuando la cuenta se creo o se
+    #: vinculo con "Entrar con Google" (M101). Es la clave con la que se
+    #: reconoce a la persona en cada acceso: el email de Google puede cambiar,
+    #: el ``sub`` no. Vacio = cuenta solo con contrasena. Indexado y unico en
+    #: la practica: el alta comprueba colision antes de escribir.
+    google_sub: Mapped[str] = mapped_column(String(64), default="", index=True)
+    #: M105: permiso de moderacion. Lo concede otro moderador o el operador;
+    #: nunca se autoconcede, y nace en falso para toda cuenta existente.
+    is_moderator: Mapped[bool] = mapped_column(default=False, index=True)
+    #: M105: fin del silencio, en UTC. ``NULL`` = la cuenta puede publicar. Un
+    #: silencio vencido deja de contar sin que nadie tenga que borrar la fila.
+    muted_until: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    #: M105: motivo declarado del silencio, para que la sancion sea explicable.
+    mute_reason: Mapped[str] = mapped_column(String(200), default="")
+
     #: Perfil privado. Oculta la ficha del jugador en las superficies publicas
     #: (``/consulta``). No es una promesa de cifrado: los datos siguen en la
     #: base, solo dejan de pintarse para terceros.
@@ -439,6 +456,9 @@ class User(Base):
             "game_uid": self.game_uid or "",
             "frame": self.frame or "",
             "is_verified": bool(self.is_verified),
+            "is_moderator": bool(self.is_moderator),
+            "muted_until": self.muted_until.isoformat() if self.muted_until else None,
+            "mute_reason": self.mute_reason or "",
             "is_private": bool(self.is_private),
             "followers_count": int(self.followers_count or 0),
             "following_count": int(self.following_count or 0),
@@ -512,6 +532,21 @@ class SocialPost(Base):
     #: Ganador de su semana de clips. Lo marca el cierre semanal, una sola vez.
     clip_winner: Mapped[bool] = mapped_column(default=False, index=True)
 
+    # --- M105: moderacion --- #
+    #: Archivo por moderacion: la publicacion sigue existiendo (y siendo
+    #: auditable) pero deja de pintarse en el feed. Se distingue de
+    #: ``deleted_at``, que es el autor retirando lo suyo: aqui manda un
+    #: moderador, y el motivo queda en ``archived_reason``.
+    archived_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    #: Quien archivo la publicacion, para poder rendir cuentas.
+    archived_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    #: Motivo declarado del archivado. Vacio = archivada sin motivo escrito.
+    archived_reason: Mapped[str] = mapped_column(String(200), default="")
+
     def to_dict(self) -> dict:
         return {
             "id": self.id,
@@ -531,6 +566,9 @@ class SocialPost(Base):
             "clip_poster_url": self.clip_poster_url or "",
             "clip_week": self.clip_week or "",
             "clip_winner": bool(self.clip_winner),
+            "archived_at": self.archived_at.isoformat() if self.archived_at else None,
+            "archived_by_id": self.archived_by_id,
+            "archived_reason": self.archived_reason or "",
         }
 
 
@@ -585,14 +623,47 @@ class PostComment(Base):
 
 
 class PostLike(Base):
-    """Reaccion "me gusta" de una cuenta sobre una publicacion (M92).
+    """Reaccion de una cuenta sobre una publicacion (M92, ampliada en M100).
 
     Una fila por pareja (publicacion, cuenta): el contador que ve el visitante
     es ``COUNT(*)`` de estas filas, no un numero que el autor declare. Volver a
-    pulsar no suma, y por eso el indice es unico.
+    pulsar la misma reaccion no suma, y por eso el indice unico es sobre el par.
+
+    ``kind`` guarda que reaccion se eligio ("like", "love", "fire"...). El
+    indice unico sigue siendo el par (publicacion, cuenta) y no incluye ``kind``:
+    una cuenta tiene **una** reaccion por publicacion, y cambiar de reaccion
+    reescribe la fila en vez de anadir otra. Asi el total de reacciones es
+    siempre el numero de personas que reaccionaron, que es lo que muestra la
+    interfaz, y no puede inflarse pulsando varios emotes seguidos.
     """
 
     __tablename__ = "post_likes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("social_posts.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    #: Reaccion elegida. Vacio en las filas anteriores a M100: se leen como
+    #: "like", que es la unica reaccion que existia entonces.
+    kind: Mapped[str] = mapped_column(String(16), default="like")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+    __table_args__ = (
+        Index("uq_post_likes_pair", "post_id", "user_id", unique=True),
+    )
+
+
+class PostSave(Base):
+    """Una publicacion guardada por una cuenta (M101).
+
+    Mismo contrato que :class:`PostLike`: la pareja ``(post_id, user_id)`` es
+    unica, asi que guardar dos veces es la misma fila y el contador no se infla
+    con un doble POST. Se guarda *que* se guardo y *cuando*, no solo el total:
+    un numero sin la fila que lo respalda seria un contador inventado.
+    """
+
+    __tablename__ = "post_saves"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     post_id: Mapped[int] = mapped_column(ForeignKey("social_posts.id"), index=True)
@@ -602,7 +673,31 @@ class PostLike(Base):
     )
 
     __table_args__ = (
-        Index("uq_post_likes_pair", "post_id", "user_id", unique=True),
+        Index("uq_post_saves_pair", "post_id", "user_id", unique=True),
+    )
+
+
+class PostShare(Base):
+    """Un compartido de una publicacion (M101).
+
+    A diferencia del "me gusta", compartir no tiene estado que alternar: cada
+    gesto es un hecho consumado, asi que no hay indice unico por pareja. Se
+    guarda la cuenta que comparte (vacia para un visitante) para poder contar
+    personas distintas, no solo toques: el contador que se pinta es de gestos
+    reales, y por eso lleva ``created_at``.
+    """
+
+    __tablename__ = "post_shares"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("social_posts.id"), index=True)
+    #: ``NULL`` cuando comparte un visitante sin sesion: el hecho cuenta igual,
+    #: pero no se le atribuye a ninguna cuenta.
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), index=True, nullable=True
+    )
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
     )
 
 
@@ -1135,6 +1230,66 @@ class ClipWeekWinner(Base):
     )
 
 
+class ModerationAction(Base):
+    """M105 — una decision de moderacion, registrada.
+
+    Cada silencio, archivado o reporte resuelto deja una fila. Existe porque una
+    sancion sin rastro no es auditable: si un moderador silencia a alguien, tiene
+    que poder explicarse quien, cuando, a quien y por que. Es un libro de solo
+    anadir: no se edita ni se borra, ni siquiera cuando la sancion se levanta
+    (el levantamiento es, en si, otra accion registrada).
+
+    ``actor_id`` es quien actua; ``target_user_id`` la cuenta afectada y
+    ``post_id`` la publicacion, cuando la accion va sobre una (un archivado) en
+    vez de sobre una persona (un silencio). Los tres son anulables a proposito:
+    una accion del sistema no tiene actor humano, y un silencio no tiene
+    publicacion.
+    """
+
+    __tablename__ = "moderation_actions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    #: Tipo de accion: ``mute``, ``unmute``, ``archive``, ``unarchive``,
+    #: ``report``, ``report_resolved``. Se guarda como texto y se valida contra
+    #: el catalogo de :mod:`app.moderation` antes de escribir.
+    kind: Mapped[str] = mapped_column(String(24), index=True)
+    #: Cuenta que ejecuta la accion. ``NULL`` para acciones del sistema.
+    actor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True, index=True
+    )
+    #: Cuenta afectada por la accion (a quien se silencia, de quien es el
+    #: reporte). ``NULL`` si la accion no apunta a una persona.
+    target_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True, index=True
+    )
+    #: Publicacion afectada (un archivado o un reporte sobre un post).
+    post_id: Mapped[int | None] = mapped_column(
+        ForeignKey("social_posts.id"), nullable=True, index=True
+    )
+    #: Motivo declarado. Vacio = se actuo sin motivo escrito, y se dice.
+    reason: Mapped[str] = mapped_column(String(200), default="")
+    #: Hasta cuando dura la sancion, en UTC. ``NULL`` = sin vencimiento (un
+    #: archivado, o un silencio permanente).
+    until: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "kind": self.kind or "",
+            "actor_id": self.actor_id,
+            "target_user_id": self.target_user_id,
+            "post_id": self.post_id,
+            "reason": self.reason or "",
+            "until": self.until.isoformat() if self.until else None,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
 def _build_engine(database_url: str):
     """Create an engine, hardening SQLite against concurrent writers.
 
@@ -1278,6 +1433,9 @@ def _apply_lightweight_migrations() -> None:
     _migrate_users_verified_column()
     _migrate_users_social_columns()
     _migrate_social_posts_columns()
+    _migrate_post_likes_columns()
+    _migrate_post_engagement_tables()
+    _migrate_moderation_tables()
 
 
 #: Columnas que el perfil (M88) anade a ``users``. Mismo contrato que las de
@@ -1354,6 +1512,15 @@ _USER_SOCIAL_COLUMNS: dict[str, str] = {
     "device_fingerprint": "VARCHAR(64) DEFAULT ''",
     #: Antifraude: IP de origen del alta, para el tope por host y dia.
     "signup_ip": "VARCHAR(64) DEFAULT ''",
+    #: M101: identificador estable de Google (``sub``) para "Entrar con Google".
+    "google_sub": "VARCHAR(64) DEFAULT ''",
+    #: M105: permiso de moderacion. Nace en falso para toda cuenta existente:
+    #: el permiso no se hereda al migrar.
+    "is_moderator": "BOOLEAN DEFAULT 0",
+    #: M105: fin del silencio (UTC). Nula = puede publicar.
+    "muted_until": "DATETIME",
+    #: M105: motivo declarado del silencio.
+    "mute_reason": "VARCHAR(200) DEFAULT ''",
 }
 
 
@@ -1382,6 +1549,13 @@ _SOCIAL_POST_COLUMNS: dict[str, str] = {
     "rank_icon_url": "VARCHAR(255) DEFAULT ''",
     "is_official": "BOOLEAN DEFAULT 0",
     "allow_feed_publish": "BOOLEAN DEFAULT 0",
+    # --- M105: moderacion --- #
+    #: Archivada por un moderador. Nula = visible. Se distingue de ``deleted_at``.
+    "archived_at": "DATETIME",
+    #: Quien la archivo, para rendir cuentas.
+    "archived_by_id": "INTEGER",
+    #: Motivo declarado del archivado.
+    "archived_reason": "VARCHAR(200) DEFAULT ''",
 }
 
 
@@ -1401,6 +1575,31 @@ def _migrate_social_posts_columns() -> None:
             logger.info("Migracion M90: anadida columna social_posts.%s", column)
 
 
+def _migrate_post_likes_columns() -> None:
+    """Anade a ``post_likes`` la columna ``kind`` (M100). Idempotente.
+
+    Las filas anteriores a M100 no tienen reaccion guardada: el DDL les deja
+    ``'like'`` por defecto, que es exactamente la reaccion que eran. No se
+    reescribe ninguna fila a mano.
+    """
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    if "post_likes" not in inspector.get_table_names():
+        return
+
+    existing = {col["name"] for col in inspector.get_columns("post_likes")}
+    if "kind" not in existing:
+        with _engine.begin() as conn:
+            conn.execute(
+                text(
+                    "ALTER TABLE post_likes ADD COLUMN kind "
+                    "VARCHAR(16) NOT NULL DEFAULT 'like'"
+                )
+            )
+        logger.info("Migracion M100: anadida columna post_likes.kind")
+
+
 #: Columns M65 adds to ``api_clients``. Each entry is ``(name, ddl)``; the DDL is
 #: applied with ``ALTER TABLE ... ADD COLUMN`` only when the column is missing,
 #: so running ``init_db`` twice is a no-op and existing rows are never touched.
@@ -1413,6 +1612,43 @@ _API_CLIENT_LICENSE_COLUMNS: dict[str, str] = {
     "expires_at": "DATETIME",
     "updated_at": "DATETIME",
 }
+
+
+def _migrate_post_engagement_tables() -> None:
+    """Crea ``post_saves`` y ``post_shares`` en una base ya existente (M101).
+
+    ``create_all`` solo crea tablas ausentes, no las anade a un esquema viejo
+    cuando la tabla no existia al arrancar: por eso las tablas nuevas de una
+    mision necesitan su propio paso. Es idempotente: ``CREATE TABLE IF NOT
+    EXISTS`` no toca una tabla que ya esta, y no reescribe ni una fila. Las
+    bases nuevas las traen de ``create_all``, asi que alli es un no-op.
+    """
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    names = set(inspector.get_table_names())
+    # ``Base.metadata.create_all`` ya las habra creado en una base nueva; aqui
+    # solo se cubre el caso de una base que ya existia antes de esta mision.
+    for table in (PostSave.__table__, PostShare.__table__):
+        if table.name not in names:
+            table.create(bind=_engine, checkfirst=True)
+            logger.info("Migracion M101: creada tabla %s", table.name)
+
+
+def _migrate_moderation_tables() -> None:
+    """Crea ``moderation_actions`` en una base ya existente (M105).
+
+    Mismo contrato que ``_migrate_post_engagement_tables``: ``create_all`` no
+    anade una tabla nueva a un esquema viejo, asi que cada tabla de una mision
+    necesita su paso. Idempotente y no destructivo.
+    """
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    names = set(inspector.get_table_names())
+    if ModerationAction.__table__.name not in names:
+        ModerationAction.__table__.create(bind=_engine, checkfirst=True)
+        logger.info("Migracion M105: creada tabla %s", ModerationAction.__table__.name)
 
 
 def _migrate_api_clients_license_columns() -> None:

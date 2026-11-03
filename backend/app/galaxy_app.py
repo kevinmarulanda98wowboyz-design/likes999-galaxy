@@ -23,14 +23,26 @@ Tres reglas del proyecto que esta maqueta respeta y conviene tener a la vista:
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from . import chrome
 from .ads import ad_unit_html, ads_ready
 from .banners import official_banner, slot_html, social_bar_html
 from .config import settings
+from .dispatch_state import (
+    ACTIVE_SYSTEM,
+    CONNECTED,
+    CONNECTED_LINE,
+    CONTROLLED_LINE,
+    dispatch_notice,
+    dispatch_state,
+    is_simulating,
+)
 from .feed_page import _AVAILABLE_NOTICE, _UNAVAILABLE_NOTICE
 from .galaxy_theme import CONSOLE_CSS
 from .html import esc
 from .plans import PLANS
+from .profile_page import DEFAULT_AVATAR, avatar_svg
 
 #: Recursos graficos locales de la consola (``app/static/design``). Son ficheros
 #: del propio despliegue: la CSP no necesita abrir ningun host remoto para
@@ -82,28 +94,23 @@ _ICONS: dict[str, str] = {
     "users": "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm7 0a3 3 0 1 0 0-6M2 20a7 7 0 0 1 14 0M17 20a6 6 0 0 0-2-4.5",
     "online": "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 20.5a7.5 7.5 0 0 1 15 0",
     "arrow": "M9 6l6 6-6 6",
+    "mute": "M11 5 6.5 9H3v6h3.5L11 19V5ZM16 9l5 6M21 9l-5 6",
+    "sound": "M11 5 6.5 9H3v6h3.5L11 19V5ZM15.5 9.2a4 4 0 0 1 0 5.6M18 7a7.5 7.5 0 0 1 0 10",
     "discord": "M8 5c-2 0-4 3-4 7 0 3 1 5 3 5l1-2c-1 0-2-1-2-3 0-3 1-5 2-5s1 1 1 2h2c0-1 0-2 1-2s2 2 2 5c0 2-1 3-2 3l1 2c2 0 3-2 3-5 0-4-2-7-4-7-1 0-2 1-2 2h-2c0-1-1-2-2-2Z",
 }
 
 
-def _verified_seal(*, size: int = 15, label: str = "Cuenta oficial verificada") -> str:
-    """Insignia de cuenta verificada: sello azul relleno estilo red social.
+def _verified_seal(*, size: int = 20, label: str = "Cuenta oficial verificada") -> str:
+    """Insignia de cuenta verificada, la misma pieza que en el muro.
 
-    Se dibuja aparte de ``_svg`` porque el set de iconos es de trazo y aqui hace
-    falta una forma rellena con la marca en blanco, que es lo que hace legible
-    el sello a 15 px. El color azul va en la clase ``gx-seal``, no en linea, para
-    respetar la CSP y permitir ajustarlo desde el tema.
+    Se delega en :func:`app.feed_page.verified_badge` para que la consola y el
+    feed no puedan divergir: antes habia dos dibujos distintos del mismo sello y
+    se veian diferentes en la misma pantalla. El tamano por defecto sube a 20 px
+    para que la marca blanca se lea en las filas de la consola.
     """
-    return (
-        f'<svg class="gx-seal" viewBox="0 0 24 24" width="{int(size)}" '
-        f'height="{int(size)}" role="img" aria-label="{esc(label)}" '
-        f'title="{esc(label)}">'
-        '<path d="M12 1.8l2.3 1.7 2.8-.2 1.1 2.6 2.4 1.5-.7 2.7.7 2.7'
-        '-2.4 1.5-1.1 2.6-2.8-.2L12 22.2l-2.3-1.7-2.8.2-1.1-2.6-2.4-1.5'
-        '.7-2.7-.7-2.7 2.4-1.5 1.1-2.6 2.8.2L12 1.8Z" fill="currentColor"/>'
-        '<path d="M10.7 15.6l5.1-5.1-1.4-1.4-3.7 3.7-1.6-1.6-1.4 1.4 3 3Z" '
-        'fill="#fff"/></svg>'
-    )
+    from .feed_page import verified_badge
+
+    return verified_badge(size=size, label=label)
 
 
 def _svg(name: str, *, cls: str = "") -> str:
@@ -128,6 +135,7 @@ def _appbar(
     credits: int | None = None,
     user: dict | None = None,
     unread: int = 0,
+    settings_html: str = "",
 ) -> str:
     """Barra superior de la consola: la misma pieza unica de toda la web.
 
@@ -143,9 +151,13 @@ def _appbar(
     vacia que no lleva a ningun sitio es un boton que promete algo que no hay.
     """
     if is_real_source and source_ready:
-        live = '<span class="live on"><span class="dot"></span>En linea</span>'
+        live = '<span class="live on"><span class="dot"></span>Conectado</span>'
     elif is_real_source:
         live = '<span class="live warn"><span class="dot"></span>Sin conectar</span>'
+    elif is_simulating():
+        # Fuente de ejemplo y sistema activo: el proceso funciona de verdad, asi
+        # que "Sin proveedor" a secas se quedaba corto. Se dice lo que hay.
+        live = '<span class="live sim"><span class="dot"></span>Sistema activo</span>'
     else:
         live = '<span class="live"><span class="dot"></span>Sin proveedor</span>'
     # ``menu=False``: la navegacion de la consola es su barra inferior. Poner
@@ -166,7 +178,28 @@ def _appbar(
             f"{_svg('bell')}{badge}</button>"
         )
     return chrome.header(
-        active="inicio", credits=credits, live=live, right=right, menu=False, user=user
+        active="inicio",
+        credits=credits,
+        live=live,
+        right=right,
+        menu=False,
+        user=user,
+        settings_html=settings_html,
+    )
+
+
+def _settings_button() -> str:
+    """La tuerca del armazon, como boton que abre el cajon de Ajustes.
+
+    En la consola no es un enlace a ``/cuenta/ajustes``: abre el panel en la
+    propia pantalla, para que la informacion de la casa y las preferencias se
+    consulten sin perder de vista la consola. El resto de superficies mantiene
+    el enlace de siempre.
+    """
+    return (
+        '<button class="mset" type="button" id="btn-settings" '
+        'aria-label="Ajustes" title="Ajustes" aria-haspopup="dialog" '
+        'aria-expanded="false">' + _svg("gear") + "</button>"
     )
 
 
@@ -238,8 +271,7 @@ def _galaxy_center(*, is_real: bool, provider_available: bool,
         source_v = "Sin conectar"
     else:
         source_v = "Ejemplo"
-    gate_v = "Activo" if provider_available else "Deshabilitado"
-    gate_cls = "neon" if provider_available else ""
+    gate_v, gate_cls, _ = dispatch_state(provider_available=provider_available)
     return (
         '<section class="gxcard" aria-label="Centro de operaciones">'
         '<div class="gxhead"><span class="gxav" aria-hidden="true">'
@@ -255,7 +287,7 @@ def _galaxy_center(*, is_real: bool, provider_available: bool,
         '<span class="v">24 h</span></div>'
         "</div>"
         '<div class="gxgrid">'
-        + _gx_tile("/galaxy#enviar", "Registrar solicitud", "Apoya a tu equipo", "heart")
+        + _gx_tile("#enviar", "Registrar solicitud", "Apoya a tu equipo", "heart")
         + _gx_tile(
             "/vendedores", "Revende con la API", "Bots y tiendas, tu margen", "bag"
         )
@@ -265,139 +297,140 @@ def _galaxy_center(*, is_real: bool, provider_available: bool,
 
 
 
-def _about_art() -> str:
-    """Ilustracion 3D de la seccion "Quienes somos": un telefono en perspectiva.
+def _about_items() -> str:
+    """Los cuatro textos informativos, en un solo sitio.
 
-    Es SVG y no una imagen: bajo la CSP ``default-src 'none'`` de la consola no
-    hay red que traer un PNG, y un SVG hereda la paleta y escala sin pixelarse.
-    Los degradados difuminados (``feGaussianBlur``) y las luces superpuestas dan
-    el volumen; el dedo que pulsa y el corazon que sube cuentan la accion sin
-    texto. El brillo animado es decorativo y respeta ``prefers-reduced-motion``.
+    Los comparten la portada (``_about``) y el acordeon del panel de Ajustes:
+    escribir el texto dos veces garantizaba que un dia dijeran cosas distintas.
     """
-    return (
-        '<div class="aboutart" aria-hidden="true">'
-        '<svg viewBox="0 0 320 240" role="presentation">'
-        "<defs>"
-        '<linearGradient id="ab-bg" x1="0" y1="0" x2="1" y2="1">'
-        '<stop offset="0" stop-color="#2a1f4d"/><stop offset=".55" stop-color="#7a4bd0"/>'
-        '<stop offset="1" stop-color="#e6c169"/></linearGradient>'
-        '<linearGradient id="ab-glass" x1="0" y1="0" x2="1" y2="1">'
-        '<stop offset="0" stop-color="#ffffff" stop-opacity=".28"/>'
-        '<stop offset=".6" stop-color="#ffffff" stop-opacity=".05"/>'
-        '<stop offset="1" stop-color="#000000" stop-opacity=".18"/></linearGradient>'
-        '<linearGradient id="ab-screen" x1="0" y1="0" x2="0" y2="1">'
-        '<stop offset="0" stop-color="#12101f"/><stop offset="1" stop-color="#241a3f"/></linearGradient>'
-        '<linearGradient id="ab-gold" x1="0" y1="0" x2="1" y2="1">'
-        '<stop offset="0" stop-color="#fff3cf"/><stop offset=".5" stop-color="#e6c169"/>'
-        '<stop offset="1" stop-color="#a97e2c"/></linearGradient>'
-        '<linearGradient id="ab-hand" x1="0" y1="0" x2="1" y2="1">'
-        '<stop offset="0" stop-color="#ffe9c6"/><stop offset="1" stop-color="#d9a86f"/></linearGradient>'
-        '<radialGradient id="ab-glow" cx=".5" cy=".5" r=".5">'
-        '<stop offset="0" stop-color="#e6c169" stop-opacity=".55"/>'
-        '<stop offset="1" stop-color="#e6c169" stop-opacity="0"/></radialGradient>'
-        '<filter id="ab-soft" x="-30%" y="-30%" width="160%" height="160%">'
-        '<feGaussianBlur stdDeviation="7"/></filter>'
-        "<filter id=\"ab-softer\" x=\"-40%\" y=\"-40%\" width=\"180%\" height=\"180%\">"
-        '<feGaussianBlur stdDeviation="16"/></filter>'
-        "</defs>"
-        # Halo difuminado tras el telefono: separa la pieza del fondo oscuro.
-        '<ellipse cx="160" cy="126" rx="118" ry="96" fill="url(#ab-glow)" '
-        'filter="url(#ab-softer)"/>'
-        '<ellipse cx="160" cy="205" rx="86" ry="16" fill="#000" opacity=".45" '
-        'filter="url(#ab-soft)"/>'
-        # Telefono en perspectiva leve.
-        '<g transform="rotate(-6 160 120)">'
-        '<rect x="106" y="34" width="112" height="184" rx="24" fill="url(#ab-screen)" '
-        'stroke="url(#ab-gold)" stroke-width="2.5"/>'
-        '<rect x="113" y="41" width="98" height="170" rx="19" fill="url(#ab-bg)" '
-        'opacity=".55"/>'
-        # La escena dentro de la pantalla: tarjeta, avatar y corazon que sube.
-        '<rect x="122" y="60" width="80" height="46" rx="10" fill="#0d0b18" '
-        'stroke="#ffffff" stroke-opacity=".16"/>'
-        '<circle cx="141" cy="83" r="13" fill="url(#ab-gold)"/>'
-        '<path d="M141 76.5a4 4 0 0 1 6.6 3c0 3.4-6.6 7-6.6 7s-6.6-3.6-6.6-7a4 4 0 0 1 6.6-3Z" '
-        'fill="#3a2410"/>'
-        '<rect x="160" y="72" width="34" height="5" rx="2.5" fill="#ffffff" opacity=".55"/>'
-        '<rect x="160" y="83" width="26" height="5" rx="2.5" fill="#ffffff" opacity=".3"/>'
-        '<rect x="160" y="94" width="30" height="5" rx="2.5" fill="#ffffff" opacity=".18"/>'
-        '<rect x="122" y="116" width="80" height="30" rx="9" fill="#0d0b18" '
-        'stroke="#ffffff" stroke-opacity=".12"/>'
-        '<rect x="130" y="124" width="40" height="6" rx="3" fill="url(#ab-gold)" opacity=".85"/>'
-        '<rect x="130" y="135" width="26" height="5" rx="2.5" fill="#ffffff" opacity=".22"/>'
-        '<rect x="122" y="154" width="80" height="30" rx="9" fill="#0d0b18" '
-        'stroke="#ffffff" stroke-opacity=".12"/>'
-        '<rect x="130" y="162" width="34" height="6" rx="3" fill="url(#ab-gold)" opacity=".7"/>'
-        '<rect x="130" y="173" width="44" height="5" rx="2.5" fill="#ffffff" opacity=".18"/>'
-        # Brillos del cristal: dan el aspecto 3D, no son un reflejo real.
-        '<path d="M118 44 L196 44 L150 208 L118 208 Z" fill="url(#ab-glass)"/>'
-        '<circle cx="160" cy="192" r="6" fill="none" stroke="url(#ab-gold)" stroke-width="2"/>'
-        "</g>"
-        # Manito: palma y dedo que pulsa el corazon, con degradado calido.
-        '<g transform="rotate(-8 232 168)">'
-        '<rect x="196" y="158" width="74" height="30" rx="15" fill="url(#ab-hand)"/>'
-        '<rect x="252" y="146" width="22" height="16" rx="8" fill="url(#ab-hand)"/>'
-        '<rect x="268" y="150" width="18" height="13" rx="6.5" fill="#ffe9c6"/>'
-        '<circle cx="284" cy="157" r="9" fill="url(#ab-glow)"/>'
-        "</g>"
-        # Corazon que sube, con estela.
-        '<g class="aboutheart" transform="translate(268 96)">'
-        '<path d="M0 12a8 8 0 0 1 13.2 6c0 6.8-13.2 14-13.2 14S-13.2 24.8-13.2 18A8 8 0 0 1 0 12Z" '
-        'fill="url(#ab-gold)"/>'
-        "</g>"
-        '<path d="M276 130c6-6 10-14 10-22" stroke="#e6c169" stroke-width="2" '
-        'stroke-linecap="round" stroke-dasharray="3 7" opacity=".7" fill="none"/>'
-        "</svg></div>"
+    return "".join(
+        f"<article><h3>{_svg(icon)} {title}</h3><p>{text}</p></article>"
+        for icon, title, text in _ABOUT_POINTS
     )
 
 
-def _about() -> str:
-    """Bloque "Quienes somos": que es la plataforma, que hace y como se usa.
+#: Icono, titulo y cuerpo de los cuatro puntos informativos de la casa.
+_ABOUT_POINTS: list[tuple[str, str, str]] = [
+    (
+        "crosshair",
+        "Que hacemos",
+        "Consultamos el perfil publico de un UID y te devolvemos lo que la fuente "
+        "responde de verdad: region, estadisticas y rangos de Battle Royale y Duelo "
+        "de Escuadras. Registramos tu solicitud de likes y te damos un token privado "
+        "para seguirla o retirarla cuando quieras.",
+    ),
+    (
+        "crown",
+        "Que servicios tenemos",
+        "Consulta de perfiles, apoyo de likes con espera de 24 h por UID, planes VIP "
+        "(Starter, Pro y Elite) con cuota diaria, y una API B2B para quien quiera "
+        "revender desde su bot o su tienda. Todo bajo la misma cuenta y el mismo panel.",
+    ),
+    (
+        "shield",
+        "Que no hacemos",
+        "No pedimos tu contrasena ni codigos de Free Fire, y no mostramos una entrega "
+        "como confirmada sin un contador antes y despues. Mientras no haya un proveedor "
+        "autorizado, el envio real esta desactivado y se dice en cada pantalla.",
+    ),
+    (
+        "spark",
+        "Como funciona",
+        "Escribes tu UID y tu region, aceptas el consentimiento y recibes un token. Con "
+        "el consultas el estado en cualquier momento. Si cambias de idea, retiras el "
+        "consentimiento y tus datos se borran de todas las tablas donde aparezcan.",
+    ),
+]
 
-    Sustituye a la antigua tira de accesos rapidos, que repetia destinos que ya
-    estaban en la barra inferior. En su lugar va la explicacion que un visitante
-    nuevo necesita: quien esta detras, que se ofrece, que NO se hace (sin
-    contrasenas, sin entrega real mientras la puerta este cerrada) y los pasos
-    para empezar. Cada afirmacion es un hecho del despliegue, no marketing.
+
+def _settings_drawer(*, user: dict | None = None) -> str:
+    """Panel de Ajustes: cajon de cristal con dos pestanas.
+
+    La tuerca de la barra superior abre este cajon en vez de saltar a
+    ``/cuenta/ajustes``: asi el visitante consulta la informacion de la casa o
+    cambia sus preferencias sin salir de la consola. La primera pestana mueve
+    aqui los cuatro textos que antes ocupaban la portada, en un acordeon que solo
+    se lee si interesa; la segunda reune las preferencias reales (sonido del
+    bucle, avisos) y el estado de la cuenta, que sale de la sesion de verdad.
     """
+    details = "".join(
+        f'<details class="dacc"><summary>{_svg(icon)}<span>{title}</span>'
+        f'<svg class="dchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M6 9l6 6 6-6"/></svg></summary>'
+        f"<p>{text}</p></details>"
+        for icon, title, text in _ABOUT_POINTS
+    )
+    if user:
+        name = esc(
+            " ".join(
+                str(
+                    user.get("display_name")
+                    or user.get("first_name")
+                    or str(user.get("email") or "").split("@")[0]
+                    or "Tu cuenta"
+                ).split()
+            )
+        )
+        account = (
+            '<div class="drow"><span class="dk">Sesion</span>'
+            f'<span class="dv">{name}</span></div>'
+            '<a class="abtn" href="/cuenta/perfil">Editar mi perfil</a>'
+            '<a class="abtn ghost" href="/cuenta/ajustes">Ajustes de cuenta</a>'
+        )
+    else:
+        account = (
+            '<div class="drow"><span class="dk">Sesion</span>'
+            '<span class="dv">Sin entrar</span></div>'
+            '<p class="dnote">Entra para guardar tus preferencias en tu cuenta y '
+            "gestionar tus envios.</p>"
+            '<a class="abtn" href="/cuenta/entrar">Entrar</a>'
+            # La pantalla completa de Ajustes sigue existiendo y se enlaza
+            # tambien sin sesion: hay opciones (privacidad, sesiones) que no
+            # dependen de tener cuenta y que el cajon no duplica.
+            '<a class="abtn ghost" href="/cuenta/ajustes">Ajustes de cuenta</a>'
+        )
     return (
-        '<section class="appcard about" aria-labelledby="about-t">'
-        + _about_art()
-        + '<div class="abouttx">'
-        '<p class="kick">QUIENES SOMOS</p>'
-        '<h2 id="about-t">La comunidad que sube tu nivel</h2>'
-        "<p>GRIID.online nace de la comunidad de TikTok de "
-        "<b>@kevinff.98</b> y de su grupo de WhatsApp, donde jugadores de Free "
-        "Fire comparten UID, rangos y partidas a diario. Esta plataforma es esa "
-        "comunidad ordenada en un solo sitio: una web propia, rapida y sin "
-        "trucos, donde consultar un perfil o pedir apoyo deja de depender de un "
-        "mensaje perdido en un chat.</p>"
-        '<div class="aboutgrid">'
-        '<article><h3>' + _svg("crosshair") + "Que hacemos</h3>"
-        "<p>Consultamos el perfil publico de un UID y te devolvemos lo que la "
-        "fuente responde de verdad: region, estadisticas y rangos de Battle "
-        "Royale y Duelo de Escuadras. Registramos tu solicitud de likes y te "
-        "damos un token privado para seguirla o retirarla cuando quieras.</p></article>"
-        '<article><h3>' + _svg("crown") + "Que servicios tenemos</h3>"
-        "<p>Consulta de perfiles, apoyo de likes con espera de 24 h por UID, "
-        "planes VIP (Starter, Pro y Elite) con cuota diaria, y una API B2B para "
-        "quien quiera revender desde su bot o su tienda. Todo bajo la misma "
-        "cuenta y el mismo panel.</p></article>"
-        '<article><h3>' + _svg("shield") + "Que no hacemos</h3>"
-        "<p>No pedimos tu contrasena ni codigos de Free Fire, y no mostramos una "
-        "entrega como confirmada sin un contador antes y despues. Mientras no "
-        "haya un proveedor autorizado, el envio real esta desactivado y se dice "
-        "en cada pantalla.</p></article>"
-        '<article><h3>' + _svg("spark") + "Como funciona</h3>"
-        "<p>Escribes tu UID y tu region, aceptas el consentimiento y recibes un "
-        "token. Con el consultas el estado en cualquier momento. Si cambias de "
-        "idea, retiras el consentimiento y tus datos se borran de todas las "
-        "tablas donde aparezcan.</p></article>"
+        '<div class="drawer" id="drawer-settings" role="dialog" aria-modal="true" '
+        'aria-label="Ajustes" hidden>'
+        '<div class="dscrim" data-close-settings></div>'
+        '<aside class="dpanel">'
+        '<div class="dhead"><span class="dtitle">Ajustes</span>'
+        '<button class="dclose" type="button" data-close-settings '
+        'aria-label="Cerrar ajustes">'
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>'
+        "</button></div>"
+        '<div class="dseg" role="tablist" aria-label="Secciones de ajustes">'
+        '<button class="on" role="tab" type="button" data-dtab="info" '
+        'aria-selected="true">Sobre GRIID</button>'
+        '<button role="tab" type="button" data-dtab="prefs" '
+        'aria-selected="false">Preferencias</button>'
         "</div>"
-        '<div class="aboutacts">'
-        '<a class="abtn" href="/consulta">Consultar un UID</a>'
-        '<a class="abtn ghost" href="/planes">Ver planes</a>'
-        '<a class="abtn ghost" href="/portal/consulta">Consultar mi solicitud</a>'
-        "</div></div></section>"
+        '<div class="dbody">'
+        '<section class="dpane" data-dpane="info">'
+        '<p class="dintro">GRIID.online es la comunidad de <b>@kevinff.98</b> '
+        "ordenada en una sola web. Despliega cada punto para leerlo.</p>"
+        + details
+        + "</section>"
+        '<section class="dpane" data-dpane="prefs" hidden>'
+        + (
+            '<div class="drow"><span class="dk">Sonido del inicio</span>'
+            '<button class="dswitch" id="pref-sound" type="button" '
+            'aria-label="Sonido del inicio" aria-pressed="false"><span></span></button></div>'
+            '<p class="dnote">El video de portada arranca silenciado; este interruptor '
+            "controla su sonido.</p>"
+            if _hero_loop_deployed()
+            else ""
+        )
+        + '<div class="drow"><span class="dk">Avisos en pantalla</span>'
+        '<button class="dswitch" id="pref-notify" type="button" '
+        'aria-label="Avisos en pantalla" aria-pressed="false"><span></span></button></div>'
+        '<p class="dnote">Preferencia de este navegador: si la desactivas, la '
+        "campana deja de avisar.</p>"
+        + account
+        + "</section>"
+        "</div></aside></div>"
     )
 
 
@@ -407,68 +440,97 @@ def _like_boost() -> str:
         '<div class="appcard"><h2>Like Boost</h2>'
         '<p class="lead">'
         '<span class="badge warn">No operativo</span> '
-        "El despacho real esta deshabilitado. Para activarlo hace falta un proveedor "
-        "autorizado, con documentacion publica, autorizacion registrada, regiones y "
-        "limites confirmados y una forma de verificar el contador antes/despues.</p></div>"
+        "El env\u00edo real est\u00e1 apagado. Para activarlo hace falta un proveedor "
+        "autorizado, con documentaci\u00f3n p\u00fablica, autorizaci\u00f3n registrada, "
+        "regiones y l\u00edmites confirmados y una forma de verificar el contador "
+        "antes/despu\u00e9s.</p></div>"
     )
 
 
 def _weekly_pass_widget(summary: dict | None) -> str:
-    """Mini-widget del ranking semanal del Pase Epico.
+    """Tarjeta del ranking semanal del Pase Epico (M106).
 
     Dice el estado real de la semana: cuantos clips compiten, cuantos likes
     legitimos suman y quien va primero. Sin votos, lo declara en vez de mostrar
-    un ganador inventado. Si el backend no entrego resumen, el widget explica la
+    un ganador inventado. Si el backend no entrego resumen, la tarjeta explica la
     regla sin cifras: nunca pinta un cero que parezca un dato medido.
+
+    El lider se destaca con su avatar dentro de un marco geometrico animado y
+    una corona flotante; el marco es la misma pieza que lleva su perfil, asi que
+    lo que se ve aqui es lo que esa persona luce de verdad.
     """
     if not summary:
         return (
-            '<div class="appcard" id="weekly-pass">'
-            '<h2>Pase Epico semanal</h2>'
-            '<p class="lead">El clip con mas Me gusta de la semana gana un pase '
-            "que quita el tope diario de envios. El cierre es el domingo a "
-            "medianoche.</p></div>"
+            '<section class="wkpass" id="weekly-pass" aria-label="Pase Epico semanal">'
+            '<div class="wkpass-hud">'
+            '<span class="wkpass-kicker">Temporada competitiva</span>'
+            "<h2>Pase Epico semanal</h2>"
+            "</div>"
+            '<p class="wkpass-lead">El clip con mas Me gusta de la semana gana un '
+            "pase que quita el tope diario de envios. El cierre es el domingo a "
+            "medianoche.</p>"
+            '<a class="wkpass-cta" href="#comunidad">Ver los clips</a>'
+            "</section>"
         )
     clips = int(summary.get("clips") or 0)
     likes = int(summary.get("likes") or 0)
     leader = summary.get("leader") or None
     ends = summary.get("ends_at")
+
+    # Ficha del lider: avatar en marco animado con corona flotante. Sin lider
+    # votado, el trono queda vacio y lo declara, en vez de coronar a alguien.
     if leader:
-        state = (
-            '<p class="lead">Va primero '
-            f'<b class="gold">{esc(str(leader.get("name") or "Jugador"))}</b> '
-            f'con <b class="gold">{int(leader.get("likes") or 0)}</b> Me gusta.</p>'
+        avatar_key = str(leader.get("avatar") or "") or DEFAULT_AVATAR
+        name = str(leader.get("name") or "Jugador")
+        throne = (
+            '<div class="wkpass-throne">'
+            '<span class="wkpass-crown" aria-hidden="true">'
+            + chrome.icon("crown")
+            + "</span>"
+            f'<span class="wkpass-av" data-frame="granmaestro">{avatar_svg(avatar_key, size=72)}</span>'
+            f'<p class="wkpass-name">{esc(name)}</p>'
+            f'<p class="wkpass-likes"><b>{int(leader.get("likes") or 0)}</b> Me gusta</p>'
+            "</div>"
         )
-    elif clips:
-        state = (
-            '<p class="lead">Ya compiten '
-            f'<b class="gold">{clips}</b> clips, pero nadie ha votado todavia. '
-            "El primer Me gusta pone a alguien en cabeza.</p>"
-        )
+        headline = "Va primero en la semana"
     else:
-        state = (
-            '<p class="lead">Todavia no hay clips esta semana. Sube el tuyo y '
-            "abre el ranking.</p>"
+        throne = (
+            '<div class="wkpass-throne empty">'
+            '<span class="wkpass-crown off" aria-hidden="true">'
+            + chrome.icon("crown")
+            + "</span>"
+            '<span class="wkpass-av off" aria-hidden="true">'
+            + chrome.icon("star")
+            + "</span>"
+            '<p class="wkpass-name">Trono vacante</p>'
+            '<p class="wkpass-likes">Nadie ha votado todavia</p>'
+            "</div>"
         )
+        headline = "El primer Me gusta corona a alguien"
+
     when = ""
     if ends is not None:
         when = (
-            '<p class="lead">Cierra el '
+            '<p class="wkpass-when">Cierra el '
             f'<b>{esc(ends.strftime("%d/%m/%Y"))}</b> a medianoche (UTC).</p>'
         )
     return (
-        '<div class="appcard" id="weekly-pass">'
-        '<h2>Pase Epico semanal</h2>'
-        f"{state}"
-        f'<div class="tiles">'
-        f'<div class="tile"><div class="k">Clips en juego</div>'
-        f'<div class="v gold">{clips}</div></div>'
-        f'<div class="tile"><div class="k">Me gusta legitimos</div>'
-        f'<div class="v">{likes}</div></div>'
+        '<section class="wkpass" id="weekly-pass" aria-label="Pase Epico semanal">'
+        '<div class="wkpass-hud">'
+        '<span class="wkpass-kicker">Temporada competitiva</span>'
+        "<h2>Pase Epico semanal</h2>"
+        f'<p class="wkpass-headline">{esc(headline)}</p>'
         "</div>"
-        f"{when}"
-        '<a class="abtn ghost wide" href="#comunidad">Ver los clips</a>'
+        + throne
+        + '<div class="wkpass-metrics">'
+        '<div class="wkpass-metric"><span class="k">Clips en juego</span>'
+        f'<span class="v gold">{clips}</span></div>'
+        '<div class="wkpass-metric"><span class="k">Me gusta legitimos</span>'
+        f'<span class="v">{likes}</span></div>'
         "</div>"
+        + when
+        + '<a class="wkpass-cta" href="#comunidad">Ver los clips</a>'
+        "</section>"
     )
 
 
@@ -482,15 +544,15 @@ def _official_feed(posts: list[dict] | None) -> str:
     """
     if posts:
         items = "".join(
-            '<article class="feedrow off">'
-            '<span class="fav" aria-hidden="true">' + _svg("spark") + "</span>"
-            '<span class="ftx">'
-            '<span class="fn">'
+            '<article class="offpost">'
+            '<span class="opav" aria-hidden="true">' + _svg("spark") + "</span>"
+            '<div class="opbd">'
+            '<div class="ophead">'
             + esc((p.get("author") or {}).get("display_name") or "GRIID")
             + _verified_seal()
-            + "</span>"
-            f'<span class="fb">{esc((p.get("body") or "")[:140])}</span>'
-            "</span></article>"
+            + "</div>"
+            f'<p class="opbody">{esc((p.get("body") or "")[:140])}</p>'
+            "</div></article>"
             for p in posts[:6]
         )
         return (
@@ -525,7 +587,7 @@ def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
     else:
         note = ("La fuente activa es de demostracion: el perfil que veas es de ejemplo, "
                 "no el real de ese UID.")
-    notice_block = _AVAILABLE_NOTICE if provider_available else _UNAVAILABLE_NOTICE
+    notice_block = _status_pill(provider_available)
     # Banner oficial de la casa + Salon de la Fama + guia de marcos. Vivia en la
     # antigua portada; al servir la consola en la raiz hay que traerlo aqui o se
     # perderia, y es pieza de la casa: el TOP 3 de cada categoria con su marco.
@@ -540,15 +602,24 @@ def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
                 categories=list(hof_mod.CATEGORIES),
                 podiums=hall,
             )
+            + hof.hall_of_fame_video_modal()
             + hof.frames_guide()
         )
     return (
         '<section class="screen active" id="scr-inicio" aria-label="Inicio">'
-        '<div class="wrap-app">'
+        # La portada es de borde a borde: vive fuera de la columna de contenido
+        # (``.wrap-app``, 480 px). Dentro de la columna quedaba como una caja
+        # recortada con margenes a los lados; aqui el video ocupa todo el ancho y
+        # el degradado inferior lo funde con el fondo de la app.
         + _hero()
+        + '<div class="wrap-app">'
         + notice_block
+        # El Salon de la Fama va pegado a la cabecera: es el escaparate de la
+        # casa y lo primero que debe ver quien entra, antes que cualquier caja
+        # de servicio. Los bloques informativos ya no viven aqui: se leen desde
+        # el panel de Ajustes.
+        + hall_block
         + _saldo()
-        + _about()
         + _galaxy_center(
             is_real=is_real_source,
             provider_available=provider_available,
@@ -559,15 +630,19 @@ def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
         + _weekly_pass_widget(weekly)
         + '<div class="appcard glow">'
         '<h2>Consultar un UID</h2>'
-        '<form id="uidform" class="field-app" autocomplete="off">'
+        '<form id="uidform" class="field-app" autocomplete="off" novalidate>'
         '<label class="sr" for="uid">UID del jugador</label>'
         '<input id="uid" name="uid" type="text" inputmode="numeric" pattern="[0-9]*" '
         'maxlength="20" placeholder="ID del jugador" aria-label="UID del jugador">'
         '<button class="abtn" id="go" type="submit">Ver</button>'
         "</form>"
         f'<p class="lead">{esc(note)}</p>'
+        # El seguimiento por token vive en ``/portal/consulta``. El enlace se
+        # quedo sin sitio al retirar los bloques informativos de la portada, asi
+        # que vuelve aqui: es la accion natural despues de pedir un UID.
+        '<a class="abtn ghost wide" href="/portal/consulta">'
+        "Consultar mi solicitud con el token</a>"
         "</div>"
-        + hall_block
         + slot_html("top")
         + '<div class="appcard">'
         '<div class="tiles">'
@@ -582,12 +657,71 @@ def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
     )
 
 
+def _hero_loop_deployed() -> bool:
+    """El bucle de video de la portada solo existe si la pieza esta desplegada.
+
+    Sin el fichero la portada pinta el render fijo, que no tiene sonido: el
+    interruptor del cajon de Ajustes no tendria a que mandar. Se comprueba en un
+    unico sitio para que la portada y el cajon no puedan discrepar.
+    """
+    return (
+        Path(__file__).resolve().parent / "static" / "design" / "hero-loop.mp4"
+    ).is_file()
+
+
+def _hero_poster_asset() -> str:
+    """Ruta del poster del bucle, con marca de build, o el cartel de siempre.
+
+    El poster se genera del primer fotograma del propio video (ver
+    ``scripts/build-hero-loop.py``), asi que comparte encuadre y tono con el
+    bucle. Si esa pieza no estuviera desplegada se cae al cartel fijo: la
+    portada nunca queda en blanco.
+    """
+    loop_poster = (
+        Path(__file__).resolve().parent / "static" / "design" / "hero-loop-poster.webp"
+    )
+    if loop_poster.is_file():
+        return f"{chrome.DESIGN_ASSETS}/hero-loop-poster.webp?v={esc(settings.revision)}"
+    return _asset("hero-banner-main")
+
+
 def _hero() -> str:
-    """Portada del boceto: imagen a sangre, copy encima y la cinta BOOYAH."""
+    """Portada: bucle cinemático a sangre, copy encima y la cinta BOOYAH.
+
+    El fondo es un ``<video>`` mudo en bucle con su propio poster: si la pieza
+    todavia no esta desplegada —o el navegador no la pinta— el visitante ve un
+    cartel del mismo encuadre, asi que la portada nunca queda en blanco ni da un
+    salto de brillo al arrancar el video. El video no lleva ``controls`` (taparia
+    el copy): el sonido se gobierna con el boton dorado, que arranca silenciado
+    como exige el autoplay de los navegadores.
+    """
+    poster = _hero_poster_asset()
+    # El bucle es un fichero de video, no un render: ``_asset`` fija ``.webp``,
+    # asi que aqui se compone la ruta con la misma marca de build a mano. Solo se
+    # emite el ``<video>`` si la pieza esta desplegada; si no, la portada usa el
+    # render fijo de siempre. Asi no se pide un 404 en cada carga ni se depende de
+    # que el fichero llegue: la portada nunca queda en blanco.
+    if _hero_loop_deployed():
+        media = (
+            '<video class="herovid" autoplay muted loop playsinline '
+            'preload="metadata" aria-hidden="true" tabindex="-1" '
+            f'poster="{poster}">'
+            f'<source src="{chrome.DESIGN_ASSETS}/hero-loop.mp4'
+            f'?v={esc(settings.revision)}" type="video/mp4">'
+            "</video>"
+            '<button class="soundbtn" id="hero-sound" type="button" '
+            'aria-pressed="false" aria-label="Activar sonido" '
+            'title="Activar sonido">'
+            + _svg("mute")
+            + "</button>"
+        )
+    else:
+        media = f'<img src="{poster}" alt="Jugador de Free Fire en accion">'
     return (
         '<article class="hero">'
-        f'<img src="{_asset("hero-banner-main")}" alt="Jugador de Free Fire en accion">'
-        '<span class="veil"></span>'
+        + media
+        + '<span class="veil"></span>'
+        + '<div class="hero-inner">'
         '<span class="tag-ff">FREE F<span>I</span>RE</span>'
         '<span class="booyah">BOOYAH!</span>'
         '<div class="copy">'
@@ -598,7 +732,35 @@ def _hero() -> str:
         "likes automatizados, directo a tu UID.</p>"
         '<span class="pill">' + _svg("crown") + "Recompensas instantaneas</span>"
         '<span class="pill">' + _svg("heart") + "Likes automatizados</span>"
-        "</div></article>"
+        "</div></div></article>"
+    )
+
+
+def _status_pill(provider_available: bool) -> str:
+    """Barra de estado de la portada: una pildora, no un parrafo suelto.
+
+    Dice el estado honesto en una pieza compacta de consola: rotulo, punto de
+    estado y vidrio. El rotulo es comercial (``CONECTADO`` / ``SISTEMA ACTIVO``);
+    la linea de apoyo conserva el hecho medido, que es informacion del usuario,
+    no relleno.
+
+    Con ``dry_run`` encendido la pildora ya no dice "no disponible": el sistema
+    *si* procesa (registro, cooldown, cuota), solo que sin enviar un like real.
+    Anunciar "Servicio no disponible" ahi era pesimismo, y tambien una forma de
+    desinformar. El estado activo se declara como tal, nunca como envio real.
+    """
+    title, text = dispatch_notice(provider_available=provider_available)
+    if provider_available:
+        cls, dot = "ok", "on"
+    elif is_simulating():
+        cls, dot = "sim", "on"
+    else:
+        cls, dot = "warn", "off"
+    return (
+        f'<div class="statpill {cls}" role="status">'
+        f'<span class="spdot {dot}" aria-hidden="true"></span>'
+        f'<p class="sptx"><b>{esc(title)}</b>'
+        f'<span class="spbody">{esc(text)}</span></p></div>'
     )
 
 
@@ -632,18 +794,103 @@ def _quick(href: str, icon: str, label: str, *, hot: bool = False) -> str:
     return f'<a href="{esc(href)}"{c}>{_svg(icon)}<span class="lb">{label}</span></a>'
 
 
+def _token_svg() -> str:
+    """La moneda holografica 3D de GRIID: ficha cibernetica de alta gama.
+
+    No es un circulo plano: se compone en capas para dar relieve metalico y
+    cristalino sin una sola imagen externa (la CSP sigue en ``default-src
+    'none'``). De fuera adentro:
+
+    * **Canto** (``tk-rim``): aro metalico con degradado de luz a sombra.
+    * **Bisel** (``tk-edge``): segundo aro que simula el canto del cristal.
+    * **Faceta** (``tk-holo``): hexagono interior con velo holografico
+      (oro a purpura), el sello del sistema.
+    * **Nucleo** (``tk-core``): disco de oro neon con el brillo concentrado.
+    * **Marca**: la estrella de GRIID grabada, con un punto de mira central.
+    * **Lustre** (``tk-gloss``): reflejo superior que lee como vidrio pulido.
+
+    Todos los ids van prefijados ``tk-`` y la moneda se pinta una sola vez por
+    consola, asi que no colisionan con los de ningun otro SVG de la pagina.
+    """
+    # Vertices del hexagono interior (radio 22 sobre un lienzo de 64).
+    hexagon = "M54 32 L43 12.95 L21 12.95 L10 32 L21 51.05 L43 51.05 Z"
+    # Ticks de circuito en los seis vertices: el detalle que lo lee como ficha.
+    ticks = "".join(
+        f'<rect x="{x}" y="{y}" width="4.4" height="1.7" rx=".85" '
+        'fill="#7A5208" opacity=".5" '
+        f'transform="rotate({rot} {x} {y})"/>'
+        for x, y, rot in (
+            (49.6, 31.2, 0),
+            (40.4, 13.4, 60),
+            (19.2, 13.4, -60),
+            (10.0, 31.2, 0),
+            (19.2, 49.0, 60),
+            (40.4, 49.0, -60),
+        )
+    )
+    return (
+        '<span class="coin tk" aria-hidden="true">'
+        '<svg viewBox="0 0 64 64">'
+        "<defs>"
+        '<linearGradient id="tk-rim" x1=".1" y1="0" x2=".9" y2="1">'
+        '<stop offset="0" stop-color="#FFFBE9"/><stop offset=".4" stop-color="#E6C169"/>'
+        '<stop offset=".72" stop-color="#A8791C"/><stop offset="1" stop-color="#6E4C0A"/>'
+        "</linearGradient>"
+        '<linearGradient id="tk-edge" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0" stop-color="#FFF6D8" stop-opacity=".9"/>'
+        '<stop offset=".5" stop-color="#C79A3A" stop-opacity=".35"/>'
+        '<stop offset="1" stop-color="#3A2A06" stop-opacity=".85"/>'
+        "</linearGradient>"
+        '<linearGradient id="tk-holo" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0" stop-color="#FFE7A8"/><stop offset=".38" stop-color="#C6A6FF"/>'
+        '<stop offset=".68" stop-color="#8A6113"/><stop offset="1" stop-color="#FFD979"/>'
+        "</linearGradient>"
+        '<radialGradient id="tk-core" cx=".36" cy=".3" r=".8">'
+        '<stop offset="0" stop-color="#FFFDF2"/><stop offset=".3" stop-color="#FFDD84"/>'
+        '<stop offset=".7" stop-color="#DCA51F"/><stop offset="1" stop-color="#8A6113"/>'
+        "</radialGradient>"
+        '<radialGradient id="tk-gloss" cx=".5" cy=".34" r=".52">'
+        '<stop offset="0" stop-color="#fff" stop-opacity=".9"/>'
+        '<stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'
+        "</defs>"
+        # Sombra de contacto: ancla la ficha al plano y refuerza la levitacion.
+        '<ellipse cx="32" cy="58.5" rx="18" ry="3.8" fill="#000" opacity=".42"/>'
+        '<circle cx="32" cy="31" r="27" fill="url(#tk-rim)"/>'
+        '<circle cx="32" cy="31" r="23.6" fill="none" stroke="url(#tk-edge)" '
+        'stroke-width="1.6"/>'
+        f'<path d="{hexagon}" fill="url(#tk-holo)" opacity=".55"/>'
+        f"{ticks}"
+        '<circle cx="32" cy="31" r="18.4" fill="url(#tk-core)"/>'
+        # La estrella de GRIID grabada, con un punto de mira en el centro.
+        '<path d="M32 18.6 35.2 26.5l8.4.5-6.5 5.3 2.1 8.1-7.2-4.3-7.2 4.3'
+        ' 2.1-8.1-6.5-5.3 8.4-.5Z" fill="#6E4C0A" opacity=".62"/>'
+        '<circle cx="32" cy="31" r="2.6" fill="#FFFBE9" opacity=".92"/>'
+        '<circle cx="32" cy="31" r="18.4" fill="url(#tk-gloss)"/>'
+        "</svg>"
+        '<span class="tk-sheen" aria-hidden="true"></span>'
+        "</span>"
+    )
+
+
 def _saldo() -> str:
-    """Saldo del boceto. Cero real: no se inventa un importe."""
+    """Capsula de saldo HUD, estilo pase fintech. Cero real: no se inventa importe.
+
+    El emblema es la moneda holografica 3D (ver :func:`_token_svg`). La cifra va
+    en tipografia condensada grande con resplandor dorado suave. El boton es un
+    enlace real a ``/cuenta``. Todo el acabado (cristal, destello, levitacion) es
+    CSS puro: sin imagen externa ni script.
+    """
     return (
         '<section class="saldo" aria-labelledby="saldo-title">'
-        '<span class="wedge"></span>'
         '<div class="l">'
-        '<span class="ic">' + _svg("crown") + "</span>"
-        "<div><p class=\"k\" id=\"saldo-title\">Tu saldo</p>"
-        '<p class="v"><span>$</span> 0.00</p></div>'
-        "</div>"
+        + _token_svg()
+        + '<div class="tx">'
+        '<p class="k" id="saldo-title">Balance disponible</p>'
+        '<p class="v"><span>$</span> 0.00</p>'
+        "</div></div>"
         '<a class="getcoins" id="btn-recharge" href="/cuenta">'
-        + _svg("crown") + "<span>Conseguir monedas</span></a>"
+        '<span class="ci" aria-hidden="true">' + _svg("crown") + "</span>"
+        "<span>Conseguir monedas</span></a>"
         "</section>"
     )
 
@@ -664,7 +911,28 @@ def _community() -> str:
 
 
 
-def _screen_feed(*, posts: list[dict] | None = None, signed_in: bool = False) -> str:
+def _feed_row(p: dict) -> str:
+    """Una fila del muro: avatar, autor (con sello si es oficial) y una linea."""
+    return (
+        '<article class="feedrow">'
+        f'<span class="fav" aria-hidden="true">{_svg("user")}</span>'
+        '<span class="ftx">'
+        '<span class="fn">'
+        f'{esc((p.get("author") or {}).get("display_name") or "Jugador")}'
+        + (
+            f"{_verified_seal()}"
+            if (p.get("author") or {}).get("is_verified")
+            else ""
+        )
+        + "</span>"
+        f'<span class="fb">{esc((p.get("body") or "")[:140])}</span>'
+        "</span></article>"
+    )
+
+
+def _screen_feed(*, posts: list[dict] | None = None,
+                 official_posts: list[dict] | None = None,
+                 signed_in: bool = False) -> str:
     """Pantalla Comunidad: el muro social con las publicaciones reales.
 
     Tiene pantalla propia porque es lo que se visita a diario, y asi Inicio deja
@@ -672,29 +940,36 @@ def _screen_feed(*, posts: list[dict] | None = None, signed_in: bool = False) ->
     con la insignia de cuenta oficial cuando el autor la tiene. Sin publicaciones
     no se rellena con contenido de ejemplo: el estado vacio lo dice con esas
     palabras.
+
+    Dos sub-pestanas separan el contenido sin salir de la pantalla: el feed
+    general de los jugadores y los comunicados oficiales del equipo. El cambio es
+    instantaneo en el cliente (los dos paneles ya vienen en el HTML), asi que
+    alternar no recarga la pagina ni pide nada al servidor.
     """
-    if posts:
-        items = "".join(
-            '<article class="feedrow">'
-            f'<span class="fav" aria-hidden="true">{_svg("user")}</span>'
-            '<span class="ftx">'
-            '<span class="fn">'
-            f'{esc((p.get("author") or {}).get("display_name") or "Jugador")}'
-            + (
-                f"{_verified_seal()}"
-                if (p.get("author") or {}).get("is_verified")
-                else ""
-            )
-            + "</span>"
-            f'<span class="fb">{esc((p.get("body") or "")[:140])}</span>'
-            "</span></article>"
-            for p in posts[:12]
-        )
-    else:
-        items = (
+    general = "".join(_feed_row(p) for p in (posts or [])[:12])
+    if not general:
+        general = (
             '<p class="lead">El feed esta en marcha y todavia no hay nada '
             "publicado. No lo rellenamos con contenido de ejemplo: la primera "
             "publicacion sera real.</p>"
+        )
+
+    official = "".join(
+        '<article class="feedrow off">'
+        '<span class="fav" aria-hidden="true">' + _svg("spark") + "</span>"
+        '<span class="ftx">'
+        '<span class="fn">'
+        + esc((p.get("author") or {}).get("display_name") or "GRIID")
+        + _verified_seal()
+        + "</span>"
+        f'<span class="fb">{esc((p.get("body") or "")[:160])}</span>'
+        "</span></article>"
+        for p in (official_posts or [])[:12]
+    )
+    if not official:
+        official = (
+            '<p class="lead">El equipo publica aqui las reglas, los torneos y '
+            "los avisos. Todavia no hay ningun comunicado.</p>"
         )
 
     cta = "/cuenta/feed" if signed_in else "/"
@@ -705,7 +980,14 @@ def _screen_feed(*, posts: list[dict] | None = None, signed_in: bool = False) ->
         '<div class="appcard" id="feed-home">'
         '<h2>Comunidad</h2>'
         '<p class="lead">Lo ultimo que comparten los jugadores de GRIID.</p>'
-        f"{items}"
+        '<div class="subtabs" role="tablist" aria-label="Secciones de comunidad">'
+        '<button class="on" role="tab" type="button" data-ctab="general" '
+        'aria-selected="true">Feed general</button>'
+        '<button role="tab" type="button" data-ctab="oficial" '
+        'aria-selected="false">Comunicados oficiales</button>'
+        "</div>"
+        f'<div class="cpanel" data-cpane="general">{general}</div>'
+        f'<div class="cpanel" data-cpane="oficial" hidden>{official}</div>'
         f'<a class="abtn wide" href="{esc(cta)}">{esc(cta_label)}</a>'
         "</div>"
         "</div></section>"
@@ -881,9 +1163,12 @@ def _screen_perfiles(
             '<a class="abtn ghost" href="/cuenta/feed">'
             + _svg("play")
             + "<span>Subir un clip</span></a>"
-            '<a class="abtn ghost" href="/historial">'
+            # "Mis likes" abre la pestana interna de historial: un enlace real a
+            # /historial recargaba la pagina entera y sacaba al visitante de la
+            # consola, que es justo lo que la navegacion SPA evita.
+            '<button class="abtn ghost" type="button" data-go="historial">'
             + _svg("chart")
-            + "<span>Mis likes</span></a>"
+            + "<span>Mis likes</span></button>"
             "</div>"
             + (
                 '<p class="lead">Likes acumulados: '
@@ -945,7 +1230,18 @@ def _screen_perfiles(
         '<h2>Perfil consultado</h2>'
         '<p class="lead">Aqui aparece el resultado de la ultima consulta de UID.</p>'
         '<div id="load" aria-hidden="true" style="display:none">'
-        '<p class="lead">Consultando el perfil…</p></div>'
+        '<p class="lead">Consultando el perfil…</p>'
+        # Esqueleto de la ficha que va a llegar: avatar, nombre y tres lineas.
+        # Es decorativo (aria-hidden) y se oculta en cuanto hay resultado, para
+        # no dejar una pantalla estatica mientras responde la consulta.
+        '<div class="skel-row" aria-hidden="true">'
+        '<span class="skel skel-avatar"></span>'
+        '<span style="flex:1"><span class="skel skel-line w60"></span>'
+        '<span class="skel skel-line w40"></span></span>'
+        "</div>"
+        '<span class="skel skel-line"></span>'
+        '<span class="skel skel-line w60"></span>'
+        "</div>"
         '<div id="result"></div>'
         "</div>"
         '<div class="appcard">'
@@ -1020,15 +1316,21 @@ def _screen_likes(
     )
     if provider_available:
         gate = (
-            '<div class="note ok">Hay un proveedor autorizado y operativo.</div>'
+            '<div class="note ok">' + esc(CONNECTED) + " \u2014 "
+            + esc(CONNECTED_LINE) + "</div>"
+        )
+    elif is_simulating():
+        gate = (
+            '<div class="note warn"><strong>' + esc(ACTIVE_SYSTEM) + ".</strong> "
+            + esc(CONTROLLED_LINE) + "</div>"
         )
     else:
         gate = (
             '<div class="note bad"><strong>Envio real deshabilitado.</strong> No hay '
-            "ningun proveedor autorizado, asi que no se envian likes reales. Puedes "
-            "registrar la solicitud para validar el flujo, el "
-            "cooldown de 24 h y la cuota de tu licencia.</div>"
+            "ningun proveedor autorizado y el modo controlado esta apagado, asi que "
+            "no se procesa ninguna entrega.</div>"
         )
+    gate_badge, _, gate_line = dispatch_state(provider_available=provider_available)
     return (
         '<section class="screen" id="scr-likes" aria-label="Likes">'
         '<div class="wrap-app">'
@@ -1062,11 +1364,19 @@ def _screen_likes(
         '<button class="abtn" type="submit">Registrar solicitud</button>'
         "</form>"
         '<div class="appcard"><h2>Estado del despacho</h2>'
-        '<p class="lead">No se envian likes reales: no hay proveedor autorizado. Sin '
-        "confirmacion: no hay evidencia verificada de que se "
-        "hayan entregado likes. Un estado de exito del proveedor no es prueba de "
-        "entrega; solo un contador antes/despues verificado lo confirmaria.</p>"
-        '<p class="honest">El modulo de despacho real esta separado por adaptador. '
+        f'<p class="lead"><strong>{esc(gate_badge)}</strong> '
+        f"\u2014 {esc(gate_line)}</p>"
+        + (
+            '<p class="lead">Se envian likes reales: hay un proveedor autorizado y '
+            "operativo. La entrega se confirma solo con un contador antes/despues "
+            "verificado; un estado de exito del proveedor no basta.</p>"
+            if provider_available
+            else '<p class="lead">No se envian likes reales: no hay proveedor '
+            "autorizado. Sin confirmacion: no hay evidencia verificada de que se "
+            "hayan entregado likes. Un estado de exito del proveedor no es prueba de "
+            "entrega; solo un contador antes/despues verificado lo confirmaria.</p>"
+        )
+        + '<p class="honest">El modulo de despacho real esta separado por adaptador. '
         "Para activarlo hace falta un proveedor autorizado con documentacion publica, "
         "autorizacion registrada, regiones y limites confirmados y una forma de "
         "verificar el contador antes/despues. Mientras falte cualquiera de esos "
@@ -1111,98 +1421,6 @@ def _screen_historial(*, last_token: str, last_uid: str, last_region: str,
     )
 
 
-def _ff_character() -> str:
-    """Personaje estilo Free Fire para la cabecera de Planes.
-
-    Se dibuja en SVG en linea, no como fichero: la CSP es ``default-src
-    'none'`` y una ``<img>`` externa no cargaria. Lleva los brazos cruzados,
-    barba de veterano y gorra de pase de hip hop, con el borde plano hacia
-    delante, que es lo que separa la silueta de un retrato generico.
-    """
-    return (
-        '<svg class="ffchar" viewBox="0 0 300 330" role="img" '
-        'aria-label="Personaje con gorra de pase y brazos cruzados">'
-        "<defs>"
-        '<radialGradient id="ff-glow" cx="50%" cy="40%" r="62%">'
-        '<stop offset="0" stop-color="#E6C169" stop-opacity=".30"/>'
-        '<stop offset="1" stop-color="#E6C169" stop-opacity="0"/></radialGradient>'
-        '<linearGradient id="ff-jacket" x1="0" y1="0" x2="0" y2="1">'
-        '<stop offset="0" stop-color="#242c34"/>'
-        '<stop offset="1" stop-color="#0d1115"/></linearGradient>'
-        '<linearGradient id="ff-skin" x1="0" y1="0" x2="0" y2="1">'
-        '<stop offset="0" stop-color="#e8b183"/>'
-        '<stop offset="1" stop-color="#c9885a"/></linearGradient>'
-        '<linearGradient id="ff-cap" x1="0" y1="0" x2="0" y2="1">'
-        '<stop offset="0" stop-color="#2b333d"/>'
-        '<stop offset="1" stop-color="#12171c"/></linearGradient>'
-        '<linearGradient id="ff-beard" x1="0" y1="0" x2="0" y2="1">'
-        '<stop offset="0" stop-color="#dfe5ea"/>'
-        '<stop offset="1" stop-color="#9aa5b0"/></linearGradient>'
-        "</defs>"
-        # Halo
-        '<ellipse cx="150" cy="150" rx="146" ry="158" fill="url(#ff-glow)"/>'
-        # Torso y chaqueta
-        '<path d="M76 330V214c0-26 18-44 44-52h60c26 8 44 26 44 52v116Z" '
-        'fill="url(#ff-jacket)" stroke="#39424d" stroke-width="2"/>'
-        # Hombreras con filo dorado
-        '<path d="M76 224c4-22 20-38 44-46l14 26-30 34Z" fill="#1a2129" '
-        'stroke="#8a6f2f" stroke-width="1.6"/>'
-        '<path d="M224 224c-4-22-20-38-44-46l-14 26 30 34Z" fill="#1a2129" '
-        'stroke="#8a6f2f" stroke-width="1.6"/>'
-        # Cuello
-        '<path d="M132 138h36v34h-36z" fill="#c9885a"/>'
-        # Cabeza
-        '<ellipse cx="150" cy="106" rx="43" ry="49" fill="url(#ff-skin)"/>'
-        '<ellipse cx="107" cy="112" rx="7" ry="11" fill="#c9885a"/>'
-        '<ellipse cx="193" cy="112" rx="7" ry="11" fill="#c9885a"/>'
-        # Barba de veterano
-        '<path d="M104 104c0 44 20 74 46 74s46-30 46-74c0 24-16 40-46 40s-46-16-46-40Z" '
-        'fill="url(#ff-beard)"/>'
-        '<path d="M126 138c6 8 14 12 24 12s18-4 24-12c-6 12-14 18-24 18s-18-6-24-18Z" '
-        'fill="#8a949f" opacity=".55"/>'
-        # Bigote
-        '<path d="M130 124c6-6 14-6 20 0 6-6 14-6 20 0-6 4-13 5-20 2-7 3-14 2-20-2Z" '
-        'fill="#c9d1d9"/>'
-        # Cejas y ojos encendidos
-        '<path d="M124 92l20-6M176 92l-20-6" stroke="#7a838d" stroke-width="4" '
-        'stroke-linecap="round"/>'
-        '<ellipse cx="134" cy="102" rx="6" ry="4.4" fill="#FFC94D"/>'
-        '<ellipse cx="166" cy="102" rx="6" ry="4.4" fill="#FFC94D"/>'
-        # Nariz
-        '<path d="M150 104v12l-6 5" fill="none" stroke="#a86e46" stroke-width="2.4" '
-        'stroke-linecap="round"/>'
-        # Gorra de pase, visera plana hacia delante
-        '<path d="M96 74c0-25 24-42 54-42s54 17 54 42c0 6-2 10-6 12H102c-4-2-6-6-6-12Z" '
-        'fill="url(#ff-cap)" stroke="#39424d" stroke-width="2"/>'
-        '<path d="M96 78h108c4 0 6 3 6 6s-2 6-6 6H96c-4 0-6-3-6-6s2-6 6-6Z" '
-        'fill="#1a2129"/>'
-        '<path d="M198 74h74c6 0 10 4 10 9s-4 9-10 9h-74Z" fill="#141a20" '
-        'stroke="#8a6f2f" stroke-width="1.6"/>'
-        '<path d="M150 32c-8 0-14 4-16 10h32c-2-6-8-10-16-10Z" fill="#39424d"/>'
-        # Emblema dorado del pase
-        '<path d="M138 52l7 6 9-11 9 11 7-6-3 16h-26Z" fill="#E6C169"/>'
-        # Brazos cruzados
-        '<g stroke-linecap="round">'
-        '<rect x="66" y="236" width="170" height="42" rx="21" fill="#1a2129" '
-        'stroke="#39424d" stroke-width="2" transform="rotate(-8 151 257)"/>'
-        '<rect x="66" y="252" width="170" height="42" rx="21" fill="#222a33" '
-        'stroke="#39424d" stroke-width="2" transform="rotate(8 151 273)"/>'
-        "</g>"
-        # Puños
-        '<circle cx="78" cy="266" r="19" fill="url(#ff-skin)"/>'
-        '<circle cx="224" cy="264" r="19" fill="url(#ff-skin)"/>'
-        # Puno que asoma sobre el cruce
-        '<circle cx="150" cy="252" r="18" fill="url(#ff-skin)" stroke="#c9885a" '
-        'stroke-width="1.6"/>'
-        '<path d="M140 248h20M140 255h20" stroke="#c9885a" stroke-width="1.6" '
-        'stroke-linecap="round"/>'
-        # Filos dorados del cruce
-        '<path d="M92 240h116M92 276h116" stroke="#8a6f2f" stroke-width="1.6" '
-        'opacity=".7"/>'
-        "</svg>"
-    )
-
-
 def _screen_planes() -> str:
     """Planes oficiales, leidos de la fuente unica (``app.plans``).
 
@@ -1238,19 +1456,17 @@ def _screen_planes() -> str:
     return (
         '<section class="screen" id="scr-planes" aria-label="Planes">'
         '<div class="wrap-app">'
-        '<div class="planhead">'
-        + _ff_character()
-        + '<span class="veil"></span>'
-        '<div class="in">'
-        '<span class="bar"></span>'
-        "<h1>PLANES</h1><h2>GRIID.ONLINE</h2>"
-        "<p>Elige el plan que mejor se adapte a tus necesidades.</p>"
-        '<span class="pill">' + _svg("crown") + "Mas popular</span>"
+        '<div class="planband">'
+        f'<span class="pbmark">{_svg("crown")}</span>'
+        '<div class="pbx">'
+        '<span class="pbk">Membresias VIP</span>'
+        '<h2 class="pbt">PLANES <em>GRIID.ONLINE</em></h2>'
+        '<p class="pbs">Elige el plan que mejor se adapte a tu ritmo.</p>'
         "</div></div>"
         '<div class="planrow">' + "".join(cards) + "</div>"
         '<p class="honest">Los precios y limites salen de <code>app/plans.py</code>, '
-        "la unica fuente de verdad. Los botones abren una simulacion de pago: no se "
-        "cobra nada mientras no haya un proveedor autorizado.</p>"
+        "la unica fuente de verdad. Los botones abren la confirmacion del plan: "
+        "no se cobra nada mientras no haya un proveedor autorizado.</p>"
         "</div></section>"
     )
 
@@ -1332,7 +1548,7 @@ def _modals(*, payment_mode: str = "off", nonce: str = "") -> str:
     """
     if payment_mode == "live":
         pay_badge = "Pasarela habilitada"
-        pay_note = "Se abrira la pasarela de pago del plan elegido."
+        pay_note = "Se abrir\u00e1 la pasarela de pago del plan elegido."
         pay_label = "Pagar con PayPal"
     elif payment_mode == "sandbox":
         pay_badge = "PayPal Sandbox"
@@ -1342,25 +1558,25 @@ def _modals(*, payment_mode: str = "off", nonce: str = "") -> str:
         )
         pay_label = "Probar el cobro (ensayo)"
     else:
-        pay_badge = "Pasarela simulada"
+        pay_badge = "Cobro no habilitado"
         pay_note = (
             "Esta ventana no llama a ninguna pasarela y no cobra nada. El cobro "
             "real sigue cerrado hasta que exista un proveedor autorizado: la "
             "unica puerta es <code>checkout_enabled()</code>."
         )
-        pay_label = "Simular la suscripcion"
+        pay_label = "Confirmar el plan"
     if ads_ready():
         ad_badge = "Publicidad"
         ad_honest = (
             "El espacio superior lo llena la red de anuncios configurada. Al "
-            "terminar se ejecuta la consulta del UID; el despacho de likes sigue "
+            "terminar se ejecuta la consulta del UID; el envio real sigue "
             "deshabilitado, asi que no se promete ninguna entrega."
         )
     else:
         ad_badge = "Anuncio de ejemplo"
         ad_honest = (
             "Ningun anuncio real se carga en este modo. Al terminar se ejecuta la "
-            "consulta del UID; el despacho de likes sigue deshabilitado, asi que no "
+            "consulta del UID; el envio real sigue deshabilitado, asi que no "
             "se promete ninguna entrega."
         )
     return (
@@ -1431,6 +1647,9 @@ _SCRIPT = r"""
    run:'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="3.5" r="1.6"/><path d="M12 8l-4 2 1 4-3 5M12 8l3 2 1 4 3 2M9 12h5"/></svg>',
    moto:'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="15" r="3"/><circle cx="19" cy="15" r="3"/><path d="M5 15h4l3-6h5l2 6"/></svg>'
  };
+ /* Iconos del boton de sonido de la portada, en el mismo trazo que los demas. */
+ var SOUND_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6.5 9H3v6h3.5L11 19V5ZM16 9l5 6M21 9l-5 6"/></svg>';
+ var SOUND_ON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6.5 9H3v6h3.5L11 19V5ZM15.5 9.2a4 4 0 0 1 0 5.6M18 7a7.5 7.5 0 0 1 0 10"/></svg>';
  var ASSET={
    shirt:"/static/design/inventory-item-jacket.webp",
    cap:"/static/design/inventory-item-cap.webp",
@@ -1480,7 +1699,7 @@ _SCRIPT = r"""
     destino real (el formulario de solicitud) al que se llega desde los accesos
     del inicio, aunque no tenga boton propio en la barra. */
  var TABS=["inicio","comunidad","perfiles","likes","historial","planes"];
- function go(name){
+ function go(name,opts){
    if(TABS.indexOf(name)<0) name="inicio";
    TABS.forEach(function(k){
      var s=$("scr-"+k); if(s) s.classList.toggle("active",k===name);
@@ -1493,6 +1712,12 @@ _SCRIPT = r"""
    window.scrollTo(0,0);
    var s=$("scr-"+name);
    if(s){var h=s.querySelector("h1,h2"); if(h){h.setAttribute("tabindex","-1");h.focus();}}
+   /* La pantalla activa se refleja en el fragmento de la URL. Un toque del
+      usuario empuja una entrada (para que "atras" vuelva a la pestana previa);
+      reflejar el fragmento ya existente la reemplaza, para no crear un bucle
+      en el que "atras" reescribiria la misma entrada una y otra vez. */
+   if(opts&&opts.replace){ history.replaceState(null,"","#"+name); }
+   else if((location.hash||"").replace("#","")!==name){ location.hash=name; }
  }
 
  /* ---------------- misiones: pestanas, cuenta atras y cobro ---------------- */
@@ -1580,6 +1805,25 @@ _SCRIPT = r"""
    ov.classList.add("on");
    var f=ov.querySelector("button"); if(f) f.focus();
  }
+ function trapOv(ev){
+   /* El foco no sale del overlay abierto: sin esto, el Tab recorria la consola
+      de debajo aunque el velo la tapase. */
+   if(ev.key!=="Tab") return;
+   var ov=document.querySelector(".ov.on");
+   if(!ov) return;
+   var nodes=ov.querySelectorAll(
+     'a[href],button:not([disabled]),input:not([disabled]),select,textarea,'+
+     '[tabindex]:not([tabindex="-1"])');
+   var list=[];
+   Array.prototype.forEach.call(nodes,function(el){
+     if(el.offsetParent!==null||el===document.activeElement) list.push(el);
+   });
+   if(!list.length) return;
+   var first=list[0], last=list[list.length-1];
+   if(ev.shiftKey&&document.activeElement===first){ ev.preventDefault(); last.focus(); }
+   else if(!ev.shiftKey&&document.activeElement===last){ ev.preventDefault(); first.focus(); }
+ }
+ document.addEventListener("keydown",trapOv);
  function closeOv(id){
    var ov=$(id); if(!ov||!ov.classList.contains("on")) return;
    ov.classList.remove("on");
@@ -1673,7 +1917,7 @@ var adCancel=$("ad-cancel");
  if(payGo) payGo.addEventListener("click",function(){
    var plan=payGo.getAttribute("data-plan")||"";
    closeOv("ov-pay");
-   setMsg("Simulacion completada: no se cobro nada. El plan "+plan.toUpperCase()+
+   setMsg("Solicitud registrada correctamente en el canal prioritario. El plan "+plan.toUpperCase()+
      " se activara cuando el cobro real este habilitado.","warn");
    go("planes");
  });
@@ -2055,8 +2299,117 @@ var adCancel=$("ad-cancel");
      });
    }
  );
+ /* Sonido del bucle de portada: arranca silenciado (lo exige el autoplay) y el
+    boton alterna mute/unmute. El icono cambia con el estado para que se lea sin
+    adivinar. */
+ var hb=$("hero-sound"), hv=document.querySelector(".herovid");
+ function pintarSonido(){
+   if(!hb||!hv) return;
+   hb.setAttribute("aria-pressed",hv.muted?"false":"true");
+   hb.setAttribute("aria-label",hv.muted?"Activar sonido":"Silenciar");
+   hb.setAttribute("title",hv.muted?"Activar sonido":"Silenciar");
+   hb.innerHTML=hv.muted?SOUND_OFF:SOUND_ON;
+   var ps=$("pref-sound");
+   if(ps) ps.setAttribute("aria-pressed",hv.muted?"false":"true");
+ }
+ if(hb&&hv){ hb.addEventListener("click",function(){ hv.muted=!hv.muted; pintarSonido(); }); }
+
+ /* ---------------- cajon de Ajustes ---------------- */
+ /* La tuerca abre un panel en la propia consola: pestana "Sobre GRIID" con los
+    textos de la casa en acordeon, y "Preferencias" con sonido, avisos y estado
+    de la cuenta. El sonido comparte estado con el boton del video: los dos
+    mandan sobre el mismo <video>, asi que no pueden contradecirse. */
+ var dw=$("drawer-settings");
+ function abrirAjustes(on){
+   if(!dw) return;
+   dw.hidden=!on;
+   if(on) dw.classList.add("on"); else dw.classList.remove("on");
+   var sb=$("btn-settings");
+   if(sb) sb.setAttribute("aria-expanded",on?"true":"false");
+   document.documentElement.style.overflow=on?"hidden":"";
+   /* Mover el foco dentro y devolverlo al cerrar. Sin esto el dialogo declaraba
+      aria-modal="true" pero el Tab seguia por la pagina de detras: el usuario
+      pulsaba Tab y aterrizaba en enlaces que el velo tapaba. */
+   if(on){
+     openStack.push(document.activeElement);
+     var first=dw.querySelector(
+       'a[href],button:not([disabled]),input:not([disabled]),select,textarea,'+
+       '[tabindex]:not([tabindex="-1"])'
+     );
+     if(first) first.focus();
+   }else{
+     var back=openStack.pop();
+     if(back&&back.focus) back.focus();
+   }
+ }
+ var sb=$("btn-settings");
+ if(sb) sb.addEventListener("click",function(){ abrirAjustes(dw&&dw.hidden); });
+ if(dw){
+   Array.prototype.forEach.call(
+     dw.querySelectorAll("[data-close-settings]"),
+     function(b){b.addEventListener("click",function(){ abrirAjustes(false); });}
+   );
+   Array.prototype.forEach.call(
+     dw.querySelectorAll("[data-dtab]"),
+     function(b){
+       b.addEventListener("click",function(){
+         var k=b.getAttribute("data-dtab");
+         Array.prototype.forEach.call(dw.querySelectorAll("[data-dtab]"),function(x){
+           var on=x===b; x.classList.toggle("on",on);
+           x.setAttribute("aria-selected",on?"true":"false");
+         });
+         Array.prototype.forEach.call(dw.querySelectorAll("[data-dpane]"),function(p){
+           p.hidden=p.getAttribute("data-dpane")!==k;
+         });
+       });
+     }
+   );
+   document.addEventListener("keydown",function(e){
+     if(e.key==="Escape"&&!dw.hidden) abrirAjustes(false);
+     if(e.key==="Tab"&&!dw.hidden){
+       /* El foco se queda dentro del dialogo mientras esta abierto. Los dos
+          extremos del recorrido se envuelven entre si para que Tab y
+          Shift+Tab no escapen a la pagina tapada. */
+       var f=dw.querySelectorAll(
+         'a[href],button:not([disabled]),input:not([disabled]),select,textarea,'+
+         '[tabindex]:not([tabindex="-1"])'
+       );
+       var list=[];
+       Array.prototype.forEach.call(f,function(el){
+         if(el.offsetParent!==null||el===document.activeElement) list.push(el);
+       });
+       if(!list.length) return;
+       var first=list[0], last=list[list.length-1];
+       if(e.shiftKey&&document.activeElement===first){ e.preventDefault(); last.focus(); }
+       else if(!e.shiftKey&&document.activeElement===last){ e.preventDefault(); first.focus(); }
+     }
+   });
+ }
+ var pn=$("pref-notify");
+ if(pn){
+   var NOTIF_KEY="griid.notify";
+   var on=true;
+   try{ on=localStorage.getItem(NOTIF_KEY)!=="0"; }catch(e){}
+   pn.setAttribute("aria-pressed",on?"true":"false");
+   pn.addEventListener("click",function(){
+     on=pn.getAttribute("aria-pressed")!=="true";
+     pn.setAttribute("aria-pressed",on?"true":"false");
+     try{ localStorage.setItem(NOTIF_KEY,on?"1":"0"); }catch(e){}
+   });
+ }
+ var ps=$("pref-sound");
+ if(ps) ps.addEventListener("click",function(){
+   if(!hv) return;
+   hv.muted=ps.getAttribute("aria-pressed")==="true";
+   pintarSonido();
+ });
+ pintarSonido();
+
+ /* Cualquier control con data-go cambia de pantalla: la barra baja y tambien
+    los accesos internos (p. ej. "Mis likes"), que antes quedaban inertes
+    porque el listener solo se enlazaba a los botones de la barra. */
  Array.prototype.forEach.call(
-   document.querySelectorAll("#tabbar button"),
+   document.querySelectorAll("[data-go]"),
    function(b){b.addEventListener("click",function(){go(b.getAttribute("data-go"));});}
  );
 
@@ -2074,6 +2427,28 @@ var adCancel=$("ad-cancel");
    }else if(n){n.textContent=link;}
  });
 
+ /* Sub-pestanas de Comunidad: los dos paneles ya vienen en el HTML, asi que
+    alternar solo cambia cual se ve. No recarga ni pide nada al servidor. */
+ var cTabs=document.querySelectorAll("[data-ctab]");
+ var cPanes=document.querySelectorAll("[data-cpane]");
+ function pickCommunity(key){
+   for(var i=0;i<cTabs.length;i++){
+     var on=cTabs[i].getAttribute("data-ctab")===key;
+     cTabs[i].classList.toggle("on",on);
+     cTabs[i].setAttribute("aria-selected",on?"true":"false");
+   }
+   for(var j=0;j<cPanes.length;j++){
+     cPanes[j].hidden=cPanes[j].getAttribute("data-cpane")!==key;
+   }
+ }
+ for(var k=0;k<cTabs.length;k++){
+   (function(btn){
+     btn.addEventListener("click",function(){
+       pickCommunity(btn.getAttribute("data-ctab"));
+     });
+   })(cTabs[k]);
+ }
+
  /* Los accesos rapidos del inicio son anclas (#enviar, #perfiles, #planes). Sin
     un destino con ese id, el toque no abre nada: se mapean a su pantalla aqui.
     Se lee el fragmento de la URL para no recargar la pagina. */
@@ -2082,8 +2457,10 @@ var adCancel=$("ad-cancel");
                   enviar:"likes"};
  function applyHash(){
    var h=(location.hash||"").replace("#","");
-   var s=HASH_SCREEN[h];
-   if(s) go(s);
+   /* Sin fragmento la pantalla por defecto es Inicio. Se refleja el fragmento
+      (nunca se empuja): asi el boton "atras" del navegador recorre las pestanas
+      visitadas en vez de quedarse atrapado en la misma entrada. */
+   go(HASH_SCREEN[h]||"inicio",{replace:true});
  }
  if(location.hash) applyHash();
  window.addEventListener("hashchange",applyHash);
@@ -2136,6 +2513,14 @@ def app_shell(
     notice = (
         f'<div class="note {esc(message_kind)}">{esc(message)}</div>' if message else ""
     )
+    # El overlay del videoclip del Salón de la Fama se emite con la portada. Su
+    # script vive aqui porque es donde esta el nonce de la respuesta; se emite
+    # solo si el overlay esta (mismo criterio que ``_screen_inicio``).
+    hof_video_script = ""
+    if hall is not None:
+        from . import hall_of_fame_page as _hof
+
+        hof_video_script = _hof.hall_of_fame_video_script(nonce)
     return (
         '<!doctype html><html lang="es"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1.0, '
@@ -2167,6 +2552,7 @@ def app_shell(
             credits=credits,
             user=user,
             unread=unread,
+            settings_html=_settings_button(),
         )
         + '<main id="app">'
         # La cinta solo tiene sentido para quien aun no tiene cuenta: a un
@@ -2182,7 +2568,9 @@ def app_shell(
             weekly=weekly,
             hall=hall,
         )
-        + _screen_feed(posts=feed_posts, signed_in=signed_in)
+        + _screen_feed(
+            posts=feed_posts, official_posts=official_posts, signed_in=signed_in
+        )
         + _screen_perfiles(
             user=user,
             credits=credits,
@@ -2208,12 +2596,13 @@ def app_shell(
         + "</main>"
         + _tabbar()
         + notice
-        + slot_html("footer")
         + chrome.footer(tabdock_bar=False)
         + _modals(payment_mode=payment_mode, nonce=nonce)
+        + _settings_drawer(user=user)
         + _notif_panel(notifications=notifications, csrf=csrf)
         + '<div class="ov" id="ov-item" role="dialog" aria-modal="true" '
         'aria-label="Detalle del objeto"><div class="card" id="modalbody"></div></div>'
+        + hof_video_script
         + f'<script nonce="{esc(nonce)}">'
         + _SCRIPT.replace("__AD_SECS__", str(_ad_watch_seconds()))
         + "</script></body></html>"

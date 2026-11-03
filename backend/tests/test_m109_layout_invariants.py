@@ -1,0 +1,113 @@
+"""M109 — invariantes de layout: paneles ocultos estrictos y sin choque de barras.
+
+Fija dos cosas que, si se rompen, se ven como "deformacion en movil":
+
+1. **Todo overlay o panel inactivo se oculta con ``display:none``, no con
+   ``opacity``/``visibility``.** Un panel escondido solo por opacidad sigue
+   ocupando su caja y, en una pantalla estrecha, empuja o tapa al de al lado.
+   ``display:none`` lo saca del flujo del todo. Se comprueba sobre el CSS que el
+   servidor entrega de verdad (la consola carga las dos hojas), no sobre el
+   archivo fuente.
+2. **La consola y la web publica no montan la misma barra dos veces.** La
+   consola trae ``.tabbar``; las paginas publicas traen ``.tabdock``. Cuando se
+   sirve la consola, ``.tabdock`` se apaga por CSS para que no queden dos
+   navegaciones superpuestas en la misma pantalla.
+"""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+
+@pytest.fixture()
+def client(temp_db):
+    return TestClient(app)
+
+
+def _css_of(body: str) -> str:
+    """Todo el CSS servido en una respuesta (las etiquetas ``<style>``)."""
+    return "".join(re.findall(r"<style[^>]*>(.*?)</style>", body, flags=re.S))
+
+
+def _rule(css: str, selector: str) -> str:
+    """Cuerpo de la regla ``selector{...}``, o ``""`` si no aparece.
+
+    ``selector`` incluye su llave de apertura (``".ov{"``) y se escapa, asi que
+    no confunde a ``.ov.on{`` ni a ``.overlay{``.
+    """
+    m = re.search(re.escape(selector) + r"\s*([^}]*)\}", css)
+    return m.group(1) if m else ""
+
+
+# =========================================================================== #
+# 1. Los overlays y paneles inactivos se ocultan con display:none estricto
+# =========================================================================== #
+#: Cada selector es un contenedor que debe arrancar fuera del flujo. ``.screen``
+#: y ``.mspanel`` son pantallas/pestanas; el resto, velos o modales.
+HIDDEN_BY_DEFAULT = (".ov{", ".modal{", ".hof-ov{", ".screen{", ".mspanel{", ".load{")
+
+
+class TestInactivePanelsAreHiddenStrictly:
+    @pytest.mark.parametrize("selector", HIDDEN_BY_DEFAULT)
+    def test_the_default_rule_hides_with_display_none(self, client, selector):
+        css = _css_of(client.get("/galaxy").text)
+        body = _rule(css, selector)
+        assert body, f"no se encontro la regla {selector}"
+        assert "display:none" in body.replace(" ", ""), selector
+
+    @pytest.mark.parametrize("selector", HIDDEN_BY_DEFAULT)
+    def test_it_does_not_hide_with_opacity_or_visibility_only(self, client, selector):
+        """``opacity:0``/``visibility:hidden`` dejan la caja ocupando sitio.
+
+        Es justo el patron que produce solapamientos en movil: el panel no se
+        ve, pero sigue empujando el layout. El proyecto usa ``display:none``.
+        """
+        css = _css_of(client.get("/galaxy").text)
+        body = _rule(css, selector).replace(" ", "")
+        assert "opacity:0" not in body, selector
+        assert "visibility:hidden" not in body, selector
+
+    def test_the_active_screen_is_the_only_one_displayed(self, client):
+        css = _css_of(client.get("/galaxy").text)
+        # La regla con ambito de la consola es la que decide que se ve.
+        assert "display:block" in _rule(
+            css, 'body[data-shell="app"] .screen.active{'
+        ).replace(" ", "")
+        # Solo una pantalla arranca activa; el resto quedan en display:none.
+        body = client.get("/galaxy").text
+        assert body.count('class="screen active"') == 1
+
+    def test_the_active_mission_panel_is_displayed(self, client):
+        css = _css_of(client.get("/galaxy").text)
+        assert "display:block" in _rule(
+            css, 'body[data-shell="app"] .mspanel.active{'
+        ).replace(" ", "")
+
+
+# =========================================================================== #
+# 2. Sin choque de barras de navegacion
+# =========================================================================== #
+class TestNoNavigationClash:
+    def test_the_console_carries_its_own_bar_and_hides_the_public_one(self, client):
+        body = client.get("/galaxy").text
+        assert 'class="tabbar"' in body
+        css = _css_of(body)
+        # La barra publica se apaga dentro de la consola por CSS, no por suerte.
+        assert "display:none" in _rule(
+            css, 'body[data-shell="app"] .tabdock{'
+        ).replace(" ", "")
+
+    def test_the_public_pages_do_not_mount_the_console_bar(self, client):
+        for path in ("/comunidad", "/planes"):
+            body = client.get(path).text
+            assert 'class="tabbar"' not in body, path
+            assert 'class="tabdock"' in body, path
+
+    def test_the_console_and_home_are_one_surface(self, client):
+        norm = lambda t: re.sub(r'nonce="[^"]*"', 'nonce="N"', t)  # noqa: E731
+        assert norm(client.get("/galaxy").text) == norm(client.get("/").text)

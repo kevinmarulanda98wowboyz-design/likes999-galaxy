@@ -95,6 +95,7 @@ def _restore_settings():
         "trust_forwarded_for",
         "enable_api_docs",
         "test_mode",
+        "demo_seed",
         "session_secret",
         "session_ttl_seconds",
         "account_session_ttl_seconds",

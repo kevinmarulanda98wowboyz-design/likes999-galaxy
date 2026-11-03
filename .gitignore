@@ -33,6 +33,7 @@ secrets/
 
 # Agent scratch
 .agent_tmp/
+.openhands/
 
 # OS
 .DS_Store

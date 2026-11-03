@@ -27,6 +27,22 @@ if [ -n "${PYTHON:-}" ]; then PY="$PYTHON"
 elif [ -x "$ROOT/.venv/bin/python" ]; then PY="$ROOT/.venv/bin/python"
 else PY="python3"; fi
 
+# The startCommand launches ``gunicorn``/``uvicorn`` as console scripts. On
+# Render they are on PATH because ``pip install -r requirements.txt`` installs
+# them into the active environment. Locally they can land in the interpreter's
+# own bin directory or, for a ``pip install --user`` setup, in ``~/.local/bin``
+# -- neither of which is necessarily on PATH. Both are prepended so the check
+# reproduces Render's environment instead of failing on a local PATH quirk.
+PY_BIN=""
+case "$PY" in
+  */*) PY_BIN="$(dirname "$PY")" ;;
+  *) if command -v "$PY" >/dev/null 2>&1; then PY_BIN="$(dirname "$(command -v "$PY")")"; fi ;;
+esac
+PY_USER_BIN="$("$PY" -c 'import site; print((site.USER_BASE or "") + "/bin")' 2>/dev/null || true)"
+for d in "$PY_BIN" "$PY_USER_BIN"; do
+  if [ -n "$d" ] && [ -d "$d" ]; then PATH="$d:$PATH"; fi
+done
+
 TMP="$(mktemp -d)"
 LOG="$TMP/server.log"
 fail=0

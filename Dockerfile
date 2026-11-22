@@ -16,6 +16,12 @@ COPY backend/app ./app
 # backend still starts, but /api/catalog/* reports available=false.
 COPY backend/catalog ./catalog
 
+# Alembic. Render runs with rootDir: backend and therefore finds these files;
+# the image must ship them too, or LIKES999_AUTO_MIGRATE=true aborts startup
+# with "Path doesn't exist: /app/alembic".
+COPY backend/alembic.ini ./alembic.ini
+COPY backend/alembic ./alembic
+
 RUN useradd --create-home --uid 10001 appuser \
     && mkdir -p /data \
     && chown -R appuser:appuser /app /data

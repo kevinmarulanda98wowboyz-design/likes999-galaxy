@@ -87,7 +87,7 @@ def portal_home(
             "solicitud. No lo compartas. No volvera a mostrarse.</p></div>"
         )
     return (
-        chrome.head("GRIID.online")
+        chrome.head("GRIID.online", body_attrs=' data-noir="portal"')
         + _header(
             "Portal de participantes",
             links='<a href="/consulta">Descubrir perfil</a> '
@@ -198,7 +198,7 @@ def portal_submission(
         "despliegue.</div>"
     )
     return (
-        chrome.head(heading)
+        chrome.head(heading, body_attrs=' data-noir="portal"')
         + _header(heading)
         + '<main class="wrap">'
         + f'<div class="card"><h1>{esc(heading)}</h1>'
@@ -228,7 +228,7 @@ def portal_status_form(
 ) -> str:
     notice = f'<div class="note {esc(message_kind)}">{esc(message)}</div>' if message else ""
     return (
-        chrome.head(f"{BRAND.full_name} — Consultar estado")
+        chrome.head(f"{BRAND.full_name} — Consultar estado", body_attrs=' data-noir="portal"')
         + _header("Consultar estado")
         + '<main class="wrap">'
         + notice
@@ -301,7 +301,7 @@ def privacy_page(
         )
 
     return (
-        chrome.head(f"{BRAND.full_name} — Privacidad")
+        chrome.head(f"{BRAND.full_name} — Privacidad", body_attrs=' data-noir="legal"')
         + _header("Privacidad", links='<a href="/portal">Registrar solicitud</a>')
         + '<main class="wrap">'
         + '<div class="card">'
@@ -453,7 +453,7 @@ def terms_page(
         )
 
     return (
-        chrome.head(f"{BRAND.full_name} — Terminos")
+        chrome.head(f"{BRAND.full_name} — Terminos", body_attrs=' data-noir="legal"')
         + _header("Terminos", links='<a href="/privacidad">Privacidad</a>')
         + '<main class="wrap">'
         + '<div class="card">'
@@ -557,7 +557,7 @@ def portal_rejection(message: str = "", message_kind: str = "bad") -> str:
     """
     reason = message or "No se pudo registrar la solicitud. Intentalo de nuevo mas tarde."
     return (
-        chrome.head("Solicitud no aceptada")
+        chrome.head("Solicitud no aceptada", body_attrs=' data-noir="portal"')
         + _header("Solicitud no aceptada")
         + '<main class="wrap">'
         + '<div class="card"><h1>Solicitud no aceptada</h1>'
@@ -576,7 +576,7 @@ def portal_rejection(message: str = "", message_kind: str = "bad") -> str:
 def admin_login(message: str = "", message_kind: str = "") -> str:
     notice = f'<div class="note {esc(message_kind)}">{esc(message)}</div>' if message else ""
     return (
-        chrome.head("Acceso administrativo")
+        chrome.head("Acceso administrativo", body_attrs=' data-noir="admin"')
         + _header("Acceso administrativo")
 + '<main class="wrap" style="max-width:420px">'
         + notice
@@ -649,7 +649,7 @@ def admin_dashboard(
         ]
     )
     return (
-        chrome.head("Panel")
+        chrome.head("Panel", body_attrs=' data-noir="admin"')
         + _admin_header(user, csrf, "resumen")
         + '<main class="wrap">'
         + f'<div class="note">Modo: <b>{esc(mode)}</b>. Proveedor activo: '
@@ -729,7 +729,7 @@ def admin_participants(
     )
 
     return (
-        chrome.head("Participantes")
+        chrome.head("Participantes", body_attrs=' data-noir="admin"')
         + _admin_header(user, csrf, "participantes")
         + '<main class="wrap">'
         + notice
@@ -778,7 +778,7 @@ def admin_participant_detail(
     ) or '<tr><td colspan="4" class="dim">Sin eventos.</td></tr>'
     disabled = "disabled" if follower["state"] == "deleted" else ""
     return (
-        chrome.head("Participante")
+        chrome.head("Participante", body_attrs=' data-noir="admin"')
         + _admin_header(user, csrf, "participantes")
         + '<main class="wrap">'
         + notice
@@ -852,7 +852,7 @@ def admin_requests(
     else:
         table = '<div class="empty">No hay solicitudes registradas.</div>'
     return (
-        chrome.head("Solicitudes")
+        chrome.head("Solicitudes", body_attrs=' data-noir="admin"')
         + _admin_header(user, csrf, "solicitudes")
         + '<main class="wrap">' + notice
         + '<div class="card"><h1>Solicitudes recientes</h1>'
@@ -872,7 +872,7 @@ def error_page(*, title: str, message: str, status: int,
         else '<p><a href="/portal">Volver al portal</a></p>'
     )
     return (
-        chrome.head(title)
+        chrome.head(title, body_attrs=' data-noir="portal"')
         + _header(f"Error {status}")
         + '<main class="wrap" style="max-width:520px"><div class="card">'
         + f"<h1>{esc(title)}</h1><p class='dim'>{esc(message)}</p>"
@@ -907,7 +907,7 @@ def landing(
             "ningun like.</div>"
         )
     return (
-        chrome.head("GRIID.online")
+        chrome.head("GRIID.online", body_attrs=' data-noir="portal"')
         + _header("Inicio", user=user)
         + '<main class="wrap">'
         + '<div class="card"><h1>GRIID.online</h1>'

@@ -234,6 +234,7 @@ def search_page(
     return (
         chrome.head(
             f"{BRAND.full_name} — Buscar",
+            body_attrs=' data-noir="buscar"',
             description="Buscador de paginas, herramientas, objetos y cuentas.",
         )
         + chrome.header(

@@ -296,7 +296,7 @@ def _post_card(
         name_html = f'<span class="gx-name">{esc(name)}</span>'
 
     return (
-        f'<article class="gx-post" id="post-{int(post_id)}">'
+        f'<article class="gx-post griid-post" id="post-{int(post_id)}">'
         '<div class="gx-head">'
         f'<div class="{av_cls}"{av_frame}{av_style} aria-hidden="true">'
         f'{_avatar_html(author.get("avatar"), name, size=44, cls="avsvg")}</div>'
@@ -364,7 +364,7 @@ def _post_media(post: dict) -> str:
         seconds = int(post.get("clip_seconds") or 0)
         label = f"Clip de {seconds} s" if seconds else "Clip de Free Fire"
         return (
-            '<figure class="gx-media gx-media-clip">'
+            '<figure class="gx-media gx-media-clip griid-video-frame">'
             f'<video controls playsinline preload="metadata"{poster_attr} '
             f'aria-label="{esc(label)}"><source src="{esc(clip)}"></video>'
             "</figure>"
@@ -651,7 +651,7 @@ def _composer(
         + "</span>"
     )
     return (
-        '<form class="gx-compose" method="post" action="/cuenta/feed/publicar">'
+        '<form class="gx-compose griid-composer" method="post" action="/cuenta/feed/publicar">'
         f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
         '<div class="gx-compose-row">'
         + avatar
@@ -1176,7 +1176,7 @@ def feed_page(
     )
     active_tab = active_tab if active_tab in {"general", "videos", "comunicados"} else "general"
     feed_tabs = (
-        '<nav class="gx-tabs" aria-label="Filtros del muro">'
+        '<nav class="gx-tabs" data-noir="tabs" aria-label="Filtros del muro">'
         f'<a class="{"on" if active_tab == "general" else ""}" href="/comunidad">'
         "Feed general</a>"
         f'<a class="{"on" if active_tab == "videos" else ""}" '
@@ -1241,11 +1241,11 @@ def feed_page(
         )
 
     return (
-        chrome.head(BRAND.full_name, body_attrs=' class="gx-feed"')
+        chrome.head(BRAND.full_name, body_attrs=' class="gx-feed" data-noir="comunidad"')
         + chrome.header(
             active="comunidad", user=user, notifications=notifications, unread=unread
         )
-        + '<main class="gx-wrap">'
+        + '<main class="gx-wrap griid-community">'
         + _hero(user=user)
         + hall_block
         + notice

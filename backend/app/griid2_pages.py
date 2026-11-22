@@ -32,7 +32,8 @@ _MISSION_ICONS = {
 
 
 def _head(title: str, description: str, *, user: dict | None, notifications=None, unread: int = 0, active: str = "") -> str:
-    return chrome.head(title, description=description) + chrome.header(
+    body_attrs = f' data-noir="{esc(active or "page")}"'
+    return chrome.head(title, description=description, body_attrs=body_attrs) + chrome.header(
         active=active,
         user=user,
         notifications=notifications,

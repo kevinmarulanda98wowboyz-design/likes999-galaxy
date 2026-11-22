@@ -91,7 +91,7 @@ def admin_api_keys(
         table = "<tr><td colspan='6' class='dim'>Sin clientes registrados.</td></tr>"
 
     return (
-        chrome.head("Panel — API Keys")
+        chrome.head("Panel — API Keys", body_attrs=' data-noir="admin"')
         + _admin_header(user, csrf, "api-keys")
         + '<div class="wrap">'
         + notice

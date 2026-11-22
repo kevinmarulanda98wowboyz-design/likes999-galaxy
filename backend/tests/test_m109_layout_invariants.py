@@ -8,10 +8,10 @@ Fija dos cosas que, si se rompen, se ven como "deformacion en movil":
    ``display:none`` lo saca del flujo del todo. Se comprueba sobre el CSS que el
    servidor entrega de verdad (la consola carga las dos hojas), no sobre el
    archivo fuente.
-2. **La consola y la web publica no montan la misma barra dos veces.** La
-   consola trae ``.tabbar``; las paginas publicas traen ``.tabdock``. Cuando se
-   sirve la consola, ``.tabdock`` se apaga por CSS para que no queden dos
-   navegaciones superpuestas en la misma pantalla.
+2. **Todas las superficies montan una sola barra inferior.** La consola y la
+   web publica comparten el mismo componente ``.tabdock`` y la misma lista de
+   destinos. El ancho lo adapta el armazon de cada pagina; no hay una segunda
+   barra que ocultar por CSS.
 """
 
 from __future__ import annotations
@@ -93,20 +93,54 @@ class TestInactivePanelsAreHiddenStrictly:
 # 2. Sin choque de barras de navegacion
 # =========================================================================== #
 class TestNoNavigationClash:
-    def test_the_console_carries_its_own_bar_and_hides_the_public_one(self, client):
-        body = client.get("/galaxy").text
-        assert 'class="tabbar"' in body
-        css = _css_of(body)
-        # La barra publica se apaga dentro de la consola por CSS, no por suerte.
-        assert "display:none" in _rule(
+    def _dock(self, body: str) -> str:
+        match = re.search(
+            r'<nav class="tabdock"[^>]*aria-label="Navegacion inferior"[^>]*>(.*?)</nav>',
+            body,
+            re.S,
+        )
+        assert match, "falta la barra inferior unica"
+        return match.group(1)
+
+    def test_every_surface_mounts_exactly_one_shared_bar(self, client):
+        for path in (
+            "/",
+            "/consulta",
+            "/comunidad",
+            "/explorar",
+            "/perfiles",
+            "/planes",
+            "/cuenta",
+            "/cuenta/ajustes",
+            "/u/1",
+        ):
+            body = client.get(path).text
+            assert body.count('aria-label="Navegacion inferior"') == 1, path
+            assert 'class="tabdock"' in body, path
+            assert 'class="tabbar"' not in body, path
+
+    def test_the_console_does_not_hide_the_shared_bar(self, client):
+        css = _css_of(client.get("/").text)
+        assert "display:none" not in _rule(
             css, 'body[data-shell="app"] .tabdock{'
         ).replace(" ", "")
 
-    def test_the_public_pages_do_not_mount_the_console_bar(self, client):
-        for path in ("/comunidad", "/planes"):
-            body = client.get(path).text
-            assert 'class="tabbar"' not in body, path
-            assert 'class="tabdock"' in body, path
+    def test_active_tab_matches_the_route(self, client):
+        expected = {
+            "/": "/",
+            "/explorar": "/explorar",
+            "/perfiles": "/perfiles",
+            "/cuenta": "/monedas",
+            "/u/1": "/perfiles",
+        }
+        for path, href in expected.items():
+            dock = self._dock(client.get(path).text)
+            assert f'href="{href}" aria-current="page"' in dock, path
+
+    def test_routes_without_a_primary_destination_do_not_fake_active(self, client):
+        for path in ("/comunidad", "/planes", "/consulta", "/cuenta/ajustes"):
+            dock = self._dock(client.get(path).text)
+            assert 'aria-current="page"' not in dock, path
 
     def test_the_console_and_home_are_one_surface(self, client):
         norm = lambda t: re.sub(r'nonce="[^"]*"', 'nonce="N"', t)  # noqa: E731

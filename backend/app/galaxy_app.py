@@ -197,9 +197,9 @@ def _appbar(
     )
 
 
-def _tabbar(active: str = "inicio") -> str:
-    """Barra inferior de la consola, con la lista unica de ``chrome.bottom_nav``."""
-    return chrome.bottom_nav(active=active, cls="tabbar", nav_id="tabbar")
+def _tabbar() -> str:
+    """Barra inferior compartida; la ruta activa la resuelve ``chrome``."""
+    return chrome.tabdock()
 
 
 # --------------------------------------------------------------------------- #
@@ -502,7 +502,8 @@ def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
             + hof.frames_guide()
         )
     return (
-        '<section class="screen active" id="scr-inicio" aria-label="Inicio">'
+        '<section class="screen active" id="scr-inicio" data-noir="home" '
+        'aria-label="Inicio">'
         # La portada es de borde a borde: vive fuera de la columna de contenido
         # (``.wrap-app``, 480 px). Dentro de la columna quedaba como una caja
         # recortada con margenes a los lados; aqui el video ocupa todo el ancho y
@@ -1212,7 +1213,7 @@ def profiles_page(
     return (
         chrome.head(
             "GRIID.online — Perfiles",
-            body_attrs=' data-shell="app" class="profile-standalone"',
+            body_attrs=' data-shell="app" class="profile-standalone" data-noir="perfiles"',
             description="Tu perfil de la comunidad GRIID: publicaciones, media, información y actividad.",
             extra_css=CONSOLE_CSS,
         )
@@ -1235,7 +1236,7 @@ def profiles_page(
             feed_posts=feed_posts,
         )
         + "</main>"
-        + _tabbar("perfiles")
+        + _tabbar()
         + chrome.footer(tabdock_bar=False)
         + _profile_script(nonce)
         + "</body></html>"
@@ -2212,7 +2213,7 @@ def app_shell(
         # componentes) y encima la de la consola, ya con ambito. Una unica
         # etiqueta <style>, como exige la CSP y como el resto de superficies.
         f"<style>{chrome.PREMIUM_STYLE}{CONSOLE_CSS}</style></head>"
-        f'<body data-shell="app" data-source="{esc(mode)}" '
+        f'<body data-shell="app" data-noir="home" data-source="{esc(mode)}" '
         f'data-real="{"1" if is_real_source else "0"}" '
         f'data-source-key="{esc(source_key)}" '
         f'data-source-ready="{"1" if source_ready else "0"}">'

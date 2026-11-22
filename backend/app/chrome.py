@@ -710,6 +710,9 @@ body[data-shell="app"] .appcard .banner-art svg{height:118px}
    anillo real (dos sombras), no un borde: asi el recorte circular del SVG no
    queda recortado por un borde cuadrado. */
 .pfw{max-width:720px}
+/* Las tarjetas del perfil se apilan; la rejilla de dos columnas de .pcard
+   pertenece al perfil antiguo y dejaba el selector de avatares en una sola. */
+.pfw .pcard{display:block}
 .pfhero{margin-top:12px;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);
  background:linear-gradient(180deg,rgba(28,28,33,.72),rgba(16,17,20,.9));
  box-shadow:var(--sh)}
@@ -886,7 +889,19 @@ body[data-shell="app"] .appcard .banner-art svg{height:118px}
  border:1px solid var(--line);background:var(--nav-item);
  transition:border-color .18s,transform .18s,box-shadow .18s,color .18s}
 .avcell button:hover{transform:translateY(-2px);color:var(--txt)}
-.avcell .avsvg{border-radius:20px;transition:filter .2s}
+.noir-shelf-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.noir-chip{display:flex;flex-direction:column;align-items:center;gap:5px;margin:0;
+ padding:10px 6px;border:1px solid var(--line);border-radius:14px;
+ background:linear-gradient(180deg,rgba(32,33,39,.86),rgba(12,13,17,.96));text-align:center}
+.noir-chip-img{width:56px;height:56px;object-fit:contain;filter:drop-shadow(0 6px 12px rgba(0,0,0,.55))}
+.noir-chip figcaption{display:flex;flex-direction:column;gap:1px;min-width:0}
+.noir-chip b{font-size:11.5px;line-height:1.15;color:var(--txt)}
+.noir-chip span{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim2)}
+@media(max-width:520px){.noir-shelf-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+ .noir-chip{padding:8px 3px}.noir-chip-img{width:44px;height:44px}
+ .noir-chip b{font-size:10px}}
+.avcell .avsvg{width:44px;height:44px;display:block;border-radius:20px;
+ transition:filter .2s}
 .avcell button:hover .avsvg{filter:drop-shadow(0 0 9px rgba(255,255,255,.28))}
 .avcell .avnm{font-size:12.5px;font-weight:700;letter-spacing:.2px}
 .avcell.on button{border-color:var(--gold2);color:var(--gold2);
@@ -2442,17 +2457,16 @@ a.gx-name:hover{color:var(--goldw);text-decoration:underline}
 }
 @media(prefers-reduced-motion:reduce){.gx-btn{transition:none}}"""
 
-#: Barra inferior global. A diferencia de ``.tabbar`` (que es de la consola y
-#: cambia de pantalla sin recargar), esta navega entre paginas reales y por eso
-#: son enlaces, no botones. Se excluye de las superficies de consola, que ya
-#: llevan la suya: dos barras identicas serian dos verdades para lo mismo.
+#: Barra inferior global y unica. La consola y las paginas publicas usan este
+#: mismo componente (``chrome.bottom_nav``); solo cambia el ancho del armazon
+#: que la contiene. Antes habia dos clases y dos hojas (``tabbar``/``tabdock``),
+#: lo que hacia que la barra cambiara de forma y de estado activo segun la ruta.
 _TABDOCK_CSS = r"""
 body:not([data-shell="app"]){padding-bottom:calc(var(--tabh) + 10px)}
-/* La consola y /consulta ya traen su propia barra inferior con el mismo
-   contenido: mostrar las dos seria duplicar la navegacion y tapar la pantalla. */
-body[data-shell="app"] .tabdock{display:none}
+/* El ancho lo decide el armazon de la pagina, no una segunda barra. */
+body[data-shell="app"],body.profile-standalone{--navw:var(--shellw)}
 .tabdock{position:fixed;left:50%;transform:translateX(-50%);
- width:100%;max-width:520px;bottom:0;z-index:70;display:flex;align-items:stretch;
+ width:100%;max-width:var(--navw,760px);bottom:0;z-index:70;display:flex;align-items:stretch;
  height:var(--tabh);border-radius:16px 16px 0 0;
  background:
   radial-gradient(130% 160% at 50% 132%,rgba(230,193,105,.15),transparent 62%),
@@ -2468,7 +2482,8 @@ body[data-shell="app"] .tabdock{display:none}
 .tabdock a svg{width:19px;height:19px}
 .tabdock a[aria-current="page"]{color:#e6c169}
 .tabdock a[aria-current="page"] svg{filter:drop-shadow(0 0 6px rgba(230,193,105,.6))}
-.tabdock a[href="/publicar"]{color:var(--gold2)}
+/* El boton central es una accion, no una pestana: su icono va en amarillo
+   siempre, pero la etiqueta solo se ilumina cuando la ruta es /publicar. */
 .tabdock a[href="/publicar"] svg{width:30px;height:30px;padding:6px;border-radius:11px;
  background:var(--grad-button);color:#1a1408;
  box-shadow:0 0 16px rgba(230,193,105,.28),inset 0 1px 0 rgba(255,255,255,.35)}
@@ -2886,7 +2901,7 @@ body[data-shell="app"]{--shellw:480px}
 body.profile-standalone{--shellw:780px}
 body[data-shell="app"] .appbar .inner,
 body[data-shell="app"] .wrap-app,
-body[data-shell="app"] .tabbar,
+body[data-shell="app"] .tabdock,
 body[data-shell="app"] .regbar,
 body.profile-standalone .appbar .inner,
 body.profile-standalone .tabdock{max-width:var(--shellw)}
@@ -2929,6 +2944,229 @@ body[data-shell="app"] .hero .hero-inner{max-width:var(--shellw)}
 }
 """
 
+#: GRIID Noir v1: capa de fundaciones visuales. Vive en la misma hoja que el
+#: resto del armazon; no abre una segunda cascada ni un segundo :root rival.
+#: Solo consolida tokens, shell y hooks de Home/Comunidad. Las superficies que
+#: aun no se han migrado conservan sus selectores legacy.
+_NOIR_CSS = r"""
+/* --- Tokens GRIID Noir v1 ------------------------------------------------ */
+:root{
+ --griid-bg:var(--bg);--griid-bg-raised:var(--bg2);
+ --griid-surface:var(--card);--griid-surface-raised:var(--card2);
+ --griid-border:var(--line);--griid-border-strong:var(--line2);
+ --griid-text:var(--txt);--griid-muted:var(--dim);--griid-subtle:var(--dim2);
+ --griid-gold:var(--gold);--griid-gold-bright:var(--gold2);--griid-gold-deep:var(--gold3);
+ --griid-violet:var(--violet);--griid-warning:var(--warn);--griid-danger:var(--bad);
+ --griid-space-1:4px;--griid-space-2:8px;--griid-space-3:12px;
+ --griid-space-4:16px;--griid-space-5:20px;--griid-space-6:24px;
+ --griid-space-8:32px;--griid-space-10:40px;--griid-space-12:48px;
+ --griid-radius-control:12px;--griid-radius-card:16px;
+ --griid-radius-panel:20px;--griid-radius-hero:24px;--griid-radius-pill:999px;
+ --griid-shadow-card:0 14px 34px -24px rgba(0,0,0,.72);
+ --griid-shadow-overlay:0 22px 55px -28px rgba(0,0,0,.78);
+ --griid-touch:44px;
+ /* KI-14: Barlow Condensed ya estaba descargada pero --fcond resolvia a Inter.
+    Se usa solo para marca/titulos; el cuerpo sigue en Inter. */
+ --fcond:'Barlow Condensed','Inter','Plus Jakarta Sans',Roboto,system-ui,sans-serif;
+}
+body{background:var(--griid-bg);color:var(--griid-text)}
+body:not([data-shell="app"]){padding-bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 12px)}
+body[data-shell="app"]{padding-bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 14px)}
+
+/* --- Shell: cabecera compacta y legible en Android ---------------------- */
+.appbar{background:rgba(8,9,11,.92);border-bottom-color:rgba(230,193,105,.12);
+ box-shadow:0 1px 0 rgba(255,255,255,.04),0 18px 38px -30px rgba(0,0,0,.95)}
+.appbar .inner{min-height:56px;padding:8px 14px;gap:10px}
+.bmark img{width:34px;height:34px}
+.bname{font-family:var(--fcond);font-style:italic;font-weight:800;
+ font-size:18px;letter-spacing:.55px;line-height:1}
+.bsub{font-size:9.5px;letter-spacing:.24em;margin-top:3px}
+.appbar .coin.hud{min-height:36px;padding:4px 10px 4px 5px;
+ border-color:rgba(230,193,105,.24);background:rgba(230,193,105,.07)}
+.appbar .coin.hud .cnum{font-size:13px;font-weight:800}
+.appbar .nbell,.appbar .mset{min-width:44px;min-height:44px;
+ display:inline-flex;align-items:center;justify-content:center}
+.appbar .cta{min-height:40px;padding:8px 13px}
+
+/* --- Dock: una sola pieza, tactil y con safe-area ----------------------- */
+nav.tabdock{
+ width:100%;max-width:var(--navw,760px);height:calc(var(--tabh) + env(safe-area-inset-bottom));
+ padding-bottom:env(safe-area-inset-bottom);
+ background:linear-gradient(180deg,rgba(16,18,22,.96),rgba(7,8,10,.99));
+ border-top:1px solid rgba(230,193,105,.18);
+ box-shadow:0 -18px 38px -26px rgba(0,0,0,.98),inset 0 1px 0 rgba(255,255,255,.045);
+ -webkit-backdrop-filter:blur(16px) saturate(130%);backdrop-filter:blur(16px) saturate(130%);
+}
+nav.tabdock a{min-height:44px;gap:3px;font-size:10px;letter-spacing:.01em;
+ color:#8d8577}
+nav.tabdock a[aria-current="page"]{color:var(--gold2)}
+nav.tabdock a[aria-current="page"] svg{filter:drop-shadow(0 0 5px rgba(230,193,105,.42))}
+nav.tabdock a[href="/publicar"] svg{width:30px;height:30px;padding:6px;border-radius:11px;
+ background:var(--grad-button);color:#1a1408;box-shadow:0 8px 18px -10px rgba(230,193,105,.9)}
+
+/* --- Home: hooks de composicion, sin reordenar el contrato actual ------- */
+[data-noir="home"] .hero{border-radius:0 0 var(--griid-radius-hero) var(--griid-radius-hero);
+ overflow:hidden}
+[data-noir="home"] .hero .copy h1{font-family:var(--fcond);font-style:italic;
+ letter-spacing:.2px;line-height:.92}
+[data-noir="home"] .hero .copy .sub{letter-spacing:.18em}
+[data-noir="home"] .wrap-app{gap:14px;padding:14px 14px 0}
+[data-noir="home"] .appcard{border-radius:var(--griid-radius-card);
+ border-color:rgba(255,255,255,.075);background:rgba(15,18,21,.92);
+ box-shadow:var(--griid-shadow-card)}
+[data-noir="home"] .statpill{border-radius:14px;background:rgba(15,18,21,.88)}
+[data-noir="home"] .saldo{border-radius:var(--griid-radius-panel)}
+[data-noir="home"] .gxlink,[data-noir="home"] .comm{border-radius:14px}
+[data-noir="home"] .feedcard{border-radius:var(--griid-radius-card)}
+
+/* --- Comunidad: tarjetas solidas y acciones tactiles -------------------- */
+.griid-community{max-width:960px;padding:16px 14px calc(var(--tabh) + 24px)}
+.griid-community .gx-hero{border-radius:var(--griid-radius-hero);
+ border-color:rgba(255,255,255,.08);background:rgba(15,18,21,.9)}
+.griid-community .gx-hero h1{font-family:var(--fcond);font-style:italic;
+ letter-spacing:.2px}
+[data-noir="tabs"]{border-radius:14px;background:rgba(15,18,21,.92);
+ border-color:rgba(255,255,255,.08)}
+[data-noir="tabs"] a{min-height:44px;display:inline-flex;align-items:center}
+.griid-composer{border-radius:var(--griid-radius-card);
+ border-color:rgba(255,255,255,.08);background:rgba(15,18,21,.94)}
+.griid-post{border-radius:var(--griid-radius-card);
+ border-color:rgba(255,255,255,.08);background:rgba(15,18,21,.94);
+ box-shadow:var(--griid-shadow-card);backdrop-filter:none;-webkit-backdrop-filter:none}
+.griid-post .gx-text{color:#e6dfd2;font-size:15.5px;line-height:1.58}
+.griid-post .gx-media{border-radius:14px;background:#050506}
+.griid-post .gx-media img{width:100%;height:auto;max-height:70vh;object-fit:contain}
+.griid-video-frame{aspect-ratio:9/16;width:100%;display:flex;align-items:center;
+ justify-content:center;background:#050506;overflow:hidden}
+.griid-video-frame video{display:block;width:100%;height:100%;object-fit:contain;background:#050506}
+.griid-post .gx-tabs a,.griid-post .gx-sbtn,.griid-post .gx-fbtn{min-height:44px}
+
+/* --- GRIID Noir v2: paleta de categorias y arte por seccion ------------ */
+:root{
+ --griid-purple:#9B70E8;--griid-blue:#42A5F5;--griid-green:#38B98A;
+ --griid-red:#E66A72;--griid-silver:#B9C0CC;--griid-elevated:#202127;
+}
+body[data-noir]{
+ --noir-accent:var(--griid-gold);
+ --noir-banner:url("/static/design/noir/banners/default.svg");
+ --noir-empty:url("/static/design/noir/empty/default.svg");
+}
+body[data-noir="home"]{--noir-accent:var(--griid-gold);--noir-banner:url("/static/design/noir/banners/home.svg");--noir-empty:url("/static/design/noir/empty/feed.svg")}
+body[data-noir="consulta"]{--noir-accent:var(--griid-blue);--noir-banner:url("/static/design/noir/banners/consulta.svg");--noir-empty:url("/static/design/noir/empty/search.svg")}
+body[data-noir="comunidad"]{--noir-accent:var(--griid-purple);--noir-banner:url("/static/design/noir/banners/comunidad.svg");--noir-empty:url("/static/design/noir/empty/feed.svg")}
+body[data-noir="explorar"]{--noir-accent:var(--griid-blue);--noir-banner:url("/static/design/noir/banners/explorar.svg");--noir-empty:url("/static/design/noir/empty/clips.svg")}
+body[data-noir="buscar"]{--noir-accent:var(--griid-silver);--noir-banner:url("/static/design/noir/banners/buscar.svg");--noir-empty:url("/static/design/noir/empty/search.svg")}
+body[data-noir="perfiles"]{--noir-accent:var(--griid-gold);--noir-banner:url("/static/design/noir/banners/perfiles.svg");--noir-empty:url("/static/design/noir/empty/directory.svg")}
+body[data-noir="directorio"]{--noir-accent:var(--griid-green);--noir-banner:url("/static/design/noir/banners/directorio.svg");--noir-empty:url("/static/design/noir/empty/directory.svg")}
+body[data-noir="historial"]{--noir-accent:var(--griid-silver);--noir-banner:url("/static/design/noir/banners/historial.svg");--noir-empty:url("/static/design/noir/empty/history.svg")}
+body[data-noir="notificaciones"]{--noir-accent:var(--griid-red);--noir-banner:url("/static/design/noir/banners/notificaciones.svg");--noir-empty:url("/static/design/noir/empty/notifications.svg")}
+body[data-noir="misiones"]{--noir-accent:var(--griid-purple);--noir-banner:url("/static/design/noir/banners/misiones.svg");--noir-empty:url("/static/design/noir/empty/missions.svg")}
+body[data-noir="recompensas"]{--noir-accent:var(--griid-gold);--noir-banner:url("/static/design/noir/banners/recompensas.svg");--noir-empty:url("/static/design/noir/empty/rewards.svg")}
+body[data-noir="planes"]{--noir-accent:var(--griid-gold);--noir-banner:url("/static/design/noir/banners/planes.svg");--noir-empty:url("/static/design/noir/empty/rewards.svg")}
+body[data-noir="cuenta"],body[data-noir="monedas"]{--noir-accent:var(--griid-blue);--noir-banner:url("/static/design/noir/banners/cuenta.svg");--noir-empty:url("/static/design/noir/empty/default.svg")}
+body[data-noir="ajustes"]{--noir-accent:var(--griid-silver);--noir-banner:url("/static/design/noir/banners/ajustes.svg");--noir-empty:url("/static/design/noir/empty/default.svg")}
+body[data-noir="sesiones"]{--noir-accent:var(--griid-blue);--noir-banner:url("/static/design/noir/banners/sesiones.svg");--noir-empty:url("/static/design/noir/empty/default.svg")}
+body[data-noir="herramientas"]{--noir-accent:var(--griid-green);--noir-banner:url("/static/design/noir/banners/herramientas.svg");--noir-empty:url("/static/design/noir/empty/default.svg")}
+body[data-noir="servicios"]{--noir-accent:var(--griid-purple);--noir-banner:url("/static/design/noir/banners/servicios.svg");--noir-empty:url("/static/design/noir/empty/support.svg")}
+body[data-noir="torneos"]{--noir-accent:var(--griid-red);--noir-banner:url("/static/design/noir/banners/torneos.svg");--noir-empty:url("/static/design/noir/empty/tournaments.svg")}
+body[data-noir="soporte"]{--noir-accent:var(--griid-blue);--noir-banner:url("/static/design/noir/banners/soporte.svg");--noir-empty:url("/static/design/noir/empty/support.svg")}
+body[data-noir="portal"]{--noir-accent:var(--griid-green);--noir-banner:url("/static/design/noir/banners/portal.svg");--noir-empty:url("/static/design/noir/empty/support.svg")}
+body[data-noir="vendedores"]{--noir-accent:var(--griid-gold);--noir-banner:url("/static/design/noir/banners/vendedores.svg");--noir-empty:url("/static/design/noir/empty/default.svg")}
+body[data-noir="admin"]{--noir-accent:var(--griid-red);--noir-banner:url("/static/design/noir/banners/admin.svg");--noir-empty:url("/static/design/noir/empty/default.svg")}
+body[data-noir="legal"]{--noir-accent:var(--griid-silver);--noir-banner:url("/static/design/noir/banners/legal.svg");--noir-empty:url("/static/design/noir/empty/default.svg")}
+
+body[data-noir] .pagehead{
+ position:relative;overflow:hidden;text-align:left;margin:6px 0 20px;
+ padding:22px 20px;border:1px solid rgba(255,255,255,.09);
+ border-radius:var(--griid-radius-panel);
+ background:linear-gradient(100deg,rgba(9,10,13,.98) 0%,rgba(9,10,13,.90) 48%,rgba(9,10,13,.42) 100%),
+ var(--noir-banner) center/cover no-repeat;
+ box-shadow:var(--griid-shadow-card);
+}
+body[data-noir] .pagehead::before{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(circle at 88% 26%,var(--noir-accent),transparent 46%);
+ opacity:.13;
+}
+body[data-noir] .pagehead::after{
+ content:"";position:absolute;right:12px;bottom:-10px;width:118px;height:118px;
+ pointer-events:none;opacity:.10;
+ background:url("/static/design/noir/brand/griid-mark-mono.svg") center/contain no-repeat;
+}
+body[data-noir] .pagehead>*{position:relative;z-index:1}
+body[data-noir] .pagehead h1,body[data-noir] .pagehead .settitle{
+ font-family:var(--fcond);font-style:italic;font-weight:800;letter-spacing:.3px;
+ line-height:.98;color:var(--griid-text);text-align:left;
+}
+body[data-noir] .pagehead .pagehead-sub{max-width:52ch;margin-left:0;text-align:left}
+body[data-noir] .pagehead .abtn{margin-top:14px}
+body[data-noir] .g2-hero{border-color:rgba(255,255,255,.10);
+ background:linear-gradient(135deg,rgba(24,26,32,.96),rgba(10,11,15,.98));
+ box-shadow:var(--griid-shadow-card)}
+body[data-noir] .g2-kicker,body[data-noir] .g2-tile>span,
+body[data-noir] .g2-reward>span,body[data-noir] .g2-summary-top strong,
+body[data-noir] .g2-mission-ic,body[data-noir] .g2-notif-ic{
+ color:var(--noir-accent)}
+body[data-noir] .g2-chips a.on{border-color:var(--noir-accent);color:var(--noir-accent)}
+body[data-noir] .g2-tile,body[data-noir] .g2-reward,body[data-noir] .g2-mission{
+ border-color:rgba(255,255,255,.09);background:linear-gradient(180deg,rgba(24,26,32,.94),rgba(11,12,16,.98))}
+body[data-noir] .g2-tile:hover,body[data-noir] .g2-reward:hover{
+ border-color:var(--noir-accent);transform:translateY(-1px)}
+body[data-noir] .g2-progress{accent-color:var(--noir-accent)}
+body[data-noir] .g2-summary{border-color:var(--noir-accent);
+ background:linear-gradient(135deg,rgba(24,26,32,.96),rgba(10,11,15,.98))}
+body[data-noir] .g2-empty,body[data-noir] .gx-empty{
+ position:relative;overflow:hidden;
+ background:linear-gradient(180deg,rgba(9,10,13,.92),rgba(9,10,13,.98)),
+ var(--noir-empty) center/cover no-repeat;
+ border-color:var(--noir-accent);
+}
+body[data-noir] .g2-empty>* ,body[data-noir] .gx-empty>*{position:relative;z-index:1}
+body[data-noir="comunidad"] .gx-hero:not(:has(.gx-hero-img)){
+ background:linear-gradient(135deg,rgba(24,26,32,.94),rgba(10,11,15,.98)),
+ var(--noir-banner) center/cover no-repeat;
+ border-color:rgba(255,255,255,.09);
+}
+body[data-noir="perfiles"] .pfhero{border-color:rgba(255,255,255,.10);
+ box-shadow:var(--griid-shadow-card)}
+body[data-noir] .wrap-account .appcard,body[data-noir] .wrap-settings .appcard{
+ border-color:rgba(255,255,255,.09);
+ background:linear-gradient(180deg,rgba(24,26,32,.94),rgba(11,12,16,.98));
+}
+body[data-noir] .avcell img.avsvg{object-fit:cover}
+body[data-noir="planes"] .hero,
+body[data-noir="herramientas"] .hero,
+body[data-noir="servicios"] .hero,
+body[data-noir="vendedores"] .hero{
+ border:1px solid rgba(255,255,255,.09);border-radius:var(--griid-radius-hero);
+ background:linear-gradient(110deg,rgba(9,10,13,.98),rgba(9,10,13,.84) 52%,rgba(9,10,13,.38)),
+ var(--noir-banner) center/cover no-repeat;
+ box-shadow:var(--griid-shadow-card);
+}
+body[data-noir="planes"] .hero .title,
+body[data-noir="herramientas"] .hero .title,
+body[data-noir="servicios"] .hero .title,
+body[data-noir="vendedores"] .hero .title{font-family:var(--fcond);font-style:italic}
+
+/* --- Android compacto: 320 px sin scroll horizontal -------------------- */
+@media(max-width:360px){
+ .appbar .inner{padding:7px 10px;gap:7px}
+ .bmark img{width:30px;height:30px}
+ .bname{font-size:15px;letter-spacing:.35px}
+ .bsub{display:none}
+ nav.tabdock a{font-size:9.5px;gap:2px}
+ nav.tabdock a svg{width:18px;height:18px}
+ .griid-community{padding-left:10px;padding-right:10px}
+ .griid-post{padding:14px}
+ .griid-post .gx-media{margin-left:-14px;margin-right:-14px}
+ body[data-noir] .pagehead{padding:16px 14px;margin-bottom:16px}
+ body[data-noir] .pagehead h1,body[data-noir] .pagehead .settitle{font-size:24px}
+}
+@media(prefers-reduced-motion:reduce){
+ nav.tabdock a,.griid-post,.griid-video-frame{transition:none}
+}
+"""
+
 PREMIUM_STYLE = (
     PREMIUM_STYLE
     + _LAYOUT_CSS
@@ -2942,6 +3180,7 @@ PREMIUM_STYLE = (
     + FRAMES_CSS
     + _M110_CSS
     + _GRIID2_CSS
+    + _NOIR_CSS
 )
 
 
@@ -3397,8 +3636,8 @@ def header(
 ) -> str:
     """La barra superior unica de toda la plataforma.
 
-    La navegacion primaria vive **solo** en la barra inferior (``tabdock`` o
-    ``tabbar``). Antes la cabecera repetia los mismos cinco destinos y, en
+    La navegacion primaria vive **solo** en la barra inferior (``tabdock``).
+    Antes la cabecera repetia los mismos cinco destinos y, en
     escritorio, las dos barras competian por el ancho hasta recortar la marca.
     Aqui quedan marca, buscador, estado, saldo, avisos, sesion y el acceso
     unico a Ajustes (``/cuenta/ajustes``).
@@ -3652,12 +3891,12 @@ def developer_html() -> str:
     )
 
 
-def bottom_nav(*, active: str = "", cls: str = "tabdock", nav_id: str = "") -> str:
+def bottom_nav(*, active: str = "") -> str:
     """Barra inferior unica: cinco destinos reales, sin duplicar la cabecera.
 
-    La consola y las paginas publicas comparten esta lista y este marcado. Solo
-    cambia la clase (``tabdock`` o ``tabbar``) y el id que espera cada hoja de
-    estilos; la fuente de verdad de los destinos es una sola.
+    La consola y las paginas publicas comparten esta lista, este marcado y la
+    clase ``tabdock``. El ancho lo adapta el armazon de cada pagina; la ruta
+    activa la resuelve :func:`_tabdock_active_key`.
     """
     tabs = (
         ("inicio", "/", "home", "Inicio"),
@@ -3672,9 +3911,8 @@ def bottom_nav(*, active: str = "", cls: str = "tabdock", nav_id: str = "") -> s
         items.append(
             f'<a href="{esc(href)}"{cur}>{icon(ico)}<span>{esc(label)}</span></a>'
         )
-    ident = f' id="{esc(nav_id)}"' if nav_id else ""
     return (
-        f'<nav class="{esc(cls)}"{ident} aria-label="Navegacion inferior">'
+        '<nav class="tabdock" aria-label="Navegacion inferior">'
         + "".join(items)
         + "</nav>"
     )
@@ -3714,17 +3952,13 @@ def _tabdock_active_key() -> str:
 
 
 def tabdock() -> str:
-    """Barra de navegacion inferior comun a todas las paginas publicas.
+    """Barra inferior comun a la consola y a todas las paginas publicas.
 
     Es la pieza que hace que la web se lea como una sola app: la misma barra
-    fija (Inicio, Comunidad, Perfiles, Planes) acompania al visitante en ``/``,
-    ``/planes``, ``/perfiles``, ``/cuenta`` y demas. Cada destino es una ruta
-    publica real y se marca con ``aria-current="page"`` el que corresponde a la
-    ruta en curso, sin que cada vista tenga que declararlo.
-
-    Historial deja de ser un quinto destino primario: sigue accesible desde el
-    menu de cuenta y desde el perfil, pero la barra principal se queda con las
-    cuatro secciones del producto.
+    fija (Inicio, Explorar, Publicar, Monedas, Perfil) acompania al visitante en
+    todas las superficies. Cada destino es una ruta real y se marca con
+    ``aria-current="page"`` el que corresponde a la ruta en curso; las rutas que
+    no son uno de los cinco destinos no resaltan ninguno.
     """
     return bottom_nav(active=_tabdock_active_key())
 
@@ -3738,10 +3972,9 @@ def footer(*, tabdock_bar: bool = True) -> str:
     renglon, y la nota legal ocupa el segundo. En movil la barra de accesos baja
     sola a su propia linea sin crecer mas.
 
-    ``tabdock_bar=False`` omite la barra inferior publica: la consola ya trae la
-    suya (``tabbar``), y pintar las dos dejaba dos navegaciones en el mismo
-    documento. El CSS las ocultaba, pero seguian en el HTML y cualquier fallo de
-    hoja las dejaba a la vista.
+    ``tabdock_bar=False`` omite la barra cuando la pagina ya la ha montado en
+    otro punto del documento. La barra es una sola: no hay una version de
+    consola y otra publica que puedan convivir.
     """
     return (
         '<footer class="foot"><div class="footin">'

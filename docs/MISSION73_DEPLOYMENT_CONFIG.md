@@ -1,5 +1,11 @@
 # MISIÓN 73 — CONFIGURACIÓN DE DESPLIEGUE CLOUD Y ARCHIVOS DE PRODUCCIÓN
 
+> **Nota de vigencia (2026-11-22):** este documento es histórico. Render ya no es
+> producción; el VPS `64.225.121.178` es la única producción oficial. Render se
+> conserva como infraestructura secundaria sin automatismos. Ver
+> `docs/RENDER_LEGACY_REUSE.md`.
+
+
 **Fecha:** 2026-10-27
 **Rama:** `feature/galaxy-profile-intelligence`
 **Rol:** Ingeniero DevOps + Desarrollador FastAPI Senior.

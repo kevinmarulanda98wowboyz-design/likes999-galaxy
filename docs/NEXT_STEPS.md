@@ -30,6 +30,13 @@
      no usa.
    - La verdad operativa es `/health` + código + tests.
 
+4. **Cerrar el desacoplamiento de Render en dashboard.**
+   - Revisar Deploy Hooks de `likes999-galaxy` y revocar solo si no hay
+     consumidores necesarios.
+   - Desconectar el repositorio GitHub del servicio Render.
+   - No desinstalar la GitHub App ni tocar otros proyectos.
+   - Ver `docs/RENDER_INDEPENDENCE_CHECKLIST.md`.
+
 ---
 
 ## P1 — Deuda documental y de verificación

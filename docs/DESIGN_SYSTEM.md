@@ -111,8 +111,8 @@ sueltos: usar los tokens `--t-*`.
 
 ### Barra inferior
 
-`chrome.bottom_nav(active=..., cls=..., nav_id=...)` es la **fuente única** de
-los cinco destinos:
+`chrome.bottom_nav(active=...)` es la **fuente única** de los cinco destinos;
+`chrome.tabdock()` la monta resolviendo la ruta activa:
 
 | Clave | Ruta | Icono | Etiqueta |
 |---|---|---|---|
@@ -122,7 +122,8 @@ los cinco destinos:
 | `monedas` | `/monedas` | `crown` | Monedas |
 | `perfiles` | `/perfiles` | `user` | Perfil |
 
-- La consola usa la clase `tabbar`; las páginas públicas usan `tabdock`.
+- La consola y las páginas públicas comparten la misma barra `tabdock`; el
+  ancho lo adapta el armazón de cada superficie.
 - Solo se marca `aria-current="page"` cuando la ruta pertenece al destino. Un
   perfil público `/u/{id}` marca Perfiles; una página legal no marca nada.
 - No se pinta una segunda barra en la consola.
@@ -341,6 +342,22 @@ real de likes.
 - CSP deny-by-default y nonce por respuesta.
 
 ---
+### 5.14 GRIID Noir v1 — fundaciones locales (2026-11-22)
+
+- Se añadió `_NOIR_CSS` dentro de `chrome.PREMIUM_STYLE`; no hay una segunda
+  hoja ni un segundo `:root`.
+- Tokens `--griid-*` como alias de los tokens existentes.
+- `--fcond` pasa a usar Barlow Condensed para marca y titulares; el cuerpo
+  sigue en Inter. Esto cierra la deuda KI-14.
+- Shell: header compacto, dock táctil con `min-height:44px`, safe-area y
+  padding inferior.
+- Home usa `data-noir="home"`; Comunidad usa `.griid-community`,
+  `.griid-post`, `.griid-composer` y `data-noir="tabs"`.
+- Los clips usan `.griid-video-frame` con `aspect-ratio:9/16` y
+  `object-fit:contain`; no se recorta ni se deforma. El backend sigue sin
+  validar ratio/duración: la capacidad técnica es parcial.
+- Las historias efímeras siguen sin implementarse; no se pinta un visor falso.
+
 
 ## 6. Reglas para cambios visuales
 
@@ -361,7 +378,8 @@ real de likes.
 
 ## 7. Deuda visual conocida
 
-- Barlow Condensed se carga pero no se usa en los tokens de título.
+- Barlow Condensed ya se usa en `--fcond`; queda revisar su legibilidad en
+  todos los titulares durante la migración por superficies.
 - No hay visor de historias efímeras.
 - No hay reproductor vertical 9:16 forzado.
 - No hay motor de torneos.

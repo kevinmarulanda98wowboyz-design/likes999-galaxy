@@ -52,7 +52,7 @@ def _html_no_script(body: str) -> str:
 class TestSingleConsole:
     def test_galaxy_serves_the_mobile_shell(self, client):
         body = client.get("/galaxy").text
-        assert 'class="tabbar"' in body
+        assert 'class="tabdock"' in body
         assert 'id="scr-inicio"' in body
         # La tuerca de la cabecera es el unico acceso a Ajustes y enlaza a la
         # pantalla dedicada; el cajon duplicado ya no existe.
@@ -63,7 +63,7 @@ class TestSingleConsole:
     def test_consulta_serves_the_same_shell(self, client):
         a = client.get("/galaxy").text
         b = client.get("/consulta").text
-        for marker in ('class="tabbar"', 'id="scr-inicio"', 'id="uidform"'):
+        for marker in ('class="tabdock"', 'id="scr-inicio"', 'id="uidform"'):
             assert marker in a and marker in b
 
     def test_the_duplicate_module_is_gone(self):
@@ -109,8 +109,7 @@ class TestScreens:
         """La barra inferior es fija; los espacios publicitarios, no."""
         body = _html_no_script(client.get("/galaxy").text)
         # La barra se ancla abajo.
-        css = body.split(".tabbar{", 1)[1].split("}", 1)[0]
-        assert "position:fixed" in css
+        css = body.split(".tabdock{position:fixed", 1)[1].split("}", 1)[0]
         assert "bottom:0" in css
         # El bloque .slot sigue sin escaparse del flujo (invariante de M72).
         slot = body.split(".slot{", 1)[1].split("}", 1)[0]
@@ -376,7 +375,7 @@ class TestProfileScreenAndBrand:
         assert 'id="scr-perfiles"' in body
         assert 'id="scr-comunidad"' not in body
         assert "/cuenta/ajustes" in body
-        assert 'class="tabbar"' in body
+        assert 'class="tabdock"' in body
 
     def test_a_new_visitor_never_sees_an_empty_profile(self, client):
         """Sin sesion la pantalla ofrece crear cuenta y explica que se gana."""

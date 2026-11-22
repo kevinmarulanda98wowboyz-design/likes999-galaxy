@@ -28,6 +28,7 @@
 | KI-13 | Baja | Abierto | `.vps/docker-compose.yml` no está versionado. | El script de VPS depende de un archivo del host; hay que preservarlo. |
 | KI-14 | Baja | Abierto | Barlow Condensed se carga pero no se usa en `--fcond`. | Peso de fuentes innecesario; no afecta la funcionalidad. |
 | KI-15 | Baja | Abierto | Cifras de pruebas en README pueden ser históricas. | No usar el README como estado actual; usar la última ejecución registrada. |
+| KI-16 | Media | Abierto | Render conserva el repositorio conectado y Deploy Hooks sin verificar. | Auto-Deploy/Auto-Sync están off, pero un hook activo podría disparar un deploy manual. Requiere dashboard. |
 
 ---
 
@@ -141,6 +142,17 @@ de peso y coherencia tipográfica; no cambia el layout.
 El README dice “232 pruebas”. Esa cifra puede haber cambiado. Para el estado
 actual, ejecutar la suite y registrar el resultado en
 `DEVELOPMENT_STATUS.md`; no citar el README como si fuera un reporte fresco.
+
+### KI-16 — Render conserva conexión histórica
+
+`autoDeployTrigger` y `autoSync` están desactivados, por lo que un push a `main`
+no despliega en Render. Sin embargo, el servicio todavía muestra el repositorio
+`likes999-galaxy` conectado y no se pudieron inspeccionar los Deploy Hooks desde
+la API.
+
+Riesgo residual: un Deploy Hook activo podría iniciar un deploy manual. No se
+revocó nada sin verificar consumidores. La resolución requiere el dashboard:
+Settings → Deploy Hook y Settings → Build & Deploy → Repository → Disconnect.
 
 ---
 

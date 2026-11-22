@@ -134,7 +134,7 @@ def directory_page(
     return (
         chrome.head(
             f"{BRAND.full_name} — Directorio social",
-            body_attrs=' class="gx-feed"',
+            body_attrs=' class="gx-feed" data-noir="directorio"',
             description="Directorio de cuentas oficiales de la comunidad.",
         )
         + chrome.header(
@@ -357,7 +357,7 @@ def history_page(
     return (
         chrome.head(
             f"{BRAND.full_name} — Historial",
-            body_attrs=' class="gx-feed"',
+            body_attrs=' class="gx-feed" data-noir="historial"',
             description="Tus solicitudes y movimientos de creditos.",
         )
         + chrome.header(
@@ -429,7 +429,7 @@ def support_page(
     return (
         chrome.head(
             f"{BRAND.full_name} — Soporte",
-            body_attrs=' class="gx-feed"',
+            body_attrs=' class="gx-feed" data-noir="soporte"',
             description="Preguntas frecuentes y estado del servicio.",
         )
         + chrome.header(
@@ -705,7 +705,7 @@ def profile_public_page(
     return (
         chrome.head(
             f"{BRAND.full_name} — {nick}",
-            body_attrs=' class="gx-feed profile-standalone"',
+            body_attrs=' class="gx-feed profile-standalone" data-noir="perfiles"',
             description=f"Perfil publico de {nick} en la comunidad.",
             extra_css=CONSOLE_CSS,
         )
@@ -782,7 +782,7 @@ def profile_restricted_page(
     return (
         chrome.head(
             f"{BRAND.full_name} — Perfil restringido",
-            body_attrs=' class="gx-feed"',
+            body_attrs=' class="gx-feed" data-noir="perfiles"',
             description="Este perfil esta restringido por su dueno.",
         )
         + chrome.header(

@@ -30,36 +30,9 @@ body[data-shell="app"] .screen.active{display:block}
 body[data-shell="app"]{padding-bottom:calc(var(--tabh) + 12px)}
 body[data-shell="app"] .wrap-app{width:100%;max-width:var(--shellw);margin:0 auto;padding:12px 12px 0;
  display:flex;flex-direction:column;gap:12px}
-/* La consola es una columna estrecha (``.wrap-app``, 480px). La barra inferior
-   tiene que medir lo mismo: si no, en un monitor ancho el contenido queda
-   centrado y las pestañas se estiran de lado a lado (cientos de pixeles cada
-   una, con el icono perdido en medio). Se ancla a la misma columna y pasa a ser
-   una isla redondeada. El header de arriba si puede ocupar todo el ancho: es una
-   barra de navegacion, no el contenido. */
-body[data-shell="app"] .tabbar{position:fixed;left:50%;transform:translateX(-50%);
- width:100%;max-width:var(--shellw);bottom:0;z-index:70;display:flex;
- align-items:stretch;height:var(--tabh);
- border-radius:16px 16px 0 0;
- background:
-  radial-gradient(130% 160% at 50% 132%,rgba(230,193,105,.15),transparent 62%),
-  radial-gradient(90% 140% at 8% 120%,rgba(230,193,105,.10),transparent 60%),
-  linear-gradient(180deg,rgba(23,27,33,.72),rgba(7,9,12,.94));
- -webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);
- border-top:1px solid rgba(230,193,105,.15);
- box-shadow:0 -12px 32px -20px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.04);
- box-sizing:border-box;padding-bottom:env(safe-area-inset-bottom)}
-body[data-shell="app"] .tabbar button,body[data-shell="app"] .tabbar a{flex:1;display:flex;
- flex-direction:column;align-items:center;gap:2px;padding:5px 2px 4px;background:none;
- border:0;color:var(--dim2);font-size:10.5px;font-weight:600;cursor:pointer;
- min-height:var(--tabh);transition:color .15s;text-decoration:none;box-sizing:border-box}
-body[data-shell="app"] .tabbar button svg,body[data-shell="app"] .tabbar a svg{width:19px;height:19px}
-body[data-shell="app"] .tabbar button[aria-current="true"],
-body[data-shell="app"] .tabbar a[aria-current="true"],
-body[data-shell="app"] .tabbar a[aria-current="page"]{color:var(--primary)}
-body[data-shell="app"] .tabbar button[aria-current="true"] svg,
-body[data-shell="app"] .tabbar a[aria-current="true"] svg,
-body[data-shell="app"] .tabbar a[aria-current="page"] svg{
- filter:drop-shadow(0 0 6px rgba(230,193,105,.6))}
+/* La barra inferior vive en ``chrome._TABDOCK_CSS`` y es la misma para la
+   consola y para las paginas publicas. Aqui solo se conserva el ancho del
+   armazon; no hay una segunda barra que pueda tapar a la primera. */
 /* La consola vive en una columna de 480px, pero el armazon decide su forma con
    media queries medidas contra la ventana. En un monitor ancho se activaba la
    cabecera de escritorio dentro de la columna estrecha, y la marca se

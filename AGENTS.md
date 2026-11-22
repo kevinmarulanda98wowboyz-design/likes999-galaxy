@@ -13,6 +13,13 @@ invariantes y lecciones caras. Cuando una nota histórica contradiga el código
 actual, manda el código y su test; la referencia de estado es
 `docs/DEVELOPMENT_STATUS.md`, no una nota de misión antigua.
 
+> **Arquitectura oficial (2026-11-22).** VPS `64.225.121.178` = única
+> producción de `griid.online`; GitHub = repositorio y control de versiones;
+> OpenHands = desarrollo y mantenimiento; Render = infraestructura secundaria
+> conservada, sin automatismos conectados al repositorio. Las referencias a
+> Render de este archivo son históricas: no desplegar allí. Ver
+> `docs/RENDER_LEGACY_REUSE.md` y `docs/RENDER_INDEPENDENCE_CHECKLIST.md`.
+
 ## Qué es este proyecto
 
 Plataforma de gestión/validación/auditoría de solicitudes de likes de Free Fire

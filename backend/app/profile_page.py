@@ -28,6 +28,7 @@ from dataclasses import dataclass
 
 from . import chrome
 from .config import settings
+from .griid_assets import noir_img, noir_url
 from .html import esc
 from .plans import PLANS
 
@@ -46,6 +47,8 @@ class Avatar:
     c2: str
     #: Motivo interior, dibujado sobre el degradado.
     glyph: str
+    #: Ruta relativa dentro de ``static/design/noir``. Vacio = glifo inline.
+    asset: str = ""
 
 
 #: Coleccion de avatares. Trazos minimalistas de un solo color sobre un
@@ -139,6 +142,70 @@ AVATARS: tuple[Avatar, ...] = (
         '<path d="M27 32l4 4 7-8" stroke="#fff" stroke-width="2.6" '
         'stroke-linecap="round" stroke-linejoin="round"/>',
     ),
+    Avatar(
+        "noir-nova",
+        "Nova Noir",
+        "#5FB0FF",
+        "#2A6BC4",
+        "",
+        asset="avatars/nova.svg",
+    ),
+    Avatar(
+        "noir-pulse",
+        "Pulse Noir",
+        "#FF6B8A",
+        "#B93B5B",
+        "",
+        asset="avatars/pulse.svg",
+    ),
+    Avatar(
+        "noir-vex",
+        "Vex Noir",
+        "#4FD1A5",
+        "#2A8C6C",
+        "",
+        asset="avatars/vex.svg",
+    ),
+    Avatar(
+        "noir-orion",
+        "Orion Noir",
+        "#FFC94D",
+        "#B8862A",
+        "",
+        asset="avatars/orion.svg",
+    ),
+    Avatar(
+        "noir-flux",
+        "Flux Noir",
+        "#B58CFF",
+        "#6C43C9",
+        "",
+        asset="avatars/flux.svg",
+    ),
+    Avatar(
+        "noir-kilo",
+        "Kilo Noir",
+        "#FF9F5A",
+        "#C2622A",
+        "",
+        asset="avatars/kilo.svg",
+    ),
+    Avatar(
+        "noir-zenit",
+        "Zenit Noir",
+        "#6EE7F5",
+        "#1F7C8C",
+        "",
+        asset="avatars/zenit.svg",
+    ),
+    Avatar(
+        "noir-onyx",
+        "Onyx Noir",
+        "#8E9BB3",
+        "#3A4256",
+        "",
+        asset="avatars/onyx.svg",
+    ),
 )
 
 _BY_KEY = {a.key: a for a in AVATARS}
@@ -181,6 +248,10 @@ FRAMES: tuple[Frame, ...] = (
     Frame("obsidiana", "Obsidiana", "#8E9BB3", "rgba(142,155,179,.55)"),
     Frame("brasa", "Brasa", "#FF7A45", "rgba(255,122,69,.60)"),
     Frame("neon", "Neon", "#4FD1A5", "rgba(79,209,165,.60)"),
+    Frame("noir-oro", "Oro Noir", "#F0D79B", "rgba(240,215,155,.62)"),
+    Frame("noir-azul", "Azul Noir", "#5FB0FF", "rgba(95,176,255,.62)"),
+    Frame("noir-rosa", "Rosa Noir", "#FF6B8A", "rgba(255,107,138,.62)"),
+    Frame("noir-verde", "Verde Noir", "#4FD1A5", "rgba(79,209,165,.62)"),
     # --- Marcos de recompensa (no se eligen: se desbloquean) --------------- #
     Frame(
         "semanal",
@@ -711,6 +782,11 @@ def avatar_svg(key: str, *, size: int = 44, cls: str = "avsvg") -> str:
     degradado y el recorte de aquel. El contador hace cada dibujo independiente.
     """
     a = resolve_avatar(key)
+    if a.asset:
+        return (
+            f'<img class="{esc(cls)}" src="{noir_url(a.asset)}" width="{size}" '
+            f'height="{size}" alt="" aria-hidden="true" loading="lazy" decoding="async">'
+        )
     uniq = _next_svg_uid()
     gid = f"avg-{a.key}-{uniq}"
     cid = f"avc-{a.key}-{uniq}"
@@ -1077,6 +1153,39 @@ def _frame_picker(current: str, *, csrf: str) -> str:
     )
 
 
+def _noir_collection() -> str:
+    """Muestra una seleccion del kit Noir: insignias y medallas ya dibujadas."""
+    items = (
+        ("badges/founder.svg", "Fundador", "Insignia"),
+        ("badges/verified.svg", "Verificado", "Insignia"),
+        ("badges/vip.svg", "VIP", "Insignia"),
+        ("badges/creator.svg", "Creador", "Insignia"),
+        ("medals/energy.svg", "Energia", "Medalla"),
+        ("medals/silver.svg", "Plata", "Medalla"),
+        ("medals/gold.svg", "Oro", "Medalla"),
+        ("medals/crystal.svg", "Cristal", "Medalla"),
+    )
+    chips = "".join(
+        '<figure class="noir-chip">'
+        + noir_img(path, cls="noir-chip-img", width=76, height=76)
+        + f'<figcaption><b>{esc(label)}</b><span>{esc(kind)}</span></figcaption>'
+        "</figure>"
+        for path, label, kind in items
+    )
+    return (
+        '<section class="pcard noir-shelf">'
+        + _phead(
+            "Coleccion Noir",
+            "shieldstar",
+            "gold",
+            right='<span class="ptag">Kit visual</span>',
+        )
+        + '<p class="pdim">Insignias y medallas del nuevo kit visual. Se iran '
+        "asociando a logros y temporadas sin cambiar tu cuenta.</p>"
+        f'<div class="noir-shelf-grid">{chips}</div></section>'
+    )
+
+
 def _cover_picker(current: str, *, csrf: str) -> str:
     """Rejilla de portadas. Cada una es un boton POST que guarda su clave."""
     cells = []
@@ -1423,6 +1532,7 @@ def profile_page(
     return (
         chrome.head(
             "GRIID.online — Mi perfil",
+            body_attrs=' data-noir="perfiles"',
             description="Tu perfil en GRIID.online: identidad, actividad y ajustes.",
         )
         + chrome.header(
@@ -1469,6 +1579,7 @@ def profile_page(
         + _cover_picker(cover, csrf=csrf)
         + _avatar_picker(current, csrf=csrf)
         + _frame_picker(frame_key, csrf=csrf)
+        + _noir_collection()
         + _level_card(movements, days=days)
         + _rank_card(
             rank=rank,

@@ -147,6 +147,126 @@ Una acción concreta.
 
 ## 4. Entradas
 
+### 2026-11-22 — Fase 2 GRIID Noir: perfil, marcos y colección
+
+**Commit base:** `291743a` + cambios locales preservados
+**Rama:** `main`
+**Despliegue:** no
+**Cambios funcionales:** no (solo presentación y validación)
+
+#### Objetivo
+
+Cerrar la integración visual Noir en el perfil sin tocar cuentas, economía ni
+infraestructura.
+
+#### Hecho
+
+- `profile_page.py`: 8 avatares Noir con asset SVG, 4 marcos Noir, estantería
+  de insignias/medallas y pickers de portada/avatar/marco por POST con CSRF.
+- `chrome.py`: estilos `.noir-shelf-grid`, `.noir-chip`, pagehead/banner y
+  corrección `.pfw .pcard{display:block}`; los avatares conservan 44 px.
+- `tests/test_m115_noir_visual_integration.py`: 6 pruebas; incluye existencia
+  de los 8 assets de la estantería y los invariantes de rejilla.
+- Navegador local (Chromium/CDP): perfil logueado, rejilla de 4 columnas,
+  avatares de 44 px y estantería sin imágenes rotas.
+- 320 px: `scrollWidth == clientWidth` en `/`, `/comunidad`, `/explorar`,
+  `/misiones`, `/recompensas`, `/planes`, `/cuenta`, `/cuenta/perfil`,
+  `/perfiles`, `/buscar`, `/herramientas` y `/soporte`.
+
+#### Pendiente
+
+- Revisión del propietario del kit visual.
+- Migrar las superficies restantes por lotes.
+
+#### Evidencia
+
+- Tests UI/layout: pasan.
+- Suite completa: 5 fallos previos en el paquete Termux (`/portal/consulta`);
+  no se tocaron esos archivos.
+- `git diff --check`: sin errores.
+- No se tocó producción, VPS, Render, DNS, base de datos ni secretos.
+
+
+### 2026-11-22 — Fase 1 GRIID Noir: fundaciones visuales
+
+**Commit base:** `291743a` + cambios locales preservados
+**Rama:** `main`
+**Despliegue:** no
+**Cambios funcionales:** no
+
+#### Objetivo
+
+Iniciar el rediseño visual por las fundaciones compartidas y el shell, sin
+tocar lógica de negocio ni infraestructura.
+
+#### Hecho
+
+- Se descargó y auditó `GRIID_Noir_Visual_Package_v1.zip` (SHA-256
+  `1fe9406a...228bb2`); 9 archivos, sin implementación ni assets nuevos.
+- Auditoría y matriz en `docs/GRIID_NOIR_PACKAGE_AUDIT.md`.
+- `_NOIR_CSS` dentro de `chrome.PREMIUM_STYLE`: tokens `--griid-*`, Barlow
+  Condensed en `--fcond`, header/dock táctiles y safe-area.
+- Hooks `data-noir="home"`, `.griid-community`, `.griid-post`,
+  `.griid-composer`, `data-noir="tabs"`.
+- Clips con `.griid-video-frame`: `aspect-ratio:9/16` y
+  `object-fit:contain`; sin recorte ni deformación.
+- Capturas locales 320/360/390/430 de Home y Comunidad.
+- Test nuevo `tests/test_m114_noir_foundation.py`.
+
+#### Pendiente
+
+- Revisión del propietario de la Fase 1.
+- Migrar superficies restantes por lotes.
+- Decidir si el dock mantiene Monedas o cambia a Comunidad; el ZIP y el código
+  actual mantienen Monedas.
+
+#### Evidencia
+
+- Tests focalizados de UI: pasan.
+- `git diff --check`: sin errores.
+- No se tocó producción, VPS, Render, DNS, base de datos ni secretos.
+
+
+### 2026-11-22 — Fase 7: Render como legado conservado
+
+**Commit base:** `24682bd`
+**Rama:** `main`
+**Despliegue:** no
+**Cambios funcionales:** no
+
+#### Objetivo
+
+Eliminar la dependencia operativa automática de Render sin eliminar la
+infraestructura histórica.
+
+#### Hecho
+
+- `autoSync` del Blueprint `Likesgalaxy999`: `false`.
+- `autoDeployTrigger` del servicio `likes999-galaxy`: `off`.
+- Servicio no suspendido; Blueprint, 25 variables, 2 dominios e historial
+  conservados.
+- Documentación oficial: VPS única producción; GitHub repositorio/VCS;
+  OpenHands desarrollo; Render secundaria conservada.
+- Checklist de independencia creado en
+  `docs/RENDER_INDEPENDENCE_CHECKLIST.md`.
+
+#### Pendiente manual
+
+- Inspeccionar y, si procede, revocar Deploy Hooks de LIKES999 en el dashboard.
+- Desconectar el repositorio GitHub del servicio Render en el dashboard.
+- No se intentaron endpoints no documentados ni sustitutos por API.
+
+#### Evidencia
+
+- `griid.online/health`: HTTP 200, `revision 24682bd`.
+- `agente.griid.online/health`: HTTP 200.
+- DNS de `griid.online`, `www.griid.online` y `agente.griid.online` apunta a
+  `64.225.121.178`.
+- Respaldo cifrado con SHA-256 verificado.
+- No se modificó IAN, escuta-ai, DNS, VPS, base de datos ni certificados.
+- No se hizo push, merge ni despliegue.
+
+
 ### 2026-11-22 — Sistema central de memoria y continuidad
 
 **Commit base:** `24682bd`

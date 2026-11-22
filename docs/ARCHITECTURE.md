@@ -265,6 +265,7 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 ### VPS
 
+El VPS es la **única infraestructura oficial de producción** de `griid.online`.
 El despliegue documentado actual es:
 
 - host: `64.225.121.178`;
@@ -278,13 +279,26 @@ en un temporal, la destruye al salir y verifica `/health` contra el SHA. El
 compose específico del VPS (`.vps/docker-compose.yml`) no está versionado en
 este árbol: es una dependencia del host y debe conservarse allí.
 
-### Render
+### Render — legado conservado
 
 `render.yaml` sigue en el repositorio como Blueprint histórico/alternativo:
-runtime Python, `rootDir: backend`, `branch: main`, `autoDeployTrigger:
-checksPass`, SQLite efímero y secretos generados o pedidos en el Dashboard.
-No es la fuente del despliegue VPS actual. No se debe asumir que Render y el VPS
-sirven el mismo commit: se comprueba con `/health`.
+runtime Python, `rootDir: backend`, `branch: main`, SQLite efímero y secretos
+generados o pedidos en el Dashboard. **No es producción.**
+
+Estado oficial desde 2026-11-22:
+
+- VPS = única producción;
+- Render = infraestructura secundaria conservada para reutilización manual;
+- `autoSync: false`;
+- `autoDeployTrigger: off`;
+- servicio no suspendido;
+- 25 variables, dominios e historial conservados;
+- sin automatismos conectados al repositorio.
+
+La desconexión del repositorio y la revisión de Deploy Hooks requieren el
+dashboard de Render; si no se completan, quedan documentadas como pendientes.
+No se debe asumir que Render y el VPS sirven el mismo commit: se comprueba con
+`/health`. Ver `docs/RENDER_LEGACY_REUSE.md`.
 
 ---
 

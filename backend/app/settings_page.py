@@ -202,6 +202,7 @@ def settings_page(
     return (
         chrome.head(
             f"{BRAND.full_name} — Ajustes",
+            body_attrs=' data-noir="ajustes"',
             description="Ajustes de cuenta, personalizacion, tienda y ayuda.",
         )
         + chrome.header(

@@ -10,6 +10,47 @@ documentación también se registran.
 
 ## 2026-11-22
 
+### Fase 2 GRIID Noir — perfil, marcos y colección visual
+
+- Avatares Noir con asset SVG propio, marcos de avatar (Oro, Azul, Rosa y
+  Verde Noir) y estantería de insignias/medallas en `/cuenta/perfil`.
+- Selectores de portada, avatar y marco guardados por POST con CSRF.
+- Corrección de la rejilla del perfil: `.pfw .pcard` vuelve a apilar tarjetas
+  y la rejilla de avatares recupera 4 columnas; los SVG recuperan 44 px.
+- Assets de la estantería validados contra disco; se sustituyen dos rutas
+  inexistentes por `medals/energy.svg` y `medals/silver.svg`.
+- `tests/test_m115_noir_visual_integration.py`: 6 pruebas, incluidas las rutas
+  de assets y los invariantes de rejilla.
+- Verificado en navegador a 1280 px y 320 px: sin scroll horizontal en las
+  rutas principales; `agente.griid.online` y el servicio `griid` no se tocan.
+
+### Fase 1 GRIID Noir — fundaciones visuales locales
+
+- Auditoría del `GRIID_Noir_Visual_Package_v1.zip` registrada en
+  `docs/GRIID_NOIR_PACKAGE_AUDIT.md`; el paquete no incluye implementación ni
+  assets nuevos.
+- Tokens `--griid-*` y Barlow Condensed para marca/titulares dentro de la hoja
+  única `chrome.PREMIUM_STYLE`; sin segunda cascada.
+- Shell: header compacto y dock táctil con safe-area y objetivos de 44 px.
+- Hooks visuales de Home y Comunidad; clips con marco 9:16 y
+  `object-fit:contain` para no recortar.
+- Tests nuevos `test_m114_noir_foundation.py`.
+- Sin cambios de lógica, rutas, economía, likes, proveedores, pagos, anuncios,
+  VPS, Render, DNS ni base de datos. Sin commit ni despliegue.
+
+### Fase 7 — Render como legado conservado
+
+- `autoSync` del Blueprint `Likesgalaxy999`: `false`.
+- `autoDeployTrigger` del servicio `likes999-galaxy`: `off`.
+- Servicio no suspendido; Blueprint, variables, dominios e historial conservados.
+- VPS queda como única producción; Render como respaldo secundario reutilizable
+  manualmente.
+- Pendiente manual en dashboard: revisión de Deploy Hooks y desconexión del
+  repositorio.
+- Nuevo `docs/RENDER_INDEPENDENCE_CHECKLIST.md`.
+- No se modificó código funcional, DNS, VPS, base de datos ni certificados.
+- No se hizo push, merge ni despliegue.
+
 ### Documentación central de continuidad — commit de esta sesión
 
 - Se crean `PROJECT_MASTER.md`, `ARCHITECTURE.md`, `DESIGN_SYSTEM.md`,

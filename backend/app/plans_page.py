@@ -164,6 +164,7 @@ def plans_page(
     return (
         chrome.head(
             "GRIID.online — Planes y precios",
+            body_attrs=' data-noir="planes"',
             description="Membresias VIP de GRIID.online con precios y limites publicados.",
         )
         # header (canonical chrome)

@@ -1,0 +1,141 @@
+path,kind,format,dimensions,screen_usage,source,status
+brand/griid-mark.svg,logo,SVG,256x256,"brand, header, favicon source",original vector built for GRIID Noir v1 from the reference boards,production
+brand/griid-wordmark.svg,logo,SVG,520x180,"login, banners, public pages",original vector built for GRIID Noir v1 from the reference boards,production
+brand/griid-mark-mono.svg,logo,SVG,256x256,"dark surfaces, print, fallback",original vector built for GRIID Noir v1 from the reference boards,production
+brand/app-icon.svg,app-icon,SVG,512x512,"PWA, Android icon, store",original vector built for GRIID Noir v1 from the reference boards,production
+brand/favicon.svg,favicon,SVG,64x64,browser tab,original vector built for GRIID Noir v1 from the reference boards,production
+icons/home.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/search.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/compass.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/users.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/user.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/plus.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/coins.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/bell.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/gear.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/shield.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/star.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/crown.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/trophy.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/gift.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/target.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/clock.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/device.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/tools.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/spark.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/help.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/key.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/cart.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/lock.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/doc.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/check.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/heart.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/comment.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/share.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/bookmark.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/play.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/pause.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/volume.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/upload.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/image.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/clip.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/fire.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/bolt.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/gem.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/chart.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/chevron.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/close.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/menu.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/eye.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/mail.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/logout.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+icons/arrow.svg,icon,SVG,64x64,navigation and actions,original vector built for GRIID Noir v1 from the reference boards,production
+avatars/nova.svg,avatar,SVG,256x256,"profile, feed, comments, directory",original vector built for GRIID Noir v1 from the reference boards,production
+avatars/pulse.svg,avatar,SVG,256x256,"profile, feed, comments, directory",original vector built for GRIID Noir v1 from the reference boards,production
+avatars/vex.svg,avatar,SVG,256x256,"profile, feed, comments, directory",original vector built for GRIID Noir v1 from the reference boards,production
+avatars/orion.svg,avatar,SVG,256x256,"profile, feed, comments, directory",original vector built for GRIID Noir v1 from the reference boards,production
+avatars/flux.svg,avatar,SVG,256x256,"profile, feed, comments, directory",original vector built for GRIID Noir v1 from the reference boards,production
+avatars/kilo.svg,avatar,SVG,256x256,"profile, feed, comments, directory",original vector built for GRIID Noir v1 from the reference boards,production
+avatars/zenit.svg,avatar,SVG,256x256,"profile, feed, comments, directory",original vector built for GRIID Noir v1 from the reference boards,production
+avatars/onyx.svg,avatar,SVG,256x256,"profile, feed, comments, directory",original vector built for GRIID Noir v1 from the reference boards,production
+frames/bronze.svg,frame,SVG,512x512,profile avatar frame by rarity,original vector built for GRIID Noir v1 from the reference boards,production
+frames/silver.svg,frame,SVG,512x512,profile avatar frame by rarity,original vector built for GRIID Noir v1 from the reference boards,production
+frames/gold.svg,frame,SVG,512x512,profile avatar frame by rarity,original vector built for GRIID Noir v1 from the reference boards,production
+frames/epic.svg,frame,SVG,512x512,profile avatar frame by rarity,original vector built for GRIID Noir v1 from the reference boards,production
+frames/legendary.svg,frame,SVG,512x512,profile avatar frame by rarity,original vector built for GRIID Noir v1 from the reference boards,production
+frames/mythic.svg,frame,SVG,512x512,profile avatar frame by rarity,original vector built for GRIID Noir v1 from the reference boards,production
+badges/verified.svg,badge,SVG,256x256,"profile, feed, directory, admin",original vector built for GRIID Noir v1 from the reference boards,production
+badges/official.svg,badge,SVG,256x256,"profile, feed, directory, admin",original vector built for GRIID Noir v1 from the reference boards,production
+badges/creator.svg,badge,SVG,256x256,"profile, feed, directory, admin",original vector built for GRIID Noir v1 from the reference boards,production
+badges/vip.svg,badge,SVG,256x256,"profile, feed, directory, admin",original vector built for GRIID Noir v1 from the reference boards,production
+badges/champion.svg,badge,SVG,256x256,"profile, feed, directory, admin",original vector built for GRIID Noir v1 from the reference boards,production
+badges/founder.svg,badge,SVG,256x256,"profile, feed, directory, admin",original vector built for GRIID Noir v1 from the reference boards,production
+badges/moderator.svg,badge,SVG,256x256,"profile, feed, directory, admin",original vector built for GRIID Noir v1 from the reference boards,production
+badges/premium.svg,badge,SVG,256x256,"profile, feed, directory, admin",original vector built for GRIID Noir v1 from the reference boards,production
+medals/gold.svg,medal,SVG,256x256,"missions, rewards, hall of fame",original vector built for GRIID Noir v1 from the reference boards,production
+medals/silver.svg,medal,SVG,256x256,"missions, rewards, hall of fame",original vector built for GRIID Noir v1 from the reference boards,production
+medals/bronze.svg,medal,SVG,256x256,"missions, rewards, hall of fame",original vector built for GRIID Noir v1 from the reference boards,production
+medals/crystal.svg,medal,SVG,256x256,"missions, rewards, hall of fame",original vector built for GRIID Noir v1 from the reference boards,production
+medals/energy.svg,medal,SVG,256x256,"missions, rewards, hall of fame",original vector built for GRIID Noir v1 from the reference boards,production
+banners/home.svg,banner,SVG,1200x400,home section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/consulta.svg,banner,SVG,1200x400,consulta section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/comunidad.svg,banner,SVG,1200x400,comunidad section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/explorar.svg,banner,SVG,1200x400,explorar section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/buscar.svg,banner,SVG,1200x400,buscar section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/perfiles.svg,banner,SVG,1200x400,perfiles section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/directorio.svg,banner,SVG,1200x400,directorio section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/historial.svg,banner,SVG,1200x400,historial section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/notificaciones.svg,banner,SVG,1200x400,notificaciones section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/misiones.svg,banner,SVG,1200x400,misiones section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/recompensas.svg,banner,SVG,1200x400,recompensas section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/planes.svg,banner,SVG,1200x400,planes section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/cuenta.svg,banner,SVG,1200x400,cuenta section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/ajustes.svg,banner,SVG,1200x400,ajustes section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/sesiones.svg,banner,SVG,1200x400,sesiones section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/herramientas.svg,banner,SVG,1200x400,herramientas section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/servicios.svg,banner,SVG,1200x400,servicios section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/torneos.svg,banner,SVG,1200x400,torneos section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/soporte.svg,banner,SVG,1200x400,soporte section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/portal.svg,banner,SVG,1200x400,portal section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/vendedores.svg,banner,SVG,1200x400,vendedores section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/admin.svg,banner,SVG,1200x400,admin section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/legal.svg,banner,SVG,1200x400,legal section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+banners/default.svg,banner,SVG,1200x400,default section header and page accent,original vector built for GRIID Noir v1 from the reference boards,production
+covers/obsidiana.svg,cover,SVG,1200x400,profile cover,original vector built for GRIID Noir v1 from the reference boards,production
+covers/brasa.svg,cover,SVG,1200x400,profile cover,original vector built for GRIID Noir v1 from the reference boards,production
+covers/neon.svg,cover,SVG,1200x400,profile cover,original vector built for GRIID Noir v1 from the reference boards,production
+covers/violeta.svg,cover,SVG,1200x400,profile cover,original vector built for GRIID Noir v1 from the reference boards,production
+covers/toxica.svg,cover,SVG,1200x400,profile cover,original vector built for GRIID Noir v1 from the reference boards,production
+covers/carmesi.svg,cover,SVG,1200x400,profile cover,original vector built for GRIID Noir v1 from the reference boards,production
+covers/glacial.svg,cover,SVG,1200x400,profile cover,original vector built for GRIID Noir v1 from the reference boards,production
+covers/galaxia.svg,cover,SVG,1200x400,profile cover,original vector built for GRIID Noir v1 from the reference boards,production
+coins/coin.svg,coin,SVG,256x256,"balance, rewards, missions",original vector built for GRIID Noir v1 from the reference boards,production
+coins/coin-stack.svg,coin,SVG,256x256,"rewards summary, missions",original vector built for GRIID Noir v1 from the reference boards,production
+coins/gem-purple.svg,gem,SVG,256x256,"rewards, rarity, missions",original vector built for GRIID Noir v1 from the reference boards,production
+coins/gem-blue.svg,gem,SVG,256x256,"rewards, rarity, missions",original vector built for GRIID Noir v1 from the reference boards,production
+coins/gem-green.svg,gem,SVG,256x256,"rewards, rarity, missions",original vector built for GRIID Noir v1 from the reference boards,production
+coins/gem-gold.svg,gem,SVG,256x256,"rewards, rarity, missions",original vector built for GRIID Noir v1 from the reference boards,production
+chests/bronze.svg,chest,SVG,512x512,rewards and mission claims,original vector built for GRIID Noir v1 from the reference boards,production
+chests/silver.svg,chest,SVG,512x512,rewards and mission claims,original vector built for GRIID Noir v1 from the reference boards,production
+chests/gold.svg,chest,SVG,512x512,rewards and mission claims,original vector built for GRIID Noir v1 from the reference boards,production
+chests/epic.svg,chest,SVG,512x512,rewards and mission claims,original vector built for GRIID Noir v1 from the reference boards,production
+chests/legendary.svg,chest,SVG,512x512,rewards and mission claims,original vector built for GRIID Noir v1 from the reference boards,production
+empty/feed.svg,empty-state,SVG,640x420,empty state for feed,original vector built for GRIID Noir v1 from the reference boards,production
+empty/clips.svg,empty-state,SVG,640x420,empty state for clips,original vector built for GRIID Noir v1 from the reference boards,production
+empty/notifications.svg,empty-state,SVG,640x420,empty state for notifications,original vector built for GRIID Noir v1 from the reference boards,production
+empty/tournaments.svg,empty-state,SVG,640x420,empty state for tournaments,original vector built for GRIID Noir v1 from the reference boards,production
+empty/search.svg,empty-state,SVG,640x420,empty state for search,original vector built for GRIID Noir v1 from the reference boards,production
+empty/directory.svg,empty-state,SVG,640x420,empty state for directory,original vector built for GRIID Noir v1 from the reference boards,production
+empty/history.svg,empty-state,SVG,640x420,empty state for history,original vector built for GRIID Noir v1 from the reference boards,production
+empty/missions.svg,empty-state,SVG,640x420,empty state for missions,original vector built for GRIID Noir v1 from the reference boards,production
+empty/rewards.svg,empty-state,SVG,640x420,empty state for rewards,original vector built for GRIID Noir v1 from the reference boards,production
+empty/support.svg,empty-state,SVG,640x420,empty state for support,original vector built for GRIID Noir v1 from the reference boards,production
+empty/default.svg,empty-state,SVG,640x420,empty state for default,original vector built for GRIID Noir v1 from the reference boards,production
+illustrations/connect.svg,illustration,SVG,640x480,connect onboarding and section art,original vector built for GRIID Noir v1 from the reference boards,production
+illustrations/share.svg,illustration,SVG,640x480,share onboarding and section art,original vector built for GRIID Noir v1 from the reference boards,production
+illustrations/earn.svg,illustration,SVG,640x480,earn onboarding and section art,original vector built for GRIID Noir v1 from the reference boards,production
+illustrations/security.svg,illustration,SVG,640x480,security onboarding and section art,original vector built for GRIID Noir v1 from the reference boards,production
+illustrations/support.svg,illustration,SVG,640x480,support onboarding and section art,original vector built for GRIID Noir v1 from the reference boards,production
+illustrations/portal.svg,illustration,SVG,640x480,portal onboarding and section art,original vector built for GRIID Noir v1 from the reference boards,production
+illustrations/tournament.svg,illustration,SVG,640x480,tournament onboarding and section art,original vector built for GRIID Noir v1 from the reference boards,production
+illustrations/admin.svg,illustration,SVG,640x480,admin onboarding and section art,original vector built for GRIID Noir v1 from the reference boards,production

@@ -13,6 +13,13 @@
 > configuración. La plataforma actual es SQLite + aplicación única; el camino a
 > Postgres/Redis/Compose queda **preparado, no ejecutado**.
 
+> **Nota de vigencia (2026-11-22):** este documento es histórico y refleja la
+> auditoría del 2026-10-29. Desde la decisión oficial, el VPS
+> `64.225.121.178` es la única producción de `griid.online`; GitHub es el
+> repositorio/VCS; OpenHands es el agente de desarrollo; Render se conserva como
+> infraestructura secundaria sin automatismos. Ver
+> `docs/RENDER_LEGACY_REUSE.md`.
+
 ---
 
 ## 1. Control de versiones

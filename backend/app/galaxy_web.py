@@ -215,7 +215,7 @@ def submission_page(
         )
 
     return (
-        _head(headline)
+        _head(headline, body_attrs=' data-noir="consulta"')
         + _header(active="likes")
         + '<div class="wrap">'
         + '<section class="resultcard">'
@@ -304,7 +304,7 @@ def _pitch_icon(name: str) -> str:
 def vendors_login(message: str = "", message_kind: str = "") -> str:
     notice = f'<div class="note {esc(message_kind)}">{esc(message)}</div>' if message else ""
     return (
-        _head("Panel de vendedores — GRIID.online")
+        _head("Panel de vendedores — GRIID.online", body_attrs=' data-noir="vendedores"')
         + _header(active="vendedores")
         + '<div class="wrap" style="max-width:760px">'
         '<section class="hero" style="padding-top:18px">'
@@ -482,7 +482,7 @@ def vendors_panel(
         )
 
     return (
-        _head("Panel de vendedores — GRIID.online")
+        _head("Panel de vendedores — GRIID.online", body_attrs=' data-noir="vendedores"')
         + _header(active="vendedores")
         + '<div class="wrap">'
         '<section class="hero" style="text-align:left;padding:20px 4px 6px">'

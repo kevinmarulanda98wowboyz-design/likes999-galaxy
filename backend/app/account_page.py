@@ -43,7 +43,7 @@ def _auth_shell(
     *, title: str, body: str, nonce: str, user: dict | None = None
 ) -> str:
     return (
-        chrome.head(f"GRIID.online — {title}")
+        chrome.head(f"GRIID.online — {title}", body_attrs=' data-noir="cuenta"')
         + chrome.header(active="cuenta", user=user)
         + body
         + chrome.footer()
@@ -738,7 +738,7 @@ def account_page(
     )
 
     return (
-        chrome.head("GRIID.online — Mi cuenta")
+        chrome.head("GRIID.online — Mi cuenta", body_attrs=' data-noir="cuenta"')
         + chrome.header(
             active="monedas", credits=balance, user=user,
             notifications=notifications, unread=unread,

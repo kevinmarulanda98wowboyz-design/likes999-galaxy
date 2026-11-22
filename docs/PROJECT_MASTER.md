@@ -73,6 +73,7 @@ de historias efímeras completo. Ver `KNOWN_ISSUES.md`.
 | Perfil real | Fuente `remote-http` solo si el operador configura credenciales; si no, `fuente_no_configurada` |
 | CI | pytest + smoke HTTP + Bandit + tests Android |
 | Despliegue actual documentado | VPS `64.225.121.178`, `/srv/likes999-galaxy`, contenedor `likes999-backend`; `griid.online` |
+| Arquitectura oficial | VPS = única producción; GitHub = repositorio/VCS; OpenHands = agente de desarrollo; Render = secundaria conservada, sin automatismos |
 | Última revisión en vivo registrada | `24682bd` en `/health`; `agente.griid.online` sano |
 | Cupo público | 600 lecturas/h y 120 escrituras/h por IP |
 
@@ -96,6 +97,8 @@ realmente, no se mira una captura: se consulta `/health` y se compara
 | `NEXT_STEPS.md` | Próximos pasos priorizados; no es una promesa de roadmap. |
 | `SESSION_LOG.md` | Protocolo de continuidad y resumen de cada sesión. |
 | `KNOWN_ISSUES.md` | Problemas, limitaciones y deuda documental activos. |
+| `RENDER_LEGACY_REUSE.md` | Render como infraestructura secundaria conservada y procedimiento de reutilización manual. |
+| `RENDER_INDEPENDENCE_CHECKLIST.md` | Comprobación de que GRIID funciona sin Render. |
 
 ### Documentos de referencia que no se deben duplicar
 

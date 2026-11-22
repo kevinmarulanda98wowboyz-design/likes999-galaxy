@@ -179,28 +179,8 @@ input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:tex
  {-webkit-user-select:text;user-select:text}
 a{color:var(--gold2);text-decoration:none}
 a:hover{text-decoration:underline}
-/* ---- header ---- */
-header.top{position:sticky;top:0;z-index:30;backdrop-filter:blur(12px);
- background:linear-gradient(180deg,rgba(6,7,13,.92),rgba(6,7,13,.72));
- border-bottom:1px solid var(--line)}
-.top .inner{max-width:1160px;margin:0 auto;padding:11px 16px;display:flex;
- align-items:center;gap:14px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:11px;min-width:0;
- -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.brand img,.brand svg{-webkit-user-drag:none;user-drag:none;pointer-events:none}
 .emblem{width:42px;height:42px;flex:0 0 auto;
  filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}
-.brand .bt{display:flex;flex-direction:column;line-height:1.1;min-width:0}
-.brand .nm{font-weight:800;letter-spacing:.7px;font-size:18px;white-space:nowrap;
- background:linear-gradient(92deg,var(--gold2),var(--gold) 45%,var(--vio2));
- -webkit-background-clip:text;background-clip:text;color:transparent}
-.brand .sb{font-size:11px;letter-spacing:2.4px;text-transform:uppercase;color:var(--dim2)}
-nav.menu{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
-nav.menu a{padding:8px 13px;border-radius:11px;border:1px solid transparent;
- color:var(--dim);font-size:13.5px;font-weight:600;white-space:nowrap}
-nav.menu a:hover{color:var(--txt);background:rgba(255,255,255,.04)}
-nav.menu a.on{color:var(--gold2);border-color:var(--line2);background:rgba(230,193,105,.08)}
-nav.menu a.soon{opacity:.45;cursor:not-allowed}
 .pill{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;
  border:1px solid var(--line2);background:rgba(255,255,255,.03);font-size:12.5px;color:var(--dim)}
 .pill .dot{width:7px;height:7px;border-radius:50%;background:var(--dim2)}
@@ -514,16 +494,8 @@ footer.foot{border-top:1px solid var(--line);margin-top:14px;padding:12px 16px;
 /* M75 — refinamiento visual. Bordes neon sutiles, tipografia nitida y una  */
 /* composicion mas calmada. Solo CSS: no anade recursos ni scripts.          */
 /* ------------ */
-/* Header mas compacto y minimalista. */
-.top .inner{padding:9px 16px;gap:12px}
 .emblem{width:38px;height:38px}
-.brand .nm{font-size:18px}
-.brand .sb{font-size:11px;letter-spacing:2.1px}
-nav.menu a{padding:7px 12px;font-size:12.5px}
-header.top{box-shadow:0 1px 0 rgba(255,255,255,.05),0 14px 34px -26px rgba(0,0,0,.85)}
-nav.menu a{transition:color .15s,background .15s,border-color .15s}
 
-.brand .nm{text-shadow:none}
 /* Hero mas ajustado: menos aire, mas foco. */
 .hero{padding:24px 8px 8px}
 /* Tarjeta de perfil: borde neon sutil y profundidad premium. */
@@ -612,17 +584,13 @@ h2,.galhead h2{letter-spacing:.2px}
 .panel,.resultcard,.pcard,.stat,.gauge,.slot,.adslot{
  -webkit-backdrop-filter:blur(14px) saturate(140%);
  backdrop-filter:blur(14px) saturate(140%)}
-header.top{-webkit-backdrop-filter:blur(14px) saturate(140%);
- backdrop-filter:blur(14px) saturate(140%)}
 /* Movil de gama baja: el desenfoque a pantalla completa al hacer scroll
    provoca jank en GPU modestas. Donde no hay ``backdrop-filter``, los paneles
    caen a un fondo opaco equivalente en vez de quedar translucidos y sucios. */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
- .panel,.resultcard,.pcard,.stat,.gauge,.slot,.adslot,header.top{background:#14100a}
+ .panel,.resultcard,.pcard,.stat,.gauge,.slot,.adslot{background:#14100a}
 }
 /* Acento neon cian en los bordes activos y el foco, junto al dorado. */
-nav.menu a.on{border-color:rgba(230,193,105,.45);
- background:linear-gradient(180deg,rgba(230,193,105,.10),rgba(230,193,105,.06))}
 .field input:focus{border-color:var(--neon);box-shadow:0 0 0 3px rgba(230,193,105,.12)}
 .chip.on{color:var(--neon2);border-color:rgba(230,193,105,.5);
  background:rgba(230,193,105,.10)}
@@ -983,10 +951,8 @@ body[data-shell="app"] .appcard .banner-art svg{height:118px}
 .pcard.pout{margin-bottom:6px}
 /* Sombreado difuminado delgado y colorido en los iconos del armazon. Cada
    superficie define su tono; el halo es tenue a proposito para no ensuciar. */
-.gxi svg,.pic svg,.mnav .drawer a svg,.pact .pic svg{
+.gxi svg,.pic svg,.pact .pic svg{
  filter:drop-shadow(0 0 4px color-mix(in srgb,currentColor 55%,transparent))}
-.mnav .drawer a{transition:background .15s,border-color .15s,color .15s,box-shadow .2s}
-.mnav .drawer a:hover{box-shadow:0 0 14px -6px var(--gold2),inset 0 1px 0 rgba(255,255,255,.06)}
 /* Entrada suave al cambiar de pagina o de pantalla. ``prefers-reduced-motion``
    la desactiva: la accesibilidad manda sobre la decoracion. */
 @keyframes pagein{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
@@ -1188,8 +1154,6 @@ text-decoration:none;color:var(--txt)}
 .deleted{background:rgba(154,164,189,.16);color:var(--dim)}
 
 /* ---- page components ported from the retired per-page stylesheets ---- */
-.brand .nm i{color:var(--gold);font-style:normal}
-.brand .nm u{color:var(--gold2);text-decoration:none}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--warn); box-shadow:none}
 .hero::before{content:"";position:absolute;inset:0;pointer-events:none; background: radial-gradient(520px 200px at 15% 0%,rgba(230,193,105,.13),transparent 70%), radial-gradient(400px 180px at 100% 100%,rgba(230,193,105,.08),transparent 70%)}
 .hero>*{position:relative}
@@ -1788,21 +1752,8 @@ body[data-shell="app"] .hero img{border-radius:inherit}
    ``translateZ(0)`` lo promueve a su propia capa de composicion: sin esto el
    navegador lo repinta junto al documento en cada fotograma de scroll y el
    disco parece "bailar" unos pixeles mientras se desplaza la pagina. */
-.coinfab{transform:translateZ(0);will-change:transform;
- transition:transform .22s cubic-bezier(.2,.8,.3,1),filter .22s}
-.coinfab:hover .cficon{transform:rotate(-12deg) scale(1.08)}
-.coinfab:active{transform:translateZ(0) translateY(1px) scale(.94)}
-.coinfab .cficon{transition:transform .28s cubic-bezier(.2,.8,.3,1)}
-.coinfab:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
 /* Destello que sale del disco al pulsarlo. */
-.coinfab .cfspark{position:absolute;inset:-6px;border-radius:50%;pointer-events:none;
- border:2px solid rgba(255,236,158,.9);opacity:0}
-.coinfab:active .cfspark{animation:cfpop .5s ease-out}
 @keyframes cfpop{from{opacity:.9;transform:scale(.7)}to{opacity:0;transform:scale(1.5)}}
-@media(prefers-reduced-motion:reduce){
- .coinfab,.coinfab .cficon{transition:none}
- .coinfab:hover .cficon{transform:none}
- .coinfab:active .cfspark{animation:none}}
 
 /* --- Panel de notificaciones (rediseno) ------------
    Cabecera con contador, filas con avatar de color por tipo y punto de no
@@ -1923,11 +1874,11 @@ SHELL_CSS = r"""
 /* La cabecera de la consola mide lo mismo que su columna de contenido: si
    ocupara el ancho de la ventana, en un monitor ancho la marca quedaria a
    cientos de pixeles del contenido que encabeza. */
-body[data-shell="app"] .appbar .inner{max-width:480px}
+body[data-shell="app"] .appbar .inner{max-width:var(--shellw)}
 /* CTA y desplegable no se encogen nunca: si el ancho aprieta, lo que cede es
    el bloque de marca (min-width:0 + overflow), no el boton de acceso. Antes
    el CTA caia a una tercera fila entre 360 y 414 px. */
-.appbar .cta,.appbar .mnav,.appbar .live{flex:0 0 auto}
+.appbar .cta,.appbar .live{flex:0 0 auto}
 /* Chip de sesion: avatar, apodo y estilo del avatar elegido. Es el unico
    elemento que dice "estas dentro y este eres tu" en todas las pantallas. */
 .uchip{display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;min-width:0;
@@ -1966,14 +1917,6 @@ body[data-shell="app"] .appbar .inner{max-width:480px}
 .bname i{font-style:normal;-webkit-text-fill-color:var(--gold2);color:var(--gold2)}
 .bsub{font-size:10.5px;letter-spacing:.3em;text-transform:uppercase;
  color:var(--dim2);margin-top:3px}
-.appbar nav.menu{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto;flex:0 0 auto}
-.appbar nav.menu a{padding:8px 13px;border-radius:11px;border:1px solid transparent;
- color:var(--dim);font-size:13.5px;font-weight:600;white-space:nowrap;
- text-decoration:none;transition:color .15s,background .15s,border-color .15s}
-.appbar nav.menu a:hover{color:var(--txt);background:rgba(255,255,255,.04);
- text-decoration:none}
-.appbar nav.menu a.on{color:var(--gold2);border-color:rgba(230,193,105,.45);
- background:linear-gradient(180deg,rgba(230,193,105,.10),rgba(230,193,105,.06))}
 /* CTA de acceso/registro en la barra. Solo se pinta sin sesion, para que la
    entrada al alta sea visible y no viva unicamente en el desplegable. */
 .appbar .cta{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;
@@ -2013,14 +1956,14 @@ body[data-shell="app"] .appbar .inner{max-width:480px}
  color:var(--txt);font-size:13.5px}
 .hsearch input::placeholder{color:var(--dim2)}
 .hsearch input:focus{outline:none}
-.hsearch button{flex:0 0 auto;padding:6px 13px;border:0;border-radius:999px;
+.hsearch button{flex:0 0 auto;width:auto;padding:6px 13px;border:0;border-radius:999px;
  cursor:pointer;font:inherit;font-size:12px;font-weight:800;color:#231703;
  background:var(--grad-button);white-space:nowrap}
 .hsearch button:hover{filter:brightness(1.07)}
 /* Sin sesion la barra va mas cargada (marca + buscador + navegacion + entrar):
    el buscador cede ancho antes que cualquier boton. */
 @media(max-width:1000px){.hsearch{max-width:210px}}
-@media(max-width:760px){
+@media(max-width:899px){
  /* En pantallas estrechas el buscador es solo la lupa enlazada
     (``.hsearch-mini``). El campo colapsado dibujaba una segunda lupa
     identica que no enviaba nada: dos botones para lo mismo apretaban la
@@ -2029,7 +1972,7 @@ body[data-shell="app"] .appbar .inner{max-width:480px}
 }
 /* La pastilla estrecha es un enlace a /buscar; su etiqueta se lee en el lector. */
 .hsearch-mini{display:none}
-@media(max-width:760px){.hsearch-mini{display:inline-flex}}
+@media(max-width:899px){.hsearch-mini{display:inline-flex}}
 .sres{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;
  border:1px solid var(--line);background:var(--card2);text-decoration:none;color:var(--txt);
  margin-bottom:9px;transition:border-color .16s,transform .16s}
@@ -2047,56 +1990,14 @@ body[data-shell="app"] .appbar .inner{max-width:480px}
  text-transform:uppercase;color:var(--gold2)}
 @media(max-width:860px){.appbar .hsub{display:none}}
 @media(max-width:640px){.appbar .hlinks{display:none}}
-/* El panel se ancla a la barra (``.appbar .inner`` ya es el ancestro
-   posicionado), no al boton de 40 px: asi queda centrado bajo la cabecera y su
-   borde superior siempre nace del borde inferior de la barra, sin subir ni
-   solaparse con ella. */
-.mnav{position:static;flex:0 0 auto;order:-1}
-/* Acceso compacto a Ajustes: ocupa el sitio del antiguo boton hamburguesa, con
-   el mismo tamano para no mover la cabecera, pero lleva a la pantalla dedicada
-   en vez de abrir un panel encima de la pagina. */
-.mset{position:static;flex:0 0 auto;order:-1;width:40px;height:40px;
+/* Acceso compacto a Ajustes: mismo tamano que el resto de controles de la
+   barra, pero lleva a la pantalla dedicada en vez de abrir un panel encima. */
+.mset{flex:0 0 auto;width:40px;height:40px;
  display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;
  background:var(--nav-item);color:var(--txt);text-decoration:none;
  transition:border-color .15s,color .15s}
 .mset:hover,.mset:focus-visible{border-color:var(--gold2);color:var(--gold2)}
 .mset svg{width:20px;height:20px}
-.mnav>summary{list-style:none;width:40px;height:40px;display:grid;place-items:center;
- border:1px solid var(--line);border-radius:12px;background:var(--nav-item);
- color:var(--txt);cursor:pointer;transition:border-color .15s,color .15s}
-.mnav>summary::-webkit-details-marker{display:none}
-.mnav>summary:hover{border-color:var(--gold2)}
-.mnav>summary svg{width:20px;height:20px;transition:transform .25s ease}
-.mnav[open]>summary{border-color:var(--gold2);color:var(--gold2)}
-.mnav[open]>summary svg{transform:rotate(90deg)}
-.mnav .drawer{position:absolute;top:calc(100% + 6px);left:50%;
- transform:translateX(-50%);z-index:70;
- width:min(440px,calc(100vw - 24px));box-sizing:border-box;
- display:grid;grid-template-columns:repeat(2,1fr);gap:8px;
- margin:0;padding:14px;background:var(--card2);
- border:1px solid var(--line);border-radius:18px;
- box-shadow:0 24px 54px -24px #000;
- animation:draweropen .28s ease both}
-@keyframes draweropen{from{opacity:0;transform:translate(-50%,-8px)}
- to{opacity:1;transform:translate(-50%,0)}}
-@media (prefers-reduced-motion:reduce){.mnav .drawer{animation:none}}
-.mnav .drawer .dh{grid-column:1/-1;padding:0 4px 6px;font-size:11px;
- letter-spacing:.14em;text-transform:uppercase;color:var(--dim2);font-weight:800}
-.mnav .drawer a{display:flex;align-items:center;gap:9px;padding:11px 13px;
- border-radius:13px;color:var(--txt);font-size:12.5px;font-weight:600;line-height:1.25;
- text-decoration:none;background:var(--nav-item);
- border:1px solid var(--line);transition:background .15s,border-color .15s,color .15s}
-.mnav .drawer a:hover{background:rgba(230,193,105,.10);border-color:var(--gold2);
- color:var(--txt);text-decoration:none}
-.mnav .drawer a svg{width:17px;height:17px;color:var(--gold2);flex:0 0 auto}
-.mnav .drawer a span{min-width:0}
-.mnav .drawer .dsep{display:none}
-@media(max-width:640px){
- .mnav .drawer{grid-template-columns:1fr 1fr;padding:12px}
-}
-@media(max-width:400px){
- .mnav .drawer{grid-template-columns:1fr;padding:10px}
-}
 .appbar .live{display:inline-flex;align-items:center;gap:6px;font-size:11px;
  font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);
  border:1px solid var(--line);background:var(--nav-item);padding:6px 10px;
@@ -2111,14 +2012,6 @@ body[data-shell="app"] .appbar .inner{max-width:480px}
 .appbar .live.sim .dot{background:var(--gold2)}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){.appbar .live.on .dot{animation:none}}
-@media(max-width:1080px){
- /* El menu superior y la barra inferior listan los mismos cinco destinos, y la
-    barra esta en todas las paginas publicas. Dejarlo visible hasta 640 px hacia
-    que, entre 641 y 1080 px, convivieran menu (hasta 545 px), buscador y marca:
-    "GRIID" se aplastaba hasta 2 px. Por debajo de 1080 px manda la barra
-    inferior, que es la navegacion que ya conoce el usuario en pantalla estrecha. */
- .appbar nav.menu{display:none}
-}
 @media(max-width:1140px){
  /* En las paginas secundarias (p. ej. /soporte) la fila suma marca, buscador,
     CTA y el chip "Atras". El texto del chip cede antes que la marca: el icono
@@ -2143,7 +2036,6 @@ body[data-shell="app"] .appbar .inner{max-width:480px}
  .appbar .cta{padding:6px 8px;font-size:11px}
  .bname{font-size:14.5px}
  .bmark img{width:30px;height:30px}
- .mnav>summary{width:36px;height:36px}
 }
 @media(max-width:340px){
  /* Ultimo recurso: se oculta el texto del CTA dejando solo el icono de acceso
@@ -2151,47 +2043,6 @@ body[data-shell="app"] .appbar .inner{max-width:480px}
  .appbar .live{display:none}
 }
 
-/* ---- Boton flotante de monedas (M90) ------
-   Cuelga del armazon, asi que sale en todas las paginas. Va por encima del
-   contenido pero nunca tapa la barra inferior de la consola: se eleva lo que
-   mide esa barra mas un margen. */
-.coinfab{position:fixed;right:16px;bottom:calc(var(--tabh) + 18px);z-index:60;
- display:grid;place-items:center;width:56px;height:56px;border-radius:50%;
- color:#17120a;cursor:pointer;text-decoration:none;
- background:radial-gradient(circle at 50% 30%,#ffe9b8,#e6c169 52%,#c9a34d 100%);
- border:1px solid rgba(255,240,200,.7);
- box-shadow:0 16px 34px -14px rgba(0,0,0,.95),0 0 0 4px rgba(230,193,105,.14),
-  0 0 26px -4px rgba(230,193,105,.65)}
-.coinfab:hover{transform:translateY(-2px);filter:brightness(1.04);text-decoration:none}
-.coinfab .cficon{display:grid;place-items:center}
-.coinfab .cficon svg{display:block}
-/* Sin sesion el mismo boton abre el aviso, no el panel: se mantiene el tamano
-   y solo cambia el anillo, para que se lea como el mismo control. */
-.coinfab.gate>summary{list-style:none;cursor:pointer;display:grid;place-items:center;
- width:100%;height:100%;border-radius:50%}
-.coinfab.gate>summary::-webkit-details-marker{display:none}
-.coinfab.gate[open] .coingate{opacity:1;transform:none;pointer-events:auto}
-.coingate{position:absolute;right:0;bottom:calc(100% + 12px);width:min(288px,78vw);
- display:flex;flex-direction:column;gap:8px;padding:16px 17px;border-radius:16px;
- opacity:0;transform:translateY(6px);pointer-events:none;
- transition:opacity .18s ease,transform .18s ease;
- background:linear-gradient(180deg,rgba(30,30,36,.97),rgba(14,15,19,.98));
- border:1px solid rgba(230,193,105,.34);
- box-shadow:0 26px 60px -28px rgba(0,0,0,.98),inset 0 1px 0 rgba(255,255,255,.05)}
-.coingate .cgt{margin:0;font-size:14.5px;font-weight:800;color:var(--gold2);line-height:1.3}
-.coingate .cgb{margin:0;font-size:12.5px;line-height:1.55;color:var(--dim)}
-.coingate .abtn{margin-top:6px;width:100%;min-height:42px;line-height:1.2;
- text-align:center;white-space:normal}
-/* En pantallas estrechas el aviso ocupa el ancho disponible bajo el boton y no
-   se aprieta contra el borde: margenes simetricos y nada de solapes. */
-@media (max-width:420px){
-  .coingate{width:calc(100vw - 28px);max-width:320px;padding:15px 16px}
-}
-@media (prefers-reduced-motion:reduce){.coingate{transition:none}}
-/* La consola lleva barra inferior fija: el boton se aparta a la derecha para no
-   competir con las pestanas. */
-body[data-shell="app"] .coinfab{bottom:calc(var(--tabh) + 16px);right:14px;
- width:52px;height:52px}
 
 /* Insignia de cuenta oficial verificada, reutilizable en cualquier pagina.
    El disco trae su propio azul en el SVG (marca de red social), asi que aqui
@@ -2209,7 +2060,7 @@ body[data-shell="app"] .coinfab{bottom:calc(var(--tabh) + 16px);right:14px;
    silencio. Todo va bajo body.gx-feed, que solo lleva la portada. La portada
    usa los mismos tokens que la consola, asi que cabecera, barra inferior y
    tarjetas leen como una sola pieza; no hay ninguna superficie clara que
-   repintar y por eso no hace falta tocar .appbar ni .mnav. */
+   repintar y por eso no hace falta tocar la cabecera. */
 body.gx-feed{
   background:
     radial-gradient(1100px 600px at 12% -8%, rgba(230,193,105,.10) 0%, transparent 60%),
@@ -2667,61 +2518,6 @@ button:active,a:active,.gx-btn:active,.abtn:active{transition:transform .08s eas
  animation:hudpulse 1.8s ease-in-out infinite}
 @keyframes hudpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.8)}}
 @media(prefers-reduced-motion:reduce){.hud-dot{animation:none}}
-/* --- Esfera de oro del boton flotante: 3D real con anillo giratorio ------
-   El boton exterior queda transparente: la esfera vive en ``.cficon``. El
-   relieve sale de tres capas de sombra (luz superior, oclusion inferior y un
-   halo dorado) mas un degradado radial descentrado, que es lo que hace leer la
-   pieza como una moneda con volumen y no como un circulo plano. La animacion
-   toca solo ``transform`` y ``opacity`` (nada de layout) para no costar en
-   moviles, y se apaga con ``prefers-reduced-motion``. */
-.coinfab .cficon svg{display:none}
-.coinfab .cficon{position:relative;width:46px;height:46px;border-radius:50%;
- background:
-  radial-gradient(circle at 32% 26%,#fffdf3 0%,#ffeaa6 16%,#ffd25e 40%,
-   #e0a11c 66%,#9c6a0c 88%,#6b4705 100%);
- box-shadow:
-  inset 0 2px 3px rgba(255,255,255,.85),
-  inset 0 -7px 12px rgba(90,58,0,.6),
-  inset 0 0 0 1px rgba(255,236,170,.5),
-  0 10px 20px -8px rgba(0,0,0,.85),
-  0 0 22px -2px rgba(255,206,84,.55)}
-/* Anillo perimetrico que gira despacio (una vuelta cada 20 s). La mascara deja
-   visible solo el filo exterior, asi el brillo recorre el borde sin tapar la
-   cara de la moneda. */
-.coinfab .cficon::before{content:"";position:absolute;inset:-6px;
- border-radius:50%;pointer-events:none;
- background:conic-gradient(from 0deg,rgba(255,226,140,0) 0deg,
-  rgba(255,236,158,.95) 36deg,rgba(255,226,140,0) 100deg);
- -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 1px));
- mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 1px));
- animation:coinring 20s linear infinite}
-/* Brillo especular fijo en la cara superior: late muy suave, una vez por ciclo. */
-.coinfab .cficon::after{content:"";position:absolute;left:22%;top:12%;
- width:46%;height:34%;border-radius:50%;pointer-events:none;
- background:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.9),
-  rgba(255,255,255,0) 70%);
- animation:coinsheen 20s ease-in-out infinite}
-@keyframes coinring{to{transform:rotate(360deg)}}
-@keyframes coinsheen{0%,86%,100%{opacity:.5}93%{opacity:.95}}
-@media(prefers-reduced-motion:reduce){
- .coinfab .cficon::before,.coinfab .cficon::after{animation:none}}
-.coinfab{background:transparent;border:0;box-shadow:none}
-/* --- Menu lateral deslizante ------------
-   Antes el desplegable caia centrado bajo el boton y tapaba la cabecera. Ahora
-   entra como panel lateral que se desliza desde el borde izquierdo, sin velo
-   que bloquee la interfaz: se puede seguir leyendo la pagina detras. */
-.mnav .drawer{
- position:fixed;top:0;left:0;height:100dvh;width:min(320px,84vw);
- transform:translateX(-102%);border-radius:0 22px 22px 0;
- border-left:0;border-top:1px solid var(--line);border-right:1px solid var(--line);
- grid-template-columns:1fr;align-content:start;gap:8px;
- padding:calc(18px + env(safe-area-inset-top)) 16px 24px;
- overflow-y:auto;animation:drawer-slide .3s cubic-bezier(.22,.61,.36,1) both}
-.mnav[open] .drawer{transform:translateX(0)}
-@keyframes drawer-slide{from{transform:translateX(-102%)}to{transform:translateX(0)}}
-@media (prefers-reduced-motion:reduce){.mnav .drawer{animation:none;transition:none}}
-.mnav .drawer .dh{padding:2px 4px 10px;font-size:11px}
-.mnav .drawer a{padding:13px 14px;font-size:13.5px}
 /* --- Centro de notificaciones ------------ */
 .bellwrap{position:relative;flex:0 0 auto}
 .bellwrap>summary{list-style:none;width:40px;height:40px;display:grid;place-items:center;
@@ -2830,10 +2626,6 @@ button:active,a:active,.gx-btn:active,.abtn:active{transition:transform .08s eas
 .setrow-s{font-size:12.5px;color:var(--dim);line-height:1.4}
 .setrow-arw{flex:0 0 auto;color:var(--dim2);display:grid;place-items:center}
 .setrow-arw svg{width:18px;height:18px}
-/* El buscador de Ajustes: una fila mas del bloque, con el campo dentro. */
-.setsearch{display:flex;gap:9px;padding:13px 16px;border-top:1px solid var(--gx-line-soft)}
-.setsearch input{flex:1 1 auto;min-width:0}
-.setsearch button{flex:0 0 auto}
 /* Herramientas propias dentro de Ajustes: rejilla de tarjetas con borde neon.
    Mismo lenguaje que /herramientas, pero mas compacto para caber en la columna
    de Ajustes y no obligar a saltar de pantalla para saber que existe. */
@@ -2862,24 +2654,10 @@ _M110_CSS = r"""
 /* --- M110: moneda PNG, marca y cabecera movil ---------------------------- */
 .coin .cicon{width:26px;height:26px}
 .coin .cicon img{display:block;width:26px;height:26px;object-fit:contain}
-.coinfab .cfsym{position:absolute;inset:0;display:grid;place-items:center;z-index:2;
- font:800 20px/1 var(--fcond);color:#6b4705;pointer-events:none;
- text-shadow:0 1px 0 rgba(255,246,216,.82),0 -1px 1px rgba(60,38,0,.7)}
 /* La moneda real es el PNG 3D: el disco CSS queda solo como respaldo si la
    imagen no carga. El filtro separa la pieza del fondo sin tapar el contenido. */
-.coinfab{background:transparent;border:0;box-shadow:none;
- right:max(14px,env(safe-area-inset-right));
- bottom:calc(var(--tabh) + 18px + env(safe-area-inset-bottom))}
-.coinfab .cficon{width:52px;height:52px;background:none;box-shadow:none;
- filter:drop-shadow(0 10px 12px rgba(0,0,0,.6))
-  drop-shadow(0 0 10px rgba(230,193,105,.38))}
-.coinfab .cficon img{display:block;width:100%;height:100%;object-fit:contain}
 .coin3d{display:inline-block;flex:0 0 auto;background-position:center;
  background-repeat:no-repeat;background-size:contain;vertical-align:middle}
-.coinfab .cficon .coin3d,.coin .cicon .coin3d{width:100%;height:100%}
-.coinfab .cficon::before,.coinfab .cficon::after{display:none}
-body[data-shell="app"] .coinfab{bottom:calc(var(--tabh) + 16px + env(safe-area-inset-bottom));
- right:max(14px,env(safe-area-inset-right))}
 
 /* La marca no cede ni se parte: "GRIID" tiene que leerse entero. Lo que se
    apaga en pantallas estrechas es el subtitulo y el texto de controles
@@ -3091,8 +2869,61 @@ _GRIID2_CSS = r"""
 }
 """
 
+_LAYOUT_CSS = r"""
+/* --- Un solo ancho de armazon, una sola navegacion ----------------------
+   La consola era una columna de 480 px incluso en escritorio: la cabecera y la
+   barra inferior quedaban estrechas mientras la portada ocupaba 1900 px. Aqui
+   se declara el ancho una vez y lo leen cabecera, contenido, barra y portada.
+   El perfil publico es la excepcion: su ficha necesita algo mas de aire. */
+body[data-shell="app"]{--shellw:480px}
+body.profile-standalone{--shellw:780px}
+body[data-shell="app"] .appbar .inner,
+body[data-shell="app"] .wrap-app,
+body[data-shell="app"] .tabbar,
+body[data-shell="app"] .regbar,
+body.profile-standalone .appbar .inner,
+body.profile-standalone .tabdock{max-width:var(--shellw)}
+body[data-shell="app"] .hero .hero-inner{max-width:var(--shellw)}
+@media(min-width:900px){
+ body[data-shell="app"]{--shellw:960px}
+ body.profile-standalone{--shellw:820px}
+ /* La portada deja de ser una banda a sangre que no coincide con nada: se
+    alinea con la columna y conserva su video dentro de la misma pieza. */
+ body[data-shell="app"] .hero{max-width:var(--shellw);margin:14px auto 0;
+  border:1px solid rgba(230,193,105,.24);border-radius:20px}
+}
+/* La marca nunca se recorta: si falta ancho, cede el buscador, no "GRIID". */
+.appbar .bmark{min-width:0}
+.appbar .bmark .bt{min-width:0}
+.appbar .bname{white-space:nowrap}
+.appbar .hsearch{flex:1 1 340px;max-width:340px}
+@media(max-width:899px){.appbar .hsearch{max-width:none}}
+@media(max-width:480px){
+ /* El punto de estado sin texto no informa y ocupa el hueco que necesita la
+    marca. El estado sigue visible en la pildora de la portada. */
+ .appbar .live{display:none}
+}
+/* Las dos pantallas de cuenta comparten una columna mas ancha que la consola:
+   antes 640 px dejaba dos franjas muertas en un monitor de escritorio. */
+.wrap-account{max-width:820px}
+.wrap-settings{max-width:720px}
+/* El correo puede ser largo: el saludo parte en varias lineas en vez de
+   empujar el nombre fuera de la tarjeta. */
+.acct-title{font-size:clamp(22px,4vw,30px);line-height:1.15;
+ overflow-wrap:anywhere;word-break:break-word}
+.acct-title em{overflow-wrap:anywhere}
+/* En un telefono de 320 px las cuatro pestanas del perfil no caben en un
+   carril horizontal y la ultima desaparecia. Pasan a una rejilla 2x2. */
+@media(max-width:400px){
+ .pftabbar{display:grid;grid-template-columns:1fr 1fr;overflow:visible}
+ .pftabbar label{white-space:normal;text-align:center;padding:10px 6px;
+  border-bottom:1px solid var(--line)}
+}
+"""
+
 PREMIUM_STYLE = (
     PREMIUM_STYLE
+    + _LAYOUT_CSS
     + SHELL_CSS
     + _TABDOCK_CSS
     + _M97_CSS
@@ -3380,28 +3211,9 @@ def head(
     )
 
 
-#: Accesos secundarios del desplegable. Deliberadamente NO incluye ningun
-#: destino que ya este en la barra superior (Inicio, Perfiles, Planes,
-#: Herramientas): el menu no repite la navegacion, la amplia.
-_MENU_SECONDARY: tuple[tuple[str, str, str], ...] = (
-    ("user", "Mi perfil", "/cuenta/perfil"),
-    ("users", "Comunidad", "/comunidad"),
-    ("crown", "Mi cuenta y creditos", "/monedas"),
-    ("gift", "Misiones y recompensas", "/misiones"),
-    ("bell", "Notificaciones", "/notificaciones"),
-    ("crown", "Torneos", "/torneos"),
-    ("shieldstar", "Recompensas", "/recompensas"),
-    ("gear", "Servicios", "/servicios"),
-    ("archive", "Herramientas", "/herramientas"),
-    ("shieldstar", "Sesiones y dispositivos", "/cuenta/sesiones"),
-    ("users", "Directorio social", "/directorio"),
-    ("clock", "Historial de actividad", "/historial"),
-    ("shield", "Centro de privacidad y actividad", "/privacidad"),
-    ("cart", "Tienda / API Keys", "/vendedores"),
-    ("help", "Soporte y terminos", "/soporte"),
-)
-
-#: Iconos del desplegable, en el mismo trazo de 24x24 que el resto del tema.
+#: Iconos de los accesos de Ajustes, en el mismo trazo de 24x24 que el resto
+#: del tema. La navegacion vive solo en la barra inferior; este mapa no
+#: alimenta ningun menu duplicado.
 _MNAV_ICONS: dict[str, str] = {
     "user": "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 20.5a7.5 7.5 0 0 1 15 0",
     "crown": "M3 8l4 3 5-6 5 6 4-3-2 11H5L3 8Z",
@@ -3434,30 +3246,6 @@ def _mnav_icon(name: str) -> str:
 #: Alias publico: la pantalla de Ajustes dibuja los mismos iconos que el antiguo
 #: desplegable, en el mismo trazo de 24x24 que el resto del tema.
 mnav_icon = _mnav_icon
-
-
-def drawer(*, active: str = "") -> str:
-    """Desplegable de accesos secundarios, sin JS (un ``<details>``).
-
-    Solo contiene lo que no esta en la barra superior. Al ser HTML+CSS puro
-    funciona bajo la CSP deny-by-default de cualquier pagina, incluida la
-    consola, que antes necesitaba su propio script para el menu lateral.
-    """
-    items = "".join(
-        f'<a href="{esc(href)}">{_mnav_icon(icon)}<span>{esc(label)}</span></a>'
-        for icon, label, href in _MENU_SECONDARY
-    )
-    return (
-        '<details class="mnav" id="mnav">'
-        '<summary aria-label="Mas opciones" title="Mas opciones">'
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
-        'stroke-linecap="round" aria-hidden="true">'
-        '<path d="M3.5 6.5h17M3.5 12h17M3.5 17.5h17"/></svg></summary>'
-        '<div class="drawer" role="menu">'
-        '<p class="dh">Mas opciones</p>'
-        + items
-        + "</div></details>"
-    )
 
 
 def _ago(value) -> str:
@@ -3576,7 +3364,7 @@ def search_box(*, query: str = "") -> str:
         + _mnav_icon("search")
         + '<label class="sr" for="hq">Buscar en GRIID</label>'
         f'<input id="hq" name="q" type="search" value="{esc(query)}" '
-        'placeholder="Buscar paginas, objetos, cuentas…" autocomplete="off" '
+        'placeholder="Buscar paginas, cuentas…" autocomplete="off" '
         'maxlength="80">'
         "<button type=\"submit\">Buscar</button>"
         "</form>"
@@ -3593,67 +3381,33 @@ def header(
     right: str = "",
     credits: int | None = None,
     live: str = "",
-    menu: bool = True,
     user: dict | None = None,
     notifications: list[dict] | None = None,
     unread: int = 0,
-    settings_html: str = "",
     search_query: str = "",
     search: bool = True,
 ) -> str:
     """La barra superior unica de toda la plataforma.
 
-    Una sola pieza para todas las superficies: marca, navegacion primaria,
-    indicador de estado (``live``), saldo dorado (``credits``) y el desplegable
-    de accesos secundarios. ``credits=None`` no pinta saldo: mostrar "0" a
-    quien no ha entrado seria inventar un importe.
+    La navegacion primaria vive **solo** en la barra inferior (``tabdock`` o
+    ``tabbar``). Antes la cabecera repetia los mismos cinco destinos y, en
+    escritorio, las dos barras competian por el ancho hasta recortar la marca.
+    Aqui quedan marca, buscador, estado, saldo, avisos, sesion y el acceso
+    unico a Ajustes (``/cuenta/ajustes``).
 
-    ``menu=False`` omite los enlaces primarios. Lo usa la consola: alli la
-    navegacion es su barra inferior, y repetir los mismos destinos arriba
-    dejaria dos barras de navegacion diciendo lo mismo.
-
-    Sin sesion la barra lleva la entrada al acceso. Antes el unico camino era la
-    cinta de registro: quien ya tenia cuenta no tenia boton para entrar y debia
-    escribir la URL a mano. La clase ``cta`` ya estaba en la hoja y no la usaba
-    nadie; ahora es el boton de entrar.
+    ``credits=None`` no pinta saldo: mostrar "0" a quien no ha entrado seria
+    inventar un importe. Sin sesion la barra lleva la entrada al acceso.
     """
-    def nav(href: str, label: str, key: str) -> str:
-        cls = "on" if key == active else ""
-        return f'<a class="{cls}" href="{href}">{esc(label)}</a>'
-
-    # El orden y los destinos primarios son los mismos que los de la barra
-    # inferior (``tabdock``). Antes diferian: la cabecera ponia "Planes" y
-    # "Herramientas" donde la barra ponia "Historial" y "Planes", asi que en
-    # escritorio (donde se ven las dos) tocar la cuarta posicion llevaba a un
-    # sitio en la de arriba y a otro en la de abajo. "Herramientas" va al final
-    # como acceso secundario, fuera del tramo que comparten ambas barras.
-    links = (
-        nav("/", "Inicio", "inicio")
-        + nav("/explorar", "Explorar", "explorar")
-        + nav("/publicar", "Publicar", "publicar")
-        + nav("/monedas", "Monedas", "monedas")
-        + nav("/perfiles", "Perfil", "perfiles")
-    )
-
-    nav_html = (
-        '<nav class="menu" aria-label="Navegacion principal">' + links + "</nav>"
-        if menu
-        else ""
-    )
     return (
         '<header class="appbar"><div class="inner">'
-        + (
-            settings_html
-            or '<a class="mset" href="/cuenta/ajustes" aria-label="Ajustes" '
-            'title="Ajustes">'
-            + _mnav_icon("gear")
-            + "</a>"
-        )
+        '<a class="mset" href="/cuenta/ajustes" aria-label="Ajustes" '
+        'title="Ajustes">'
+        + _mnav_icon("gear")
+        + "</a>"
         + '<a class="bmark" href="/">' + EMBLEM
         + '<span class="bt"><span class="bname">GRIID</span>'
         '<span class="bsub">ONLINE</span></span></a>'
         + (search_box(query=search_query) if search else "")
-        + nav_html
         + live
         + (coin_html(credits, href="/cuenta") if credits is not None else "")
         + notification_bell(notifications=notifications, unread=unread)
@@ -3667,10 +3421,6 @@ def header(
         + session_chip(user)
         + right
         + "</div></header>"
-        # El boton flotante de monedas cuelga del armazon, no de cada pagina: asi
-        # aparece en todas las superficies por el mismo camino y no hay que
-        # recordar anadirlo a cada vista nueva.
-        + coin_fab(href="/cuenta", registered=bool(user))
     )
 
 
@@ -3731,54 +3481,6 @@ def coin_html(balance: int, *, href: str = "", label: str = "Creditos") -> str:
     attrs = f' href="{esc(href)}"' if href else ""
     tag = "a" if href else "span"
     return f'<{tag} class="coin hud"{attrs}>{inner}</{tag}>'
-
-
-def coin_fab(*, href: str, registered: bool) -> str:
-    """Boton flotante de monedas, visible en todas las paginas.
-
-    Con sesion lleva al panel de creditos (``href``). Sin sesion no se esconde
-    —el usuario pidio verlo siempre— sino que enlaza al alta y lleva su propio
-    aviso: pulsarlo abre un panel que explica que hay que registrarse primero.
-    El aviso es un ``<details>``: funciona sin JS y bajo cualquier CSP.
-
-    Se ancla con ``position:fixed``, asi que se excluye de las paginas que
-    fijan ese invariante en sus pruebas (los slots publicitarios siguen sin
-    fijarse: esta es la moneda, no un anuncio).
-    """
-    if registered:
-        return (
-            '<a class="coinfab" href="' + esc(href) + '" '
-            'aria-label="Ver mis creditos" title="Mis creditos">'
-            + _coin_icon(26)
-            + '<span class="cfspark" aria-hidden="true"></span>'
-            "</a>"
-        )
-    return (
-        '<details class="coinfab gate" id="coinfab">'
-        '<summary aria-label="Conseguir monedas" title="Conseguir monedas">'
-        + _coin_icon(26)
-        + '<span class="cfspark" aria-hidden="true"></span>'
-        + "</summary>"
-        '<div class="coingate" role="dialog" aria-label="Monedas">'
-        '<p class="cgt">Necesitas una cuenta</p>'
-        '<p class="cgb">Para conseguir monedas y usarlas en tus envios primero '
-        "tienes que registrar tu cuenta. Es gratis y sin tarjeta.</p>"
-        '<a class="abtn" href="' + esc(href) + '">Registrarme y ganar monedas</a>'
-        "</div></details>"
-    )
-
-
-def _coin_art(size: int) -> str:
-    """Moneda 3D como fondo CSS: ninguna pagina necesita una etiqueta ``img``."""
-    return (
-        f'<span class="coin3d" aria-hidden="true" style="width:{size}px;'
-        f'height:{size}px;background-image:url({asset("coin-3d")})"></span>'
-    )
-
-
-def _coin_icon(size: int) -> str:
-    """Moneda 3D del boton flotante: PNG con bisel, brillo y estrella."""
-    return '<span class="cficon" aria-hidden="true">' + _coin_art(size) + "</span>"
 
 
 
@@ -3942,6 +3644,34 @@ def developer_html() -> str:
     )
 
 
+def bottom_nav(*, active: str = "", cls: str = "tabdock", nav_id: str = "") -> str:
+    """Barra inferior unica: cinco destinos reales, sin duplicar la cabecera.
+
+    La consola y las paginas publicas comparten esta lista y este marcado. Solo
+    cambia la clase (``tabdock`` o ``tabbar``) y el id que espera cada hoja de
+    estilos; la fuente de verdad de los destinos es una sola.
+    """
+    tabs = (
+        ("inicio", "/", "home", "Inicio"),
+        ("explorar", "/explorar", "search", "Explorar"),
+        ("publicar", "/publicar", "plus", "Publicar"),
+        ("monedas", "/monedas", "crown", "Monedas"),
+        ("perfiles", "/perfiles", "user", "Perfil"),
+    )
+    items = []
+    for key, href, ico, label in tabs:
+        cur = ' aria-current="page"' if key == active else ""
+        items.append(
+            f'<a href="{esc(href)}"{cur}>{icon(ico)}<span>{esc(label)}</span></a>'
+        )
+    ident = f' id="{esc(nav_id)}"' if nav_id else ""
+    return (
+        f'<nav class="{esc(cls)}"{ident} aria-label="Navegacion inferior">'
+        + "".join(items)
+        + "</nav>"
+    )
+
+
 def _tabdock_active_key() -> str:
     """Que destino de la barra inferior corresponde a la ruta en curso.
 
@@ -3988,25 +3718,7 @@ def tabdock() -> str:
     menu de cuenta y desde el perfil, pero la barra principal se queda con las
     cuatro secciones del producto.
     """
-    active = _tabdock_active_key()
-    tabs = (
-        ("inicio", "/", "home", "Inicio"),
-        ("explorar", "/explorar", "search", "Explorar"),
-        ("publicar", "/publicar", "plus", "Publicar"),
-        ("monedas", "/monedas", "crown", "Monedas"),
-        ("perfiles", "/perfiles", "user", "Perfil"),
-    )
-    items = []
-    for key, href, ico, label in tabs:
-        cur = ' aria-current="page"' if key == active else ""
-        items.append(
-            f'<a href="{esc(href)}"{cur}>{icon(ico)}<span>{esc(label)}</span></a>'
-        )
-    return (
-        '<nav class="tabdock" aria-label="Navegacion inferior">'
-        + "".join(items)
-        + "</nav>"
-    )
+    return bottom_nav(active=_tabdock_active_key())
 
 
 def footer(*, tabdock_bar: bool = True) -> str:

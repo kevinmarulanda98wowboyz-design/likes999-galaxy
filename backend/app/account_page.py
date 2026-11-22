@@ -682,7 +682,7 @@ def account_page(
     body = (
         '<section class="hero" style="padding-top:18px">'
         '<div class="kicker">Mi cuenta</div>'
-        '<h1 class="title" style="font-size:30px">HOLA, <em>'
+        '<h1 class="title acct-title">HOLA, <em>'
         + esc(str(user.get("email", "")).split("@")[0].upper())
         + "</em>"
         + (_verified_mark(user) if user.get("is_verified") else "")
@@ -743,7 +743,7 @@ def account_page(
             active="monedas", credits=balance, user=user,
             notifications=notifications, unread=unread,
         )
-        + '<main class="wrap" style="max-width:640px">'
+        + '<main class="wrap wrap-account">'
         + body
         + "</main>"
         + _ad_modal()

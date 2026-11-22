@@ -28,7 +28,7 @@ body[data-shell="app"] .screen{display:none;padding-bottom:calc(var(--tabh) + 18
    El foco visual lo dan los propios estados (``aria-current``), no una espera. */
 body[data-shell="app"] .screen.active{display:block}
 body[data-shell="app"]{padding-bottom:calc(var(--tabh) + 12px)}
-body[data-shell="app"] .wrap-app{width:100%;max-width:480px;margin:0 auto;padding:12px 12px 0;
+body[data-shell="app"] .wrap-app{width:100%;max-width:var(--shellw);margin:0 auto;padding:12px 12px 0;
  display:flex;flex-direction:column;gap:12px}
 /* La consola es una columna estrecha (``.wrap-app``, 480px). La barra inferior
    tiene que medir lo mismo: si no, en un monitor ancho el contenido queda
@@ -37,7 +37,7 @@ body[data-shell="app"] .wrap-app{width:100%;max-width:480px;margin:0 auto;paddin
    una isla redondeada. El header de arriba si puede ocupar todo el ancho: es una
    barra de navegacion, no el contenido. */
 body[data-shell="app"] .tabbar{position:fixed;left:50%;transform:translateX(-50%);
- width:100%;max-width:480px;bottom:0;z-index:70;display:flex;
+ width:100%;max-width:var(--shellw);bottom:0;z-index:70;display:flex;
  align-items:stretch;height:var(--tabh);
  border-radius:16px 16px 0 0;
  background:
@@ -62,18 +62,28 @@ body[data-shell="app"] .tabbar a[aria-current="page"] svg{
  filter:drop-shadow(0 0 6px rgba(230,193,105,.6))}
 /* La consola vive en una columna de 480px, pero el armazon decide su forma con
    media queries medidas contra la ventana. En un monitor ancho se activaba la
-   cabecera de escritorio (buscador completo y chip de sesion de 200px) dentro
-   de la columna estrecha, y la marca se aplastaba a 22px con el nombre a 0px:
-   "GRIID" desaparecia. Aqui la cabecera de la consola usa siempre el armazon
-   compacto, que es el que corresponde al ancho real de su columna. */
+   cabecera de escritorio dentro de la columna estrecha, y la marca se
+   aplastaba. Ahora la columna crece en escritorio (``--shellw``): el buscador
+   completo cabe y solo se sustituye por la lupa en pantallas estrechas. */
 body[data-shell="app"] .appbar .inner{gap:8px;padding:8px 12px}
-body[data-shell="app"] .appbar .hsearch{display:none}
-body[data-shell="app"] .appbar .hsearch-mini{display:inline-flex}
+body[data-shell="app"] .appbar .hsearch{display:flex}
+body[data-shell="app"] .appbar .hsearch-mini{display:none}
+@media(max-width:899px){
+ body[data-shell="app"] .appbar .hsearch{display:none}
+ body[data-shell="app"] .appbar .hsearch-mini{display:inline-flex}
+}
 body[data-shell="app"] .bmark{gap:8px}
 body[data-shell="app"] .bmark img{width:32px;height:32px}
 body[data-shell="app"] .bname{font-size:15px}
 body[data-shell="app"] .bsub{letter-spacing:.22em}
 body[data-shell="app"] .appbar .live{font-size:10.5px;padding:5px 8px}
+/* En la franja de 768-899 px la columna aun mide 480 px: el estado se queda
+   en su punto para que la marca y el saldo conserven su ancho. */
+@media(max-width:899px){
+ body[data-shell="app"] .appbar .live{width:26px;height:26px;padding:5px;
+  font-size:0;overflow:hidden;white-space:nowrap;justify-content:center;gap:0}
+ body[data-shell="app"] .appbar .live .dot{width:7px;height:7px}
+}
 body[data-shell="app"] .appbar .cta{padding:6px 9px;font-size:11px}
 body[data-shell="app"] .uchip{max-width:44px;padding:3px;gap:0}
 body[data-shell="app"] .uchip .uname,body[data-shell="app"] .uchip .urole{display:none}
@@ -154,9 +164,11 @@ body[data-shell="app"] .acts{display:grid;grid-template-columns:1fr 1fr;gap:9px}
    derecha en el flujo normal de la pagina: no tapa contenido ni se fija a la
    pantalla. Con "reduce motion" queda quieta y legible. */
 body[data-shell="app"] .regbar{position:relative;overflow:hidden;margin:12px auto 0;
- max-width:480px;border-radius:12px;border:1px solid rgba(230,193,105,.5);
+ max-width:var(--shellw);border-radius:12px;border:1px solid rgba(230,193,105,.5);
  background:linear-gradient(90deg,rgba(230,193,105,.14),rgba(230,193,105,.05));
- box-shadow:0 0 14px rgba(230,193,105,.18)}
+ box-shadow:0 0 14px rgba(230,193,105,.18);
+ -webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);
+ mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
 body[data-shell="app"] .regbar a{display:block;text-decoration:none}
 body[data-shell="app"] .regbar a:hover{text-decoration:none}
 body[data-shell="app"] .regbar .track{display:inline-flex;white-space:nowrap;
@@ -208,7 +220,7 @@ body[data-shell="app"] .hero::after{content:"";position:absolute;left:0;right:0;
 /* Columna interior: el copy se alinea con el contenido de la app (480 px),
    aunque el video ocupe toda la ventana. */
 body[data-shell="app"] .hero .hero-inner{position:absolute;inset:0;z-index:3;
- width:100%;max-width:480px;margin:0 auto}
+ width:100%;max-width:var(--shellw);margin:0 auto}
 body[data-shell="app"] .hero .tag-ff{position:absolute;left:16px;top:14px;font-family:var(--fcond);
  font-size:20px;font-weight:800;font-style:italic;
  text-shadow:0 2px 10px rgba(0,0,0,.9),0 0 16px rgba(0,0,0,.7)}
@@ -220,20 +232,14 @@ body[data-shell="app"] .hero .booyah{position:absolute;right:14px;top:36px;trans
 body[data-shell="app"] .hero .copy{position:absolute;left:18px;bottom:16px;right:18px;max-width:none;
  padding-right:52px;
  display:flex;flex-direction:column;align-items:flex-start;text-shadow:0 2px 12px rgba(0,0,0,.85),0 1px 3px rgba(0,0,0,.9)}
-/* En pantallas anchas la portada ocupa la ventana entera, asi que el copy se
-   centra en la misma columna que el contenido: pegado al borde izquierdo de un
-   monitor quedaria descolgado del resto de la app. */
-@media(min-width:520px){
- body[data-shell="app"] .hero .copy{left:calc(50% - 240px + 18px);
-  right:calc(50% - 240px + 18px)}
- body[data-shell="app"] .hero .tag-ff{left:calc(50% - 240px + 16px)}
- body[data-shell="app"] .hero .booyah{right:calc(50% - 240px + 14px)}
- body[data-shell="app"] .hero .soundbtn{right:calc(50% - 240px + 14px)}
+/* El copy vive dentro de ``.hero-inner``, que comparte el ancho del armazon:
+   no necesita calculos contra el centro de la ventana. */
+/* En un telefono el sello FREE FIRE y BOOYAH caian sobre "BIENVENIDO" y el
+   titular. Son decoracion: se retiran antes que tapar el mensaje. */
+@media(max-width:560px){
+ body[data-shell="app"] .hero .tag-ff,
+ body[data-shell="app"] .hero .booyah{display:none}
 }
-/* La cinta de bienvenida y el sello FREE FIRE son ambos absolutos: el sello
-   arriba a la izquierda y la copia abajo. Si la copia crece demasiado en un
-   movil estrecho, su borde superior alcanza el sello y los dos textos se
-   montan. El sello se acota y la copia se dimensiona para dejarle hueco. */
 body[data-shell="app"] .hero .tag-ff{max-width:calc(100% - 32px);overflow:hidden;
  text-overflow:ellipsis;white-space:nowrap}
 body[data-shell="app"] .hero .kick{font-family:var(--fbody);font-size:12.5px;font-weight:800;
@@ -764,62 +770,6 @@ body[data-shell="app"] .count{font-variant-numeric:tabular-nums}
 body[data-shell="app"] .ov .row2{display:flex;gap:9px;margin-top:14px}
 body[data-shell="app"] .ov .row2 .abtn{width:auto;flex:1}
 
-/* ---------------- cajon de Ajustes (cristal flotante) ---------------- */
-/* La tuerca de la consola es un <button> (abre el cajon), no el <a> del resto
-   del sitio: aqui se le quita el aspecto de boton nativo para que se vea igual. */
-body[data-shell="app"] button.mset{cursor:pointer;font:inherit;padding:0}
-body[data-shell="app"] .drawer{position:fixed;inset:0;z-index:120}
-body[data-shell="app"] .drawer[hidden]{display:none}
-body[data-shell="app"] .dscrim{position:absolute;inset:0;background:rgba(3,5,8,.62);
- backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
-body[data-shell="app"] .dpanel{position:absolute;top:0;right:0;bottom:0;width:min(430px,100%);
- display:flex;flex-direction:column;
- background:linear-gradient(180deg,rgba(23,26,29,.86),rgba(9,13,16,.94));
- border-left:1px solid rgba(230,193,105,.35);
- box-shadow:-30px 0 80px -40px #000;
- backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);
- animation:drawerIn .26s ease}
-@keyframes drawerIn{from{transform:translateX(22px);opacity:.4}to{transform:none;opacity:1}}
-body[data-shell="app"] .dhead{display:flex;align-items:center;justify-content:space-between;
- padding:16px 16px 12px;border-bottom:1px solid var(--line)}
-body[data-shell="app"] .dtitle{font-family:var(--fcond);font-size:19px;font-weight:800;
- font-style:italic;letter-spacing:.02em}
-body[data-shell="app"] .dclose{width:36px;height:36px;display:grid;place-items:center;border-radius:11px;
- border:1px solid var(--line);background:var(--nav-item);color:var(--txt);cursor:pointer}
-body[data-shell="app"] .dclose svg{width:18px;height:18px}
-body[data-shell="app"] .dclose:hover{border-color:var(--line2);color:var(--gold2)}
-body[data-shell="app"] .dseg{display:flex;gap:8px;padding:12px 16px 0}
-body[data-shell="app"] .dseg button{flex:1;padding:9px 10px;border-radius:11px;cursor:pointer;
- border:1px solid var(--line);background:var(--nav-item);color:var(--dim);
- font-family:var(--fbody);font-size:12.5px;font-weight:800}
-body[data-shell="app"] .dseg button.on{border-color:rgba(230,193,105,.6);color:var(--ink);
- background:linear-gradient(180deg,rgba(230,193,105,.16),rgba(230,193,105,.05))}
-body[data-shell="app"] .dbody{flex:1;overflow-y:auto;padding:14px 16px 22px}
-body[data-shell="app"] .dpane[hidden]{display:none}
-body[data-shell="app"] .dintro{margin:0 0 12px;color:var(--dim);font-size:12.5px;line-height:1.55}
-body[data-shell="app"] .dacc{border:1px solid var(--line);border-radius:13px;margin-bottom:9px;
- background:rgba(255,255,255,.02);overflow:hidden}
-body[data-shell="app"] .dacc summary{display:flex;align-items:center;gap:9px;cursor:pointer;
- padding:12px 13px;font-size:13.5px;font-weight:800;list-style:none}
-body[data-shell="app"] .dacc summary::-webkit-details-marker{display:none}
-body[data-shell="app"] .dacc summary svg{width:16px;height:16px;color:var(--gold2);flex:0 0 auto}
-body[data-shell="app"] .dacc summary .dchev{margin-left:auto;transition:transform .18s}
-body[data-shell="app"] .dacc[open] summary .dchev{transform:rotate(180deg)}
-body[data-shell="app"] .dacc p{margin:0;padding:0 13px 13px;color:var(--dim);
- font-size:12.5px;line-height:1.6}
-body[data-shell="app"] .drow{display:flex;align-items:center;justify-content:space-between;gap:10px;
- padding:12px 0;border-bottom:1px solid var(--line)}
-body[data-shell="app"] .dk{font-size:13px;font-weight:700;color:var(--ink)}
-body[data-shell="app"] .dv{font-size:13px;color:var(--dim);overflow-wrap:anywhere}
-body[data-shell="app"] .dnote{margin:8px 0 14px;color:var(--dim);font-size:12px;line-height:1.55}
-body[data-shell="app"] .dswitch{position:relative;width:46px;height:26px;flex:0 0 auto;border-radius:99px;
- border:1px solid var(--line2);background:var(--nav-item);cursor:pointer;transition:background .18s}
-body[data-shell="app"] .dswitch span{position:absolute;top:2px;left:2px;width:20px;height:20px;
- border-radius:50%;background:var(--dim);transition:transform .18s,background .18s}
-body[data-shell="app"] .dswitch[aria-pressed="true"]{background:linear-gradient(180deg,#e6c169,#b8892f);
- border-color:rgba(230,193,105,.6)}
-body[data-shell="app"] .dswitch[aria-pressed="true"] span{transform:translateX(20px);background:#231703}
-body[data-shell="app"] .dpane .abtn{display:block;text-align:center;margin-top:10px}
 body[data-shell="app"] .foot{border-top:1px solid var(--line);margin-top:14px;padding:12px 14px}
 /* El pie es texto de servicio en dos renglones, no otra barra de acciones: la
    consola hereda el mismo aspecto que el resto del sitio. */
@@ -955,7 +905,8 @@ _M110_CSS = r"""
 /* Cinta de registro: en movil deja de ser un marquesina que corta palabras.
    Se muestra una sola copia, envuelta y centrada; en escritorio sigue igual. */
 @media(max-width:560px){
- body[data-shell="app"] .regbar{overflow:visible;max-width:calc(100% - 24px)}
+ body[data-shell="app"] .regbar{overflow:visible;max-width:calc(100% - 24px);
+  -webkit-mask-image:none;mask-image:none}
  body[data-shell="app"] .regbar .track{display:block;white-space:normal;
   animation:none;padding:0}
  body[data-shell="app"] .regbar .it{display:block;padding:10px 12px;text-align:center;
@@ -964,13 +915,11 @@ _M110_CSS = r"""
 
  /* La cabecera de la consola lleva marca, buscador, estado, moneda, avatar y
     campana. En movil el estado se queda en su punto de color: el texto no
-    cabe y antes se derramaba sobre la marca. La moneda flotante tambien se
-    retira en movil porque tapaba el muro y las misiones; el saldo sigue en la
-    capsula de la cabecera. */
+    cabe y antes se derramaba sobre la marca. El saldo sigue en la capsula de
+    la cabecera. */
  body[data-shell="app"] .appbar .live{width:26px;height:26px;padding:5px;
   font-size:0;overflow:hidden;white-space:nowrap;justify-content:center;gap:0}
  body[data-shell="app"] .appbar .live .dot{width:7px;height:7px}
- body[data-shell="app"] .coinfab{display:none}
 
  /* Misiones: en una columna, el texto recupera el ancho y la accion baja a su
     propia fila. Antes el boton "Cobrar" estrangulaba la descripcion. */
@@ -1082,7 +1031,7 @@ body.profile-standalone .pf-actions{padding:16px 20px 20px}
 }
 
 /* /perfiles es una página completa, no la columna estrecha de la consola. */
-body.profile-standalone .wrap-app{width:100%;max-width:780px;margin:0 auto;padding:16px 16px 0}
+body.profile-standalone .wrap-app{width:100%;max-width:var(--shellw);margin:0 auto;padding:16px 16px 0}
 body.profile-standalone .pf-page{border-radius:22px}
 body.profile-standalone .pf-cover{height:230px}
 body.profile-standalone .pf-cover .covsvg{width:100%;height:100%}

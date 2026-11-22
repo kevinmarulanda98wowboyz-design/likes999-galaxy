@@ -136,7 +136,6 @@ def _appbar(
     credits: int | None = None,
     user: dict | None = None,
     unread: int = 0,
-    settings_html: str = "",
 ) -> str:
     """Barra superior de la consola: la misma pieza unica de toda la web.
 
@@ -173,9 +172,8 @@ def _appbar(
             '<span class="live" title="Estado del sistema: sin proveedor">'
             '<span class="dot"></span>Sin proveedor</span>'
         )
-    # ``menu=False``: la navegacion de la consola es su barra inferior. Poner
-    # aqui los mismos destinos dejaria dos barras de navegacion diciendo lo
-    # mismo, que es justo lo que se corrige.
+    # La navegacion primaria vive solo en la barra inferior. La tuerca abre la
+    # unica pantalla de Ajustes (``/cuenta/ajustes``); no hay panel duplicado.
     # La via de alta es la cinta deslizante del banner: repetirla aqui como
     # boton dejaba dos invitaciones al mismo sitio en el primer pantallazo.
     right = ""
@@ -195,52 +193,13 @@ def _appbar(
         credits=credits,
         live=live,
         right=right,
-        menu=False,
         user=user,
-        settings_html=settings_html,
-    )
-
-
-def _settings_button() -> str:
-    """La tuerca del armazon, como boton que abre el cajon de Ajustes.
-
-    En la consola no es un enlace a ``/cuenta/ajustes``: abre el panel en la
-    propia pantalla, para que la informacion de la casa y las preferencias se
-    consulten sin perder de vista la consola. El resto de superficies mantiene
-    el enlace de siempre.
-    """
-    return (
-        '<button class="mset" type="button" id="btn-settings" '
-        'aria-label="Ajustes" title="Ajustes" aria-haspopup="dialog" '
-        'aria-expanded="false">' + _svg("gear") + "</button>"
     )
 
 
 def _tabbar(active: str = "inicio") -> str:
-    """Barra inferior fija con las cuatro secciones canónicas.
-
-    Inicio vive en ``/``; Comunidad, Perfiles y Planes tienen una sola página
-    cada una. Todas son enlaces reales: no hay botones que cambien de pantalla
-    ni fragmentos ``#`` que dupliquen una vista.
-    """
-    tabs = [
-        ("inicio", "/", "home", "Inicio"),
-        ("explorar", "/explorar", "search", "Explorar"),
-        ("publicar", "/publicar", "spark", "Publicar"),
-        ("monedas", "/monedas", "crown", "Monedas"),
-        ("perfiles", "/perfiles", "user", "Perfil"),
-    ]
-    out = []
-    for key, href, icon, label in tabs:
-        cur = ' aria-current="page"' if key == active else ""
-        out.append(
-            f'<a href="{esc(href)}"{cur}>{_svg(icon)}<span>{esc(label)}</span></a>'
-        )
-    return (
-        '<nav class="tabbar" id="tabbar" aria-label="Navegacion inferior">'
-        + "".join(out)
-        + "</nav>"
-    )
+    """Barra inferior de la consola, con la lista unica de ``chrome.bottom_nav``."""
+    return chrome.bottom_nav(active=active, cls="tabbar", nav_id="tabbar")
 
 
 # --------------------------------------------------------------------------- #
@@ -328,8 +287,8 @@ def _galaxy_center(*, is_real: bool, provider_available: bool,
 def _about_items() -> str:
     """Los cuatro textos informativos, en un solo sitio.
 
-    Los comparten la portada (``_about``) y el acordeon del panel de Ajustes:
-    escribir el texto dos veces garantizaba que un dia dijeran cosas distintas.
+    Solo los pinta la portada (``_about``). El antiguo panel de Ajustes los
+    repetia en un acordeon; se retiro para no tener dos ajustes distintos.
     """
     return "".join(
         f"<article><h3>{_svg(icon)} {title}</h3><p>{text}</p></article>"
@@ -369,97 +328,6 @@ _ABOUT_POINTS: list[tuple[str, str, str]] = [
         "consentimiento y tus datos se borran de todas las tablas donde aparezcan.",
     ),
 ]
-
-
-def _settings_drawer(*, user: dict | None = None) -> str:
-    """Panel de Ajustes: cajon de cristal con dos pestanas.
-
-    La tuerca de la barra superior abre este cajon en vez de saltar a
-    ``/cuenta/ajustes``: asi el visitante consulta la informacion de la casa o
-    cambia sus preferencias sin salir de la consola. La primera pestana mueve
-    aqui los cuatro textos que antes ocupaban la portada, en un acordeon que solo
-    se lee si interesa; la segunda reune las preferencias reales (sonido del
-    bucle, avisos) y el estado de la cuenta, que sale de la sesion de verdad.
-    """
-    details = "".join(
-        f'<details class="dacc"><summary>{_svg(icon)}<span>{title}</span>'
-        f'<svg class="dchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-        '<path d="M6 9l6 6 6-6"/></svg></summary>'
-        f"<p>{text}</p></details>"
-        for icon, title, text in _ABOUT_POINTS
-    )
-    if user:
-        name = esc(
-            " ".join(
-                str(
-                    user.get("display_name")
-                    or user.get("first_name")
-                    or str(user.get("email") or "").split("@")[0]
-                    or "Tu cuenta"
-                ).split()
-            )
-        )
-        account = (
-            '<div class="drow"><span class="dk">Sesion</span>'
-            f'<span class="dv">{name}</span></div>'
-            '<a class="abtn" href="/cuenta/perfil">Editar mi perfil</a>'
-            '<a class="abtn ghost" href="/cuenta/ajustes">Ajustes de cuenta</a>'
-        )
-    else:
-        account = (
-            '<div class="drow"><span class="dk">Sesion</span>'
-            '<span class="dv">Sin entrar</span></div>'
-            '<p class="dnote">Entra para guardar tus preferencias en tu cuenta y '
-            "gestionar tus envios.</p>"
-            '<a class="abtn" href="/cuenta/entrar">Entrar</a>'
-            # La pantalla completa de Ajustes sigue existiendo y se enlaza
-            # tambien sin sesion: hay opciones (privacidad, sesiones) que no
-            # dependen de tener cuenta y que el cajon no duplica.
-            '<a class="abtn ghost" href="/cuenta/ajustes">Ajustes de cuenta</a>'
-        )
-    return (
-        '<div class="drawer" id="drawer-settings" role="dialog" aria-modal="true" '
-        'aria-label="Ajustes" hidden>'
-        '<div class="dscrim" data-close-settings></div>'
-        '<aside class="dpanel">'
-        '<div class="dhead"><span class="dtitle">Ajustes</span>'
-        '<button class="dclose" type="button" data-close-settings '
-        'aria-label="Cerrar ajustes">'
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-        'stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>'
-        "</button></div>"
-        '<div class="dseg" role="tablist" aria-label="Secciones de ajustes">'
-        '<button class="on" role="tab" type="button" data-dtab="info" '
-        'aria-selected="true">Sobre GRIID</button>'
-        '<button role="tab" type="button" data-dtab="prefs" '
-        'aria-selected="false">Preferencias</button>'
-        "</div>"
-        '<div class="dbody">'
-        '<section class="dpane" data-dpane="info">'
-        '<p class="dintro">GRIID.online es la comunidad de <b>@kevinff.98</b> '
-        "ordenada en una sola web. Despliega cada punto para leerlo.</p>"
-        + details
-        + "</section>"
-        '<section class="dpane" data-dpane="prefs" hidden>'
-        + (
-            '<div class="drow"><span class="dk">Sonido del inicio</span>'
-            '<button class="dswitch" id="pref-sound" type="button" '
-            'aria-label="Sonido del inicio" aria-pressed="false"><span></span></button></div>'
-            '<p class="dnote">El video de portada arranca silenciado; este interruptor '
-            "controla su sonido.</p>"
-            if _hero_loop_deployed()
-            else ""
-        )
-        + '<div class="drow"><span class="dk">Avisos en pantalla</span>'
-        '<button class="dswitch" id="pref-notify" type="button" '
-        'aria-label="Avisos en pantalla" aria-pressed="false"><span></span></button></div>'
-        '<p class="dnote">Preferencia de este navegador: si la desactivas, la '
-        "campana deja de avisar.</p>"
-        + account
-        + "</section>"
-        "</div></aside></div>"
-    )
 
 
 def _like_boost() -> str:
@@ -688,9 +556,9 @@ def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
 def _hero_loop_deployed() -> bool:
     """El bucle de video de la portada solo existe si la pieza esta desplegada.
 
-    Sin el fichero la portada pinta el render fijo, que no tiene sonido: el
-    interruptor del cajon de Ajustes no tendria a que mandar. Se comprueba en un
-    unico sitio para que la portada y el cajon no puedan discrepar.
+    Sin el fichero la portada pinta el render fijo, que no tiene sonido. Se
+    comprueba en un unico sitio para que la portada y su boton de sonido no
+    puedan discrepar.
     """
     return (
         Path(__file__).resolve().parent / "static" / "design" / "hero-loop.mp4"
@@ -1349,7 +1217,6 @@ def profiles_page(
             user=user,
             notifications=notifications,
             unread=unread,
-            menu=False,
         )
         + '<main id="app">'
         + _screen_perfiles(
@@ -1766,19 +1633,8 @@ _SCRIPT = r"""
      });
  })();
 
- /* ---------------- menu desplegable ---------------- */
- /* El desplegable de accesos secundarios es un <details>: abre y cierra solo,
-    sin JS. Aqui solo se cierra al pulsar fuera o con Escape, que es lo que el
-    elemento nativo no hace. */
- var mnav=$("mnav");
- document.addEventListener("click",function(ev){
-   if(mnav&&mnav.open&&!mnav.contains(ev.target)) mnav.open=false;
- });
  document.addEventListener("keydown",function(ev){
-   if(ev.key==="Escape"){
-     if(mnav&&mnav.open) mnav.open=false;
-     closeOv("ov-ad");
-   }
+   if(ev.key==="Escape") closeOv("ov-ad");
  });
 
  /* ---------------- modales genericos ---------------- */
@@ -2264,100 +2120,10 @@ var adCancel=$("ad-cancel");
    hb.setAttribute("aria-label",hv.muted?"Activar sonido":"Silenciar");
    hb.setAttribute("title",hv.muted?"Activar sonido":"Silenciar");
    hb.innerHTML=hv.muted?SOUND_OFF:SOUND_ON;
-   var ps=$("pref-sound");
-   if(ps) ps.setAttribute("aria-pressed",hv.muted?"false":"true");
  }
  if(hb&&hv){ hb.addEventListener("click",function(){ hv.muted=!hv.muted; pintarSonido(); }); }
 
- /* ---------------- cajon de Ajustes ---------------- */
- /* La tuerca abre un panel en la propia consola: pestana "Sobre GRIID" con los
-    textos de la casa en acordeon, y "Preferencias" con sonido, avisos y estado
-    de la cuenta. El sonido comparte estado con el boton del video: los dos
-    mandan sobre el mismo <video>, asi que no pueden contradecirse. */
- var dw=$("drawer-settings");
- function abrirAjustes(on){
-   if(!dw) return;
-   dw.hidden=!on;
-   if(on) dw.classList.add("on"); else dw.classList.remove("on");
-   var sb=$("btn-settings");
-   if(sb) sb.setAttribute("aria-expanded",on?"true":"false");
-   document.documentElement.style.overflow=on?"hidden":"";
-   /* Mover el foco dentro y devolverlo al cerrar. Sin esto el dialogo declaraba
-      aria-modal="true" pero el Tab seguia por la pagina de detras: el usuario
-      pulsaba Tab y aterrizaba en enlaces que el velo tapaba. */
-   if(on){
-     openStack.push(document.activeElement);
-     var first=dw.querySelector(
-       'a[href],button:not([disabled]),input:not([disabled]),select,textarea,'+
-       '[tabindex]:not([tabindex="-1"])'
-     );
-     if(first) first.focus();
-   }else{
-     var back=openStack.pop();
-     if(back&&back.focus) back.focus();
-   }
- }
- var sb=$("btn-settings");
- if(sb) sb.addEventListener("click",function(){ abrirAjustes(dw&&dw.hidden); });
- if(dw){
-   Array.prototype.forEach.call(
-     dw.querySelectorAll("[data-close-settings]"),
-     function(b){b.addEventListener("click",function(){ abrirAjustes(false); });}
-   );
-   Array.prototype.forEach.call(
-     dw.querySelectorAll("[data-dtab]"),
-     function(b){
-       b.addEventListener("click",function(){
-         var k=b.getAttribute("data-dtab");
-         Array.prototype.forEach.call(dw.querySelectorAll("[data-dtab]"),function(x){
-           var on=x===b; x.classList.toggle("on",on);
-           x.setAttribute("aria-selected",on?"true":"false");
-         });
-         Array.prototype.forEach.call(dw.querySelectorAll("[data-dpane]"),function(p){
-           p.hidden=p.getAttribute("data-dpane")!==k;
-         });
-       });
-     }
-   );
-   document.addEventListener("keydown",function(e){
-     if(e.key==="Escape"&&!dw.hidden) abrirAjustes(false);
-     if(e.key==="Tab"&&!dw.hidden){
-       /* El foco se queda dentro del dialogo mientras esta abierto. Los dos
-          extremos del recorrido se envuelven entre si para que Tab y
-          Shift+Tab no escapen a la pagina tapada. */
-       var f=dw.querySelectorAll(
-         'a[href],button:not([disabled]),input:not([disabled]),select,textarea,'+
-         '[tabindex]:not([tabindex="-1"])'
-       );
-       var list=[];
-       Array.prototype.forEach.call(f,function(el){
-         if(el.offsetParent!==null||el===document.activeElement) list.push(el);
-       });
-       if(!list.length) return;
-       var first=list[0], last=list[list.length-1];
-       if(e.shiftKey&&document.activeElement===first){ e.preventDefault(); last.focus(); }
-       else if(!e.shiftKey&&document.activeElement===last){ e.preventDefault(); first.focus(); }
-     }
-   });
- }
- var pn=$("pref-notify");
- if(pn){
-   var NOTIF_KEY="griid.notify";
-   var on=true;
-   try{ on=localStorage.getItem(NOTIF_KEY)!=="0"; }catch(e){}
-   pn.setAttribute("aria-pressed",on?"true":"false");
-   pn.addEventListener("click",function(){
-     on=pn.getAttribute("aria-pressed")!=="true";
-     pn.setAttribute("aria-pressed",on?"true":"false");
-     try{ localStorage.setItem(NOTIF_KEY,on?"1":"0"); }catch(e){}
-   });
- }
- var ps=$("pref-sound");
- if(ps) ps.addEventListener("click",function(){
-   if(!hv) return;
-   hv.muted=ps.getAttribute("aria-pressed")==="true";
-   pintarSonido();
- });
+
  pintarSonido();
 
  /* Cualquier control con data-go cambia de pantalla: la barra baja y tambien
@@ -2452,7 +2218,6 @@ def app_shell(
             credits=credits,
             user=user,
             unread=unread,
-            settings_html=_settings_button(),
         )
         + '<main id="app">'
         # La cinta solo tiene sentido para quien aun no tiene cuenta: a un
@@ -2478,7 +2243,6 @@ def app_shell(
         + notice
         + chrome.footer(tabdock_bar=False)
         + _modals(nonce=nonce)
-        + _settings_drawer(user=user)
         + _notif_panel(notifications=notifications, csrf=csrf)
         + '<div class="ov" id="ov-item" role="dialog" aria-modal="true" '
         'aria-label="Detalle del objeto"><div class="card" id="modalbody"></div></div>'

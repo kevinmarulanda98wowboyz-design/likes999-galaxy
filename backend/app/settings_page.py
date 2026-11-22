@@ -119,24 +119,6 @@ def _row(icon: str, title: str, sub: str, href: str) -> str:
     )
 
 
-def _search_row() -> str:
-    """Fila de busqueda dentro de Ajustes.
-
-    Es un ``<form>`` GET a ``/buscar``: sin JavaScript y bajo la CSP mas
-    estricta. Se ofrece aqui ademas de la barra porque Ajustes es la pantalla
-    donde se busca algo concreto ("donde estaba...") y tener el campo a mano
-    evita volver arriba.
-    """
-    return (
-        '<form class="setsearch" method="get" action="/buscar" role="search">'
-        '<label class="sr" for="setq">Buscar en GRIID</label>'
-        '<input class="inp" id="setq" name="q" type="search" maxlength="80" '
-        'placeholder="Buscar ajustes, paginas, objetos…" autocomplete="off">'
-        '<button class="btn" type="submit">Buscar</button>'
-        "</form>"
-    )
-
-
 def _tool_card(tool: Tool) -> str:
     """Tarjeta compacta de una herramienta propia, con su estado real.
 
@@ -228,11 +210,10 @@ def settings_page(
             notifications=notifications,
             unread=unread,
         )
-        + '<main class="wrap" style="max-width:640px">'
+        + '<main class="wrap wrap-settings">'
         '<div class="pagehead"><h1 class="settitle">Ajustes</h1>'
         + head_note
         + "</div>"
-        + _search_row()
         + "".join(blocks)
         + _tools_block()
         + "</main>"

@@ -2,11 +2,28 @@
 
 Memoria del repositorio para futuras sesiones de agentes.
 
+## Documentación central (leer primero)
+
+Antes de tocar código, leer `docs/PROJECT_MASTER.md` y
+`docs/DEVELOPMENT_STATUS.md`. El mapa completo y el protocolo de continuidad
+están en `docs/PROJECT_MASTER.md` y `docs/SESSION_LOG.md`.
+
+Este archivo sigue siendo la memoria técnica extensa: reglas de contribución,
+invariantes y lecciones caras. Cuando una nota histórica contradiga el código
+actual, manda el código y su test; la referencia de estado es
+`docs/DEVELOPMENT_STATUS.md`, no una nota de misión antigua.
+
 ## Qué es este proyecto
 
 Plataforma de gestión/validación/auditoría de solicitudes de likes de Free Fire
 por UID (foco LATAM). **El envío real está desactivado por diseño**: no existe
 proveedor autorizado. Ver `docs/RESEARCH.md`.
+
+> **Nota de marca (2026-11-22).** El producto visible es **GRIID.online**; el
+> repositorio y las variables de entorno conservan `likes999-galaxy` y el prefijo
+> `LIKES999_*` por compatibilidad. La descripción anterior es histórica: la
+> plataforma actual también incluye feed social, perfiles, comunidad, créditos,
+> misiones y clips. Ver `docs/PROJECT_MASTER.md`.
 
 ## Invariante central (no romper nunca)
 

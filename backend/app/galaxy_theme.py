@@ -862,7 +862,7 @@ body[data-shell="app"] .slot .scta a{color:var(--primary);font-weight:700;font-s
    hay algo sin leer; un "0" permanente seria ruido, no informacion. */
 body[data-shell="app"] .nbell{position:relative;display:inline-flex;align-items:center;
  justify-content:center;width:38px;height:38px;padding:0;border-radius:12px;
- background:rgba(255,255,255,.06);border:1px solid var(--line2);color:var(--text);
+ background:rgba(255,255,255,.06);border:1px solid var(--line2);color:var(--txt);
  cursor:pointer;flex:0 0 auto}
 body[data-shell="app"] .nbell:hover{background:rgba(230,193,105,.14);border-color:var(--gold2);
  color:var(--gold2)}
@@ -873,16 +873,16 @@ body[data-shell="app"] .nbell .nbadge{position:absolute;top:-5px;right:-5px;min-
  justify-content:center;box-shadow:0 0 0 2px var(--page)}
 body[data-shell="app"] #ov-notif .card{max-width:460px;max-height:min(70vh,560px);overflow:auto;
  text-align:left}
-body[data-shell="app"] #ov-notif h3{font-size:18px;font-weight:800;color:var(--text)}
+body[data-shell="app"] #ov-notif h3{font-size:18px;font-weight:800;color:var(--txt)}
 body[data-shell="app"] .nrow{display:flex;align-items:flex-start;gap:11px;padding:11px 10px;
- border-radius:12px;text-decoration:none;color:var(--text);border:1px solid transparent}
+ border-radius:12px;text-decoration:none;color:var(--txt);border:1px solid transparent}
 body[data-shell="app"] .nrow:hover{background:rgba(255,255,255,.05);border-color:var(--line2)}
 body[data-shell="app"] .nrow .nico{display:inline-flex;align-items:center;justify-content:center;
  width:32px;height:32px;flex:0 0 auto;border-radius:10px;background:rgba(230,193,105,.12);
  color:var(--gold2)}
 body[data-shell="app"] .nrow .nico svg{width:16px;height:16px}
 body[data-shell="app"] .nrow .ntx{font-size:13.5px;line-height:1.45;color:var(--dim)}
-body[data-shell="app"] .nrow .ntx b{color:var(--text);font-weight:750}
+body[data-shell="app"] .nrow .ntx b{color:var(--txt);font-weight:750}
 
 /* --- Tarjeta de identidad de Perfiles (Dark & Gold) ------------------------ */
 body[data-shell="app"] .pfid-card{gap:0}
@@ -896,7 +896,7 @@ body[data-shell="app"] .pfid-av .avsvg{display:block;border-radius:50%}
 body[data-shell="app"] .pfid-av svg{width:32px;height:32px;color:var(--gold2)}
 body[data-shell="app"] .pfid-av .pfav-ini{font-size:28px;font-weight:800;color:var(--gold2)}
 body[data-shell="app"] .pfid-who{min-width:0}
-body[data-shell="app"] .pfid-name{font-size:18px;font-weight:800;color:var(--text);
+body[data-shell="app"] .pfid-name{font-size:18px;font-weight:800;color:var(--txt);
  display:flex;align-items:center;gap:6px;margin:0}
 body[data-shell="app"] .pfid-sub{margin:3px 0 0;font-size:12.5px;color:var(--dim)}
 body[data-shell="app"] .pfid-stats{display:grid;grid-template-columns:repeat(2,1fr);
@@ -921,7 +921,7 @@ body[data-shell="app"] .pfrow-ic{flex:0 0 30px;width:30px;height:30px;border-rad
  background:rgba(230,193,105,.1);color:var(--gold2)}
 body[data-shell="app"] .pfrow-ic svg{width:15px;height:15px}
 body[data-shell="app"] .pfrow-tx{min-width:0;flex:1;display:flex;flex-direction:column}
-body[data-shell="app"] .pfrow-n{font-size:13.5px;font-weight:700;color:var(--text)}
+body[data-shell="app"] .pfrow-n{font-size:13.5px;font-weight:700;color:var(--txt)}
 body[data-shell="app"] .pfrow-b{font-size:12.5px;color:var(--dim2);overflow:hidden;
  text-overflow:ellipsis;white-space:nowrap}
 /* --- Misiones: pestanas Dark & Gold ------------------------------------- */
@@ -949,7 +949,7 @@ body[data-shell="app"] .msitem-ic{flex:0 0 34px;width:34px;height:34px;border-ra
  background:rgba(230,193,105,.1);color:var(--gold2)}
 body[data-shell="app"] .msitem-ic svg{width:17px;height:17px}
 body[data-shell="app"] .msitem-tx{flex:1;min-width:0}
-body[data-shell="app"] .msitem-n{font-size:13.5px;font-weight:700;color:var(--text)}
+body[data-shell="app"] .msitem-n{font-size:13.5px;font-weight:700;color:var(--txt)}
 body[data-shell="app"] .msitem-d{font-size:12.5px;color:var(--dim2);margin-top:1px}
 body[data-shell="app"] .msbar{height:5px;margin-top:6px;border-radius:4px;overflow:hidden;
  background:rgba(255,255,255,.09)}

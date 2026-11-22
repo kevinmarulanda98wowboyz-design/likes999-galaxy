@@ -111,3 +111,30 @@ class TestNoNavigationClash:
     def test_the_console_and_home_are_one_surface(self, client):
         norm = lambda t: re.sub(r'nonce="[^"]*"', 'nonce="N"', t)  # noqa: E731
         assert norm(client.get("/galaxy").text) == norm(client.get("/").text)
+
+
+# =========================================================================== #
+# 3. La banda grafica no comparte selector con el banner de alertas
+# =========================================================================== #
+class TestBannerArtIsScoped:
+    """La banda decorativa y el aviso ``#msg`` son componentes distintos.
+
+    Compartir ``.banner`` hacia que el aviso heredara ``margin:-16px`` y
+    ``overflow:hidden`` de la banda: en movil el texto se recortaba contra el
+    borde de ``.wrap-app``. La banda tiene que llevar su propia clase.
+    """
+
+    def test_the_decorative_band_has_its_own_class(self, client):
+        assert 'class="banner-art"' in client.get("/portal").text
+
+    def test_the_alert_banner_does_not_get_the_band_negative_margins(self, client):
+        css = _css_of(client.get("/galaxy").text)
+        assert "margin:-16px" not in _rule(css, ".banner{").replace(" ", "")
+
+    def test_the_console_status_banner_keeps_the_alert_class(self, client):
+        body = client.get("/galaxy").text
+        assert 'id="msg" class="banner"' in body
+        assert 'id="msg" class="banner-art"' not in body
+
+    def test_the_served_css_does_not_use_the_missing_text_token(self, client):
+        assert "var(--text)" not in _css_of(client.get("/galaxy").text)

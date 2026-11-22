@@ -723,19 +723,19 @@ body[data-shell="app"] .gxcard::before{opacity:.6}
 /* Banda grafica que abre la primera caja de una pagina del menu. La mascara
    radial desvanece los cuatro bordes del dibujo sobre el fondo de la tarjeta,
    de modo que la imagen no termina en un corte recto. */
-.banner{position:relative;margin:-16px -16px 14px;border-radius:var(--r-sm) var(--r-sm) 0 0;
+.banner-art{position:relative;margin:-16px -16px 14px;border-radius:var(--r-sm) var(--r-sm) 0 0;
  overflow:hidden;background:
   radial-gradient(120% 90% at 50% 0%,rgba(230,193,105,.14),transparent 70%),
   linear-gradient(180deg,#161a1f,#0c0e11);border-bottom:1px solid var(--line)}
-.banner svg{display:block;width:100%;height:132px;
+.banner-art svg{display:block;width:100%;height:132px;
  -webkit-mask-image:radial-gradient(125% 125% at 50% 45%,#000 52%,transparent 100%);
  mask-image:radial-gradient(125% 125% at 50% 45%,#000 52%,transparent 100%)}
-@media(max-width:560px){.banner svg{height:112px}}
+@media(max-width:560px){.banner-art svg{height:112px}}
 /* La consola tiene su propio relleno de tarjeta (``.appcard``), distinto del
    ``.card``/``.panel`` de las paginas publicas, asi que la banda se pega a sus
    bordes con su propio margen negativo. */
-body[data-shell="app"] .appcard .banner{margin:-14px -14px 12px}
-body[data-shell="app"] .appcard .banner svg{height:118px}
+body[data-shell="app"] .appcard .banner-art{margin:-14px -14px 12px}
+body[data-shell="app"] .appcard .banner-art svg{height:118px}
 /* ---- Mi perfil (M88) ---- */
 /* M89: perfil tipo red social */
 /* Portada a sangre con el avatar circular montado encima. El anillo neon es un
@@ -2984,7 +2984,7 @@ def banner_art(kind: str, *, label: str = "") -> str:
         return ""
     aria = f' role="img" aria-label="{esc(label)}"' if label else ' aria-hidden="true"'
     return (
-        f'<div class="banner"{aria}>'
+        f'<div class="banner-art"{aria}>'
         '<svg viewBox="0 0 240 140" preserveAspectRatio="xMidYMid slice">'
         f"{art}</svg></div>"
     )

@@ -1,7 +1,7 @@
 # GRIID 2.0 — Próximos pasos
 
 **Última actualización:** 2026-11-22
-**Commit de referencia:** `24682bd`
+**Commit de referencia:** `3846aa2`
 
 > Esta lista es una brújula, no una promesa de roadmap. Ningún punto funcional
 > se ejecuta sin autorización del propietario. No incluye despliegues,

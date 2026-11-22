@@ -147,6 +147,48 @@ Una acción concreta.
 
 ## 4. Entradas
 
+### 2026-11-22 — Kit visual v2: integración en superficies reales
+
+**Commit base:** `3004d1e`
+**Rama:** `main`
+**Despliegue:** sí — VPS `64.225.121.178`, revisión `3846aa2`
+**Cambios funcionales:** no (presentación y assets; sin tocar economía ni despacho)
+
+#### Objetivo
+
+Integrar el paquete visual v2 en las superficies que ya existen, sin romper la
+CSP, la persistencia ni los flujos de cuenta.
+
+#### Hecho
+
+- 121 assets v2 copiados a `backend/app/static/design/noir/v2/`; validación
+  automática de que todas las rutas referenciadas existen.
+- `griid_assets.py`: `v2_url()`/`v2_img()` versionados con la revisión.
+- Home, perfil propio/público, comunidad, explorar, planes, recompensas,
+  ajustes, notificaciones y misiones usan el arte v2.
+- Perfil: 16 avatares, 12 marcos con SVG superpuesto y 8 portadas; las claves
+  guardadas no cambian.
+- `settings_page.py`: iconos v2 monocromos incrustados con `currentColor`.
+- Tests de markup, assets y tokens actualizados; `test_m75_plans` acepta arte
+  del mismo origen.
+
+#### Evidencia
+
+- Suite completa: **100% en verde** (`pytest -q`, rc=0).
+- `git diff --check`: sin errores.
+- Respaldo previo en `/srv/backups/likes999-pre-3004d1e1-20261122T215353Z.tgz`
+  (más DB y configuración de nginx).
+- Despliegue: `/health` reporta `revision: 3846aa2`; `/`, `/perfiles`,
+  `/comunidad`, `/planes`, `/recompensas`, `/cuenta/ajustes` y los assets v2
+  responden 200.
+- `agente.griid.online/` responde 200 y `griid-ai-agente` sigue `healthy`.
+- No se tocaron Render, DNS, base de datos ni secretos.
+
+#### Pendiente
+
+- Revisión visual del propietario en dispositivos reales.
+- Extender el kit a las superficies restantes por lotes.
+
 ### 2026-11-22 — Fase 2 GRIID Noir: perfil, marcos y colección
 
 **Commit base:** `291743a` + cambios locales preservados

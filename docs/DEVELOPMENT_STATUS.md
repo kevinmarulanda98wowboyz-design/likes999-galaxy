@@ -1,9 +1,9 @@
 # GRIID 2.0 — Estado del desarrollo
 
 **Última actualización:** 2026-11-22
-**Commit de referencia:** `24682bd`
+**Commit de referencia:** `3846aa2`
 **Rama:** `main`
-**Despliegue realizado en esta sesión:** no
+**Despliegue realizado en esta sesión:** sí — VPS `64.225.121.178`, revisión `3846aa2`
 
 > Estado verificado contra el árbol de trabajo y el historial de git. Donde no
 > hay evidencia, se dice “no verificado”; no se rellena con una suposición.
@@ -61,6 +61,29 @@ pierdan entre conversaciones.
 ---
 
 ## 3. Lo que se cerró recientemente
+
+### 2026-11-22 — Kit visual Noir v2 (`3846aa2`)
+
+- Se incorporaron **121 assets v2** en `backend/app/static/design/noir/v2/`:
+  16 retratos, 12 marcos, 8 portadas, banners, iconos, insignias, medallas,
+  monedas, cofres y fondos. Todo se sirve desde `/static`; no hay hosts
+  externos ni peticiones a CDN.
+- `griid_assets.py` expone `v2_url()` y `v2_img()` con la revisión del
+  despliegue como marca de caché.
+- Home: pasarela visual a perfiles, misiones, recompensas y planes, y franja
+  de personajes; se colocan **después** del Salón de la Fama para no desplazar
+  el contenido principal.
+- Perfil propio y público: nueva cabecera `pfhero`/`pfid`/`pfav`/`pfstats`,
+  16 avatares, 12 marcos y 8 portadas con arte SVG superpuesto.
+- Comunidad, explorar, planes, recompensas, ajustes, notificaciones y misiones
+  usan banners, iconos y arte v2; la CSP sigue cerrada y los iconos de Ajustes
+  se incrustan como SVG con `currentColor`.
+- Tests: se actualizaron expectativas de markup y de assets; `test_m75_plans`
+  permite `<img>` del mismo origen y los `TOKEN_RE` del portal exigen límites
+  de palabra para no confundir variables CSS con tokens de 43 caracteres.
+- **Suite completa: 100% en verde**. Desplegado en el VPS como revisión
+  `3846aa2`; `griid.online/health` y `agente.griid.online/` responden 200.
+- Sin cambios en economía, cuentas, despacho, Render, DNS ni base de datos.
 
 ### 2026-11-22 — `24682bd`
 

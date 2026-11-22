@@ -10,6 +10,24 @@ documentación también se registran.
 
 ## 2026-11-22
 
+### Kit visual v2 — integración en superficies reales (`3846aa2`)
+
+- 121 assets originales en `backend/app/static/design/noir/v2/`: retratos,
+  marcos, portadas, banners, iconos, insignias, medallas, monedas, cofres y
+  fondos; todos servidos desde `/static`.
+- Helpers `v2_url()`/`v2_img()` en `griid_assets.py`; la URL lleva la revisión
+  desplegada para invalidar caché.
+- Home con pasarela visual y franja de personajes después del Salón de la Fama;
+  perfil propio/público con `pfhero`, portadas v2, 16 avatares y 12 marcos;
+  comunidad, explorar, planes, recompensas, ajustes, notificaciones y misiones
+  con arte v2.
+- Iconos de Ajustes incrustados como SVG con `currentColor`; sin imágenes
+  remotas y con la CSP cerrada.
+- Tests de planes y de tokens del portal ajustados al nuevo markup; suite
+  completa en verde.
+- Desplegado en el VPS como revisión `3846aa2`; `agente.griid.online` siguió
+  `healthy` y respondiendo 200.
+
 ### Fase 2 GRIID Noir — perfil, marcos y colección visual
 
 - Avatares Noir con asset SVG propio, marcos de avatar (Oro, Azul, Rosa y

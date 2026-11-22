@@ -151,7 +151,7 @@ Una acción concreta.
 
 **Commit base:** `291743a` + cambios locales preservados
 **Rama:** `main`
-**Despliegue:** no
+**Despliegue:** sí — VPS `64.225.121.178`, revisión `27630c5`
 **Cambios funcionales:** no (solo presentación y validación)
 
 #### Objetivo

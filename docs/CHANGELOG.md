@@ -23,6 +23,9 @@ documentación también se registran.
   de assets y los invariantes de rejilla.
 - Verificado en navegador a 1280 px y 320 px: sin scroll horizontal en las
   rutas principales; `agente.griid.online` y el servicio `griid` no se tocan.
+- Desplegado en el VPS como revisión `27630c5`, con respaldo previo en
+  `/srv/backups/likes999-20261122T194035Z`; `griid.online/health` y
+  `agente.griid.online/health` responden 200.
 
 ### Fase 1 GRIID Noir — fundaciones visuales locales
 

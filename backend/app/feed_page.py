@@ -2,7 +2,7 @@
 
 Sustituye la portada heredada por un feed profesional con estetica **Light
 Glassmorphism**: fondo claro, tarjetas translucidas con desenfoque y bordes
-suaves. Es una direccion visual distinta de la consola oscura de ``/galaxy``,
+suaves. Es una direccion visual distinta de la consola oscura de la raiz,
 asi que el tema vive en ``chrome.PREMIUM_STYLE`` (una sola hoja por pagina, como
 exige el proyecto) y queda acotado a ``body.gx-feed``, que solo lleva esta
 portada.
@@ -634,7 +634,9 @@ def _clip_svg() -> str:
     )
 
 
-def _composer(*, csrf: str, user: dict | None, region_opts: str) -> str:
+def _composer(
+    *, csrf: str, user: dict | None, region_opts: str, autofocus: bool = False
+) -> str:
     """Caja de publicacion. Solo se pinta dentro de la superficie con sesion.
 
     Lleva el avatar del autor a la izquierda, como en un muro social: el
@@ -656,7 +658,8 @@ def _composer(*, csrf: str, user: dict | None, region_opts: str) -> str:
         + '<div class="gx-compose-main">'
         '<label class="gx-sr" for="gx_body">Que quieres compartir</label>'
         '<textarea id="gx_body" name="body" rows="3" maxlength="500" '
-        'placeholder="Comparte una jugada, un UID que quieras seguir o una duda '
+        + ("autofocus " if autofocus else "")
+        + 'placeholder="Comparte una jugada, un UID que quieras seguir o una duda '
         'de tu escuadra..." required></textarea>'
         "</div></div>"
         '<div class="gx-row">'
@@ -786,7 +789,7 @@ def _guest_cta() -> str:
         "sin cuenta. Para publicar necesitas una sesion: es lo que firma tu "
         "nombre en cada publicacion.</p>"
         '<div class="gx-actions">'
-        '<a class="gx-btn" href="/cuenta/feed">Publicar en el feed</a>'
+        '<a class="gx-btn" href="/cuenta/entrar">Publicar en el feed</a>'
         '<a class="gx-btn gx-sec" href="/consulta">Descubrir un perfil</a>'
         "</div></div>"
     )
@@ -1103,6 +1106,8 @@ def feed_page(
     official_only: bool = False,
     weekly: dict | None = None,
     hall: dict | None = None,
+    active_tab: str = "general",
+    focus_composer: bool = False,
 ) -> str:
     """Portada social completa, lista para devolver como ``HTMLResponse``.
 
@@ -1161,7 +1166,25 @@ def feed_page(
         cards = ""
 
     regions = ", ".join(esc(r) for r in allowed_regions)
-    composer = _composer(csrf=csrf, user=user, region_opts=region_opts) if user else _guest_cta()
+    composer = (
+        _composer(
+            csrf=csrf, user=user, region_opts=region_opts,
+            autofocus=focus_composer,
+        )
+        if user
+        else _guest_cta()
+    )
+    active_tab = active_tab if active_tab in {"general", "videos", "comunicados"} else "general"
+    feed_tabs = (
+        '<nav class="gx-tabs" aria-label="Filtros del muro">'
+        f'<a class="{"on" if active_tab == "general" else ""}" href="/comunidad">'
+        "Feed general</a>"
+        f'<a class="{"on" if active_tab == "videos" else ""}" '
+        'href="/comunidad?tab=videos">Videos</a>'
+        f'<a class="{"on" if active_tab == "comunicados" else ""}" '
+        'href="/comunidad?tab=comunicados">Comunicados</a>'
+        "</nav>"
+    )
     ticker = ticker_mod.toasts_html(toasts or [])
     mod_script = _moderation_script(nonce) if user else ""
     like_script = _optimistic_like_script(nonce) if can_interact else ""
@@ -1181,7 +1204,7 @@ def feed_page(
     # jugadores es Comunidad, y el composer ahi solo confundiria el mensaje de la
     # casa con un posteo del visitante. En su lugar va el resumen del Pase Epico.
     if official_only:
-        lead_block = _weekly_widget(weekly)
+        lead_block = feed_tabs + _weekly_widget(weekly)
         empty_hint = (
             '<div class="gx-empty"><h3>Todavia no hay comunicados</h3>'
             "<p>El equipo publicara aqui las reglas, los torneos y los avisos. No "
@@ -1189,7 +1212,7 @@ def feed_page(
             'vive en <a href="/comunidad">Comunidad</a>.</p></div>'
         )
     else:
-        lead_block = composer
+        lead_block = feed_tabs + composer
         empty_hint = (
             '<div class="gx-empty"><h3>Todavia no hay publicaciones</h3>'
             "<p>El feed esta en marcha y vacio: no rellenamos el hueco con "

@@ -54,10 +54,10 @@ from . import db as db_module
 from . import feed_page
 from . import galaxy_app
 from . import galaxy_web
+from . import griid2_pages
 from . import google_auth
 from . import hall_of_fame
 from . import missions
-from . import plans
 from . import referrals
 from . import reseller
 from . import seed
@@ -2452,11 +2452,10 @@ def home_endpoint(
 
 
 @app.get("/index", response_class=HTMLResponse, include_in_schema=False)
-def index_endpoint(
-    request: Request, session: Session = Depends(get_session)
-) -> HTMLResponse:
-    """Alias de la raiz: la misma consola, sin una segunda vista que mantener."""
-    return _galaxy_console_response(request, session)
+def index_endpoint(request: Request) -> Response:
+    """Alias de la raiz: redirige a la consola canonica."""
+    query = request.url.query
+    return RedirectResponse(url="/" + (f"?{query}" if query else ""), status_code=308)
 
 
 @app.get("/comunidad", response_class=HTMLResponse)
@@ -2484,6 +2483,13 @@ def _social_feed_response(
     ok = request.query_params.get("ok", "")
     message, message_kind = _feed_message(ok)
     bell, unread = _bell(session, user)
+    tab = request.query_params.get("tab", "general")
+    if tab not in {"general", "videos", "comunicados"}:
+        tab = "general"
+    videos_only = tab == "videos" and not official_only
+    if tab == "comunicados":
+        official_only = True
+    active_tab = "comunicados" if official_only else tab
     # El Salon de la Fama es de la portada, no del muro: se calcula solo para la
     # raiz. Un podio vacio es una lista vacia, y la vista lo pinta como tal.
     #
@@ -2499,9 +2505,31 @@ def _social_feed_response(
             logger.exception("No se pudo calcular el Salon de la Fama.")
             session.rollback()
             hall = {key: [] for key, _, _ in hall_of_fame.CATEGORIES}
+    posts = social_feed.feed(
+        session, official_only=official_only, videos_only=videos_only
+    )
+    # Comunidad es la superficie canonica del feed: tambien permite reaccionar,
+    # comentar y seguir. Antes esas acciones solo vivian en /cuenta/feed, que
+    # era una segunda pagina del mismo muro. Ahora hay una sola y esta es.
+    social = None
+    follow_map = None
+    if user is not None:
+        social = social_graph.social_counts_for(
+            session, [int(p["id"]) for p in posts], viewer_id=user.id
+        )
+        for post in posts:
+            entry = social.setdefault(int(post["id"]), {})
+            entry["comment_list"] = social_graph.comments_for(session, int(post["id"]))
+        author_ids = {
+            int((p.get("author") or {}).get("id") or 0) for p in posts
+        }
+        author_ids.discard(0)
+        follow_map = social_graph.following_map(
+            session, viewer_id=user.id, ids=author_ids
+        )
     return HTMLResponse(
         feed_page.feed_page(
-            posts=social_feed.feed(session, official_only=official_only),
+            posts=posts,
             user=chip,
             csrf=csrf_token(token),
             provider_available=public_portal.has_authorized_provider(),
@@ -2510,11 +2538,16 @@ def _social_feed_response(
             message_kind=message_kind,
             toasts=ticker.recent_toasts(session),
             nonce=getattr(getattr(request, "state", None), "csp_nonce", ""),
+            social=social,
+            can_interact=user is not None,
             notifications=bell,
             unread=unread,
+            follow_targets=follow_map,
             official_only=official_only,
             weekly=clips.week_summary(session) if official_only else None,
             hall=hall,
+            active_tab=active_tab,
+            focus_composer=request.query_params.get("compose") == "1",
         )
     )
 
@@ -2539,6 +2572,11 @@ _FEED_MESSAGES: dict[str, tuple[str, str]] = {
 
 def _feed_message(ok: str) -> tuple[str, str]:
     return _FEED_MESSAGES.get(ok, ("", ""))
+
+
+def _feed_destination(code: str) -> str:
+    """El muro tiene una sola pagina: toda accion vuelve a /comunidad."""
+    return f"/comunidad?ok={code}"
 
 
 @app.post("/cuenta/feed/publicar", response_class=HTMLResponse)
@@ -2566,7 +2604,7 @@ def feed_publish(
 
     user, token = _account_user(request, session)
     if user is None:
-        return _account_redirect("/cuenta/feed?ok=sin_sesion")
+        return _account_redirect(_feed_destination("sin_sesion"))
     if not verify_csrf(token, csrf_presented):
         raise HTTPException(status_code=403, detail="Token CSRF invalido.")
 
@@ -2584,11 +2622,11 @@ def feed_publish(
             clip_week=week,
         )
     except social_feed.SocialError as exc:
-        return _account_redirect(f"/cuenta/feed?ok={exc.code}")
+        return _account_redirect(_feed_destination(exc.code))
     # Primera interaccion real: si esta cuenta fue invitada, el referente cobra.
     referrals.activate(session, user=user)
     session.commit()
-    return _account_redirect("/cuenta/feed?ok=publicado")
+    return _account_redirect(_feed_destination("publicado"))
 
 
 @app.post("/cuenta/feed/subir", response_class=HTMLResponse)
@@ -2676,13 +2714,13 @@ def feed_delete(
 
     user, token = _account_user(request, session)
     if user is None:
-        return _account_redirect("/cuenta/feed?ok=sin_sesion")
+        return _account_redirect("/comunidad?ok=sin_sesion")
     if not verify_csrf(token, csrf_presented):
         raise HTTPException(status_code=403, detail="Token CSRF invalido.")
 
     ok = social_feed.delete_post(session, user=user, post_id=post_id)
     return _account_redirect(
-        "/cuenta/feed?ok=borrado" if ok else "/cuenta/feed?ok=no_encontrada"
+        "/comunidad?ok=borrado" if ok else "/comunidad?ok=no_encontrada"
     )
 
 
@@ -2715,7 +2753,7 @@ def feed_toggle_like(
 
     user, token = _account_user(request, session)
     if user is None:
-        return _account_redirect("/cuenta/feed?ok=sin_sesion")
+        return _account_redirect("/comunidad?ok=sin_sesion")
     if not verify_csrf(token, csrf_presented):
         raise HTTPException(status_code=403, detail="Token CSRF invalido.")
 
@@ -2724,11 +2762,11 @@ def feed_toggle_like(
             session, user=user, post_id=post_id, kind=kind
         )
     except social_graph.SocialGraphError as exc:
-        return _account_redirect(f"/cuenta/feed?ok={exc.code}")
+        return _account_redirect(f"/comunidad?ok={exc.code}")
 
     if request.headers.get("x-requested-with", "").lower() == "fetch":
         return JSONResponse(state)
-    return _account_redirect("/cuenta/feed?ok=reaccionado")
+    return _account_redirect("/comunidad?ok=reaccionado")
 
 
 @app.post("/cuenta/feed/{post_id}/guardar", response_class=HTMLResponse)
@@ -2751,18 +2789,18 @@ def feed_toggle_save(
 
     user, token = _account_user(request, session)
     if user is None:
-        return _account_redirect("/cuenta/feed?ok=sin_sesion")
+        return _account_redirect("/comunidad?ok=sin_sesion")
     if not verify_csrf(token, csrf_presented):
         raise HTTPException(status_code=403, detail="Token CSRF invalido.")
 
     try:
         state = social_graph.toggle_save(session, user=user, post_id=post_id)
     except social_graph.SocialGraphError as exc:
-        return _account_redirect(f"/cuenta/feed?ok={exc.code}")
+        return _account_redirect(f"/comunidad?ok={exc.code}")
 
     if request.headers.get("x-requested-with", "").lower() == "fetch":
         return JSONResponse(state)
-    return _account_redirect("/cuenta/feed?ok=guardado")
+    return _account_redirect("/comunidad?ok=guardado")
 
 
 @app.post("/cuenta/feed/{post_id}/compartir", response_class=HTMLResponse)
@@ -2797,11 +2835,11 @@ def feed_record_share(
     try:
         state = social_graph.record_share(session, post_id=post_id, user=user)
     except social_graph.SocialGraphError as exc:
-        return _account_redirect(f"/cuenta/feed?ok={exc.code}")
+        return _account_redirect(f"/comunidad?ok={exc.code}")
 
     if request.headers.get("x-requested-with", "").lower() == "fetch":
         return JSONResponse(state)
-    return _account_redirect("/cuenta/feed?ok=compartido")
+    return _account_redirect("/comunidad?ok=compartido")
 
 
 @app.post("/cuenta/feed/{post_id}/comentar", response_class=HTMLResponse)
@@ -2819,15 +2857,15 @@ def feed_add_comment(
 
     user, token = _account_user(request, session)
     if user is None:
-        return _account_redirect("/cuenta/feed?ok=sin_sesion")
+        return _account_redirect("/comunidad?ok=sin_sesion")
     if not verify_csrf(token, csrf_presented):
         raise HTTPException(status_code=403, detail="Token CSRF invalido.")
 
     try:
         social_graph.add_comment(session, user=user, post_id=post_id, body=body)
     except social_graph.SocialGraphError as exc:
-        return _account_redirect(f"/cuenta/feed?ok={exc.code}")
-    return _account_redirect("/cuenta/feed?ok=comentado")
+        return _account_redirect(f"/comunidad?ok={exc.code}")
+    return _account_redirect("/comunidad?ok=comentado")
 
 
 @app.post("/cuenta/perfil/{user_id}/seguir", response_class=HTMLResponse)
@@ -2878,62 +2916,17 @@ def profile_unfollow(
 
 
 @app.get("/cuenta/feed", response_class=HTMLResponse)
-def feed_publish_page(
-    request: Request,
-    session: Session = Depends(get_session),
-) -> Response:
-    """Superficie de publicacion del feed, dentro de ``/cuenta``.
+def feed_publish_page(request: Request) -> Response:
+    """Alias historico: el unico muro es ``/comunidad``.
 
-    Vive bajo ``/cuenta`` porque es el panel de la cuenta, no porque la cookie
-    este acotada a ese prefijo: la cookie de sesion se sirve desde ``/`` para
-    que la consola (``/galaxy``) tambien la reciba. La lectura publica del feed
-    no necesita sesion y vive en ``/``. Sin sesion se manda al alta.
+    Las acciones (publicar, reaccionar, comentar, borrar) siguen viviendo en
+    ``/cuenta/feed/*``; solo la pagina de lectura se consolido para que no
+    existan dos feeds distintos. Se conserva la query para que el aviso
+    ``?ok=`` llegue al muro.
     """
-    limited = _public_limit(request, write=False)
-    if limited is not None:
-        return limited
-
-    user, token = _account_user(request, session)
-    if user is None:
-        return _account_redirect("/cuenta")
-
-    ok = request.query_params.get("ok", "")
-    message, message_kind = _feed_message(ok)
-    posts = social_feed.feed(session)
-    counts = social_graph.social_counts_for(
-        session, [int(p["id"]) for p in posts], viewer_id=user.id
-    )
-    # El hilo de comentarios se resuelve solo para las publicaciones del panel,
-    # que son pocas: el feed publico no paga esta consulta por tarjeta.
-    for post in posts:
-        entry = counts.setdefault(int(post["id"]), {})
-        entry["comment_list"] = social_graph.comments_for(session, int(post["id"]))
-    bell, unread = _bell(session, user)
-    # Quien sigue el visitante, restringido a los autores que aparecen en el
-    # feed. Se resuelve en una consulta y no en N: el feed puede traer decenas
-    # de publicaciones de autores distintos.
-    author_ids = {
-        int((p.get("author") or {}).get("id") or 0) for p in posts
-    }
-    author_ids.discard(0)
-    follow_map = social_graph.following_map(session, viewer_id=user.id, ids=author_ids)
-    return HTMLResponse(
-        feed_page.feed_page(
-            posts=posts,
-            user=_user_chip(request, session),
-            csrf=csrf_token(token),
-            provider_available=public_portal.has_authorized_provider(),
-            allowed_regions=list(settings.allowed_regions),
-            message=message,
-            message_kind=message_kind,
-            social=counts,
-            can_interact=True,
-            nonce=getattr(getattr(request, "state", None), "csp_nonce", ""),
-            notifications=bell,
-            unread=unread,
-            follow_targets=follow_map,
-        )
-    )
+    query = request.url.query
+    target = "/comunidad" + (f"?{query}" if query else "")
+    return RedirectResponse(url=target, status_code=308)
 
 
 @app.get("/consulta", response_class=HTMLResponse)
@@ -2954,7 +2947,6 @@ def public_profile_page(
     return HTMLResponse(
         galaxy_app.app_shell(
             nonce=getattr(request.state, "csp_nonce", ""),
-            payment_mode=plans.payment_mode(),
             user=_user_chip(request, session),
             **_galaxy_uid_form(request),
         )
@@ -3076,6 +3068,56 @@ def public_profile_endpoint(
 
 
 @app.get("/perfiles", response_class=HTMLResponse)
+def profiles_endpoint(
+    request: Request, session: Session = Depends(get_session)
+) -> HTMLResponse:
+    """Perfiles: una sola página canónica con portada, métricas y pestañas.
+
+    Antes era un alias a ``/#perfiles``, una segunda vista dentro de la consola.
+    Ahora es la sección real: si hay sesión muestra la ficha de la cuenta con
+    Publicaciones, Media/Videos, Información y Actividad; sin sesión muestra una
+    ficha de invitado que invita a crear cuenta. ``/u/<id>`` sigue siendo el
+    perfil público de otra persona.
+    """
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+
+    user, token = _account_user(request, session)
+    notifications = None
+    unread = 0
+    csrf = ""
+    referral = None
+    social = None
+    missions_data = None
+    posts: list[dict] = []
+    if user is not None:
+        notifications, unread = _bell(session, user)
+        csrf = csrf_token(token)
+        referral = referrals.stats_for(session, user)
+        social = social_feed.counts_for_user(session, user.id)
+        missions.credit_instant(session, user.id, "d_explorador")
+        missions_data = missions.snapshot(session, user.id)
+        posts = social_feed.posts_for_user(session, user.id)
+
+    return HTMLResponse(
+        galaxy_app.profiles_page(
+            nonce=getattr(request.state, "csp_nonce", ""),
+            credits=int(user.credits_balance) if user else None,
+            user=_user_chip(request, session),
+            referral=referral,
+            social=social,
+            recent=_recent_activity(session),
+            missions_data=missions_data,
+            csrf=csrf,
+            feed_posts=posts,
+            notifications=notifications,
+            unread=unread,
+        )
+    )
+
+
+@app.get("/directorio", response_class=HTMLResponse)
 def profiles_directory(
     request: Request, session: Session = Depends(get_session)
 ) -> HTMLResponse:
@@ -3335,10 +3377,14 @@ def _user_chip(request: Request, session: Session) -> dict | None:
 
     mute = mod_ops.mute_state(user)
     return {
+        "id": int(user.id),
         "display_name": user.display_name or "",
         "first_name": user.first_name or "",
         "email": user.email or "",
         "avatar": user.avatar or "",
+        "cover": user.cover or "",
+        "frame": user.frame or "",
+        "bio": user.bio or "",
         "is_verified": bool(user.is_verified),
         "is_moderator": bool(user.is_moderator),
         "muted": bool(mute["muted"]),
@@ -3419,6 +3465,180 @@ def _set_account_cookie(response: Response, user: User) -> None:
         samesite="lax",
         secure=settings.session_cookie_secure,
         path="/",
+    )
+
+
+@app.get("/explorar", response_class=HTMLResponse)
+def explore_endpoint(
+    request: Request,
+    q: str = Query("", max_length=80),
+    session: Session = Depends(get_session),
+) -> HTMLResponse:
+    """Explorar: punto de entrada real a clips, creadores y secciones."""
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    user, _token = _account_user(request, session)
+    bell, unread = _bell(session, user)
+    people = [
+        {
+            "id": int(person.id),
+            "name": profile_page.nickname_for(
+                {"display_name": person.display_name, "first_name": person.first_name}
+            ),
+            "avatar": str(person.avatar or ""),
+        }
+        for person in community_pages.verified_accounts(session, limit=8)
+    ]
+    return HTMLResponse(
+        griid2_pages.explore_page(
+            user=_user_chip(request, session),
+            notifications=bell,
+            unread=unread,
+            query=q,
+            people=people,
+            clips=social_feed.feed(session, limit=4, videos_only=True),
+            missions_data=missions.snapshot(session, user.id) if user is not None else None,
+            catalog=missions.MISSIONS,
+        )
+    )
+
+
+@app.get("/publicar")
+def publish_endpoint() -> RedirectResponse:
+    """Publicar reutiliza el compositor real de Comunidad."""
+    return RedirectResponse("/comunidad?compose=1", status_code=303)
+
+
+@app.get("/monedas")
+def coins_endpoint() -> RedirectResponse:
+    """Monedas es el monedero real de la cuenta."""
+    return RedirectResponse("/cuenta", status_code=303)
+
+
+@app.get("/misiones", response_class=HTMLResponse)
+def missions_endpoint(
+    request: Request, session: Session = Depends(get_session)
+) -> HTMLResponse:
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    user, token = _account_user(request, session)
+    bell, unread = _bell(session, user)
+    snapshot = missions.snapshot(session, user.id) if user is not None else None
+    ok = request.query_params.get("ok") == "1"
+    error = request.query_params.get("error", "")
+    notice, notice_kind = ("", "")
+    if ok:
+        notice, notice_kind = ("Recompensa acreditada en tu monedero.", "ok")
+    elif error:
+        notice, notice_kind = (
+            "No se pudo cobrar: la misión no está completa, ya fue cobrada o no existe.",
+            "bad",
+        )
+    return HTMLResponse(
+        griid2_pages.missions_page(
+            user=_user_chip(request, session),
+            missions_data=snapshot,
+            csrf=csrf_token(token) if user is not None else "",
+            notifications=bell,
+            unread=unread,
+            notice=notice,
+            notice_kind=notice_kind,
+            catalog=missions.MISSIONS,
+        )
+    )
+
+
+@app.post("/misiones/cobrar")
+def missions_claim_form(
+    request: Request,
+    mission_key: str = Form(""),
+    csrf_token: str = Form(""),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Cobro de misión desde la página, sin JavaScript."""
+    user, token = _account_user(request, session)
+    if user is None:
+        return RedirectResponse("/cuenta/entrar", status_code=303)
+    if not verify_csrf(token, csrf_token):
+        return RedirectResponse("/misiones?error=csrf", status_code=303)
+    try:
+        missions.claim(session, user.id, mission_key)
+    except missions.MissionError as exc:
+        return RedirectResponse(f"/misiones?error={quote(exc.code)}", status_code=303)
+    return RedirectResponse("/misiones?ok=1", status_code=303)
+
+
+@app.get("/notificaciones", response_class=HTMLResponse)
+def notifications_endpoint(
+    request: Request, session: Session = Depends(get_session)
+) -> HTMLResponse:
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    user, _token = _account_user(request, session)
+    bell, unread = _bell(session, user)
+    items = notifications_mod.collect(session, user.id) if user is not None else None
+    return HTMLResponse(
+        griid2_pages.notifications_page(
+            user=_user_chip(request, session),
+            items=items,
+            notifications=bell,
+            unread=unread,
+        )
+    )
+
+
+@app.get("/torneos", response_class=HTMLResponse)
+def tournaments_endpoint(
+    request: Request, session: Session = Depends(get_session)
+) -> HTMLResponse:
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    user, _token = _account_user(request, session)
+    bell, unread = _bell(session, user)
+    return HTMLResponse(
+        griid2_pages.tournaments_page(
+            user=_user_chip(request, session), notifications=bell, unread=unread
+        )
+    )
+
+
+@app.get("/recompensas", response_class=HTMLResponse)
+def rewards_endpoint(
+    request: Request, session: Session = Depends(get_session)
+) -> HTMLResponse:
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    user, _token = _account_user(request, session)
+    bell, unread = _bell(session, user)
+    return HTMLResponse(
+        griid2_pages.rewards_page(
+            user=_user_chip(request, session),
+            balance=int(user.credits_balance) if user is not None else None,
+            missions_data=missions.snapshot(session, user.id) if user is not None else None,
+            notifications=bell,
+            unread=unread,
+        )
+    )
+
+
+@app.get("/servicios", response_class=HTMLResponse)
+def services_endpoint(
+    request: Request, session: Session = Depends(get_session)
+) -> HTMLResponse:
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    user, _token = _account_user(request, session)
+    bell, unread = _bell(session, user)
+    return HTMLResponse(
+        griid2_pages.services_page(
+            user=_user_chip(request, session), notifications=bell, unread=unread
+        )
     )
 
 
@@ -4680,17 +4900,18 @@ def account_notifications_seen(
 
 
 @app.get("/galaxy", response_class=HTMLResponse)
-def galaxy_console(request: Request, session: Session = Depends(get_session)) -> HTMLResponse:
-    """Premium public UID console (M70). Static HTML + one nonce-script."""
-    return _galaxy_console_response(request, session)
+def galaxy_console(request: Request) -> Response:
+    """Alias historico de la consola: la raiz es la unica vista."""
+    query = request.url.query
+    return RedirectResponse(url="/" + (f"?{query}" if query else ""), status_code=308)
 
 
 def _galaxy_console_response(request: Request, session: Session) -> HTMLResponse:
     """Documento de la consola avanzada: la superficie principal del sitio.
 
-    Es la misma respuesta para ``/``, ``/index`` y ``/galaxy``: la raiz ya no es
-    una portada intermedia con un boton que salta a la consola, sino la consola
-    misma. El flujo anonimo sigue vivo en ``/portal``.
+    Solo la raiz ``/`` renderiza esta vista. ``/index`` y ``/galaxy`` son alias
+    que redirigen aqui, para que no existan dos copias de la consola. El flujo
+    anonimo sigue vivo en ``/portal``.
     """
     limited = _public_limit(request, write=False)
     if limited is not None:
@@ -4731,11 +4952,9 @@ def _galaxy_console_response(request: Request, session: Session) -> HTMLResponse
     return HTMLResponse(
         galaxy_app.app_shell(
             nonce=nonce,
-            payment_mode=plans.payment_mode(),
             credits=int(user.credits_balance) if user else None,
             signed_in=user is not None,
             user=_user_chip(request, session),
-            feed_posts=social_feed.feed(session, limit=12),
             official_posts=social_feed.feed(session, limit=6, official_only=True),
             weekly=clips.week_summary(session),
             hall=hall,
@@ -4787,7 +5006,6 @@ def galaxy_submit_endpoint(
                     nonce=getattr(request.state, "csp_nonce", ""),
                     message=exc.message,
                     message_kind="bad",
-                    payment_mode=plans.payment_mode(),
                     user=_user_chip(request, session),
                     **_galaxy_uid_form(request),
                 ),

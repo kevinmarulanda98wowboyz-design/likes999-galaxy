@@ -97,7 +97,7 @@ _SECTIONS: tuple[tuple[str, tuple[tuple[str, str, str, str], ...]], ...] = (
                 "users",
                 "Directorio social",
                 "Cuentas oficiales de la comunidad GRIID.",
-                "/perfiles",
+                "/directorio",
             ),
         ),
     ),

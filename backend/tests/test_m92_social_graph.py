@@ -474,7 +474,9 @@ class TestRoutes:
         r = client.get("/galaxy")
         assert r.status_code == 200
         body = r.text
-        # El feed vive dentro de Inicio: no es una pestana aparte, es el inicio.
-        assert 'id="feed-home"' in body
-        assert 'data-go="inicio"' in body
+        # El feed ya no se duplica dentro de la consola: la pestana Comunidad
+        # navega a la unica pagina canonica, /comunidad.
+        assert 'href="/comunidad"' in body
+        assert 'id="scr-comunidad"' not in body
+        assert 'href="/perfiles"' in body
         assert 'id="scr-inicio"' in body

@@ -110,8 +110,8 @@ PREMIUM_STYLE = r"""
  --grad-feat:linear-gradient(145deg,#231d10 0%,#0b0b0a 48%,#241a0a 100%);
  --glow:0 0 12px rgba(230,193,105,.38);
  --tabh:56px;
- --fbody:'Inter','Roboto',system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
- --fcond:'Barlow Condensed','Roboto Condensed','Arial Narrow',system-ui,sans-serif;
+ --fbody:'Inter','Plus Jakarta Sans','Roboto',system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+ --fcond:'Inter','Plus Jakarta Sans','Roboto',system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
  /* Escala tipografica unica (M75). Antes la hoja usaba 27 tamanos distintos
     (9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5, 13, 13.5, ...) sin criterio: la misma
     jerarquia se pintaba a 12, 12.5 y 13 px segun la pantalla, que es lo que
@@ -1829,6 +1829,82 @@ body[data-shell="app"] .hero img{border-radius:inherit}
  font-size:12.5px;font-weight:700;color:var(--gold2);text-decoration:none}
 .bellpanel .bfoot:hover{border-color:var(--gold2);background:rgba(230,193,105,.1);
  text-decoration:none}
+
+/* --- Perfil social tipo pagina: pestanas sin JavaScript ------------------ */
+.pftabs{position:relative;margin-top:14px}
+.pftabin{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.pftabbar{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);
+ scrollbar-width:none}
+.pftabbar::-webkit-scrollbar{display:none}
+.pftabbar label{cursor:pointer;flex:0 0 auto;padding:10px 13px;color:var(--dim);
+ font-size:var(--t-sm,13.5px);font-weight:700;line-height:1.2;white-space:nowrap;
+ border-bottom:2px solid transparent;transition:color .16s,border-color .16s}
+.pftabbar label:hover{color:var(--gold2)}
+@media(max-width:560px){
+ /* Cuatro etiquetas completas caben en un telefono de 390 px si el texto
+    baja un punto: "Actividad" deja de quedar fuera del carril. */
+ .pftabbar label{font-size:11px;padding:9px 5px;letter-spacing:0}
+}
+#pftab-posts:checked~.pftabbar label[for="pftab-posts"],
+#pftab-media:checked~.pftabbar label[for="pftab-media"],
+#pftab-info:checked~.pftabbar label[for="pftab-info"],
+#pftab-activity:checked~.pftabbar label[for="pftab-activity"]{
+ color:var(--gold2);border-bottom-color:var(--gold2)}
+.pfpanes{margin-top:14px}
+.pfpane{display:none}
+#pftab-posts:checked~.pfpanes #pane-posts,
+#pftab-media:checked~.pfpanes #pane-media,
+#pftab-info:checked~.pfpanes #pane-info,
+#pftab-activity:checked~.pfpanes #pane-activity{display:block}
+.pfmedia-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));
+ gap:10px}
+.pfmedia{position:relative;display:block;overflow:hidden;border-radius:14px;
+ border:1px solid var(--line);background:var(--nav-item);text-decoration:none;
+ color:var(--txt);min-height:120px}
+.pfmedia img,.pfmedia video{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;
+ background:#050608}
+.pfmedia span{display:block;padding:8px 10px;font-size:var(--t-xs,12px);line-height:1.35;
+ color:var(--dim);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;
+ -webkit-box-orient:vertical}
+.pfmedia:hover{border-color:var(--gold2);text-decoration:none}
+.pfinfo{display:grid;gap:8px}
+.pfinfo-row{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;
+ padding:10px 0;border-bottom:1px solid var(--line)}
+.pfinfo-row:last-child{border-bottom:0}
+.pfinfo-k{color:var(--dim);font-size:var(--t-xs,12px);font-weight:650}
+.pfinfo-v{color:var(--txt);font-size:var(--t-sm,13.5px);font-weight:700;text-align:right;
+ overflow-wrap:anywhere}
+.pfactivity{display:grid;gap:2px}
+.pfrow{display:flex;align-items:center;gap:11px;padding:10px 2px;
+ border-bottom:1px solid var(--line)}
+.pfrow:last-of-type{border-bottom:0}
+.pfrow-ic{flex:0 0 30px;width:30px;height:30px;border-radius:9px;display:grid;
+ place-items:center;background:rgba(230,193,105,.10);color:var(--gold2)}
+.pfrow-ic svg{width:15px;height:15px}
+.pfrow-tx{min-width:0;flex:1;display:flex;flex-direction:column}
+.pfrow-n{font-size:var(--t-sm,12.5px);font-weight:700;color:var(--txt)}
+.pfrow-b{font-size:var(--t-xs,11px);color:var(--dim2);overflow:hidden;
+ text-overflow:ellipsis;white-space:nowrap}
+.pfrow-when{margin-left:auto;color:var(--dim2);font-size:var(--t-xs,12px);
+ font-variant-numeric:tabular-nums;white-space:nowrap}
+.pf-bio{margin:10px 0 0;color:var(--dim);font-size:var(--t-sm,13.5px);line-height:1.55;
+ max-width:70ch}
+.pf-empty .abtn{margin-top:10px}
+/* Muro: filtros superiores */
+.gx-tabs{display:flex;gap:4px;overflow-x:auto;margin:0 0 14px;padding:4px;
+ border:1px solid var(--gx-line-soft);border-radius:14px;background:var(--gx-card);
+ scrollbar-width:none}
+.gx-tabs::-webkit-scrollbar{display:none}
+.gx-tabs a{flex:0 0 auto;padding:9px 14px;border-radius:10px;color:var(--gx-dim2);
+ font-size:var(--t-sm,13.5px);font-weight:700;text-decoration:none;white-space:nowrap}
+.gx-tabs a:hover{color:var(--gx-txt);background:rgba(255,255,255,.05)}
+.gx-tabs a.on{color:#231703;background:linear-gradient(180deg,#ffe9b8,#e6c169 62%,#c9a34d);
+ box-shadow:0 4px 14px -8px rgba(230,193,105,.8)}
+@media(max-width:560px){.gx-tabs a{padding:8px 11px;font-size:var(--t-xs,12px)}}
+/* --- Contadores estables y titulos limpios ------------------------------- */
+.cnum,.coin,.pf-stat b,.pfsocial b,.gx-rtotal,.mscount b,.gxstat .v,
+.wkpass-metric .v,.pfinfo-v,.pfrow-when{font-variant-numeric:tabular-nums}
+.gx-title,.lvl1,.pfname,.pfsec,.pf-name{font-style:normal;letter-spacing:-.02em}
 """
 
 SHELL_CSS = r"""
@@ -1890,7 +1966,7 @@ body[data-shell="app"] .appbar .inner{max-width:480px}
 .bname i{font-style:normal;-webkit-text-fill-color:var(--gold2);color:var(--gold2)}
 .bsub{font-size:10.5px;letter-spacing:.3em;text-transform:uppercase;
  color:var(--dim2);margin-top:3px}
-.appbar nav.menu{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.appbar nav.menu{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto;flex:0 0 auto}
 .appbar nav.menu a{padding:8px 13px;border-radius:11px;border:1px solid transparent;
  color:var(--dim);font-size:13.5px;font-weight:600;white-space:nowrap;
  text-decoration:none;transition:color .15s,background .15s,border-color .15s}
@@ -2541,6 +2617,10 @@ body[data-shell="app"] .tabdock{display:none}
 .tabdock a svg{width:19px;height:19px}
 .tabdock a[aria-current="page"]{color:#e6c169}
 .tabdock a[aria-current="page"] svg{filter:drop-shadow(0 0 6px rgba(230,193,105,.6))}
+.tabdock a[href="/publicar"]{color:var(--gold2)}
+.tabdock a[href="/publicar"] svg{width:30px;height:30px;padding:6px;border-radius:11px;
+ background:var(--grad-button);color:#1a1408;
+ box-shadow:0 0 16px rgba(230,193,105,.28),inset 0 1px 0 rgba(255,255,255,.35)}
 @media(prefers-reduced-motion:reduce){.tabdock a{transition:none}}
 """
 
@@ -2778,11 +2858,239 @@ button:active,a:active,.gx-btn:active,.abtn:active{transition:transform .08s eas
  .settools{grid-template-columns:1fr;padding:6px 12px 14px}}
 """
 
+_M110_CSS = r"""
+/* --- M110: moneda PNG, marca y cabecera movil ---------------------------- */
+.coin .cicon{width:26px;height:26px}
+.coin .cicon img{display:block;width:26px;height:26px;object-fit:contain}
+.coinfab .cfsym{position:absolute;inset:0;display:grid;place-items:center;z-index:2;
+ font:800 20px/1 var(--fcond);color:#6b4705;pointer-events:none;
+ text-shadow:0 1px 0 rgba(255,246,216,.82),0 -1px 1px rgba(60,38,0,.7)}
+/* La moneda real es el PNG 3D: el disco CSS queda solo como respaldo si la
+   imagen no carga. El filtro separa la pieza del fondo sin tapar el contenido. */
+.coinfab{background:transparent;border:0;box-shadow:none;
+ right:max(14px,env(safe-area-inset-right));
+ bottom:calc(var(--tabh) + 18px + env(safe-area-inset-bottom))}
+.coinfab .cficon{width:52px;height:52px;background:none;box-shadow:none;
+ filter:drop-shadow(0 10px 12px rgba(0,0,0,.6))
+  drop-shadow(0 0 10px rgba(230,193,105,.38))}
+.coinfab .cficon img{display:block;width:100%;height:100%;object-fit:contain}
+.coin3d{display:inline-block;flex:0 0 auto;background-position:center;
+ background-repeat:no-repeat;background-size:contain;vertical-align:middle}
+.coinfab .cficon .coin3d,.coin .cicon .coin3d{width:100%;height:100%}
+.coinfab .cficon::before,.coinfab .cficon::after{display:none}
+body[data-shell="app"] .coinfab{bottom:calc(var(--tabh) + 16px + env(safe-area-inset-bottom));
+ right:max(14px,env(safe-area-inset-right))}
+
+/* La marca no cede ni se parte: "GRIID" tiene que leerse entero. Lo que se
+   apaga en pantallas estrechas es el subtitulo y el texto de controles
+   secundarios, nunca las letras de la marca. */
+@media(max-width:480px){
+ .bmark{flex:0 0 auto;gap:6px;overflow:visible}
+ .bmark img{width:28px;height:28px}
+ .bname{font-size:14px;overflow:visible;text-overflow:clip;max-width:none}
+ .bsub{display:none}
+ .coin{padding:5px 9px 5px 7px;gap:6px}
+ .coin .dim2{display:none}
+}
+@media(max-width:400px){
+ .appbar .live{font-size:0;padding:5px;width:26px;height:26px;justify-content:center}
+ .appbar .live .dot{width:7px;height:7px}
+ .appbar .cta span{display:none}
+ .appbar .cta{padding:6px;width:30px;height:30px;justify-content:center}
+}
+"""
+
 #: La hoja unica del sitio: el estilo premium mas el armazon compartido. El
 #: ultimo pase es la capa AAA (movimiento comun, elevacion 3D, patron HUD), que
 #: se anade al final para refinar lo anterior sin reescribirlo; detras van las
 #: capas de paneles (Planes e Historial) y social (Comunidad y Perfil), que
 #: consumen los tokens que define la AAA.
+_GRIID2_CSS = r"""
+.g2-page{max-width:760px;margin:0 auto;padding-bottom:96px}
+.g2-hero{position:relative;padding:22px;border:1px solid rgba(230,193,105,.34);
+ border-radius:var(--r-lg);background:
+ radial-gradient(90% 120% at 100% 0%,rgba(230,193,105,.20),transparent 55%),
+ linear-gradient(135deg,rgba(35,28,14,.94),rgba(13,14,18,.98));
+ overflow:hidden;margin-bottom:14px}
+.g2-hero::after{content:"";position:absolute;right:-28px;bottom:-40px;width:170px;
+ height:170px;border:1px solid rgba(230,193,105,.18);border-radius:50%}
+.g2-kicker{font-size:10px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;
+ color:var(--gold2)}
+.g2-hero h1{font-size:clamp(24px,5vw,34px);line-height:1.08;margin:7px 0 6px;
+ color:var(--txt)}
+.g2-hero p{margin:0;max-width:52ch;color:var(--dim);font-size:13.5px;line-height:1.6}
+.g2-page .appcard{background:linear-gradient(180deg,rgba(24,25,30,.94),rgba(12,13,17,.98));
+ border:1px solid var(--line);border-radius:var(--r-lg);padding:18px;margin:0 0 14px;
+ position:relative;overflow:hidden;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+.g2-page .appcard h2{font-size:16px;margin:0 0 6px;color:var(--txt)}
+.g2-page .appcard .lead{color:var(--dim);font-size:13px;line-height:1.6;margin:0}
+.g2-page .pfacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+ gap:10px;margin-top:13px}
+.g2-page .pfacts .abtn{width:100%;justify-content:center;text-align:center;min-height:42px}
+.g2-page .field-label input{width:100%;margin-top:6px;padding:11px 12px;border-radius:10px;
+ border:1px solid var(--line);background:rgba(8,9,12,.72);color:var(--txt)}
+.g2-page .field-label{gap:4px}
+.g2-page .pfrow{display:flex;align-items:center;gap:12px;padding:12px 0;
+ border-bottom:1px solid var(--line)}
+.g2-page .pfrow:last-child{border-bottom:0}
+.g2-page .pfrow-tx{display:grid;gap:3px;flex:1;min-width:0}
+.g2-page .pfrow-n{font-weight:700;color:var(--txt)}
+.g2-page .pfrow-b{font-size:12px;color:var(--dim2)}
+.g2-page .pfrow form{margin:0}
+.g2-sec{margin:0 0 14px}
+.g2-sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 6px}
+.g2-sec-head h2{font-size:16px;margin:0;color:var(--txt)}
+.g2-sec-head span{font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--gold2)}
+.g2-note{color:var(--dim2);font-size:12px;line-height:1.5;margin:0 0 10px}
+.g2-missions{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.g2-mission{display:grid;gap:5px;padding:14px;border:1px solid var(--line);
+ border-radius:var(--r-lg);background:rgba(18,19,24,.85)}
+.g2-mission.locked{opacity:.85}
+.g2-mission-top{display:flex;justify-content:space-between;gap:8px}
+.g2-mission-name{font-weight:700;color:var(--txt)}
+.g2-reward{color:var(--gold2);font-weight:800}
+.g2-mission-detail{color:var(--dim);font-size:12.5px;line-height:1.45;margin:0}
+.g2-mission-goal{margin:0;font-size:var(--fs-xs);color:var(--muted)}
+
+/* --- Kit GRIID 2.0: tarjetas, historias, clips y estados ---------------- */
+.g2-hero{isolation:isolate}
+.g2-hero-mark{position:absolute;right:18px;top:16px;width:42px;height:42px;
+ display:grid;place-items:center;border:1px solid rgba(230,193,105,.35);
+ border-radius:14px;background:rgba(230,193,105,.08);color:var(--gold2);
+ box-shadow:0 0 22px rgba(230,193,105,.12)}
+.g2-hero-mark svg{width:23px;height:23px}
+.g2-hero h1{max-width:12ch}
+.g2-banner{display:flex;align-items:center;gap:12px;text-decoration:none;
+ padding:13px 15px;margin:0 0 14px;border:1px solid rgba(230,193,105,.42);
+ border-radius:var(--r-lg);background:
+ radial-gradient(120% 160% at 100% 50%,rgba(230,193,105,.17),transparent 55%),
+ linear-gradient(110deg,rgba(42,33,15,.96),rgba(15,16,20,.98));
+ box-shadow:0 18px 40px -34px rgba(0,0,0,.95)}
+.g2-banner-art{flex:0 0 42px;width:42px;height:42px;border-radius:13px;
+ display:grid;place-items:center;background:var(--grad-button);color:#1a1408;
+ box-shadow:0 0 18px rgba(230,193,105,.22)}
+.g2-banner-art svg{width:22px;height:22px}
+.g2-banner-copy{display:grid;gap:3px;flex:1;min-width:0}
+.g2-banner-copy strong{color:var(--txt);font-size:var(--t-h3)}
+.g2-banner-copy small{color:var(--dim);font-size:var(--t-sm);line-height:1.4}
+.g2-banner-arrow{color:var(--gold2);font-size:var(--t-h1);line-height:1}
+.g2-summary{padding:16px;margin:0 0 14px;border:1px solid rgba(230,193,105,.34);
+ border-radius:var(--r-lg);background:linear-gradient(135deg,rgba(38,30,15,.9),rgba(13,14,18,.98))}
+.g2-summary-top{display:flex;align-items:center;justify-content:space-between;gap:10px;
+ margin-bottom:9px}
+.g2-summary-top strong{color:var(--gold2);font-size:var(--t-h2);font-variant-numeric:tabular-nums}
+.g2-summary-note{margin:8px 0 0;color:var(--dim);font-size:var(--t-sm);line-height:1.5}
+.g2-progress{display:block;width:100%;height:9px;border:0;border-radius:999px;
+ overflow:hidden;background:var(--line);appearance:none;-webkit-appearance:none}
+.g2-progress::-webkit-progress-bar{background:var(--line);border-radius:999px}
+.g2-progress::-webkit-progress-value{border-radius:999px;
+ background:linear-gradient(90deg,var(--gold3),var(--gold2))}
+.g2-progress::-moz-progress-bar{border-radius:999px;
+ background:linear-gradient(90deg,var(--gold3),var(--gold2))}
+.g2-stories-sec{margin-bottom:16px}
+.g2-stories{display:flex;gap:13px;overflow:auto;padding:3px 1px 8px;scrollbar-width:none}
+.g2-stories::-webkit-scrollbar{display:none}
+.g2-story{flex:0 0 70px;display:grid;justify-items:center;gap:6px;text-decoration:none;color:var(--txt)}
+.g2-story-ring{width:60px;height:60px;border-radius:50%;padding:3px;
+ border:2px solid var(--gold2);box-shadow:0 0 15px rgba(230,193,105,.18);
+ display:grid;place-items:center;overflow:hidden;background:rgba(8,9,12,.9)}
+.g2-story-ring svg{width:100%;height:100%;border-radius:50%;display:block}
+.g2-story small{font-size:var(--t-xs);color:var(--dim);max-width:68px;overflow:hidden;
+ text-overflow:ellipsis;white-space:nowrap;text-align:center}
+.g2-story:hover small{color:var(--gold2)}
+.g2-link{color:var(--gold2);font-size:var(--t-xs);font-weight:700;text-decoration:none}
+.g2-sec-tag{font-size:var(--t-xs);letter-spacing:.12em;text-transform:uppercase;
+ color:var(--gold2);font-weight:800}
+.g2-clip-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.g2-clip{position:relative;display:block;aspect-ratio:9/13;overflow:hidden;
+ border:1px solid var(--line);border-radius:var(--r);background:
+ radial-gradient(100% 120% at 50% 0%,rgba(230,193,105,.15),transparent 58%),
+ linear-gradient(160deg,rgba(31,29,24,.96),rgba(9,10,13,.99));
+ text-decoration:none;color:var(--txt);box-shadow:0 16px 34px -28px rgba(0,0,0,.95)}
+.g2-clip img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.g2-clip::after{content:"";position:absolute;inset:38% 0 0;
+ background:linear-gradient(transparent,rgba(0,0,0,.82))}
+.g2-clip-ph{position:absolute;inset:0;display:grid;place-items:center;color:var(--gold2);
+ opacity:.85}
+.g2-clip-ph svg{width:38px;height:38px}
+.g2-clip-body{position:absolute;z-index:1;inset:auto 0 0;display:grid;gap:3px;padding:11px}
+.g2-clip-body b{font-size:var(--t-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g2-clip-body small{font-size:var(--t-xs);color:var(--dim);line-height:1.35;
+ display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.g2-clip-meta{font-size:var(--t-xs);color:var(--gold2);font-weight:700}
+.g2-empty{padding:22px 16px;border:1px dashed rgba(230,193,105,.32);
+ border-radius:var(--r);background:rgba(18,19,24,.55);text-align:center}
+.g2-empty b{color:var(--txt);font-size:var(--t-h3)}
+.g2-empty p{margin:5px 0 0;color:var(--dim);font-size:var(--t-sm);line-height:1.5}
+.g2-chips{display:flex;gap:8px;overflow:auto;margin:0 0 14px;padding:2px 0;
+ scrollbar-width:none}
+.g2-chips::-webkit-scrollbar{display:none}
+.g2-chips a{flex:0 0 auto;border:1px solid var(--line);border-radius:999px;
+ padding:8px 13px;color:var(--dim);font-size:var(--t-xs);font-weight:700;
+ text-decoration:none;background:rgba(21,22,26,.8)}
+.g2-chips a.on{border-color:rgba(230,193,105,.5);color:var(--gold2);
+ background:rgba(230,193,105,.1);box-shadow:inset 0 0 0 1px rgba(230,193,105,.08)}
+.g2-link-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.g2-link-card{margin:0}
+.g2-mission-row{align-items:flex-start}
+.g2-mission-ic{flex:0 0 36px;width:36px;height:36px;border-radius:11px;
+ display:grid;place-items:center;background:rgba(230,193,105,.1);color:var(--gold2);
+ border:1px solid rgba(230,193,105,.18)}
+.g2-mission-ic svg{width:18px;height:18px}
+.g2-mission{grid-template-columns:36px minmax(0,1fr);align-items:start}
+.g2-mission>.g2-mission-ic{grid-row:1 / span 3}
+.g2-mission-top{grid-column:2}
+.g2-mission-detail,.g2-mission-goal{grid-column:2}
+.g2-notif{display:flex;align-items:flex-start;gap:11px;padding:12px 0;
+ border-bottom:1px solid var(--line);text-decoration:none;color:var(--txt)}
+.g2-notif:last-child{border-bottom:0}
+.g2-notif-ic{flex:0 0 34px;width:34px;height:34px;border-radius:11px;
+ display:grid;place-items:center;background:rgba(230,193,105,.1);color:var(--gold2)}
+.g2-notif-ic svg{width:17px;height:17px}
+.g2-balance{padding:20px;margin:0 0 14px;border:1px solid rgba(230,193,105,.44);
+ border-radius:var(--r-lg);background:
+ radial-gradient(90% 130% at 95% 5%,rgba(230,193,105,.22),transparent 48%),
+ linear-gradient(135deg,rgba(42,33,15,.95),rgba(13,14,18,.99))}
+.g2-balance-num{display:flex;align-items:center;gap:11px;margin:8px 0 4px;
+ color:var(--txt);font-size:clamp(30px,7vw,42px);font-weight:800;
+ font-variant-numeric:tabular-nums;line-height:1}
+.g2-balance-num img{width:38px;height:38px;border-radius:50%}
+.g2-balance-note{margin:0;color:var(--dim);font-size:var(--t-sm)}
+.g2-reward-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
+ margin:0 0 14px}
+.g2-reward{display:grid;justify-items:start;gap:6px;padding:16px;border:1px solid var(--line);
+ border-radius:var(--r);background:linear-gradient(150deg,rgba(25,26,31,.96),rgba(11,12,16,.99));
+ text-decoration:none;color:var(--txt);transition:border-color .15s,transform .15s}
+.g2-reward:hover{border-color:rgba(230,193,105,.42);transform:translateY(-1px)}
+.g2-reward>span{color:var(--gold2)}
+.g2-reward>span svg{width:24px;height:24px}
+.g2-reward b{font-size:var(--t-sm)}
+.g2-reward small{font-size:var(--t-xs);color:var(--dim)}
+.g2-feature{padding:22px;border:1px solid rgba(230,193,105,.4);border-radius:var(--r-lg);
+ background:radial-gradient(90% 130% at 92% 5%,rgba(230,193,105,.2),transparent 45%),
+ linear-gradient(135deg,rgba(34,28,16,.96),rgba(13,14,18,.99));margin-bottom:14px}
+.g2-feature h2{margin:7px 0 7px;color:var(--txt);font-size:clamp(22px,5vw,30px)}
+.g2-feature p{margin:0;color:var(--dim);font-size:var(--t-sm);line-height:1.6;max-width:56ch}
+.g2-meta-chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.g2-meta-chips span{border:1px solid var(--line);border-radius:999px;padding:6px 10px;
+ color:var(--dim);font-size:var(--t-xs);background:rgba(255,255,255,.02)}
+.g2-tile-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.g2-tile{display:grid;gap:5px;padding:16px;border:1px solid var(--line);
+ border-radius:var(--r);background:linear-gradient(150deg,rgba(25,26,31,.96),rgba(11,12,16,.99));
+ text-decoration:none;color:var(--txt)}
+.g2-tile>span{color:var(--gold2)}
+.g2-tile>span svg{width:24px;height:24px}
+.g2-tile b{font-size:var(--t-sm)}
+.g2-tile small{font-size:var(--t-xs);color:var(--dim);line-height:1.45}
+.g2-notice{margin-top:0}
+
+@media(max-width:520px){
+ .g2-hero{padding:18px}
+ .g2-page .appcard{padding:15px}
+ .g2-page .pfacts{grid-template-columns:1fr}
+}
+"""
+
 PREMIUM_STYLE = (
     PREMIUM_STYLE
     + SHELL_CSS
@@ -2793,6 +3101,8 @@ PREMIUM_STYLE = (
     + PANELS_CSS
     + SOCIAL_CSS
     + FRAMES_CSS
+    + _M110_CSS
+    + _GRIID2_CSS
 )
 
 
@@ -2852,6 +3162,7 @@ _ICONS: dict[str, str] = {
     "mail": "M3 6h18v12H3V6Zm0 0l9 7 9-7",
     "eyeoff": "M4 4l16 16M10.6 6.1A8.8 8.8 0 0 1 12 6c5 0 8.7 4 9.8 6a13 13 0 0 1-3.4 4.1M6.6 7.9A13.4 13.4 0 0 0 2.2 12C3.3 14 7 18 12 18c1.3 0 2.5-.2 3.6-.6M9.9 9.9a3 3 0 0 0 4.2 4.2",
     "crosshair": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-6.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM12 1.5v4m0 13v4M1.5 12h4m13 0h4",
+    "plus": "M12 5v14M5 12h14",
 }
 
 
@@ -2995,6 +3306,22 @@ def badge(name: str) -> str:
     return f'<span class="icbadge" aria-hidden="true">{icon(name)}</span>'
 
 
+#: Renders con transparencia o detalle fino que se sirven como PNG optimizado.
+#: Las portadas fotograficas siguen en WebP, que es el formato mas eficiente
+#: para ese contenido; los iconos, el avatar y la moneda no.
+_PNG_ASSETS = frozenset(
+    {
+        "brand-logo-emblem",
+        "coin-3d",
+        "inventory-item-backpack",
+        "inventory-item-cap",
+        "inventory-item-jacket",
+        "inventory-item-motorcycle",
+        "profile-avatar-character",
+    }
+)
+
+
 def asset(name: str) -> str:
     """Ruta de un render local del tema, sin host externo ni extension.
 
@@ -3003,7 +3330,8 @@ def asset(name: str) -> str:
     no cambia al reexportarlo, asi que sin la marca el navegador reutilizaria la
     version vieja.
     """
-    return f"{DESIGN_ASSETS}/{name}.webp?v={esc(settings.revision)}"
+    ext = "png" if name in _PNG_ASSETS else "webp"
+    return f"{DESIGN_ASSETS}/{name}.{ext}?v={esc(settings.revision)}"
 
 
 def render(name: str, *, alt: str, cls: str = "rframe", tag: str = "") -> str:
@@ -3020,7 +3348,9 @@ def render(name: str, *, alt: str, cls: str = "rframe", tag: str = "") -> str:
     )
 
 
-def head(title: str, *, body_attrs: str = "", description: str = "") -> str:
+def head(
+    title: str, *, body_attrs: str = "", description: str = "", extra_css: str = ""
+) -> str:
     # Sharing metadata without an absolute URL: og:url/og:image would need a
     # public base URL the deployment has not declared, so only the URL-free tags
     # are emitted. A relative or guessed host in a preview card would be a lie.
@@ -3045,7 +3375,7 @@ def head(title: str, *, body_attrs: str = "", description: str = "") -> str:
         # Build marker, shared with every other page so "is this deploy current?"
         # is one grep away and cannot drift between surfaces.
         + build_meta()
-        + f"<title>{esc(title)}</title><style>{PREMIUM_STYLE}</style></head>"
+        + f"<title>{esc(title)}</title><style>{PREMIUM_STYLE}{extra_css}</style></head>"
         f"<body{body_attrs}>"
     )
 
@@ -3055,11 +3385,16 @@ def head(title: str, *, body_attrs: str = "", description: str = "") -> str:
 #: Herramientas): el menu no repite la navegacion, la amplia.
 _MENU_SECONDARY: tuple[tuple[str, str, str], ...] = (
     ("user", "Mi perfil", "/cuenta/perfil"),
-    ("crown", "Mi cuenta y creditos", "/cuenta"),
-    ("star", "Avatar y portada", "/cuenta/perfil#personalizacion"),
-    ("gear", "Preferencias del perfil", "/cuenta/perfil#preferencias"),
+    ("users", "Comunidad", "/comunidad"),
+    ("crown", "Mi cuenta y creditos", "/monedas"),
+    ("gift", "Misiones y recompensas", "/misiones"),
+    ("bell", "Notificaciones", "/notificaciones"),
+    ("crown", "Torneos", "/torneos"),
+    ("shieldstar", "Recompensas", "/recompensas"),
+    ("gear", "Servicios", "/servicios"),
+    ("archive", "Herramientas", "/herramientas"),
     ("shieldstar", "Sesiones y dispositivos", "/cuenta/sesiones"),
-    ("users", "Directorio social", "/perfiles"),
+    ("users", "Directorio social", "/directorio"),
     ("clock", "Historial de actividad", "/historial"),
     ("shield", "Centro de privacidad y actividad", "/privacidad"),
     ("cart", "Tienda / API Keys", "/vendedores"),
@@ -3177,7 +3512,7 @@ def notification_bell(
                 f'<span class="btx"><b>{esc(name)}</b> {esc(n.get("text"))}'
                 f'<span class="bmt">{esc(_ago(n.get("at")))}</span></span></a>'
             )
-        foot = '<a class="bfoot" href="/historial">Ver toda mi actividad</a>'
+        foot = '<a class="bfoot" href="/notificaciones">Ver todas las notificaciones</a>'
     else:
         rows = (
             '<p class="bempty">No tienes avisos por ahora. Cuando alguien te '
@@ -3294,11 +3629,10 @@ def header(
     # como acceso secundario, fuera del tramo que comparten ambas barras.
     links = (
         nav("/", "Inicio", "inicio")
-        + nav("/comunidad", "Comunidad", "comunidad")
-        + nav("/perfiles", "Perfiles", "perfiles")
-        + nav("/historial", "Historial", "historial")
-        + nav("/planes", "Planes", "planes")
-        + nav("/herramientas", "Herramientas", "herramientas")
+        + nav("/explorar", "Explorar", "explorar")
+        + nav("/publicar", "Publicar", "publicar")
+        + nav("/monedas", "Monedas", "monedas")
+        + nav("/perfiles", "Perfil", "perfiles")
     )
 
     nav_html = (
@@ -3388,20 +3722,9 @@ def coin_html(balance: int, *, href: str = "", label: str = "Creditos") -> str:
     """
     inner = (
         '<span class="cicon" aria-hidden="true">'
-        '<svg viewBox="0 0 24 24" width="16" height="16">'
-        "<defs>"
-        '<linearGradient id="ci-rim" x1=".1" y1="0" x2=".9" y2="1">'
-        '<stop offset="0" stop-color="#FFFBE9"/><stop offset=".45" stop-color="#E6C169"/>'
-        '<stop offset="1" stop-color="#7A5208"/></linearGradient>'
-        '<radialGradient id="ci-core" cx=".36" cy=".3" r=".8">'
-        '<stop offset="0" stop-color="#FFFDF2"/><stop offset=".35" stop-color="#FFDD84"/>'
-        '<stop offset="1" stop-color="#B8892F"/></radialGradient>'
-        "</defs>"
-        '<circle cx="12" cy="12" r="10" fill="url(#ci-rim)"/>'
-        '<circle cx="12" cy="12" r="7.2" fill="url(#ci-core)"/>'
-        '<path d="M12 6.6 13.2 9.6l3.2.2-2.5 2 .8 3.1-2.7-1.6-2.7 1.6.8-3.1-2.5-2'
-        ' 3.2-.2Z" fill="#6E4C0A" opacity=".6"/>'
-        "</svg></span>"
+        f'<img src="{asset("coin-3d")}" width="26" height="26" alt="" '
+        'decoding="async">'
+        "</span>"
         f'<span class="cnum">{int(balance)}</span>'
         f'<span class="dim2 small">{esc(label)}</span>'
     )
@@ -3445,17 +3768,17 @@ def coin_fab(*, href: str, registered: bool) -> str:
     )
 
 
-def _coin_icon(size: int) -> str:
-    """El disco dorado del boton flotante, en SVG para heredar el color."""
+def _coin_art(size: int) -> str:
+    """Moneda 3D como fondo CSS: ninguna pagina necesita una etiqueta ``img``."""
     return (
-        '<span class="cficon" aria-hidden="true">'
-        f'<svg viewBox="0 0 24 24" width="{size}" height="{size}" fill="none" '
-        'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" '
-        'stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/>'
-        '<path d="M12 7.4v9.2M14.5 9.5c-.6-.9-1.7-1.3-2.8-1.1-1.2.2-2 1-1.8 2.2'
-        '.2 1 1.1 1.5 2.3 1.7 1.4.2 2.3.7 2.4 1.9.1 1.2-.8 2.1-2.1 2.3-1.3.2-2.3-.2-3-1.2"/>'
-        "</svg></span>"
+        f'<span class="coin3d" aria-hidden="true" style="width:{size}px;'
+        f'height:{size}px;background-image:url({asset("coin-3d")})"></span>'
     )
+
+
+def _coin_icon(size: int) -> str:
+    """Moneda 3D del boton flotante: PNG con bisel, brillo y estrella."""
+    return '<span class="cficon" aria-hidden="true">' + _coin_art(size) + "</span>"
 
 
 
@@ -3630,19 +3953,25 @@ def _tabdock_active_key() -> str:
     no como un indicador que miente.
     """
     path = _ACTIVE_PATH.get() or "/"
-    if path in ("/", "/index", "/galaxy"):
+    if path == "/":
         return "inicio"
+    if path.startswith("/explorar") or path.startswith("/buscar"):
+        return "explorar"
+    if path.startswith("/publicar"):
+        return "publicar"
+    if path.startswith("/monedas") or path == "/cuenta":
+        return "monedas"
+    if path.startswith("/perfiles") or path.startswith("/u/"):
+        return "perfiles"
     if path.startswith("/planes"):
         return "planes"
-    if path.startswith("/perfiles"):
-        return "perfiles"
     if path.startswith("/comunidad"):
         return "comunidad"
     if path.startswith("/historial"):
         return "historial"
-    # La consola de UID y el perfil publico son, ambos, la cara "Perfiles".
-    if path.startswith("/consulta") or path.startswith("/perfil") or path.startswith("/u/"):
-        return "perfiles"
+    # La consulta de UID es una herramienta, no una cuarta copia de Perfiles.
+    if path.startswith("/consulta"):
+        return "consulta"
     return ""
 
 
@@ -3650,24 +3979,22 @@ def tabdock() -> str:
     """Barra de navegacion inferior comun a todas las paginas publicas.
 
     Es la pieza que hace que la web se lea como una sola app: la misma barra
-    fija (Inicio, Comunidad, Perfiles, Historial, Planes) acompania al visitante
-    en ``/``, ``/planes``, ``/consulta``, ``/cuenta`` y demas. Cada destino es
-    una ruta publica real y se marca con ``aria-current="page"`` el que
-    corresponde a la ruta en curso, sin que cada vista tenga que declararlo.
+    fija (Inicio, Comunidad, Perfiles, Planes) acompania al visitante en ``/``,
+    ``/planes``, ``/perfiles``, ``/cuenta`` y demas. Cada destino es una ruta
+    publica real y se marca con ``aria-current="page"`` el que corresponde a la
+    ruta en curso, sin que cada vista tenga que declararlo.
 
-    La barra no cruza de superficie: sus cinco destinos viven en la web publica
-    (mismo ancho y misma cabecera). La consola de UID, que tiene su propio
-    layout y su propia barra, se abre desde su llamada explicita ("Abrir la
-    consola") y no desde un toque perdido entre pestañas: antes "Likes" llevaba
-    a ``/galaxy#likes`` y el visitante sentia que saltaba a otra web.
+    Historial deja de ser un quinto destino primario: sigue accesible desde el
+    menu de cuenta y desde el perfil, pero la barra principal se queda con las
+    cuatro secciones del producto.
     """
     active = _tabdock_active_key()
     tabs = (
         ("inicio", "/", "home", "Inicio"),
-        ("comunidad", "/comunidad", "users", "Comunidad"),
-        ("perfiles", "/perfiles", "user", "Perfiles"),
-        ("historial", "/historial", "clock", "Historial"),
-        ("planes", "/planes", "crown", "Planes"),
+        ("explorar", "/explorar", "search", "Explorar"),
+        ("publicar", "/publicar", "plus", "Publicar"),
+        ("monedas", "/monedas", "crown", "Monedas"),
+        ("perfiles", "/perfiles", "user", "Perfil"),
     )
     items = []
     for key, href, ico, label in tabs:
@@ -3704,7 +4031,8 @@ def footer(*, tabdock_bar: bool = True) -> str:
         + social_bar_html()
         + "</div>"
         '<p class="footnote">Envio simulado mientras la puerta de despacho este '
-        "cerrada. Free Fire LATAM y Brasil.</p>"
+        'cerrada. Free Fire LATAM y Brasil. '
+        '<a href="/herramientas">Herramientas</a></p>'
         f'<p class="footcopy">{BRAND.copyright_line}</p>'
         "</div></footer>"
         + (tabdock() if tabdock_bar else "")

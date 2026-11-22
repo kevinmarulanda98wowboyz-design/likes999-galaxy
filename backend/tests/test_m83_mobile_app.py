@@ -76,10 +76,13 @@ class TestSingleConsole:
 # 2. Las tres pantallas y la navegacion sin recarga
 # --------------------------------------------------------------------------- #
 class TestScreens:
-    def test_the_three_named_screens_exist(self, client):
+    def test_the_console_screens_are_inicio_and_likes(self, client):
         body = client.get("/galaxy").text
-        for name in ("inicio", "perfiles", "planes"):
+        for name in ("inicio", "likes"):
             assert f'id="scr-{name}"' in body, name
+        # Comunidad, Perfiles, Historial y Planes son paginas canonicas.
+        for name in ("comunidad", "perfiles", "historial", "planes"):
+            assert f'id="scr-{name}"' not in body, name
 
     def test_exactly_one_screen_starts_active(self, client):
         body = client.get("/galaxy").text
@@ -88,20 +91,17 @@ class TestScreens:
         assert m and m.group(1) == "scr-inicio", m
 
     def test_tabs_switch_sections_without_a_navigation(self, client):
-        """Cambiar de pestana no puede recargar: es la base de la sensacion app."""
+        """Cambiar de pantalla no recarga; la barra usa rutas canónicas."""
         body = client.get("/galaxy").text
-        # Un boton por pestana, no un enlace que navegue. La barra baja a los
-        # cinco destinos de uso diario; "Comunidad" (el feed) y "Perfiles" (mi
-        # identidad) son ahora pantallas propias, no la misma que Inicio.
+        # "Likes" sigue siendo una pantalla interna, accesible sin recargar.
         tabs = re.findall(r'<button type="button" data-go="([a-z]+)"', body)
-        assert set(tabs) == {
-            "inicio",
-            "comunidad",
-            "perfiles",
-            "historial",
-            "planes",
-        }
-        # El script alterna .active; no hay location.href ni window.location.
+        assert set(tabs) == {"likes"}
+        for href in ("/comunidad", "/perfiles", "/planes"):
+            assert f'href="{href}"' in body, href
+        assert 'href="/#perfiles"' not in body
+        for key in ("comunidad", "perfiles", "planes"):
+            assert f'data-go="{key}"' not in body, key
+        # El script alterna .active para las pantallas que si viven aqui.
         script = body.split('<script nonce="', 1)[1]
         assert "classList.toggle(\"active\"" in script
         assert "location.href" not in script
@@ -172,21 +172,20 @@ class TestRewardedAd:
 # 4. La pasarela es una simulacion
 # --------------------------------------------------------------------------- #
 class TestCheckoutIsSimulated:
-    def test_the_modal_declares_the_checkout_is_not_enabled(self, client):
+    def test_the_console_does_not_duplicate_the_checkout(self, client):
         body = client.get("/galaxy").text
-        assert 'id="ov-pay"' in body
-        assert "Cobro no habilitado" in body
-        assert "no llama a ninguna pasarela" in body
+        assert 'id="ov-pay"' not in body
+        assert 'href="/planes"' in body
 
-    def test_the_plans_come_from_the_single_source(self, client):
+    def test_the_plans_page_is_the_single_checkout(self, client):
         from app.plans import PLANS
 
-        body = client.get("/galaxy").text
+        body = client.get("/planes").text
+        assert "Cobro no habilitado todavia." in body
         for plan in PLANS:
-            assert f'data-plan="{plan.code}"' in body
-            assert f'${plan.price_usd}' in body
+            assert f"${plan.price_usd}" in body
 
-    def test_the_button_never_calls_a_real_gateway(self, client):
+    def test_the_console_never_calls_a_real_gateway(self, client):
         body = client.get("/galaxy").text
         script = body.split('<script nonce="', 1)[1]
         # Ningun envio de formulario ni fetch a una URL de cobro.
@@ -272,13 +271,13 @@ class TestHonestStates:
 # 5. Feed verificado, cinta de registro y menu avanzado (M96)
 # --------------------------------------------------------------------------- #
 class TestVerifiedFeedAndMenu:
-    def test_the_community_screen_holds_the_feed(self, client):
+    def test_the_community_tab_links_to_the_canonical_feed(self, client):
         body = client.get("/galaxy").text
-        assert 'id="feed-home"' in body
-        # El feed tiene pantalla propia (Comunidad); ya no es Inicio ni una
-        # seccion suelta con id propio.
-        assert 'id="scr-comunidad"' in body
+        # La consola no mantiene una copia del muro: la pestana navega a la
+        # unica pagina canonica, /comunidad.
+        assert 'id="scr-comunidad"' not in body
         assert 'id="scr-feed"' not in body
+        assert 'href="/comunidad"' in body
 
     def test_verified_authors_get_a_blue_seal(self, client):
         from app.db import SessionLocal
@@ -325,7 +324,7 @@ class TestVerifiedFeedAndMenu:
             "/vendedores",
             "/planes",
             "/soporte",
-            "/perfiles",
+            "/directorio",
         ):
             assert href in body, href
 
@@ -375,21 +374,18 @@ class TestProfileScreenAndBrand:
         assert "en Galaxy" not in body
 
     def test_the_profile_tab_is_not_a_feed_duplicate(self, client):
-        """Perfiles tiene pantalla propia, distinta del muro de Comunidad."""
-        body = client.get("/galaxy").text
+        """Perfiles es una página propia, distinta del muro de Comunidad."""
+        body = client.get("/perfiles").text
         assert 'id="scr-perfiles"' in body
-        # El feed vive en su propia pantalla, no dentro de Perfiles.
-        profile = body.split('id="scr-perfiles"', 1)[1].split("</section>", 1)[0]
-        assert 'id="feed-home"' not in profile
-        # Y el centro de control lleva su boton directo de Ajustes.
-        assert "/cuenta/ajustes" in profile
+        assert 'id="scr-comunidad"' not in body
+        assert "/cuenta/ajustes" in body
+        assert 'class="tabbar"' in body
 
     def test_a_new_visitor_never_sees_an_empty_profile(self, client):
         """Sin sesion la pantalla ofrece crear cuenta y explica que se gana."""
-        body = client.get("/galaxy").text
-        profile = body.split('id="scr-perfiles"', 1)[1].split("</section>", 1)[0]
-        assert "Crear mi cuenta gratis" in profile
-        assert 'id="result"' in profile
+        body = client.get("/perfiles").text
+        assert "Crear mi cuenta gratis" in body
+        assert 'id="result"' in body
 
     def test_the_identity_card_shows_credits_and_referral_code(self, client, session):
         """Con sesion, la tarjeta lleva creditos y el codigo de referido."""
@@ -405,7 +401,7 @@ class TestProfileScreenAndBrand:
             "/cuenta/entrar",
             data={"email": "pf@example.com", "password": "clave-larga-1"},
         )
-        body = client.get("/galaxy").text
+        body = client.get("/perfiles").text
         assert 'id="pf-ref-code"' in body
         assert code in body
         assert "Tu codigo de referido" in body

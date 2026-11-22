@@ -74,8 +74,10 @@ class TestGalaxyCenter:
         body = client.get("/galaxy").text
         assert 'class="gxgrid"' in body
         assert body.count('class="gxlink') >= 3
-        for href in ("/vendedores", "/planes", "#enviar"):
+        for href in ("/vendedores", "/planes"):
             assert f'href="{href}"' in body
+        assert 'data-go="likes"' in body
+        assert 'href="#enviar"' not in body
         grid = body.split('class="gxgrid"', 1)[1].split("</section>", 1)[0]
         assert 'href="/consulta"' not in grid
 

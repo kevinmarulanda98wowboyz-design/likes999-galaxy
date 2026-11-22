@@ -27,6 +27,7 @@ body[data-shell="app"] .screen{display:none;padding-bottom:calc(var(--tabh) + 18
    pantalla, y los 220 ms de fundido hacian que cada gesto se sintiera lento.
    El foco visual lo dan los propios estados (``aria-current``), no una espera. */
 body[data-shell="app"] .screen.active{display:block}
+body[data-shell="app"]{padding-bottom:calc(var(--tabh) + 12px)}
 body[data-shell="app"] .wrap-app{width:100%;max-width:480px;margin:0 auto;padding:12px 12px 0;
  display:flex;flex-direction:column;gap:12px}
 /* La consola es una columna estrecha (``.wrap-app``, 480px). La barra inferior
@@ -47,12 +48,18 @@ body[data-shell="app"] .tabbar{position:fixed;left:50%;transform:translateX(-50%
  border-top:1px solid rgba(230,193,105,.15);
  box-shadow:0 -12px 32px -20px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.04);
  box-sizing:border-box;padding-bottom:env(safe-area-inset-bottom)}
-body[data-shell="app"] .tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;
- padding:5px 2px 4px;background:none;border:0;color:var(--dim2);font-size:10.5px;
- font-weight:600;cursor:pointer;min-height:var(--tabh);transition:color .15s}
-body[data-shell="app"] .tabbar button svg{width:19px;height:19px}
-body[data-shell="app"] .tabbar button[aria-current="true"]{color:var(--primary)}
-body[data-shell="app"] .tabbar button[aria-current="true"] svg{filter:drop-shadow(0 0 6px rgba(230,193,105,.6))}
+body[data-shell="app"] .tabbar button,body[data-shell="app"] .tabbar a{flex:1;display:flex;
+ flex-direction:column;align-items:center;gap:2px;padding:5px 2px 4px;background:none;
+ border:0;color:var(--dim2);font-size:10.5px;font-weight:600;cursor:pointer;
+ min-height:var(--tabh);transition:color .15s;text-decoration:none;box-sizing:border-box}
+body[data-shell="app"] .tabbar button svg,body[data-shell="app"] .tabbar a svg{width:19px;height:19px}
+body[data-shell="app"] .tabbar button[aria-current="true"],
+body[data-shell="app"] .tabbar a[aria-current="true"],
+body[data-shell="app"] .tabbar a[aria-current="page"]{color:var(--primary)}
+body[data-shell="app"] .tabbar button[aria-current="true"] svg,
+body[data-shell="app"] .tabbar a[aria-current="true"] svg,
+body[data-shell="app"] .tabbar a[aria-current="page"] svg{
+ filter:drop-shadow(0 0 6px rgba(230,193,105,.6))}
 /* La consola vive en una columna de 480px, pero el armazon decide su forma con
    media queries medidas contra la ventana. En un monitor ancho se activaba la
    cabecera de escritorio (buscador completo y chip de sesion de 200px) dentro
@@ -110,29 +117,6 @@ body[data-shell="app"] .offpost .ophead{display:flex;align-items:center;gap:5px;
  font-weight:800;font-size:13.5px;color:var(--gold2)}
 body[data-shell="app"] .offpost .opbody{margin:4px 0 0;font-size:13px;line-height:1.5;
  color:var(--dim2);overflow-wrap:anywhere}
-/* --- Sub-pestanas de Comunidad ------------------------------------------
-   Selector de dos pildoras: la activa se ilumina en dorado, la otra queda en
-   cristal apagado. El cambio es instantaneo (sin transicion de entrada) porque
-   una app nativa no anima el cambio de seccion. */
-body[data-shell="app"] .subtabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;
- margin:12px 0 4px;padding:5px;border-radius:999px;
- border:1px solid rgba(212,175,55,.28);
- background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.01)),
-  linear-gradient(180deg,rgba(16,18,23,.62),rgba(8,10,14,.78));
- backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
- box-shadow:inset 0 1px 0 rgba(255,246,216,.08)}
-body[data-shell="app"] .subtabs button{min-height:38px;border:0;cursor:pointer;
- border-radius:999px;font:inherit;font-size:12.5px;font-weight:800;
- color:var(--dim2);background:transparent;white-space:nowrap;
- overflow:hidden;text-overflow:ellipsis;
- transition:color .16s,background .16s,box-shadow .16s}
-body[data-shell="app"] .subtabs button:hover{color:var(--ink)}
-body[data-shell="app"] .subtabs button.on{color:#231703;
- background:linear-gradient(180deg,#FFE9A8,#E6C169 52%,#C9A34D);
- box-shadow:0 8px 18px -10px rgba(0,0,0,.9),0 0 16px -4px rgba(230,193,105,.6),
-  inset 0 1px 0 rgba(255,255,255,.7)}
-body[data-shell="app"] .cpanel{display:block}
-body[data-shell="app"] .cpanel[hidden]{display:none}
 /* Los comunicados oficiales llevan su propio acento para no confundirse con el
    muro: el icono va en dorado y la fila queda marcada. */
 body[data-shell="app"] .feedrow.off .fav{color:#231703}
@@ -964,5 +948,168 @@ body[data-shell="app"] .msbadge{display:inline-block;margin-left:6px;padding:1px
  border-radius:20px;font-size:11px;font-weight:800;color:#1a1408;
  background:linear-gradient(180deg,var(--gold2),var(--primary))}
 """
+
+_M110_CSS = r"""
+/* --- M110: Comunidad social y Perfiles tipo pagina de perfil ------------- */
+
+/* Cinta de registro: en movil deja de ser un marquesina que corta palabras.
+   Se muestra una sola copia, envuelta y centrada; en escritorio sigue igual. */
+@media(max-width:560px){
+ body[data-shell="app"] .regbar{overflow:visible;max-width:calc(100% - 24px)}
+ body[data-shell="app"] .regbar .track{display:block;white-space:normal;
+  animation:none;padding:0}
+ body[data-shell="app"] .regbar .it{display:block;padding:10px 12px;text-align:center;
+  line-height:1.55;font-size:12px}
+ body[data-shell="app"] .regbar .it + .it{display:none}
+
+ /* La cabecera de la consola lleva marca, buscador, estado, moneda, avatar y
+    campana. En movil el estado se queda en su punto de color: el texto no
+    cabe y antes se derramaba sobre la marca. La moneda flotante tambien se
+    retira en movil porque tapaba el muro y las misiones; el saldo sigue en la
+    capsula de la cabecera. */
+ body[data-shell="app"] .appbar .live{width:26px;height:26px;padding:5px;
+  font-size:0;overflow:hidden;white-space:nowrap;justify-content:center;gap:0}
+ body[data-shell="app"] .appbar .live .dot{width:7px;height:7px}
+ body[data-shell="app"] .coinfab{display:none}
+
+ /* Misiones: en una columna, el texto recupera el ancho y la accion baja a su
+    propia fila. Antes el boton "Cobrar" estrangulaba la descripcion. */
+ body[data-shell="app"] .msitem{display:grid;grid-template-columns:34px minmax(0,1fr);
+  gap:8px 11px;align-items:start}
+ body[data-shell="app"] .msitem-tx{grid-column:2}
+ body[data-shell="app"] .msitem .abtn{grid-column:1/-1;width:100%;justify-content:center}
+ body[data-shell="app"] .msitem-cr{grid-column:2;justify-self:end}
+
+ /* "Mensuales / Logros" tampoco cabe en una linea: se envuelve, no se corta. */
+ body[data-shell="app"] .mstabs button{white-space:normal;overflow:visible;
+  text-overflow:clip;line-height:1.15;min-height:40px}
+}
+@media(max-width:480px){
+ body[data-shell="app"] .bmark{margin-right:auto}
+ body[data-shell="app"] .mstabs button{font-size:11.5px;padding:6px 3px}
+}
+@media(max-width:380px){
+ body[data-shell="app"] .appbar .live{display:none}
+}
+@media(max-width:360px){
+ body[data-shell="app"] .appbar .hsearch-mini{display:none}
+}
+
+/* Tarjetas del muro: texto, imagen o clip y autor, sin romper el ancho. */
+body[data-shell="app"] .feedcard{border:1px solid var(--line);border-radius:var(--r-lg);
+ padding:12px;margin:0 0 10px;background:
+  linear-gradient(180deg,rgba(24,25,31,.72),rgba(10,12,16,.88));
+ box-shadow:var(--sh-2,0 30px 70px -34px rgba(0,0,0,.98))}
+body[data-shell="app"] .feedcard .fhead{display:flex;align-items:center;gap:10px}
+body[data-shell="app"] .feedcard .fav{flex:0 0 38px;width:38px;height:38px;
+ border-radius:50%;display:grid;place-items:center;color:#231703;
+ background:linear-gradient(140deg,#ffe9b8,#e6c169 60%,#c9a34d)}
+body[data-shell="app"] .feedcard .fav svg{width:19px;height:19px}
+body[data-shell="app"] .feedcard .fwho{min-width:0;display:flex;flex-direction:column;gap:2px}
+body[data-shell="app"] .feedcard .fn{font-weight:800;font-size:13.5px;color:var(--txt);
+ display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+body[data-shell="app"] .feedcard .fwhen{font-size:11.5px;color:var(--dim2)}
+body[data-shell="app"] .feedcard .fbody{margin:9px 0 0;font-size:13.5px;line-height:1.5;
+ color:var(--txt);overflow-wrap:anywhere}
+body[data-shell="app"] .feedcard .gx-media{margin:10px 0 0;border-radius:14px;
+ overflow:hidden;border:1px solid var(--line)}
+body[data-shell="app"] .feedcard .gx-media img,
+body[data-shell="app"] .feedcard .gx-media video{display:block;width:100%;
+ max-height:360px;object-fit:cover}
+body[data-shell="app"] .feedcard .fmeta{display:flex;gap:12px;margin-top:8px;
+ font-size:12px;color:var(--dim2)}
+body[data-shell="app"] .feedcard.off{border-color:rgba(230,193,105,.34)}
+body[data-shell="app"] .feedcard.off .fn{color:var(--gold2)}
+
+/* Perfil: portada, avatar solapado, estadisticas y pestanas Muro/Informacion. */
+.pf-page{padding:0;overflow:hidden}
+.pf-cover{position:relative;height:150px;
+ border-radius:var(--r-lg) var(--r-lg) 0 0;overflow:hidden;background:
+  radial-gradient(120% 160% at 15% 0%,rgba(230,193,105,.30),transparent 60%),
+  radial-gradient(100% 140% at 90% 10%,rgba(168,120,232,.25),transparent 60%),
+  linear-gradient(140deg,#1a1408,#0a0b0e 60%,#120d18)}
+.pf-cover::after{content:"";position:absolute;inset:0;
+ background:linear-gradient(180deg,transparent 42%,rgba(8,10,14,.86))}
+.pf-cover .emblem{position:absolute;right:16px;top:14px;
+ width:64px;height:64px;opacity:.5}
+.pf-cover-tag{position:absolute;right:16px;bottom:14px;z-index:1;
+ padding:4px 10px;border-radius:999px;border:1px solid rgba(230,193,105,.35);
+ background:rgba(10,11,14,.58);color:var(--goldw);font-size:10.5px;
+ font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+ -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.pf-actions{display:flex;gap:8px;flex-wrap:wrap;padding:14px 14px 18px}
+.pf-actions form{margin:0}
+body.profile-standalone .pf-actions{padding:16px 20px 20px}
+.pf-head{position:relative;display:flex;align-items:flex-end;
+ gap:12px;padding:0 14px;margin-top:-40px;z-index:1}
+.pf-avatar{width:88px;height:88px;flex:0 0 auto;border-radius:50%;
+ border:3px solid var(--gold2);background:radial-gradient(circle at 50% 30%,#241d10,#0b0d12);
+ box-shadow:0 0 0 4px rgba(8,10,14,.9),0 10px 24px -12px #000;overflow:hidden;
+ display:grid;place-items:center}
+.pf-avatar svg{width:100%;height:100%}
+.pf-id{min-width:0;padding-bottom:8px}
+.pf-name{font-size:20px;font-weight:800;margin:0;color:var(--txt);
+ display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pf-handle{font-size:12px;color:var(--dim2);margin:2px 0 0}
+.pf-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:8px;padding:12px 14px 0}
+.pf-stat{padding:9px 10px;border:1px solid var(--line);
+ border-radius:12px;background:rgba(255,255,255,.025);min-width:0}
+.pf-stat b{display:block;font-size:16px;color:var(--gold2);
+ font-variant-numeric:tabular-nums}
+.pf-stat span{display:block;font-size:10.5px;color:var(--dim2);
+ margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-tabs{display:flex;gap:6px;padding:12px 14px 0;
+ border-bottom:1px solid var(--line)}
+.pf-tabs button{border:0;cursor:pointer;background:transparent;
+ color:var(--dim2);font:inherit;font-size:12.5px;font-weight:800;padding:8px 12px;
+ border-radius:10px 10px 0 0;white-space:nowrap}
+.pf-tabs button.on{color:#231703;
+ background:linear-gradient(180deg,#FFE9A8,#E6C169 52%,#C9A34D)}
+.pf-panel{padding:12px 14px 14px}
+.pf-panel[hidden]{display:none}
+.pf-empty{padding:14px;border:1px dashed var(--line2);
+ border-radius:12px;color:var(--dim2);font-size:13px;line-height:1.5}
+.pf-empty .abtn{margin-top:10px}
+@media(max-width:480px){
+ .pf-cover{height:120px}
+ .pf-avatar{width:74px;height:74px}
+ .pf-name{font-size:18px}
+ .pf-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pf-tabs button{font-size:12px;padding:8px 10px}
+ body[data-shell="app"] .feedcard .gx-media img,
+ body[data-shell="app"] .feedcard .gx-media video{max-height:300px}
+}
+
+/* /perfiles es una página completa, no la columna estrecha de la consola. */
+body.profile-standalone .wrap-app{width:100%;max-width:780px;margin:0 auto;padding:16px 16px 0}
+body.profile-standalone .pf-page{border-radius:22px}
+body.profile-standalone .pf-cover{height:230px}
+body.profile-standalone .pf-cover .covsvg{width:100%;height:100%}
+body.profile-standalone .pf-head{margin-top:-58px;padding:0 20px;gap:16px}
+body.profile-standalone .pf-avatar{width:112px;height:112px}
+body.profile-standalone .pf-id{padding-bottom:12px}
+body.profile-standalone .pf-name{font-size:26px}
+body.profile-standalone .pf-handle{font-size:13px}
+body.profile-standalone .pf-stats{padding:14px 20px 0;gap:10px}
+body.profile-standalone .pf-stat{padding:11px 12px}
+body.profile-standalone .pf-stat b{font-size:18px}
+body.profile-standalone .pf-stat span{font-size:11px}
+body.profile-standalone .pf-page>.pftabs{padding:0 20px 0}
+body.profile-standalone .pf-page>.pfpanes{padding:0 20px 20px}
+@media(max-width:560px){
+ body.profile-standalone .wrap-app{padding:10px 10px 0}
+ body.profile-standalone .pf-cover{height:160px}
+ body.profile-standalone .pf-head{margin-top:-44px;padding:0 14px;gap:12px}
+ body.profile-standalone .pf-avatar{width:88px;height:88px}
+ body.profile-standalone .pf-name{font-size:20px}
+ body.profile-standalone .pf-stats{grid-template-columns:repeat(2,minmax(0,1fr));
+  padding:12px 14px 0}
+ body.profile-standalone .pf-page>.pftabs{padding:0 14px}
+ body.profile-standalone .pf-page>.pfpanes{padding:0 14px 14px}
+}
+"""
+
+CONSOLE_CSS = CONSOLE_CSS + _M110_CSS
 
 __all__ = ["CONSOLE_CSS"]

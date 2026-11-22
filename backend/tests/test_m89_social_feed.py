@@ -90,14 +90,11 @@ class TestFeedHomepage:
         social_feed.publish(session, user=user, body="posteo de jugador comun")
 
         home = client.get("/").text
-        # El documento unico lleva todas las pantallas: el posteo vive en la de
-        # Comunidad, que va despues del inicio. Se comprueba que no cae dentro
-        # de ``scr-inicio``, no que falte del documento entero.
-        ini = home.index('id="scr-inicio"')
-        com = home.index('id="scr-comunidad"')
-        assert ini < com
-        assert "posteo de jugador comun" not in home[ini:com]
-        assert "posteo de jugador comun" in home[com:]
+        # La consola ya no duplica el muro: el posteo de jugador solo vive en
+        # la pagina canonica /comunidad. Inicio conserva sus comunicados.
+        assert 'id="scr-comunidad"' not in home
+        inicio = home.split('id="scr-inicio"', 1)[1].split("</section>", 1)[0]
+        assert "posteo de jugador comun" not in inicio
         assert "posteo de jugador comun" in client.get("/comunidad").text
 
     def test_the_community_route_is_the_full_wall(self, client):

@@ -126,7 +126,7 @@ def collect(session: Session, user_id: int, *, limit: int = MAX_NOTIFICATIONS) -
                 "kind": "comentario",
                 "actor": _actor(session, comment.user_id),
                 "text": "comento tu publicacion.",
-                "href": "/cuenta/feed",
+                "href": "/comunidad",
                 "at": _as_aware(comment.created_at),
                 "seen": _seen(_as_aware(comment.created_at)),
             }
@@ -145,7 +145,7 @@ def collect(session: Session, user_id: int, *, limit: int = MAX_NOTIFICATIONS) -
                 "kind": "reaccion",
                 "actor": _actor(session, like.user_id),
                 "text": "reacciono a tu publicacion.",
-                "href": "/cuenta/feed",
+                "href": "/comunidad",
                 "at": _as_aware(like.created_at),
                 "seen": _seen(_as_aware(like.created_at)),
             }

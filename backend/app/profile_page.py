@@ -1426,7 +1426,7 @@ def profile_page(
             description="Tu perfil en GRIID.online: identidad, actividad y ajustes.",
         )
         + chrome.header(
-            active="cuenta", user=user,
+            active="perfiles", user=user,
             notifications=notifications, unread=unread,
         )
         + '<div class="wrap pfw">'

@@ -2,7 +2,7 @@
 
 Two server-rendered surfaces, one self-contained module:
 
-* ``/galaxy``      — the public UID console: search box, live profile preview
+* ``/``            — the public UID console: search box, live profile preview
                      (calls the read-only ``POST /api/public/scan``), equipment
                      "boxes" and visual gauges, plus the honest likes request
                      section gated by the 24 h cooldown and the license quota.

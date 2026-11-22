@@ -740,7 +740,7 @@ def account_page(
     return (
         chrome.head("GRIID.online — Mi cuenta")
         + chrome.header(
-            active="cuenta", credits=balance, user=user,
+            active="monedas", credits=balance, user=user,
             notifications=notifications, unread=unread,
         )
         + '<main class="wrap" style="max-width:640px">'

@@ -5,9 +5,8 @@ Cubre dos cambios de cierre:
 1. **Credenciales de PayPal Sandbox** cableadas desde el entorno
    (``PAYPAL_CLIENT_ID`` / ``PAYPAL_CLIENT_SECRET``). El punto critico es que
    tener credenciales **no** abre el cobro: la unica puerta sigue siendo
-   ``checkout_enabled()``, que ademas exige un proveedor autorizado. El modal
-   refleja el estado real (``off`` / ``sandbox`` / ``live``) en vez de decir
-   siempre un rotulo fijo de simulacion.
+   ``checkout_enabled()``, que ademas exige un proveedor autorizado. El unico
+   checkout visible es ``/planes``; la consola ya no duplica ese modal.
 
 2. **``autoDeployTrigger: checksPass``** en ``render.yaml``: un push a ``main``
    despliega solo cuando la CI esta verde.
@@ -97,47 +96,37 @@ class TestPaymentMode:
 
 
 # =========================================================================== #
-# 2. El modal dice la verdad sobre su estado
+# 2. El checkout vive solo en /planes y dice la verdad
 # =========================================================================== #
-class TestModalHonesto:
-    def test_sin_credenciales_el_modal_dice_no_habilitado(self, client, restore_payments):
+class TestCheckoutHonesto:
+    def test_la_consola_no_duplica_el_checkout(self, client, restore_payments):
+        _set_sandbox("client-id-de-prueba", "client-secret-de-prueba")
+        body = client.get("/").text
+        for text in (
+            "Cobro no habilitado",
+            "PayPal Sandbox",
+            "Confirmar el plan",
+            "Pagar con PayPal",
+            "Probar el cobro",
+            'id="ov-pay"',
+            "data-plan",
+        ):
+            assert text not in body, text
+
+    def test_sin_credenciales_planes_dice_no_habilitado(self, client, restore_payments):
         _set_sandbox("", "")
-        body = client.get("/galaxy").text
-        assert "Cobro no habilitado" in body
-        assert "no cobra nada" in body
-
-    def test_con_credenciales_el_modal_dice_sandbox(self, client, restore_payments):
-        _set_sandbox("client-id-de-prueba", "client-secret-de-prueba")
-        body = client.get("/galaxy").text
-        assert "PayPal Sandbox" in body
-        assert "es un ensayo y no se cobra nada" in body
-        # El modal nunca anuncia un cobro real.
-        assert "Pasarela habilitada" not in body
-
-    def test_el_modal_nunca_promete_un_cobro_con_la_entrega_apagada(
-        self, client, restore_payments
-    ):
-        _set_sandbox("client-id-de-prueba", "client-secret-de-prueba")
-        body = client.get("/galaxy").text
-        assert "checkout_enabled" in body or "proveedor autorizado" in body
-
-    def test_el_boton_no_anuncia_paypal_sin_pasarela(self, client, restore_payments):
-        """Un boton "Pagar con PayPal" sin PayPal configurado es una promesa falsa.
-
-        El rotulo del modal ya decia la verdad, pero el boton seguia anunciando
-        PayPal en los tres estados. Aqui se fija que el texto del boton siga al
-        estado real: sin credenciales no se menciona PayPal.
-        """
-        _set_sandbox("", "")
-        body = client.get("/galaxy").text
+        body = client.get("/planes").text
+        assert "Cobro no habilitado todavia." in body
         assert "Pagar con PayPal" not in body
-        assert "Confirmar el plan" in body
+        assert "Confirmar el plan" not in body
 
-    def test_el_boton_nombra_paypal_solo_en_el_ensayo(self, client, restore_payments):
+    def test_planes_no_promete_paypal_sin_pasarela(self, client, restore_payments):
+        """Tener credenciales Sandbox no abre el cobro ni pinta el boton."""
         _set_sandbox("client-id-de-prueba", "client-secret-de-prueba")
-        body = client.get("/galaxy").text
-        assert "Probar el cobro (ensayo)" in body
-        assert "Pagar con PayPal" not in body
+        body = client.get("/planes").text
+        assert "Cobro no habilitado todavia." in body
+        assert "Pago seguro con PayPal." not in body
+        assert plans.checkout_enabled() is False
 
 
 # =========================================================================== #

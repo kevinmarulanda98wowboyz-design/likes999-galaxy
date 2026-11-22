@@ -48,8 +48,16 @@ def _fold(value: object) -> str:
 #: que no exista.
 SITE_INDEX: tuple[tuple[str, str, str], ...] = (
     ("Inicio", "Portada, saldo y consulta rapida de UID", "/"),
+    ("Explorar", "Clips, creadores y secciones para descubrir", "/explorar"),
     ("Comunidad", "Muro social: publicaciones, clips y reacciones", "/comunidad"),
-    ("Perfiles", "Directorio de cuentas con insignia oficial", "/perfiles"),
+    ("Publicar", "Compositor de publicaciones y clips", "/publicar"),
+    ("Monedas", "Monedero, saldo y movimientos", "/monedas"),
+    ("Misiones", "Misiones y recompensas validadas en servidor", "/misiones"),
+    ("Notificaciones", "Seguidores, comentarios y reacciones", "/notificaciones"),
+    ("Torneos", "Eventos y clasificacion cuando existan", "/torneos"),
+    ("Recompensas", "Saldo, misiones y canjes", "/recompensas"),
+    ("Servicios", "Herramientas y accesos secundarios", "/servicios"),
+    ("Directorio social", "Cuentas con insignia oficial", "/directorio"),
     ("Planes", "Membresias Starter, Pro y Elite con sus limites", "/planes"),
     ("Herramientas", "Companion, APK y bot de la comunidad", "/herramientas"),
     ("Ajustes", "Cuenta, personalizacion, tienda y ayuda", "/cuenta/ajustes"),
@@ -229,7 +237,7 @@ def search_page(
             description="Buscador de paginas, herramientas, objetos y cuentas.",
         )
         + chrome.header(
-            active="",
+            active="explorar",
             user=user,
             notifications=notifications,
             unread=unread,

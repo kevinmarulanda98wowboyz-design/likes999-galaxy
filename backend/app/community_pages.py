@@ -5,7 +5,7 @@ comparten el armazon de ``chrome`` (una sola hoja por pagina) y siguen la regla
 de honestidad del proyecto: lo que no esta medido no se pinta, y lo que requiere
 sesion lo dice en vez de fingir un panel vacio.
 
-* ``/perfiles``  -- directorio de cuentas oficiales verificadas, leido de la
+* ``/directorio`` -- directorio de cuentas oficiales verificadas, leido de la
   base. Es el unico listado publico de personas, y solo incluye la insignia que
   un operador concedio: no hay perfiles "de ejemplo".
 * ``/historial`` -- solicitudes y movimientos de credito de la propia cuenta.
@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from . import chrome
 from .brand import BRAND
 from .db import User
+from .galaxy_theme import CONSOLE_CSS
 from .dispatch_state import (
     ACTIVE_SYSTEM,
     CONNECTED,
@@ -31,7 +32,6 @@ from .dispatch_state import (
 from .html import esc
 from .profile_page import (
     DEFAULT_AVATAR,
-    _stat,
     avatar_svg,
     cover_svg,
     frame_shape_attr,
@@ -133,15 +133,15 @@ def directory_page(
 
     return (
         chrome.head(
-            f"{BRAND.full_name} — Perfiles",
+            f"{BRAND.full_name} — Directorio social",
             body_attrs=' class="gx-feed"',
             description="Directorio de cuentas oficiales de la comunidad.",
         )
         + chrome.header(
-            active="perfiles", user=user, notifications=notifications, unread=unread
+            active="directorio", user=user, notifications=notifications, unread=unread
         )
         + '<main class="wrap">'
-        '<div class="pagehead"><h1 class="gx-title">Perfiles oficiales</h1>'
+        '<div class="pagehead"><h1 class="gx-title">Directorio social</h1>'
         '<p class="pagehead-sub">Cuentas con la insignia oficial. La concede el '
         "equipo; ninguna se autoconcede el sello.</p></div>"
         '<div class="dgrid">'
@@ -459,6 +459,91 @@ def support_page(
     )
 
 
+def profile_tabs(
+    *, posts: str, media: str, info: str, activity: str
+) -> str:
+    """Pestañas de perfil sin JavaScript.
+
+    Radios nativos + ``:checked``: funcionan con teclado, con lector de pantalla
+    y bajo la CSP deny-by-default. Solo hay un perfil por documento, asi que
+    los ids fijos no colisionan.
+    """
+    return (
+        '<div class="pftabs">'
+        '<input class="pftabin" type="radio" name="pftab" id="pftab-posts" checked>'
+        '<input class="pftabin" type="radio" name="pftab" id="pftab-media">'
+        '<input class="pftabin" type="radio" name="pftab" id="pftab-info">'
+        '<input class="pftabin" type="radio" name="pftab" id="pftab-activity">'
+        '<div class="pftabbar" role="tablist" aria-label="Secciones del perfil">'
+        '<label for="pftab-posts">Publicaciones</label>'
+        '<label for="pftab-media">Media / Videos</label>'
+        '<label for="pftab-info">Información</label>'
+        '<label for="pftab-activity">Actividad</label>'
+        "</div>"
+        '<div class="pfpanes">'
+        f'<section class="pfpane" id="pane-posts" role="tabpanel">{posts}</section>'
+        f'<section class="pfpane" id="pane-media" role="tabpanel">{media}</section>'
+        f'<section class="pfpane" id="pane-info" role="tabpanel">{info}</section>'
+        f'<section class="pfpane" id="pane-activity" role="tabpanel">{activity}</section>'
+        "</div></div>"
+    )
+
+
+def profile_media_grid(posts: list[dict]) -> str:
+    """Rejilla de imágenes y clips reales del perfil, sin deformarlos."""
+    items = []
+    for post in posts:
+        clip = str(post.get("clip_url") or "")
+        image = str(post.get("media_url") or "")
+        url = clip or image
+        if not url:
+            continue
+        body = " ".join(str(post.get("body") or "").split())
+        caption = body[:90] or "Publicación"
+        if clip:
+            inner = (
+                f'<video src="{esc(clip)}" controls preload="metadata" '
+                'playsinline></video>'
+            )
+        else:
+            inner = (
+                f'<img src="{esc(image)}" alt="{esc(caption)}" loading="lazy" '
+                'decoding="async">'
+            )
+        items.append(
+            f'<a class="pfmedia" href="{esc(url)}" target="_blank" rel="noopener">'
+            f"{inner}<span>{esc(caption)}</span></a>"
+        )
+    if not items:
+        return (
+            '<div class="gx-empty"><h3>Todavía sin media</h3>'
+            "<p>Cuando publiques una imagen o un clip, aparecerá aquí.</p></div>"
+        )
+    return '<div class="pfmedia-grid">' + "".join(items) + "</div>"
+
+
+def profile_activity_rows(posts: list[dict]) -> str:
+    """Últimas publicaciones como actividad, con su fecha real."""
+    from .feed_page import _when
+
+    if not posts:
+        return (
+            '<div class="gx-empty"><h3>Todavía sin actividad</h3>'
+            "<p>No hay publicaciones que mostrar.</p></div>"
+        )
+    rows = []
+    for post in posts[:8]:
+        body = " ".join(str(post.get("body") or "").split()) or "Publicación"
+        rows.append(
+            '<div class="pfrow">'
+            '<span class="pfrow-ic" aria-hidden="true">' + chrome.icon("spark") + "</span>"
+            '<span class="pfrow-tx"><span class="pfrow-n">Publicación</span>'
+            f'<span class="pfrow-b">{esc(body[:100])}</span></span>'
+            f'<span class="pfrow-when">{esc(_when(post.get("created_at")))}</span></div>'
+        )
+    return '<div class="pfactivity">' + "".join(rows) + "</div>"
+
+
 def profile_public_page(
     *,
     profile: dict,
@@ -536,10 +621,14 @@ def profile_public_page(
 
     if viewer is None:
         follow = (
-            '<a class="gx-btn" href="/cuenta">Entrar para seguir</a>'
+            '<a class="gx-btn" href="/cuenta">Entrar</a>'
+            '<a class="gx-btn gx-sec" href="/directorio">Ver directorio</a>'
         )
     elif int(viewer.get("id", 0)) == int(profile.get("id", 0)):
-        follow = '<a class="gx-btn gx-sec" href="/cuenta/perfil">Editar mi perfil</a>'
+        follow = (
+            '<a class="gx-btn gx-sec" href="/cuenta/perfil">Editar mi perfil</a>'
+            '<a class="gx-btn" href="/comunidad?compose=1">Crear publicación</a>'
+        )
     elif is_following:
         follow = (
             f'<form method="post" action="/cuenta/perfil/{int(profile["id"])}/dejar-de-seguir">'
@@ -574,11 +663,51 @@ def profile_public_page(
             "con contenido de ejemplo.</p></div>"
         )
 
+    info = (
+        '<div class="pfinfo">'
+        f'<div class="pfinfo-row"><span class="pfinfo-k">Nombre público</span>'
+        f'<span class="pfinfo-v">{esc(nick)}</span></div>'
+        + (
+            f'<div class="pfinfo-row"><span class="pfinfo-k">Usuario</span>'
+            f'<span class="pfinfo-v">@{esc(handle)}</span></div>'
+            if handle
+            else ""
+        )
+        + (
+            f'<div class="pfinfo-row"><span class="pfinfo-k">Rango</span>'
+            f'<span class="pfinfo-v">{esc(str(rank.get("label") or ""))}</span></div>'
+            if rank and rank.get("label")
+            else ""
+        )
+        + f'<div class="pfinfo-row"><span class="pfinfo-k">Publicaciones</span>'
+        f'<span class="pfinfo-v">{int(stats.get("posts", 0))}</span></div>'
+        f'<div class="pfinfo-row"><span class="pfinfo-k">Seguidores</span>'
+        f'<span class="pfinfo-v">{int(stats.get("followers", 0))}</span></div>'
+        f'<div class="pfinfo-row"><span class="pfinfo-k">Siguiendo</span>'
+        f'<span class="pfinfo-v">{int(stats.get("following", 0))}</span></div>'
+        f'<div class="pfinfo-row"><span class="pfinfo-k">Me gusta</span>'
+        f'<span class="pfinfo-v">{int(stats.get("likes", 0))}</span></div>'
+        + (
+            f'<div class="pfinfo-row"><span class="pfinfo-k">Bio</span>'
+            f'<span class="pfinfo-v">{esc(bio)}</span></div>'
+            if bio
+            else ""
+        )
+        + "</div>"
+    )
+    tabs = profile_tabs(
+        posts=f'<div class="gx-posts">{cards}</div>',
+        media=profile_media_grid(posts),
+        info=info,
+        activity=profile_activity_rows(posts),
+    )
+
     return (
         chrome.head(
             f"{BRAND.full_name} — {nick}",
-            body_attrs=' class="gx-feed"',
+            body_attrs=' class="gx-feed profile-standalone"',
             description=f"Perfil publico de {nick} en la comunidad.",
+            extra_css=CONSOLE_CSS,
         )
         + chrome.header(
             active="perfiles",
@@ -587,30 +716,31 @@ def profile_public_page(
             unread=unread,
             right=chrome.back_chip(),
         )
-        + '<main class="wrap pfw">'
-        + '<section class="pfhero">'
-        + f'<div class="pfcover">{cover_svg(cover_key)}'
-        '<span class="pfcover-veil" aria-hidden="true"></span>'
-        f'<span class="pfcover-tag">{esc(resolve_cover(cover_key).label)}</span></div>'
-        + '<div class="pfid">'
-        + f'<span class="pfav"{frame_shape}{frame_attr}>{avatar_html}</span>'
-        + '<div class="pfwho">'
-        + f'<h1 class="pfname">{esc(nick)}{verified}'
-        + (f'<span class="pfhandle">@{esc(handle)}</span>' if handle else "")
-        + "</h1>"
+        + '<main class="wrap-app">'
+        + '<section class="appcard pf-page">'
+        + f'<div class="pf-cover">{cover_svg(cover_key)}'
+        f'<span class="pf-cover-tag">{esc(resolve_cover(cover_key).label)}</span></div>'
+        + '<div class="pf-head">'
+        + f'<span class="pf-avatar"{frame_shape}{frame_attr}>{avatar_html}</span>'
+        + '<div class="pf-id">'
+        + f'<h1 class="pf-name">{esc(nick)}{verified}</h1>'
+        + (f'<p class="pf-handle">@{esc(handle)}</p>' if handle else "")
         + (f'<div class="pfrank">{rank_badge}</div>' if rank_badge else "")
         + "</div></div>"
-        + (f'<p class="pfbio">{esc(bio)}</p>' if bio else "")
-        + '<div class="pfsocial">'
-        + _stat("Publicaciones", str(int(stats.get("posts", 0))))
-        + _stat("Seguidores", str(int(stats.get("followers", 0))))
-        + _stat("Siguiendo", str(int(stats.get("following", 0))))
-        + _stat("Me gusta", str(int(stats.get("likes", 0))), tone="gold")
+        + (f'<p class="pf-bio">{esc(bio)}</p>' if bio else "")
+        + '<div class="pf-stats">'
+        + f'<div class="pf-stat"><b>{int(stats.get("posts", 0))}</b>'
+        "<span>Publicaciones</span></div>"
+        + f'<div class="pf-stat"><b>{int(stats.get("followers", 0))}</b>'
+        "<span>Seguidores</span></div>"
+        + f'<div class="pf-stat"><b>{int(stats.get("following", 0))}</b>'
+        "<span>Siguiendo</span></div>"
+        + f'<div class="pf-stat"><b>{int(stats.get("likes", 0))}</b>'
+        "<span>Likes</span></div>"
         + "</div>"
-        + f'<div class="pfactions">{follow}</div>'
+        + f'<div class="pf-actions">{follow}</div>'
+        + tabs
         + "</section>"
-        + '<h2 class="pfsec">Publicaciones</h2>'
-        + f'<div class="gx-posts">{cards}</div>'
         + "</main>"
         + chrome.footer()
         + "</body></html>"
@@ -644,10 +774,10 @@ def profile_restricted_page(
     if viewer is None:
         cta = (
             '<a class="gx-btn" href="/cuenta">Entrar y seguir</a>'
-            '<a class="gx-btn gx-sec" href="/perfiles">Ver el directorio</a>'
+            '<a class="gx-btn gx-sec" href="/directorio">Ver el directorio</a>'
         )
     else:
-        cta = '<a class="gx-btn" href="/perfiles">Ver el directorio</a>'
+        cta = '<a class="gx-btn" href="/directorio">Ver el directorio</a>'
 
     return (
         chrome.head(

@@ -221,6 +221,7 @@ def feed(
     limit: int = FEED_PAGE_SIZE,
     include_deleted: bool = False,
     official_only: bool = False,
+    videos_only: bool = False,
     include_archived: bool = False,
 ) -> list[dict]:
     """Ultimas publicaciones, mas recientes primero, ya con el autor resuelto.
@@ -252,6 +253,10 @@ def feed(
     if official_only:
         stmt = stmt.join(User, User.id == SocialPost.user_id).where(
             User.is_verified.is_(True)
+        )
+    if videos_only:
+        stmt = stmt.where(
+            SocialPost.clip_url.isnot(None), SocialPost.clip_url != ""
         )
     posts = list(session.execute(stmt.limit(limit)).scalars())
     items: list[dict] = []

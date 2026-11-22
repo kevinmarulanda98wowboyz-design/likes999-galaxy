@@ -40,22 +40,26 @@ class TestHomeIsTheRoot:
         assert "landing_endpoint" not in names
 
     def test_index_es_un_alias_de_la_raiz(self, client):
+        raw = client.get("/index", follow_redirects=False)
+        assert raw.status_code == 308
+        assert raw.headers["location"] == "/"
         home = client.get("/")
         index = client.get("/index")
         assert home.status_code == index.status_code == 200
         # El nonce de la CSP es aleatorio por respuesta, asi que no puede
-        # compararse en crudo: se normaliza. Lo que se fija es que ``/index``
-        # sirve la misma vista, no una segunda.
+        # compararse en crudo: se normaliza. El alias termina en la misma vista.
         norm = lambda t: re.sub(r'nonce="[^"]*"', 'nonce="N"', t)
         assert norm(index.text) == norm(home.text)
 
     def test_galaxy_es_la_misma_superficie_que_la_raiz(self, client):
         """Home y la consola son una sola app: ``/`` sirve la consola.
 
-        La portada estatica y su boton "Abrir la consola" desaparecieron: pedir
-        ``/`` es pedir la consola, y ``/galaxy`` sigue siendo el mismo render (el
-        nonce de la CSP es aleatorio por respuesta, asi que se normaliza).
+        ``/galaxy`` es un alias historico que redirige a la raiz; no vuelve a
+        renderizar una segunda copia de la consola.
         """
+        raw = client.get("/galaxy", follow_redirects=False)
+        assert raw.status_code == 308
+        assert raw.headers["location"] == "/"
         home = client.get("/")
         galaxy = client.get("/galaxy")
         assert home.status_code == galaxy.status_code == 200

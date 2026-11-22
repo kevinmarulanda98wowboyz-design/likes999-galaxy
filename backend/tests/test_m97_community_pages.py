@@ -1,4 +1,4 @@
-"""Superficies de comunidad: /perfiles, /historial y /soporte (M97).
+"""Superficies de comunidad: /directorio, /historial y /soporte (M97).
 
 Que fija esta suite
 -------------------
@@ -42,19 +42,19 @@ def _user(session, email: str, name: str = "", *, verified: bool = False) -> Use
 # 1. Rutas publicas: existen, son HTML y no piden nada para mirarlas
 # =========================================================================== #
 class TestRoutes:
-    @pytest.mark.parametrize("path", ["/perfiles", "/historial", "/soporte"])
+    @pytest.mark.parametrize("path", ["/directorio", "/historial", "/soporte"])
     def test_the_page_answers_without_a_session(self, client, path):
         resp = client.get(path)
         assert resp.status_code == 200
         assert "text/html" in resp.headers["content-type"]
 
-    @pytest.mark.parametrize("path", ["/perfiles", "/historial", "/soporte"])
+    @pytest.mark.parametrize("path", ["/directorio", "/historial", "/soporte"])
     def test_each_page_carries_one_header_and_the_footer(self, client, path):
         body = client.get(path).text
         assert body.count('<header class="appbar">') == 1
         assert "</body></html>" in body
 
-    @pytest.mark.parametrize("path", ["/perfiles", "/historial", "/soporte"])
+    @pytest.mark.parametrize("path", ["/directorio", "/historial", "/soporte"])
     def test_an_anonymous_visitor_gets_no_bell(self, client, path):
         """Sin cuenta no hay avisos que mostrar, ni un panel vacio."""
         assert 'class="bellwrap"' not in client.get(path).text
@@ -68,7 +68,7 @@ class TestDirectory:
         """La insignia es la puerta: sin ella no se aparece en el directorio."""
         _user(session, "normal2@example.com", "Anonima")
         _user(session, "oficial@example.com", "Oficial", verified=True)
-        body = client.get("/perfiles").text
+        body = client.get("/directorio").text
         assert "OFICIAL" in body
         assert "ANONIMA" not in body
 
@@ -76,20 +76,20 @@ class TestDirectory:
         """Las cuentas de la casa salen de la semilla, no de una lista paralela."""
         from app import seed
 
-        body = client.get("/perfiles").text
+        body = client.get("/directorio").text
         for spec in seed.SEED_ACCOUNTS:
             assert spec["display_name"].upper() in body
 
     def test_an_email_is_never_the_public_name(self, client, session):
         """El directorio publica el apodo, nunca el correo completo."""
         _user(session, "privado@example.com", "Apodo", verified=True)
-        body = client.get("/perfiles").text
+        body = client.get("/directorio").text
         assert "APODO" in body
         assert "privado@example.com" not in body
 
     def test_a_visitor_sees_no_follow_button(self, client, session):
         """Seguir es una escritura: sin sesion no se ofrece el boton."""
-        assert "/seguir" not in client.get("/perfiles").text
+        assert "/seguir" not in client.get("/directorio").text
 
     def test_a_session_gets_a_csrf_protected_follow_button(self, client):
         client.post(
@@ -102,7 +102,7 @@ class TestDirectory:
             },
             follow_redirects=False,
         )
-        body = client.get("/perfiles").text
+        body = client.get("/directorio").text
         assert "/seguir" in body
         assert 'name="csrf_token"' in body
 

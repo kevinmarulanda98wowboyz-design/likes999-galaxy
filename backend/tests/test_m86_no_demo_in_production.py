@@ -12,9 +12,9 @@ Dos defectos concretos que el despliegue en vivo dejaba abiertos:
    El indicador debe distinguir *real y conectada* de *real pero sin conectar*;
    decir "En linea" ahi seria anunciar un servicio que no existe.
 
-Tambien se fija que los accesos rapidos del inicio (``#enviar``, ``#perfiles``,
-``#planes``) tengan destino: sin un enrutador que lea el fragmento de la URL, el
-toque no abria ninguna pantalla.
+Tambien se fija que los accesos rapidos del inicio tengan destino. Los que
+cambian de pantalla usan ``data-go``; los que abren una seccion real usan su
+ruta canonica. No quedan fragmentos ``#`` que dupliquen vistas.
 """
 
 from __future__ import annotations
@@ -148,12 +148,13 @@ class TestUnconfiguredRealSourceIsHonest:
 # 3. Los accesos rapidos del inicio tienen destino
 # --------------------------------------------------------------------------- #
 class TestQuickAccessHasATarget:
-    def test_el_script_mapea_los_anclajes_del_inicio(self, console_script):
-        assert "hashchange" in console_script
-        for anchor in ("enviar", "perfiles", "planes"):
-            assert anchor in console_script, anchor
+    def test_los_accesos_internos_usan_data_go(self, console_script):
+        assert 'querySelectorAll("[data-go]")' in console_script
+        assert '"likes"' in console_script
+        assert "hashchange" not in console_script
+        assert "location.hash" not in console_script
 
-    def test_los_accesos_rapidos_siguen_siendo_anclas_sin_recarga(self, console_script):
+    def test_los_accesos_rapidos_siguen_siendo_sin_recarga(self, console_script):
         assert "location.href" not in console_script
         assert "window.location" not in console_script
 
@@ -218,23 +219,23 @@ class TestConsoleNavigationIsWired:
     def test_todos_los_controles_data_go_reciben_listener(self, client):
         script = client.get("/galaxy").text.split('<script nonce="', 1)[1]
         assert 'querySelectorAll("[data-go]")' in script
-        # El unico uso que queda de la barra es refrescar aria-current, no
-        # enlazar el clic: si volviera a usarse para el listener, los accesos
-        # internos (p. ej. "Mis likes") quedarian inertes otra vez.
-        assert "document.querySelectorAll(\"#tabbar button\")" in script
         assert 'b.addEventListener("click"' in script
+        # La barra ya no tiene botones: sus cuatro destinos son enlaces reales.
+        assert 'document.querySelectorAll("#tabbar button")' not in script
 
-    def test_cambiar_de_pantalla_empuja_una_entrada_de_historial(self, client):
+    def test_cambiar_de_pantalla_no_escribe_fragmentos(self, client):
+        """La consola alterna pantallas, pero no crea copias con ``#``."""
         script = client.get("/galaxy").text.split('<script nonce="', 1)[1]
-        # Un toque del usuario empuja la pestana para que "atras" la deshaga...
-        assert "location.hash=name" in script
-        # ...y reflejar un fragmento ya existente la reemplaza, sin bucle.
-        assert "history.replaceState" in script
+        assert "location.hash" not in script
+        assert "history.replaceState" not in script
+        assert "HASH_SCREEN" not in script
 
-    def test_sin_fragmento_la_consola_vuelve_a_inicio(self, client):
-        """Volver atras desde una pestana deja la URL sin fragmento: portada."""
-        script = client.get("/galaxy").text.split('<script nonce="', 1)[1]
-        assert 'go(HASH_SCREEN[h]||"inicio",{replace:true})' in script
+    def test_los_accesos_internos_usan_data_go(self, client):
+        """El formulario de Likes se abre sin recargar y sin fragmento."""
+        body = client.get("/galaxy").text
+        assert 'data-go="likes"' in body
+        assert 'href="#enviar"' not in body
+        assert 'href="/#perfiles"' not in body
 
     def test_la_navegacion_sigue_sin_recargar_la_pagina(self, client):
         script = client.get("/galaxy").text.split('<script nonce="', 1)[1]
@@ -254,7 +255,7 @@ class TestNavigationBarsAgree:
     "salto a una pagina que no era" que reportaba el uso real.
     """
 
-    PRIMARIOS = ["/", "/comunidad", "/perfiles", "/historial", "/planes"]
+    PRIMARIOS = ["/", "/explorar", "/publicar", "/monedas", "/perfiles"]
 
     def _bars(self, client, path="/planes"):
         import re
@@ -267,7 +268,7 @@ class TestNavigationBarsAgree:
         low = re.findall(r'href="([^"]+)"', dock.group(1))
         return hdr, low
 
-    def test_los_cinco_destinos_primarios_coinciden_y_en_el_mismo_orden(self, client):
+    def test_los_cuatro_destinos_primarios_coinciden_y_en_el_mismo_orden(self, client):
         hdr, low = self._bars(client)
         assert low == self.PRIMARIOS
         assert hdr[:5] == self.PRIMARIOS
@@ -276,11 +277,14 @@ class TestNavigationBarsAgree:
         """Una ruta sin destino propio no debe resaltar "Inicio" en falso."""
         import re
 
-        for path in ("/buscar", "/privacidad", "/terminos", "/cuenta/ajustes"):
+        for path in ("/privacidad", "/terminos", "/cuenta/ajustes"):
             body = client.get(path).text
             dock = re.search(r'<nav class="tabdock"[^>]*>(.*?)</nav>', body, re.S)
             activos = re.findall(r'href="([^"]+)" aria-current="page"', dock.group(1))
             assert activos == [], f"{path} resalta {activos} sin corresponderle"
+        body = client.get("/buscar").text
+        dock = re.search(r'<nav class="tabdock"[^>]*>(.*?)</nav>', body, re.S)
+        assert re.search(r'href="/explorar" aria-current="page"', dock.group(1))
 
     def test_el_perfil_publico_se_marca_como_perfiles_en_ambas_barras(self, client):
         import re

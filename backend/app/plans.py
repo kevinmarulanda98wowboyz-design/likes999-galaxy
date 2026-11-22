@@ -38,7 +38,7 @@ class Plan:
     support: str
     recommended: bool = False
     #: Etiqueta corta que resume el plan en una linea, para la rejilla de tres
-    #: columnas de ``/galaxy``. Vive aqui, con el resto del plan, para que la
+    #: columnas de ``/planes``. Vive aqui, con el resto del plan, para que la
     #: vista no tenga que mantener su propio diccionario de textos.
     tagline: str = ""
 

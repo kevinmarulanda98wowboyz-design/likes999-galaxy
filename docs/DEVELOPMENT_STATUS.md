@@ -3,7 +3,7 @@
 **Última actualización:** 2026-11-22
 **Commit de referencia:** `3846aa2`
 **Rama:** `main`
-**Despliegue realizado en esta sesión:** sí — VPS `64.225.121.178`, revisión `3846aa2`
+**Despliegue realizado en esta sesión:** sí — VPS `64.225.121.178`; revisión viva en `/health` (código v2 `3846aa2`)
 
 > Estado verificado contra el árbol de trabajo y el historial de git. Donde no
 > hay evidencia, se dice “no verificado”; no se rellena con una suposición.
@@ -81,8 +81,9 @@ pierdan entre conversaciones.
 - Tests: se actualizaron expectativas de markup y de assets; `test_m75_plans`
   permite `<img>` del mismo origen y los `TOKEN_RE` del portal exigen límites
   de palabra para no confundir variables CSS con tokens de 43 caracteres.
-- **Suite completa: 100% en verde**. Desplegado en el VPS como revisión
-  `3846aa2`; `griid.online/health` y `agente.griid.online/` responden 200.
+- **Suite completa: 100% en verde**. El código v2 se desplegó como revisión
+  `3846aa2`; `griid.online/health` y `agente.griid.online/` responden 200. La
+  revisión viva se consulta siempre en `/health`.
 - Sin cambios en economía, cuentas, despacho, Render, DNS ni base de datos.
 
 ### 2026-11-22 — `24682bd`

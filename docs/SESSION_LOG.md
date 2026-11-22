@@ -151,7 +151,7 @@ Una acción concreta.
 
 **Commit base:** `3004d1e`
 **Rama:** `main`
-**Despliegue:** sí — VPS `64.225.121.178`, revisión `3846aa2`
+**Despliegue:** sí — VPS `64.225.121.178`, código v2 `3846aa2`; revisión viva en `/health`
 **Cambios funcionales:** no (presentación y assets; sin tocar economía ni despacho)
 
 #### Objetivo
@@ -178,9 +178,9 @@ CSP, la persistencia ni los flujos de cuenta.
 - `git diff --check`: sin errores.
 - Respaldo previo en `/srv/backups/likes999-pre-3004d1e1-20261122T215353Z.tgz`
   (más DB y configuración de nginx).
-- Despliegue: `/health` reporta `revision: 3846aa2`; `/`, `/perfiles`,
-  `/comunidad`, `/planes`, `/recompensas`, `/cuenta/ajustes` y los assets v2
-  responden 200.
+- Despliegue: `/health` reporta la revisión viva; el código v2 es `3846aa2`.
+  `/`, `/perfiles`, `/comunidad`, `/planes`, `/recompensas`, `/cuenta/ajustes`
+  y los assets v2 responden 200.
 - `agente.griid.online/` responde 200 y `griid-ai-agente` sigue `healthy`.
 - No se tocaron Render, DNS, base de datos ni secretos.
 

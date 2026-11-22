@@ -25,8 +25,8 @@ documentación también se registran.
   remotas y con la CSP cerrada.
 - Tests de planes y de tokens del portal ajustados al nuevo markup; suite
   completa en verde.
-- Desplegado en el VPS como revisión `3846aa2`; `agente.griid.online` siguió
-  `healthy` y respondiendo 200.
+- El código v2 se desplegó en el VPS como revisión `3846aa2`; `agente.griid.online`
+  siguió `healthy` y respondiendo 200.
 
 ### Fase 2 GRIID Noir — perfil, marcos y colección visual
 

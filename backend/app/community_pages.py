@@ -716,31 +716,32 @@ def profile_public_page(
             unread=unread,
             right=chrome.back_chip(),
         )
-        + '<main class="wrap-app">'
-        + '<section class="appcard pf-page">'
-        + f'<div class="pf-cover">{cover_svg(cover_key)}'
-        f'<span class="pf-cover-tag">{esc(resolve_cover(cover_key).label)}</span></div>'
-        + '<div class="pf-head">'
-        + f'<span class="pf-avatar"{frame_shape}{frame_attr}>{avatar_html}</span>'
-        + '<div class="pf-id">'
-        + f'<h1 class="pf-name">{esc(nick)}{verified}</h1>'
-        + (f'<p class="pf-handle">@{esc(handle)}</p>' if handle else "")
+        + '<main class="wrap pfw">'
+        + '<section class="pfhero">'
+        + f'<div class="pfcover">{cover_svg(cover_key)}'
+        '<span class="pfcover-veil" aria-hidden="true"></span>'
+        f'<span class="pfcover-tag">{esc(resolve_cover(cover_key).label)}</span></div>'
+        + '<div class="pfid">'
+        + f'<span class="pfav"{frame_shape}{frame_attr}>{avatar_html}</span>'
+        + '<div class="pfwho">'
+        + f'<h1 class="pfname">{esc(nick)}{verified}</h1>'
+        + (f'<p class="pfhandle">@{esc(handle)}</p>' if handle else "")
         + (f'<div class="pfrank">{rank_badge}</div>' if rank_badge else "")
         + "</div></div>"
-        + (f'<p class="pf-bio">{esc(bio)}</p>' if bio else "")
-        + '<div class="pf-stats">'
-        + f'<div class="pf-stat"><b>{int(stats.get("posts", 0))}</b>'
-        "<span>Publicaciones</span></div>"
-        + f'<div class="pf-stat"><b>{int(stats.get("followers", 0))}</b>'
-        "<span>Seguidores</span></div>"
-        + f'<div class="pf-stat"><b>{int(stats.get("following", 0))}</b>'
-        "<span>Siguiendo</span></div>"
-        + f'<div class="pf-stat"><b>{int(stats.get("likes", 0))}</b>'
-        "<span>Likes</span></div>"
+        + (f'<p class="pfbio">{esc(bio)}</p>' if bio else "")
+        + '<div class="pfstats">'
+        + f'<div class="pstat"><span class="pk">Publicaciones</span>'
+        f'<span class="pv">{int(stats.get("posts", 0))}</span></div>'
+        + f'<div class="pstat"><span class="pk">Seguidores</span>'
+        f'<span class="pv">{int(stats.get("followers", 0))}</span></div>'
+        + f'<div class="pstat"><span class="pk">Siguiendo</span>'
+        f'<span class="pv">{int(stats.get("following", 0))}</span></div>'
+        + f'<div class="pstat"><span class="pk">Likes</span>'
+        f'<span class="pv gold">{int(stats.get("likes", 0))}</span></div>'
         + "</div>"
-        + f'<div class="pf-actions">{follow}</div>'
-        + tabs
+        + f'<div class="pfactions">{follow}</div>'
         + "</section>"
+        + '<section class="pcard">' + tabs + "</section>"
         + "</main>"
         + chrome.footer()
         + "</body></html>"

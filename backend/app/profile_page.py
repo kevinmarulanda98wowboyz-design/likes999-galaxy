@@ -28,7 +28,7 @@ from dataclasses import dataclass
 
 from . import chrome
 from .config import settings
-from .griid_assets import noir_img, noir_url
+from .griid_assets import noir_img, noir_url, v2_url
 from .html import esc
 from .plans import PLANS
 
@@ -206,6 +206,24 @@ AVATARS: tuple[Avatar, ...] = (
         "",
         asset="avatars/onyx.svg",
     ),
+    # Retratos del paquete visual v2. Se guardan con clave propia para que
+    # ninguna cuenta existente cambie de identidad al desplegar la biblioteca.
+    Avatar("v2-01", "Nova", "#D7B56D", "#18212B", "", asset="v2/avatars/avatar-01.webp"),
+    Avatar("v2-02", "Kai", "#5FB0FF", "#18212B", "", asset="v2/avatars/avatar-02.webp"),
+    Avatar("v2-03", "Milo", "#B58CFF", "#18212B", "", asset="v2/avatars/avatar-03.webp"),
+    Avatar("v2-04", "Aria", "#4FD1A5", "#18212B", "", asset="v2/avatars/avatar-04.webp"),
+    Avatar("v2-05", "Dante", "#5FB0FF", "#18212B", "", asset="v2/avatars/avatar-05.webp"),
+    Avatar("v2-06", "Luna", "#FF6B8A", "#18212B", "", asset="v2/avatars/avatar-06.webp"),
+    Avatar("v2-07", "Theo", "#D7B56D", "#18212B", "", asset="v2/avatars/avatar-07.webp"),
+    Avatar("v2-08", "Mara", "#FF7A45", "#18212B", "", asset="v2/avatars/avatar-08.webp"),
+    Avatar("v2-09", "Iván", "#4FD1A5", "#18212B", "", asset="v2/avatars/avatar-09.webp"),
+    Avatar("v2-10", "Sofía", "#5FB0FF", "#18212B", "", asset="v2/avatars/avatar-10.webp"),
+    Avatar("v2-11", "Nico", "#B58CFF", "#18212B", "", asset="v2/avatars/avatar-11.webp"),
+    Avatar("v2-12", "Elena", "#D7B56D", "#18212B", "", asset="v2/avatars/avatar-12.webp"),
+    Avatar("v2-13", "Rafa", "#FF7A45", "#18212B", "", asset="v2/avatars/avatar-13.webp"),
+    Avatar("v2-14", "Alba", "#5FB0FF", "#18212B", "", asset="v2/avatars/avatar-14.webp"),
+    Avatar("v2-15", "Marco", "#4FD1A5", "#18212B", "", asset="v2/avatars/avatar-15.webp"),
+    Avatar("v2-16", "Iris", "#B58CFF", "#18212B", "", asset="v2/avatars/avatar-16.webp"),
 )
 
 _BY_KEY = {a.key: a for a in AVATARS}
@@ -238,6 +256,8 @@ class Frame:
     extra: str = ""
     #: Como se consigue. Vacio = disponible para cualquiera desde el perfil.
     unlock: str = ""
+    #: SVG v2 que se superpone al avatar. Vacio = marco dibujado con CSS.
+    art: str = ""
 
 
 #: Coleccion de marcos. El marco es una **eleccion guardada** (columna
@@ -252,6 +272,20 @@ FRAMES: tuple[Frame, ...] = (
     Frame("noir-azul", "Azul Noir", "#5FB0FF", "rgba(95,176,255,.62)"),
     Frame("noir-rosa", "Rosa Noir", "#FF6B8A", "rgba(255,107,138,.62)"),
     Frame("noir-verde", "Verde Noir", "#4FD1A5", "rgba(79,209,165,.62)"),
+    # Marcos v2: arte propio en SVG. La clave lleva prefijo para no reutilizar
+    # marcos existentes ni cambiar el aspecto de cuentas ya guardadas.
+    Frame("v2-silver", "Silver", "#C7D3E3", "rgba(199,211,227,.62)", art="frames/frame-01-silver.svg"),
+    Frame("v2-gold", "Gold", "#D7B56D", "rgba(215,181,109,.72)", art="frames/frame-02-gold.svg"),
+    Frame("v2-ocean", "Ocean", "#5FB0FF", "rgba(95,176,255,.68)", art="frames/frame-03-ocean.svg"),
+    Frame("v2-emerald", "Emerald", "#4FD1A5", "rgba(79,209,165,.68)", art="frames/frame-04-emerald.svg"),
+    Frame("v2-orchid", "Orchid", "#B58CFF", "rgba(181,140,255,.72)", art="frames/frame-05-orchid.svg"),
+    Frame("v2-coral", "Coral", "#FF7A45", "rgba(255,122,69,.68)", art="frames/frame-06-coral.svg"),
+    Frame("v2-obsidian", "Obsidian", "#8E9BB3", "rgba(142,155,179,.58)", art="frames/frame-07-obsidian.svg"),
+    Frame("v2-legend", "Legend", "#D7B56D", "rgba(215,181,109,.82)", art="frames/frame-08-legend.svg"),
+    Frame("v2-creator", "Creator", "#5FB0FF", "rgba(95,176,255,.72)", art="frames/frame-09-creator.svg"),
+    Frame("v2-vip", "VIP", "#D7B56D", "rgba(215,181,109,.78)", art="frames/frame-10-vip.svg"),
+    Frame("v2-frost", "Frost", "#C7D3E3", "rgba(199,211,227,.70)", art="frames/frame-11-frost.svg"),
+    Frame("v2-royal", "Royal", "#B58CFF", "rgba(181,140,255,.78)", art="frames/frame-12-royal.svg"),
     # --- Marcos de recompensa (no se eligen: se desbloquean) --------------- #
     Frame(
         "semanal",
@@ -550,8 +584,35 @@ def resolve_cover(key: str) -> Cover:
     return _COVERS_BY_KEY.get(key, _COVERS_BY_KEY[DEFAULT_COVER])
 
 
+#: Portadas v2 que sustituyen al dibujo lineal v1 sin cambiar la clave
+#: guardada en la cuenta. Una portada desconocida conserva el SVG original.
+_V2_COVER_BY_KEY = {
+    "obsidiana": "covers/cover-home.svg",
+    "brasa": "covers/cover-events.svg",
+    "neon": "covers/cover-explore.svg",
+    "violeta": "covers/cover-creator.svg",
+    "toxica": "covers/cover-missions.svg",
+    "carmesi": "covers/cover-events.svg",
+    "glacial": "covers/cover-community.svg",
+    "solar": "covers/cover-rewards.svg",
+    "escuadra": "covers/cover-plans.svg",
+    "galaxia": "covers/cover-explore.svg",
+}
+
+
 def cover_svg(key: str, *, cls: str = "covsvg") -> str:
-    """Dibuja una portada a sangre. Sin peticion de red: es SVG del tema."""
+    """Dibuja una portada a sangre, con el arte v2 cuando existe.
+
+    La clave guardada no cambia: ``obsidiana`` sigue siendo ``obsidiana``. Solo
+    cambia la pieza que la representa, para que el perfil no mezcle el trazo
+    lineal antiguo con la nueva biblioteca.
+    """
+    path = _V2_COVER_BY_KEY.get(resolve_cover(key).key)
+    if path:
+        return (
+            f'<img class="{esc(cls)}" src="{v2_url(path)}" alt="" '
+            'width="1200" height="520" loading="lazy" decoding="async">'
+        )
     c = resolve_cover(key)
     gid = f"cvg-{c.key}"
     return (
@@ -721,6 +782,8 @@ def frame_style(key: str) -> str:
         f"box-shadow:0 0 0 3px rgba(10,11,14,.92),0 0 0 4.5px {f.ring},"
         f"0 0 20px 2px {f.glow}"
     )
+    if f.art:
+        base += f";--frame-art:url('{v2_url(f.art)}')"
     return f"{base};{f.extra}" if f.extra else base
 
 
@@ -733,12 +796,14 @@ SHAPED_FRAMES = frozenset({"semanal", "mensual", "granmaestro"})
 def frame_shape_attr(key: str) -> str:
     """Atributo ``data-frame`` para el contenedor del avatar, o cadena vacia.
 
-    Solo lo reciben los marcos de recompensa con geometria (ver
-    ``premium_frames``): el atributo activa la placa hexagonal, octogonal o de
-    estrella que va detras del avatar. Una clave plana o desconocida devuelve
-    cadena vacia, asi que no hay superficie nueva que validar.
+    Lo reciben los marcos de recompensa con geometria y los marcos v2, que
+    superponen su SVG al avatar. Una clave plana o desconocida devuelve cadena
+    vacia, asi que no hay superficie nueva que validar.
     """
-    return f' data-frame="{esc(key)}"' if key in SHAPED_FRAMES else ""
+    frame = _FRAMES_BY_KEY.get(key)
+    if key in SHAPED_FRAMES or (frame is not None and frame.art):
+        return f' data-frame="{esc(key)}"'
+    return ""
 
 
 def resolve_avatar(key: str) -> Avatar:
@@ -1104,6 +1169,8 @@ def _frame_picker(current: str, *, csrf: str) -> str:
     for f in FRAMES:
         on = " on" if f.key == current else ""
         ring = f"box-shadow:0 0 0 3px rgba(10,11,14,.92),0 0 0 4.5px {f.ring}"
+        if f.art:
+            ring += f";--frame-art:url('{v2_url(f.art)}')"
         if f.extra:
             ring = f"{ring};{f.extra}"
         shape = frame_shape_attr(f.key)
@@ -1164,6 +1231,14 @@ def _noir_collection() -> str:
         ("medals/silver.svg", "Plata", "Medalla"),
         ("medals/gold.svg", "Oro", "Medalla"),
         ("medals/crystal.svg", "Cristal", "Medalla"),
+        ("v2/badges/badge-founder.svg", "Fundador v2", "Insignia"),
+        ("v2/badges/badge-verified.svg", "Verificado v2", "Insignia"),
+        ("v2/badges/badge-creator.svg", "Creador v2", "Insignia"),
+        ("v2/badges/badge-elite.svg", "Élite v2", "Insignia"),
+        ("v2/medals/medal-platinum.svg", "Platino", "Medalla"),
+        ("v2/medals/medal-diamond.svg", "Diamante", "Medalla"),
+        ("v2/medals/medal-ruby.svg", "Rubí", "Medalla"),
+        ("v2/medals/medal-master.svg", "Maestro", "Medalla"),
     )
     chips = "".join(
         '<figure class="noir-chip">'

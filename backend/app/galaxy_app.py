@@ -41,6 +41,7 @@ from .dispatch_state import (
 from . import feed_page as _feed_page
 from .feed_page import _AVAILABLE_NOTICE, _UNAVAILABLE_NOTICE
 from .galaxy_theme import CONSOLE_CSS
+from .griid_assets import v2_img
 from .html import esc
 from .profile_page import DEFAULT_AVATAR, avatar_svg
 
@@ -468,6 +469,60 @@ def _official_feed(posts: list[dict] | None) -> str:
     )
 
 
+def _v2_showcase() -> str:
+    """Pasarela visual a la biblioteca v2, con uso real en cuatro destinos.
+
+    No inventa métricas ni cuentas: cada tarjeta enlaza a una superficie que ya
+    existe y muestra el tipo de recurso que esa superficie utiliza.
+    """
+    items = (
+        ("/perfiles", "avatars/avatar-01.webp", "ns-avatar", "Personajes", "16 retratos"),
+        ("/misiones", "medals/medal-gold.svg", "", "Medallas", "Logros y niveles"),
+        ("/recompensas", "coins/coin-gold.svg", "", "Monedas", "Saldo y canjes"),
+        ("/planes", "chests/chest-premium.svg", "", "Cofres", "Recompensas VIP"),
+    )
+    cards = "".join(
+        f'<a href="{href}">'
+        + v2_img(
+            asset,
+            alt=label,
+            cls=cls,
+            width=56 if cls else 52,
+            height=56 if cls else 52,
+            loading="eager" if index == 0 else "lazy",
+        )
+        + f"<b>{label}</b><span>{hint}</span></a>"
+        for index, (href, asset, cls, label, hint) in enumerate(items)
+    )
+    return f'<div class="noir-showcase" aria-label="Recursos visuales GRIID">{cards}</div>'
+
+
+def _v2_cast() -> str:
+    """Franja de personajes del paquete v2, decorativa y sin identidades reales."""
+    names = (
+        ("avatar-02.webp", "Kai"),
+        ("avatar-05.webp", "Dante"),
+        ("avatar-08.webp", "Mara"),
+        ("avatar-11.webp", "Nico"),
+        ("avatar-14.webp", "Alba"),
+        ("avatar-03.webp", "Milo"),
+        ("avatar-06.webp", "Luna"),
+        ("avatar-09.webp", "Iván"),
+    )
+    figures = "".join(
+        '<figure>'
+        + v2_img(
+            f"avatars/{file}",
+            alt=f"Retrato de personaje {name}",
+            width=512,
+            height=512,
+        )
+        + f"<figcaption>{name}</figcaption></figure>"
+        for file, name in names
+    )
+    return f'<div class="noir-cast" aria-label="Personajes de la comunidad GRIID">{figures}</div>'
+
+
 def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
                    provider_available: bool, source_ready: bool = True,
                    signed_in: bool = False,
@@ -516,6 +571,10 @@ def _screen_inicio(*, allowed_regions: list[str], is_real_source: bool,
         # de servicio. Los bloques informativos ya no viven aqui: se leen desde
         # el panel de Ajustes.
         + hall_block
+        # La biblioteca v2 es apoyo visual: va despues del contenido de la casa
+        # para no empujar el Salon de la Fama fuera de la primera pantalla.
+        + _v2_showcase()
+        + _v2_cast()
         + _saldo()
         + _galaxy_center(
             is_real=is_real_source,
@@ -975,7 +1034,7 @@ def _screen_perfiles(
         profile_media_grid,
         profile_tabs,
     )
-    from .profile_page import cover_svg, nickname_for
+    from .profile_page import DEFAULT_COVER, cover_svg, nickname_for
 
     my_posts = list(feed_posts or [])
 
@@ -993,7 +1052,7 @@ def _screen_perfiles(
         handle = "@" + email.split("@")[0] if "@" in email else "Tu cuenta en GRIID"
         avatar = _pf_avatar(user)
         cover_key = str(user.get("cover") or "")
-        cover = cover_svg(cover_key) if cover_key else chrome.EMBLEM
+        cover = cover_svg(cover_key or DEFAULT_COVER)
         bio = " ".join(str(user.get("bio") or "").split())
         posts_count = int((social or {}).get("posts") or len(my_posts))
         followers = int((social or {}).get("followers") or 0)
@@ -1039,7 +1098,7 @@ def _screen_perfiles(
         )
         info = referral_html + (
             f'<p class="pf-bio">{esc(bio)}</p>' if bio else ""
-        ) + actions
+        )
         wall = "".join(_feed_card(p) for p in my_posts) or (
             '<div class="pf-empty">Aun no has publicado nada. Comparte tu primera '
             "jugada o tu clip desde Comunidad."
@@ -1052,7 +1111,7 @@ def _screen_perfiles(
         balance = "—"
         handle = "Entra o crea tu cuenta gratis"
         avatar = _svg("user")
-        cover = chrome.EMBLEM
+        cover = cover_svg(DEFAULT_COVER)
         bio = ""
         posts_count = 0
         followers = 0
@@ -1100,25 +1159,37 @@ def _screen_perfiles(
         activity=activity,
     )
 
+    def stat(label: str, value: object, tone: str = "") -> str:
+        cls = f"pv {tone}" if tone else "pv"
+        return (
+            f'<div class="pstat"><span class="pk">{esc(label)}</span>'
+            f'<span class="{cls}">{esc(str(value))}</span></div>'
+        )
+
+    bio_html = f'<p class="pfbio">{esc(bio)}</p>' if bio else ""
     return (
         '<section class="screen active" id="scr-perfiles" aria-label="Perfiles">'
-        '<div class="wrap-app">'
-        '<div class="appcard pf-page">'
-        '<div class="pf-cover">' + cover + "</div>"
-        '<div class="pf-head">'
-        f'<span class="pf-avatar" aria-hidden="true">{avatar}</span>'
-        '<div class="pf-id">'
-        f'<h2 class="pf-name pfid-name">{esc(name)}{verified}</h2>'
-        f'<p class="pf-handle pfid-sub">{esc(handle)}</p>'
-        "</div></div>"
-        '<div class="pf-stats pfid-stats">'
-        f'<div class="pf-stat"><b>{posts_count}</b><span>Publicaciones</span></div>'
-        f'<div class="pf-stat"><b>{followers}</b><span>Seguidores</span></div>'
-        f'<div class="pf-stat"><b>{following}</b><span>Siguiendo</span></div>'
-        f'<div class="pf-stat"><b>{likes}</b><span>Likes</span></div>'
+        '<div class="wrap pfw">'
+        '<section class="pfhero">'
+        '<div class="pfcover">'
+        + cover
+        + '<span class="pfcover-veil" aria-hidden="true"></span>'
         "</div>"
-        + tabs
-        + "</div>"
+        '<div class="pfid">'
+        f'<span class="pfav" aria-hidden="true">{avatar}</span>'
+        '<div class="pfwho">'
+        f'<h1 class="pfname">{esc(name)}{verified}</h1>'
+        f'<p class="pfhandle">{esc(handle)}</p>'
+        "</div></div>"
+        + bio_html
+        + '<div class="pfstats">'
+        + stat("Publicaciones", posts_count)
+        + stat("Seguidores", followers)
+        + stat("Siguiendo", following)
+        + stat("Likes", likes, "gold")
+        + "</div></section>"
+        + (f'<section class="pcard">{actions}</section>' if user else "")
+        + '<section class="pcard">' + tabs + "</section>"
         + _missions_card(missions_data, csrf=csrf)
         + '<div class="appcard">'
         "<h2>Perfil consultado</h2>"

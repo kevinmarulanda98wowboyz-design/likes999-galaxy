@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from . import chrome
 from .brand import BRAND
+from .griid_assets import v2_img
 from .html import esc
 from .profile_page import avatar_svg
 
@@ -119,7 +120,9 @@ def _mission_banner(*, user: dict | None, totals: dict | None, catalog=()) -> st
     label = f"{count} misiones disponibles" if count else "Misiones de la comunidad"
     return (
         '<a class="g2-banner" href="/misiones">'
-        '<span class="g2-banner-art">' + chrome.icon("crown") + "</span>"
+        '<span class="g2-banner-art">'
+        + v2_img("medals/medal-gold.svg", alt="", width=54, height=54)
+        + "</span>"
         '<span class="g2-banner-copy"><strong>' + esc(label) + "</strong>"
         '<small>Catálogo real del servidor. Entra para ver tu progreso y cobrar.</small>'
         "</span><span class=\"g2-banner-arrow\">›</span></a>"
@@ -456,19 +459,23 @@ def rewards_page(
     body = (
         '<section class="g2-balance">'
         '<span class="g2-kicker">Tu saldo disponible</span>'
-        '<div class="g2-balance-num"><img src="/static/design/coin-3d.png" '
-        'alt="" width="38" height="38" loading="lazy">'
-        f"<strong>{esc(amount)}</strong></div>"
+        '<div class="g2-balance-num">'
+        + v2_img("coins/coin-gold.svg", alt="", width=42, height=42)
+        + f"<strong>{esc(amount)}</strong></div>"
         f'<p class="g2-balance-note">{esc(note)}</p></section>'
         + (_mission_summary(totals) if totals else "")
         + '<div class="g2-reward-grid">'
-        '<a class="g2-reward" href="/misiones"><span>' + chrome.icon("check")
+        '<a class="g2-reward" href="/misiones"><span>'
+        + v2_img("medals/medal-emerald.svg", alt="", width=42, height=42)
         + "</span><b>Misiones</b><small>Gana monedas</small></a>"
-        '<a class="g2-reward" href="/monedas"><span>' + chrome.icon("crown")
+        '<a class="g2-reward" href="/monedas"><span>'
+        + v2_img("coins/coin-blue.svg", alt="", width=42, height=42)
         + "</span><b>Monedero</b><small>Ver movimientos</small></a>"
-        '<a class="g2-reward" href="/planes"><span>' + chrome.icon("shieldstar")
+        '<a class="g2-reward" href="/planes"><span>'
+        + v2_img("chests/chest-premium.svg", alt="", width=42, height=42)
         + "</span><b>Premium</b><small>Ver beneficios</small></a>"
-        '<a class="g2-reward" href="/historial"><span>' + chrome.icon("clock")
+        '<a class="g2-reward" href="/historial"><span>'
+        + v2_img("icons/icon-clock.svg", alt="", width=38, height=38)
         + "</span><b>Historial</b><small>Consultar actividad</small></a>"
         "</div>"
         '<div class="appcard g2-notice"><h2>Canjes transparentes</h2>'

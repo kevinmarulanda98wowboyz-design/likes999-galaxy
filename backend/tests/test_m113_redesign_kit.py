@@ -91,7 +91,7 @@ def test_rewards_uses_real_balance_and_coin_asset(client, session):
     body = client.get("/recompensas").text
     assert 'class="g2-balance"' in body
     assert 'class="g2-balance-num"' in body
-    assert "/static/design/coin-3d.png" in body
+    assert "/static/design/noir/v2/coins/coin-gold.svg" in body
     assert 'class="g2-reward-grid"' in body
     assert "Saldo real de tu cuenta" in body
     assert "12.450" not in body

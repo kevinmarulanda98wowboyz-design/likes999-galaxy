@@ -3167,6 +3167,318 @@ body[data-noir="vendedores"] .hero .title{font-family:var(--fcond);font-style:it
 }
 """
 
+_NOIR_V2_CSS = r"""
+/* ========================================================================== */
+/* GRIID Visual System v2 — grafito/plata, acentos por superficie y arte real. */
+/* Se carga al final para que las superficies antiguas hereden una sola piel.  */
+/* ========================================================================== */
+body[data-noir]{
+ --v2-graphite:#0b0d10;--v2-graphite-2:#11151a;--v2-surface:#171b21;
+ --v2-surface-2:#1d222a;--v2-line:rgba(255,255,255,.09);
+ --v2-silver:#c7d3e3;--v2-text:#eef2f7;--v2-muted:#9aa6b5;--v2-subtle:#707c8b;
+ --v2-gold:#d7b56d;--v2-blue:#5fb0ff;--v2-green:#4fd1a5;
+ --v2-violet:#b58cff;--v2-coral:#ff7a45;--v2-red:#e66a72;
+ --v2-radius:16px;--v2-radius-lg:22px;--v2-radius-xl:26px;
+ --v2-shadow:0 24px 55px -34px rgba(0,0,0,.96),inset 0 1px 0 rgba(255,255,255,.045);
+ --noir-accent:var(--v2-silver);
+ background:
+  radial-gradient(1100px 560px at 82% -12%,rgba(215,181,109,.10),transparent 62%),
+  radial-gradient(900px 520px at -8% 22%,rgba(95,176,255,.065),transparent 58%),
+  url("/static/design/noir/v2/backgrounds/background-graphite.svg") center/cover no-repeat,
+  var(--v2-graphite);
+ color:var(--v2-text);
+}
+body[data-noir="home"]{--noir-accent:var(--v2-gold);--noir-banner:url("/static/design/noir/v2/banners/banner-home.svg")}
+body[data-noir="comunidad"]{--noir-accent:var(--v2-blue);--noir-banner:url("/static/design/noir/v2/banners/banner-community.svg")}
+body[data-noir="explorar"]{--noir-accent:var(--v2-blue);--noir-banner:url("/static/design/noir/v2/banners/banner-explore.svg")}
+body[data-noir="buscar"],body[data-noir="consulta"]{--noir-accent:var(--v2-silver)}
+body[data-noir="perfiles"],body[data-noir="directorio"]{--noir-accent:var(--v2-gold);--noir-banner:url("/static/design/noir/v2/banners/banner-community.svg")}
+body[data-noir="misiones"]{--noir-accent:var(--v2-violet);--noir-banner:url("/static/design/noir/v2/banners/banner-missions.svg")}
+body[data-noir="recompensas"],body[data-noir="planes"],body[data-noir="monedas"]{--noir-accent:var(--v2-gold);--noir-banner:url("/static/design/noir/v2/banners/banner-rewards.svg")}
+body[data-noir="notificaciones"]{--noir-accent:var(--v2-coral);--noir-banner:url("/static/design/noir/v2/banners/banner-notifications.svg")}
+body[data-noir="ajustes"],body[data-noir="sesiones"],body[data-noir="historial"]{--noir-accent:var(--v2-silver)}
+body[data-noir="torneos"]{--noir-accent:var(--v2-coral);--noir-banner:url("/static/design/noir/v2/banners/banner-tournaments.svg")}
+body[data-noir="servicios"],body[data-noir="herramientas"],body[data-noir="portal"]{--noir-accent:var(--v2-green);--noir-banner:url("/static/design/noir/v2/banners/banner-marketplace.svg")}
+body[data-noir="vendedores"]{--noir-accent:var(--v2-gold);--noir-banner:url("/static/design/noir/v2/banners/banner-marketplace.svg")}
+body[data-noir="soporte"]{--noir-accent:var(--v2-blue);--noir-banner:url("/static/design/noir/v2/banners/banner-support.svg")}
+body[data-noir="admin"]{--noir-accent:var(--v2-red);--noir-banner:url("/static/design/noir/v2/banners/banner-notifications.svg")}
+body[data-noir="legal"]{--noir-accent:var(--v2-silver)}
+body[data-noir="cuenta"]{--noir-accent:var(--v2-blue);--noir-banner:url("/static/design/noir/v2/banners/banner-community.svg")}
+
+body[data-noir] ::selection{background:rgba(215,181,109,.28);color:#fff}
+body[data-noir] a{color:var(--noir-accent);text-decoration-color:color-mix(in srgb,var(--noir-accent) 45%,transparent)}
+body[data-noir] .appbar{background:rgba(8,10,13,.94);border-bottom-color:rgba(199,211,227,.13);
+ box-shadow:0 1px 0 rgba(255,255,255,.045),0 22px 46px -32px #000}
+body[data-noir] nav.tabdock{background:linear-gradient(180deg,rgba(20,24,30,.97),rgba(7,9,12,.995));
+ border-top-color:rgba(199,211,227,.16)}
+body[data-noir] nav.tabdock a[aria-current="page"]{color:var(--noir-accent)}
+body[data-noir] nav.tabdock a[href="/publicar"] svg{background:linear-gradient(145deg,var(--v2-gold),#b48b45);color:#17120a}
+
+/* Tipografía editorial: la marca y los titulares usan Barlow; el cuerpo, Inter. */
+body[data-noir] .pagehead h1,
+body[data-noir] .pagehead .settitle,
+body[data-noir] .g2-hero h1,
+body[data-noir] .hero .copy h1,
+body[data-noir] .title,
+body[data-noir] .gx-title,
+body[data-noir] .pfname,
+body[data-noir] .pcard>h2,
+body[data-noir] .viprow .prhead h2{
+ font-family:var(--fcond);font-style:italic;font-weight:800;letter-spacing:.02em;
+ line-height:.98;color:var(--v2-text)
+}
+body[data-noir] .pagehead h1,body[data-noir] .pagehead .settitle{
+ font-size:clamp(28px,8vw,44px);text-align:left
+}
+body[data-noir] .pagehead{
+ margin:8px 0 20px;padding:26px 22px;text-align:left;
+ border:1px solid var(--v2-line);border-radius:var(--v2-radius-xl);
+ background:
+  linear-gradient(100deg,rgba(8,10,13,.98) 0%,rgba(8,10,13,.84) 52%,rgba(8,10,13,.34) 100%),
+  var(--noir-banner) center/cover no-repeat;
+ box-shadow:var(--v2-shadow)
+}
+body[data-noir] .pagehead::before{background:radial-gradient(circle at 88% 24%,var(--noir-accent),transparent 48%);opacity:.18}
+body[data-noir] .pagehead .pagehead-sub{color:var(--v2-muted);font-size:14.5px;line-height:1.55;max-width:58ch}
+
+/* Superficies: una sola receta para tarjetas, paneles, filas y formularios. */
+body[data-noir] .appcard,
+body[data-noir] .panel,
+body[data-noir] .card,
+body[data-noir] .gxcard,
+body[data-noir] .gx-card,
+body[data-noir] .pcard,
+body[data-noir] .pact,
+body[data-noir] .pstat,
+body[data-noir] .viprow,
+body[data-noir] .dcard,
+body[data-noir] .setcard,
+body[data-noir] .authcard,
+body[data-noir] .planband,
+body[data-noir] .g2-summary,
+body[data-noir] .g2-mission,
+body[data-noir] .g2-reward,
+body[data-noir] .g2-tile,
+body[data-noir] .g2-notice,
+body[data-noir] .g2-link-card{
+ border:1px solid var(--v2-line);border-radius:var(--v2-radius);
+ background:linear-gradient(180deg,rgba(28,33,41,.92),rgba(13,16,21,.97));
+ box-shadow:var(--v2-shadow);
+}
+body[data-noir] .appcard::after,
+body[data-noir] .pcard::after,
+body[data-noir] .viprow::after{background:radial-gradient(circle,var(--noir-accent),transparent 68%);opacity:.10}
+body[data-noir] .appcard.glow{border-color:color-mix(in srgb,var(--noir-accent) 48%,transparent)}
+body[data-noir] .appcard h2,body[data-noir] .pcard>h2,body[data-noir] .gx-card h3{
+ color:var(--v2-text);font-weight:800;letter-spacing:.01em
+}
+body[data-noir] .lead,body[data-noir] .pdim,body[data-noir] .gx-dim,body[data-noir] .pagehead-sub{
+ color:var(--v2-muted)
+}
+
+/* Botones, campos, chips y tabs. */
+body[data-noir] .abtn,body[data-noir] .pbtn,body[data-noir] .btn,body[data-noir] .gx-btn,
+body[data-noir] .gx-fbtn,body[data-noir] .gx-sbtn,body[data-noir] .cta{
+ border-radius:12px;font-weight:750;letter-spacing:.01em
+}
+body[data-noir] .abtn:not(.ghost),body[data-noir] .pbtn:not(.ghost),body[data-noir] .btn:not(.off){
+ background:linear-gradient(135deg,var(--v2-gold),#b48b45);color:#17120a;
+ box-shadow:0 12px 26px -16px rgba(215,181,109,.85)
+}
+body[data-noir] .abtn.ghost,body[data-noir] .pbtn.ghost,body[data-noir] .gx-btn,body[data-noir] .gx-fbtn{
+ background:rgba(255,255,255,.035);border-color:var(--v2-line);color:var(--v2-silver)
+}
+body[data-noir] input,body[data-noir] select,body[data-noir] textarea{
+ background:rgba(8,10,13,.72);border:1px solid var(--v2-line);border-radius:12px;
+ color:var(--v2-text);min-height:44px
+}
+body[data-noir] input:focus,body[data-noir] select:focus,body[data-noir] textarea:focus{
+ border-color:var(--noir-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--noir-accent) 18%,transparent)
+}
+body[data-noir] .gx-tabs,body[data-noir] [data-noir="tabs"]{background:rgba(10,13,17,.72);border-color:var(--v2-line);border-radius:14px}
+body[data-noir] .gx-tabs a,body[data-noir] [data-noir="tabs"] a{min-height:44px;color:var(--v2-muted)}
+body[data-noir] .gx-tabs a[aria-current="page"],body[data-noir] [data-noir="tabs"] a[aria-current="page"]{color:var(--noir-accent)}
+
+/* Inicio: la portada conserva su video; debajo, una piel editorial. */
+body[data-noir="home"] .wrap-app{gap:16px;padding:16px 14px calc(var(--tabh) + 26px)}
+body[data-noir="home"] .hero{border-radius:0 0 var(--v2-radius-xl) var(--v2-radius-xl)}
+body[data-noir="home"] .hero .copy h1{font-size:clamp(46px,14vw,84px);color:var(--v2-text)}
+body[data-noir="home"] .hero .copy h1 span{color:var(--v2-gold)}
+body[data-noir="home"] .hero .copy .kick{color:var(--v2-silver);letter-spacing:.24em}
+body[data-noir="home"] .hero .copy .sub{color:var(--v2-silver)}
+body[data-noir="home"] .hero .copy .txt{color:#cbd4df}
+body[data-noir="home"] .hero .copy .pill{background:rgba(8,10,13,.62);border-color:rgba(199,211,227,.26);color:var(--v2-silver)}
+body[data-noir="home"] .hero .tag-ff{color:var(--v2-silver);border-color:rgba(199,211,227,.28)}
+body[data-noir="home"] .hero .tag-ff span{color:var(--v2-gold)}
+body[data-noir="home"] .hero .booyah{color:var(--v2-gold);opacity:.72}
+body[data-noir="home"] .hero .veil{background:linear-gradient(90deg,rgba(7,9,12,.94) 0%,rgba(7,9,12,.62) 46%,rgba(7,9,12,.12) 100%),linear-gradient(0deg,rgba(7,9,12,.92),transparent 42%)}
+body[data-noir="home"] .statpill{border-radius:16px;background:rgba(17,21,26,.9);border-color:var(--v2-line)}
+body[data-noir="home"] .tile{border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--v2-line)}
+body[data-noir="home"] .saldo{border-radius:var(--v2-radius-lg);background:
+ linear-gradient(135deg,rgba(215,181,109,.15),rgba(13,16,21,.96) 58%),
+ radial-gradient(circle at 90% 20%,rgba(215,181,109,.20),transparent 55%)}
+
+/* Comunidad: hero con arte, tarjetas limpias y acciones táctiles. */
+body[data-noir="comunidad"] .griid-community{max-width:1080px;padding:16px 14px calc(var(--tabh) + 26px)}
+body[data-noir="comunidad"] .gx-hero{
+ border:1px solid var(--v2-line);border-radius:var(--v2-radius-xl);overflow:hidden;
+ background:
+  linear-gradient(105deg,rgba(8,10,13,.94),rgba(8,10,13,.64) 55%,rgba(8,10,13,.24)),
+  var(--noir-banner) center/cover no-repeat;
+ box-shadow:var(--v2-shadow)
+}
+body[data-noir="comunidad"] .gx-hero .gx-hero-img{opacity:.42;mix-blend-mode:luminosity}
+body[data-noir="comunidad"] .gx-hero .gx-hero-veil{background:linear-gradient(95deg,rgba(7,9,12,.95) 0%,rgba(7,9,12,.74) 48%,rgba(7,9,12,.22) 100%)}
+body[data-noir] .bmark .emblem{color:var(--v2-text)}
+body[data-noir] .bmark .bname{color:var(--v2-text)}
+body[data-noir] .bmark .bsub{color:var(--v2-muted)}
+body[data-noir] .gx-hero h1{color:var(--v2-text)}
+body[data-noir] .gx-kicker{color:var(--noir-accent);border-color:color-mix(in srgb,var(--noir-accent) 32%,transparent);background:color-mix(in srgb,var(--noir-accent) 10%,transparent)}
+body[data-noir] .gx-lead{color:var(--v2-muted)}
+body[data-noir="comunidad"] .gx-btn{background:linear-gradient(135deg,var(--v2-blue),#2f7fbf);color:#07121c;box-shadow:0 12px 26px -16px rgba(95,176,255,.85)}
+body[data-noir="comunidad"] .gx-btn.gx-sec{background:rgba(255,255,255,.045);color:var(--v2-text);border:1px solid var(--v2-line);box-shadow:none}
+body[data-noir] .gx-tabs a.on,body[data-noir] .gx-tabs a[aria-current="page"]{background:var(--noir-accent);color:#08111a;box-shadow:0 8px 18px -12px var(--noir-accent)}
+body[data-noir="comunidad"] .gx-post{padding:16px;border-radius:var(--v2-radius);background:linear-gradient(180deg,rgba(26,31,38,.94),rgba(12,15,19,.98))}
+body[data-noir="comunidad"] .gx-av,body[data-noir] .gx-cav{position:relative;isolation:isolate}
+body[data-noir="comunidad"] .gx-av .avsvg,body[data-noir] .gx-cav .avsvg{object-fit:cover;border-radius:50%}
+body[data-noir="comunidad"] .gx-name{color:var(--v2-text);font-weight:800}
+body[data-noir="comunidad"] .gx-meta{color:var(--v2-subtle)}
+body[data-noir="comunidad"] .gx-text{color:#e7edf5}
+body[data-noir="comunidad"] .gx-media{border-radius:14px;border:1px solid var(--v2-line);background:#050607}
+body[data-noir="comunidad"] .gx-side .gx-card{padding:16px}
+body[data-noir="comunidad"] .gx-card h3{font-family:var(--fcond);font-style:italic;font-size:20px}
+
+/* Perfil compartido: /perfiles, /u/{id} y /cuenta/perfil usan la misma piel. */
+body[data-noir] .pfw{max-width:780px;padding:14px 14px calc(var(--tabh) + 24px)}
+body[data-noir] .pfhero{margin-top:8px;border:1px solid var(--v2-line);border-radius:var(--v2-radius-xl);
+ background:linear-gradient(180deg,rgba(27,32,40,.96),rgba(11,14,18,.99));box-shadow:var(--v2-shadow)}
+body[data-noir] .pfcover{aspect-ratio:1200/520;background:#0a0c10}
+body[data-noir] .pfcover .covsvg,body[data-noir] .pfcover img,
+body[data-noir] .pfcover > svg{width:100%;height:100%;object-fit:cover;display:block}
+body[data-noir] .pfav > svg{width:100%;height:100%;display:block;border-radius:50%}
+body[data-noir] .pfid{padding:0 20px;margin-top:-54px;gap:16px}
+body[data-noir] .pfav{width:104px;height:104px;flex:0 0 104px;border-radius:50%;position:relative;
+ display:grid;place-items:center;background:var(--v2-graphite-2);isolation:isolate}
+body[data-noir] .pfav .avsvg{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+body[data-noir] .pfname{font-size:clamp(28px,8.5vw,40px);gap:10px;color:var(--v2-text)}
+body[data-noir] .pfhandle{color:var(--v2-muted);font-family:Inter,sans-serif;font-style:normal;font-size:13px;letter-spacing:0}
+body[data-noir] .pfmeta{color:var(--v2-muted);font-size:12.5px}
+body[data-noir] .pfbio{margin:14px 20px 0;color:#d7dee8;font-size:14px;line-height:1.65}
+body[data-noir] .pfstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:14px 20px 18px}
+body[data-noir] .pfstats .pstat{margin:0;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--v2-line)}
+body[data-noir] .pfstats .pk{color:var(--v2-subtle)}
+body[data-noir] .pfstats .pv{color:var(--v2-text)}
+body[data-noir] .pfstats .pv.gold{color:var(--v2-gold)}
+body[data-noir] .pfactions{display:flex;flex-wrap:wrap;gap:9px;padding:0 20px 18px}
+body[data-noir] .pcard{padding:16px}
+body[data-noir] .pcard>h2{font-size:24px;margin-bottom:8px}
+body[data-noir] .avcell img.avsvg{object-fit:cover;border-radius:18px;width:44px;height:44px}
+body[data-noir] .pav .avsvg{object-fit:cover;border-radius:50%}
+
+/* Marcos v2: el SVG se superpone al retrato, nunca lo sustituye. */
+body[data-noir] [data-frame^="v2-"]{position:relative;isolation:isolate}
+body[data-noir] [data-frame^="v2-"]::after{
+ content:"";position:absolute;inset:-8%;z-index:4;pointer-events:none;
+ background:var(--frame-art) center/contain no-repeat;
+ filter:drop-shadow(0 0 8px rgba(0,0,0,.55))
+}
+
+/* Planes: la banda, las filas y la comparativa dejan de ser una tabla antigua. */
+body[data-noir="planes"] .hero{
+ border:1px solid var(--v2-line);border-radius:var(--v2-radius-xl);
+ background:
+  linear-gradient(110deg,rgba(8,10,13,.98),rgba(8,10,13,.80) 55%,rgba(8,10,13,.30)),
+  var(--noir-banner) center/cover no-repeat;
+ box-shadow:var(--v2-shadow)
+}
+body[data-noir="planes"] .hero .title{font-size:clamp(34px,10vw,62px)}
+body[data-noir="planes"] .viprows{gap:14px}
+body[data-noir="planes"] .viprow{padding:18px;overflow:hidden}
+body[data-noir="planes"] .viprow.rec{border-color:color-mix(in srgb,var(--v2-gold) 55%,transparent)}
+body[data-noir="planes"] .viprow .prhead h2{font-size:30px}
+body[data-noir="planes"] .viprow .prtag{color:var(--v2-muted)}
+body[data-noir="planes"] .viprow .price b{font-family:var(--fcond);font-size:46px;color:var(--v2-gold)}
+body[data-noir="planes"] .viprow .feat li{border-color:rgba(255,255,255,.07)}
+body[data-noir="planes"] .viprow .tick{color:var(--v2-green)}
+body[data-noir="planes"] .planband{display:flex;gap:14px;align-items:center;padding:18px;margin:18px 0}
+body[data-noir="planes"] .planband .pbmark{filter:drop-shadow(0 0 12px rgba(215,181,109,.35))}
+body[data-noir="planes"] .panel{padding:20px}
+body[data-noir="planes"] .faq details{border-color:var(--v2-line);background:rgba(255,255,255,.025);border-radius:12px;margin-bottom:8px}
+body[data-noir="planes"] .faq summary{min-height:44px;display:flex;align-items:center;color:var(--v2-text)}
+
+/* Ajustes, notificaciones, misiones y recompensas: filas y estados coherentes. */
+body[data-noir="ajustes"] .setrow{border-radius:14px;border:1px solid transparent;padding:10px 12px;min-height:56px}
+body[data-noir="ajustes"] .setrow:hover{background:rgba(255,255,255,.035);border-color:var(--v2-line)}
+body[data-noir="ajustes"] .setrow-ic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;
+ background:rgba(199,211,227,.08);color:var(--noir-accent)}
+.v2ic{display:block;width:20px;height:20px;flex:0 0 20px}
+.setrow-ic .v2ic{width:22px;height:22px}
+.setrow-ic .v2ic g{stroke-width:11}
+body[data-noir="ajustes"] .setrow-t{color:var(--v2-text);font-weight:750}
+body[data-noir="ajustes"] .setrow-s{color:var(--v2-muted)}
+body[data-noir] .g2-notif{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:14px;border:1px solid transparent}
+body[data-noir] .g2-notif:hover{background:rgba(255,255,255,.035);border-color:var(--v2-line)}
+body[data-noir] .g2-notif-ic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;
+ background:rgba(255,122,69,.12);color:var(--v2-coral);flex:0 0 38px}
+body[data-noir] .g2-mission,body[data-noir] .g2-reward{padding:16px}
+body[data-noir] .g2-reward img{width:42px;height:42px;object-fit:contain;display:block;margin:0 auto}
+body[data-noir] .g2-balance-num img{width:42px;height:42px;object-fit:contain}
+body[data-noir] .g2-banner-art img{width:54px;height:54px;object-fit:contain}
+body[data-noir] .g2-mission-ic,body[data-noir] .g2-reward>span{color:var(--noir-accent)}
+body[data-noir] .g2-mission-name,body[data-noir] .g2-reward strong{color:var(--v2-text)}
+body[data-noir] .g2-mission-goal,body[data-noir] .g2-mission-detail{color:var(--v2-muted)}
+body[data-noir] .g2-progress{accent-color:var(--noir-accent)}
+
+/* Directorio, búsqueda, historial y tablas. */
+body[data-noir] .dgrid{gap:12px}
+body[data-noir] .dcard{padding:14px;border-radius:var(--v2-radius)}
+body[data-noir] .dcard-av{background:rgba(255,255,255,.04);border:1px solid var(--v2-line)}
+body[data-noir] .sres,body[data-noir] .srow,body[data-noir] .hrow{border-color:var(--v2-line)}
+body[data-noir] table{border-color:var(--v2-line)}
+body[data-noir] th{color:var(--v2-subtle);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+body[data-noir] td{border-color:rgba(255,255,255,.06);color:var(--v2-text)}
+
+/* Cuenta, login y formularios. */
+body[data-noir] .authwrap{background:
+ radial-gradient(800px 420px at 80% 0%,rgba(95,176,255,.10),transparent 60%),
+ var(--v2-graphite)}
+body[data-noir] .authcard{padding:22px;border-radius:var(--v2-radius-lg)}
+body[data-noir] .authcard h1{font-family:var(--fcond);font-style:italic;font-size:clamp(32px,9vw,46px)}
+
+/* Componentes nuevos: pasarela visual de personajes y arte. */
+.noir-showcase{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:2px 0 4px}
+.noir-showcase a{display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;
+ padding:12px 8px;border:1px solid var(--v2-line);border-radius:16px;
+ background:linear-gradient(180deg,rgba(28,33,41,.9),rgba(13,16,21,.97));
+ color:var(--v2-text);text-decoration:none;box-shadow:var(--v2-shadow)}
+.noir-showcase img{width:52px;height:52px;object-fit:contain;display:block}
+.noir-showcase .ns-avatar{width:56px;height:56px;border-radius:50%;object-fit:cover;border:1px solid var(--v2-line)}
+.noir-showcase b{font-size:12px;line-height:1.2;color:var(--v2-text)}
+.noir-showcase span{font-size:10.5px;line-height:1.3;color:var(--v2-muted)}
+.noir-cast{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:4px 0}
+.noir-cast figure{position:relative;margin:0;border-radius:16px;overflow:hidden;border:1px solid var(--v2-line);
+ background:#0a0c10;aspect-ratio:1/1;box-shadow:var(--v2-shadow)}
+.noir-cast img{width:100%;height:100%;object-fit:cover;display:block}
+.noir-cast figcaption{position:absolute;left:0;right:0;bottom:0;padding:18px 8px 7px;
+ font-size:10px;font-weight:750;color:#fff;background:linear-gradient(180deg,transparent,rgba(0,0,0,.78))}
+.noir-ribbon{display:flex;gap:10px;align-items:center;padding:14px 16px;border-radius:16px;
+ border:1px solid var(--v2-line);background:linear-gradient(110deg,rgba(215,181,109,.14),rgba(13,16,21,.96));
+ color:var(--v2-muted);font-size:12.5px;line-height:1.45}
+.noir-ribbon img{width:44px;height:44px;object-fit:contain;flex:0 0 44px}
+.noir-ribbon b{color:var(--v2-text)}
+@media(max-width:420px){
+ .noir-showcase{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .noir-cast{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body[data-noir] .pfstats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body[data-noir] .pfid{padding:0 14px;margin-top:-44px;gap:12px}
+ body[data-noir] .pfav{width:88px;height:88px;flex-basis:88px}
+ body[data-noir] .pfname{font-size:28px}
+}
+@media(prefers-reduced-motion:reduce){
+ .noir-showcase a,.noir-cast figure{transition:none}
+}
+"""
+
 PREMIUM_STYLE = (
     PREMIUM_STYLE
     + _LAYOUT_CSS
@@ -3181,19 +3493,16 @@ PREMIUM_STYLE = (
     + _M110_CSS
     + _GRIID2_CSS
     + _NOIR_CSS
+    + _NOIR_V2_CSS
 )
 
 
 EMBLEM = (
-    '<svg class="emblem" viewBox="0 0 64 64" role="img" aria-label="GRIID.online">'
-    '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
-    '<stop offset="0" stop-color="#f0d79b"/><stop offset=".55" stop-color="#e6c169"/>'
-    '<stop offset="1" stop-color="#b08a3c"/></linearGradient></defs>'
-    '<path d="M32 3l25 14.5v29L32 61 7 46.5v-29z" fill="none" stroke="url(#g)" '
-    'stroke-width="2.5"/>'
-    '<path d="M32 14l4.6 10.4L47 26l-7.6 7.3 1.8 10.7L32 39.4 22.8 44l1.8-10.7L17 26l10.4-1.6z" '
-    'fill="url(#g)"/>'
-    '<circle cx="32" cy="32" r="2.6" fill="#15110b"/></svg>'
+    '<svg class="emblem" viewBox="0 0 256 256" role="img" aria-label="GRIID.online">'
+    '<rect x="8" y="8" width="240" height="240" rx="58" fill="#18212B"/>'
+    '<circle cx="128" cy="128" r="86" fill="none" stroke="#D7B56D" stroke-width="3"/>'
+    '<path d="M72 62h79c35 0 57 19 57 50 0 22-12 38-31 45l39 58h-48l-34-51h-19v51H72V62z'
+    'm43 37v29h33c11 0 17-5 17-15s-6-14-17-14h-33z" fill="#F7F8FA"/></svg>'
 )
 
 #: Self-contained favicon: a gold shield on the dark theme, as an SVG data URI.

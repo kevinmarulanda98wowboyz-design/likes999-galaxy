@@ -305,7 +305,7 @@ class TestExtractedPackage:
                                  {"uid": "999000077", "region": "SAC",
                                   "consent": "true"})
             assert status == 200
-            token = re.search(r"[A-Za-z0-9_-]{43}", body).group(0)
+            token = re.search(r"(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])", body).group(0)
             assert _http(port, "POST", "/portal/consulta", {"token": token})[0] == 200
             assert _http(port, "POST", "/portal/retirar", {"token": token})[0] == 200
             assert _http(port, "POST", "/portal/consulta", {"token": token})[0] == 404

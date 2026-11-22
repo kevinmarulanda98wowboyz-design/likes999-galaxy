@@ -157,15 +157,18 @@ def test_planes_enlace_visible_solo_si_cobro_activo(client, monkeypatch, restore
 
 
 def test_planes_es_autocontenida(client):
-    """Sin script, imagen, iframe ni fuente externa: la CSP sigue cerrada.
+    """Sin script, iframe ni imagen remota: la CSP sigue cerrada.
 
-    La unica URL absoluta permitida es la del propio XML namespace del SVG
-    inline; no se referencia ningun host remoto.
+    El arte v2 vive en ``/static`` y se sirve desde el mismo origen. La unica
+    URL absoluta permitida es la del propio XML namespace del SVG inline; no se
+    referencia ningun host remoto.
     """
     body = client.get("/planes").text
     assert "<script" not in body
     assert "<iframe" not in body
-    assert "<img" not in body
+    assert '<img src="http' not in body
+    assert '<img src="//' not in body
+    assert 'src="/static/design/noir/v2/badges/badge-elite.svg' in body
     assert "@import" not in body
     assert "cdn." not in body
     # No hay ningun enlace externo (la pasarela esta inerte por defecto).

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from . import chrome
 from .ads import ad_unit_html
+from .griid_assets import v2_img
 from .html import esc
 from .plans import PLANS, checkout_enabled, checkout_url
 
@@ -111,7 +112,9 @@ def _planband() -> str:
     """
     return (
         '<div class="planband">'
-        f'<span class="pbmark">{chrome.badge("crown")}</span>'
+        '<span class="pbmark">'
+        + v2_img("badges/badge-elite.svg", alt="", width=54, height=54)
+        + "</span>"
         '<div class="pbtx">'
         '<div class="pbk">Membresias VIP</div>'
         '<p class="pbt">Starter · Pro · Elite</p>'

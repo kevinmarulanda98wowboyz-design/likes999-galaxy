@@ -46,9 +46,9 @@ def _login(client, session, email: str = "ui@example.com") -> None:
 def test_profiles_page_has_page_tabs_and_real_metrics(client):
     body = client.get("/perfiles").text
     assert 'id="scr-perfiles"' in body
-    assert 'class="pf-cover"' in body
-    assert 'class="pf-avatar"' in body
-    assert 'class="pf-stats pfid-stats"' in body
+    assert 'class="pfhero"' in body
+    assert 'class="pfav"' in body
+    assert 'class="pfstats"' in body
     for label in ("Publicaciones", "Media / Videos", "Información", "Actividad"):
         assert label in body, label
     for pane in ("pane-posts", "pane-media", "pane-info", "pane-activity"):

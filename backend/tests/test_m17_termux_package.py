@@ -29,7 +29,7 @@ BACKEND = Path(__file__).resolve().parents[1]
 RUNNER = BACKEND / "scripts" / "portal_server.py"
 
 #: 43-char urlsafe token (32 bytes), as produced by the real portal.
-TOKEN_RE = re.compile(r"[A-Za-z0-9_-]{43}")
+TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])")
 
 
 def _free_port() -> int:

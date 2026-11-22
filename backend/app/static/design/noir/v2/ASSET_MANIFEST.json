@@ -1,0 +1,236 @@
+{
+  "package": "GRIID_NOIR_COMPLETE_VISUAL_SYSTEM_v2",
+  "created": "2026-11-22",
+  "brand_direction": "Graphite/silver foundation with balanced gold, ocean blue, emerald, orchid and coral accents; professional social-network identity, restrained premium depth.",
+  "asset_families": {
+    "01_BRAND_IDENTITY/logos": [
+      "01_BRAND_IDENTITY/logos/griid-wordmark-light.svg",
+      "01_BRAND_IDENTITY/logos/griid-wordmark-dark.svg"
+    ],
+    "01_BRAND_IDENTITY/marks": [
+      "01_BRAND_IDENTITY/marks/griid-monogram.svg"
+    ],
+    "02_APP_ICONS": [
+      "02_APP_ICONS/griid-app-icon.svg"
+    ],
+    "03_AVATARS/characters": [
+      "03_AVATARS/characters/avatar-12.webp",
+      "03_AVATARS/characters/avatar-01.webp",
+      "03_AVATARS/characters/avatar-08.webp",
+      "03_AVATARS/characters/avatar-03.webp",
+      "03_AVATARS/characters/avatar-15.webp",
+      "03_AVATARS/characters/avatar-09.webp",
+      "03_AVATARS/characters/avatar-10.webp",
+      "03_AVATARS/characters/avatar-02.webp",
+      "03_AVATARS/characters/avatar-16.webp",
+      "03_AVATARS/characters/avatar-13.webp",
+      "03_AVATARS/characters/avatar-05.webp",
+      "03_AVATARS/characters/avatar-04.webp",
+      "03_AVATARS/characters/avatar-11.webp",
+      "03_AVATARS/characters/avatar-07.webp",
+      "03_AVATARS/characters/avatar-06.webp",
+      "03_AVATARS/characters/avatar-14.webp"
+    ],
+    "04_PROFILE_FRAMES": [
+      "04_PROFILE_FRAMES/frame-01-silver.svg",
+      "04_PROFILE_FRAMES/frame-07-obsidian.svg",
+      "04_PROFILE_FRAMES/frame-10-vip.svg",
+      "04_PROFILE_FRAMES/frame-06-coral.svg",
+      "04_PROFILE_FRAMES/frame-05-orchid.svg",
+      "04_PROFILE_FRAMES/frame-04-emerald.svg",
+      "04_PROFILE_FRAMES/frame-09-creator.svg",
+      "04_PROFILE_FRAMES/frame-08-legend.svg",
+      "04_PROFILE_FRAMES/frame-12-royal.svg",
+      "04_PROFILE_FRAMES/frame-02-gold.svg",
+      "04_PROFILE_FRAMES/frame-03-ocean.svg",
+      "04_PROFILE_FRAMES/frame-11-frost.svg"
+    ],
+    "05_BADGES": [
+      "05_BADGES/badge-creator.svg",
+      "05_BADGES/badge-verified.svg",
+      "05_BADGES/badge-supporter.svg",
+      "05_BADGES/badge-streak.svg",
+      "05_BADGES/badge-elite.svg",
+      "05_BADGES/badge-founder.svg",
+      "05_BADGES/badge-early.svg",
+      "05_BADGES/badge-helper.svg",
+      "05_BADGES/badge-legend.svg",
+      "05_BADGES/badge-artist.svg",
+      "05_BADGES/badge-partner.svg",
+      "05_BADGES/badge-community.svg"
+    ],
+    "06_MEDALS": [
+      "06_MEDALS/medal-master.svg",
+      "06_MEDALS/medal-diamond.svg",
+      "06_MEDALS/medal-silver.svg",
+      "06_MEDALS/medal-bronze.svg",
+      "06_MEDALS/medal-gold.svg",
+      "06_MEDALS/medal-ruby.svg",
+      "06_MEDALS/medal-emerald.svg",
+      "06_MEDALS/medal-platinum.svg"
+    ],
+    "07_BANNERS": [
+      "07_BANNERS/banner-marketplace.svg",
+      "07_BANNERS/banner-notifications.svg",
+      "07_BANNERS/banner-creator.svg",
+      "07_BANNERS/banner-support.svg",
+      "07_BANNERS/banner-tournaments.svg",
+      "07_BANNERS/banner-events.svg",
+      "07_BANNERS/banner-home.svg",
+      "07_BANNERS/banner-rewards.svg",
+      "07_BANNERS/banner-explore.svg",
+      "07_BANNERS/banner-community.svg",
+      "07_BANNERS/banner-plans.svg",
+      "07_BANNERS/banner-missions.svg"
+    ],
+    "08_PROFILE_COVERS": [
+      "08_PROFILE_COVERS/cover-rewards.svg",
+      "08_PROFILE_COVERS/cover-home.svg",
+      "08_PROFILE_COVERS/cover-events.svg",
+      "08_PROFILE_COVERS/cover-community.svg",
+      "08_PROFILE_COVERS/cover-missions.svg",
+      "08_PROFILE_COVERS/cover-plans.svg",
+      "08_PROFILE_COVERS/cover-creator.svg",
+      "08_PROFILE_COVERS/cover-explore.svg"
+    ],
+    "09_ILLUSTRATIONS": [],
+    "10_NAVIGATION_ICONS": [
+      "10_NAVIGATION_ICONS/icon-message.svg",
+      "10_NAVIGATION_ICONS/icon-users.svg",
+      "10_NAVIGATION_ICONS/icon-image.svg",
+      "10_NAVIGATION_ICONS/icon-lock.svg",
+      "10_NAVIGATION_ICONS/icon-send.svg",
+      "10_NAVIGATION_ICONS/icon-settings.svg",
+      "10_NAVIGATION_ICONS/icon-calendar.svg",
+      "10_NAVIGATION_ICONS/icon-play.svg",
+      "10_NAVIGATION_ICONS/icon-bell.svg",
+      "10_NAVIGATION_ICONS/icon-menu.svg",
+      "10_NAVIGATION_ICONS/icon-clock.svg",
+      "10_NAVIGATION_ICONS/icon-gift.svg",
+      "10_NAVIGATION_ICONS/icon-heart.svg",
+      "10_NAVIGATION_ICONS/icon-plus.svg",
+      "10_NAVIGATION_ICONS/icon-user.svg",
+      "10_NAVIGATION_ICONS/icon-trophy.svg",
+      "10_NAVIGATION_ICONS/icon-check.svg",
+      "10_NAVIGATION_ICONS/icon-shield.svg",
+      "10_NAVIGATION_ICONS/icon-home.svg",
+      "10_NAVIGATION_ICONS/icon-help.svg",
+      "10_NAVIGATION_ICONS/icon-search.svg",
+      "10_NAVIGATION_ICONS/icon-compass.svg",
+      "10_NAVIGATION_ICONS/icon-star.svg",
+      "10_NAVIGATION_ICONS/icon-camera.svg",
+      "10_NAVIGATION_ICONS/icon-more.svg",
+      "10_NAVIGATION_ICONS/icon-wallet.svg"
+    ],
+    "11_REWARDS/coins": [
+      "11_REWARDS/coins/coin-green.svg",
+      "11_REWARDS/coins/coin-coral.svg",
+      "11_REWARDS/coins/coin-violet.svg",
+      "11_REWARDS/coins/coin-blue.svg",
+      "11_REWARDS/coins/coin-gold.svg"
+    ],
+    "11_REWARDS/chests": [
+      "11_REWARDS/chests/chest-seasonal.svg",
+      "11_REWARDS/chests/chest-starter.svg",
+      "11_REWARDS/chests/chest-premium.svg",
+      "11_REWARDS/chests/chest-epic.svg"
+    ],
+    "12_BACKGROUNDS": [
+      "12_BACKGROUNDS/background-emerald.svg",
+      "12_BACKGROUNDS/background-ocean.svg",
+      "12_BACKGROUNDS/background-orchid.svg",
+      "12_BACKGROUNDS/background-graphite.svg",
+      "12_BACKGROUNDS/background-coral.svg"
+    ],
+    "13_UI_DECORATIONS": [
+      "13_UI_DECORATIONS/glow-violet.svg",
+      "13_UI_DECORATIONS/glow-gold.svg",
+      "13_UI_DECORATIONS/glow-green.svg",
+      "13_UI_DECORATIONS/glow-blue.svg",
+      "13_UI_DECORATIONS/glass-panel.svg",
+      "13_UI_DECORATIONS/divider-metal.svg"
+    ],
+    "14_SCREEN_ASSETS": [],
+    "15_PREVIEWS": [
+      "15_PREVIEWS/avatar-library-contact-sheet.jpg"
+    ],
+    "16_OPENHANDS_GUIDE": []
+  },
+  "screen_mapping": {
+    "/": [
+      "banner-home.svg",
+      "background-graphite.svg",
+      "icon-home.svg",
+      "icon-trophy.svg"
+    ],
+    "/comunidad": [
+      "banner-community.svg",
+      "icon-users.svg",
+      "icon-message.svg",
+      "icon-heart.svg"
+    ],
+    "/explorar": [
+      "banner-explore.svg",
+      "icon-compass.svg",
+      "icon-search.svg",
+      "icon-image.svg"
+    ],
+    "/perfiles and /u/{id}": [
+      "cover-creator.svg",
+      "avatar-01.webp … avatar-16.webp",
+      "frame-*.svg",
+      "badge-*.svg",
+      "medal-*.svg"
+    ],
+    "/misiones": [
+      "banner-missions.svg",
+      "icon-calendar.svg",
+      "icon-check.svg",
+      "medal-*.svg"
+    ],
+    "/recompensas": [
+      "banner-rewards.svg",
+      "coin-*.svg",
+      "chest-*.svg",
+      "icon-gift.svg"
+    ],
+    "/planes": [
+      "banner-plans.svg",
+      "badge-elite.svg",
+      "icon-shield.svg"
+    ],
+    "/notificaciones": [
+      "banner-notifications.svg",
+      "icon-bell.svg",
+      "icon-check.svg"
+    ],
+    "/cuenta/ajustes": [
+      "icon-settings.svg",
+      "icon-lock.svg",
+      "icon-help.svg"
+    ],
+    "/torneos": [
+      "banner-tournaments.svg",
+      "icon-trophy.svg",
+      "medal-master.svg"
+    ],
+    "/servicios and /vendedores": [
+      "banner-marketplace.svg",
+      "icon-wallet.svg",
+      "badge-verified.svg"
+    ],
+    "/soporte": [
+      "banner-support.svg",
+      "icon-help.svg",
+      "icon-message.svg"
+    ]
+  },
+  "constraints": [
+    "Do not replace real user content with demo content.",
+    "Do not invent metrics, stories, balances, rewards or profile data.",
+    "Use existing route and component contracts.",
+    "Preserve authentication, CSRF, permissions, forms, APIs and database behavior.",
+    "Treat generated avatars as optional selectable artwork, not real user identities.",
+    "Keep SVG assets external and individually addressable; avoid embedding full spritesheets in production UI."
+  ]
+}

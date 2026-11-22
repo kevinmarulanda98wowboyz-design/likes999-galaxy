@@ -29,7 +29,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-TOKEN_RE = re.compile(r"[A-Za-z0-9_-]{43}")
+TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])")
 
 PASSED = 0
 FAILED = 0

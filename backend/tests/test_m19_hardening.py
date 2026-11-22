@@ -155,7 +155,7 @@ class TestBehaviourUnchanged:
                                {"uid": "999000555", "region": "BR", "consent": "true"})
         assert status == 200
         import re
-        token = re.search(r"[A-Za-z0-9_-]{43}", body).group(0)
+        token = re.search(r"(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])", body).group(0)
         assert _raw(port, "POST", "/portal/consulta", {"token": token})[0] == 200
         assert _raw(port, "POST", "/portal/retirar", {"token": token})[0] == 200
         assert _raw(port, "POST", "/portal/consulta", {"token": token})[0] == 404

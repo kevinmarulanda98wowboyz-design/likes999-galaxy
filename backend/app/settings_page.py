@@ -12,10 +12,62 @@ inventan ajustes que no existan: cada fila enlaza a una pagina que ya funciona.
 
 from __future__ import annotations
 
+from functools import lru_cache
+from pathlib import Path
+
 from . import chrome
 from .brand import BRAND
 from .html import esc
 from .tools_page import TOOLS, Tool
+
+
+_V2_ICONS = {
+    "user": "icons/icon-user.svg",
+    "shield": "icons/icon-shield.svg",
+    "lock": "icons/icon-lock.svg",
+    "star": "icons/icon-star.svg",
+    "gear": "icons/icon-settings.svg",
+    "cart": "icons/icon-wallet.svg",
+    "crown": "icons/icon-trophy.svg",
+    "help": "icons/icon-help.svg",
+    "users": "icons/icon-users.svg",
+    "chart": "icons/icon-clock.svg",
+    "bolt": "icons/icon-send.svg",
+    "clock": "icons/icon-clock.svg",
+    "bell": "icons/icon-bell.svg",
+    "wallet": "icons/icon-wallet.svg",
+    "trophy": "icons/icon-trophy.svg",
+    "message": "icons/icon-message.svg",
+    "search": "icons/icon-search.svg",
+    "home": "icons/icon-home.svg",
+    "gift": "icons/icon-gift.svg",
+    "camera": "icons/icon-camera.svg",
+    "image": "icons/icon-image.svg",
+    "check": "icons/icon-check.svg",
+    "play": "icons/icon-play.svg",
+    "calendar": "icons/icon-calendar.svg",
+    "plus": "icons/icon-plus.svg",
+    "send": "icons/icon-send.svg",
+    "menu": "icons/icon-menu.svg",
+    "more": "icons/icon-more.svg",
+}
+
+
+@lru_cache(maxsize=64)
+def _v2_icon_markup(path: str) -> str:
+    raw = (Path(__file__).parent / "static/design/noir/v2" / path).read_text(encoding="utf-8")
+    return (
+        raw.replace(' xmlns="http://www.w3.org/2000/svg"', "")
+        .replace("#D9E0E8", "currentColor")
+        .replace("<svg ", '<svg class="v2ic" aria-hidden="true" ', 1)
+    )
+
+
+def _icon(name: str) -> str:
+    path = _V2_ICONS.get(name)
+    if path:
+        return _v2_icon_markup(path)
+    return chrome.mnav_icon(name)
 
 
 #: Icono, titulo, descripcion y destino de cada acceso. El orden de los bloques
@@ -107,7 +159,7 @@ _SECTIONS: tuple[tuple[str, tuple[tuple[str, str, str, str], ...]], ...] = (
 def _row(icon: str, title: str, sub: str, href: str) -> str:
     return (
         f'<a class="setrow" href="{esc(href)}">'
-        f'<span class="setrow-ic" aria-hidden="true">{chrome.mnav_icon(icon)}</span>'
+        f'<span class="setrow-ic" aria-hidden="true">{_icon(icon)}</span>'
         '<span class="setrow-tx">'
         f'<span class="setrow-t">{esc(title)}</span>'
         f'<span class="setrow-s">{esc(sub)}</span>'

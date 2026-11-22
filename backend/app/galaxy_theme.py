@@ -995,10 +995,12 @@ body.profile-standalone .pf-actions{padding:16px 20px 20px}
  border:3px solid var(--gold2);background:radial-gradient(circle at 50% 30%,#241d10,#0b0d12);
  box-shadow:0 0 0 4px rgba(8,10,14,.9),0 10px 24px -12px #000;overflow:hidden;
  display:grid;place-items:center}
-.pf-avatar svg{width:100%;height:100%}
+.pf-avatar svg,.pf-avatar img{width:100%;height:100%;display:block;object-fit:cover}
+body[data-shell="app"] .pf-avatar .avsvg{width:100%;height:100%}
 .pf-id{min-width:0;padding-bottom:8px}
 .pf-name{font-size:20px;font-weight:800;margin:0;color:var(--txt);
- display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+ display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+ overflow-wrap:anywhere;word-break:break-word;max-width:100%}
 .pf-handle{font-size:12px;color:var(--dim2);margin:2px 0 0}
 .pf-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
  gap:8px;padding:12px 14px 0}

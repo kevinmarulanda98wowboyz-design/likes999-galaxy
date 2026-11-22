@@ -261,17 +261,13 @@ class TestNavigationBarsAgree:
         import re
 
         body = client.get(path).text
-        menu = re.search(r'<nav class="menu"[^>]*>(.*?)</nav>', body, re.S)
         dock = re.search(r'<nav class="tabdock"[^>]*>(.*?)</nav>', body, re.S)
-        assert menu and dock, "faltan la cabecera o la barra inferior"
-        hdr = re.findall(r'href="([^"]+)"', menu.group(1))
-        low = re.findall(r'href="([^"]+)"', dock.group(1))
-        return hdr, low
+        assert dock, "falta la barra inferior"
+        return re.findall(r'href="([^"]+)"', dock.group(1))
 
     def test_los_cuatro_destinos_primarios_coinciden_y_en_el_mismo_orden(self, client):
-        hdr, low = self._bars(client)
+        low = self._bars(client)
         assert low == self.PRIMARIOS
-        assert hdr[:5] == self.PRIMARIOS
 
     def test_la_barra_no_marca_una_pestana_que_no_corresponde(self, client):
         """Una ruta sin destino propio no debe resaltar "Inicio" en falso."""
@@ -286,13 +282,13 @@ class TestNavigationBarsAgree:
         dock = re.search(r'<nav class="tabdock"[^>]*>(.*?)</nav>', body, re.S)
         assert re.search(r'href="/explorar" aria-current="page"', dock.group(1))
 
-    def test_el_perfil_publico_se_marca_como_perfiles_en_ambas_barras(self, client):
+    def test_el_perfil_publico_se_marca_como_perfiles_en_la_barra(self, client):
         import re
 
         body = client.get("/u/1").text
         dock = re.search(r'<nav class="tabdock"[^>]*>(.*?)</nav>', body, re.S)
         assert re.search(r'href="/perfiles" aria-current="page"', dock.group(1))
-        assert re.search(r'<a class="on" href="/perfiles"', body)
+        assert 'class="mset" href="/cuenta/ajustes"' in body
 
     def test_comunidad_se_marca_en_la_cabecera_del_feed(self, client):
         body = client.get("/comunidad").text

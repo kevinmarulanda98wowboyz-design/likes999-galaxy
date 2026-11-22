@@ -855,15 +855,20 @@ def _feed_card(p: dict, *, official: bool = False) -> str:
 def _pf_avatar(user: dict) -> str:
     """Avatar circular de la tarjeta de identidad.
 
-    Sin foto elegida no se deja un hueco ni unas iniciales: se cae al avatar
-    oficial de la plataforma (el primero de la coleccion), que es el paquete por
-    defecto. ``resolve_avatar`` ya garantiza una clave valida.
+    Sin foto elegida no se deja un hueco ni unas iniciales: se usa el retrato
+    PNG de la plataforma. Las claves personalizadas siguen pintandose en SVG.
+    ``resolve_avatar`` ya garantiza una clave valida.
     """
     from .profile_page import DEFAULT_AVATAR, avatar_svg, is_valid_avatar
 
     key = str(user.get("avatar") or "")
     if not is_valid_avatar(key):
         key = DEFAULT_AVATAR
+    if key == DEFAULT_AVATAR:
+        return (
+            f'<img class="avpng" src="{chrome.asset("profile-avatar-character")}" '
+            'width="72" height="72" alt="" decoding="async">'
+        )
     return avatar_svg(key, size=72)
 
 

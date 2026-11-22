@@ -408,13 +408,14 @@ class Settings:
     # Public portal (unauthenticated, per-IP limited)
     # ------------------------------------------------------------------ #
     #: Read requests (profile lookup, status check) per IP per rolling hour.
+    #: Navegar la consola consume este cupo; 60/h bloqueaba a los diez minutos.
     public_reads_per_hour: int = field(
-        default_factory=lambda: _env_int("LIKES999_PUBLIC_READS_PER_HOUR", 60)
+        default_factory=lambda: _env_int("LIKES999_PUBLIC_READS_PER_HOUR", 600)
     )
 
     #: Write requests (submission, consent, withdrawal) per IP per rolling hour.
     public_writes_per_hour: int = field(
-        default_factory=lambda: _env_int("LIKES999_PUBLIC_WRITES_PER_HOUR", 20)
+        default_factory=lambda: _env_int("LIKES999_PUBLIC_WRITES_PER_HOUR", 120)
     )
 
     # --- Webhooks B2B (M63) ------------------------------------------------ #

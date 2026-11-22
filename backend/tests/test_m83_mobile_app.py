@@ -54,13 +54,11 @@ class TestSingleConsole:
         body = client.get("/galaxy").text
         assert 'class="tabbar"' in body
         assert 'id="scr-inicio"' in body
-        # El antiguo panel lateral hamburguesa se sustituyo por un cajon de
-        # Ajustes en la propia consola: la tuerca es un boton que abre el panel
-        # y la pantalla dedicada sigue enlazada desde dentro.
+        # La tuerca de la cabecera es el unico acceso a Ajustes y enlaza a la
+        # pantalla dedicada; el cajon duplicado ya no existe.
         assert 'class="mset"' in body
-        assert 'id="btn-settings"' in body
-        assert 'id="drawer-settings"' in body
         assert 'href="/cuenta/ajustes"' in body
+        assert 'id="drawer-settings"' not in body
 
     def test_consulta_serves_the_same_shell(self, client):
         a = client.get("/galaxy").text
@@ -297,12 +295,11 @@ class TestVerifiedFeedAndMenu:
         assert "Registrate" in body
 
     def test_the_header_links_to_the_settings_screen(self, client):
-        """El acceso de Ajustes vive en la cabecera y abre el cajon."""
+        """El acceso de Ajustes vive en la cabecera y abre la pantalla dedicada."""
         body = client.get("/galaxy").text
         assert 'class="mset"' in body
-        assert 'id="btn-settings"' in body
-        assert 'id="drawer-settings"' in body
         assert 'href="/cuenta/ajustes"' in body
+        assert 'id="drawer-settings"' not in body
 
     def test_the_settings_screen_groups_every_advanced_option(self, client):
         """Ajustes agrupa en bloques lo que antes era un menu plano saturado."""

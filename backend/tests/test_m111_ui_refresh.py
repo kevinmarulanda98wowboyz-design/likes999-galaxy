@@ -56,6 +56,13 @@ def test_profiles_page_has_page_tabs_and_real_metrics(client):
     assert 'href="/perfiles" aria-current="page"' in body
 
 
+def test_profile_default_avatar_is_a_crisp_png(client, session):
+    _login(client, session, email="avatar@example.com")
+    body = client.get("/perfiles").text
+    assert 'class="avpng"' in body
+    assert "profile-avatar-character.png" in body
+
+
 def test_public_profile_uses_the_same_tabs(client):
     body = client.get("/u/1").text
     for label in ("Publicaciones", "Media / Videos", "Información", "Actividad"):

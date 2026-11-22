@@ -2433,6 +2433,7 @@ def _public_limit(request: Request, *, write: bool) -> HTMLResponse | None:
             status=429,
         ),
         status_code=429,
+        headers={"Retry-After": str(retry)},
     )
 
 

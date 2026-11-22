@@ -2652,8 +2652,12 @@ button:active,a:active,.gx-btn:active,.abtn:active{transition:transform .08s eas
 
 _M110_CSS = r"""
 /* --- M110: moneda PNG, marca y cabecera movil ---------------------------- */
-.coin .cicon{width:26px;height:26px}
-.coin .cicon img{display:block;width:26px;height:26px;object-fit:contain}
+.coin .cicon{width:28px;height:28px;border-radius:50%;
+ box-shadow:0 0 12px 2px rgba(230,193,105,.32);
+ filter:drop-shadow(0 3px 2px rgba(0,0,0,.6))
+  drop-shadow(0 0 7px rgba(230,193,105,.55))}
+.coin .cicon img{display:block;width:28px;height:28px;object-fit:contain;
+ filter:saturate(1.12) contrast(1.06)}
 /* La moneda real es el PNG 3D: el disco CSS queda solo como respaldo si la
    imagen no carga. El filtro separa la pieza del fondo sin tapar el contenido. */
 .coin3d{display:inline-block;flex:0 0 auto;background-position:center;
@@ -2700,6 +2704,9 @@ _GRIID2_CSS = r"""
 .g2-page .appcard{background:linear-gradient(180deg,rgba(24,25,30,.94),rgba(12,13,17,.98));
  border:1px solid var(--line);border-radius:var(--r-lg);padding:18px;margin:0 0 14px;
  position:relative;overflow:hidden;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+/* El buscador de Explorar necesita aire antes de los filtros; con 14 px
+   quedaba pegado a la barra inferior al abrir la vista en un telefono. */
+.g2-page .g2-search{margin-bottom:22px}
 .g2-page .appcard h2{font-size:16px;margin:0 0 6px;color:var(--txt)}
 .g2-page .appcard .lead{color:var(--dim);font-size:13px;line-height:1.6;margin:0}
 .g2-page .pfacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
@@ -2912,12 +2919,13 @@ body[data-shell="app"] .hero .hero-inner{max-width:var(--shellw)}
 .acct-title{font-size:clamp(22px,4vw,30px);line-height:1.15;
  overflow-wrap:anywhere;word-break:break-word}
 .acct-title em{overflow-wrap:anywhere}
-/* En un telefono de 320 px las cuatro pestanas del perfil no caben en un
-   carril horizontal y la ultima desaparecia. Pasan a una rejilla 2x2. */
+/* En un telefono las cuatro pestanas se quedan en un solo carril. La rejilla
+   2x2 partia "Media / Videos" en dos alturas y ensuciaba la linea inferior. */
 @media(max-width:400px){
- .pftabbar{display:grid;grid-template-columns:1fr 1fr;overflow:visible}
- .pftabbar label{white-space:normal;text-align:center;padding:10px 6px;
-  border-bottom:1px solid var(--line)}
+ .pftabbar{display:flex;overflow-x:auto;overflow-y:hidden;
+  -webkit-overflow-scrolling:touch}
+ .pftabbar label{white-space:nowrap;text-align:center;padding:9px 4px;
+  font-size:10.5px;letter-spacing:0;border-bottom:2px solid transparent}
 }
 """
 

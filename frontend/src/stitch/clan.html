@@ -4,7 +4,7 @@
 <!-- Clan Sub-Nav Header -->
 <div class="px-margin py-space-sm flex items-center justify-between bg-surface-container-lowest">
 <div class="flex items-center gap-space-sm">
-<button aria-label="Volver" class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center text-on-surface hover:text-primary active:scale-95 transition-all" data-back="1" onclick="window.history.back()">
+<button aria-label="Volver" class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center text-on-surface hover:text-primary active:scale-95 transition-all" data-back="1">
 <span class="material-symbols-outlined text-[20px]">arrow_back</span>
 </button>
 <div class="flex flex-col">
@@ -13,7 +13,7 @@
 <span class="material-symbols-outlined text-[16px] text-tertiary" style="font-variation-settings: 'FILL' 1;">verified</span>
 </div>
 <span class="font-label-sm text-label-sm text-on-surface-variant flex items-center gap-1">
-<span class="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse"></span> 32 en combate activo
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse"></span> <span data-space-text="online_label">32 en combate activo</span>
         </span>
 </div>
 </div>
@@ -56,7 +56,7 @@
 <div class="h-44 w-full relative overflow-hidden bg-surface-container-lowest">
 <img alt="Banner de Los Reyes de Pochinok" class="w-full h-full object-cover opacity-90 scale-105" data-space-src="banner" src="/v2/assets/stitch/spaces/clan-banner.jpg"/>
 <div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest via-surface-container-lowest/40 to-transparent"></div>
-<div class="absolute top-3 right-3 bg-surface-container-lowest/80 backdrop-blur-md px-3 py-1 rounded-full flex items-center gap-1.5 shadow-md">
+<div class="absolute top-3 right-3 bg-surface-container-lowest/80 backdrop-blur-md px-3 py-1 rounded-full flex items-center gap-1.5 shadow-md" data-space-sample="1">
 <span class="material-symbols-outlined text-primary text-[16px]" style="font-variation-settings: 'FILL' 1;">military_tech</span>
 <span class="font-label-sm text-label-sm text-primary font-bold">NIVEL 6 MÁXIMO</span>
 </div>
@@ -67,7 +67,7 @@
 <div class="relative">
 <div class="w-24 h-24 rounded-2xl bg-surface-container-high p-1 shadow-[0_0_24px_rgba(245,158,11,0.35)] relative overflow-hidden group">
 <img alt="Escudo de Los Reyes de Pochinok" class="w-full h-full object-contain drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]" data-space-src="emblem" src="/v2/assets/stitch/spaces/clan-emblem.jpg"/>
-<div class="absolute bottom-0 inset-x-0 bg-primary/95 text-on-primary py-0.5 text-center font-label-sm text-label-sm font-bold tracking-widest">
+<div class="absolute bottom-0 inset-x-0 bg-primary/95 text-on-primary py-0.5 text-center font-label-sm text-label-sm font-bold tracking-widest" data-space-text="tag">
               LRP
             </div>
 </div>
@@ -94,12 +94,12 @@
             [LRP]
           </span>
 </div>
-<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-1">
+<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-1" data-space-text="description">
           Fundado en 2019 • Campeones de Bermuda • Dominio total de Pochinok y Clock Tower.
         </p>
 </div>
 <!-- Quick Metrics Grid -->
-<div class="grid grid-cols-4 gap-2 mt-3 pt-3 border-t border-outline-variant/20">
+<div class="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-outline-variant/20">
 <div class="bg-surface-container-low rounded-lg p-2 flex flex-col items-center justify-center text-center">
 <div class="flex items-center gap-1 text-primary">
 <span class="material-symbols-outlined text-[16px]">group</span>
@@ -107,27 +107,15 @@
 </div>
 <span class="font-label-sm text-label-sm text-on-surface-variant">Miembros</span>
 </div>
-<div class="bg-surface-container-low rounded-lg p-2 flex flex-col items-center justify-center text-center">
-<div class="flex items-center gap-1 text-tertiary">
-<span class="material-symbols-outlined text-[16px]">podium</span>
-<span class="font-headline-sm text-headline-sm font-bold">#3</span>
-</div>
-<span class="font-label-sm text-label-sm text-on-surface-variant">Booyah Pro</span>
-</div>
+
 <div class="bg-surface-container-low rounded-lg p-2 flex flex-col items-center justify-center text-center">
 <div class="flex items-center gap-1 text-secondary">
 <span class="material-symbols-outlined text-[16px]">public</span>
-<span class="font-headline-sm text-headline-sm font-bold">SUR</span>
+<span class="font-headline-sm text-headline-sm font-bold" data-space-text="region">SUR</span>
 </div>
-<span class="font-label-sm text-label-sm text-on-surface-variant">LATAM</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Región</span>
 </div>
-<div class="bg-surface-container-low rounded-lg p-2 flex flex-col items-center justify-center text-center">
-<div class="flex items-center gap-1 text-primary">
-<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">star</span>
-<span class="font-headline-sm text-headline-sm font-bold">4.9k</span>
-</div>
-<span class="font-label-sm text-label-sm text-on-surface-variant">Honor</span>
-</div>
+
 </div>
 </div>
 </div>
@@ -157,7 +145,7 @@
 <!-- TAB CONTENT 1: CHAT TÁCTICO (Active) -->
 <div class="flex flex-col px-margin gap-space-md mb-20" id="tab-chat">
 <!-- Pinned Message Card -->
-<div class="bg-gradient-to-r from-surface-container-high to-surface-container rounded-xl p-3 shadow-md flex items-start gap-3 relative overflow-hidden">
+<div class="bg-gradient-to-r from-surface-container-high to-surface-container rounded-xl p-3 shadow-md flex items-start gap-3 relative overflow-hidden" data-space-sample="1">
 <div class="w-1 absolute left-0 inset-y-0 bg-primary"></div>
 <div class="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center shrink-0 text-primary">
 <span class="material-symbols-outlined text-[18px]">push_pin</span>

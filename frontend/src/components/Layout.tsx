@@ -70,7 +70,7 @@ export function Layout() {
               <div className="side-actions">
                 <Link to="/cuenta" className="icon-btn" title="Mi cuenta"><Icon name="user" size={18} /></Link>
                 <Link to="/ajustes" className="icon-btn" title="Ajustes"><Icon name="settings" size={18} /></Link>
-                <button className="icon-btn" type="button" title="Salir" onClick={() => void logout()}><Icon name="logout" size={18} /></button>
+                <button className="icon-btn" type="button" title="Salir" onClick={() => void logout().then(() => navigate("/entrar", { replace: true }))}><Icon name="logout" size={18} /></button>
               </div>
             </>
           ) : (
@@ -131,7 +131,10 @@ export function RequireAuth({ children }: { children: ReactNode }) {
         <span className="auth-gate-icon"><Icon name="lock" size={30} /></span>
         <h2>Necesitas una cuenta</h2>
         <p>Entra o crea tu cuenta para usar esta seccion de GRIID 2.0.</p>
-        <Link to={`/entrar?next=${encodeURIComponent(location.pathname)}`} className="btn btn-primary btn-md">Entrar</Link>
+        <div className="auth-gate-actions">
+          <Link to={`/entrar?next=${encodeURIComponent(location.pathname)}`} className="btn btn-primary btn-md">Iniciar sesion</Link>
+          <Link to={`/entrar?mode=register&next=${encodeURIComponent(location.pathname)}`} className="btn btn-secondary btn-md">Crear cuenta</Link>
+        </div>
       </div>
     );
   }

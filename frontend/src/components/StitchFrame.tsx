@@ -9,6 +9,7 @@ import explorarHtml from "../stitch/explorar.html?raw";
 import perfilesHtml from "../stitch/perfiles.html?raw";
 import perfilPublicoHtml from "../stitch/perfil-publico.html?raw";
 import recompensasHtml from "../stitch/recompensas.html?raw";
+import billeteraHtml from "../stitch/billetera.html?raw";
 import planesHtml from "../stitch/planes.html?raw";
 import notificacionesHtml from "../stitch/notificaciones.html?raw";
 import ajustesHtml from "../stitch/ajustes.html?raw";
@@ -38,6 +39,7 @@ export type StitchPage =
   | "perfiles"
   | "perfil-publico"
   | "recompensas"
+  | "billetera"
   | "planes"
   | "notificaciones"
   | "ajustes"
@@ -67,6 +69,7 @@ const PAGES: Record<StitchPage, string> = {
   perfiles: perfilesHtml,
   "perfil-publico": perfilPublicoHtml,
   recompensas: recompensasHtml,
+  billetera: billeteraHtml,
   planes: planesHtml,
   notificaciones: notificacionesHtml,
   ajustes: ajustesHtml,
@@ -192,6 +195,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
   const [profile, setProfile] = useState<User | null>(null);
+  const [profileView, setProfileView] = useState<Awaited<ReturnType<typeof api.profile>> | null>(null);
   const [profileEdit, setProfileEdit] = useState<"avatar" | "cover" | null>(null);
   const srcDoc = useMemo(() => PAGES[page], [page]);
   const chatId = page === "chat" && id ? Number(id) : 0;
@@ -199,6 +203,19 @@ export function StitchFrame({ page }: { page: StitchPage }) {
   const spaceStateKind = page === "space-clan" ? "clan" : "group";
   const spaceKind = page === "space-clan" ? "clan" : page === "space-group" ? "group" : "";
   const searchTimer = useRef<number | undefined>(undefined);
+  const backFallback = useMemo(() => {
+    if (page === "space-chat") return spaceStateKind === "clan" ? `/clanes/${id ?? ""}` : `/grupos/${id ?? ""}`;
+    if (page === "space-group") return "/grupos";
+    if (page === "space-clan") return "/clanes";
+    if (page === "space-create-group" || page === "space-create-clan") return "/crear";
+    if (page === "space-create-selector" || page === "spaces") return "/comunidad";
+    if (page === "perfil-publico") return "/perfiles";
+    if (page === "perfiles") return "/comunidad";
+    if (page === "ajustes" || page === "billetera" || page === "recompensas" || page === "admin") return "/cuenta";
+    if (page === "soporte") return "/ajustes";
+    if (page === "chat") return "/chat";
+    return "/";
+  }, [id, page, spaceStateKind]);
 
   const postChat = useCallback((data: Record<string, unknown>) => {
     frameRef.current?.contentWindow?.postMessage(data, "*");
@@ -331,10 +348,14 @@ export function StitchFrame({ page }: { page: StitchPage }) {
     let active = true;
     api.profile(Number(id))
       .then((data) => {
-        if (active) setProfile(data.profile);
+        if (!active) return;
+        setProfile(data.profile);
+        setProfileView(data);
       })
       .catch(() => {
-        if (active) setProfile(null);
+        if (!active) return;
+        setProfile(null);
+        setProfileView(null);
       });
     return () => {
       active = false;
@@ -356,7 +377,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
       if (data.type === "stitch:back") {
         const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
         if (idx > 0) navigate(-1);
-        else navigate("/");
+        else navigate(backFallback);
         return;
       }
       if (data.type === "stitch:profile-edit" && (data.kind === "avatar" || data.kind === "cover")) {
@@ -369,6 +390,26 @@ export function StitchFrame({ page }: { page: StitchPage }) {
       }
       if (data.type === "stitch:logout") {
         void logout().then(() => navigate("/entrar"));
+        return;
+      }
+      if (data.type === "stitch:mission-claim" && data.key) {
+        void api
+          .claim(data.key)
+          .then(async (result) => {
+            push(`Misión cobrada: ganaste ${result.credits} FF.`);
+            const next = await api.missions();
+            frameRef.current?.contentWindow?.postMessage(
+              { type: "stitch:missions", snapshot: next.snapshot, balance: next.balance },
+              "*"
+            );
+          })
+          .catch((reason) => {
+            push(reason instanceof Error ? reason.message : "No se pudo cobrar la misión.");
+          });
+        return;
+      }
+      if (data.type === "stitch:story-view" && data.id) {
+        void api.viewStory(Number(data.id)).catch(() => undefined);
         return;
       }
       if (data.type === "stitch:notifications-seen") {
@@ -572,7 +613,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [avatarFor, chatId, loadChat, loadSpace, loadSpaceChat, logout, navigate, postChat, profile, push, spaceId, spacePayload]);
+  }, [avatarFor, backFallback, chatId, loadChat, loadSpace, loadSpaceChat, logout, navigate, postChat, profile, push, spaceId, spacePayload]);
 
   useEffect(() => {
     if (!ready) return;
@@ -593,7 +634,42 @@ export function StitchFrame({ page }: { page: StitchPage }) {
               payload: {
                 wallet: "wallet" in data ? data.wallet : null,
                 feed: data.feed.map(postPayload),
+                stories: ("stories" in data ? data.stories : []).map((story) => ({
+                  ...story,
+                  author: {
+                    ...story.author,
+                    displayName: story.author.display_name,
+                    avatarUrl: avatarFor(story.author),
+                  },
+                })),
               },
+            },
+            "*"
+          );
+        })
+        .catch(() => undefined);
+    }
+    if (page === "billetera" || page === "recompensas" || page === "cuenta") {
+      void api.wallet()
+        .then((data) => {
+          if (!active) return;
+          frame?.postMessage({ type: "stitch:wallet", wallet: data }, "*");
+        })
+        .catch(() => undefined);
+    }
+    if (page === "cuenta" && user) {
+      void api.profile(user.id)
+        .then((data) => {
+          if (!active) return;
+          frame?.postMessage(
+            {
+              type: "stitch:account",
+              profile: {
+                ...data.profile,
+                displayName: data.profile.display_name,
+                avatarUrl: avatarFor(data.profile),
+              },
+              stats: data.stats,
             },
             "*"
           );
@@ -629,6 +705,23 @@ export function StitchFrame({ page }: { page: StitchPage }) {
     if (page === "space-group" || page === "space-clan") void loadSpace();
     if (page === "space-chat") void loadSpaceChat();
   }, [ready, page, loadSpaces, loadSpace, loadSpaceChat]);
+
+  useEffect(() => {
+    if (!ready || page !== "misiones") return;
+    let active = true;
+    api.missions()
+      .then((data) => {
+        if (!active) return;
+        frameRef.current?.contentWindow?.postMessage(
+          { type: "stitch:missions", snapshot: data.snapshot, balance: data.balance },
+          "*"
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [ready, page]);
 
   useEffect(() => {
     if (!ready || page !== "space-chat" || !spaceId) return;
@@ -671,8 +764,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
   useEffect(() => {
     if (!ready) return;
     const shown = page === "perfil-publico" ? profile : user;
-    if (!shown) return;
-    const payload = {
+    const payload = shown ? {
       id: shown.id,
       displayName: shown.display_name,
       handle: shown.handle,
@@ -684,9 +776,28 @@ export function StitchFrame({ page }: { page: StitchPage }) {
       credits: shown.credits_balance || 0,
       followers: shown.followers_count || 0,
       following: shown.following_count || 0,
-    };
+    } : null;
     frameRef.current?.contentWindow?.postMessage({ type: "stitch:user", user: payload }, "*");
-  }, [ready, user, profile, page]);
+    if (page === "perfil-publico" && profileView) {
+      frameRef.current?.contentWindow?.postMessage(
+        {
+          type: "stitch:profile",
+          profile: {
+            ...profileView.profile,
+            displayName: profileView.profile.display_name,
+            avatarUrl: avatarFor(profileView.profile),
+            coverUrl: coverFor(profileView.profile),
+          },
+          stats: profileView.stats,
+          posts: profileView.posts,
+          is_following: profileView.is_following,
+          is_owner: profileView.is_owner,
+          restricted: profileView.restricted,
+        },
+        "*"
+      );
+    }
+  }, [ready, user, profile, profileView, page]);
 
   return (
     <div className="stitch-shell">

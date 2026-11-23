@@ -40,7 +40,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .config import settings
-from .db import Follow, PostComment, PostLike, ReferralEvent, SocialPost, User
+from .db import Follow, PostComment, PostLike, ReferralEvent, SocialPost, Story, User
 
 #: Dominio de las cuentas de demostracion. Se distingue de ``griid.online``
 #: (cuentas reales) a proposito: un vistazo al correo basta para saber que la
@@ -199,6 +199,34 @@ def _ensure_post(
     return post
 
 
+def _ensure_story(
+    session: Session, *, author: User, body: str, media_url: str
+) -> None:
+    """Historia del escaparate, idempotente por autor y cuerpo."""
+    now = dt.datetime.now(dt.timezone.utc)
+    existing = session.execute(
+        select(Story).where(
+            Story.user_id == author.id,
+            Story.body == body,
+            Story.deleted_at.is_(None),
+        )
+    ).scalars().first()
+    if existing is not None:
+        existing.media_url = media_url
+        existing.created_at = now
+        existing.expires_at = now + dt.timedelta(hours=24)
+        return
+    session.add(
+        Story(
+            user_id=author.id,
+            body=body,
+            media_url=media_url,
+            created_at=now,
+            expires_at=now + dt.timedelta(hours=24),
+        )
+    )
+
+
 def _ensure_like(session: Session, *, post: SocialPost, user: User) -> None:
     """Una reaccion real de ``user`` sobre ``post``. Idempotente por la pareja."""
     exists = session.execute(
@@ -304,6 +332,14 @@ def seed_demo(session: Session) -> None:
         body="Clip de la semana: ace en Clash Squad.",
         clip_week=week,
     )
+
+    story_specs = (
+        ("Rush de la temporada. Nos vemos en ranked.", "/v2/assets/stitch/original/1d12a98e4f1ad61d51e1.jpg"),
+        ("Clash Squad sin piedad. Buenas rondas hoy.", "/v2/assets/stitch/original/c3d1cb47319890da3c19.jpg"),
+        ("Reyna en ranked: la mejor decision de la temporada.", "/v2/assets/stitch/original/110e92c10f53c886361f.jpg"),
+    )
+    for elite, (body, media_url) in zip(elites, story_specs):
+        _ensure_story(session, author=elite, body=body, media_url=media_url)
 
     # --- Aristas: reacciones, seguimientos, comentarios, referidos -------- #
     # Cada cuenta de apoyo reacciona a todos los posts; la primera de elite

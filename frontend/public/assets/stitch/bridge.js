@@ -21,6 +21,7 @@
     "crear-grupo": "/v2/grupos/crear",
     "crear-clan": "/v2/clanes/crear",
     cuenta: "/v2/cuenta",
+    ajustes: "/v2/ajustes",
     "ajustes-privacidad": "/v2/ajustes",
     "ajustes-notificaciones": "/v2/ajustes",
     "ajustes-apariencia": "/v2/ajustes",
@@ -34,6 +35,9 @@
     servicios: "/v2/servicios",
     directorio: "/v2/directorio",
     admin: "/v2/admin",
+    billetera: "/v2/billetera",
+    entrar: "/v2/entrar",
+    registro: "/v2/entrar?mode=register",
   };
 
   function send(type, detail) {
@@ -50,6 +54,37 @@
     if (path) send("stitch:navigate", { path: path });
   }
 
+  var BACK_ICONS = ["chevron_left", "arrow_back", "arrow_back_ios", "arrow_back_ios_new"];
+
+  function isBackControl(el) {
+    if (!el || el.hasAttribute("data-no-back")) return false;
+    if (el.hasAttribute("data-back")) return true;
+    var icon = el.querySelector(".material-symbols-outlined");
+    return !!icon && BACK_ICONS.indexOf(icon.textContent.trim()) !== -1;
+  }
+
+  function normalizeBackControls() {
+    document.querySelectorAll("button, a").forEach(function (el) {
+      if (!isBackControl(el) || el.hasAttribute("data-no-normalize")) return;
+      el.setAttribute("data-back", "1");
+      el.setAttribute("aria-label", el.getAttribute("aria-label") || "Volver");
+      ["w-8", "h-8", "w-9", "h-9", "rounded-lg", "rounded-xl", "bg-surface-container-low", "bg-surface-container-high", "-ml-1", "-ml-2", "py-1", "gap-1", "gap-space-xs"].forEach(function (cls) {
+        el.classList.remove(cls);
+      });
+      ["w-10", "h-10", "rounded-full", "bg-surface-container", "text-on-surface", "flex", "items-center", "justify-center", "shrink-0"].forEach(function (cls) {
+        el.classList.add(cls);
+      });
+      if (el.tagName === "BUTTON") el.setAttribute("type", "button");
+      var icon = el.querySelector(".material-symbols-outlined");
+      if (icon) {
+        ["text-[19px]", "text-[22px]", "text-[24px]", "text-primary", "text-on-surface-variant"].forEach(function (cls) {
+          icon.classList.remove(cls);
+        });
+        icon.classList.add("text-[20px]");
+      }
+    });
+  }
+
   function setAvatar() {
     if (!user || !user.avatarUrl) return;
     document.querySelectorAll('img[alt="Perfil"], img[alt="Profile"]').forEach(function (img) {
@@ -58,8 +93,7 @@
     });
   }
 
-  function replaceDemoText(root) {
-    if (!user) return;
+  function replaceDemoText(root, replacement) {
     var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode: function (node) {
         var tag = node.parentElement && node.parentElement.tagName;
@@ -72,23 +106,67 @@
     var nodes = [];
     while (walker.nextNode()) nodes.push(walker.currentNode);
     nodes.forEach(function (node) {
-      node.nodeValue = node.nodeValue.replace(new RegExp(demoName, "g"), user.displayName || demoName);
+      node.nodeValue = node.nodeValue.replace(new RegExp(demoName, "g"), replacement);
     });
+  }
+
+  function removeGuestBanner() {
+    var banner = document.getElementById("stitch-guest-banner");
+    if (banner) banner.remove();
+  }
+
+  function ensureGuestBanner() {
+    if (document.getElementById("stitch-guest-banner")) return;
+    var main = document.querySelector("main");
+    if (!main) return;
+    var banner = document.createElement("section");
+    banner.id = "stitch-guest-banner";
+    banner.className = "px-margin pt-3";
+    banner.innerHTML =
+      '<div class="rounded-xl bg-surface-container border border-primary/25 p-3 flex flex-col sm:flex-row sm:items-center gap-3 shadow-md">' +
+      '<div class="flex-1 min-w-0"><p class="font-label-md text-label-md font-bold text-on-surface">Estás explorando como invitado</p>' +
+      '<p class="font-body-sm text-body-sm text-on-surface-variant">Entra o crea tu cuenta para publicar, comentar, dar likes y usar el chat.</p></div>' +
+      '<div class="flex gap-2 shrink-0"><a href="/v2/entrar" class="px-3 py-2 rounded-lg bg-primary text-on-primary font-label-sm text-label-sm font-bold">Iniciar sesión</a>' +
+      '<a href="/v2/entrar?mode=register" class="px-3 py-2 rounded-lg bg-surface-container-high text-on-surface font-label-sm text-label-sm font-bold">Crear cuenta</a></div></div>';
+    main.insertBefore(banner, main.firstChild);
   }
 
   function applyUser(next) {
     user = next || null;
-    if (!user) return;
-    setAvatar();
-    replaceDemoText(document.body);
+    if (user) {
+      setAvatar();
+      removeGuestBanner();
+    } else {
+      ensureGuestBanner();
+      document.querySelectorAll('[data-path="notificaciones"], [data-path="mensajes"]').forEach(function (node) { node.style.display = "none"; });
+      var profileLink = document.querySelector('[data-path="perfil-propio"]');
+      if (profileLink) {
+        profileLink.setAttribute("data-path", "entrar");
+        profileLink.className = "px-3 h-9 rounded-lg bg-primary text-on-primary font-label-sm text-label-sm font-bold flex items-center";
+        profileLink.innerHTML = "Entrar";
+      }
+      document.querySelectorAll("span").forEach(function (span) {
+        if ((span.textContent || "").trim() === "Tu historia") {
+          var storyButton = span.closest("button");
+          if (storyButton) storyButton.style.display = "none";
+        }
+      });
+    }
+    replaceDemoText(document.body, user ? (user.displayName || demoName) : "Invitado");
 
-    var id = user.gameUid || String(user.id || "");
+    var id = user ? (user.gameUid || String(user.id || "")) : "";
     document.querySelectorAll("*").forEach(function (el) {
       if (el.children.length !== 0) return;
       var text = (el.textContent || "").trim();
-      if (text === "ID: 12345678") el.textContent = "ID: " + id;
-      if (text === "12345678") el.textContent = id;
-      if (text === "@kevin999") el.textContent = "@" + (user.handle || "griid");
+      if (text === "ID: 12345678") el.textContent = user ? "ID: " + id : "ID: —";
+      if (text === "12345678") el.textContent = user ? id : "—";
+      if (text === "@kevin999") el.textContent = user ? "@" + (user.handle || "griid") : "@invitado";
+    });
+    document.querySelectorAll("[data-wallet-balance], span").forEach(function (span) {
+      if (!/^[\d,.]+ (FF|GRIID PTS|PTS)$/.test((span.textContent || "").trim())) return;
+      span.textContent = user
+        ? (Number(user.credits || 0)).toLocaleString("es-CO") + " FF"
+        : "— FF";
     });
   }
 
@@ -243,8 +321,219 @@
     });
   }
 
+  var lastStories = [];
+
+  function storyAvatar(story) {
+    var author = story.author || {};
+    return author.avatarUrl || author.avatar || "/v2/assets/stitch/avatar-1.png";
+  }
+
+  function storyName(story) {
+    var author = story.author || {};
+    var name = author.displayName || author.display_name || author.username || "GRIID";
+    return name === "GRIID Oficial" ? "GRIID" : name;
+  }
+
+  function openStory(story) {
+    if (!story) return;
+    var old = document.getElementById("story-viewer");
+    if (old) old.remove();
+    var overlay = document.createElement("div");
+    overlay.id = "story-viewer";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.style.cssText = "position:fixed;inset:0;z-index:120;background:rgba(5,5,8,.96);display:flex;align-items:center;justify-content:center;padding:16px;";
+    var media = story.media_url
+      ? '<img alt="" src="' + escapeHtml(story.media_url) + '" style="width:100%;height:100%;object-fit:contain;border-radius:16px;background:#000"/>'
+      : '<div style="width:100%;height:100%;border-radius:16px;background:linear-gradient(160deg,#3a2a08,#15151a);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:#ffd27a;font-size:20px;font-weight:700">' + escapeHtml(story.body || "") + "</div>";
+    overlay.innerHTML = '<div style="width:min(430px,100%);height:min(760px,90dvh);display:flex;flex-direction:column;gap:10px">' +
+      '<div style="display:flex;align-items:center;gap:10px;color:#fff"><img alt="" src="' + escapeHtml(storyAvatar(story)) + '" style="width:40px;height:40px;border-radius:9999px;object-fit:cover;border:2px solid #f59e0b"/>' +
+      '<div style="min-width:0;flex:1"><p style="margin:0;font-weight:700;font-size:14px">' + escapeHtml(storyName(story)) + '</p><p style="margin:0;font-size:11px;color:#b9b3aa">' + escapeHtml(story.created_at ? new Date(story.created_at).toLocaleString("es-CO", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "") + '</p></div>' +
+      '<button type="button" data-story-close="1" aria-label="Cerrar" style="width:36px;height:36px;border-radius:9999px;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:20px;cursor:pointer">×</button></div>' +
+      '<div style="flex:1;min-height:0;position:relative">' + media + '</div>' +
+      '<p style="margin:0;color:#e5e2e1;font-size:13px;line-height:1.45">' + escapeHtml(story.body || "") + '</p></div>';
+    overlay.addEventListener("click", function (event) {
+      if (event.target === overlay || event.target.closest("[data-story-close]")) overlay.remove();
+    });
+    document.body.appendChild(overlay);
+    story.viewed = true;
+    window.parent.postMessage({ type: "stitch:story-view", id: story.id }, "*");
+    renderStories(lastStories);
+  }
+
+  function renderStories(stories) {
+    var track = document.getElementById("stories-track");
+    if (!track) return;
+    lastStories = Array.isArray(stories) ? stories : [];
+    var add = track.querySelector("[data-story-add]");
+    track.innerHTML = "";
+    if (add) track.appendChild(add);
+    if (!lastStories.length) {
+      var empty = document.createElement("div");
+      empty.className = "flex flex-col justify-center shrink-0 w-56 h-16 rounded-xl border border-outline-variant/40 bg-surface-container px-3";
+      empty.innerHTML = '<span class="font-label-sm text-label-sm text-primary font-bold">Sé el primero en publicar</span><span class="font-body-sm text-body-sm text-on-surface-variant line-clamp-1">Comparte una jugada real con la comunidad.</span>';
+      track.appendChild(empty);
+      return;
+    }
+    lastStories.forEach(function (story) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "flex flex-col items-center shrink-0 w-16 group focus:outline-none";
+      button.setAttribute("data-story-id", String(story.id));
+      var ring = story.viewed
+        ? "bg-surface-container-highest shadow-md"
+        : "bg-gradient-to-tr from-primary via-primary-container to-secondary shadow-[0_0_12px_rgba(245,158,11,0.45)]";
+      button.innerHTML = '<div class="relative w-16 h-16 rounded-full p-[2.5px] ' + ring + ' active:scale-95 transition-transform">' +
+        '<div class="w-full h-full rounded-full overflow-hidden bg-surface-container p-0.5"><img class="w-full h-full object-cover rounded-full" alt="" src="' + escapeHtml(storyAvatar(story)) + '"/></div>' +
+        (story.viewed ? "" : '<span class="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary-container text-on-primary-container"><span class="material-symbols-outlined text-[10px]">local_fire_department</span></span>') +
+        "</div>" +
+        '<span class="font-label-sm text-label-sm text-on-surface group-hover:text-primary mt-1.5 truncate w-full text-center' + (story.viewed ? "" : " font-semibold") + '">' + escapeHtml(storyName(story)) + "</span>";
+      track.appendChild(button);
+    });
+  }
+
+  function applyProfile(data) {
+    if (!data) return;
+    var profile = data.profile || {};
+    var stats = data.stats || {};
+    var name = profile.displayName || profile.display_name || profile.username || "Jugador";
+    document.querySelectorAll("[data-profile-name], [data-profile-top-name]").forEach(function (node) { node.textContent = name; });
+    document.querySelectorAll("[data-profile-handle]").forEach(function (node) { node.textContent = "@" + (profile.handle || "griid"); });
+    document.querySelectorAll("[data-profile-bio]").forEach(function (node) { node.textContent = profile.bio || "Jugador de Free Fire en GRIID."; });
+    document.querySelectorAll("[data-profile-avatar]").forEach(function (node) { if (profile.avatarUrl) node.src = profile.avatarUrl; });
+    document.querySelectorAll("[data-profile-cover]").forEach(function (node) { if (profile.coverUrl) node.style.backgroundImage = "url('" + profile.coverUrl + "')"; });
+    document.querySelectorAll("[data-profile-region]").forEach(function (node) { node.textContent = "Región: " + (profile.country || "LATAM"); });
+    document.querySelectorAll("[data-profile-top-rank]").forEach(function (node) { node.textContent = profile.rank || "MIEMBRO GRIID"; });
+    var clanWrap = document.querySelector("[data-profile-clan-wrap]");
+    toggle(clanWrap, Boolean(profile.squad));
+    document.querySelectorAll("[data-profile-clan]").forEach(function (node) { if (profile.squad) node.textContent = profile.squad; });
+    function toggle(node, show) { if (node) node.style.display = show ? "" : "none"; }
+    var kdWrap = document.querySelector("[data-profile-kd-wrap]");
+    toggle(kdWrap, profile.kd != null && profile.kd !== "");
+    document.querySelectorAll("[data-profile-kd]").forEach(function (node) { if (profile.kd != null) node.textContent = "K/D: " + profile.kd; });
+    var rankWrap = document.querySelector("[data-profile-rank-wrap]");
+    toggle(rankWrap, Boolean(profile.rank));
+    document.querySelectorAll("[data-profile-rank]").forEach(function (node) { if (profile.rank) node.textContent = profile.rank; });
+    var level = document.querySelector("[data-profile-level]");
+    toggle(level, Boolean(profile.level));
+    if (level && profile.level) level.textContent = "LVL " + profile.level;
+    document.querySelectorAll("[data-profile-verified]").forEach(function (node) { toggle(node, Boolean(profile.is_verified)); });
+    document.querySelectorAll("[data-profile-stat]").forEach(function (node) {
+      var value = Number(stats[node.getAttribute("data-profile-stat")] || 0);
+      node.textContent = value >= 1000 ? (value / 1000).toFixed(value >= 10000 ? 0 : 1).replace(".0", "") + "K" : String(value);
+    });
+    var follow = document.getElementById("follow-text");
+    if (follow) follow.textContent = data.is_owner ? "Tu perfil" : data.is_following ? "Siguiendo" : "Seguir";
+    var followButton = document.getElementById("btn-follow");
+    if (followButton) followButton.disabled = Boolean(data.is_owner);
+    var grid = document.getElementById("profile-posts-grid");
+    if (!grid) return;
+    var posts = Array.isArray(data.posts) ? data.posts : [];
+    if (!posts.length) {
+      grid.innerHTML = '<div class="col-span-3 rounded-xl bg-surface-container p-6 text-center text-on-surface-variant font-body-md text-body-md">' + (data.restricted ? "Este perfil es privado. Sigue a la cuenta para ver sus publicaciones." : "Todavía no hay publicaciones en este perfil.") + "</div>";
+      return;
+    }
+    grid.innerHTML = posts.map(function (post) {
+      var media = post.media_url || post.clip_poster_url || "";
+      var tile = media
+        ? '<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" alt="" src="' + escapeHtml(media) + '"/>'
+        : '<div class="w-full h-full flex items-center justify-center p-3 text-center text-on-surface-variant font-body-sm text-body-sm bg-surface-container-high">' + escapeHtml((post.body || "").slice(0, 90)) + "</div>";
+      return '<a class="relative aspect-square rounded-lg overflow-hidden bg-surface-container-low group cursor-pointer shadow-sm" href="/v2/p/' + post.id + '">' + tile +
+        '<div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest/80 via-transparent to-transparent"></div>' +
+        '<div class="absolute bottom-1.5 left-1.5 flex items-center gap-1 text-on-surface font-label-sm text-label-sm drop-shadow-md"><span class="material-symbols-outlined text-[13px] text-error">favorite</span><span>' + Number(post.likes || 0) + "</span></div></a>";
+    }).join("");
+  }
+
+  function applyAccount(data) {
+    if (!data) return;
+    var stats = data.stats || {};
+    document.querySelectorAll("[data-account-stat]").forEach(function (node) {
+      var key = node.getAttribute("data-account-stat");
+      var value = Number(stats[key] || 0);
+      node.textContent = value >= 1000 ? (value / 1000).toFixed(value >= 10000 ? 0 : 1).replace(".0", "") + "K" : String(value);
+    });
+  }
+
+  function missionIcon(name) {
+    var map = {
+      home: "flag",
+      heart: "favorite",
+      play: "sports_esports",
+      copy: "share",
+      help: "flag",
+      star: "military_tech",
+      crown: "military_tech",
+      users: "groups",
+    };
+    return map[name] || "flag";
+  }
+
+  function resetLabel(seconds) {
+    var total = Math.max(0, Number(seconds || 0));
+    var hours = Math.floor(total / 3600);
+    var minutes = Math.floor((total % 3600) / 60);
+    return hours ? "Reinicia en " + hours + "h " + minutes + "m" : "Reinicia en " + minutes + "m";
+  }
+
+  function applyMissions(data) {
+    if (!data) return;
+    var snapshot = data.snapshot || {};
+    var order = snapshot.order || [];
+    var list = document.getElementById("missions-list");
+    if (!list) return;
+    if (typeof data.balance === "number") applyWallet({ balance: data.balance });
+    var html = "";
+    order.forEach(function (key) {
+      var category = (snapshot.categories || {})[key];
+      if (!category || !category.items || !category.items.length) return;
+      html += '<div class="flex items-center justify-between pt-space-xs"><span class="font-label-md text-label-md text-on-surface-variant uppercase">' + escapeHtml(category.label) + '</span>' +
+        '<span class="font-label-sm text-label-sm text-tertiary">' + escapeHtml(resetLabel(category.reset_seconds)) + " · " + Number(category.done || 0) + "/" + Number(category.total || 0) + "</span></div>";
+      html += '<div class="flex flex-col gap-space-sm">';
+      category.items.forEach(function (mission) {
+        var complete = Boolean(mission.complete);
+        var claimed = Boolean(mission.claimed);
+        var action = claimed
+          ? '<span class="shrink-0 px-3 py-2 rounded-lg bg-surface-container-highest text-on-surface-variant font-label-md text-label-md">Cobrado</span>'
+          : complete
+            ? '<button class="shrink-0 flex items-center gap-1 bg-gradient-to-r from-primary-container to-primary text-on-primary px-3 py-2 rounded-lg shadow-md active:scale-95 transition-all" data-mission-claim="' + escapeHtml(mission.key) + '" type="button"><span class="material-symbols-outlined text-[16px]">monetization_on</span><span class="font-label-md text-label-md">+' + Number(mission.credits || 0) + "</span></button>"
+            : '<div class="shrink-0 flex items-center gap-1 bg-primary-container/20 px-2.5 py-1.5 rounded-lg"><span class="material-symbols-outlined text-[16px] text-primary">monetization_on</span><span class="font-label-md text-label-md text-primary">+' + Number(mission.credits || 0) + "</span></div>";
+        html += '<div class="flex items-center justify-between gap-space-sm bg-surface-container rounded-xl p-space-md shadow-md">' +
+          '<div class="flex items-center gap-space-sm min-w-0 flex-1"><div class="w-12 h-12 shrink-0 rounded-xl bg-surface-container-high flex items-center justify-center text-primary"><span class="material-symbols-outlined" style="font-family:&quot;Material Symbols Outlined&quot;;font-feature-settings:&quot;liga&quot;;font-size:24px;line-height:1">' + missionIcon(mission.icon) + "</span></div>" +
+          '<div class="flex flex-col min-w-0 flex-1 gap-1.5"><span class="font-headline-sm text-headline-sm text-on-surface truncate">' + escapeHtml(mission.label) + "</span>" +
+          '<div class="flex items-center gap-space-sm"><div class="flex-1 h-1.5 bg-surface-container-highest rounded-full overflow-hidden"><div class="h-full bg-primary rounded-full" style="width:' + Math.min(100, Number(mission.pct || 0)) + '%"></div></div>' +
+          '<span class="font-label-sm text-label-sm text-on-surface-variant shrink-0">' + Number(mission.progress || 0) + "/" + Number(mission.goal || 0) + "</span></div></div></div>" + action + "</div>";
+      });
+      html += "</div>";
+    });
+    list.innerHTML = html || '<div class="rounded-xl bg-surface-container p-6 text-center text-on-surface-variant font-body-md text-body-md">No hay misiones disponibles para tu cuenta ahora mismo.</div>';
+  }
+
+  function applyWallet(wallet) {
+    if (!wallet) return;
+    var balance = Number(wallet.balance || 0);
+    document.querySelectorAll("[data-wallet-balance]").forEach(function (span) {
+      span.textContent = balance.toLocaleString("es-CO") + " FF";
+    });
+    var ledger = document.getElementById("wallet-ledger");
+    if (!ledger) return;
+    var rows = wallet.ledger || [];
+    if (!rows.length) {
+      ledger.innerHTML = '<p class="p-4 rounded-xl bg-surface-container text-center font-body-sm text-body-sm text-on-surface-variant">Todavía no tienes movimientos. Gana monedas con misiones y actividad real.</p>';
+      return;
+    }
+    ledger.innerHTML = rows.map(function (row) {
+      var amount = Number(row.amount || 0);
+      var date = row.created_at ? new Date(row.created_at).toLocaleDateString("es-CO", { day: "2-digit", month: "short", year: "numeric" }) : "";
+      return '<article class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-surface-container shadow-sm">' +
+        '<div class="min-w-0"><p class="font-label-md text-label-md font-bold text-on-surface truncate">' + escapeHtml(row.reason || "Movimiento") + '</p>' +
+        '<p class="font-body-sm text-body-sm text-on-surface-variant">' + escapeHtml(date) + '</p></div>' +
+        '<span class="font-label-md text-label-md font-bold ' + (amount >= 0 ? "text-tertiary" : "text-error") + '">' + (amount > 0 ? "+" : "") + amount.toLocaleString("es-CO") + ' FF</span></article>';
+    }).join("");
+  }
+
   function applyHome(payload) {
     if (!payload) return;
+    if (payload.stories) renderStories(payload.stories);
     var balance = payload.wallet && payload.wallet.balance;
     if (typeof balance === "number") {
       document.querySelectorAll("span").forEach(function (span) {
@@ -442,7 +731,7 @@
   function applyChatConversations(items, currentId, query) {
     var list = document.getElementById("chat-conversations");
     if (!list) return;
-    list.querySelectorAll("[data-chat-sample], [data-chat-row]").forEach(function (row) { row.remove(); });
+    list.querySelectorAll("[data-chat-sample], [data-chat-row], [data-chat-empty]").forEach(function (row) { row.remove(); });
     var term = (query || "").trim().toLowerCase();
     var visible = 0;
     (Array.isArray(items) ? items : []).forEach(function (conversation) {
@@ -491,6 +780,7 @@
     if (!visible) {
       var empty = document.createElement("div");
       empty.className = "p-6 text-center font-body-sm text-body-sm text-on-surface-variant";
+      empty.setAttribute("data-chat-empty", "");
       empty.textContent = term ? "No hay conversaciones que coincidan." : "Todavía no tienes conversaciones. Busca un jugador para empezar.";
       list.appendChild(empty);
     }
@@ -1347,6 +1637,19 @@
     var target = event.target;
     if (!(target instanceof Element)) return;
 
+    var missionClaim = target.closest("[data-mission-claim]");
+    if (missionClaim) {
+      event.preventDefault();
+      send("stitch:mission-claim", { key: missionClaim.getAttribute("data-mission-claim") });
+      return;
+    }
+    var storyButton = target.closest("[data-story-id]");
+    if (storyButton) {
+      event.preventDefault();
+      var storyId = Number(storyButton.getAttribute("data-story-id"));
+      openStory(lastStories.find(function (item) { return Number(item.id) === storyId; }));
+      return;
+    }
     if (target.closest("#send-msg-btn")) {
       event.preventDefault();
       sendChatMessage();
@@ -1459,8 +1762,7 @@
     }
 
     var back = target.closest("button, a");
-    var backIcon = back && back.querySelector(".material-symbols-outlined")?.textContent.trim();
-    if (back && (backIcon === "chevron_left" || backIcon === "arrow_back" || back.hasAttribute("data-back"))) {
+    if (isBackControl(back)) {
       event.preventDefault();
       send("stitch:back");
       return;
@@ -1593,7 +1895,16 @@
     if (pathElement) {
       event.preventDefault();
       var path = pathElement.getAttribute("data-path");
-      go(routes[path] || "/v2");
+      var privatePaths = ["crear-publicacion", "mensajes", "notificaciones", "perfil", "perfil-propio", "cuenta", "ajustes-privacidad", "ajustes-notificaciones", "ajustes-apariencia", "ajustes-seguridad", "admin"];
+      if (path === "billetera" && !user) {
+        go("/v2/entrar");
+      } else if (!user && privatePaths.indexOf(path) !== -1) {
+        go("/v2/entrar");
+      } else if (path === "perfil" || path === "perfil-propio") {
+        go("/v2/u/" + user.id);
+      } else {
+        go(routes[path] || "/v2");
+      }
       return;
     }
 
@@ -1634,6 +1945,11 @@
     var data = event.data || {};
     if (data.type === "stitch:user") applyUser(data.user);
     if (data.type === "stitch:home") applyHome(data.payload);
+    if (data.type === "stitch:wallet") applyWallet(data.wallet);
+    if (data.type === "stitch:account") applyAccount(data);
+    if (data.type === "stitch:profile") applyProfile(data);
+    if (data.type === "stitch:missions") applyMissions(data);
+    if (data.type === "stitch:stories") renderStories(data.items);
     if (data.type === "stitch:notifications") applyNotifications(data.items, data.unread);
     if (data.type === "stitch:chat-loading") setChatState("Cargando mensajes...");
     if (data.type === "stitch:chat-error") setChatState(data.message || "No se pudo cargar la conversación.", true);
@@ -1680,6 +1996,13 @@
     if (data.type === "stitch:spaces-error" || data.type === "stitch:space-error" || data.type === "stitch:space-chat-error") {
       showToast(data.message || "No se pudo cargar el espacio");
       if (data.type === "stitch:spaces-error") { spaceState.items = []; renderSpaces(); }
+      if (data.type !== "stitch:spaces-error") {
+        document.querySelectorAll("[data-space-sample]").forEach(function (node) { node.remove(); });
+        var spaceMain = document.querySelector("main");
+        if (spaceMain) {
+          spaceMain.innerHTML = '<div class="p-6 m-4 rounded-2xl bg-surface-container text-center flex flex-col gap-3"><span class="material-symbols-outlined text-[40px] text-on-surface-variant">search_off</span><h2 class="font-headline-sm text-headline-sm font-bold">Espacio no encontrado</h2><p class="font-body-md text-body-md text-on-surface-variant">Este grupo o clan no existe o ya no está disponible.</p><a class="py-3 rounded-xl bg-primary text-on-primary font-label-md text-label-md font-bold" href="/v2/grupos">Volver a grupos</a></div>';
+        }
+      }
     }
     if (data.type === "stitch:space-user-results") {
       var results = document.getElementById("spaceInviteResults");
@@ -1709,5 +2032,6 @@
     if (data.type === "stitch:toast") showToast(data.message || "Listo");
   });
 
+  normalizeBackControls();
   send("stitch:ready");
 })();

@@ -15,10 +15,12 @@
   </head><body data-stitch-page="recompensas" class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen"><header class="fixed top-0 w-full z-50 pt-safe bg-[#0e0e12]/90 backdrop-blur-xl shadow-[0_4px_20px_rgba(0,0,0,0.5)]"><div class="h-16 px-margin flex items-center justify-between gap-space-xs"><div class="flex items-center gap-space-sm min-w-0 flex-1"><img alt="GRIID Logo" class="h-8 w-auto object-contain shrink-0" src="/v2/assets/stitch/original/bfbb4501c09d393d7cbc.jpg"/><div class="flex flex-col min-w-0"><span class="font-headline-sm text-headline-sm text-primary font-bold tracking-tight truncate leading-none uppercase">GRIID.online</span><span class="font-label-sm text-label-sm text-on-surface-variant truncate uppercase tracking-wider">TU COMUNIDAD FREE FIRE</span></div></div><div class="flex items-center gap-space-xs shrink-0"><a class="w-11 h-11 relative flex items-center justify-center rounded-lg hover:bg-surface-container transition-colors text-on-surface-variant hover:text-on-surface" data-path="notificaciones" href="#"><span class="material-symbols-outlined text-[22px]">notifications</span><span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-error ring-2 ring-[#0e0e12]"></span></a><a class="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container transition-colors text-on-surface-variant hover:text-on-surface" data-path="mensajes" href="#"><span class="material-symbols-outlined text-[22px]">chat_bubble</span></a><a class="w-11 h-11 flex items-center justify-center rounded-full hover:ring-2 hover:ring-primary transition-all p-0.5" data-path="perfil-propio" href="#"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-primary-container/40" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/></a></div></div></header><main class="flex flex-col relative w-full pt-16 pb-24 bg-surface min-h-screen"><div class="flex flex-col w-full text-on-surface">
 <!-- Sub-header navegación interna "6. Recompensas" -->
 <div class="flex items-center justify-between px-margin py-space-sm bg-surface-container-lowest/80 backdrop-blur-md">
-<a class="flex items-center gap-space-xs text-on-surface hover:text-primary transition-colors py-1 group" href="#">
-<span class="material-symbols-outlined text-[24px] text-primary group-hover:-translate-x-0.5 transition-transform">arrow_back</span>
+<div class="flex items-center gap-space-xs">
+<button aria-label="Volver" class="stitch-back w-10 h-10 rounded-full bg-surface-container flex items-center justify-center text-on-surface hover:text-primary active:scale-95 transition-all shrink-0" data-back="1" type="button">
+<span class="material-symbols-outlined text-[20px]">arrow_back</span>
+</button>
 <span class="font-headline-sm text-headline-sm text-on-surface font-semibold tracking-wide">Recompensas</span>
-</a>
+</div>
 <button class="w-10 h-10 flex items-center justify-center rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors">
 <span class="material-symbols-outlined text-[22px]">more_horiz</span>
 </button>
@@ -33,7 +35,7 @@
 <!-- Tag de balance gamer flotante superior -->
 <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-lowest shadow-inner mb-3">
 <span class="material-symbols-outlined text-primary text-[16px]" style="font-variation-settings: 'FILL' 1;">monetization_on</span>
-<span class="font-label-md text-label-md text-primary font-bold tracking-wider">14,850 GRIID PTS</span>
+<span class="font-label-md text-label-md text-primary font-bold tracking-wider" data-wallet-balance>14,850 GRIID PTS</span>
 </div>
 <!-- Cofre del Tesoro Legendario con Partículas -->
 <div class="relative w-64 h-52 flex items-center justify-center my-1">

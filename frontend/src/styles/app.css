@@ -744,3 +744,20 @@ h3 { font-size: 1.05rem; }
   border: 0;
   background: #131315;
 }
+
+/* GRIID 2.0 auth surfaces follow the approved Stitch amber palette. */
+.auth-page,
+.auth-gate {
+  --accent: #f59e0b;
+  --accent-soft: rgba(245, 158, 11, 0.14);
+  --accent-2: #ffd27a;
+}
+.auth-page { background: #0e0e12; color: #e5e2e1; }
+.auth-art { background: radial-gradient(700px 400px at 20% 30%, rgba(245,158,11,.18), transparent 65%), radial-gradient(500px 300px at 80% 80%, rgba(124,92,255,.08), transparent 70%), #0e0e12; }
+.auth-art h1 em { color: #ffd27a; }
+.auth-card { background: linear-gradient(180deg, #1a1a1f, #141419); border-color: rgba(245,158,11,.18); }
+.auth-tabs { border-color: rgba(245,158,11,.2); }
+.auth-tabs button.active { background: rgba(245,158,11,.16); color: #ffd27a; }
+.auth-page .btn-primary { background: linear-gradient(135deg, #f7b733, #f59e0b); color: #20170a; box-shadow: 0 8px 24px rgba(245,158,11,.22); }
+.auth-gate-icon { background: rgba(245,158,11,.14); color: #ffd27a; }
+.auth-gate-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 4px; }

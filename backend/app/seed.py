@@ -26,7 +26,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .brand import BRAND
-from .db import SocialPost, User
+from .db import SocialPost, Story, User
 
 #: Correo de la cuenta oficial. Es una cuenta normal con la insignia puesta, no
 #: un usuario especial: asi el feed la trata con el mismo codigo que a todas.
@@ -40,6 +40,23 @@ OFFICIAL_DISPLAY_NAME = f"{BRAND.name} Oficial"
 WELCOME_BODY = (
     f"Bienvenido a {BRAND.full_name}. Aqui la comunidad comparte sus partidas, "
     "sus rangos y sus envios. Sin metricas infladas: lo que ves es lo que hay."
+)
+
+#: Historias institucionales. Se refrescan en cada arranque para que la casa
+#: tenga una historia activa sin duplicarla ni tocar las historias de usuarios.
+OFFICIAL_STORIES: tuple[dict[str, str], ...] = (
+    {
+        "body": "GRIID 2.0 ya esta abierto. Explora torneos, clanes y clips de Free Fire.",
+        "media_url": "/v2/assets/stitch/spaces/group-banner.jpg",
+    },
+    {
+        "body": "Temporada activa: completa misiones reales y consulta tu saldo en la billetera.",
+        "media_url": "/v2/assets/stitch/spaces/clan-banner.jpg",
+    },
+    {
+        "body": "Comunidad GRIID: respeto, cero spam y contenido de Free Fire.",
+        "media_url": "/v2/assets/stitch/avatar-3.png",
+    },
 )
 
 #: Comunicados institucionales que acompanan a la bienvenida. Son contenido
@@ -128,6 +145,37 @@ def ensure_official_posts(session: Session, user: User) -> int:
                 is_official=True,
                 allow_feed_publish=True,
                 created_at=dt.datetime.now(dt.timezone.utc),
+            )
+        )
+        created += 1
+    session.commit()
+    return created
+
+
+def ensure_official_stories(session: Session, user: User) -> int:
+    """Mantiene activas las historias de la casa. Idempotente por cuerpo."""
+    now = dt.datetime.now(dt.timezone.utc)
+    existing = {
+        story.body: story
+        for story in session.execute(
+            select(Story).where(Story.user_id == user.id, Story.deleted_at.is_(None))
+        ).scalars()
+    }
+    created = 0
+    for item in OFFICIAL_STORIES:
+        story = existing.get(item["body"])
+        if story is not None:
+            story.media_url = item["media_url"]
+            story.created_at = now
+            story.expires_at = now + dt.timedelta(hours=24)
+            continue
+        session.add(
+            Story(
+                user_id=user.id,
+                body=item["body"],
+                media_url=item["media_url"],
+                created_at=now,
+                expires_at=now + dt.timedelta(hours=24),
             )
         )
         created += 1
@@ -240,6 +288,7 @@ def seed(session: Session) -> None:
     user = ensure_official_account(session)
     ensure_welcome_post(session, user)
     ensure_official_posts(session, user)
+    ensure_official_stories(session, user)
     ensure_seed_accounts(session)
     # Escaparate de demostracion, **apagado por defecto**. Encendido con
     # ``LIKES999_DEMO_SEED``, rellena el podio y el Pase Epico con un grafo real

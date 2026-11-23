@@ -16,14 +16,14 @@
 <!-- Cabecera interna -->
 <div class="flex items-center justify-between py-space-sm">
 <div class="flex items-center gap-space-sm min-w-0">
-<button aria-label="Volver" class="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-on-surface hover:bg-surface-container-high active:scale-95 transition-all" type="button">
+<button aria-label="Volver" class="stitch-back w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-on-surface hover:bg-surface-container-high active:scale-95 transition-all" data-back="1" type="button">
 <span class="material-symbols-outlined text-[20px]">chevron_left</span>
 </button>
 <h1 class="font-headline-lg text-headline-lg text-on-surface truncate">Misiones</h1>
 </div>
 <div class="flex items-center gap-space-xs bg-surface-container-high px-3 py-1.5 rounded-full shadow-sm">
 <span class="material-symbols-outlined text-[18px] text-primary" style="font-variation-settings: 'FILL' 1;">monetization_on</span>
-<span class="font-label-lg text-label-lg text-primary" id="total-points">12,450</span>
+<span class="font-label-lg text-label-lg text-primary" id="total-points" data-wallet-balance>0 FF</span>
 </div>
 </div>
 <!-- Banner superior destacado -->
@@ -42,95 +42,10 @@
 </div>
 <!-- Subtítulo de sección -->
 <div class="flex items-center justify-between pt-space-xs">
-<span class="font-label-md text-label-md text-on-surface-variant uppercase">Misiones Diarias</span>
-<span class="font-label-sm text-label-sm text-tertiary">Reinicia en 14h 22m</span>
+<span class="font-label-md text-label-md text-on-surface-variant uppercase" data-missions-title>Misiones</span>
+<span class="font-label-sm text-label-sm text-tertiary" data-missions-reset></span>
 </div>
-<!-- Lista de tarjetas de misiones -->
-<div class="flex flex-col gap-space-sm">
-<!-- Misión 1 -->
-<div class="flex items-center justify-between gap-space-sm bg-surface-container rounded-xl p-space-md shadow-md">
-<div class="flex items-center gap-space-sm min-w-0 flex-1">
-<div class="w-12 h-12 shrink-0 rounded-xl bg-surface-container-high flex items-center justify-center text-tertiary">
-<span class="material-symbols-outlined text-[24px]">share</span>
-</div>
-<div class="flex flex-col min-w-0 flex-1 gap-1.5">
-<span class="font-headline-sm text-headline-sm text-on-surface truncate">Comparte 1 publicación</span>
-<div class="flex items-center gap-space-sm">
-<div class="flex-1 h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
-<div class="h-full bg-tertiary rounded-full" style="width: 0%;"></div>
-</div>
-<span class="font-label-sm text-label-sm text-on-surface-variant shrink-0">0/1</span>
-</div>
-</div>
-</div>
-<div class="shrink-0 flex items-center gap-1 bg-primary-container/20 px-2.5 py-1.5 rounded-lg">
-<span class="material-symbols-outlined text-[16px] text-primary" style="font-variation-settings: 'FILL' 1;">monetization_on</span>
-<span class="font-label-md text-label-md text-primary">+100</span>
-</div>
-</div>
-<!-- Misión 2 -->
-<div class="flex items-center justify-between gap-space-sm bg-surface-container rounded-xl p-space-md shadow-md">
-<div class="flex items-center gap-space-sm min-w-0 flex-1">
-<div class="w-12 h-12 shrink-0 rounded-xl bg-surface-container-high flex items-center justify-center text-secondary">
-<span class="material-symbols-outlined text-[24px]">sports_esports</span>
-</div>
-<div class="flex flex-col min-w-0 flex-1 gap-1.5">
-<span class="font-headline-sm text-headline-sm text-on-surface truncate">Juega 1 partida</span>
-<div class="flex items-center gap-space-sm">
-<div class="flex-1 h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
-<div class="h-full bg-secondary rounded-full" style="width: 0%;"></div>
-</div>
-<span class="font-label-sm text-label-sm text-on-surface-variant shrink-0">0/1</span>
-</div>
-</div>
-</div>
-<div class="shrink-0 flex items-center gap-1 bg-primary-container/20 px-2.5 py-1.5 rounded-lg">
-<span class="material-symbols-outlined text-[16px] text-primary" style="font-variation-settings: 'FILL' 1;">monetization_on</span>
-<span class="font-label-md text-label-md text-primary">+100</span>
-</div>
-</div>
-<!-- Misión 3 -->
-<div class="flex items-center justify-between gap-space-sm bg-surface-container rounded-xl p-space-md shadow-md">
-<div class="flex items-center gap-space-sm min-w-0 flex-1">
-<div class="w-12 h-12 shrink-0 rounded-xl bg-surface-container-high flex items-center justify-center text-tertiary">
-<span class="material-symbols-outlined text-[24px]">person_add</span>
-</div>
-<div class="flex flex-col min-w-0 flex-1 gap-1.5">
-<span class="font-headline-sm text-headline-sm text-on-surface truncate">Invita a 1 amigo</span>
-<div class="flex items-center gap-space-sm">
-<div class="flex-1 h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
-<div class="h-full bg-tertiary rounded-full" style="width: 0%;"></div>
-</div>
-<span class="font-label-sm text-label-sm text-on-surface-variant shrink-0">0/1</span>
-</div>
-</div>
-</div>
-<div class="shrink-0 flex items-center gap-1 bg-primary-container/20 px-2.5 py-1.5 rounded-lg">
-<span class="material-symbols-outlined text-[16px] text-primary" style="font-variation-settings: 'FILL' 1;">monetization_on</span>
-<span class="font-label-md text-label-md text-primary">+200</span>
-</div>
-</div>
-<!-- Misión 4 (Completada / Reclamar) -->
-<div class="flex items-center justify-between gap-space-sm bg-surface-container-high rounded-xl p-space-md shadow-lg" id="mission-4">
-<div class="flex items-center gap-space-sm min-w-0 flex-1">
-<div class="w-12 h-12 shrink-0 rounded-xl bg-primary-container/20 flex items-center justify-center text-primary">
-<span class="material-symbols-outlined text-[24px]" style="font-variation-settings: 'FILL' 1;">military_tech</span>
-</div>
-<div class="flex flex-col min-w-0 flex-1 gap-1.5">
-<span class="font-headline-sm text-headline-sm text-on-surface truncate">Gana 1 sala 4v4</span>
-<div class="flex items-center gap-space-sm">
-<div class="flex-1 h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
-<div class="h-full bg-primary rounded-full" style="width: 100%;"></div>
-</div>
-<span class="font-label-sm text-label-sm text-primary shrink-0">1/1</span>
-</div>
-</div>
-</div>
-<button class="shrink-0 flex items-center gap-1 bg-gradient-to-r from-primary-container to-primary text-on-primary px-3 py-2 rounded-lg shadow-md active:scale-95 transition-all" id="claim-btn" type="button">
-<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">monetization_on</span>
-<span class="font-label-md text-label-md">+150</span>
-</button>
-</div>
+<div id="missions-list" class="flex flex-col gap-space-md"></div>
 </div>
 </div>
 </main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-[#0e0e12]/90 backdrop-blur-xl shadow-[0_-4px_24px_rgba(0,0,0,0.6)]" data-active-classes="text-primary [&amp;_.indicator]:opacity-100"><div class="h-16 px-space-xs flex items-center justify-around relative"><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="inicio" href="#"><span class="material-symbols-outlined text-[24px]">sports_esports</span><span class="font-label-sm text-label-sm mt-0.5">Inicio</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="explorar" href="#"><span class="material-symbols-outlined text-[24px]">explore</span><span class="font-label-sm text-label-sm mt-0.5">Explorar</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><div class="flex items-center justify-center -translate-y-4 px-1"><a class="w-14 h-14 rounded-full bg-gradient-to-tr from-primary-container to-primary flex items-center justify-center text-on-primary-container shadow-[0_0_20px_rgba(245,158,11,0.5)] hover:shadow-[0_0_24px_rgba(245,158,11,0.8)] active:scale-95 transition-all" data-path="crear-publicacion" href="#"><span class="material-symbols-outlined text-[28px] font-bold">add</span></a></div><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="comunidad" href="#"><span class="material-symbols-outlined text-[24px]">groups</span><span class="font-label-sm text-label-sm mt-0.5">Comunidad</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors group" data-path="perfil" href="#"><div class="relative w-6 h-6 flex items-center justify-center"><img alt="Perfil" class="w-5 h-5 rounded-full object-cover ring-1 ring-outline/30 group-hover:ring-primary transition-all" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/></div><span class="font-label-sm text-label-sm mt-0.5">Perfil</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a></div></nav><script src="/v2/assets/stitch/bridge.js"></script></body></html>

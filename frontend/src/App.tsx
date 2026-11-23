@@ -22,12 +22,14 @@ export default function App() {
           <ScrollToTop />
           <Routes>
             <Route path="/entrar" element={<AuthPage />} />
+            <Route path="registro" element={<AuthPage />} />
             <Route index element={<StitchFrame page="inicio" />} />
             <Route path="comunidad" element={<StitchFrame page="comunidad" />} />
             <Route path="explorar" element={<StitchFrame page="explorar" />} />
             <Route path="perfiles" element={<StitchFrame page="perfiles" />} />
             <Route path="u/:id" element={<StitchFrame page="perfil-publico" />} />
             <Route path="recompensas" element={<StitchFrame page="recompensas" />} />
+            <Route path="billetera" element={<RequireAuth><StitchFrame page="billetera" /></RequireAuth>} />
             <Route path="planes" element={<StitchFrame page="planes" />} />
             <Route path="notificaciones" element={<StitchFrame page="notificaciones" />} />
             <Route path="herramientas" element={<StitchFrame page="herramientas" />} />
@@ -36,10 +38,10 @@ export default function App() {
             <Route path="misiones" element={<StitchFrame page="misiones" />} />
             <Route path="torneos" element={<StitchFrame page="torneos" />} />
             <Route path="soporte" element={<StitchFrame page="soporte" />} />
-            <Route path="admin" element={<StitchFrame page="admin" />} />
+            <Route path="admin" element={<RequireAuth><StitchFrame page="admin" /></RequireAuth>} />
             <Route path="responsive" element={<StitchFrame page="responsive" />} />
-            <Route path="cuenta" element={<StitchFrame page="cuenta" />} />
-            <Route path="ajustes" element={<StitchFrame page="ajustes" />} />
+            <Route path="cuenta" element={<RequireAuth><StitchFrame page="cuenta" /></RequireAuth>} />
+            <Route path="ajustes" element={<RequireAuth><StitchFrame page="ajustes" /></RequireAuth>} />
             <Route path="chat" element={<RequireAuth><StitchFrame page="chat-inbox" /></RequireAuth>} />
             <Route path="chat/:id" element={<RequireAuth><StitchFrame page="chat" /></RequireAuth>} />
             <Route path="grupos" element={<StitchFrame page="spaces" />} />

@@ -79,6 +79,7 @@ from . import tools_page
 from .plans import get_plan
 from . import public_portal
 from . import views
+from .supply import api as supply_api
 from .config import settings
 from .db import ApiClient, AuditEvent, CreditLedger, LikeRequest, User, get_session, init_db
 from .dependencies import authenticated_client, licensed_client_context
@@ -208,6 +209,7 @@ app.include_router(webhook_router)
 
 # GRIID 2.0: API JSON aditiva. Las rutas HTML existentes no se modifican.
 app.include_router(api_v2.router)
+app.include_router(supply_api.router)
 v2_surface.install(app)
 
 # M75: recursos graficos del tema de la consola (emblema, portadas e
@@ -4436,10 +4438,15 @@ def account_send(
     region: str = Form(""),
     consent: str = Form(""),
     publish: str = Form(""),
+    idempotency_key: str = Form(""),
     csrf_presented: str = Form("", alias="csrf_token"),
     session: Session = Depends(get_session),
 ) -> Response:
-    """Envio gratuito: cobra 50 creditos, entrega 80 likes, respeta 1 h y 3/dia."""
+    """Envio gratuito: cobra 50 creditos y solicita 80 likes.
+
+    La entrega solo se presenta como confirmada cuando existe evidencia
+    independiente. En modo simulado el recibo lo dice explicitamente.
+    """
     limited = _public_limit(request, write=True)
     if limited is not None:
         return limited
@@ -4485,7 +4492,13 @@ def account_send(
         region = _auto_region_for(uid)
 
     try:
-        result = credits.send_likes(session, user, uid=uid, region=region)
+        result = credits.send_likes(
+            session,
+            user,
+            uid=uid,
+            region=region,
+            idempotency_key=idempotency_key,
+        )
     except credits.CreditError as exc:
         session.rollback()
         return _panel(exc.message, "bad", exc.status_code)
@@ -4496,12 +4509,32 @@ def account_send(
     if _form_true(publish):
         _publish_send_to_feed(session, user, result)
 
-    return _panel(
-        f"Envio registrado: {result['likes']} likes para el UID {result['uid']}.",
-        "ok",
-        200,
-        last_send=result,
-    )
+    if result.get("simulated"):
+        message = (
+            f"Solicitud simulada registrada para el UID {result['uid']}. "
+            "No se envio ningun like real."
+        )
+        kind = "warn"
+    elif result.get("confirmed"):
+        message = (
+            f"Entrega verificada: +{int(result.get('delivered_likes') or 0)} likes "
+            f"para el UID {result['uid']}."
+        )
+        kind = "ok"
+    elif result.get("uncertain"):
+        message = (
+            f"Solicitud registrada para el UID {result['uid']}, pero el resultado "
+            "del proveedor es incierto. No se reintenta automaticamente."
+        )
+        kind = "warn"
+    else:
+        message = (
+            f"Solicitud registrada para el UID {result['uid']}. "
+            "La entrega aun no esta confirmada por evidencia independiente."
+        )
+        kind = "warn"
+
+    return _panel(message, kind, 200, last_send=result)
 
 
 def _auto_region_for(uid: object) -> str:
@@ -4533,18 +4566,26 @@ def _auto_region_for(uid: object) -> str:
 
 
 def _publish_send_to_feed(session: Session, user: User, result: dict) -> None:
-    """Publica un envio aceptado en el feed, con el numero real de likes.
+    """Publish only an independently verified delivery.
 
-    El desglose ``+N`` solo se rellena con ``result['likes']``, que es lo que el
-    sistema acaba de registrar. Nunca se inventa una cifra. Si la publicacion no
-    pasa el filtro (o falla por cualquier motivo), el envio ya esta hecho: no se
-    revierte por un fallo al publicar, y el usuario ya cobro sus likes.
+    A simulated or unconfirmed request is never announced as a completed
+    delivery. The feed is a public claim, so it uses ``delivered_likes`` (the
+    measured amount), never the requested amount.
     """
-    likes = int(result.get("likes", 0))
+    if not result.get("confirmed"):
+        logger.info(
+            "Envio %s no publicado: sin evidencia independiente (estado=%s).",
+            result.get("uid", ""),
+            result.get("status", ""),
+        )
+        return
+    likes = int(result.get("delivered_likes") or 0)
+    if likes <= 0:
+        return
     uid_text = str(result.get("uid", ""))
     region = str(result.get("region", ""))
     body = (
-        f"Envio completado: +{likes} likes para el UID {uid_text}."
+        f"Entrega verificada: +{likes} likes para el UID {uid_text}."
         + (f" Region {region}." if region else "")
     )
     try:

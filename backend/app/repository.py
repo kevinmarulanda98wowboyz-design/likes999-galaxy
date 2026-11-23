@@ -41,7 +41,7 @@ from .licenses import LicenseError, reserve_quota
 from .order_events import derive_event_id
 from .providers import get_provider
 from .target_cooldown import CooldownDecision, TargetCooldown
-from .task_queue import Task, TaskQueue
+from .task_queue import Provenance, Task, TaskQueue
 from .validation import normalize_amount, normalize_region, normalize_uid
 
 logger = logging.getLogger("likes999.repository")
@@ -321,7 +321,7 @@ class SQLiteRepository(BaseRepository):
                                 "uid": norm_uid,
                                 "region": norm_region,
                                 "requested_amount": norm_amount,
-                                "simulated": True,
+                                "simulated": bool(settings.dry_run),
                                 "confirmed": False,
                             },
                             ensure_ascii=False,
@@ -377,7 +377,12 @@ class SQLiteRepository(BaseRepository):
         task = None
         try:
             task, _created = self.queue.enqueue(
-                task_kind, idempotency_key=idem or f"order-{req.id}", task_id=f"ord{req.id}"
+                task_kind,
+                idempotency_key=idem or f"order-{req.id}",
+                task_id=f"ord{req.id}",
+                max_attempts=max(1, int(settings.worker_max_attempts)),
+                synthetic=bool(settings.dry_run),
+                provenance=Provenance.SAMPLE if settings.dry_run else Provenance.MEASURED,
             )
         except Exception:  # noqa: BLE001 - persistencia externa a la transaccion
             self.cooldowns.release(cooldown_uid)

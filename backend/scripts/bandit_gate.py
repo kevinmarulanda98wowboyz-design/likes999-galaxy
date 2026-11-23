@@ -73,6 +73,10 @@ KNOWN_LOW = {
     # login comprueba que haya hash antes de comparar). No es una credencial
     # filtrada, es la ausencia deliberada de una.
     ("B106", "backend/app/accounts.py"),
+    # B105 on the task queue is a SQL fragment (``TEXT NOT NULL DEFAULT ''``)
+    # detected as a password because of the word "TEXT"; it is schema, not a
+    # credential.
+    ("B105", "backend/app/task_queue.py"),
 }
 
 #: MEDIUM findings that are knowingly accepted, with the reason. Kept tiny: a

@@ -459,6 +459,31 @@ class Settings:
         default_factory=lambda: os.environ.get("LIKES999_STATE_HOME", "")
     )
 
+    # --- Worker durable de la cola mayorista ----------------------------- #
+    #: Off by default: a deployment must explicitly start the worker. Even then
+    #: the provider gate and ``LIKES999_DRY_RUN`` keep real dispatch closed.
+    worker_enabled: bool = field(
+        default_factory=lambda: _env_bool("LIKES999_WORKER_ENABLED", False)
+    )
+    worker_id: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_WORKER_ID", "").strip()[:64]
+    )
+    worker_poll_seconds: float = field(
+        default_factory=lambda: max(0.2, _env_float("LIKES999_WORKER_POLL_SECONDS", 2.0))
+    )
+    worker_lease_seconds: int = field(
+        default_factory=lambda: max(5, _env_int("LIKES999_WORKER_LEASE_SECONDS", 300))
+    )
+    worker_max_attempts: int = field(
+        default_factory=lambda: max(1, _env_int("LIKES999_WORKER_MAX_ATTEMPTS", 3))
+    )
+    worker_backoff_seconds: int = field(
+        default_factory=lambda: max(0, _env_int("LIKES999_WORKER_BACKOFF_SECONDS", 30))
+    )
+    worker_batch_size: int = field(
+        default_factory=lambda: max(1, _env_int("LIKES999_WORKER_BATCH_SIZE", 10))
+    )
+
     #: Cooldown por UID, en segundos. 24 h por defecto.
     target_cooldown_seconds: int = field(
         default_factory=lambda: _env_int("LIKES999_TARGET_COOLDOWN_SECONDS", 24 * 60 * 60)
@@ -906,6 +931,14 @@ class Settings:
                 "hoy solo se admite 'sqlite'. El adaptador de PostgreSQL existe como "
                 "hueco explicito y no se activa hasta tener implementacion y pruebas "
                 "propias; no se cambia de base de datos en silencio."
+            )
+
+        # A worker must never turn a simulation into a confirmed delivery.
+        if self.worker_enabled and self.active_provider == "simulated" and not self.dry_run:
+            problems.append(
+                "LIKES999_WORKER_ENABLED=true con LIKES999_PROVIDER=simulated exige "
+                "LIKES999_DRY_RUN=true: un worker no puede presentar una simulacion "
+                "como entrega confirmada."
             )
 
         # Applies in any environment: an enabled real provider must be complete.

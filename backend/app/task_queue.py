@@ -76,6 +76,10 @@ class Task:
     error: str
     provenance: str
     synthetic: bool
+    claimed_by: str = ""
+    lease_token: str = ""
+    lease_expires_at: str = ""
+    next_attempt_at: str = ""
 
     def to_dict(self) -> dict:
         return {
@@ -93,6 +97,10 @@ class Task:
             "error": self.error,
             "provenance": self.provenance,
             "synthetic": self.synthetic,
+            "claimed_by": self.claimed_by,
+            "lease_token": self.lease_token,
+            "lease_expires_at": self.lease_expires_at,
+            "next_attempt_at": self.next_attempt_at,
         }
 
 
@@ -111,11 +119,38 @@ CREATE TABLE IF NOT EXISTS tasks (
     result            TEXT NOT NULL DEFAULT '{}',
     error             TEXT NOT NULL DEFAULT '',
     provenance        TEXT NOT NULL DEFAULT 'sample',
-    synthetic         INTEGER NOT NULL DEFAULT 1
+    synthetic         INTEGER NOT NULL DEFAULT 1,
+    claimed_by        TEXT NOT NULL DEFAULT '',
+    lease_token       TEXT NOT NULL DEFAULT '',
+    lease_expires_at  TEXT NOT NULL DEFAULT '',
+    next_attempt_at   TEXT NOT NULL DEFAULT ''
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_idem
     ON tasks(idempotency_key) WHERE idempotency_key IS NOT NULL AND idempotency_key != '';
+CREATE INDEX IF NOT EXISTS idx_tasks_claimable
+    ON tasks(state, next_attempt_at, created_at);
+CREATE TABLE IF NOT EXISTS task_attempts (
+    task_id        TEXT NOT NULL,
+    attempt        INTEGER NOT NULL,
+    worker_id      TEXT NOT NULL DEFAULT '',
+    state          TEXT NOT NULL DEFAULT '',
+    started_at     TEXT NOT NULL DEFAULT '',
+    finished_at    TEXT NOT NULL DEFAULT '',
+    error          TEXT NOT NULL DEFAULT '',
+    result         TEXT NOT NULL DEFAULT '{}',
+    PRIMARY KEY (task_id, attempt)
+);
 """
+
+
+#: Columns added after the first M59 schema. Existing databases are upgraded
+#: additively with ``ALTER TABLE``; no row is rewritten and no data is lost.
+_MIGRATION_COLUMNS: dict[str, str] = {
+    "claimed_by": "TEXT NOT NULL DEFAULT ''",
+    "lease_token": "TEXT NOT NULL DEFAULT ''",
+    "lease_expires_at": "TEXT NOT NULL DEFAULT ''",
+    "next_attempt_at": "TEXT NOT NULL DEFAULT ''",
+}
 
 
 class TaskQueue:
@@ -126,6 +161,12 @@ class TaskQueue:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as conn:
             conn.executescript(_SCHEMA)
+            existing = {
+                row["name"] for row in conn.execute("PRAGMA table_info(tasks)").fetchall()
+            }
+            for column, definition in _MIGRATION_COLUMNS.items():
+                if column not in existing:
+                    conn.execute(f"ALTER TABLE tasks ADD COLUMN {column} {definition}")
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path, isolation_level=None, timeout=10.0)
@@ -185,8 +226,20 @@ class TaskQueue:
     # ------------------------------------------------------------------ #
     # Lifecycle
     # ------------------------------------------------------------------ #
-    def claim(self, task_id: str) -> Task:
-        """Move a pending task to ``en_curso`` and count the attempt."""
+    def claim(
+        self,
+        task_id: str,
+        *,
+        worker_id: str = "legacy",
+        lease_seconds: int | None = None,
+        now: dt.datetime | None = None,
+    ) -> Task:
+        """Move a pending task to ``en_curso`` and count the attempt.
+
+        The update is a single ``BEGIN IMMEDIATE`` section. A lease token is
+        generated here; only the holder can complete or fail the task.
+        """
+        moment = now or _utcnow()
         conn = self._connect()
         try:
             conn.execute("BEGIN IMMEDIATE")
@@ -195,56 +248,34 @@ class TaskQueue:
                 raise KeyError(f"tarea inexistente: {task_id}")
             if row["state"] != TaskState.PENDIENTE.value:
                 raise ValueError(f"la tarea {task_id} no esta pendiente ({row['state']})")
+            token = uuid.uuid4().hex
+            lease = max(1, int(lease_seconds or row["timeout_seconds"]))
+            expires = moment + dt.timedelta(seconds=lease)
             conn.execute(
-                "UPDATE tasks SET state=?, started_at=?, attempts=attempts+1 WHERE id=?",
-                (TaskState.EN_CURSO.value, _iso(_utcnow()), task_id),
-            )
-            conn.execute("COMMIT")
-            return self.get(task_id)
-        finally:
-            conn.close()
-
-    def complete(self, task_id: str, result: dict | None = None) -> Task:
-        return self._finish(task_id, TaskState.COMPLETADA, result=result or {})
-
-    def fail(self, task_id: str, error: str, *, uncertain: bool = False) -> Task:
-        """Finish a task as failed. ``uncertain`` means the outcome is unknown."""
-        state = TaskState.INCIERTA if uncertain else TaskState.FALLIDA
-        return self._finish(task_id, state, error=str(error)[:500])
-
-    def cancel(self, task_id: str) -> Task:
-        conn = self._connect()
-        try:
-            conn.execute("BEGIN IMMEDIATE")
-            row = conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
-            if row is None:
-                raise KeyError(f"tarea inexistente: {task_id}")
-            if row["state"] in {s.value for s in TERMINAL_STATES}:
-                raise ValueError(f"la tarea {task_id} ya esta en estado terminal ({row['state']})")
-            conn.execute(
-                "UPDATE tasks SET state=?, finished_at=? WHERE id=?",
-                (TaskState.CANCELADA.value, _iso(_utcnow()), task_id),
-            )
-            conn.execute("COMMIT")
-            return self.get(task_id)
-        finally:
-            conn.close()
-
-    def _finish(self, task_id: str, state: TaskState, *, result: dict | None = None, error: str = "") -> Task:
-        conn = self._connect()
-        try:
-            conn.execute("BEGIN IMMEDIATE")
-            row = conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
-            if row is None:
-                raise KeyError(f"tarea inexistente: {task_id}")
-            conn.execute(
-                "UPDATE tasks SET state=?, finished_at=?, result=?, error=? WHERE id=?",
+                """UPDATE tasks
+                   SET state=?, started_at=?, attempts=attempts+1,
+                       claimed_by=?, lease_token=?, lease_expires_at=?,
+                       next_attempt_at=''
+                   WHERE id=?""",
                 (
-                    state.value,
-                    _iso(_utcnow()),
-                    json.dumps(result or {}, ensure_ascii=False),
-                    error,
+                    TaskState.EN_CURSO.value,
+                    _iso(moment),
+                    str(worker_id)[:64],
+                    token,
+                    _iso(expires),
                     task_id,
+                ),
+            )
+            conn.execute(
+                """INSERT OR REPLACE INTO task_attempts
+                   (task_id, attempt, worker_id, state, started_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (
+                    task_id,
+                    int(row["attempts"]) + 1,
+                    str(worker_id)[:64],
+                    TaskState.EN_CURSO.value,
+                    _iso(moment),
                 ),
             )
             conn.execute("COMMIT")
@@ -252,15 +283,240 @@ class TaskQueue:
         finally:
             conn.close()
 
+    def claim_next(
+        self,
+        *,
+        kind: str = "",
+        worker_id: str = "worker",
+        lease_seconds: int = 300,
+        now: dt.datetime | None = None,
+    ) -> Task | None:
+        """Atomically claim the oldest due pending task, or return ``None``."""
+        moment = now or _utcnow()
+        now_iso = _iso(moment)
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            if kind:
+                row = conn.execute(
+                    """SELECT * FROM tasks
+                       WHERE state=? AND kind=?
+                         AND (next_attempt_at='' OR next_attempt_at <= ?)
+                       ORDER BY created_at, id LIMIT 1""",
+                    (TaskState.PENDIENTE.value, kind, now_iso),
+                ).fetchone()
+            else:
+                row = conn.execute(
+                    """SELECT * FROM tasks
+                       WHERE state=?
+                         AND (next_attempt_at='' OR next_attempt_at <= ?)
+                       ORDER BY created_at, id LIMIT 1""",
+                    (TaskState.PENDIENTE.value, now_iso),
+                ).fetchone()
+            if row is None:
+                conn.execute("COMMIT")
+                return None
+            token = uuid.uuid4().hex
+            lease = max(1, int(lease_seconds))
+            expires = moment + dt.timedelta(seconds=lease)
+            conn.execute(
+                """UPDATE tasks
+                   SET state=?, started_at=?, attempts=attempts+1,
+                       claimed_by=?, lease_token=?, lease_expires_at=?,
+                       next_attempt_at=''
+                   WHERE id=? AND state=?""",
+                (
+                    TaskState.EN_CURSO.value,
+                    _iso(moment),
+                    str(worker_id)[:64],
+                    token,
+                    _iso(expires),
+                    row["id"],
+                    TaskState.PENDIENTE.value,
+                ),
+            )
+            conn.execute(
+                """INSERT OR REPLACE INTO task_attempts
+                   (task_id, attempt, worker_id, state, started_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (
+                    row["id"],
+                    int(row["attempts"]) + 1,
+                    str(worker_id)[:64],
+                    TaskState.EN_CURSO.value,
+                    _iso(moment),
+                ),
+            )
+            conn.execute("COMMIT")
+            return self.get(row["id"])
+        finally:
+            conn.close()
+
+    def heartbeat(
+        self,
+        task_id: str,
+        lease_token: str,
+        *,
+        extend_seconds: int = 300,
+        now: dt.datetime | None = None,
+    ) -> Task:
+        """Extend a live lease. A stale token is rejected."""
+        moment = now or _utcnow()
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+            if row is None:
+                raise KeyError(f"tarea inexistente: {task_id}")
+            if row["lease_token"] != lease_token:
+                raise ValueError("lease_token no corresponde a la tarea")
+            if row["state"] != TaskState.EN_CURSO.value:
+                raise ValueError(f"la tarea {task_id} no esta en curso ({row['state']})")
+            expires = moment + dt.timedelta(seconds=max(1, int(extend_seconds)))
+            conn.execute(
+                "UPDATE tasks SET lease_expires_at=? WHERE id=?",
+                (_iso(expires), task_id),
+            )
+            conn.execute("COMMIT")
+            return self.get(task_id)
+        finally:
+            conn.close()
+
+    def complete(
+        self, task_id: str, result: dict | None = None, *, lease_token: str = ""
+    ) -> Task:
+        return self._finish(
+            task_id,
+            TaskState.COMPLETADA,
+            result=result or {},
+            lease_token=lease_token,
+        )
+
+    def fail(
+        self,
+        task_id: str,
+        error: str,
+        *,
+        uncertain: bool = False,
+        lease_token: str = "",
+    ) -> Task:
+        """Finish a task as failed. ``uncertain`` means the outcome is unknown."""
+        state = TaskState.INCIERTA if uncertain else TaskState.FALLIDA
+        return self._finish(
+            task_id, state, error=str(error)[:500], lease_token=lease_token
+        )
+
+    def cancel(self, task_id: str, *, lease_token: str = "") -> Task:
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+            if row is None:
+                raise KeyError(f"tarea inexistente: {task_id}")
+            if lease_token and row["lease_token"] != lease_token:
+                raise ValueError("lease_token no corresponde a la tarea")
+            if row["state"] in {s.value for s in TERMINAL_STATES}:
+                raise ValueError(f"la tarea {task_id} ya esta en estado terminal ({row['state']})")
+            moment = _iso(_utcnow())
+            conn.execute(
+                """UPDATE tasks SET state=?, finished_at=?,
+                       lease_token='', lease_expires_at='' WHERE id=?""",
+                (TaskState.CANCELADA.value, moment, task_id),
+            )
+            self._log_attempt(
+                conn, task_id, row["attempts"], TaskState.CANCELADA.value, moment
+            )
+            conn.execute("COMMIT")
+            return self.get(task_id)
+        finally:
+            conn.close()
+
+    def _finish(
+        self,
+        task_id: str,
+        state: TaskState,
+        *,
+        result: dict | None = None,
+        error: str = "",
+        lease_token: str = "",
+    ) -> Task:
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+            if row is None:
+                raise KeyError(f"tarea inexistente: {task_id}")
+            if lease_token and row["lease_token"] != lease_token:
+                raise ValueError("lease_token no corresponde a la tarea")
+            moment = _iso(_utcnow())
+            conn.execute(
+                """UPDATE tasks
+                   SET state=?, finished_at=?, result=?, error=?,
+                       lease_token='', lease_expires_at=''
+                   WHERE id=?""",
+                (
+                    state.value,
+                    moment,
+                    json.dumps(result or {}, ensure_ascii=False),
+                    error,
+                    task_id,
+                ),
+            )
+            self._log_attempt(
+                conn,
+                task_id,
+                row["attempts"],
+                state.value,
+                moment,
+                error=error,
+                result=result,
+            )
+            conn.execute("COMMIT")
+            return self.get(task_id)
+        finally:
+            conn.close()
+
+    @staticmethod
+    def _log_attempt(
+        conn: sqlite3.Connection,
+        task_id: str,
+        attempt: int,
+        state: str,
+        finished_at: str,
+        *,
+        error: str = "",
+        result: dict | None = None,
+    ) -> None:
+        conn.execute(
+            """UPDATE task_attempts
+               SET state=?, finished_at=?, error=?, result=?
+               WHERE task_id=? AND attempt=?""",
+            (
+                state,
+                finished_at,
+                str(error)[:500],
+                json.dumps(result or {}, ensure_ascii=False),
+                task_id,
+                int(attempt),
+            ),
+        )
+
     # ------------------------------------------------------------------ #
     # Safe retry
     # ------------------------------------------------------------------ #
-    def retry(self, task_id: str) -> Task:
+    def retry(
+        self,
+        task_id: str,
+        *,
+        delay_seconds: int = 0,
+        lease_token: str = "",
+    ) -> Task:
         """Re-queue a task, but only when it is safe.
 
         Refuses a task that is ``INCIERTA`` (the external outcome may already
-        have happened) and refuses once ``max_attempts`` is reached. The retry
-        resets the task to ``pendiente`` so the next :meth:`claim` runs it.
+        have happened) and refuses once ``max_attempts`` is reached. A delay
+        implements backoff without a second scheduler: ``claim_next`` simply
+        ignores rows whose ``next_attempt_at`` is in the future.
         """
         conn = self._connect()
         try:
@@ -268,6 +524,8 @@ class TaskQueue:
             row = conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
             if row is None:
                 raise KeyError(f"tarea inexistente: {task_id}")
+            if lease_token and row["lease_token"] != lease_token:
+                raise ValueError("lease_token no corresponde a la tarea")
             if row["state"] == TaskState.INCIERTA.value:
                 raise ValueError(
                     "no se reintenta una tarea incierta: el efecto externo pudo "
@@ -280,9 +538,13 @@ class TaskQueue:
                     f"la tarea {task_id} agoto sus intentos "
                     f"({row['attempts']}/{row['max_attempts']})."
                 )
+            due = _utcnow() + dt.timedelta(seconds=max(0, int(delay_seconds)))
             conn.execute(
-                "UPDATE tasks SET state=?, finished_at='', error='' WHERE id=?",
-                (TaskState.PENDIENTE.value, task_id),
+                """UPDATE tasks
+                   SET state=?, finished_at='', error='', next_attempt_at=?,
+                       lease_token='', lease_expires_at=''
+                   WHERE id=?""",
+                (TaskState.PENDIENTE.value, _iso(due) if delay_seconds else "", task_id),
             )
             conn.execute("COMMIT")
             return self.get(task_id)
@@ -292,16 +554,26 @@ class TaskQueue:
     # ------------------------------------------------------------------ #
     # Restart recovery
     # ------------------------------------------------------------------ #
-    def recover(self, *, now: dt.datetime | None = None) -> dict:
+    def recover(
+        self,
+        *,
+        now: dt.datetime | None = None,
+        requeue_safe: bool = False,
+    ) -> dict:
         """Repair state after a restart.
 
-        A task left ``EN_CURSO`` past its timeout is moved to ``INCIERTA`` — the
-        process may have died mid-operation, so the outcome is unknown and it is
-        never re-run automatically. Pending tasks are left pending (they never
-        started). Returns a summary of what changed.
+        By default a task left ``EN_CURSO`` past its lease is moved to
+        ``INCIERTA``: the process may have died mid-operation, so the external
+        outcome is unknown and it is never re-run automatically.
+
+        ``requeue_safe=True`` is for tasks explicitly marked synthetic (the
+        simulated worker): their side effect is in-process only, so a stale
+        lease can be safely re-queued. Real tasks are still moved to
+        ``INCIERTA`` even with this flag.
         """
         moment = now or _utcnow()
         recovered: list[str] = []
+        requeued: list[str] = []
         conn = self._connect()
         try:
             conn.execute("BEGIN IMMEDIATE")
@@ -312,23 +584,66 @@ class TaskQueue:
                 started = _parse(row["started_at"])
                 if started is None:
                     continue
+                deadline = _parse(row["lease_expires_at"] or "") or (
+                    started + dt.timedelta(seconds=int(row["timeout_seconds"]))
+                )
                 age = (moment - started).total_seconds()
-                if age > int(row["timeout_seconds"]):
+                if moment <= deadline:
+                    continue
+                if (
+                    requeue_safe
+                    and bool(row["synthetic"])
+                    and int(row["attempts"]) < int(row["max_attempts"])
+                ):
                     conn.execute(
-                        "UPDATE tasks SET state=?, finished_at=?, error=? WHERE id=?",
+                        """UPDATE tasks
+                           SET state=?, started_at='', finished_at='',
+                               lease_token='', lease_expires_at='',
+                               next_attempt_at=''
+                           WHERE id=?""",
+                        (TaskState.PENDIENTE.value, row["id"]),
+                    )
+                    self._log_attempt(
+                        conn,
+                        row["id"],
+                        row["attempts"],
+                        TaskState.PENDIENTE.value,
+                        _iso(moment),
+                        error="lease vencido; tarea sintetica reencolada.",
+                    )
+                    requeued.append(row["id"])
+                else:
+                    conn.execute(
+                        """UPDATE tasks
+                           SET state=?, finished_at=?, error=?,
+                               lease_token='', lease_expires_at=''
+                           WHERE id=?""",
                         (
                             TaskState.INCIERTA.value,
                             _iso(moment),
-                            f"el proceso no termino dentro del timeout ({int(age)}s); "
+                            f"el proceso no termino dentro del lease ({int(age)}s); "
                             "resultado externo incierto, no se reintenta.",
                             row["id"],
                         ),
+                    )
+                    self._log_attempt(
+                        conn,
+                        row["id"],
+                        row["attempts"],
+                        TaskState.INCIERTA.value,
+                        _iso(moment),
+                        error="lease vencido; resultado incierto.",
                     )
                     recovered.append(row["id"])
             conn.execute("COMMIT")
         finally:
             conn.close()
-        return {"recovered": recovered, "count": len(recovered)}
+        return {
+            "recovered": recovered,
+            "requeued": requeued,
+            "count": len(recovered),
+            "requeued_count": len(requeued),
+        }
 
     # ------------------------------------------------------------------ #
     # Reading
@@ -358,6 +673,36 @@ class TaskQueue:
         finally:
             conn.close()
         return [_row_to_task(r) for r in rows]
+
+    def attempts_for(self, task_id: str) -> list[dict]:
+        """Secret-free attempt history for audit and worker diagnostics."""
+        conn = self._connect()
+        try:
+            rows = conn.execute(
+                "SELECT * FROM task_attempts WHERE task_id=? ORDER BY attempt",
+                (task_id,),
+            ).fetchall()
+        finally:
+            conn.close()
+        out: list[dict] = []
+        for row in rows:
+            try:
+                result = json.loads(row["result"] or "{}")
+            except (TypeError, ValueError):
+                result = {}
+            out.append(
+                {
+                    "task_id": row["task_id"],
+                    "attempt": int(row["attempt"]),
+                    "worker_id": row["worker_id"],
+                    "state": row["state"],
+                    "started_at": row["started_at"],
+                    "finished_at": row["finished_at"],
+                    "error": row["error"],
+                    "result": result if isinstance(result, dict) else {},
+                }
+            )
+        return out
 
     def stats(self) -> dict:
         conn = self._connect()
@@ -400,6 +745,10 @@ def _row_to_task(row: sqlite3.Row) -> Task:
         error=row["error"],
         provenance=row["provenance"],
         synthetic=bool(row["synthetic"]),
+        claimed_by=row["claimed_by"] or "",
+        lease_token=row["lease_token"] or "",
+        lease_expires_at=row["lease_expires_at"] or "",
+        next_attempt_at=row["next_attempt_at"] or "",
     )
 
 

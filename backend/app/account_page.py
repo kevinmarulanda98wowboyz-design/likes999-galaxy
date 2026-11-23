@@ -19,6 +19,8 @@ Reglas que la interfaz **no** puede saltarse
 
 from __future__ import annotations
 
+import secrets
+
 from . import chrome
 from .ads import ad_unit_html
 from .accounts import MIN_PASSWORD_LENGTH
@@ -328,7 +330,14 @@ def login_page(
 
 
 def _send_panel(
-    *, csrf: str, can_send: bool, reason: str, remaining: int, user: dict, nonce: str = ""
+    *,
+    csrf: str,
+    can_send: bool,
+    reason: str,
+    remaining: int,
+    user: dict,
+    nonce: str = "",
+    idempotency_key: str = "",
 ) -> str:
     """Formulario de envio, con el temporizador cuando el cooldown esta activo."""
     cost = int(settings.send_cost_credits)
@@ -380,18 +389,19 @@ def _send_panel(
         '<div class="galhead"><span class="potico">'
         + chrome.icon3d("bolt", tone="violet", size="lg")
         + "</span><h2>Potenciar cuenta</h2>"
-        f'<span class="badge info">{likes} likes · {cost} creditos</span></div>'
+        f'<span class="badge info">Solicitud de {likes} likes · {cost} creditos</span></div>'
         '<p class="dim small">Vamos a potenciar nuestra cuenta: sube de rango '
-        "progresivamente mientras interactuas en la pagina. Escribe tu UID y el "
-        "envio suma likes reales a tu perfil.</p>"
-        '<p class="dim small">Cada envio cuesta '
-        f"<b>{cost} creditos</b>, entrega <b>{likes} likes</b> y espera "
+        "progresivamente mientras interactuas en la pagina. Escribe tu UID y "
+        "registraremos una solicitud de likes.</p>"
+        '<p class="dim small">Cada solicitud cuesta '
+        f"<b>{cost} creditos</b>, pide <b>{likes} likes</b> y espera "
         f"<b>{int(settings.send_cooldown_seconds) // 3600} h</b> entre envios. "
-        f"Tope de <b>{limit} envios al dia</b> "
-        f"({limit * likes} likes/dia).</p>"
+        f"Tope de <b>{limit} envios al dia</b>. En modo simulado no se entrega "
+        "ningun like real y el recibo lo indica.</p>"
         f'<p class="dim2 small">Envios hoy: <b>{sends}/{limit}</b>.</p>'
         '<form method="post" action="/cuenta/envio">'
         f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        f'<input type="hidden" name="idempotency_key" value="{esc(idempotency_key)}">'
         '<div class="field"><label for="s_uid">UID de Free Fire</label>'
         '<input id="s_uid" name="uid" inputmode="numeric" required '
         'placeholder="123456789"></div>'
@@ -453,15 +463,19 @@ def _ad_modal() -> str:
 
 
 def _receipt(send: dict) -> str:
-    """Cuadro premium con todos los datos del envio aceptado.
+    """Receipt whose heading follows the *evidence*, not the request.
 
-    Reune en un solo bloque dorado lo que el usuario necesita: UID, region,
-    cantidad, costo, saldo restante y cooldown. Repite que el envio es simulado
-    para que el recibo nunca se lea como una entrega real confirmada.
+    A simulated or unconfirmed operation never gets a "delivered" heading. The
+    only confirmed case uses the measured amount returned by the pipeline.
     """
     cost = int(send.get("cost", 0))
     balance = int(send.get("credits_balance", 0))
     cooldown_h = max(1, int(send.get("cooldown_seconds", 0)) // 3600)
+    status = str(send.get("status", "") or "")
+    confirmed = bool(send.get("confirmed"))
+    simulated = bool(send.get("simulated")) or status == "simulado"
+    uncertain = bool(send.get("uncertain")) or status == "incierto"
+
     rows = (
         '<div class="payline"><span>UID</span>'
         f"<b>{esc(str(send.get('uid', '')))}</b></div>"
@@ -469,6 +483,18 @@ def _receipt(send: dict) -> str:
         f"<b>{esc(str(send.get('region', '')) or 'sin region')}</b></div>"
         '<div class="payline"><span>Likes solicitados</span>'
         f"<b>{int(send.get('likes', 0))}</b></div>"
+    )
+    if confirmed:
+        rows += (
+            '<div class="payline"><span>Likes verificados</span>'
+            f"<b>+{int(send.get('delivered_likes') or 0)}</b></div>"
+        )
+    elif send.get("observed_likes") is not None:
+        rows += (
+            '<div class="payline"><span>Cambio observado</span>'
+            f"<b>{int(send.get('observed_likes') or 0)}</b></div>"
+        )
+    rows += (
         '<div class="payline"><span>Creditos usados</span>'
         f"<b>-{cost}</b></div>"
         '<div class="payline"><span>Saldo restante</span>'
@@ -478,14 +504,38 @@ def _receipt(send: dict) -> str:
         '<div class="payline"><span>Proximo envio</span>'
         f"<b>en {cooldown_h} h</b></div>"
     )
+
+    if confirmed:
+        heading, badge, badge_class = "Entrega verificada", "Confirmado", "ok"
+        honest = (
+            "La entrega se confirmo con evidencia independiente del contador. "
+            f"Operacion {esc(str(send.get('operation_id', '')))}."
+        )
+    elif simulated:
+        heading, badge, badge_class = "Solicitud simulada registrada", "Simulado", "warn"
+        honest = (
+            "Orden <b>simulada</b>: el sistema registro la solicitud y aplico el "
+            "cooldown, pero <b>no se envio ningun like real</b>."
+        )
+    elif uncertain:
+        heading, badge, badge_class = "Solicitud registrada", "Incierta", "warn"
+        honest = (
+            "El proveedor no dio un resultado concluyente. La operacion no se "
+            "reintenta automaticamente porque podria duplicarse."
+        )
+    else:
+        heading, badge, badge_class = "Solicitud registrada", "Sin confirmar", "warn"
+        honest = (
+            "La solicitud quedo registrada, pero aun no hay evidencia "
+            "independiente que confirme la entrega."
+        )
+
     return (
         '<div class="card receipt">'
-        '<div class="galhead"><h2>Envio registrado</h2>'
-        '<span class="badge ok">Simulado</span></div>'
+        f'<div class="galhead"><h2>{heading}</h2>'
+        f'<span class="badge {badge_class}">{badge}</span></div>'
         + rows
-        + '<p class="honest">Orden <b>simulada</b>: el sistema registro la '
-        "solicitud y aplico el cooldown, pero no se confirma ninguna entrega "
-        "real de likes.</p></div>"
+        + f'<p class="honest">{honest}</p></div>'
     )
 
 
@@ -678,6 +728,7 @@ def account_page(
     if last_send and last_send.get("accepted"):
         send_block = _receipt(last_send)
 
+    send_idempotency = secrets.token_hex(16)
     balance = int(user.get("credits_balance", 0))
     body = (
         '<section class="hero" style="padding-top:18px">'
@@ -705,7 +756,15 @@ def account_page(
         "likes.</p>"
         '<button class="btn" type="button" id="open-credits" style="margin-top:8px">'
         "Ganar creditos gratis</button></div>"
-        + _send_panel(csrf=csrf, can_send=can_send, reason=reason, remaining=remaining, user=user, nonce=nonce)
+        + _send_panel(
+            csrf=csrf,
+            can_send=can_send,
+            reason=reason,
+            remaining=remaining,
+            user=user,
+            nonce=nonce,
+            idempotency_key=send_idempotency,
+        )
         + _history_card(history or [])
         + '<div class="card"><h2>Historial de creditos</h2>'
         '<div style="overflow-x:auto"><table>'

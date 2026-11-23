@@ -91,18 +91,25 @@ def _official_account(session: Session) -> User | None:
     ).scalar_one_or_none()
 
 
-def ensure_official_account(session: Session) -> User:
+def ensure_official_account(session: Session, *, commit: bool = True) -> User:
     """Crea la cuenta oficial si no existe y la devuelve. Idempotente.
 
     La cuenta nace verificada porque la insignia la otorga la plataforma a si
     misma como casa; no es un atajo para el usuario, que sigue sin poder
     concedersela (ver ``social_feed.set_verified``).
+
+    ``commit=False`` deja la fila en la transaccion del llamante. Lo usa el
+    alta de cuentas nuevas para sembrar la bienvenida sin cerrar su transaccion
+    antes de tiempo.
     """
     user = _official_account(session)
     if user is not None:
         user.display_name = OFFICIAL_DISPLAY_NAME
         user.is_verified = True
-        session.commit()
+        if commit:
+            session.commit()
+        else:
+            session.flush()
         return user
 
     user = User(
@@ -120,7 +127,10 @@ def ensure_official_account(session: Session) -> User:
         is_private=False,
     )
     session.add(user)
-    session.commit()
+    if commit:
+        session.commit()
+    else:
+        session.flush()
     return user
 
 

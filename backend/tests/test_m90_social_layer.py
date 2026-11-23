@@ -66,7 +66,7 @@ class TestOfficialSeeding:
         finally:
             session.close()
         assert accounts_rows == 1
-        assert posts == 1
+        assert posts == 1 + len(seed.OFFICIAL_POSTS)
 
     def test_the_welcome_post_carries_no_fabricated_metrics(self, session):
         """Ninguna publicacion sembrada declara likes: no se ha entregado nada."""

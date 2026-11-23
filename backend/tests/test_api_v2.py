@@ -154,7 +154,76 @@ def test_chat_search_read_state_and_access_control(client):
     )
     denied = client.get(f"/api/v2/conversations/{conversation_id}/messages")
     assert denied.status_code == 404
+    outsider_items = client.get("/api/v2/conversations").json()["items"]
+    assert all(item["other"]["display_name"] != "Peer" for item in outsider_items)
+    assert all(item["other"]["display_name"] != "Reader" for item in outsider_items)
+
+
+def test_new_account_receives_official_welcome_once(client):
+    _register(client, "welcome@example.com", "Nueva")
+
+    conversations = client.get("/api/v2/conversations").json()["items"]
+    official = next(
+        item for item in conversations
+        if item["other"]["display_name"] == "GRIID Oficial"
+    )
+    assert official["unread"] == 2
+
+    thread = client.get(
+        f"/api/v2/conversations/{official['id']}/messages"
+    ).json()
+    assert len(thread["items"]) == 2
+    assert all(item["mine"] is False for item in thread["items"])
+    assert "Bienvenido a GRIID" in thread["items"][0]["body"]
+    assert "Tu cuenta ya está lista" in thread["items"][1]["body"]
+
+    notices = client.get("/api/v2/notifications").json()["items"]
+    welcome = [item for item in notices if item["kind"] == "bienvenida"]
+    assert len(welcome) == 2
+    assert {item["title"] for item in welcome} == {
+        "Bienvenido a GRIID",
+        "Completa tu perfil",
+    }
+
+    # Un segundo inicio de sesion no vuelve a sembrar el contenido inicial.
+    client.cookies.clear()
+    login = client.post(
+        "/api/v2/auth/login",
+        json={"email": "welcome@example.com", "password": "clave-segura-123"},
+    )
+    assert login.status_code == 200, login.text
+
+    conversations = client.get("/api/v2/conversations").json()["items"]
+    official_items = [
+        item for item in conversations
+        if item["other"]["display_name"] == "GRIID Oficial"
+    ]
+    assert len(official_items) == 1
+    thread = client.get(
+        f"/api/v2/conversations/{official_items[0]['id']}/messages"
+    ).json()
+    assert len(thread["items"]) == 2
+    notices = client.get("/api/v2/notifications").json()["items"]
+    assert len([item for item in notices if item["kind"] == "bienvenida"]) == 2
+
+
+def test_existing_account_does_not_get_retroactive_welcome(client, session):
+    from app import accounts
+
+    user, _ = accounts.register(
+        session, email="old@example.com", password="clave-segura-123"
+    )
+    session.commit()
+    assert user.id is not None
+
+    login = client.post(
+        "/api/v2/auth/login",
+        json={"email": "old@example.com", "password": "clave-segura-123"},
+    )
+    assert login.status_code == 200, login.text
     assert client.get("/api/v2/conversations").json()["items"] == []
+    notices = client.get("/api/v2/notifications").json()["items"]
+    assert [item for item in notices if item["kind"] == "bienvenida"] == []
 
 
 def test_rewards_are_idempotent_and_balance_safe(client):

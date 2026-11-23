@@ -853,15 +853,7 @@ def register(
             first_name=payload.first_name,
             last_name=payload.last_name,
             display_name=payload.display_name,
-        )
-        _notify(
-            session,
-            user_id=user.id,
-            kind="cuenta",
-            title="Bienvenido a GRIID",
-            body="Tu cuenta esta lista. Completa tu perfil para empezar.",
-            link="/v2/cuenta",
-            dedupe_key=f"welcome:{user.id}",
+            welcome=True,
         )
         _audit(session, actor_id=user.id, action="account.register", target_type="user", target_id=user.id)
         session.commit()

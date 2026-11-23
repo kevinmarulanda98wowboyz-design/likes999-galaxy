@@ -583,8 +583,41 @@
       if (time) time.textContent = relativeTime(item.created_at);
       var icon = node.querySelector(".absolute.-bottom-1 .material-symbols-outlined");
       if (icon) {
-        var icons = { mention: "alternate_email", comment: "chat_bubble", follow: "person_add", like: "favorite", system: "notifications" };
+        var icons = {
+          mention: "alternate_email",
+          comentario: "chat_bubble",
+          comment: "chat_bubble",
+          seguidor: "person_add",
+          follow: "person_add",
+          reaccion: "favorite",
+          like: "favorite",
+          mensaje: "chat_bubble",
+          message: "chat_bubble",
+          bienvenida: "celebration",
+          welcome: "celebration",
+          sistema: "notifications",
+          system: "notifications"
+        };
         icon.textContent = icons[item.kind] || "notifications";
+      }
+      var category = node.querySelector("[data-notification-kind]");
+      if (category) {
+        var labels = {
+          mention: "Mención",
+          comentario: "Comentario",
+          comment: "Comentario",
+          seguidor: "Seguidor",
+          follow: "Seguidor",
+          reaccion: "Reacción",
+          like: "Reacción",
+          mensaje: "Mensaje",
+          message: "Mensaje",
+          bienvenida: "Bienvenida",
+          welcome: "Bienvenida",
+          sistema: "Sistema",
+          system: "Sistema"
+        };
+        category.textContent = labels[item.kind] || "Sistema";
       }
       if (item.read) {
         node.querySelectorAll(".bg-error").forEach(function (dot) { dot.remove(); });

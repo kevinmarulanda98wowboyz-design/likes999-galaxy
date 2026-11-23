@@ -4238,6 +4238,7 @@ def account_register(
             first_name=first_name,
             last_name=last_name,
             display_name=display_name,
+            welcome=True,
         )
     except accounts.AccountError as exc:
         session.rollback()

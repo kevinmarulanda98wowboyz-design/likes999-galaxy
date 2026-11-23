@@ -14,7 +14,12 @@
     "perfil-propio": "/v2/u/1",
     notificaciones: "/v2/notificaciones",
     mensajes: "/v2/chat",
-    "crear-publicacion": "/v2/comunidad",
+    "crear-publicacion": "/v2/crear",
+    grupos: "/v2/grupos",
+    clanes: "/v2/clanes",
+    crear: "/v2/crear",
+    "crear-grupo": "/v2/grupos/crear",
+    "crear-clan": "/v2/clanes/crear",
     cuenta: "/v2/cuenta",
     "ajustes-privacidad": "/v2/ajustes",
     "ajustes-notificaciones": "/v2/ajustes",
@@ -491,6 +496,776 @@
     }
   });
 
+  var spaceState = { items: [], space: null, filter: "all", q: "" };
+
+  function escapeHtml(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (char) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char];
+    });
+  }
+
+  function spaceUrl(space) {
+    if (!space) return "/v2/grupos";
+    return "/v2/" + (space.kind === "clan" ? "clanes" : "grupos") + "/" + space.id;
+  }
+
+  function spaceChatUrl(space) {
+    return spaceUrl(space) + "/chat";
+  }
+
+  function spaceJoinLabel(space) {
+    if (!space) return "Ver";
+    if (space.membership_status === "active") return "Abrir chat";
+    if (space.membership_status === "pending") return "Solicitud enviada";
+    if (space.membership_status === "invited") return "Aceptar invitación";
+    if (space.join_mode === "request") return "Solicitar acceso";
+    if (space.join_mode === "invite") return "Solo invitación";
+    return "Unirse";
+  }
+
+  function spaceVisibilityLabel(space) {
+    if (!space) return "";
+    return (space.visibility === "private" ? "Privado" : "Público") + " • " +
+      (space.join_mode === "open" ? "Acceso libre" : space.join_mode === "request" ? "Con solicitud" : "Solo invitación");
+  }
+
+  function fillSpaceFields(scope, space) {
+    if (!scope || !space) return;
+    scope.querySelectorAll("[data-space-text]").forEach(function (el) {
+      var field = el.getAttribute("data-space-text");
+      var value = "";
+      if (field === "members") value = space.member_count + "/" + space.member_limit;
+      else if (field === "posts") value = String(space.post_count || 0);
+      else if (field === "online") value = String(space.online_count || 0);
+      else if (field === "online_label") value = (space.online_count || 0) + " en combate activo";
+      else if (field === "visibility") value = spaceVisibilityLabel(space);
+      else if (field === "role") value = space.my_role_label || "Visitante";
+      else if (field === "kind") value = space.kind_label || "";
+      else if (field === "join") value = spaceJoinLabel(space);
+      else if (field === "owner") value = (space.owner && (space.owner.displayName || space.owner.display_name)) || "GRIID";
+      else if (field === "kd") value = space.min_kd ? "K/D min " + space.min_kd : "Sin K/D mínimo";
+      else value = space[field] == null ? "" : String(space[field]);
+      el.textContent = value;
+    });
+    scope.querySelectorAll("[data-space-src]").forEach(function (img) {
+      var field = img.getAttribute("data-space-src");
+      if (space[field]) {
+        img.src = space[field];
+        img.removeAttribute("srcset");
+      }
+    });
+    scope.querySelectorAll("[data-space-bg]").forEach(function (el) {
+      var field = el.getAttribute("data-space-bg");
+      if (space[field]) el.style.backgroundImage = "url('" + space[field] + "')";
+    });
+  }
+
+  function renderSpaces() {
+    var list = document.getElementById("squadsContainer");
+    if (!list) return;
+    list.classList.remove("hidden");
+    var query = (spaceState.q || "").toLowerCase();
+    var filtered = (spaceState.items || []).filter(function (space) {
+      var haystack = [space.name, space.tag, space.description, space.category, space.region].join(" ").toLowerCase();
+      if (query && haystack.indexOf(query) === -1) return false;
+      if (spaceState.filter === "all") return true;
+      if (spaceState.filter === "competitive" || spaceState.filter === "pro") return space.kind === "clan";
+      if (spaceState.filter === "4v4") return (space.category || "").toLowerCase().indexOf("4v4") !== -1 || (space.description || "").toLowerCase().indexOf("4v4") !== -1;
+      if (spaceState.filter === "casual") return (space.category || "").toLowerCase().indexOf("casual") !== -1;
+      if (spaceState.filter === "creators") return (space.category || "").toLowerCase().indexOf("creador") !== -1;
+      return true;
+    });
+    var counter = document.getElementById("spacesActiveCount");
+    if (counter) counter.textContent = filtered.length + " Activos";
+    var hero = document.getElementById("spacesHero");
+    var featured = filtered.filter(function (space) { return space.kind === "clan"; })[0] || filtered[0];
+    if (hero) {
+      if (!featured) {
+        hero.classList.add("hidden");
+      } else {
+        hero.classList.remove("hidden");
+        fillSpaceFields(hero, featured);
+        hero.querySelectorAll("[data-space-open]").forEach(function (button) {
+          button.setAttribute("data-space-open", String(featured.id));
+          button.setAttribute("data-space-kind", featured.kind);
+        });
+        hero.querySelectorAll("[data-space-join]").forEach(function (button) {
+          button.setAttribute("data-space-join", String(featured.id));
+          button.setAttribute("data-space-kind", featured.kind);
+          button.textContent = spaceJoinLabel(featured);
+        });
+      }
+    }
+    if (!filtered.length) {
+      list.innerHTML =
+        '<div class="p-space-lg rounded-2xl bg-surface-container text-center flex flex-col items-center gap-2">' +
+        '<span class="material-symbols-outlined text-[34px] text-primary">groups</span>' +
+        '<p class="font-headline-sm text-headline-sm text-on-surface">Todavía no hay grupos ni clanes</p>' +
+        '<p class="font-body-sm text-body-sm text-on-surface-variant">Crea el primero y empieza la comunidad.</p>' +
+        '<button class="mt-2 px-4 py-2 rounded-xl bg-primary-container text-on-primary font-label-md text-label-md" data-path="crear">Crear espacio</button>' +
+        "</div>";
+      return;
+    }
+    list.innerHTML = filtered.map(function (space) {
+      var isMember = space.membership_status === "active";
+      var action = isMember
+        ? '<button class="h-9 px-4 rounded-xl bg-gradient-to-r from-primary-container to-primary text-on-primary font-label-md text-label-md" data-space-chat="' + space.id + '" data-space-kind="' + space.kind + '">Abrir chat</button>'
+        : '<button class="h-9 px-4 rounded-xl bg-surface-container-highest text-on-surface font-label-md text-label-md" data-space-join="' + space.id + '" data-space-kind="' + space.kind + '">' + escapeHtml(spaceJoinLabel(space)) + "</button>";
+      return (
+        '<article class="squad-item p-3.5 rounded-2xl bg-surface-container hover:bg-surface-container-high transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm" data-category="' + escapeHtml(space.category) + ' ' + space.kind + '">' +
+        '<div class="flex items-center gap-3 min-w-0">' +
+        '<img alt="' + escapeHtml(space.name) + '" class="w-12 h-12 rounded-xl object-cover bg-surface-container-high shrink-0" src="' + escapeHtml(space.emblem) + '"/>' +
+        '<div class="min-w-0">' +
+        '<div class="flex items-center gap-1.5 flex-wrap"><h3 class="font-headline-sm text-headline-sm font-bold text-on-surface truncate">' + escapeHtml(space.name) + "</h3>" +
+        (space.tag ? '<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-primary font-label-sm text-label-sm">[' + escapeHtml(space.tag) + "]</span>" : "") +
+        "</div>" +
+        '<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-1 mt-0.5">' + escapeHtml(space.description || "Sin descripción todavía.") + "</p>" +
+        '<div class="flex items-center gap-2 mt-1 flex-wrap text-on-surface-variant font-label-sm text-label-sm">' +
+        '<span class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px] text-primary">groups</span>' + space.member_count + "/" + space.member_limit + "</span>" +
+        (space.region ? '<span class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px] text-tertiary">public</span>' + escapeHtml(space.region) + "</span>" : "") +
+        (space.min_kd ? '<span class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px] text-primary">military_tech</span>K/D ' + escapeHtml(space.min_kd) + "</span>" : "") +
+        "</div></div></div>" +
+        '<div class="flex items-center gap-2 shrink-0">' +
+        '<button class="h-9 px-4 rounded-xl bg-surface-container-highest text-on-surface font-label-md text-label-md" data-space-open="' + space.id + '" data-space-kind="' + space.kind + '">Ver</button>' +
+        action +
+        "</div></article>"
+      );
+    }).join("");
+  }
+
+  function applySpaces(items) {
+    spaceState.items = items || [];
+    renderSpaces();
+  }
+
+  function renderSpacePosts(space) {
+    var wrap = document.getElementById("spacePosts");
+    if (!wrap) return;
+    var posts = space.posts || [];
+    if (!posts.length) {
+      wrap.innerHTML = '<div class="p-space-md rounded-2xl bg-surface-container text-center"><p class="font-body-md text-body-md text-on-surface-variant">Todavía no hay publicaciones. Comparte la primera.</p></div>';
+      return;
+    }
+    wrap.innerHTML = posts.map(function (post) {
+      var author = post.author || {};
+      return (
+        '<article class="p-space-md rounded-2xl bg-surface-container flex flex-col gap-space-sm shadow-md">' +
+        '<div class="flex items-center gap-space-sm">' +
+        '<img alt="' + escapeHtml(author.displayName || "Miembro") + '" class="w-10 h-10 rounded-full object-cover" src="' + escapeHtml(author.avatarUrl || "/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg") + '"/>' +
+        '<div class="min-w-0"><p class="font-label-md text-label-md text-on-surface font-bold truncate">' + escapeHtml(author.displayName || "Miembro") + "</p>" +
+        '<p class="font-label-sm text-label-sm text-on-surface-variant">' + escapeHtml(relativeTime(post.created_at)) + "</p></div></div>" +
+        '<p class="font-body-md text-body-md text-on-surface whitespace-pre-line">' + escapeHtml(post.body) + "</p>" +
+        "</article>"
+      );
+    }).join("");
+  }
+
+  function renderSpaceMembers(space) {
+    var wrap = document.getElementById("spaceMembers");
+    if (!wrap) return;
+    var members = space.members || [];
+    if (!members.length) {
+      wrap.innerHTML = '<p class="font-body-sm text-body-sm text-on-surface-variant">Sin miembros todavía.</p>';
+      return;
+    }
+    wrap.innerHTML = members.map(function (member) {
+      var user = member.user || {};
+      var canChange = space.can_admin && Number(user.id) !== Number(space.owner_id);
+      var roleControl = canChange
+        ? '<select data-role-select="' + user.id + '" class="bg-surface-container-lowest text-on-surface text-label-sm rounded-lg px-2 py-1">' +
+          ["member", "moderator", "officer", "recruit"].filter(function (role) {
+            return space.kind === "clan" ? ["officer", "member", "recruit"].indexOf(role) !== -1 : ["moderator", "member"].indexOf(role) !== -1;
+          }).map(function (role) {
+            return '<option value="' + role + '"' + (role === member.role ? " selected" : "") + ">" + role + "</option>";
+          }).join("") + "</select>"
+        : '<span class="px-2 py-0.5 rounded bg-surface-container-high text-primary font-label-sm text-label-sm">' + escapeHtml(member.role_label || member.role) + "</span>";
+      var kick = space.can_manage && Number(user.id) !== Number(space.owner_id)
+        ? '<button class="text-error font-label-sm text-label-sm" data-space-kick="' + user.id + '">Expulsar</button>'
+        : "";
+      return (
+        '<div class="p-3 rounded-xl bg-surface-container flex items-center justify-between gap-2">' +
+        '<div class="flex items-center gap-2 min-w-0">' +
+        '<img class="w-9 h-9 rounded-full object-cover" alt="' + escapeHtml(user.displayName || "Miembro") + '" src="' + escapeHtml(user.avatarUrl || "/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg") + '"/>' +
+        '<div class="min-w-0"><p class="font-label-md text-label-md text-on-surface font-bold truncate">' + escapeHtml(user.displayName || "Miembro") + "</p>" +
+        '<p class="font-label-sm text-label-sm text-on-surface-variant truncate">@' + escapeHtml(user.handle || "griid") + "</p></div></div>" +
+        '<div class="flex items-center gap-2 shrink-0">' + roleControl + kick + "</div></div>"
+      );
+    }).join("");
+  }
+
+  function renderSpaceApplications(space) {
+    var wrap = document.getElementById("spaceApplications");
+    if (!wrap) return;
+    var applications = space.applications || [];
+    if (!applications.length) {
+      wrap.innerHTML = '<p class="font-body-sm text-body-sm text-on-surface-variant">No hay solicitudes pendientes.</p>';
+      return;
+    }
+    wrap.innerHTML = applications.map(function (application) {
+      var user = application.user || {};
+      return (
+        '<div class="p-3 rounded-xl bg-surface-container flex items-center justify-between gap-2">' +
+        '<div class="flex items-center gap-2 min-w-0">' +
+        '<img class="w-9 h-9 rounded-full object-cover" alt="' + escapeHtml(user.displayName || "Jugador") + '" src="' + escapeHtml(user.avatarUrl || "/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg") + '"/>' +
+        '<div class="min-w-0"><p class="font-label-md text-label-md text-on-surface font-bold truncate">' + escapeHtml(user.displayName || "Jugador") + "</p>" +
+        '<p class="font-label-sm text-label-sm text-on-surface-variant">' + escapeHtml(application.direction === "invite" ? "Invitación enviada" : "Solicitud de ingreso") + "</p></div></div>" +
+        '<div class="flex gap-1.5 shrink-0"><button class="px-2.5 py-1 rounded-lg bg-surface-container-high text-on-surface font-label-sm text-label-sm" data-space-application="' + application.id + '" data-space-application-status="rejected">Rechazar</button>' +
+        '<button class="px-2.5 py-1 rounded-lg bg-primary text-on-primary font-label-sm text-label-sm" data-space-application="' + application.id + '" data-space-application-status="accepted">Aceptar</button></div></div>'
+      );
+    }).join("");
+  }
+
+  function renderSpaceChatPreview(space) {
+    var wrap = document.getElementById("spaceChatPreview");
+    if (!wrap) return;
+    var messages = (space.messages || []).slice(-3);
+    if (!messages.length) {
+      wrap.innerHTML = '<p class="font-body-sm text-body-sm text-on-surface-variant px-margin">Todavía no hay mensajes. Abre el chat para romper el hielo.</p>';
+      return;
+    }
+    wrap.innerHTML = messages.map(function (message) {
+      var sender = message.sender || {};
+      return (
+        '<div class="flex items-start gap-2">' +
+        '<img class="w-8 h-8 rounded-full object-cover" alt="' + escapeHtml(sender.displayName || "Miembro") + '" src="' + escapeHtml(sender.avatarUrl || "/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg") + '"/>' +
+        '<div class="min-w-0"><p class="font-label-sm text-label-sm text-primary font-bold">' + escapeHtml(sender.displayName || "Miembro") + "</p>" +
+        '<p class="font-body-sm text-body-sm text-on-surface">' + escapeHtml(message.body) + "</p></div></div>"
+      );
+    }).join("") + '<button type="button" class="mx-4 mt-2 py-2 rounded-xl bg-primary-container text-on-primary font-label-md text-label-md" data-space-chat="' + space.id + '" data-space-kind="' + space.kind + '">Abrir chat completo</button>';
+  }
+
+  function applySpace(space) {
+    if (!space) return;
+    spaceState.space = space;
+    fillSpaceFields(document, space);
+    var joinButton = document.getElementById("spaceJoinBtn") || document.getElementById("joinBtn");
+    if (joinButton) {
+      joinButton.textContent = spaceJoinLabel(space);
+      joinButton.setAttribute("data-space-join", String(space.id));
+      joinButton.setAttribute("data-space-kind", space.kind);
+      if (space.membership_status === "active") {
+        joinButton.removeAttribute("data-space-join");
+        joinButton.setAttribute("data-space-chat", String(space.id));
+        joinButton.setAttribute("data-space-kind", space.kind);
+      }
+    }
+    document.querySelectorAll("[data-space-chat]").forEach(function (button) {
+      button.setAttribute("data-space-chat", String(space.id));
+      button.setAttribute("data-space-kind", space.kind);
+    });
+    var admin = document.getElementById("btn-admin-modal");
+    if (admin) admin.classList.toggle("hidden", !space.can_manage);
+    var invite = document.getElementById("btn-invite");
+    if (invite) invite.classList.toggle("hidden", !space.can_manage);
+    var requestsTab = document.getElementById("btn-tab-requests");
+    if (requestsTab) requestsTab.classList.toggle("hidden", !space.can_manage);
+    var fab = document.getElementById("createPostFab");
+    if (fab) fab.classList.toggle("hidden", !space.is_member);
+    var membersTab = document.getElementById("groupTabMembers");
+    if (membersTab) membersTab.textContent = "Miembros (" + space.member_count + ")";
+    var clanMembersCount = document.getElementById("clanMembersCount");
+    if (clanMembersCount) clanMembersCount.textContent = "Miembros (" + space.member_count + ")";
+    var clanRequestsCount = document.getElementById("clanRequestsCount");
+    if (clanRequestsCount) clanRequestsCount.textContent = String((space.applications || []).length);
+    var clanChatInput = document.getElementById("chat-input");
+    if (clanChatInput) clanChatInput.placeholder = "Escribe al clan " + space.name + "...";
+    var fullChatInput = document.getElementById("chat-input-field");
+    if (fullChatInput) fullChatInput.placeholder = "Escribe en " + space.name + "...";
+    var rules = document.getElementById("spaceRules");
+    if (rules) rules.textContent = space.rules || "Sin reglas publicadas todavía.";
+    renderSpacePosts(space);
+    renderSpaceMembers(space);
+    renderSpaceApplications(space);
+    renderSpaceChatPreview(space);
+  }
+
+  function applySpaceChat(data) {
+    if (!data) return;
+    if (data.space) applySpace(data.space);
+    var stream = document.getElementById("space-chat-stream") || document.getElementById("chat-stream") || document.getElementById("spaceChatPreview");
+    if (!stream) return;
+    var items = data.items || [];
+    if (!items.length) {
+      stream.innerHTML = '<div class="p-space-md rounded-2xl bg-surface-container text-center"><p class="font-body-md text-body-md text-on-surface-variant">Todavía no hay mensajes. Escribe el primero.</p></div>';
+      return;
+    }
+    stream.innerHTML = items.map(function (message) {
+      var sender = message.sender || {};
+      var mine = Boolean(message.mine);
+      return (
+        '<div class="flex ' + (mine ? "justify-end" : "justify-start") + '">' +
+        '<div class="max-w-[88%] ' + (mine ? "items-end" : "items-start") + ' flex flex-col gap-1">' +
+        '<div class="flex items-center gap-1.5 ' + (mine ? "justify-end" : "") + '">' +
+        (!mine ? '<img class="w-7 h-7 rounded-full object-cover" alt="' + escapeHtml(sender.displayName || "Miembro") + '" src="' + escapeHtml(sender.avatarUrl || "/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg") + '"/>' : "") +
+        '<span class="font-label-sm text-label-sm ' + (mine ? "text-primary" : "text-on-surface") + ' font-bold">' + escapeHtml(mine ? "Tú" : sender.displayName || "Miembro") + "</span>" +
+        '<span class="font-body-sm text-[10px] text-on-surface-variant">' + escapeHtml(relativeTime(message.created_at)) + "</span></div>" +
+        '<div class="p-space-sm rounded-2xl ' + (mine ? "bg-primary-container text-on-primary rounded-tr-sm" : "bg-surface-container text-on-surface rounded-tl-sm") + '">' +
+        '<p class="font-body-md text-body-md whitespace-pre-line">' + escapeHtml(message.body) + "</p></div></div></div>"
+      );
+    }).join("");
+    stream.scrollTop = stream.scrollHeight;
+  }
+
+  function ensurePostModal() {
+    if (document.getElementById("spacePostModal")) return;
+    var modal = document.createElement("div");
+    modal.id = "spacePostModal";
+    modal.className = "hidden fixed inset-0 z-[70] bg-black/80 backdrop-blur-md items-center justify-center p-4";
+    modal.innerHTML =
+      '<form id="spacePostForm" class="w-full max-w-lg rounded-2xl bg-surface-container p-space-md flex flex-col gap-space-sm">' +
+      '<div class="flex items-center justify-between"><h2 class="font-headline-sm text-headline-sm font-bold">Nueva publicación</h2>' +
+      '<button type="button" data-space-close-modal="spacePostModal" class="w-8 h-8 rounded-full bg-surface-container-high text-on-surface">×</button></div>' +
+      '<textarea id="spacePostBody" maxlength="2000" rows="4" class="w-full rounded-xl bg-surface-container-lowest p-3 text-on-surface outline-none" placeholder="Comparte algo con el espacio..."></textarea>' +
+      '<button type="submit" class="py-3 rounded-xl bg-primary text-on-primary font-label-lg text-label-lg font-bold">Publicar</button></form>';
+    document.body.appendChild(modal);
+  }
+
+  function ensureInviteModal() {
+    if (document.getElementById("spaceInviteModal")) return;
+    var modal = document.createElement("div");
+    modal.id = "spaceInviteModal";
+    modal.className = "hidden fixed inset-0 z-[70] bg-black/80 backdrop-blur-md items-center justify-center p-4";
+    modal.innerHTML =
+      '<div class="w-full max-w-lg rounded-2xl bg-surface-container p-space-md flex flex-col gap-space-sm">' +
+      '<div class="flex items-center justify-between"><h2 class="font-headline-sm text-headline-sm font-bold">Invitar jugador</h2>' +
+      '<button type="button" data-space-close-modal="spaceInviteModal" class="w-8 h-8 rounded-full bg-surface-container-high text-on-surface">×</button></div>' +
+      '<input id="spaceInviteSearch" class="w-full rounded-xl bg-surface-container-lowest p-3 text-on-surface outline-none" placeholder="Buscar por nombre o @usuario" />' +
+      '<div id="spaceInviteResults" class="flex flex-col gap-2 max-h-64 overflow-y-auto"></div></div>';
+    document.body.appendChild(modal);
+  }
+
+  function ensureSettingsModal() {
+    if (document.getElementById("spaceSettingsModal")) return;
+    var modal = document.createElement("div");
+    modal.id = "spaceSettingsModal";
+    modal.className = "hidden fixed inset-0 z-[70] bg-black/80 backdrop-blur-md items-center justify-center p-4";
+    modal.innerHTML =
+      '<form id="spaceSettingsForm" class="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-surface-container p-space-md flex flex-col gap-space-sm">' +
+      '<div class="flex items-center justify-between"><h2 class="font-headline-sm text-headline-sm font-bold">Configurar espacio</h2>' +
+      '<button type="button" data-space-close-modal="spaceSettingsModal" class="w-8 h-8 rounded-full bg-surface-container-high text-on-surface">×</button></div>' +
+      '<label class="font-label-sm text-label-sm text-on-surface-variant">Nombre</label><input name="name" maxlength="80" class="rounded-xl bg-surface-container-lowest p-3 text-on-surface outline-none" />' +
+      '<label class="font-label-sm text-label-sm text-on-surface-variant">Descripción</label><textarea name="description" maxlength="600" rows="3" class="rounded-xl bg-surface-container-lowest p-3 text-on-surface outline-none"></textarea>' +
+      '<div class="grid grid-cols-2 gap-2"><div><label class="font-label-sm text-label-sm text-on-surface-variant">Privacidad</label><select name="visibility" class="w-full rounded-xl bg-surface-container-lowest p-3 text-on-surface"><option value="public">Público</option><option value="private">Privado</option></select></div>' +
+      '<div><label class="font-label-sm text-label-sm text-on-surface-variant">Ingreso</label><select name="join_mode" class="w-full rounded-xl bg-surface-container-lowest p-3 text-on-surface"><option value="open">Libre</option><option value="request">Solicitud</option><option value="invite">Invitación</option></select></div></div>' +
+      '<label class="font-label-sm text-label-sm text-on-surface-variant">Reglas</label><textarea name="rules" rows="4" class="rounded-xl bg-surface-container-lowest p-3 text-on-surface outline-none"></textarea>' +
+      '<button type="submit" class="py-3 rounded-xl bg-primary text-on-primary font-label-lg text-label-lg font-bold">Guardar cambios</button></form>';
+    document.body.appendChild(modal);
+  }
+
+  function openModal(id) {
+    var modal = document.getElementById(id);
+    if (!modal) return;
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+    modal.style.position = "fixed";
+    modal.style.inset = "0";
+    modal.style.zIndex = "9999";
+    modal.style.display = "flex";
+    modal.style.alignItems = "center";
+    modal.style.justifyContent = "center";
+    modal.style.padding = "16px";
+    modal.style.background = "rgba(0,0,0,0.82)";
+    var card = modal.firstElementChild;
+    if (card) {
+      card.style.position = "relative";
+      card.style.zIndex = "1";
+      card.style.background = "#1f1f24";
+      card.style.border = "1px solid rgba(255,255,255,0.12)";
+      card.style.borderRadius = "16px";
+      card.style.boxShadow = "0 24px 60px rgba(0,0,0,0.65)";
+    }
+  }
+
+  function closeModal(id) {
+    var modal = document.getElementById(id);
+    if (!modal) return;
+    modal.classList.add("hidden");
+    modal.style.display = "none";
+    modal.classList.remove("flex");
+  }
+
+  function openSettings() {
+    ensureSettingsModal();
+    var space = spaceState.space;
+    if (!space) return;
+    var form = document.getElementById("spaceSettingsForm");
+    if (!form) return;
+    form.elements.name.value = space.name || "";
+    form.elements.description.value = space.description || "";
+    form.elements.visibility.value = space.visibility || "public";
+    form.elements.join_mode.value = space.join_mode || "open";
+    form.elements.rules.value = space.rules || "";
+    openModal("spaceSettingsModal");
+  }
+
+  function openInvite() {
+    ensureInviteModal();
+    var results = document.getElementById("spaceInviteResults");
+    if (results) results.innerHTML = "";
+    openModal("spaceInviteModal");
+  }
+
+  function applySpaceVisibility(value) {
+    var hiddenVisibility = document.getElementById("privacyInput");
+    if (hiddenVisibility) hiddenVisibility.value = value;
+    var pub = document.getElementById("cardPublic");
+    var priv = document.getElementById("cardPrivate");
+    if (pub && priv) {
+      pub.className = "cursor-pointer rounded-xl p-3 transition-all flex flex-col justify-between " + (value === "public" ? "bg-surface-container-high shadow-md" : "bg-surface-container opacity-80");
+      priv.className = "cursor-pointer rounded-xl p-3 transition-all flex flex-col justify-between " + (value === "private" ? "bg-surface-container-high shadow-md" : "bg-surface-container opacity-80");
+      var checkPub = document.getElementById("checkPublic");
+      var checkPriv = document.getElementById("checkPrivate");
+      if (checkPub) checkPub.innerHTML = value === "public" ? '<span class="material-symbols-outlined text-on-primary text-[12px] font-bold">check</span>' : "";
+      if (checkPriv) checkPriv.innerHTML = value === "private" ? '<span class="material-symbols-outlined text-on-primary text-[12px] font-bold">check</span>' : "";
+    }
+  }
+
+  function createSpaceFromForm(kind) {
+    var payload = { kind: kind };
+    document.querySelectorAll("[data-field]").forEach(function (field) {
+      var name = field.getAttribute("data-field");
+      if (field.type === "radio" && !field.checked) return;
+      if (field.type === "hidden" || field.tagName === "INPUT" || field.tagName === "TEXTAREA") {
+        payload[name] = field.value;
+      }
+    });
+    var visibility = document.querySelector("[data-field='visibility']");
+    if (visibility) payload.visibility = visibility.value;
+    var admission = document.querySelector('input[name="admission_mode"]:checked, input[name="admission"]:checked');
+    if (admission) {
+      var joinModes = { free: "open", captains: "open", pvp: "request", questions: "request", private: "invite", invite: "invite" };
+      payload.join_mode = joinModes[admission.value] || "request";
+      if (admission.value === "private" || admission.value === "invite") payload.visibility = "private";
+    }
+    var category = document.querySelector("[data-field='category']");
+    if (category) payload.category = category.value;
+    var region = document.querySelector(".region-btn.bg-surface-container");
+    if (region) {
+      var regionLabel = region.querySelector(".font-headline-sm");
+      payload.region = regionLabel ? regionLabel.textContent.trim() : (region.getAttribute("data-val") || region.textContent.trim());
+    }
+    var kd = document.querySelector(".kd-btn.bg-surface-container");
+    if (kd) payload.min_kd = parseFloat((kd.getAttribute("data-kd") || "0").replace("+", "")) || 0;
+    var spec = document.querySelector(".spec-chip.bg-primary-container");
+    if (spec) {
+      var specClone = spec.cloneNode(true);
+      specClone.querySelectorAll(".material-symbols-outlined").forEach(function (icon) { icon.remove(); });
+      payload.category = payload.category || specClone.textContent.replace(/\s+/g, " ").trim();
+    }
+    var rules = [];
+    document.querySelectorAll(".rule-chip.active, .rule-chip.bg-surface-container-high").forEach(function (chip) {
+      var clone = chip.cloneNode(true);
+      clone.querySelectorAll(".material-symbols-outlined").forEach(function (icon) { icon.remove(); });
+      var text = clone.textContent.replace(/\s+/g, " ").trim();
+      if (text) rules.push(text);
+    });
+    var custom = document.getElementById("customRuleInput");
+    if (custom && custom.value.trim()) rules.push(custom.value.trim());
+    if (rules.length) payload.rules = rules.join("\n");
+    if (payload.tag) payload.tag = String(payload.tag).replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+    if (!payload.name || !String(payload.name).trim()) {
+      showToast("Escribe un nombre para el espacio");
+      return;
+    }
+    send("stitch:space-create", { space: payload });
+  }
+
+  function handleSpaceClick(event) {
+    var target = event.target;
+    var close = target.closest("[data-space-close-modal]");
+    if (close) {
+      event.preventDefault();
+      closeModal(close.getAttribute("data-space-close-modal"));
+      return;
+    }
+    if (target.closest("[data-space-back]")) {
+      event.preventDefault();
+      go(spaceState.space ? spaceUrl(spaceState.space) : "/v2/grupos");
+      return;
+    }
+    if (target.closest("[data-space-share]") || target.closest("[data-space-copy]")) {
+      event.preventDefault();
+      var sharePath = spaceState.space ? spaceUrl(spaceState.space) : window.location.pathname;
+      var shareUrl = window.location.origin + sharePath;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareUrl).then(function () { showToast("Enlace copiado"); }).catch(function () { showToast(shareUrl); });
+      } else {
+        showToast(shareUrl);
+      }
+      return;
+    }
+    if (target.closest("[data-space-copy-id]")) {
+      event.preventDefault();
+      if (spaceState.space && navigator.clipboard) navigator.clipboard.writeText(String(spaceState.space.id));
+      showToast("ID copiado");
+      return;
+    }
+    if (target.closest("[data-space-menu]")) {
+      event.preventDefault();
+      var menu = document.getElementById(target.closest("[data-space-menu]").getAttribute("data-space-menu"));
+      if (menu) menu.classList.toggle("hidden");
+      return;
+    }
+    if (target.closest("[data-space-options]")) {
+      event.preventDefault();
+      if (spaceState.space && spaceState.space.can_manage) openSettings();
+      else showToast("Las opciones de administración son para el staff del espacio");
+      return;
+    }
+    var category = target.closest(".category-chip");
+    if (category) {
+      event.preventDefault();
+      document.querySelectorAll(".category-chip").forEach(function (chip) {
+        chip.className = "category-chip flex-shrink-0 px-4 py-2 rounded-full font-label-md text-label-md transition-all duration-200 bg-surface-container text-on-surface-variant";
+      });
+      category.className = "category-chip flex-shrink-0 px-4 py-2 rounded-full font-label-md text-label-md transition-all duration-200 bg-tertiary-container text-on-tertiary-container shadow-[0_0_12px_rgba(41,193,223,0.3)]";
+      var hiddenCategory = document.getElementById("selectedCategoryInput");
+      if (hiddenCategory) hiddenCategory.value = category.textContent.replace(/[^\wÁÉÍÓÚáéíóúñÑ& ]/g, "").trim();
+      return;
+    }
+    var rule = target.closest(".rule-chip");
+    if (rule) {
+      event.preventDefault();
+      var on = !rule.classList.contains("active");
+      rule.classList.toggle("active", on);
+      rule.classList.toggle("bg-surface-container-high", on);
+      rule.classList.toggle("bg-surface-container", !on);
+      rule.classList.toggle("text-on-surface", on);
+      rule.classList.toggle("text-outline", !on);
+      var icon = rule.querySelector(".material-symbols-outlined");
+      if (icon) icon.textContent = on ? "check" : "add";
+      return;
+    }
+    var visibility = target.closest("[data-space-visibility]");
+    if (visibility) {
+      event.preventDefault();
+      applySpaceVisibility(visibility.getAttribute("data-space-visibility"));
+      return;
+    }
+    var admissionCard = target.closest(".admission-card");
+    if (admissionCard) {
+      event.preventDefault();
+      var admissionRadio = admissionCard.querySelector('input[type="radio"]');
+      if (admissionRadio) admissionRadio.checked = true;
+      if (admissionRadio && admissionRadio.value === "invite") applySpaceVisibility("private");
+      document.querySelectorAll(".admission-card").forEach(function (card) {
+        var on = card === admissionCard;
+        card.classList.toggle("bg-surface-container", on);
+        card.classList.toggle("bg-surface-container-lowest", !on);
+        card.classList.toggle("opacity-70", !on);
+      });
+      return;
+    }
+    var region = target.closest(".region-btn");
+    if (region) {
+      event.preventDefault();
+      document.querySelectorAll(".region-btn").forEach(function (button) {
+        button.classList.remove("bg-surface-container");
+        button.classList.add("bg-surface-container-lowest", "opacity-70");
+      });
+      region.classList.remove("bg-surface-container-lowest", "opacity-70");
+      region.classList.add("bg-surface-container");
+      return;
+    }
+    var kd = target.closest(".kd-btn");
+    if (kd) {
+      event.preventDefault();
+      document.querySelectorAll(".kd-btn").forEach(function (button) {
+        button.className = "kd-btn py-2 rounded-lg bg-surface-container-lowest text-on-surface-variant font-label-md text-label-md";
+      });
+      kd.className = "kd-btn py-2 rounded-lg bg-surface-container text-primary font-headline-sm text-headline-sm shadow-sm";
+      return;
+    }
+    var spec = target.closest(".spec-chip");
+    if (spec) {
+      event.preventDefault();
+      document.querySelectorAll(".spec-chip").forEach(function (button) {
+        button.className = "spec-chip px-3.5 py-2 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:text-on-surface font-label-md text-label-md shrink-0 flex items-center gap-1.5 shadow-sm";
+      });
+      spec.className = "spec-chip px-3.5 py-2 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md shrink-0 flex items-center gap-1.5 shadow-sm";
+      return;
+    }
+    var create = target.closest("[data-space-create]");
+    if (create) {
+      event.preventDefault();
+      createSpaceFromForm(create.getAttribute("data-space-create"));
+      return;
+    }
+    var open = target.closest("[data-space-open]");
+    if (open) {
+      event.preventDefault();
+      var kind = open.getAttribute("data-space-kind") || "group";
+      go("/v2/" + (kind === "clan" ? "clanes" : "grupos") + "/" + open.getAttribute("data-space-open"));
+      return;
+    }
+    var join = target.closest("[data-space-join]");
+    if (join) {
+      event.preventDefault();
+      send("stitch:space-join", { spaceId: Number(join.getAttribute("data-space-join")) });
+      return;
+    }
+    var chat = target.closest("[data-space-chat]");
+    if (chat) {
+      event.preventDefault();
+      var chatKind = chat.getAttribute("data-space-kind") || "group";
+      go("/v2/" + (chatKind === "clan" ? "clanes" : "grupos") + "/" + chat.getAttribute("data-space-chat") + "/chat");
+      return;
+    }
+    if (target.closest("[data-space-reset]")) {
+      event.preventDefault();
+      spaceState.filter = "all";
+      spaceState.q = "";
+      var search = document.getElementById("clanSearchInput");
+      if (search) search.value = "";
+      document.querySelectorAll(".chip-filter").forEach(function (chip) {
+        chip.classList.toggle("active", chip.getAttribute("data-filter") === "all");
+      });
+      renderSpaces();
+      return;
+    }
+    var filter = target.closest(".chip-filter");
+    if (filter) {
+      event.preventDefault();
+      spaceState.filter = filter.getAttribute("data-filter") || "all";
+      document.querySelectorAll(".chip-filter").forEach(function (chip) { chip.classList.remove("active"); });
+      filter.classList.add("active");
+      renderSpaces();
+      return;
+    }
+    if (target.closest("#createPostFab")) {
+      event.preventDefault();
+      ensurePostModal();
+      openModal("spacePostModal");
+      return;
+    }
+    if (target.closest("#btn-admin-modal")) {
+      event.preventDefault();
+      openSettings();
+      return;
+    }
+    if (target.closest("#btn-invite") || target.closest("#btn-copy-invite")) {
+      event.preventDefault();
+      openInvite();
+      return;
+    }
+    var inviteUser = target.closest("[data-space-invite-user]");
+    if (inviteUser) {
+      event.preventDefault();
+      send("stitch:space-invite", { userId: Number(inviteUser.getAttribute("data-space-invite-user")) });
+      return;
+    }
+    if (target.closest("#send-message-btn") || target.closest("#send-btn")) {
+      event.preventDefault();
+      var sendInput = document.getElementById("chat-input-field") || document.getElementById("chat-input");
+      if (sendInput && sendInput.value.trim()) {
+        send("stitch:space-message", { body: sendInput.value.trim() });
+        sendInput.value = "";
+      }
+      return;
+    }
+    var application = target.closest("[data-space-application]");
+    if (application) {
+      event.preventDefault();
+      send("stitch:space-application", {
+        applicationId: Number(application.getAttribute("data-space-application")),
+        status: application.getAttribute("data-space-application-status"),
+      });
+      return;
+    }
+    var kick = target.closest("[data-space-kick]");
+    if (kick) {
+      event.preventDefault();
+      send("stitch:space-kick", { userId: Number(kick.getAttribute("data-space-kick")) });
+      return;
+    }
+    var tab = target.closest("[data-group-tab]");
+    if (tab) {
+      event.preventDefault();
+      var name = tab.getAttribute("data-group-tab");
+      ["posts", "members", "rules"].forEach(function (panel) {
+        var el = document.getElementById("groupPanel" + panel.charAt(0).toUpperCase() + panel.slice(1));
+        if (el) el.classList.toggle("hidden", panel !== name);
+      });
+      document.querySelectorAll("[data-group-tab]").forEach(function (button) {
+        button.classList.toggle("bg-surface-container", button === tab);
+        button.classList.toggle("text-primary", button === tab);
+        button.classList.toggle("text-on-surface-variant", button !== tab);
+      });
+      var fab = document.getElementById("createPostFab");
+      if (fab) fab.classList.toggle("hidden", name !== "posts" || !spaceState.space || !spaceState.space.is_member);
+      return;
+    }
+    var clanTab = target.closest("[data-clan-tab]");
+    if (clanTab) {
+      event.preventDefault();
+      var clanName = clanTab.getAttribute("data-clan-tab");
+      ["chat", "members", "requests", "rules"].forEach(function (panel) {
+        var el = document.getElementById("tab-" + panel);
+        if (el) el.classList.toggle("hidden", panel !== clanName);
+      });
+      document.querySelectorAll("[data-clan-tab]").forEach(function (button) {
+        var active = button === clanTab;
+        button.classList.toggle("bg-primary", active);
+        button.classList.toggle("text-on-primary", active);
+        button.classList.toggle("bg-surface-container", !active);
+        button.classList.toggle("text-on-surface-variant", !active);
+      });
+      return;
+    }
+  }
+
+  function handleSpaceInput(event) {
+    var input = event.target;
+    if (input.id === "clanSearchInput") {
+      spaceState.q = input.value || "";
+      renderSpaces();
+    }
+    if (input.id === "spaceInviteSearch") {
+      send("stitch:space-user-search", { q: input.value || "" });
+    }
+  }
+
+  function handleSpaceChange(event) {
+    var select = event.target.closest("[data-role-select]");
+    if (select) {
+      send("stitch:space-role", { userId: Number(select.getAttribute("data-role-select")), role: select.value });
+    }
+  }
+
+  function handleSpaceSubmit(event) {
+    var form = event.target;
+    if (form.id === "spacePostForm") {
+      event.preventDefault();
+      var body = document.getElementById("spacePostBody");
+      if (body && body.value.trim()) send("stitch:space-post", { body: body.value.trim() });
+      return;
+    }
+    if (form.id === "spaceSettingsForm") {
+      event.preventDefault();
+      var data = {};
+      ["name", "description", "visibility", "join_mode", "rules"].forEach(function (field) {
+        if (form.elements[field]) data[field] = form.elements[field].value;
+      });
+      send("stitch:space-update", { space: data });
+      return;
+    }
+    if (form.id === "create-clan-form") {
+      event.preventDefault();
+      createSpaceFromForm("clan");
+    }
+  }
+
+  function handleSpaceMessage(event) {
+    var input = document.getElementById("chat-input-field") || document.getElementById("chat-input");
+    if (event.key === "Enter" && !event.shiftKey && input === event.target) {
+      event.preventDefault();
+      if (input.value.trim()) {
+        send("stitch:space-message", { body: input.value.trim() });
+        input.value = "";
+      }
+    }
+  }
+
   document.addEventListener("click", function (event) {
     var target = event.target;
     if (!(target instanceof Element)) return;
@@ -752,6 +1527,13 @@
     if (anchor) event.preventDefault();
   });
 
+
+  document.addEventListener("click", handleSpaceClick);
+  document.addEventListener("input", handleSpaceInput);
+  document.addEventListener("change", handleSpaceChange);
+  document.addEventListener("submit", handleSpaceSubmit);
+  document.addEventListener("keydown", handleSpaceMessage);
+
   document.addEventListener("input", function (event) {
     var input = event.target;
     if (!(input instanceof HTMLInputElement)) return;
@@ -817,6 +1599,38 @@
       var text = document.getElementById("follow-text");
       if (text) text.textContent = data.following ? "Siguiendo" : "Seguir";
       if (button) button.classList.toggle("bg-primary-container", !data.following);
+    }
+    if (data.type === "stitch:spaces") applySpaces(data.items);
+    if (data.type === "stitch:space") applySpace(data.space);
+    if (data.type === "stitch:space-chat") applySpaceChat(data);
+    if (data.type === "stitch:spaces-error" || data.type === "stitch:space-error" || data.type === "stitch:space-chat-error") {
+      showToast(data.message || "No se pudo cargar el espacio");
+      if (data.type === "stitch:spaces-error") { spaceState.items = []; renderSpaces(); }
+    }
+    if (data.type === "stitch:space-user-results") {
+      var results = document.getElementById("spaceInviteResults");
+      if (results) {
+        var people = data.items || [];
+        results.innerHTML = people.length ? people.map(function (person) {
+          return '<button type="button" class="p-2 rounded-xl bg-surface-container-low flex items-center gap-2 text-left" data-space-invite-user="' + person.id + '">' +
+            '<img class="w-8 h-8 rounded-full object-cover" src="' + (person.avatarUrl || "/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg") + '" alt="" />' +
+            '<span class="font-label-md text-label-md">' + (person.display_name || person.handle || "Jugador") + "</span></button>";
+        }).join("") : '<p class="font-body-sm text-body-sm text-on-surface-variant">Sin resultados.</p>';
+      }
+    }
+    if (data.type === "stitch:space-post-ok") {
+      closeModal("spacePostModal");
+      var postBody = document.getElementById("spacePostBody");
+      if (postBody) postBody.value = "";
+      showToast("Publicación creada");
+    }
+    if (data.type === "stitch:space-message-ok") {
+      var chatField = document.getElementById("chat-input-field") || document.getElementById("chat-input");
+      if (chatField) chatField.value = "";
+    }
+    if (data.type === "stitch:space-invited") {
+      closeModal("spaceInviteModal");
+      showToast("Invitación enviada");
     }
     if (data.type === "stitch:toast") showToast(data.message || "Listo");
   });

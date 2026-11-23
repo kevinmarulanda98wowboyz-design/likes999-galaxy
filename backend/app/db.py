@@ -15,11 +15,13 @@ from typing import Iterator
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
     String,
     Text,
+    UniqueConstraint,
     create_engine,
     event,
     text,
@@ -1555,6 +1557,157 @@ class ContentReport(Base):
     )
     resolution: Mapped[str] = mapped_column(String(280), default="")
     resolved_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class CommunitySpace(Base):
+    """Grupo social o clan competitivo de GRIID 2.0.
+
+    ``kind`` separa las dos identidades del producto sin duplicar tablas:
+    ``group`` usa roles owner/moderator/member y ``clan`` usa
+    leader/officer/member/recruit. Los campos de reclutamiento solo tienen
+    sentido en clanes, pero se guardan en la misma fila para que el perfil y el
+    chat compartan permisos y consultas.
+    """
+
+    __tablename__ = "community_spaces"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(8), index=True)
+    slug: Mapped[str] = mapped_column(String(80), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(80), index=True)
+    tag: Mapped[str] = mapped_column(String(8), default="")
+    description: Mapped[str] = mapped_column(String(600), default="")
+    category: Mapped[str] = mapped_column(String(32), default="comunidad", index=True)
+    visibility: Mapped[str] = mapped_column(String(12), default="public")
+    join_mode: Mapped[str] = mapped_column(String(12), default="open")
+    region: Mapped[str] = mapped_column(String(32), default="")
+    min_kd: Mapped[float] = mapped_column(Float, default=0.0)
+    schedule: Mapped[str] = mapped_column(String(120), default="")
+    rules: Mapped[str] = mapped_column(Text, default="")
+    emblem: Mapped[str] = mapped_column(String(255), default="")
+    banner: Mapped[str] = mapped_column(String(255), default="")
+    member_limit: Mapped[int] = mapped_column(Integer, default=150)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
+    )
+    archived_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    __table_args__ = (
+        Index("ix_community_spaces_kind_name", "kind", "name"),
+        CheckConstraint("member_limit > 0", name="ck_community_spaces_member_limit"),
+    )
+
+
+class SpaceMember(Base):
+    """Membresía activa de un usuario en un grupo o clan."""
+
+    __tablename__ = "space_members"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    space_id: Mapped[int] = mapped_column(
+        ForeignKey("community_spaces.id"), index=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    role: Mapped[str] = mapped_column(String(16), default="member", index=True)
+    joined_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    invited_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    last_read_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    __table_args__ = (
+        UniqueConstraint("space_id", "user_id", name="uq_space_members_space_user"),
+    )
+
+
+class SpaceApplication(Base):
+    """Solicitud de ingreso o invitación pendiente.
+
+    ``direction`` distingue ``request`` (la crea el jugador) de ``invite`` (la
+    crea un administrador). Ambas comparten la misma bandeja de resolución para
+    no duplicar estados ni notificaciones.
+    """
+
+    __tablename__ = "space_applications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    space_id: Mapped[int] = mapped_column(
+        ForeignKey("community_spaces.id"), index=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    direction: Mapped[str] = mapped_column(String(8), default="request", index=True)
+    status: Mapped[str] = mapped_column(String(12), default="pending", index=True)
+    message: Mapped[str] = mapped_column(String(280), default="")
+    created_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    resolved_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    resolved_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    __table_args__ = (
+        Index(
+            "ix_space_applications_pending",
+            "space_id",
+            "status",
+            "direction",
+        ),
+    )
+
+
+class SpacePost(Base):
+    """Publicación dentro de un grupo o clan."""
+
+    __tablename__ = "space_posts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    space_id: Mapped[int] = mapped_column(
+        ForeignKey("community_spaces.id"), index=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    body: Mapped[str] = mapped_column(String(2000), default="")
+    media_url: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    deleted_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class SpaceMessage(Base):
+    """Mensaje del chat interno de un grupo o clan."""
+
+    __tablename__ = "space_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    space_id: Mapped[int] = mapped_column(
+        ForeignKey("community_spaces.id"), index=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    body: Mapped[str] = mapped_column(String(2000), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    deleted_at: Mapped[dt.datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
 

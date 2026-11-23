@@ -174,6 +174,78 @@ export type Plan = {
   tagline: string;
 };
 
+
+export type SpaceKind = "group" | "clan";
+
+export type SpaceMember = {
+  user: User;
+  role: string;
+  role_label: string;
+  joined_at: string;
+};
+
+export type SpacePost = {
+  id: number;
+  body: string;
+  media_url?: string;
+  created_at: string;
+  author: Partial<User> & { display_name?: string; displayName?: string; avatarUrl?: string };
+};
+
+export type SpaceMessage = {
+  id: number;
+  body: string;
+  sender_id: number;
+  mine: boolean;
+  created_at: string;
+  sender: Partial<User> & { display_name?: string; displayName?: string; avatarUrl?: string };
+};
+
+export type SpaceApplication = {
+  id: number;
+  direction: "request" | "invite";
+  status: string;
+  message: string;
+  created_at: string;
+  user: User;
+};
+
+export type Space = {
+  id: number;
+  kind: SpaceKind;
+  kind_label: string;
+  slug: string;
+  name: string;
+  tag: string;
+  description: string;
+  category: string;
+  visibility: "public" | "private";
+  join_mode: "open" | "request" | "invite";
+  region: string;
+  min_kd: number;
+  schedule: string;
+  rules: string;
+  emblem: string;
+  banner: string;
+  member_limit: number;
+  member_count: number;
+  post_count: number;
+  online_count: number;
+  owner: Partial<User> & { display_name?: string; displayName?: string; avatarUrl?: string };
+  owner_id: number;
+  my_role: string;
+  my_role_label: string;
+  membership_status: "none" | "pending" | "invited" | "active";
+  can_manage: boolean;
+  can_admin: boolean;
+  is_member: boolean;
+  created_at: string;
+  members?: SpaceMember[];
+  posts?: SpacePost[];
+  messages?: SpaceMessage[];
+  applications?: SpaceApplication[];
+};
+
 const BASE = "/api/v2";
 let csrf = "";
 
@@ -271,6 +343,32 @@ export const api = {
   checkout: (code: string) => request<{ url: string }>(`/plans/${code}/checkout`, { method: "POST" }),
   rewards: () => request<{ items: Reward[]; redemptions: Array<{ id: number; item_id: number; cost_credits: number; status: string; created_at: string }>; balance: number | null }>("/rewards"),
   redeem: (id: number, key: string) => request<{ balance: number; item: Reward; already_processed?: boolean }>(`/rewards/${id}/redeem`, json({ idempotency_key: key })),
+  spaces: (params: { kind?: string; q?: string; category?: string } = {}) => {
+    const query = new URLSearchParams();
+    if (params.kind) query.set("kind", params.kind);
+    if (params.q) query.set("q", params.q);
+    if (params.category) query.set("category", params.category);
+    const suffix = query.toString() ? `?${query.toString()}` : "";
+    return request<{ items: Space[] }>(`/spaces${suffix}`);
+  },
+  space: (id: number) => request<{ space: Space }>(`/spaces/${id}`),
+  createSpace: (body: Record<string, unknown>) => request<{ space: Space }>("/spaces", json(body)),
+  updateSpace: (id: number, body: Record<string, unknown>) => request<{ space: Space }>(`/spaces/${id}`, json(body, "PATCH")),
+  joinSpace: (id: number) => request<{ status: string; space: Space }>(`/spaces/${id}/join`, { method: "POST" }),
+  leaveSpace: (id: number) => request<{ status: string; space: Space }>(`/spaces/${id}/leave`, { method: "POST" }),
+  spaceMembers: (id: number) => request<{ items: SpaceMember[] }>(`/spaces/${id}/members`),
+  spaceApplications: (id: number) => request<{ items: SpaceApplication[] }>(`/spaces/${id}/applications`),
+  requestSpaceAccess: (id: number, message = "") => request<{ application: SpaceApplication; already_pending?: boolean }>(`/spaces/${id}/applications`, json({ direction: "request", message })),
+  inviteToSpace: (id: number, userId: number, message = "") => request<{ application: SpaceApplication }>(`/spaces/${id}/applications`, json({ direction: "invite", user_id: userId, message })),
+  resolveSpaceApplication: (id: number, applicationId: number, status: "accepted" | "rejected", role = "") => request<{ application: SpaceApplication; space: Space }>(`/spaces/${id}/applications/${applicationId}/resolve`, json({ status, role })),
+  spacePosts: (id: number) => request<{ items: SpacePost[] }>(`/spaces/${id}/posts`),
+  createSpacePost: (id: number, body: string, mediaUrl = "") => request<{ post: SpacePost }>(`/spaces/${id}/posts`, json({ body, media_url: mediaUrl })),
+  spaceMessages: (id: number) => request<{ space: Space; items: SpaceMessage[] }>(`/spaces/${id}/messages`),
+  sendSpaceMessage: (id: number, body: string) => request<{ message: SpaceMessage }>(`/spaces/${id}/messages`, json({ body })),
+  readSpace: (id: number) => request<{ ok: boolean }>(`/spaces/${id}/read`, { method: "POST" }),
+  setSpaceRole: (id: number, userId: number, role: string) => request<{ member: SpaceMember }>(`/spaces/${id}/members/${userId}`, json({ role }, "PATCH")),
+  kickSpaceMember: (id: number, userId: number) => request<{ ok: boolean }>(`/spaces/${id}/members/${userId}`, { method: "DELETE" }),
+  spaceInvitations: () => request<{ items: Array<{ application: SpaceApplication; space: Space }> }>("/spaces/invitations"),
   conversations: () => request<{ items: Conversation[] }>("/conversations"),
   startConversation: (userId: number) => request<{ conversation: Conversation }>("/conversations", json({ user_id: userId })),
   messages: (id: number) => request<{ conversation: Conversation; items: ChatMessage[] }>(`/conversations/${id}/messages`),

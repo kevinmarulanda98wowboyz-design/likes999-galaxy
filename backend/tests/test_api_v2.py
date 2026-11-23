@@ -333,3 +333,123 @@ def test_account_settings_round_trip(client):
         json={"email": "ajustes@example.com", "password": "clave-nueva-456"},
     )
     assert relogin.status_code == 200, relogin.text
+
+
+def _login(client: TestClient, email: str) -> dict:
+    client.cookies.clear()
+    response = client.post(
+        "/api/v2/auth/login",
+        json={"email": email, "password": "clave-segura-123"},
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_groups_and_clans_persistence_permissions_and_chat(client):
+    owner = _register(client, "space-owner@example.com", "Owner")
+    group = client.post(
+        "/api/v2/spaces",
+        json={
+            "kind": "group",
+            "name": "Configs y Sensi FF",
+            "description": "Espacio social para compartir configuraciones.",
+            "category": "configuraciones",
+            "visibility": "public",
+            "join_mode": "open",
+        },
+        headers=_headers(owner["csrf"]),
+    )
+    assert group.status_code == 201, group.text
+    group_id = group.json()["space"]["id"]
+    assert group.json()["space"]["my_role"] == "owner"
+
+    missing_tag = client.post(
+        "/api/v2/spaces",
+        json={"kind": "clan", "name": "Clan sin tag"},
+        headers=_headers(owner["csrf"]),
+    )
+    assert missing_tag.status_code == 422
+
+    clan = client.post(
+        "/api/v2/spaces",
+        json={
+            "kind": "clan",
+            "name": "Los Reyes de Pochinok",
+            "tag": "LRP",
+            "description": "Escuadra competitiva de Bermuda.",
+            "visibility": "private",
+            "join_mode": "request",
+            "region": "LATAM Sur",
+            "min_kd": 3.5,
+        },
+        headers=_headers(owner["csrf"]),
+    )
+    assert clan.status_code == 201, clan.text
+    clan_id = clan.json()["space"]["id"]
+    assert clan.json()["space"]["my_role"] == "leader"
+
+    listed = client.get("/api/v2/spaces?kind=clan").json()["items"]
+    assert [item["id"] for item in listed] == [clan_id]
+    assert listed[0]["member_count"] == 1
+
+    member = _register(client, "space-member@example.com", "Member")
+    joined = client.post(f"/api/v2/spaces/{group_id}/join", headers=_headers(member["csrf"]))
+    assert joined.status_code == 200, joined.text
+    assert joined.json()["status"] == "active"
+
+    posted = client.post(
+        f"/api/v2/spaces/{group_id}/posts",
+        json={"body": "Mi configuración de 4 dedos."},
+        headers=_headers(member["csrf"]),
+    )
+    assert posted.status_code == 201, posted.text
+    posts = client.get(f"/api/v2/spaces/{group_id}/posts").json()["items"]
+    assert posts[0]["body"] == "Mi configuración de 4 dedos."
+    assert posts[0]["author"]["display_name"] == "Member"
+
+    outsider = _register(client, "space-outsider@example.com", "Outsider")
+    private = client.get(f"/api/v2/spaces/{clan_id}")
+    assert private.status_code == 403
+
+    request = client.post(f"/api/v2/spaces/{clan_id}/join", headers=_headers(outsider["csrf"]))
+    assert request.status_code == 200, request.text
+    assert request.json()["status"] == "pending"
+
+    _login(client, "space-owner@example.com")
+    pending = client.get(f"/api/v2/spaces/{clan_id}/applications")
+    assert pending.status_code == 200, pending.text
+    application_id = pending.json()["items"][0]["id"]
+    resolved = client.post(
+        f"/api/v2/spaces/{clan_id}/applications/{application_id}/resolve",
+        json={"status": "accepted"},
+        headers=_headers(_login(client, "space-owner@example.com")["csrf"]),
+    )
+    assert resolved.status_code == 200, resolved.text
+    assert resolved.json()["space"]["member_count"] == 2
+
+    outsider = _login(client, "space-outsider@example.com")
+    detail = client.get(f"/api/v2/spaces/{clan_id}")
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["space"]["my_role"] == "member"
+
+    sent = client.post(
+        f"/api/v2/spaces/{clan_id}/messages",
+        json={"body": "Sala 4491-0822 confirmada."},
+        headers=_headers(outsider["csrf"]),
+    )
+    assert sent.status_code == 201, sent.text
+    thread = client.get(f"/api/v2/spaces/{clan_id}/messages")
+    assert thread.status_code == 200, thread.text
+    assert thread.json()["items"][0]["body"] == "Sala 4491-0822 confirmada."
+
+    forbidden = client.patch(
+        f"/api/v2/spaces/{clan_id}",
+        json={"name": "Nombre no autorizado"},
+        headers=_headers(outsider["csrf"]),
+    )
+    assert forbidden.status_code == 403
+
+    # A non-member cannot read the private clan chat.
+    client.cookies.clear()
+    anonymous = client.get(f"/api/v2/spaces/{clan_id}/messages")
+    assert anonymous.status_code == 401

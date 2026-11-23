@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><base href="/v2/"/><link href="/v2/assets/stitch/stitch.css" rel="stylesheet"/><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#131315;color:#e5e1e4;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#131315;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style></head><body class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen" data-stitch-page="space-create-clan"><header class="fixed top-0 w-full z-50 pt-safe bg-[#0e0e12]/90 backdrop-blur-xl shadow-[0_4px_20px_rgba(0,0,0,0.5)]"><div class="h-16 px-margin flex items-center justify-between gap-space-xs"><div class="flex items-center gap-space-sm min-w-0 flex-1"><img alt="GRIID Logo" class="h-8 w-auto object-contain shrink-0" src="/v2/assets/stitch/original/bfbb4501c09d393d7cbc.jpg"/><div class="flex flex-col min-w-0"><span class="font-headline-sm text-headline-sm text-primary font-bold tracking-tight truncate leading-none uppercase">GRIID.online</span><span class="font-label-sm text-label-sm text-on-surface-variant truncate uppercase tracking-wider">TU COMUNIDAD FREE FIRE</span></div></div><div class="flex items-center gap-space-xs shrink-0"><a class="w-11 h-11 relative flex items-center justify-center rounded-lg hover:bg-surface-container transition-colors text-on-surface-variant hover:text-on-surface" data-path="notificaciones" href="#"><span class="material-symbols-outlined text-[22px]">notifications</span><span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-error ring-2 ring-[#0e0e12]"></span></a><a class="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container transition-colors text-on-surface-variant hover:text-on-surface" data-path="mensajes" href="#"><span class="material-symbols-outlined text-[22px]">chat_bubble</span></a><a class="w-11 h-11 flex items-center justify-center rounded-full hover:ring-2 hover:ring-primary transition-all p-0.5" data-path="perfil-propio" href="#"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-primary-container/40" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/></a></div></div></header><main class="flex flex-col relative w-full pt-16 pb-24 bg-surface min-h-screen"><div class="flex flex-col w-full pb-12">
+<!-- Status & Meta Bar -->
+<div class="px-margin pt-4 flex items-center justify-between">
+<div class="flex items-center gap-space-xs bg-surface-container-high px-3 py-1.5 rounded-full shadow-sm">
+<span class="w-2 h-2 rounded-full bg-primary-container animate-pulse"></span>
+<span class="font-label-sm text-label-sm text-primary uppercase tracking-wider">Registro de Clan Oficial FF</span>
+</div>
+<div class="flex items-center gap-1.5 text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[15px] text-tertiary">shield</span>
+<span>GRIID v2.4</span>
+</div>
+</div>
+<!-- Hero Visual: Banner & Tactical Crest -->
+<div class="px-margin mt-4">
+<div class="relative w-full rounded-xl overflow-hidden bg-surface-container shadow-md">
+<!-- Panoramic Banner Area -->
+<div class="w-full h-36 bg-cover bg-center relative" data-alt="Cinematic Free Fire esports banner showing tactical operators posing on Bermuda rooftop at dusk, cybernetic golden energy flares, high contrast dark tactical gaming aesthetic with neon orange ambient glow" style="background-image: url('/v2/assets/stitch/spaces/group-banner.jpg')">
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container via-surface-container/40 to-transparent"></div>
+<button class="absolute top-3 right-3 bg-surface-container-lowest/80 backdrop-blur-md px-3 py-1.5 rounded-lg flex items-center gap-1.5 text-on-surface hover:text-primary transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">add_a_photo</span>
+<span class="font-label-sm text-label-sm">Cambiar Portada</span>
+</button>
+</div>
+<!-- Tactical Crest Selector & Preview -->
+<div class="px-margin pb-4 -mt-12 relative flex items-end justify-between">
+<div class="relative group">
+<!-- Cybernetic Hexagonal Glow Frame -->
+<div class="w-24 h-24 rounded-2xl bg-gradient-to-br from-primary-container via-surface-container-high to-tertiary-container p-[3px] shadow-[0_0_20px_rgba(245,158,11,0.35)]">
+<div class="w-full h-full rounded-[13px] bg-surface-container-lowest flex items-center justify-center overflow-hidden relative">
+<img class="w-full h-full object-cover" data-alt="3D golden robotic dragon esports crest emblem, high gloss metallic gold and cyan neon accents, futuristic tactical badge on pure dark background, 8k render" id="emblem-preview" src="/v2/assets/stitch/spaces/clan-banner.jpg" srcset="/v2/assets/stitch/spaces/clan-banner.jpg"/>
+<div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+<span class="material-symbols-outlined text-primary text-[24px]">edit</span>
+</div>
+</div>
+</div>
+<span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-primary-container text-on-primary flex items-center justify-center shadow-md">
+<span class="material-symbols-outlined text-[14px]">verified</span>
+</span>
+</div>
+<div class="flex flex-col items-end gap-1">
+<span class="font-label-sm text-label-sm text-on-surface-variant">HERÁLDICA DEL CLAN</span>
+<div class="flex gap-1.5">
+<button class="w-8 h-8 rounded-lg bg-surface-container-high flex items-center justify-center text-primary hover:bg-surface-bright transition-colors shadow-sm" title="Elegir emblema 3D" type="button">
+<span class="material-symbols-outlined text-[18px]">workspace_premium</span>
+</button>
+<button class="w-8 h-8 rounded-lg bg-surface-container-high flex items-center justify-center text-tertiary hover:bg-surface-bright transition-colors shadow-sm" title="Subir PNG personalizado" type="button">
+<span class="material-symbols-outlined text-[18px]">file_upload</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+<form class="px-margin mt-6 flex flex-col gap-6" id="create-clan-form">
+<!-- SECTION 1: Clan Identity -->
+<div class="flex flex-col gap-3">
+<div class="flex items-center gap-2">
+<span class="w-1.5 h-4 rounded-full bg-primary-container"></span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface uppercase tracking-wide">Identidad Táctica</h2>
+</div>
+<div class="bg-surface-container-low rounded-xl p-4 flex flex-col gap-4 shadow-sm">
+<!-- Clan Name -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-sm text-label-sm text-on-surface-variant flex justify-between">
+<span>NOMBRE DEL CLAN</span>
+<span class="text-outline">Max. 24 caracteres</span>
+</label>
+<div class="relative flex items-center">
+<span class="material-symbols-outlined absolute left-3 text-outline text-[18px]">military_tech</span>
+<input class="w-full bg-surface-container-lowest text-on-surface font-body-md text-body-md pl-10 pr-3 py-2.5 rounded-lg outline-none focus:bg-surface-container transition-colors placeholder:text-outline-variant" data-field="name" id="clan-name-input" maxlength="24" placeholder="Ej: Los Reyes de Pochinok" type="text"/>
+</div>
+</div>
+<!-- Clan Tag -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-sm text-label-sm text-on-surface-variant flex justify-between">
+<span>TAG OFICIAL (ENTRE CORCHETES)</span>
+<span class="text-tertiary font-label-sm">Obligatorio</span>
+</label>
+<div class="relative flex items-center">
+<span class="material-symbols-outlined absolute left-3 text-outline text-[18px]">tag</span>
+<input class="w-full bg-surface-container-lowest text-primary font-headline-sm text-headline-sm tracking-wider pl-10 pr-3 py-2.5 rounded-lg outline-none focus:bg-surface-container transition-colors uppercase" data-field="tag" id="clan-tag-input" maxlength="7" type="text" value="[LRP]"/>
+</div>
+<span class="font-body-sm text-body-sm text-outline">Aparecerá en el feed de bajas: <strong class="text-on-surface" id="tag-preview">[LRP] JuanPro</strong> eliminó con M1887</span>
+</div>
+</div>
+</div>
+<!-- SECTION 2: Region & Modality -->
+<div class="flex flex-col gap-3">
+<div class="flex items-center gap-2">
+<span class="w-1.5 h-4 rounded-full bg-tertiary-container"></span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface uppercase tracking-wide">Región y Despliegue</h2>
+</div>
+<div class="bg-surface-container-low rounded-xl p-4 flex flex-col gap-4 shadow-sm">
+<!-- Region Selector Grid -->
+<div class="flex flex-col gap-2">
+<label class="font-label-sm text-label-sm text-on-surface-variant">REGIÓN SERVIDOR</label>
+<div class="grid grid-cols-2 gap-2" id="region-selector">
+<button class="region-btn p-3 rounded-lg bg-surface-container text-left flex items-center justify-between transition-all shadow-sm" data-val="latam-norte" type="button">
+<div class="flex flex-col">
+<span class="font-headline-sm text-headline-sm text-on-surface">LATAM Norte</span>
+<span class="font-body-sm text-body-sm text-outline">México, Colombia, Centro</span>
+</div>
+<span class="check-icon material-symbols-outlined text-primary text-[18px]">check_circle</span>
+</button>
+<button class="region-btn p-3 rounded-lg bg-surface-container-lowest text-left flex items-center justify-between opacity-70 hover:opacity-100 transition-all shadow-sm" data-val="latam-sur" type="button">
+<div class="flex flex-col">
+<span class="font-headline-sm text-headline-sm text-on-surface">LATAM Sur</span>
+<span class="font-body-sm text-body-sm text-outline">Argentina, Chile, Perú</span>
+</div>
+<span class="check-icon material-symbols-outlined text-transparent text-[18px]">check_circle</span>
+</button>
+<button class="region-btn p-3 rounded-lg bg-surface-container-lowest text-left flex items-center justify-between opacity-70 hover:opacity-100 transition-all shadow-sm" data-val="brasil" type="button">
+<div class="flex flex-col">
+<span class="font-headline-sm text-headline-sm text-on-surface">Brasil (BR)</span>
+<span class="font-body-sm text-body-sm text-outline">Servidor São Paulo</span>
+</div>
+<span class="check-icon material-symbols-outlined text-transparent text-[18px]">check_circle</span>
+</button>
+<button class="region-btn p-3 rounded-lg bg-surface-container-lowest text-left flex items-center justify-between opacity-70 hover:opacity-100 transition-all shadow-sm" data-val="eeuu" type="button">
+<div class="flex flex-col">
+<span class="font-headline-sm text-headline-sm text-on-surface">EE. UU.</span>
+<span class="font-body-sm text-body-sm text-outline">NA Server</span>
+</div>
+<span class="check-icon material-symbols-outlined text-transparent text-[18px]">check_circle</span>
+</button>
+</div>
+</div>
+<!-- Competitive Specialization -->
+<div class="flex flex-col gap-2">
+<label class="font-label-sm text-label-sm text-on-surface-variant">ESPECIALIDAD COMPETITIVA</label>
+<div class="flex gap-2 overflow-x-auto pb-1" id="category-selector">
+<button class="spec-chip px-3.5 py-2 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md shrink-0 flex items-center gap-1.5 shadow-sm" type="button">
+<span class="material-symbols-outlined text-[16px]">swords</span>
+<span>Duelo 4v4</span>
+</button>
+<button class="spec-chip px-3.5 py-2 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:text-on-surface font-label-md text-label-md shrink-0 flex items-center gap-1.5 shadow-sm" type="button">
+<svg class="inline-block align-middle" style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 3.5 2.5 14.5 0 18"/><path d="M12 3c-2.5 3.5-2.5 14.5 0 18"/></svg>
+<span>BR Bermuda</span>
+</button>
+<button class="spec-chip px-3.5 py-2 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:text-on-surface font-label-md text-label-md shrink-0 flex items-center gap-1.5 shadow-sm" type="button">
+<span class="material-symbols-outlined text-[16px]">trophy</span>
+<span>Scrims Pro</span>
+</button>
+<button class="spec-chip px-3.5 py-2 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:text-on-surface font-label-md text-label-md shrink-0 flex items-center gap-1.5 shadow-sm" type="button">
+<span class="material-symbols-outlined text-[16px]">all_inclusive</span>
+<span>Mixto</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- SECTION 3: Tactical Requirements -->
+<div class="flex flex-col gap-3">
+<div class="flex items-center gap-2">
+<span class="w-1.5 h-4 rounded-full bg-secondary"></span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface uppercase tracking-wide">Filtros de Reclutamiento</h2>
+</div>
+<div class="bg-surface-container-low rounded-xl p-4 flex flex-col gap-4 shadow-sm">
+<!-- Min K/D Ratio -->
+<div class="flex flex-col gap-1.5">
+<div class="flex justify-between items-center">
+<span class="font-label-sm text-label-sm text-on-surface-variant">K/D MÍNIMO REQUERIDO</span>
+<span class="font-headline-sm text-headline-sm text-primary" id="kd-display">3.00+</span>
+</div>
+<div class="grid grid-cols-3 gap-2" id="kd-selector">
+<button class="kd-btn py-2 rounded-lg bg-surface-container-lowest text-on-surface-variant font-label-md text-label-md" data-kd="2.00+" type="button">2.0+</button>
+<button class="kd-btn py-2 rounded-lg bg-surface-container text-primary font-headline-sm text-headline-sm shadow-sm" data-kd="3.00+" type="button">3.0+</button>
+<button class="kd-btn py-2 rounded-lg bg-surface-container-lowest text-on-surface-variant font-label-md text-label-md" data-kd="4.50+" type="button">4.5+ Pro</button>
+</div>
+</div>
+<!-- Min Rank & Level -->
+<div class="grid grid-cols-2 gap-3">
+<div class="flex flex-col gap-1.5">
+<label class="font-label-sm text-label-sm text-on-surface-variant">RANGO MÍNIMO</label>
+<div class="relative">
+<select class="w-full bg-surface-container-lowest text-on-surface font-label-md text-label-md p-2.5 rounded-lg appearance-none outline-none">
+<option value="heroico">Heroico I</option>
+<option selected="" value="maestro">Maestro</option>
+<option value="gran_maestro">Gran Maestro</option>
+</select>
+<span class="material-symbols-outlined absolute right-2.5 top-3 text-outline pointer-events-none text-[16px]">expand_more</span>
+</div>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="font-label-sm text-label-sm text-on-surface-variant">NIVEL CUENTA</label>
+<div class="relative">
+<select class="w-full bg-surface-container-lowest text-on-surface font-label-md text-label-md p-2.5 rounded-lg appearance-none outline-none">
+<option value="40">Nivel 40+</option>
+<option selected="" value="55">Nivel 55+</option>
+<option value="70">Nivel 70+ Elite</option>
+</select>
+<span class="material-symbols-outlined absolute right-2.5 top-3 text-outline pointer-events-none text-[16px]">expand_more</span>
+</div>
+</div>
+</div>
+<!-- Mic Obligatory Toggle -->
+<div class="flex items-center justify-between p-3 rounded-lg bg-surface-container-lowest">
+<div class="flex items-center gap-2.5">
+<span class="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-tertiary">
+<span class="material-symbols-outlined text-[18px]">mic</span>
+</span>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface">Micrófono Obligatorio</span>
+<span class="font-body-sm text-body-sm text-outline">Voz activa en Discord / Juego</span>
+</div>
+</div>
+<button class="w-12 h-6 rounded-full bg-primary-container p-0.5 flex items-center justify-end transition-colors" id="mic-toggle" type="button">
+<div class="w-5 h-5 rounded-full bg-surface-container-lowest shadow-sm"></div>
+</button>
+</div>
+</div>
+</div>
+<!-- SECTION 4: Roster Slots & Access Mode -->
+<div class="flex flex-col gap-3">
+<div class="flex items-center gap-2">
+<span class="w-1.5 h-4 rounded-full bg-primary"></span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface uppercase tracking-wide">Capacidad y Filtro de Ingreso</h2>
+</div>
+<div class="bg-surface-container-low rounded-xl p-4 flex flex-col gap-4 shadow-sm">
+<!-- Capacity Card -->
+<div class="p-3.5 rounded-lg bg-surface-container-lowest flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[22px]">groups</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-1.5">
+<span class="font-headline-sm text-headline-sm text-on-surface">50 Operadores</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-high text-primary font-label-sm text-label-sm">BASE</span>
+</div>
+<span class="font-body-sm text-body-sm text-outline">Ampliable a 80 con GRIID Elite</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm text-tertiary font-bold tracking-wider">GRATIS</span>
+</div>
+<!-- Access Filter Cards -->
+<div class="flex flex-col gap-2">
+<label class="font-label-sm text-label-sm text-on-surface-variant">MODO DE ADMISIÓN</label>
+<div class="flex flex-col gap-2" id="admission-selector">
+<label class="admission-card p-3 rounded-lg bg-surface-container flex items-center justify-between cursor-pointer">
+<div class="flex items-center gap-3">
+<input checked="" class="accent-primary w-4 h-4" data-field="join_mode" name="admission" type="radio" value="captains"/>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface">Aprobación de Capitán</span>
+<span class="font-body-sm text-body-sm text-outline">Requiere revisión manual de perfil</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-primary text-[20px]">how_to_reg</span>
+</label>
+<label class="admission-card p-3 rounded-lg bg-surface-container-lowest flex items-center justify-between cursor-pointer opacity-70 hover:opacity-100 transition-opacity">
+<div class="flex items-center gap-3">
+<input class="accent-primary w-4 h-4" data-field="join_mode" name="admission" type="radio" value="pvp"/>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface">Prueba 1v1 Sala Custom</span>
+<span class="font-body-sm text-body-sm text-outline">Duelo clasificatorio previo</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-tertiary text-[20px]">sports_kabaddi</span>
+</label>
+<label class="admission-card p-3 rounded-lg bg-surface-container-lowest flex items-center justify-between cursor-pointer opacity-70 hover:opacity-100 transition-opacity">
+<div class="flex items-center gap-3">
+<input class="accent-primary w-4 h-4" data-field="join_mode" name="admission" type="radio" value="private"/>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface">Solo Invitación Privada</span>
+<span class="font-body-sm text-body-sm text-outline">Enlace con clave cifrada</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-secondary text-[20px]">lock</span>
+</label>
+</div>
+</div>
+</div>
+</div>
+<!-- SECTION 5: Discipline & Schedule -->
+<div class="flex flex-col gap-3">
+<div class="flex items-center gap-2">
+<span class="w-1.5 h-4 rounded-full bg-outline"></span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface uppercase tracking-wide">Disciplina y Horarios</h2>
+</div>
+<div class="bg-surface-container-low rounded-xl p-4 flex flex-col gap-4 shadow-sm">
+<div class="flex flex-col gap-1.5">
+<label class="font-label-sm text-label-sm text-on-surface-variant">HORARIO FIJO DE SCRIMS / ENTRENAMIENTOS</label>
+<div class="relative flex items-center">
+<span class="material-symbols-outlined absolute left-3 text-outline text-[18px]">schedule</span>
+<input class="w-full bg-surface-container-lowest text-on-surface font-body-md text-body-md pl-10 pr-3 py-2.5 rounded-lg outline-none focus:bg-surface-container transition-colors" data-field="schedule" id="clan-schedule" type="text" value="20:00 - 23:00 UTC-5 (Lunes a Viernes)"/>
+</div>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="font-label-sm text-label-sm text-on-surface-variant">REGLAS INTERNAS DEL CLAN</label>
+<textarea class="w-full bg-surface-container-lowest text-on-surface font-body-md text-body-md p-3 rounded-lg outline-none focus:bg-surface-container transition-colors resize-none placeholder:text-outline-variant" data-field="rules" id="clan-rules" placeholder="Puntualidad en salas, cero toxicidad en chat general, uso de uniforme de clan en torneos oficiales..." rows="3"></textarea>
+</div>
+</div>
+</div>
+<!-- Confirmation & Founding CTA -->
+<div class="mt-2 flex flex-col gap-3">
+<div class="flex items-start gap-2.5 px-2">
+<span class="material-symbols-outlined text-primary text-[18px] shrink-0 mt-0.5">verified_user</span>
+<p class="font-body-sm text-body-sm text-outline">
+          Al fundar el clan, se generará el contrato federado en la red GRIID Esports. Recibirás tu ID de clan único y acceso al panel de salas personalizadas.
+        </p>
+</div>
+<button class="w-full py-4 rounded-xl bg-gradient-to-r from-primary-container via-[#EAB308] to-primary text-on-primary font-headline-md text-headline-md flex items-center justify-center gap-2 shadow-[0_0_24px_rgba(245,158,11,0.4)] active:scale-[0.99] transition-transform" data-space-create="clan" id="btn-fundar-clan" type="button">
+<span class="material-symbols-outlined text-[22px]">emoji_events</span>
+<span>Fundar Clan Oficial</span>
+</button>
+<!-- Feedback Toast (hidden initially) -->
+<div class="hidden p-3 rounded-xl bg-surface-container-high text-primary flex items-center justify-center gap-2 text-center animate-fade-in shadow-lg" id="toast-success">
+<span class="material-symbols-outlined text-[20px]">check_circle</span>
+<span class="font-label-md text-label-md">¡Clan federado exitosamente! Desplegando cuartel...</span>
+</div>
+</div>
+</form>
+</div>
+</main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-[#0e0e12]/90 backdrop-blur-xl shadow-[0_-4px_24px_rgba(0,0,0,0.6)]" data-active-classes="text-primary [&amp;_.indicator]:opacity-100"><div class="h-16 px-space-xs flex items-center justify-around relative"><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="inicio" href="#"><span class="material-symbols-outlined text-[24px]">sports_esports</span><span class="font-label-sm text-label-sm mt-0.5">Inicio</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="explorar" href="#"><span class="material-symbols-outlined text-[24px]">explore</span><span class="font-label-sm text-label-sm mt-0.5">Explorar</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><div class="flex items-center justify-center -translate-y-4 px-1"><a class="w-14 h-14 rounded-full bg-gradient-to-tr from-primary-container to-primary flex items-center justify-center text-on-primary-container shadow-[0_0_20px_rgba(245,158,11,0.5)] hover:shadow-[0_0_24px_rgba(245,158,11,0.8)] active:scale-95 transition-all" data-path="crear-publicacion" href="#"><span class="material-symbols-outlined text-[28px] font-bold">add</span></a></div><a aria-current="page" class="flex flex-col items-center justify-center min-w-[56px] h-14 transition-colors text-primary [&amp;_.indicator]:opacity-100" data-path="comunidad" href="#"><span class="material-symbols-outlined text-[24px]">groups</span><span class="font-label-sm text-label-sm mt-0.5">Comunidad</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors group" data-path="perfil" href="#"><div class="relative w-6 h-6 flex items-center justify-center"><img alt="Perfil" class="w-5 h-5 rounded-full object-cover ring-1 ring-outline/30 group-hover:ring-primary transition-all" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/></div><span class="font-label-sm text-label-sm mt-0.5">Perfil</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a></div></nav><script src="/v2/assets/stitch/bridge.js"></script></body></html>

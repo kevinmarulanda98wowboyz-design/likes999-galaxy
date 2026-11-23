@@ -41,6 +41,16 @@ export default function App() {
             <Route path="ajustes" element={<StitchFrame page="ajustes" />} />
             <Route path="chat" element={<RequireAuth><StitchFrame page="chat-inbox" /></RequireAuth>} />
             <Route path="chat/:id" element={<RequireAuth><StitchFrame page="chat" /></RequireAuth>} />
+            <Route path="grupos" element={<StitchFrame page="spaces" />} />
+            <Route path="clanes" element={<StitchFrame page="spaces" />} />
+            <Route path="comunidad/grupos" element={<StitchFrame page="spaces" />} />
+            <Route path="crear" element={<RequireAuth><StitchFrame page="space-create-selector" /></RequireAuth>} />
+            <Route path="grupos/crear" element={<RequireAuth><StitchFrame page="space-create-group" /></RequireAuth>} />
+            <Route path="clanes/crear" element={<RequireAuth><StitchFrame page="space-create-clan" /></RequireAuth>} />
+            <Route path="grupos/:id" element={<StitchFrame page="space-group" />} />
+            <Route path="clanes/:id" element={<StitchFrame page="space-clan" />} />
+            <Route path="grupos/:id/chat" element={<RequireAuth><StitchFrame page="space-chat" /></RequireAuth>} />
+            <Route path="clanes/:id/chat" element={<RequireAuth><StitchFrame page="space-chat" /></RequireAuth>} />
             <Route element={<Layout />}>
               <Route path="posts/:id" element={<Navigate to="/comunidad" replace />} />
               <Route path="*" element={<NotFoundPage />} />

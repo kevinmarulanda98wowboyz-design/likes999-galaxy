@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><base href="/v2/"/><link href="/v2/assets/stitch/stitch.css" rel="stylesheet"/><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#131315;color:#e5e1e4;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#131315;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style></head><body class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen" data-stitch-page="space-create-group"><header class="fixed top-0 w-full z-50 pt-safe bg-[#0e0e12]/90 backdrop-blur-xl shadow-[0_4px_20px_rgba(0,0,0,0.5)]"><div class="h-16 px-margin flex items-center justify-between gap-space-xs"><div class="flex items-center gap-space-sm min-w-0 flex-1"><img alt="GRIID Logo" class="h-8 w-auto object-contain shrink-0" src="/v2/assets/stitch/original/bfbb4501c09d393d7cbc.jpg"/><div class="flex flex-col min-w-0"><span class="font-headline-sm text-headline-sm text-primary font-bold tracking-tight truncate leading-none uppercase">GRIID.online</span><span class="font-label-sm text-label-sm text-on-surface-variant truncate uppercase tracking-wider">TU COMUNIDAD FREE FIRE</span></div></div><div class="flex items-center gap-space-xs shrink-0"><a class="w-11 h-11 relative flex items-center justify-center rounded-lg hover:bg-surface-container transition-colors text-on-surface-variant hover:text-on-surface" data-path="notificaciones" href="#"><span class="material-symbols-outlined text-[22px]">notifications</span><span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-error ring-2 ring-[#0e0e12]"></span></a><a class="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container transition-colors text-on-surface-variant hover:text-on-surface" data-path="mensajes" href="#"><span class="material-symbols-outlined text-[22px]">chat_bubble</span></a><a class="w-11 h-11 flex items-center justify-center rounded-full hover:ring-2 hover:ring-primary transition-all p-0.5" data-path="perfil-propio" href="#"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-primary-container/40" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/></a></div></div></header><main class="flex flex-col relative w-full pt-16 pb-24 bg-surface min-h-screen"><div class="flex flex-col w-full pb-10">
+<!-- Interactive Visual Header: Cover & Avatar Uplink -->
+<div class="relative w-full mb-space-lg">
+<!-- Cover Banner Upload Area -->
+<div class="relative w-full h-44 bg-surface-container-high overflow-hidden flex flex-col items-center justify-center group cursor-pointer" id="coverPreviewContainer">
+<div class="flex flex-col items-center justify-center p-space-md text-center" id="coverDefaultState">
+<div class="w-12 h-12 rounded-full bg-surface-container flex items-center justify-center mb-space-xs shadow-md">
+<span class="material-symbols-outlined text-tertiary">add_photo_alternate</span>
+</div>
+<p class="font-headline-sm text-headline-sm text-on-surface">Agregar portada temática</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Opcional • Formato panorámico recomendado</p>
+</div>
+<img class="hidden absolute inset-0 w-full h-full object-cover" data-alt="A stylish futuristic cyberpunk social gaming banner background with soft neon violet and cyan accents, blurred polygonal mesh, dark obsidian surface, minimalist aesthetic without competition markers" id="coverImg" src="/v2/assets/stitch/spaces/group-banner.jpg" srcset="/v2/assets/stitch/spaces/group-banner.jpg"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-dim via-surface-dim/40 to-transparent"></div>
+<!-- Change cover button badge -->
+<label class="absolute top-3 right-3 px-3 py-1.5 rounded-full bg-surface-container-highest/80 backdrop-blur-md flex items-center gap-1.5 cursor-pointer shadow-lg active:scale-95 transition-transform">
+<span class="material-symbols-outlined text-primary text-[18px]">edit</span>
+<span class="font-label-sm text-label-sm text-on-surface tracking-wide uppercase">Cambiar Portada</span>
+<input accept="image/*" class="hidden" type="file"/>
+</label>
+</div>
+<!-- Avatar Upload Overlap -->
+<div class="absolute -bottom-8 left-margin flex items-end">
+<div class="relative group">
+<div class="w-20 h-20 rounded-full bg-surface-container-lowest p-1 shadow-xl">
+<div class="w-full h-full rounded-full bg-surface-container overflow-hidden flex items-center justify-center relative" id="avatarContainer">
+<span class="material-symbols-outlined text-tertiary text-[32px]" id="avatarIcon">diversity_3</span>
+<img class="hidden absolute inset-0 w-full h-full object-cover" data-alt="Close-up friendly 3D gaming mascot icon avatar with luminous neon rim lights in pastel cyan and soft violet glow on deep graphite background" id="avatarImg" src="/v2/assets/stitch/spaces/group-emblem.jpg" srcset="/v2/assets/stitch/spaces/group-emblem.jpg"/>
+</div>
+</div>
+<label class="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-primary flex items-center justify-center shadow-[0_0_12px_rgba(255,193,116,0.4)] cursor-pointer active:scale-90 transition-transform">
+<span class="material-symbols-outlined text-on-primary text-[16px]">photo_camera</span>
+<input accept="image/*" class="hidden" type="file"/>
+</label>
+</div>
+<div class="ml-space-sm mb-1">
+<span class="font-label-sm text-label-sm text-tertiary uppercase tracking-wider">Espacio Social</span>
+<p class="font-headline-sm text-headline-sm text-on-surface">Identidad del Grupo</p>
+</div>
+</div>
+</div>
+<!-- Form Fields Container -->
+<div class="flex flex-col px-margin gap-space-lg mt-8">
+<!-- Group Name Input -->
+<div class="flex flex-col gap-space-xs">
+<div class="flex items-center justify-between">
+<label class="font-label-lg text-label-lg text-on-surface flex items-center gap-1.5" for="group-name">
+<span class="material-symbols-outlined text-primary text-[18px]">bubble_chart</span>
+          Nombre del Grupo
+        </label>
+<span class="font-label-sm text-label-sm text-on-surface-variant" id="nameCount">0/45</span>
+</div>
+<div class="bg-surface-container-low rounded-xl px-4 py-3 flex items-center shadow-inner">
+<input class="w-full bg-transparent font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none" data-field="name" id="group-name" maxlength="45" placeholder="Ej. Configuraciones &amp; Sensibilidad FF" type="text"/>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Elige un nombre claro y acogedor para tu comunidad.</span>
+</div>
+<!-- Category Selector (Horizontal Slider) -->
+<div class="flex flex-col gap-space-xs">
+<div class="flex items-center justify-between">
+<label class="font-label-lg text-label-lg text-on-surface flex items-center gap-1.5">
+<span class="material-symbols-outlined text-tertiary text-[18px]">interests</span>
+          Categoría Temática
+        </label>
+<span class="font-label-sm text-label-sm text-tertiary uppercase">1 Seleccionada</span>
+</div>
+<div class="flex items-center gap-2 overflow-x-auto py-1 -mx-margin px-margin no-scrollbar">
+<button class="category-chip flex-shrink-0 px-4 py-2 rounded-full font-label-md text-label-md transition-all duration-200 bg-tertiary-container text-on-tertiary-container shadow-[0_0_12px_rgba(41,193,223,0.3)]" type="button">
+          ✨ Comunidad
+        </button>
+<button class="category-chip flex-shrink-0 px-4 py-2 rounded-full font-label-md text-label-md transition-all duration-200 bg-surface-container text-on-surface-variant" type="button">
+          🎯 Configuraciones
+        </button>
+<button class="category-chip flex-shrink-0 px-4 py-2 rounded-full font-label-md text-label-md transition-all duration-200 bg-surface-container text-on-surface-variant" type="button">
+          📢 Noticias
+        </button>
+<button class="category-chip flex-shrink-0 px-4 py-2 rounded-full font-label-md text-label-md transition-all duration-200 bg-surface-container text-on-surface-variant" type="button">
+          🎭 Memes &amp; Humor
+        </button>
+<button class="category-chip flex-shrink-0 px-4 py-2 rounded-full font-label-md text-label-md transition-all duration-200 bg-surface-container text-on-surface-variant" type="button">
+          💡 Consejos &amp; Guías
+        </button>
+<button class="category-chip flex-shrink-0 px-4 py-2 rounded-full font-label-md text-label-md transition-all duration-200 bg-surface-container text-on-surface-variant" type="button">
+          🎮 Partidas Casuales
+        </button>
+<button class="category-chip flex-shrink-0 px-4 py-2 rounded-full font-label-md text-label-md transition-all duration-200 bg-surface-container text-on-surface-variant" type="button">
+          📱 Teléfonos &amp; HUD
+        </button>
+<button class="category-chip flex-shrink-0 px-4 py-2 rounded-full font-label-md text-label-md transition-all duration-200 bg-surface-container text-on-surface-variant" type="button">
+          🏆 Torneos Amigos
+        </button>
+</div>
+<input data-field="category" id="selectedCategoryInput" type="hidden" value="Comunidad"/>
+</div>
+<!-- Description Textarea -->
+<div class="flex flex-col gap-space-xs">
+<div class="flex items-center justify-between">
+<label class="font-label-lg text-label-lg text-on-surface flex items-center gap-1.5" for="group-desc">
+<span class="material-symbols-outlined text-secondary text-[18px]">notes</span>
+          Descripción
+        </label>
+<span class="font-label-sm text-label-sm text-on-surface-variant" id="descCount">0/240</span>
+</div>
+<div class="bg-surface-container-low rounded-xl p-3 shadow-inner">
+<textarea class="w-full bg-transparent font-body-md text-body-md text-on-surface placeholder:text-outline resize-none focus:outline-none" data-field="description" id="group-desc" maxlength="240" placeholder="¿De qué trata este rincón? Cuenta la vibra, los temas que conversan y qué hace único a tu grupo..." rows="3"></textarea>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Mantén un tono cálido y amigable para dar la bienvenida a nuevos miembros.</p>
+</div>
+<!-- Community Rules Section -->
+<div class="flex flex-col gap-space-sm bg-surface-container-low/70 p-4 rounded-xl shadow-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]">verified_user</span>
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Reglas de Convivencia</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Selecciona las bases para un ambiente libre de toxicidad</p>
+</div>
+</div>
+</div>
+<!-- Predetermined Rule Chips -->
+<div class="flex flex-wrap gap-2 mt-1" id="rulesList">
+<button class="rule-chip active flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high text-on-surface text-label-md font-label-md transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px] text-tertiary">check</span>
+          🤝 Respeto mutuo
+        </button>
+<button class="rule-chip active flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high text-on-surface text-label-md font-label-md transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px] text-tertiary">check</span>
+          🚫 Cero spam o enlaces sospechosos
+        </button>
+<button class="rule-chip active flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high text-on-surface text-label-md font-label-md transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px] text-tertiary">check</span>
+          🎮 Solo contenido de entretenimiento
+        </button>
+<button class="rule-chip flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container text-outline text-label-md font-label-md transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px] text-outline">add</span>
+          ✨ Ayuda entre principiantes
+        </button>
+<button class="rule-chip flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container text-outline text-label-md font-label-md transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px] text-outline">add</span>
+          🔇 Sin discusiones tóxicas
+        </button>
+</div>
+<!-- Custom Rule Add Field -->
+<div class="flex items-center gap-2 mt-2">
+<div class="flex-1 bg-surface-container rounded-lg px-3 py-2 flex items-center">
+<input class="w-full bg-transparent text-body-sm font-body-sm text-on-surface placeholder:text-outline focus:outline-none" id="customRuleInput" placeholder="Agregar otra regla personalizada..." type="text"/>
+</div>
+<button class="h-9 px-3 rounded-lg bg-surface-container-high text-primary hover:text-primary-fixed flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">add_circle</span>
+</button>
+</div>
+</div>
+<!-- Privacy Settings (Segmented Cards) -->
+<div class="flex flex-col gap-space-xs">
+<label class="font-label-lg text-label-lg text-on-surface flex items-center gap-1.5">
+<span class="material-symbols-outlined text-secondary text-[18px]">lock_open</span>
+        Privacidad del Grupo
+      </label>
+<div class="grid grid-cols-2 gap-space-sm">
+<!-- Public Option -->
+<div class="cursor-pointer rounded-xl p-3 bg-surface-container-high shadow-md transition-all flex flex-col justify-between" data-space-visibility="public" id="cardPublic">
+<div>
+<div class="flex items-center justify-between mb-2">
+<div class="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center text-primary">
+<svg class="inline-block align-middle" style="width:20px;height:20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 3.5 2.5 14.5 0 18"/><path d="M12 3c-2.5 3.5-2.5 14.5 0 18"/></svg>
+</div>
+<div class="w-4 h-4 rounded-full bg-primary flex items-center justify-center" id="checkPublic">
+<span class="material-symbols-outlined text-on-primary text-[12px] font-bold">check</span>
+</div>
+</div>
+<h4 class="font-headline-sm text-headline-sm text-on-surface">Público</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Cualquier usuario puede ver publicaciones y unirse al instante.</p>
+</div>
+<span class="mt-3 font-label-sm text-label-sm text-primary uppercase">Recomendado</span>
+</div>
+<!-- Private Option -->
+<div class="cursor-pointer rounded-xl p-3 bg-surface-container transition-all flex flex-col justify-between opacity-80" data-space-visibility="private" id="cardPrivate">
+<div>
+<div class="flex items-center justify-between mb-2">
+<div class="w-8 h-8 rounded-lg bg-surface-variant flex items-center justify-center text-outline">
+<span class="material-symbols-outlined text-[20px]">lock</span>
+</div>
+<div class="w-4 h-4 rounded-full bg-surface-container-highest flex items-center justify-center" id="checkPrivate"></div>
+</div>
+<h4 class="font-headline-sm text-headline-sm text-on-surface">Privado</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Solo los miembros aceptados pueden ver las charlas.</p>
+</div>
+<span class="mt-3 font-label-sm text-label-sm text-on-surface-variant uppercase">Moderado</span>
+</div>
+</div>
+<input data-field="visibility" id="privacyInput" type="hidden" value="public"/>
+</div>
+<!-- Admission Mode -->
+<div class="flex flex-col gap-space-xs">
+<label class="font-label-lg text-label-lg text-on-surface flex items-center gap-1.5">
+<span class="material-symbols-outlined text-tertiary text-[18px]">how_to_reg</span>
+        Modo de Ingreso
+      </label>
+<div class="flex flex-col gap-2">
+<label class="flex items-center justify-between p-3 rounded-xl bg-surface-container-low cursor-pointer active:bg-surface-container transition-colors">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-tertiary">bolt</span>
+<div class="flex flex-col">
+<span class="font-headline-sm text-headline-sm text-on-surface">Acceso Libre</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Entrada inmediata sin filtros</span>
+</div>
+</div>
+<input checked="" class="accent-tertiary w-5 h-5" data-field="join_mode" name="admission_mode" type="radio" value="free"/>
+</label>
+<label class="flex items-center justify-between p-3 rounded-xl bg-surface-container-low cursor-pointer active:bg-surface-container transition-colors">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary">quiz</span>
+<div class="flex flex-col">
+<span class="font-headline-sm text-headline-sm text-on-surface">Solicitud con Preguntas</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Responden preguntas breves para ser admitidos</span>
+</div>
+</div>
+<input class="accent-primary w-5 h-5" data-field="join_mode" name="admission_mode" type="radio" value="questions"/>
+</label>
+<label class="flex items-center justify-between p-3 rounded-xl bg-surface-container-low cursor-pointer active:bg-surface-container transition-colors">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-secondary">link</span>
+<div class="flex flex-col">
+<span class="font-headline-sm text-headline-sm text-on-surface">Solo por Enlace Directo</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">No visible en explorador, solo por invitación</span>
+</div>
+</div>
+<input class="accent-secondary w-5 h-5" data-field="join_mode" name="admission_mode" type="radio" value="invite"/>
+</label>
+</div>
+</div>
+<!-- Live Preview Card (Delight Component) -->
+<div class="flex flex-col gap-space-xs mt-2">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Vista previa de tarjeta de descubrimiento</span>
+<span class="flex items-center gap-1 font-label-sm text-label-sm text-primary">
+<span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span> En vivo
+        </span>
+</div>
+<div class="p-4 rounded-xl bg-gradient-to-br from-surface-container-high to-surface-container-low shadow-xl flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-12 h-12 rounded-full bg-surface-container-highest flex-shrink-0 flex items-center justify-center overflow-hidden">
+<span class="material-symbols-outlined text-tertiary text-[24px]">group</span>
+</div>
+<div class="min-w-0 flex flex-col">
+<h5 class="font-headline-sm text-headline-sm text-on-surface truncate" id="previewTitle">Configuraciones &amp; Sensibilidad FF</h5>
+<div class="flex items-center gap-2 mt-0.5">
+<span class="px-2 py-0.5 rounded-full bg-tertiary-container/30 text-tertiary font-label-sm text-label-sm" id="previewTag">Comunidad</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">• 1 miembro (Tú)</span>
+</div>
+</div>
+</div>
+<div class="px-3 py-1 rounded-full bg-surface-bright text-on-surface font-label-sm text-label-sm flex-shrink-0 shadow-sm">
+          Unirse
+        </div>
+</div>
+</div>
+<!-- Primary Action Submission Button -->
+<div class="mt-4 flex flex-col gap-2">
+<button class="w-full py-4 rounded-xl bg-gradient-to-r from-tertiary-container via-secondary-container to-secondary text-white font-headline-sm text-headline-sm shadow-[0_0_24px_rgba(41,193,223,0.35)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 tracking-wide cursor-pointer" data-space-create="group" id="space-create-submit" type="button">
+<span class="material-symbols-outlined text-[22px]">diversity_1</span>
+<span>Crear Grupo Social</span>
+</button>
+<p class="font-body-sm text-body-sm text-on-surface-variant text-center">
+        Al crear este grupo, aceptas fomentar un ambiente amigable y libre de toxicidad.
+      </p>
+</div>
+</div>
+<!-- Toast Notification System (Hidden by default) -->
+<div class="fixed bottom-6 left-margin right-margin bg-surface-container-highest text-on-surface p-4 rounded-xl shadow-2xl flex items-center gap-3 translate-y-32 opacity-0 transition-all duration-300 pointer-events-none z-50" id="toastNotification">
+<div class="w-8 h-8 rounded-full bg-tertiary flex items-center justify-center text-on-tertiary flex-shrink-0">
+<span class="material-symbols-outlined text-[18px]">celebration</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-headline-sm text-headline-sm text-on-surface">¡Comunidad creada!</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Tu nuevo espacio social está listo para dar la bienvenida.</span>
+</div>
+</div>
+</div>
+</main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-[#0e0e12]/90 backdrop-blur-xl shadow-[0_-4px_24px_rgba(0,0,0,0.6)]" data-active-classes="text-primary [&amp;_.indicator]:opacity-100"><div class="h-16 px-space-xs flex items-center justify-around relative"><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="inicio" href="#"><span class="material-symbols-outlined text-[24px]">sports_esports</span><span class="font-label-sm text-label-sm mt-0.5">Inicio</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="explorar" href="#"><span class="material-symbols-outlined text-[24px]">explore</span><span class="font-label-sm text-label-sm mt-0.5">Explorar</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><div class="flex items-center justify-center -translate-y-4 px-1"><a class="w-14 h-14 rounded-full bg-gradient-to-tr from-primary-container to-primary flex items-center justify-center text-on-primary-container shadow-[0_0_20px_rgba(245,158,11,0.5)] hover:shadow-[0_0_24px_rgba(245,158,11,0.8)] active:scale-95 transition-all" data-path="crear-publicacion" href="#"><span class="material-symbols-outlined text-[28px] font-bold">add</span></a></div><a aria-current="page" class="flex flex-col items-center justify-center min-w-[56px] h-14 transition-colors text-primary [&amp;_.indicator]:opacity-100" data-path="comunidad" href="#"><span class="material-symbols-outlined text-[24px]">groups</span><span class="font-label-sm text-label-sm mt-0.5">Comunidad</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors group" data-path="perfil" href="#"><div class="relative w-6 h-6 flex items-center justify-center"><img alt="Perfil" class="w-5 h-5 rounded-full object-cover ring-1 ring-outline/30 group-hover:ring-primary transition-all" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/></div><span class="font-label-sm text-label-sm mt-0.5">Perfil</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a></div></nav><script src="/v2/assets/stitch/bridge.js"></script></body></html>

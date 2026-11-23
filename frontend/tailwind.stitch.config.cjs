@@ -54,7 +54,7 @@ module.exports = {
         primary: "#ffc174",
       },
       borderRadius: { DEFAULT: "0.25rem", lg: "0.5rem", xl: "0.75rem", full: "9999px" },
-      spacing: { margin: "1rem", "space-lg": "1.5rem", "space-md": "1rem", "space-sm": "0.5rem", "space-xs": "0.25rem", "space-xl": "2rem", gutter: "1rem" },
+      spacing: { "13": "3.25rem", margin: "1rem", "space-lg": "1.5rem", "space-md": "1rem", "space-sm": "0.5rem", "space-xs": "0.25rem", "space-xl": "2rem", gutter: "1rem" },
       fontFamily: {
         "headline-lg": ["Space Grotesk"],
         "label-lg": ["Space Grotesk"],

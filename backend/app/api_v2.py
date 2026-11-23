@@ -17,6 +17,7 @@ Security posture
 from __future__ import annotations
 
 import datetime as dt
+import re
 import secrets
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,6 +35,7 @@ from .config import settings
 from .db import (
     AppNotification,
     ChatMessage,
+    CommunitySpace,
     ContentReport,
     Conversation,
     ConversationParticipant,
@@ -47,6 +49,10 @@ from .db import (
     RewardItem,
     RewardRedemption,
     SocialPost,
+    SpaceApplication,
+    SpaceMember,
+    SpaceMessage,
+    SpacePost,
     Story,
     StoryView,
     SupportMessage,
@@ -1939,6 +1945,953 @@ def user_search(
     ).scalars().all()
     return {"items": [_public_user(user) for user in users]}
 
+
+# --------------------------------------------------------------------------- #
+# Grupos sociales y clanes competitivos
+# --------------------------------------------------------------------------- #
+SPACE_KINDS = {"group", "clan"}
+SPACE_VISIBILITY = {"public", "private"}
+SPACE_JOIN_MODES = {"open", "request", "invite"}
+GROUP_ROLES = {"owner", "moderator", "member"}
+CLAN_ROLES = {"leader", "officer", "member", "recruit"}
+SPACE_ROLE_LABELS = {
+    "owner": "Propietario",
+    "leader": "Líder",
+    "moderator": "Moderador",
+    "officer": "Oficial",
+    "member": "Miembro",
+    "recruit": "Recluta",
+}
+SPACE_DEFAULT_ASSETS = {
+    "group": (
+        "/v2/assets/stitch/spaces/group-banner.jpg",
+        "/v2/assets/stitch/spaces/group-emblem.jpg",
+    ),
+    "clan": (
+        "/v2/assets/stitch/spaces/clan-banner.jpg",
+        "/v2/assets/stitch/spaces/clan-emblem.jpg",
+    ),
+}
+
+
+class SpaceCreateIn(BaseModel):
+    kind: str = "group"
+    name: str
+    description: str = ""
+    tag: str = ""
+    category: str = "comunidad"
+    visibility: str = "public"
+    join_mode: str = ""
+    region: str = ""
+    min_kd: float = 0
+    schedule: str = ""
+    rules: str = ""
+    member_limit: int = 150
+
+
+class SpaceUpdateIn(BaseModel):
+    name: str | None = None
+    description: str | None = None
+    tag: str | None = None
+    category: str | None = None
+    visibility: str | None = None
+    join_mode: str | None = None
+    region: str | None = None
+    min_kd: float | None = None
+    schedule: str | None = None
+    rules: str | None = None
+    member_limit: int | None = None
+
+
+class SpacePostIn(BaseModel):
+    body: str
+    media_url: str = ""
+
+
+class SpaceMessageIn(BaseModel):
+    body: str
+
+
+class SpaceApplicationIn(BaseModel):
+    user_id: int | None = None
+    direction: str = "request"
+    message: str = ""
+
+
+class SpaceResolveIn(BaseModel):
+    status: str
+    role: str = ""
+
+
+class SpaceRoleIn(BaseModel):
+    role: str
+
+
+def _space_owner_role(kind: str) -> str:
+    return "leader" if kind == "clan" else "owner"
+
+
+def _space_default_join_mode(kind: str) -> str:
+    return "request" if kind == "clan" else "open"
+
+
+def _space_path(space: CommunitySpace) -> str:
+    prefix = "clanes" if space.kind == "clan" else "grupos"
+    return f"/v2/{prefix}/{int(space.id)}"
+
+
+def _slugify_space(name: str, kind: str) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:60] or kind
+    return f"{base}-{secrets.token_hex(3)}"
+
+
+def _space_member(session: Session, space_id: int, user_id: int | None) -> SpaceMember | None:
+    if not user_id:
+        return None
+    return session.execute(
+        select(SpaceMember).where(
+            SpaceMember.space_id == int(space_id),
+            SpaceMember.user_id == int(user_id),
+        )
+    ).scalar_one_or_none()
+
+
+def _space_pending_application(
+    session: Session, space_id: int, user_id: int | None
+) -> SpaceApplication | None:
+    if not user_id:
+        return None
+    return session.execute(
+        select(SpaceApplication)
+        .where(
+            SpaceApplication.space_id == int(space_id),
+            SpaceApplication.user_id == int(user_id),
+            SpaceApplication.status == "pending",
+        )
+        .order_by(SpaceApplication.created_at.desc())
+    ).scalars().first()
+
+
+def _space_role(space: CommunitySpace, member: SpaceMember | None) -> str:
+    if member is not None:
+        return member.role or ""
+    return ""
+
+
+def _space_can_manage(space: CommunitySpace, role: str) -> bool:
+    if space.kind == "clan":
+        return role in {"leader", "officer"}
+    return role in {"owner", "moderator"}
+
+
+def _space_can_admin(space: CommunitySpace, role: str) -> bool:
+    return role == _space_owner_role(space.kind)
+
+
+def _space_member_count(session: Session, space_id: int) -> int:
+    return int(
+        session.execute(
+            select(func.count())
+            .select_from(SpaceMember)
+            .where(SpaceMember.space_id == int(space_id))
+        ).scalar_one()
+    )
+
+
+def _space_post_payload(session: Session, row: SpacePost) -> dict:
+    return {
+        "id": int(row.id),
+        "body": row.body or "",
+        "media_url": row.media_url or "",
+        "created_at": _iso(row.created_at),
+        "author": _actor_card(session, row.user_id),
+    }
+
+
+def _space_message_payload(session: Session, row: SpaceMessage, viewer_id: int | None) -> dict:
+    return {
+        "id": int(row.id),
+        "body": row.body or "",
+        "sender_id": int(row.user_id),
+        "mine": bool(viewer_id and int(row.user_id) == int(viewer_id)),
+        "created_at": _iso(row.created_at),
+        "sender": _actor_card(session, row.user_id),
+    }
+
+
+def _space_member_payload(session: Session, row: SpaceMember) -> dict:
+    user = session.get(User, int(row.user_id))
+    return {
+        "user": _public_user(user) if user is not None else _actor_card(session, row.user_id),
+        "role": row.role or "member",
+        "role_label": SPACE_ROLE_LABELS.get(row.role or "member", row.role or "Miembro"),
+        "joined_at": _iso(row.joined_at),
+    }
+
+
+def _space_application_payload(session: Session, row: SpaceApplication) -> dict:
+    user = session.get(User, int(row.user_id))
+    return {
+        "id": int(row.id),
+        "direction": row.direction,
+        "status": row.status,
+        "message": row.message or "",
+        "created_at": _iso(row.created_at),
+        "user": _public_user(user) if user is not None else _actor_card(session, row.user_id),
+    }
+
+
+def _space_payload(
+    session: Session,
+    space: CommunitySpace,
+    viewer_id: int | None = None,
+    *,
+    detail: bool = False,
+) -> dict:
+    member = _space_member(session, int(space.id), viewer_id)
+    application = _space_pending_application(session, int(space.id), viewer_id)
+    role = _space_role(space, member)
+    if member is not None:
+        membership_status = "active"
+    elif application is not None:
+        membership_status = "pending" if application.direction == "request" else "invited"
+    else:
+        membership_status = "none"
+    owner = session.get(User, int(space.owner_id))
+    data = {
+        "id": int(space.id),
+        "kind": space.kind,
+        "kind_label": "Clan" if space.kind == "clan" else "Grupo",
+        "slug": space.slug,
+        "name": space.name,
+        "tag": space.tag or "",
+        "description": space.description or "",
+        "category": space.category or "",
+        "visibility": space.visibility,
+        "join_mode": space.join_mode,
+        "region": space.region or "",
+        "min_kd": float(space.min_kd or 0),
+        "schedule": space.schedule or "",
+        "rules": space.rules or "",
+        "emblem": space.emblem or SPACE_DEFAULT_ASSETS[space.kind][1],
+        "banner": space.banner or SPACE_DEFAULT_ASSETS[space.kind][0],
+        "member_limit": int(space.member_limit or 150),
+        "member_count": _space_member_count(session, int(space.id)),
+        "post_count": int(
+            session.execute(
+                select(func.count())
+                .select_from(SpacePost)
+                .where(SpacePost.space_id == int(space.id), SpacePost.deleted_at.is_(None))
+            ).scalar_one()
+        ),
+        "online_count": 0,
+        "owner": _actor_card(session, space.owner_id),
+        "owner_id": int(space.owner_id),
+        "my_role": role,
+        "my_role_label": SPACE_ROLE_LABELS.get(role, ""),
+        "membership_status": membership_status,
+        "can_manage": _space_can_manage(space, role),
+        "can_admin": _space_can_admin(space, role),
+        "is_member": member is not None,
+        "created_at": _iso(space.created_at),
+    }
+    if owner is not None:
+        data["owner"]["display_name"] = accounts.display_name_for(owner)
+    if detail:
+        member_rows = session.execute(
+            select(SpaceMember)
+            .where(SpaceMember.space_id == int(space.id))
+            .order_by(SpaceMember.joined_at.asc(), SpaceMember.id.asc())
+            .limit(120)
+        ).scalars().all()
+        post_rows = session.execute(
+            select(SpacePost)
+            .where(SpacePost.space_id == int(space.id), SpacePost.deleted_at.is_(None))
+            .order_by(SpacePost.created_at.desc(), SpacePost.id.desc())
+            .limit(30)
+        ).scalars().all()
+        message_rows = session.execute(
+            select(SpaceMessage)
+            .where(SpaceMessage.space_id == int(space.id), SpaceMessage.deleted_at.is_(None))
+            .order_by(SpaceMessage.created_at.asc(), SpaceMessage.id.asc())
+            .limit(80)
+        ).scalars().all()
+        data["members"] = [_space_member_payload(session, row) for row in member_rows]
+        data["posts"] = [_space_post_payload(session, row) for row in post_rows]
+        data["messages"] = [
+            _space_message_payload(session, row, viewer_id) for row in message_rows
+        ]
+        if _space_can_manage(space, role):
+            applications = session.execute(
+                select(SpaceApplication)
+                .where(
+                    SpaceApplication.space_id == int(space.id),
+                    SpaceApplication.status == "pending",
+                )
+                .order_by(SpaceApplication.created_at.asc())
+                .limit(60)
+            ).scalars().all()
+            data["applications"] = [
+                _space_application_payload(session, row) for row in applications
+            ]
+        else:
+            data["applications"] = []
+    return data
+
+
+def _space_or_404(session: Session, space_id: int) -> CommunitySpace:
+    space = session.get(CommunitySpace, int(space_id))
+    if space is None or space.archived_at is not None:
+        raise _error("no_encontrado", "Ese grupo o clan no existe.", 404)
+    return space
+
+
+def _space_view(session: Session, space: CommunitySpace, viewer_id: int | None) -> None:
+    if space.visibility != "private" or _space_member(session, int(space.id), viewer_id) is not None:
+        return
+    pending = _space_pending_application(session, int(space.id), viewer_id)
+    if pending is None or pending.direction != "invite":
+        raise _error("privado", "Este espacio es privado. Solicita acceso para verlo.", 403)
+
+
+def _space_member_required(session: Session, space: CommunitySpace, viewer_id: int | None) -> SpaceMember:
+    member = _space_member(session, int(space.id), viewer_id)
+    if member is None:
+        raise _error("sin_membresia", "Únete al espacio para continuar.", 403)
+    return member
+
+
+def _space_manager_required(session: Session, space: CommunitySpace, viewer_id: int | None) -> SpaceMember:
+    member = _space_member_required(session, space, viewer_id)
+    if not _space_can_manage(space, member.role):
+        raise _error("sin_permiso", "Solo la administración puede hacer esto.", 403)
+    return member
+
+
+def _space_owner_required(session: Session, space: CommunitySpace, viewer_id: int | None) -> SpaceMember:
+    member = _space_member_required(session, space, viewer_id)
+    if not _space_can_admin(space, member.role):
+        raise _error("sin_permiso", "Solo la propiedad del espacio puede hacer esto.", 403)
+    return member
+
+
+def _validate_space_role(kind: str, role: str, *, allow_owner: bool = False) -> str:
+    allowed = CLAN_ROLES if kind == "clan" else GROUP_ROLES
+    if role not in allowed:
+        raise _error("rol_invalido", "Ese rol no pertenece a este tipo de espacio.", 422)
+    if not allow_owner and role == _space_owner_role(kind):
+        raise _error("rol_reservado", "El rol de propiedad no se puede asignar desde aquí.", 422)
+    return role
+
+
+@router.get("/spaces")
+def list_spaces(
+    kind: str = Query("", max_length=8),
+    q: str = Query("", max_length=60),
+    category: str = Query("", max_length=32),
+    limit: int = Query(40, ge=1, le=100),
+    auth: Auth | None = Depends(optional_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    viewer_id = auth.user.id if auth else None
+    conditions = [CommunitySpace.archived_at.is_(None)]
+    if kind:
+        if kind not in SPACE_KINDS:
+            raise _error("tipo_invalido", "El tipo debe ser group o clan.", 422)
+        conditions.append(CommunitySpace.kind == kind)
+    if category:
+        conditions.append(CommunitySpace.category == category)
+    if q.strip():
+        like = f"%{q.strip()}%"
+        conditions.append(
+            or_(
+                CommunitySpace.name.ilike(like),
+                CommunitySpace.tag.ilike(like),
+                CommunitySpace.description.ilike(like),
+                CommunitySpace.region.ilike(like),
+            )
+        )
+    rows = session.execute(
+        select(CommunitySpace)
+        .where(*conditions)
+        .order_by(CommunitySpace.created_at.desc(), CommunitySpace.id.desc())
+        .limit(limit)
+    ).scalars().all()
+    return {"items": [_space_payload(session, row, viewer_id) for row in rows]}
+
+
+@router.get("/spaces/invitations")
+def space_invitations(
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    rows = session.execute(
+        select(SpaceApplication)
+        .where(
+            SpaceApplication.user_id == auth.user.id,
+            SpaceApplication.direction == "invite",
+            SpaceApplication.status == "pending",
+        )
+        .order_by(SpaceApplication.created_at.desc())
+        .limit(50)
+    ).scalars().all()
+    items = []
+    for row in rows:
+        space = session.get(CommunitySpace, int(row.space_id))
+        if space is not None:
+            items.append(
+                {
+                    "application": _space_application_payload(session, row),
+                    "space": _space_payload(session, space, auth.user.id),
+                }
+            )
+    return {"items": items}
+
+
+@router.post("/spaces", status_code=201)
+def create_space(
+    payload: SpaceCreateIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "space-create", 10)
+    kind = (payload.kind or "group").strip().lower()
+    if kind not in SPACE_KINDS:
+        raise _error("tipo_invalido", "El tipo debe ser group o clan.", 422)
+    name = _clean_text(payload.name, limit=80, label="El nombre")
+    if len(name) < 3:
+        raise _error("nombre_corto", "El nombre debe tener al menos 3 caracteres.", 422)
+    description = _clean_text(payload.description, limit=600, label="La descripción") if payload.description.strip() else ""
+    tag = (payload.tag or "").strip().upper()
+    if kind == "clan" and not tag:
+        raise _error("tag_requerido", "El clan necesita un TAG oficial.", 422)
+    if tag and (len(tag) > 8 or not re.fullmatch(r"[A-Z0-9]+", tag)):
+        raise _error("tag_invalido", "El TAG solo admite letras y números, máximo 8.", 422)
+    visibility = (payload.visibility or "public").strip().lower()
+    if visibility not in SPACE_VISIBILITY:
+        raise _error("privacidad_invalida", "La privacidad debe ser public o private.", 422)
+    join_mode = (payload.join_mode or _space_default_join_mode(kind)).strip().lower()
+    if join_mode not in SPACE_JOIN_MODES:
+        raise _error("ingreso_invalido", "El modo de ingreso no es válido.", 422)
+    member_limit = int(payload.member_limit or (80 if kind == "clan" else 150))
+    if member_limit < 2 or member_limit > 500:
+        raise _error("limite_invalido", "El límite debe estar entre 2 y 500 miembros.", 422)
+    category = (payload.category or "comunidad").strip().lower()[:32]
+    space = CommunitySpace(
+        kind=kind,
+        slug=_slugify_space(name, kind),
+        name=name,
+        tag=tag,
+        description=description,
+        category=category,
+        visibility=visibility,
+        join_mode=join_mode,
+        region=(payload.region or "").strip()[:32],
+        min_kd=max(0.0, float(payload.min_kd or 0)),
+        schedule=(payload.schedule or "").strip()[:120],
+        rules=(payload.rules or "").strip()[:2000],
+        emblem=SPACE_DEFAULT_ASSETS[kind][1],
+        banner=SPACE_DEFAULT_ASSETS[kind][0],
+        member_limit=member_limit,
+        owner_id=auth.user.id,
+        created_at=_utcnow(),
+        updated_at=_utcnow(),
+    )
+    session.add(space)
+    session.flush()
+    session.add(
+        SpaceMember(
+            space_id=space.id,
+            user_id=auth.user.id,
+            role=_space_owner_role(kind),
+            joined_at=_utcnow(),
+            last_read_at=_utcnow(),
+        )
+    )
+    _audit(
+        session,
+        actor_id=auth.user.id,
+        action="space.create",
+        target_type=kind,
+        target_id=space.id,
+        detail=name,
+    )
+    session.commit()
+    return {"space": _space_payload(session, space, auth.user.id, detail=True)}
+
+
+@router.get("/spaces/{space_id}")
+def get_space(
+    space_id: int,
+    auth: Auth | None = Depends(optional_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    viewer_id = auth.user.id if auth else None
+    space = _space_or_404(session, space_id)
+    _space_view(session, space, viewer_id)
+    return {"space": _space_payload(session, space, viewer_id, detail=True)}
+
+
+@router.patch("/spaces/{space_id}")
+def update_space(
+    space_id: int,
+    payload: SpaceUpdateIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    _space_manager_required(session, space, auth.user.id)
+    if payload.name is not None:
+        name = _clean_text(payload.name, limit=80, label="El nombre")
+        if len(name) < 3:
+            raise _error("nombre_corto", "El nombre debe tener al menos 3 caracteres.", 422)
+        space.name = name
+    if payload.description is not None:
+        space.description = _clean_text(payload.description, limit=600, label="La descripción") if payload.description.strip() else ""
+    if payload.tag is not None:
+        tag = payload.tag.strip().upper()
+        if tag and (len(tag) > 8 or not re.fullmatch(r"[A-Z0-9]+", tag)):
+            raise _error("tag_invalido", "El TAG solo admite letras y números, máximo 8.", 422)
+        space.tag = tag
+    if payload.category is not None:
+        space.category = (payload.category or "comunidad").strip().lower()[:32]
+    if payload.visibility is not None:
+        if payload.visibility not in SPACE_VISIBILITY:
+            raise _error("privacidad_invalida", "La privacidad no es válida.", 422)
+        space.visibility = payload.visibility
+    if payload.join_mode is not None:
+        if payload.join_mode not in SPACE_JOIN_MODES:
+            raise _error("ingreso_invalido", "El modo de ingreso no es válido.", 422)
+        space.join_mode = payload.join_mode
+    if payload.region is not None:
+        space.region = payload.region.strip()[:32]
+    if payload.min_kd is not None:
+        space.min_kd = max(0.0, float(payload.min_kd))
+    if payload.schedule is not None:
+        space.schedule = payload.schedule.strip()[:120]
+    if payload.rules is not None:
+        space.rules = payload.rules.strip()[:2000]
+    if payload.member_limit is not None:
+        limit = int(payload.member_limit)
+        if limit < _space_member_count(session, int(space.id)) or limit > 500:
+            raise _error("limite_invalido", "El límite no puede ser menor que los miembros actuales.", 422)
+        space.member_limit = limit
+    space.updated_at = _utcnow()
+    _audit(session, actor_id=auth.user.id, action="space.update", target_type=space.kind, target_id=space.id)
+    session.commit()
+    return {"space": _space_payload(session, space, auth.user.id, detail=True)}
+
+
+@router.post("/spaces/{space_id}/join")
+def join_space(
+    space_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    member = _space_member(session, int(space.id), auth.user.id)
+    if member is not None:
+        return {"status": "active", "space": _space_payload(session, space, auth.user.id, detail=True)}
+    if _space_member_count(session, int(space.id)) >= int(space.member_limit or 150):
+        raise _error("lleno", "Este espacio ya alcanzó su límite de miembros.", 409)
+    pending = _space_pending_application(session, int(space.id), auth.user.id)
+    if pending is not None and pending.direction == "invite":
+        role = "recruit" if space.kind == "clan" else "member"
+        session.add(
+            SpaceMember(
+                space_id=space.id,
+                user_id=auth.user.id,
+                role=role,
+                joined_at=_utcnow(),
+                last_read_at=_utcnow(),
+            )
+        )
+        pending.status = "accepted"
+        pending.resolved_by_id = auth.user.id
+        pending.resolved_at = _utcnow()
+        _notify(
+            session,
+            user_id=int(space.owner_id),
+            kind="espacio",
+            title=f"Invitación aceptada en {space.name}",
+            body=accounts.display_name_for(auth.user),
+            link=_space_path(space),
+            actor_id=auth.user.id,
+        )
+        _audit(session, actor_id=auth.user.id, action="space.invite_accept", target_type=space.kind, target_id=space.id)
+        session.commit()
+        return {"status": "active", "space": _space_payload(session, space, auth.user.id, detail=True)}
+    if space.join_mode == "invite":
+        raise _error("solo_invitacion", "Este espacio solo acepta invitaciones.", 403)
+    if space.join_mode == "open":
+        role = "recruit" if space.kind == "clan" else "member"
+        session.add(
+            SpaceMember(
+                space_id=space.id,
+                user_id=auth.user.id,
+                role=role,
+                joined_at=_utcnow(),
+                last_read_at=_utcnow(),
+            )
+        )
+        _notify(
+            session,
+            user_id=int(space.owner_id),
+            kind="espacio",
+            title=f"Nuevo miembro en {space.name}",
+            body=accounts.display_name_for(auth.user),
+            link=_space_path(space),
+            actor_id=auth.user.id,
+        )
+        _audit(session, actor_id=auth.user.id, action="space.join", target_type=space.kind, target_id=space.id)
+        session.commit()
+        return {"status": "active", "space": _space_payload(session, space, auth.user.id, detail=True)}
+    existing = _space_pending_application(session, int(space.id), auth.user.id)
+    if existing is None:
+        session.add(
+            SpaceApplication(
+                space_id=space.id,
+                user_id=auth.user.id,
+                direction="request",
+                status="pending",
+                message="",
+                created_by_id=auth.user.id,
+                created_at=_utcnow(),
+            )
+        )
+        _notify(
+            session,
+            user_id=int(space.owner_id),
+            kind="espacio",
+            title=f"Solicitud para {space.name}",
+            body=accounts.display_name_for(auth.user),
+            link=_space_path(space),
+            actor_id=auth.user.id,
+        )
+        _audit(session, actor_id=auth.user.id, action="space.request", target_type=space.kind, target_id=space.id)
+        session.commit()
+    return {"status": "pending", "space": _space_payload(session, space, auth.user.id, detail=True)}
+
+
+@router.post("/spaces/{space_id}/leave")
+def leave_space(
+    space_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    member = _space_member_required(session, space, auth.user.id)
+    if _space_can_admin(space, member.role):
+        raise _error("propietario", "La propiedad no puede abandonar el espacio sin transferirlo.", 409)
+    session.delete(member)
+    _audit(session, actor_id=auth.user.id, action="space.leave", target_type=space.kind, target_id=space.id)
+    session.commit()
+    return {"status": "none", "space": _space_payload(session, space, auth.user.id, detail=True)}
+
+
+@router.get("/spaces/{space_id}/members")
+def space_members(
+    space_id: int,
+    auth: Auth | None = Depends(optional_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    viewer_id = auth.user.id if auth else None
+    space = _space_or_404(session, space_id)
+    _space_view(session, space, viewer_id)
+    rows = session.execute(
+        select(SpaceMember)
+        .where(SpaceMember.space_id == int(space.id))
+        .order_by(SpaceMember.joined_at.asc(), SpaceMember.id.asc())
+        .limit(200)
+    ).scalars().all()
+    return {"items": [_space_member_payload(session, row) for row in rows]}
+
+
+@router.patch("/spaces/{space_id}/members/{user_id}")
+def update_space_member(
+    space_id: int,
+    user_id: int,
+    payload: SpaceRoleIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    _space_owner_required(session, space, auth.user.id)
+    if int(user_id) == int(space.owner_id):
+        raise _error("propietario", "No puedes cambiar el rol de la propiedad.", 422)
+    member = _space_member(session, int(space.id), user_id)
+    if member is None:
+        raise _error("no_miembro", "Ese usuario no pertenece al espacio.", 404)
+    member.role = _validate_space_role(space.kind, payload.role)
+    _audit(session, actor_id=auth.user.id, action="space.role", target_type=space.kind, target_id=space.id, detail=f"{user_id}:{member.role}")
+    session.commit()
+    return {"member": _space_member_payload(session, member)}
+
+
+@router.delete("/spaces/{space_id}/members/{user_id}")
+def remove_space_member(
+    space_id: int,
+    user_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    _space_manager_required(session, space, auth.user.id)
+    if int(user_id) == int(space.owner_id):
+        raise _error("propietario", "No puedes expulsar a la propiedad.", 422)
+    member = _space_member(session, int(space.id), user_id)
+    if member is None:
+        raise _error("no_miembro", "Ese usuario no pertenece al espacio.", 404)
+    session.delete(member)
+    _audit(session, actor_id=auth.user.id, action="space.kick", target_type=space.kind, target_id=space.id, detail=str(user_id))
+    session.commit()
+    return {"ok": True}
+
+
+@router.get("/spaces/{space_id}/applications")
+def list_space_applications(
+    space_id: int,
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    _space_manager_required(session, space, auth.user.id)
+    rows = session.execute(
+        select(SpaceApplication)
+        .where(
+            SpaceApplication.space_id == int(space.id),
+            SpaceApplication.status == "pending",
+        )
+        .order_by(SpaceApplication.created_at.asc())
+        .limit(100)
+    ).scalars().all()
+    return {"items": [_space_application_payload(session, row) for row in rows]}
+
+
+@router.post("/spaces/{space_id}/applications", status_code=201)
+def create_space_application(
+    space_id: int,
+    payload: SpaceApplicationIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    direction = (payload.direction or "request").strip().lower()
+    if direction not in {"request", "invite"}:
+        raise _error("direccion_invalida", "La dirección debe ser request o invite.", 422)
+    if direction == "request":
+        target_id = int(auth.user.id)
+        if space.join_mode != "request":
+            raise _error("sin_solicitud", "Este espacio no usa solicitudes de ingreso.", 409)
+    else:
+        _space_manager_required(session, space, auth.user.id)
+        target_id = int(payload.user_id or 0)
+        if target_id <= 0:
+            raise _error("usuario_requerido", "Indica el usuario a invitar.", 422)
+    if _space_member(session, int(space.id), target_id) is not None:
+        raise _error("ya_miembro", "Ese usuario ya pertenece al espacio.", 409)
+    existing = _space_pending_application(session, int(space.id), target_id)
+    if existing is not None:
+        return {"application": _space_application_payload(session, existing), "already_pending": True}
+    application = SpaceApplication(
+        space_id=space.id,
+        user_id=target_id,
+        direction=direction,
+        status="pending",
+        message=(payload.message or "").strip()[:280],
+        created_by_id=auth.user.id,
+        created_at=_utcnow(),
+    )
+    session.add(application)
+    session.flush()
+    if direction == "request":
+        _notify(
+            session,
+            user_id=int(space.owner_id),
+            kind="espacio",
+            title=f"Solicitud para {space.name}",
+            body=accounts.display_name_for(auth.user),
+            link=_space_path(space),
+            actor_id=auth.user.id,
+        )
+    else:
+        _notify(
+            session,
+            user_id=target_id,
+            kind="espacio",
+            title=f"Invitación a {space.name}",
+            body=f"{accounts.display_name_for(auth.user)} te invitó.",
+            link=_space_path(space),
+            actor_id=auth.user.id,
+        )
+    _audit(session, actor_id=auth.user.id, action=f"space.{direction}", target_type=space.kind, target_id=space.id, detail=str(target_id))
+    session.commit()
+    return {"application": _space_application_payload(session, application)}
+
+
+@router.post("/spaces/{space_id}/applications/{application_id}/resolve")
+def resolve_space_application(
+    space_id: int,
+    application_id: int,
+    payload: SpaceResolveIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    _space_manager_required(session, space, auth.user.id)
+    status = (payload.status or "").strip().lower()
+    if status not in {"accepted", "rejected"}:
+        raise _error("estado_invalido", "La resolución debe ser accepted o rejected.", 422)
+    application = session.get(SpaceApplication, int(application_id))
+    if application is None or int(application.space_id) != int(space.id):
+        raise _error("no_encontrada", "Esa solicitud no existe.", 404)
+    if application.status != "pending":
+        raise _error("resuelta", "Esa solicitud ya fue resuelta.", 409)
+    application.status = status
+    application.resolved_by_id = auth.user.id
+    application.resolved_at = _utcnow()
+    if status == "accepted":
+        if _space_member_count(session, int(space.id)) >= int(space.member_limit or 150):
+            raise _error("lleno", "El espacio ya está lleno.", 409)
+        if _space_member(session, int(space.id), application.user_id) is None:
+            role = payload.role or "member"
+            _validate_space_role(space.kind, role)
+            session.add(
+                SpaceMember(
+                    space_id=space.id,
+                    user_id=application.user_id,
+                    role=role,
+                    joined_at=_utcnow(),
+                    invited_by_id=auth.user.id if application.direction == "invite" else None,
+                    last_read_at=_utcnow(),
+                )
+            )
+        _notify(
+            session,
+            user_id=int(application.user_id),
+            kind="espacio",
+            title=f"Acceso aprobado a {space.name}",
+            body="Ya puedes entrar al chat y ver la comunidad.",
+            link=_space_path(space),
+            actor_id=auth.user.id,
+        )
+    else:
+        _notify(
+            session,
+            user_id=int(application.user_id),
+            kind="espacio",
+            title=f"Solicitud rechazada en {space.name}",
+            body="La administración revisó tu solicitud.",
+            link=_space_path(space),
+            actor_id=auth.user.id,
+        )
+    _audit(session, actor_id=auth.user.id, action=f"space.application.{status}", target_type=space.kind, target_id=space.id, detail=str(application.user_id))
+    session.commit()
+    return {"application": _space_application_payload(session, application), "space": _space_payload(session, space, auth.user.id, detail=True)}
+
+
+@router.get("/spaces/{space_id}/posts")
+def space_posts(
+    space_id: int,
+    auth: Auth | None = Depends(optional_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    viewer_id = auth.user.id if auth else None
+    space = _space_or_404(session, space_id)
+    _space_view(session, space, viewer_id)
+    rows = session.execute(
+        select(SpacePost)
+        .where(SpacePost.space_id == int(space.id), SpacePost.deleted_at.is_(None))
+        .order_by(SpacePost.created_at.desc(), SpacePost.id.desc())
+        .limit(60)
+    ).scalars().all()
+    return {"items": [_space_post_payload(session, row) for row in rows]}
+
+
+@router.post("/spaces/{space_id}/posts", status_code=201)
+def create_space_post(
+    space_id: int,
+    payload: SpacePostIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "space-post", 30)
+    space = _space_or_404(session, space_id)
+    _space_member_required(session, space, auth.user.id)
+    body = _clean_text(payload.body, limit=2000, label="La publicación")
+    post = SpacePost(
+        space_id=space.id,
+        user_id=auth.user.id,
+        body=body,
+        media_url=(payload.media_url or "").strip()[:255],
+        created_at=_utcnow(),
+    )
+    session.add(post)
+    _audit(session, actor_id=auth.user.id, action="space.post", target_type=space.kind, target_id=space.id)
+    session.commit()
+    return {"post": _space_post_payload(session, post)}
+
+
+@router.get("/spaces/{space_id}/messages")
+def space_messages(
+    space_id: int,
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    member = _space_member_required(session, space, auth.user.id)
+    rows = session.execute(
+        select(SpaceMessage)
+        .where(SpaceMessage.space_id == int(space.id), SpaceMessage.deleted_at.is_(None))
+        .order_by(SpaceMessage.created_at.asc(), SpaceMessage.id.asc())
+        .limit(200)
+    ).scalars().all()
+    member.last_read_at = _utcnow()
+    session.commit()
+    return {
+        "space": _space_payload(session, space, auth.user.id, detail=False),
+        "items": [_space_message_payload(session, row, auth.user.id) for row in rows],
+    }
+
+
+@router.post("/spaces/{space_id}/messages", status_code=201)
+def send_space_message(
+    space_id: int,
+    payload: SpaceMessageIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "space-message", 60)
+    space = _space_or_404(session, space_id)
+    member = _space_member_required(session, space, auth.user.id)
+    body = _clean_text(payload.body, limit=2000, label="El mensaje")
+    message = SpaceMessage(
+        space_id=space.id,
+        user_id=auth.user.id,
+        body=body,
+        created_at=_utcnow(),
+    )
+    session.add(message)
+    member.last_read_at = _utcnow()
+    _audit(session, actor_id=auth.user.id, action="space.message", target_type=space.kind, target_id=space.id)
+    session.commit()
+    return {"message": _space_message_payload(session, message, auth.user.id)}
+
+
+@router.post("/spaces/{space_id}/read")
+def read_space(
+    space_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    member = _space_member_required(session, space, auth.user.id)
+    member.last_read_at = _utcnow()
+    session.commit()
+    return {"ok": True}
 
 # --------------------------------------------------------------------------- #
 # Tournaments

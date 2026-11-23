@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { api, avatarFor, coverFor, type Conversation, type User } from "../lib/api";
+import { api, avatarFor, coverFor, type Conversation, type Space, type User } from "../lib/api";
 import { useSession } from "../lib/session";
 import { useToast } from "../lib/toast";
 import inicioHtml from "../stitch/inicio.html?raw";
@@ -22,6 +22,13 @@ import soporteHtml from "../stitch/soporte.html?raw";
 import adminHtml from "../stitch/admin.html?raw";
 import chatHtml from "../stitch/chat.html?raw";
 import chatInboxHtml from "../stitch/chat-inbox.html?raw";
+import spacesHtml from "../stitch/grupos.html?raw";
+import spaceCreateSelectorHtml from "../stitch/crear.html?raw";
+import spaceCreateGroupHtml from "../stitch/crear-grupo.html?raw";
+import spaceCreateClanHtml from "../stitch/crear-clan.html?raw";
+import spaceGroupHtml from "../stitch/grupo.html?raw";
+import spaceClanHtml from "../stitch/clan.html?raw";
+import spaceChatHtml from "../stitch/space-chat.html?raw";
 
 export type StitchPage =
   | "inicio"
@@ -42,7 +49,14 @@ export type StitchPage =
   | "soporte"
   | "admin"
   | "chat"
-  | "chat-inbox";
+  | "chat-inbox"
+  | "spaces"
+  | "space-create-selector"
+  | "space-create-group"
+  | "space-create-clan"
+  | "space-group"
+  | "space-clan"
+  | "space-chat";
 
 const PAGES: Record<StitchPage, string> = {
   inicio: inicioHtml,
@@ -64,6 +78,13 @@ const PAGES: Record<StitchPage, string> = {
   admin: adminHtml,
   chat: chatHtml,
   "chat-inbox": chatInboxHtml,
+  spaces: spacesHtml,
+  "space-create-selector": spaceCreateSelectorHtml,
+  "space-create-group": spaceCreateGroupHtml,
+  "space-create-clan": spaceCreateClanHtml,
+  "space-group": spaceGroupHtml,
+  "space-clan": spaceClanHtml,
+  "space-chat": spaceChatHtml,
 };
 
 type StitchMessage = {
@@ -80,6 +101,12 @@ type StitchMessage = {
   conversation?: unknown;
   body?: string;
   q?: string;
+  space?: Record<string, unknown>;
+  spaceId?: number;
+  userId?: number;
+  role?: string;
+  status?: string;
+  applicationId?: number;
 };
 
 export function StitchFrame({ page }: { page: StitchPage }) {
@@ -92,6 +119,8 @@ export function StitchFrame({ page }: { page: StitchPage }) {
   const [profile, setProfile] = useState<User | null>(null);
   const srcDoc = useMemo(() => PAGES[page], [page]);
   const chatId = page === "chat" && id ? Number(id) : 0;
+  const spaceId = (page === "space-group" || page === "space-clan" || page === "space-chat") && id ? Number(id) : 0;
+  const spaceKind = page === "space-clan" ? "clan" : page === "space-group" ? "group" : "";
   const searchTimer = useRef<number | undefined>(undefined);
 
   const postChat = useCallback((data: Record<string, unknown>) => {
@@ -106,6 +135,97 @@ export function StitchFrame({ page }: { page: StitchPage }) {
       avatarUrl: avatarFor(conversation.other),
     },
   }), []);
+
+  const spacePayload = useCallback((space: Space) => ({
+    ...space,
+    owner: {
+      ...space.owner,
+      displayName: space.owner?.display_name,
+      avatarUrl: avatarFor(space.owner as User),
+    },
+    members: (space.members || []).map((member) => ({
+      ...member,
+      user: {
+        ...member.user,
+        displayName: member.user.display_name,
+        avatarUrl: avatarFor(member.user),
+      },
+    })),
+    posts: (space.posts || []).map((post) => ({
+      ...post,
+      author: {
+        ...post.author,
+        displayName: post.author.display_name,
+        avatarUrl: avatarFor(post.author as User),
+      },
+    })),
+    messages: (space.messages || []).map((message) => ({
+      ...message,
+      sender: {
+        ...message.sender,
+        displayName: message.sender.display_name,
+        avatarUrl: avatarFor(message.sender as User),
+      },
+    })),
+    applications: (space.applications || []).map((application) => ({
+      ...application,
+      user: {
+        ...application.user,
+        displayName: application.user.display_name,
+        avatarUrl: avatarFor(application.user),
+      },
+    })),
+  }), []);
+
+  const loadSpaces = useCallback(async (query = "") => {
+    try {
+      const data = await api.spaces({ q: query });
+      postChat({ type: "stitch:spaces", items: data.items.map(spacePayload) });
+    } catch (reason) {
+      postChat({
+        type: "stitch:spaces-error",
+        message: reason instanceof Error ? reason.message : "No se pudieron cargar los grupos.",
+      });
+    }
+  }, [postChat, spacePayload]);
+
+  const loadSpace = useCallback(async () => {
+    if (!spaceId) return;
+    try {
+      const data = await api.space(spaceId);
+      postChat({ type: "stitch:space", space: spacePayload(data.space) });
+    } catch (reason) {
+      postChat({
+        type: "stitch:space-error",
+        message: reason instanceof Error ? reason.message : "No se pudo cargar el espacio.",
+      });
+    }
+  }, [postChat, spaceId, spacePayload]);
+
+  const loadSpaceChat = useCallback(async () => {
+    if (!spaceId) return;
+    try {
+      const data = await api.spaceMessages(spaceId);
+      postChat({
+        type: "stitch:space-chat",
+        space: spacePayload(data.space),
+        items: data.items.map((message) => ({
+          ...message,
+          sender: {
+            ...message.sender,
+            displayName: message.sender.display_name,
+            avatarUrl: avatarFor(message.sender as User),
+          },
+        })),
+      });
+      await api.readSpace(spaceId).catch(() => undefined);
+    } catch (reason) {
+      postChat({
+        type: "stitch:space-chat-error",
+        message: reason instanceof Error ? reason.message : "No se pudo cargar el chat del espacio.",
+      });
+    }
+  }, [postChat, spaceId, spacePayload]);
 
   const loadChat = useCallback(async (showLoading = false) => {
     if (!chatId) return;
@@ -201,6 +321,116 @@ export function StitchFrame({ page }: { page: StitchPage }) {
           });
         return;
       }
+      if (data.type === "stitch:space-create" && data.space) {
+        void api.createSpace(data.space)
+          .then((result) => navigate(`/${result.space.kind === "clan" ? "clanes" : "grupos"}/${result.space.id}`))
+          .catch((reason) => push(reason instanceof Error ? reason.message : "No se pudo crear el espacio.", "error"));
+        return;
+      }
+      if (data.type === "stitch:space-join" && (data.spaceId || spaceId)) {
+        const targetSpaceId = Number(data.spaceId || spaceId);
+        void api.joinSpace(targetSpaceId)
+          .then((result) => {
+            postChat({ type: "stitch:space", space: spacePayload(result.space) });
+            if (targetSpaceId !== spaceId) navigate(`/${result.space.kind === "clan" ? "clanes" : "grupos"}/${result.space.id}`);
+            push(result.status === "pending" ? "Solicitud enviada" : "Ya eres miembro", "success");
+          })
+          .catch((reason) => push(reason instanceof Error ? reason.message : "No se pudo unir.", "error"));
+        return;
+      }
+      if (data.type === "stitch:space-leave" && spaceId) {
+        void api.leaveSpace(spaceId)
+          .then((result) => {
+            postChat({ type: "stitch:space", space: spacePayload(result.space) });
+            push("Saliste del espacio", "success");
+          })
+          .catch((reason) => push(reason instanceof Error ? reason.message : "No se pudo salir.", "error"));
+        return;
+      }
+      if (data.type === "stitch:space-post" && spaceId && data.body) {
+        const body = String(data.body).trim();
+        if (!body) return;
+        void api.createSpacePost(spaceId, body)
+          .then(async () => {
+            postChat({ type: "stitch:space-post-ok" });
+            await loadSpace();
+          })
+          .catch((reason) => push(reason instanceof Error ? reason.message : "No se pudo publicar.", "error"));
+        return;
+      }
+      if (data.type === "stitch:space-message" && spaceId && data.body) {
+        const body = String(data.body).trim();
+        if (!body) return;
+        void api.sendSpaceMessage(spaceId, body)
+          .then(async () => {
+            postChat({ type: "stitch:space-message-ok" });
+            await loadSpaceChat();
+          })
+          .catch((reason) => push(reason instanceof Error ? reason.message : "No se pudo enviar el mensaje.", "error"));
+        return;
+      }
+      if (data.type === "stitch:space-application" && spaceId && data.applicationId && data.status) {
+        const status = data.status === "accepted" ? "accepted" : "rejected";
+        void api.resolveSpaceApplication(spaceId, data.applicationId, status, String(data.role || ""))
+          .then((result) => {
+            postChat({ type: "stitch:space", space: spacePayload(result.space) });
+            push(status === "accepted" ? "Solicitud aprobada" : "Solicitud rechazada", "success");
+          })
+          .catch((reason) => push(reason instanceof Error ? reason.message : "No se pudo resolver.", "error"));
+        return;
+      }
+      if (data.type === "stitch:space-invite" && spaceId && data.userId) {
+        void api.inviteToSpace(spaceId, data.userId)
+          .then(() => {
+            postChat({ type: "stitch:space-invited" });
+            push("Invitación enviada", "success");
+          })
+          .catch((reason) => push(reason instanceof Error ? reason.message : "No se pudo invitar.", "error"));
+        return;
+      }
+      if (data.type === "stitch:space-role" && spaceId && data.userId && data.role) {
+        void api.setSpaceRole(spaceId, data.userId, data.role)
+          .then(async () => { await loadSpace(); push("Rol actualizado", "success"); })
+          .catch((reason) => push(reason instanceof Error ? reason.message : "No se pudo cambiar el rol.", "error"));
+        return;
+      }
+      if (data.type === "stitch:space-kick" && spaceId && data.userId) {
+        void api.kickSpaceMember(spaceId, data.userId)
+          .then(async () => { await loadSpace(); push("Miembro expulsado", "success"); })
+          .catch((reason) => push(reason instanceof Error ? reason.message : "No se pudo expulsar.", "error"));
+        return;
+      }
+      if (data.type === "stitch:space-update" && spaceId && data.space) {
+        void api.updateSpace(spaceId, data.space)
+          .then((result) => {
+            postChat({ type: "stitch:space", space: spacePayload(result.space) });
+            push("Espacio actualizado", "success");
+          })
+          .catch((reason) => push(reason instanceof Error ? reason.message : "No se pudo actualizar.", "error"));
+        return;
+      }
+      if (data.type === "stitch:space-user-search") {
+        const query = String(data.q || "").trim();
+        if (query.length < 2) {
+          postChat({ type: "stitch:space-user-results", items: [] });
+          return;
+        }
+        void api.userSearch(query)
+          .then((result) => postChat({
+            type: "stitch:space-user-results",
+            items: result.items.map((person) => ({ ...person, avatarUrl: avatarFor(person) })),
+          }))
+          .catch(() => postChat({ type: "stitch:space-user-results", items: [] }));
+        return;
+      }
+      if (data.type === "stitch:space-retry") {
+        void loadSpace();
+        return;
+      }
+      if (data.type === "stitch:space-chat-retry") {
+        void loadSpaceChat();
+        return;
+      }
       if (data.type === "stitch:chat-retry") {
         void loadChat(true);
         return;
@@ -250,7 +480,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [avatarFor, chatId, loadChat, logout, navigate, postChat, profile, push]);
+  }, [avatarFor, chatId, loadChat, loadSpace, loadSpaceChat, logout, navigate, postChat, profile, push, spaceId, spacePayload]);
 
   useEffect(() => {
     if (!ready) return;
@@ -300,6 +530,19 @@ export function StitchFrame({ page }: { page: StitchPage }) {
       active = false;
     };
   }, [ready, page, user]);
+
+  useEffect(() => {
+    if (!ready) return;
+    if (page === "spaces") void loadSpaces();
+    if (page === "space-group" || page === "space-clan") void loadSpace();
+    if (page === "space-chat") void loadSpaceChat();
+  }, [ready, page, loadSpaces, loadSpace, loadSpaceChat]);
+
+  useEffect(() => {
+    if (!ready || page !== "space-chat" || !spaceId) return;
+    const timer = window.setInterval(() => { void loadSpaceChat(); }, 5000);
+    return () => window.clearInterval(timer);
+  }, [ready, page, spaceId, loadSpaceChat]);
 
   useEffect(() => {
     if (!ready || !chatId) return;

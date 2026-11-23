@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><base href="/v2/"/><link href="/v2/assets/stitch/stitch.css" rel="stylesheet"/><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/>
+<style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#131315;color:#e5e1e4;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head><body data-stitch-page="api-reventa" class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen"><header class="fixed top-0 w-full z-50 pt-safe bg-[#0e0e12]/90 backdrop-blur-xl shadow-[0_4px_20px_rgba(0,0,0,0.5)]"><div class="h-16 px-margin flex items-center justify-between gap-space-xs"><div class="flex items-center gap-space-sm min-w-0 flex-1"><img alt="GRIID Logo" class="h-8 w-auto object-contain shrink-0" src="/v2/assets/stitch/original/bfbb4501c09d393d7cbc.jpg"/><div class="flex flex-col min-w-0"><span class="font-headline-sm text-headline-sm text-primary font-bold tracking-tight truncate leading-none uppercase">GRIID.online</span><span class="font-label-sm text-label-sm text-on-surface-variant truncate uppercase tracking-wider">TU COMUNIDAD FREE FIRE</span></div></div><div class="flex items-center gap-space-xs shrink-0"><a class="w-11 h-11 relative flex items-center justify-center rounded-lg hover:bg-surface-container transition-colors text-on-surface-variant hover:text-on-surface" data-path="notificaciones" href="#"><span class="material-symbols-outlined text-[22px]">notifications</span><span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-error ring-2 ring-[#0e0e12]"></span></a><a class="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container transition-colors text-on-surface-variant hover:text-on-surface" data-path="mensajes" href="#"><span class="material-symbols-outlined text-[22px]">chat_bubble</span></a><a class="w-11 h-11 flex items-center justify-center rounded-full hover:ring-2 hover:ring-primary transition-all p-0.5" data-path="perfil-propio" href="#"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-primary-container/40" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/></a></div></div></header><main class="flex flex-col relative w-full pt-16 pb-24 bg-surface min-h-screen"><div class="flex flex-col w-full pb-8">
+<!-- Subcabecera táctica -->
+<div class="px-margin pt-4 pb-3 flex flex-col gap-space-sm bg-gradient-to-b from-surface-container-high/60 to-transparent">
+<div class="flex items-center justify-between gap-space-xs">
+<div class="flex items-center gap-space-sm min-w-0">
+<button class="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-on-surface hover:text-primary active:scale-95 transition-all shadow-md" data-path="ajustes" data-back="1" type="button" aria-label="Volver">
+<span class="material-symbols-outlined text-[20px]">arrow_back</span>
+</button>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<h1 class="font-headline-md text-headline-md tracking-tight uppercase font-bold text-on-surface">API Reventa</h1>
+<span id="reseller-badge" class="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm tracking-wider uppercase flex items-center gap-1">Sin licencia</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Tu infraestructura mayorista, conectada a tu negocio</p>
+</div>
+</div>
+<button class="h-9 px-3 rounded-lg bg-surface-container-high hover:bg-surface-variant text-tertiary font-label-sm text-label-sm flex items-center gap-1.5 shadow-sm active:scale-95 transition-all shrink-0" data-scroll="seccion-docs" type="button">
+<span class="material-symbols-outlined text-[16px]">menu_book</span>
+<span class="hidden sm:inline">Docs</span>
+</button>
+</div>
+</div>
+<!-- Pestañas de navegación -->
+<div class="px-margin py-2 flex items-center gap-space-xs overflow-x-auto no-scrollbar scroll-smooth">
+<button class="px-3.5 py-1.5 rounded-full bg-primary text-on-primary font-label-sm text-label-sm whitespace-nowrap shadow-[0_0_12px_rgba(245,158,11,0.35)] shrink-0 flex items-center gap-1.5" data-scroll="seccion-resumen" type="button">
+<span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">dashboard</span> Resumen
+</button>
+<button class="px-3.5 py-1.5 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5" data-scroll="seccion-claves" type="button"><span class="material-symbols-outlined text-[15px]">key</span> Claves API</button>
+<button class="px-3.5 py-1.5 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5" data-scroll="seccion-planes" type="button"><span class="material-symbols-outlined text-[15px]">diamond</span> Planes</button>
+<button class="px-3.5 py-1.5 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5" data-scroll="seccion-pedidos" type="button"><span class="material-symbols-outlined text-[15px]">receipt_long</span> Pedidos</button>
+<button class="px-3.5 py-1.5 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5" data-scroll="seccion-consumo" type="button"><span class="material-symbols-outlined text-[15px]">monitoring</span> Consumo</button>
+<button class="px-3.5 py-1.5 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5" data-scroll="seccion-docs" type="button"><span class="material-symbols-outlined text-[15px]">terminal</span> Docs</button>
+</div>
+<div class="px-margin flex flex-col gap-space-lg mt-3">
+<!-- A. Resumen -->
+<div id="seccion-resumen" class="rounded-xl bg-surface-container-low p-space-md shadow-xl relative overflow-hidden flex flex-col gap-space-md">
+<div class="absolute -top-12 -right-12 w-48 h-48 bg-primary/10 rounded-full blur-3xl pointer-events-none"></div>
+<div class="flex items-start justify-between relative z-10 gap-2">
+<div class="flex flex-col gap-1 min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<span id="reseller-plan-name" class="font-headline-sm text-headline-sm text-on-surface font-bold">Sin licencia mayorista</span>
+<span id="reseller-license-status" class="px-2 py-0.5 rounded-md bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm uppercase font-bold tracking-wider">No activa</span>
+</div>
+<span id="reseller-renewal" class="font-body-sm text-body-sm text-on-surface-variant">Solicita la activación a soporte para empezar.</span>
+</div>
+<div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-highest shadow-inner shrink-0">
+<span id="reseller-api-dot" class="w-2 h-2 rounded-full bg-on-surface-variant"></span>
+<span id="reseller-api-state" class="font-label-sm text-label-sm text-on-surface-variant font-semibold tracking-wide">Sin API</span>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 relative z-10">
+<div class="flex items-center justify-between text-on-surface gap-2">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Cuota reservada hoy</span>
+<span id="reseller-usage" class="font-label-sm text-label-sm text-primary font-bold">0 / 0</span>
+</div>
+<div class="w-full h-2.5 rounded-full bg-surface-container-highest overflow-hidden p-0.5">
+<div id="reseller-progress" class="h-full rounded-full bg-gradient-to-r from-tertiary via-primary to-primary-container shadow-[0_0_8px_rgba(245,158,11,0.5)]" style="width: 0%;"></div>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-space-sm relative z-10 pt-1">
+<div class="p-3 rounded-lg bg-surface-container flex flex-col gap-0.5 shadow-sm">
+<div class="flex items-center gap-1.5 text-on-surface-variant"><span class="material-symbols-outlined text-[16px] text-tertiary">data_thresholding</span><span class="font-label-sm text-label-sm">Límite diario</span></div>
+<span id="reseller-limit" class="font-headline-sm text-headline-sm text-on-surface font-bold">—</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant text-[11px] leading-tight">Reset: 00:00 UTC</span>
+</div>
+<div class="p-3 rounded-lg bg-surface-container flex flex-col gap-0.5 shadow-sm">
+<div class="flex items-center gap-1.5 text-on-surface-variant"><span class="material-symbols-outlined text-[16px] text-primary">battery_charging_full</span><span class="font-label-sm text-label-sm">Saldo restante</span></div>
+<span id="reseller-remaining" class="font-headline-sm text-headline-sm text-on-surface font-bold">—</span>
+<span id="reseller-quota-day" class="font-body-sm text-body-sm text-on-surface-variant text-[11px] leading-tight">Sin cuota activa</span>
+</div>
+<div class="p-3 rounded-lg bg-surface-container flex flex-col gap-0.5 shadow-sm">
+<div class="flex items-center gap-1.5 text-on-surface-variant"><span class="material-symbols-outlined text-[16px] text-tertiary">receipt_long</span><span class="font-label-sm text-label-sm">Pedidos hoy</span></div>
+<span id="reseller-orders-today" class="font-headline-sm text-headline-sm text-on-surface font-bold">0</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant text-[11px] leading-tight">Órdenes registradas</span>
+</div>
+<div class="p-3 rounded-lg bg-surface-container flex flex-col gap-0.5 shadow-sm">
+<div class="flex items-center gap-1.5 text-on-surface-variant"><span class="material-symbols-outlined text-[16px] text-primary">key</span><span class="font-label-sm text-label-sm">Claves</span></div>
+<span id="reseller-key-count" class="font-headline-sm text-headline-sm text-on-surface font-bold">0</span>
+<span id="reseller-key-state" class="font-body-sm text-body-sm text-on-surface-variant text-[11px] leading-tight">Sin emitir</span>
+</div>
+</div>
+</div>
+<!-- B. Claves -->
+<div class="flex flex-col gap-space-sm" id="seccion-claves">
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]">vpn_key</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface font-bold">Credenciales y Claves API</h2>
+</div>
+<button class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-primary-container to-primary text-on-primary-container font-label-sm text-label-sm font-bold flex items-center gap-1 active:scale-95 transition-all shadow-[0_0_12px_rgba(245,158,11,0.25)] disabled:opacity-40" id="btn-nueva-clave" type="button">
+<span class="material-symbols-outlined text-[16px]">add</span> <span id="btn-nueva-clave-label">Nueva Clave</span>
+</button>
+</div>
+<div class="p-3 rounded-lg bg-surface-container flex items-start gap-2.5 shadow-sm">
+<span class="material-symbols-outlined text-primary text-[18px] shrink-0 mt-0.5">shield_lock</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed"><strong class="text-on-surface font-semibold">Seguridad estricta:</strong> la clave se muestra una sola vez. Guárdala en tu backend; nunca la expongas en el frontend ni en código cliente.</p>
+</div>
+<div id="reseller-key-created" class="hidden p-3.5 rounded-xl bg-primary/10 border border-primary/30 flex flex-col gap-2">
+<span class="font-label-sm text-label-sm text-primary uppercase font-bold tracking-wider">Clave emitida — cópiala ahora</span>
+<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-surface-container-lowest">
+<code id="reseller-new-key" class="font-mono text-tertiary text-[12px] break-all"></code>
+<button class="text-on-surface-variant hover:text-primary p-1 shrink-0" data-copy-target="reseller-new-key" type="button" title="Copiar clave"><span class="material-symbols-outlined text-[17px]">content_copy</span></button>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Esta clave no volverá a mostrarse. Si la pierdes, emite una nueva y la anterior quedará invalidada.</p>
+</div>
+<div id="reseller-keys" class="flex flex-col gap-2">
+<div class="p-4 rounded-xl bg-surface-container-low text-center font-body-sm text-body-sm text-on-surface-variant">Cargando claves…</div>
+</div>
+</div>
+<!-- C. Planes -->
+<div class="flex flex-col gap-space-sm" id="seccion-planes">
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-2"><span class="material-symbols-outlined text-primary text-[20px]">layers</span><h2 class="font-headline-sm text-headline-sm text-on-surface font-bold">Planes API Mayoristas</h2></div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Infraestructura B2B independiente de las membresías gamer.</span>
+</div>
+<div id="reseller-plans" class="flex flex-col gap-space-sm">
+<div class="p-4 rounded-xl bg-surface-container-low text-center font-body-sm text-body-sm text-on-surface-variant">Cargando planes…</div>
+</div>
+<div class="p-3 rounded-lg bg-surface-container flex items-start gap-2.5">
+<span class="material-symbols-outlined text-primary text-[18px] shrink-0 mt-0.5">info</span>
+<p id="reseller-contract-note" class="font-body-sm text-body-sm text-on-surface-variant">La contratación no está habilitada. No se simula ningún cobro ni activación.</p>
+</div>
+</div>
+<!-- D. Pedidos -->
+<div class="flex flex-col gap-space-sm" id="seccion-pedidos">
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-2"><span class="material-symbols-outlined text-primary text-[20px]">receipt_long</span><h2 class="font-headline-sm text-headline-sm text-on-surface font-bold">Pedidos API Recientes</h2></div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Datos reales</span>
+</div>
+<div class="flex flex-col gap-2">
+<div class="relative w-full">
+<span class="material-symbols-outlined absolute left-3 top-2.5 text-on-surface-variant text-[18px]">search</span>
+<input id="reseller-order-search" class="w-full pl-9 pr-3 py-2 rounded-lg bg-surface-container-low text-on-surface placeholder:text-on-surface-variant font-body-sm text-body-sm focus:outline-none focus:bg-surface-container transition-colors shadow-inner" placeholder="Buscar por ID de orden o UID..." type="text"/>
+</div>
+<div id="reseller-order-filters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+<button class="px-2.5 py-1 rounded-md bg-surface-container-highest text-on-surface font-label-sm text-label-sm font-semibold shrink-0" data-order-filter="" type="button">Todas</button>
+<button class="px-2.5 py-1 rounded-md bg-surface-container text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm shrink-0" data-order-filter="confirmada" type="button">Confirmadas</button>
+<button class="px-2.5 py-1 rounded-md bg-surface-container text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm shrink-0" data-order-filter="en_cola" type="button">En cola</button>
+<button class="px-2.5 py-1 rounded-md bg-surface-container text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm shrink-0" data-order-filter="rechazada" type="button">Rechazadas</button>
+</div>
+</div>
+<div id="reseller-orders" class="flex flex-col gap-2">
+<div class="p-4 rounded-xl bg-surface-container-low text-center font-body-sm text-body-sm text-on-surface-variant">Cargando pedidos…</div>
+</div>
+</div>
+<!-- E. Consumo -->
+<div class="flex flex-col gap-space-sm" id="seccion-consumo">
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-2"><span class="material-symbols-outlined text-tertiary text-[20px]">bar_chart</span><h2 class="font-headline-sm text-headline-sm text-on-surface font-bold">Consumo por Horas (Hoy)</h2></div>
+<span id="reseller-peak" class="font-label-sm text-label-sm text-tertiary font-bold">Sin pedidos</span>
+</div>
+<div class="p-4 rounded-xl bg-surface-container-low flex flex-col gap-4 shadow-md">
+<div id="reseller-chart" class="w-full h-32 flex items-end justify-between gap-1 pt-4"></div>
+<div class="flex items-center justify-between pt-2 border-t border-surface-container gap-2">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Pedidos registrados hoy: <b id="reseller-chart-orders">0</b></span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Cuota reservada: <b id="reseller-chart-quota">0</b></span>
+</div>
+<div id="reseller-daily" class="flex flex-col gap-1.5"></div>
+</div>
+</div>
+<!-- F. Documentación -->
+<div class="flex flex-col gap-space-sm mb-4" id="seccion-docs">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2"><span class="material-symbols-outlined text-primary text-[20px]">terminal</span><h2 class="font-headline-sm text-headline-sm text-on-surface font-bold">Documentación Rápida</h2></div>
+<span class="font-label-sm text-label-sm text-tertiary font-mono">API real</span>
+</div>
+<div class="p-3 rounded-lg bg-surface-container-low flex items-center justify-between gap-2 shadow-sm">
+<div class="flex items-center gap-2 min-w-0">
+<span class="px-2 py-0.5 rounded bg-surface-container-highest text-tertiary font-label-sm text-label-sm font-mono font-bold">BASE</span>
+<span id="reseller-api-base" class="font-label-sm text-label-sm text-on-surface font-mono truncate">/api</span>
+</div>
+<button class="text-on-surface-variant hover:text-primary transition-colors p-1" data-copy-target="reseller-api-base" type="button" title="Copiar URL base"><span class="material-symbols-outlined text-[17px]">content_copy</span></button>
+</div>
+<div class="grid grid-cols-1 gap-2">
+<div class="p-3 rounded-lg bg-surface-container-low shadow-sm">
+<div class="flex items-center gap-2"><span class="px-1.5 py-0.5 rounded bg-tertiary/15 text-tertiary font-label-sm font-mono">GET</span><code class="text-on-surface font-mono text-[12px]">/api/license</code></div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Devuelve la licencia y la cuota de la clave autenticada. Cabecera <code class="text-tertiary">X-API-Key</code> o <code class="text-tertiary">Authorization: Bearer</code>.</p>
+</div>
+<div class="p-3 rounded-lg bg-surface-container-low shadow-sm">
+<div class="flex items-center gap-2"><span class="px-1.5 py-0.5 rounded bg-primary/15 text-primary font-label-sm font-mono">POST</span><code class="text-on-surface font-mono text-[12px]">/api/orders</code></div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Registra un pedido. Parámetros reales: <code class="text-tertiary">uid</code>, <code class="text-tertiary">region</code>, <code class="text-tertiary">amount</code>, <code class="text-tertiary">idempotency_key</code>.</p>
+</div>
+<div class="p-3 rounded-lg bg-surface-container-low shadow-sm">
+<div class="flex items-center gap-2"><span class="px-1.5 py-0.5 rounded bg-primary/15 text-primary font-label-sm font-mono">POST</span><code class="text-on-surface font-mono text-[12px]">/api/send-likes</code></div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Alias de despacho con el mismo contrato. En modo simulado la respuesta incluye <code class="text-tertiary">confirmed: false</code>.</p>
+</div>
+</div>
+<div class="rounded-xl bg-surface-container-lowest p-3.5 flex flex-col gap-2 shadow-inner relative overflow-hidden font-mono text-body-sm text-body-sm">
+<div class="flex items-center justify-between pb-2 border-b border-surface-container-high/40">
+<span class="text-on-surface-variant text-[11px] font-sans font-semibold">Ejemplo cURL</span>
+<button class="flex items-center gap-1 text-primary hover:text-primary-fixed transition-colors text-[11px] font-sans" data-copy-target="reseller-curl" type="button"><span class="material-symbols-outlined text-[14px]">content_copy</span><span>Copiar</span></button>
+</div>
+<pre id="reseller-curl" class="overflow-x-auto text-[11px] leading-relaxed text-on-surface whitespace-pre-wrap"><code>curl -X POST https://griid.online/api/orders \
+  -H "X-API-Key: sec_..." \
+  -H "Content-Type: application/json" \
+  -d '{"uid":"123456789","region":"SAC","amount":10,"idempotency_key":"mi-clave-unica"}'</code></pre>
+</div>
+<a class="p-3.5 rounded-xl bg-surface-container-low hover:bg-surface-container flex items-center justify-between text-on-surface transition-all shadow-md group" href="/docs" target="_blank" rel="noreferrer">
+<div class="flex items-center gap-2.5"><span class="material-symbols-outlined text-tertiary text-[20px]">integration_instructions</span><span class="font-label-lg text-label-lg font-semibold">Abrir documentación interactiva (Swagger)</span></div>
+<span class="material-symbols-outlined text-[20px] text-primary">arrow_forward</span>
+</a>
+</div>
+</div>
+</div>
+<!-- Modal de nueva clave -->
+<div id="reseller-key-modal" class="hidden fixed inset-0 z-[80] bg-black/75 items-center justify-center p-4">
+<div class="w-full max-w-sm rounded-2xl bg-surface-container p-5 shadow-2xl border border-surface-container-high flex flex-col gap-3">
+<div class="flex items-center justify-between gap-2"><h2 class="font-headline-sm text-headline-sm font-bold">Emitir clave API</h2><button class="w-8 h-8 rounded-full bg-surface-container-high text-on-surface" id="reseller-key-close" type="button" aria-label="Cerrar">×</button></div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Ponle un nombre para identificar el backend que usará esta clave. Si ya tenías una, quedará invalidada al emitir la nueva.</p>
+<label class="font-label-sm text-label-sm text-on-surface-variant uppercase" for="reseller-key-name">Nombre de la clave</label>
+<input id="reseller-key-name" class="px-3 py-2.5 rounded-lg bg-surface-container-low text-on-surface font-body-md text-body-md focus:outline-none focus:ring-1 focus:ring-primary" maxlength="64" placeholder="Tienda principal" autocomplete="off"/>
+<p id="reseller-key-error" class="hidden font-body-sm text-body-sm text-error"></p>
+<div class="flex gap-2 pt-1">
+<button class="flex-1 py-2.5 rounded-lg bg-surface-container-high text-on-surface font-label-md text-label-md" id="reseller-key-cancel" type="button">Cancelar</button>
+<button class="flex-1 py-2.5 rounded-lg bg-gradient-to-r from-primary-container to-primary text-on-primary-container font-label-md text-label-md font-bold" id="reseller-key-submit" type="button">Emitir</button>
+</div>
+</div>
+</div>
+</main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-[#0e0e12]/90 backdrop-blur-xl shadow-[0_-4px_24px_rgba(0,0,0,0.6)]" data-active-classes="text-primary [&amp;_.indicator]:opacity-100"><div class="h-16 px-space-xs flex items-center justify-around relative"><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="inicio" href="#"><span class="material-symbols-outlined text-[24px]">sports_esports</span><span class="font-label-sm text-label-sm mt-0.5">Inicio</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="explorar" href="#"><span class="material-symbols-outlined text-[24px]">explore</span><span class="font-label-sm text-label-sm mt-0.5">Explorar</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><div class="flex items-center justify-center -translate-y-4 px-1"><a class="w-14 h-14 rounded-full bg-gradient-to-tr from-primary-container to-primary flex items-center justify-center text-on-primary-container shadow-[0_0_20px_rgba(245,158,11,0.5)] hover:shadow-[0_0_24px_rgba(245,158,11,0.8)] active:scale-95 transition-all" data-path="crear-publicacion" href="#"><span class="material-symbols-outlined text-[28px] font-bold">add</span></a></div><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="comunidad" href="#"><span class="material-symbols-outlined text-[24px]">groups</span><span class="font-label-sm text-label-sm mt-0.5">Comunidad</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors group" data-path="perfil" href="#"><div class="relative w-6 h-6 flex items-center justify-center"><img alt="Perfil" class="w-5 h-5 rounded-full object-cover ring-1 ring-outline/30 group-hover:ring-primary transition-all" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/></div><span class="font-label-sm text-label-sm mt-0.5">Perfil</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a></div></nav><script src="/v2/assets/stitch/bridge.js"></script><script>
+(function () {
+  "use strict";
+  var state = null;
+  var orderFilter = "";
+  var orderQuery = "";
+  function post(type, data) { parent.postMessage(Object.assign({ type: type, page: "api-reventa" }, data || {}), "*"); }
+  function esc(value) { return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[c]; }); }
+  function num(value) { return (Number(value) || 0).toLocaleString("es-CO"); }
+  function fmt(value) { if (!value) return "—"; var d = new Date(value); return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("es-CO", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }); }
+  function id(el) { return document.getElementById(el); }
+  function setText(el, value) { var node = id(el); if (node) node.textContent = value; }
+  function showToast(message) { post("stitch:toast", { message: message }); }
+  function statusClass(tone) { return tone === "ok" ? "bg-emerald-500/15 text-emerald-400" : tone === "warn" ? "bg-primary-container/20 text-primary" : tone === "bad" ? "bg-error-container/40 text-error" : "bg-surface-container-high text-on-surface-variant"; }
+  function statusLabel(license) {
+    if (!license) return "sin licencia";
+    return ({ active: "activa", expired: "vencida", revoked: "revocada", suspended: "suspendida", sin_clave: "sin clave" })[license.api_status] || license.api_status || "sin licencia";
+  }
+  function renderSummary(data) {
+    var license = data.license || null;
+    var plan = license && license.plan;
+    setText("reseller-plan-name", plan ? plan.name : "Sin licencia mayorista");
+    setText("reseller-license-status", statusLabel(license).toUpperCase());
+    var badge = id("reseller-badge");
+    if (badge) {
+      var licensed = Boolean(license && license.status === "active");
+      badge.textContent = licensed ? "Licencia activa" : license ? statusLabel(license) : "Sin licencia";
+      badge.className = "px-2 py-0.5 rounded-full " + (licensed ? "bg-emerald-500/15 text-emerald-400" : "bg-surface-container-high text-on-surface-variant") + " font-label-sm text-label-sm tracking-wider uppercase flex items-center gap-1";
+    }
+    setText("reseller-renewal", license && license.expires_at ? "Renovación / vencimiento: " + fmt(license.expires_at) : (license ? "Sin fecha de renovación registrada." : "Solicita la activación a soporte para empezar."));
+    var active = Boolean(license && license.api_status === "active");
+    setText("reseller-api-state", active ? "API activa" : license ? statusLabel(license) : "Sin API");
+    var dot = id("reseller-api-dot");
+    if (dot) dot.className = "w-2 h-2 rounded-full " + (active ? "bg-emerald-400" : license ? "bg-primary" : "bg-on-surface-variant");
+    var limit = Number((license && license.daily_limit) || 0);
+    var used = Number((license && license.reserved_today) || 0);
+    var remaining = Number((license && license.remaining_today) || 0);
+    setText("reseller-usage", num(used) + " / " + num(limit));
+    setText("reseller-limit", license ? num(limit) : "—");
+    setText("reseller-remaining", license ? num(remaining) : "—");
+    setText("reseller-quota-day", license && license.quota_day ? "Día: " + license.quota_day : "Sin cuota activa");
+    var progress = id("reseller-progress");
+    if (progress) progress.style.width = (limit > 0 ? Math.max(0, Math.min(100, Math.round(used * 100 / limit))) : 0) + "%";
+    var stats = data.stats || {};
+    setText("reseller-orders-today", num(stats.orders_today || 0));
+    var keys = Array.isArray(data.keys) ? data.keys : [];
+    setText("reseller-key-count", String(keys.filter(function (k) { return k.key_active; }).length));
+    setText("reseller-key-state", keys.some(function (k) { return k.key_active; }) ? "Clave activa" : "Sin emitir");
+    var btn = id("btn-nueva-clave");
+    if (btn) {
+      btn.disabled = !license || license.status === "revoked";
+      setText("btn-nueva-clave-label", keys.some(function (k) { return k.key_active; }) ? "Rotar clave" : "Nueva clave");
+    }
+    setText("reseller-contract-note", data.contract_note || "La contratación no está habilitada.");
+  }
+  function renderKeys(keys) {
+    var wrap = id("reseller-keys");
+    if (!wrap) return;
+    if (!keys.length) {
+      wrap.innerHTML = '<div class="p-4 rounded-xl bg-surface-container-low text-center font-body-sm text-body-sm text-on-surface-variant">No hay una clave emitida. Cuando tu licencia esté activa, emite una y guárdala en tu backend.</div>';
+      return;
+    }
+    wrap.innerHTML = keys.map(function (k) {
+      var status = k.key_active ? "ACTIVA" : (k.api_status === "revoked" ? "REVOCADA" : "SIN CLAVE");
+      var cls = k.key_active ? "bg-emerald-500/10 text-emerald-400" : "bg-error-container/30 text-error";
+      var masked = k.key_active && k.key_prefix ? "sec_" + esc(k.key_prefix) + "••••••••••••" : "Clave no emitida";
+      return '<div class="p-3.5 rounded-xl bg-surface-container-low flex flex-col gap-2.5 shadow-md">' +
+        '<div class="flex items-start justify-between gap-2"><div class="flex flex-col min-w-0"><div class="flex items-center gap-2 flex-wrap"><span class="font-label-lg text-label-lg text-on-surface font-semibold truncate">' + esc(k.plan ? "Licencia " + k.plan.name : "Licencia mayorista") + '</span><span class="px-2 py-0.5 rounded ' + cls + ' font-label-sm text-label-sm font-bold">' + status + '</span></div>' +
+        '<span class="font-body-sm text-body-sm text-on-surface-variant">Creada ' + esc(fmt(k.key_issued_at)) + ' · Último uso: ' + esc(k.last_used_at ? fmt(k.last_used_at) : "nunca") + '</span></div>' +
+        (k.key_active ? '<button class="text-error hover:bg-error-container/20 p-1.5 rounded-lg active:scale-90 transition-all" data-revoke-key="' + Number(k.license_id) + '" type="button" title="Revocar licencia"><span class="material-symbols-outlined text-[18px]">delete_forever</span></button>' : '') +
+        '</div><div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-surface-container-highest shadow-inner"><span class="font-label-sm text-label-sm text-tertiary font-mono tracking-wider truncate">' + masked + '</span>' +
+        (k.key_active ? '<button class="flex items-center gap-1 text-on-surface-variant hover:text-primary transition-colors active:scale-90 p-1" data-copy-text="' + esc(k.key_prefix ? "sec_" + k.key_prefix : "") + '" type="button"><span class="material-symbols-outlined text-[17px]">content_copy</span><span class="font-label-sm text-label-sm">Prefijo</span></button>' : '') +
+        '</div></div>';
+    }).join("");
+  }
+  function renderPlans(plans) {
+    var wrap = id("reseller-plans");
+    if (!wrap) return;
+    wrap.innerHTML = (plans || []).map(function (plan) {
+      var recommended = plan.recommended ? '<span class="px-2 py-0.5 rounded bg-primary-container text-on-primary-container font-label-sm text-label-sm uppercase font-bold tracking-wider shadow-sm">Recomendado</span>' : '';
+      var action = plan.current ? '<div class="w-full py-2.5 rounded-lg bg-emerald-500/15 text-emerald-400 font-label-sm text-label-sm font-bold flex items-center justify-center gap-1.5"><span class="material-symbols-outlined text-[18px]">verified</span>Plan actual</div>' : '<button class="w-full py-2.5 rounded-lg bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm font-bold opacity-60 cursor-not-allowed" disabled type="button">Contratación no habilitada</button>';
+      return '<div class="p-space-md rounded-xl bg-surface-container-low flex flex-col gap-3 shadow-md">' +
+        '<div class="flex items-start justify-between gap-2"><div class="flex flex-col min-w-0"><div class="flex items-center gap-2 flex-wrap"><span class="font-headline-sm text-headline-sm text-on-surface font-bold">' + esc(plan.name) + '</span>' + recommended + '</div><span class="font-body-sm text-body-sm text-on-surface-variant">' + esc(plan.tagline) + '</span></div><div class="flex items-baseline gap-1 shrink-0"><span class="font-headline-md text-headline-md text-on-surface font-bold">$' + Number(plan.price_usd) + '</span><span class="font-label-sm text-label-sm text-on-surface-variant">USD / mes</span></div></div>' +
+        '<div class="flex flex-col gap-1.5 py-1"><div class="flex items-center gap-2 text-on-surface-variant font-body-sm text-body-sm"><span class="material-symbols-outlined text-[16px] text-primary">check_circle</span><span>' + num(plan.requests_per_day) + ' peticiones / día</span></div></div>' +
+        action + (plan.current ? '' : '<p class="font-body-sm text-body-sm text-on-surface-variant">' + esc(plan.checkout_note || "") + '</p>') + '</div>';
+    }).join("");
+  }
+  function orderRows() {
+    var rows = (state && state.orders) || [];
+    var q = orderQuery.trim().toLowerCase();
+    return rows.filter(function (row) {
+      if (orderFilter && row.status !== orderFilter) return false;
+      if (!q) return true;
+      return (row.reference + " " + row.uid + " " + row.id).toLowerCase().indexOf(q) !== -1;
+    });
+  }
+  function renderOrders() {
+    var wrap = id("reseller-orders");
+    if (!wrap) return;
+    var rows = orderRows();
+    if (!rows.length) {
+      wrap.innerHTML = '<div class="p-4 rounded-xl bg-surface-container-low text-center font-body-sm text-body-sm text-on-surface-variant">' + ((state && state.orders && state.orders.length) ? "Ningún pedido coincide con el filtro." : "Todavía no hay pedidos API registrados. Cuando tu primera clave empiece a operar, aparecerán aquí con su estado real.") + '</div>';
+      return;
+    }
+    wrap.innerHTML = rows.map(function (row) {
+      return '<div class="p-3 rounded-lg bg-surface-container-low flex items-center justify-between gap-2 shadow-sm">' +
+        '<div class="flex items-center gap-2.5 min-w-0"><div class="w-9 h-9 rounded-lg bg-surface-container-high flex items-center justify-center text-primary shrink-0"><span class="material-symbols-outlined text-[18px]">receipt_long</span></div>' +
+        '<div class="flex flex-col min-w-0"><div class="flex items-center gap-1.5 flex-wrap"><span class="font-label-md text-label-md text-on-surface font-bold">' + esc(row.reference) + '</span><span class="font-label-sm text-label-sm text-on-surface-variant">· ' + esc(row.service) + '</span></div>' +
+        '<span class="font-body-sm text-body-sm text-on-surface-variant truncate">' + esc(row.uid) + ' · ' + esc(row.region || "sin región") + ' · ' + esc(fmt(row.created_at)) + '</span>' +
+        (row.response ? '<span class="font-body-sm text-body-sm text-error truncate">' + esc(row.response) + '</span>' : '') + '</div></div>' +
+        '<div class="flex flex-col items-end gap-1 shrink-0"><span class="px-2 py-0.5 rounded ' + statusClass(row.tone) + ' font-label-sm text-label-sm font-bold">' + esc(row.status_text) + '</span><span class="font-label-sm text-label-sm text-on-surface-variant">' + num(row.amount) + ' likes</span></div></div>';
+    }).join("");
+  }
+  function renderStats(stats) {
+    var data = stats || {};
+    var hours = data.hours || [];
+    var max = 1;
+    hours.forEach(function (h) { max = Math.max(max, Number(h.orders) || 0); });
+    var chart = id("reseller-chart");
+    if (chart) {
+      chart.innerHTML = hours.map(function (h) {
+        var value = Number(h.orders) || 0;
+        var height = value ? Math.max(8, Math.round(value * 100 / max)) : 3;
+        var color = value ? "bg-gradient-to-t from-primary-container to-primary shadow-[0_0_10px_rgba(245,158,11,0.5)]" : "bg-surface-container-highest";
+        return '<div class="flex-1 flex flex-col items-center gap-1 h-full justify-end"><div class="w-full max-w-[18px] ' + color + ' rounded-t" style="height:' + height + '%"></div><span class="font-label-sm text-label-sm text-on-surface-variant text-[9px]">' + String(h.hour).padStart(2, "0") + 'h</span></div>';
+      }).join("");
+    }
+    var peak = 0;
+    hours.forEach(function (h) { peak = Math.max(peak, Number(h.orders) || 0); });
+    setText("reseller-peak", peak ? "Pico: " + peak + " pedidos/h" : "Sin pedidos");
+    setText("reseller-chart-orders", String(Number(data.orders_today) || 0));
+    setText("reseller-chart-quota", num(data.quota_reserved_today || 0));
+    var daily = id("reseller-daily");
+    if (daily) {
+      daily.innerHTML = (data.daily || []).slice(-7).map(function (d) {
+        return '<div class="flex items-center justify-between text-on-surface-variant font-body-sm text-body-sm"><span>' + esc(d.date) + '</span><span>' + num(d.orders) + ' pedidos · ' + num(d.amount) + ' likes</span></div>';
+      }).join("");
+    }
+  }
+  function render(payload) {
+    state = payload || { license: null, keys: [], plans: [], orders: [], stats: {} };
+    if (state.api_base) applyDocsBase(state.api_base);
+    renderSummary(state);
+    renderKeys(state.keys || []);
+    renderPlans(state.plans || []);
+    renderOrders();
+    renderStats(state.stats || {});
+  }
+  function openKeyModal() {
+    var modal = id("reseller-key-modal");
+    if (!modal) return;
+    var err = id("reseller-key-error");
+    if (err) err.classList.add("hidden");
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+    var input = id("reseller-key-name");
+    if (input) { input.value = ""; input.focus(); }
+  }
+  function closeKeyModal() {
+    var modal = id("reseller-key-modal");
+    if (!modal) return;
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+  }
+  function submitKey() {
+    var input = id("reseller-key-name");
+    var err = id("reseller-key-error");
+    var name = input ? input.value.trim() : "";
+    if (!name) {
+      if (err) { err.textContent = "Escribe un nombre para la clave."; err.classList.remove("hidden"); }
+      return;
+    }
+    if (err) err.classList.add("hidden");
+    post("stitch:reseller-key-create", { name: name });
+  }
+  function applyDocsBase(base) {
+    setText("reseller-api-base", base);
+    var code = document.querySelector("#reseller-curl code");
+    if (code) {
+      code.textContent = "curl -X POST " + base + "/orders \\\n  -H \"X-API-Key: sec_...\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"uid\":\"123456789\",\"region\":\"SAC\",\"amount\":10,\"idempotency_key\":\"mi-clave-unica\"}'";
+    }
+  }
+  applyDocsBase("/api");
+  window.addEventListener("message", function (event) {
+    if (event.source !== window.parent) return;
+    var data = event.data || {};
+    if (data.type === "stitch:reseller") render(data.payload);
+    if (data.type === "stitch:reseller-key-created") {
+      var box = id("reseller-key-created");
+      var code = id("reseller-new-key");
+      if (box) { box.classList.remove("hidden"); box.classList.add("flex"); }
+      if (code) code.textContent = data.api_key || "";
+      closeKeyModal();
+      post("stitch:toast", { message: data.rotated ? "Clave rotada. La anterior ya no funciona." : "Clave emitida. Cópiala ahora." });
+    }
+    if (data.type === "stitch:reseller-error") {
+      var modal = id("reseller-key-modal");
+      if (modal && !modal.classList.contains("hidden")) {
+        var err = id("reseller-key-error");
+        if (err) { err.textContent = data.message || "No se pudo emitir la clave."; err.classList.remove("hidden"); }
+      } else {
+        post("stitch:toast", { message: data.message || "No se pudo completar la operación." });
+      }
+    }
+  });
+  document.addEventListener("click", function (event) {
+    var target = event.target;
+    if (target.closest("#btn-nueva-clave")) { event.preventDefault(); openKeyModal(); return; }
+    if (target.closest("#reseller-key-close") || target.closest("#reseller-key-cancel")) { event.preventDefault(); closeKeyModal(); return; }
+    if (target.closest("#reseller-key-submit")) { event.preventDefault(); submitKey(); return; }
+    var scroll = target.closest("[data-scroll]");
+    if (scroll) { event.preventDefault(); var section = id(scroll.getAttribute("data-scroll")); if (section) section.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    var revoke = target.closest("[data-revoke-key]");
+    if (revoke) { event.preventDefault(); if (window.confirm("¿Revocar la licencia? La clave y el acceso API quedarán desactivados.")) post("stitch:reseller-key-revoke", { id: Number(revoke.getAttribute("data-revoke-key")) }); return; }
+    var filter = target.closest("[data-order-filter]");
+    if (filter) {
+      event.preventDefault();
+      orderFilter = filter.getAttribute("data-order-filter") || "";
+      document.querySelectorAll("[data-order-filter]").forEach(function (b) { b.className = "px-2.5 py-1 rounded-md " + (b === filter ? "bg-surface-container-highest text-on-surface font-semibold" : "bg-surface-container text-on-surface-variant hover:text-on-surface") + " font-label-sm text-label-sm shrink-0"; });
+      renderOrders();
+      return;
+    }
+    var copy = target.closest("[data-copy-target], [data-copy-text]");
+    if (copy) {
+      event.preventDefault();
+      var text = copy.getAttribute("data-copy-text") || (id(copy.getAttribute("data-copy-target")) || {}).textContent || "";
+      text = text.trim();
+      if (navigator.clipboard && text) navigator.clipboard.writeText(text).then(function () { post("stitch:toast", { message: "Copiado" }); }).catch(function () { post("stitch:toast", { message: "No se pudo copiar" }); });
+      return;
+    }
+  });
+  document.addEventListener("input", function (event) {
+    if (event.target && event.target.id === "reseller-order-search") { orderQuery = event.target.value || ""; renderOrders(); }
+  });
+  document.addEventListener("submit", function (event) { event.preventDefault(); });
+})();
+</script></body></html>

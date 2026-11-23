@@ -30,9 +30,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import accounts, credits, missions, mod_ops, moderation, notifications as notifications_mod
-from . import plans, ranks, social_feed, social_graph, uploads
+from . import history as history_mod
+from . import plans, ranks, reseller, social_feed, social_graph, uploads
 from .config import settings
 from .db import (
+    ApiClient,
     AppNotification,
     ChatMessage,
     CommunitySpace,
@@ -41,6 +43,7 @@ from .db import (
     ConversationParticipant,
     CreditLedger,
     Follow,
+    LikeRequest,
     PlatformAudit,
     PostComment,
     PostLike,
@@ -448,6 +451,16 @@ class RewardIn(BaseModel):
     payload: str = ""
     stock: int = -1
     active: bool = True
+
+
+class ResellerKeyIn(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+
+
+class ResellerLicenseIn(BaseModel):
+    user_id: int
+    plan_code: str
+    days: int = Field(default=365, ge=1, le=3650)
 
 
 router = APIRouter(prefix="/api/v2", tags=["griid2"])
@@ -1635,6 +1648,305 @@ def plan_checkout(code: str, auth: Auth = Depends(csrf_required)) -> dict:
     if not url:
         raise _error("pasarela_sin_url", "La pasarela no devolvio una URL de cobro.", 503)
     return {"ok": True, "url": url}
+
+
+# --------------------------------------------------------------------------- #
+# API Reventa (M115): licencia, claves, pedidos y consumo reales
+# --------------------------------------------------------------------------- #
+def _reseller_clients(session: Session, user_id: int) -> list[ApiClient]:
+    return list(
+        session.execute(
+            select(ApiClient)
+            .where(ApiClient.owner_user_id == int(user_id))
+            .order_by(ApiClient.id.asc())
+        ).scalars()
+    )
+
+
+def _reseller_primary(clients: list[ApiClient]) -> ApiClient | None:
+    for client in clients:
+        if client.active and client.revoked_at is None and client.license_status == "active":
+            return client
+    return clients[-1] if clients else None
+
+
+def _reseller_actor_condition(clients: list[ApiClient]):
+    """Pedidos del titular aunque haya rotado el nombre de la clave.
+
+    ``LikeRequest.actor`` guarda el nombre del cliente en el momento del
+    pedido, y ese nombre cambia al emitir una nueva clave. El prefijo estable
+    por ``owner_user_id`` conserva el historial anterior.
+    """
+    names = {client.name for client in clients if client.name}
+    patterns: list[str] = []
+    for client in clients:
+        if client.owner_user_id:
+            names.add(f"reseller-user-{client.owner_user_id}")
+            patterns.append(f"reseller-{client.owner_user_id}-%")
+    clauses = []
+    if names:
+        clauses.append(LikeRequest.actor.in_(names))
+    clauses.extend(LikeRequest.actor.like(pattern) for pattern in patterns)
+    return or_(*clauses) if clauses else None
+
+
+def _mask_uid(uid: str) -> str:
+    value = str(uid or "")
+    return f"UID ••••{value[-4:]}" if value else "UID no declarado"
+
+
+def _reseller_order_rows(
+    session: Session,
+    clients: list[ApiClient],
+    *,
+    q: str = "",
+    status: str = "",
+    limit: int = 100,
+) -> list[dict]:
+    from .domain import public_status_for
+
+    actor_condition = _reseller_actor_condition(clients)
+    if actor_condition is None:
+        return []
+    rows = list(
+        session.execute(
+            select(LikeRequest)
+            .where(actor_condition)
+            .order_by(LikeRequest.created_at.desc(), LikeRequest.id.desc())
+            .limit(max(1, min(int(limit), 200)))
+        ).scalars()
+    )
+    query = str(q or "").strip().lower()
+    wanted = str(status or "").strip().lower()
+    out: list[dict] = []
+    for row in rows:
+        public = public_status_for(row.status).value
+        if query and query not in str(row.id).lower() and query not in str(row.uid).lower():
+            continue
+        if wanted and public != wanted:
+            continue
+        out.append(
+            {
+                "id": int(row.id),
+                "reference": f"#ORD-{int(row.id):06d}",
+                "service": "Likes Free Fire",
+                "uid": _mask_uid(row.uid),
+                "region": row.region or "",
+                "created_at": _iso(row.created_at),
+                "amount": int(row.requested_amount or 0),
+                "status": public,
+                "status_text": history_mod.status_label(public),
+                "tone": history_mod.status_tone(public),
+                "confirmed": bool(row.is_confirmed),
+                "simulated": str(row.provenance or "").lower() in {"sample", "sandbox"},
+                "error_code": row.error_code or "",
+                "response": row.error_message or "",
+            }
+        )
+    return out
+
+
+def _reseller_stats(
+    session: Session, clients: list[ApiClient], *, days: int = 7
+) -> dict:
+    from .licenses import license_view
+
+    actor_condition = _reseller_actor_condition(clients)
+    now = _utcnow()
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    rows = []
+    if actor_condition is not None:
+        earliest = start - dt.timedelta(days=max(0, min(int(days), 30)) - 1)
+        rows = list(
+            session.execute(
+                select(LikeRequest)
+                .where(
+                    actor_condition,
+                    LikeRequest.created_at >= earliest,
+                )
+                .order_by(LikeRequest.created_at.asc())
+            ).scalars()
+        )
+    hours = [
+        {"hour": hour, "label": f"{hour:02d}:00", "orders": 0, "amount": 0}
+        for hour in range(24)
+    ]
+    daily: dict[str, dict] = {}
+    for row in rows:
+        moment = _aware(row.created_at)
+        if moment is None:
+            continue
+        key = moment.date().isoformat()
+        bucket = daily.setdefault(key, {"date": key, "orders": 0, "amount": 0})
+        bucket["orders"] += 1
+        bucket["amount"] += int(row.requested_amount or 0)
+        if moment.date() == now.date():
+            hours[moment.hour]["orders"] += 1
+            hours[moment.hour]["amount"] += int(row.requested_amount or 0)
+
+    primary = _reseller_primary(clients)
+    view = license_view(primary).to_dict() if primary else None
+    return {
+        "generated_at": now.isoformat(),
+        "hours": hours,
+        "daily": [daily[key] for key in sorted(daily)],
+        "orders_total": len(rows),
+        "orders_today": sum(1 for row in rows if _aware(row.created_at) and _aware(row.created_at).date() == now.date()),
+        "quota_reserved_today": int((view or {}).get("reserved_today", 0)),
+        "remaining_today": int((view or {}).get("remaining_today", 0)),
+        "daily_limit": int((view or {}).get("daily_limit", 0)),
+        "empty": not rows,
+    }
+
+
+def _reseller_payload(session: Session, auth: Auth) -> dict:
+    clients = _reseller_clients(session, auth.user.id)
+    primary = _reseller_primary(clients)
+    license_data = reseller.license_payload(primary) if primary else None
+    plans_data = [
+        {
+            **plan.to_dict(),
+            "current": bool(primary and primary.plan_tier == plan.code),
+            "checkout_enabled": False,
+            "checkout_note": "La contratacion mayorista aun no tiene pasarela habilitada.",
+        }
+        for plan in reseller.RESELLER_PLANS
+    ]
+    return {
+        "license": license_data,
+        "keys": [reseller.license_payload(client) for client in clients],
+        "plans": plans_data,
+        "orders": _reseller_order_rows(session, clients, limit=50),
+        "stats": _reseller_stats(session, clients),
+        "payment_enabled": False,
+        "contract_note": "Solicita la activacion a soporte. No se simula ningun cobro ni activacion.",
+    }
+
+
+@router.get("/reseller")
+def reseller_portal(
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    return _reseller_payload(session, auth)
+
+
+@router.get("/reseller/orders")
+def reseller_orders(
+    q: str = Query(""),
+    status: str = Query(""),
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    clients = _reseller_clients(session, auth.user.id)
+    return {"items": _reseller_order_rows(session, clients, q=q, status=status)}
+
+
+@router.get("/reseller/stats")
+def reseller_stats(
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    return _reseller_stats(session, _reseller_clients(session, auth.user.id))
+
+
+@router.post("/reseller/keys")
+def reseller_key_create(
+    payload: ResellerKeyIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    clients = _reseller_clients(session, auth.user.id)
+    primary = _reseller_primary(clients)
+    if primary is None:
+        raise _error(
+            "sin_licencia",
+            "No tienes una licencia mayorista. Solicita la activacion a soporte.",
+            409,
+        )
+    rotated = primary.key_issued_at is not None
+    try:
+        full_key, license_data = reseller.issue_key_for_license(
+            session, primary, name=payload.name
+        )
+    except reseller.ResellerError as exc:
+        raise _error(exc.code, exc.message, exc.status_code) from exc
+    return {
+        "ok": True,
+        "api_key": full_key,
+        "rotated": rotated,
+        "license": license_data,
+    }
+
+
+@router.post("/reseller/keys/{license_id}/revoke")
+def reseller_key_revoke(
+    license_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    client = session.get(ApiClient, int(license_id))
+    if client is None or client.owner_user_id != auth.user.id:
+        raise _error("no_existe", "Esa clave no pertenece a tu cuenta.", 404)
+    return {"ok": True, "license": reseller.revoke_key_for_license(session, client)}
+
+
+@router.post("/admin/reseller/license")
+def admin_reseller_license(
+    payload: ResellerLicenseIn,
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    try:
+        license_data = reseller.assign_license_to_user(
+            session,
+            user_id=payload.user_id,
+            plan_code=payload.plan_code,
+            days=payload.days,
+        )
+    except reseller.ResellerError as exc:
+        raise _error(exc.code, exc.message, exc.status_code) from exc
+    return {"ok": True, "license": license_data}
+
+
+@router.get("/history")
+def account_history(
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    requests = history_mod.for_user(session, auth.user, limit=50)
+    for row in requests:
+        row["uid"] = _mask_uid(row.get("uid", ""))
+    ledger_rows = list(
+        session.execute(
+            select(CreditLedger)
+            .where(CreditLedger.user_id == auth.user.id)
+            .order_by(CreditLedger.id.desc())
+            .limit(50)
+        ).scalars()
+    )
+    counts = social_feed.counts_for_user(session, int(auth.user.id))
+    return {
+        "balance": int(auth.user.credits_balance or 0),
+        "requests": requests,
+        "ledger": [
+            {
+                "id": int(row.id),
+                "reason": row.reason or "",
+                "amount": int(row.amount or 0),
+                "balance_after": int(row.balance_after or 0),
+                "reference": _mask_uid(row.reference or ""),
+                "created_at": _iso(row.created_at),
+            }
+            for row in ledger_rows
+        ],
+        "stats": {
+            **counts,
+            "credits": int(auth.user.credits_balance or 0),
+            "movements": len(ledger_rows),
+            "requests": len(requests),
+        },
+    }
 
 
 @router.get("/rewards")

@@ -175,6 +175,110 @@ export type Plan = {
 };
 
 
+export type ResellerPlan = {
+  code: string;
+  name: string;
+  requests_per_day: number;
+  price_usd: number;
+  tagline: string;
+  recommended: boolean;
+  current: boolean;
+  checkout_enabled: boolean;
+  checkout_note: string;
+};
+
+export type ResellerLicense = {
+  client_id: number;
+  license_id: number;
+  client_name: string;
+  plan_tier: string;
+  status: string;
+  expires_at: string;
+  daily_limit: number;
+  reserved_today: number;
+  remaining_today: number;
+  quota_day: string;
+  plan: { code: string; name: string; requests_per_day: number; price_usd: number; tagline: string; recommended: boolean } | null;
+  key_active: boolean;
+  key_prefix: string;
+  key_issued_at: string | null;
+  last_used_at: string | null;
+  api_status: string;
+};
+
+export type ResellerOrder = {
+  id: number;
+  reference: string;
+  service: string;
+  uid: string;
+  region: string;
+  created_at: string;
+  amount: number;
+  status: string;
+  status_text: string;
+  tone: string;
+  confirmed: boolean;
+  simulated: boolean;
+  error_code: string;
+  response: string;
+};
+
+export type ResellerStats = {
+  generated_at: string;
+  hours: Array<{ hour: number; label: string; orders: number; amount: number }>;
+  daily: Array<{ date: string; orders: number; amount: number }>;
+  orders_total: number;
+  orders_today: number;
+  quota_reserved_today: number;
+  remaining_today: number;
+  daily_limit: number;
+  empty: boolean;
+};
+
+export type ResellerPayload = {
+  license: ResellerLicense | null;
+  keys: ResellerLicense[];
+  plans: ResellerPlan[];
+  orders: ResellerOrder[];
+  stats: ResellerStats;
+  payment_enabled: boolean;
+  contract_note: string;
+};
+
+export type HistoryPayload = {
+  balance: number;
+  requests: Array<{
+    id: number;
+    uid: string;
+    region: string;
+    amount: number;
+    likes_added: number | null;
+    status: string;
+    status_text: string;
+    tone: string;
+    cost: number | null;
+    created_at: string;
+  }>;
+  ledger: Array<{
+    id: number;
+    reason: string;
+    amount: number;
+    balance_after: number;
+    reference: string;
+    created_at: string | null;
+  }>;
+  stats: {
+    posts: number;
+    in_feed: number;
+    likes: number;
+    followers: number;
+    following: number;
+    credits: number;
+    movements: number;
+    requests: number;
+  };
+};
+
 export type SpaceKind = "group" | "clan";
 
 export type SpaceMember = {
@@ -341,6 +445,17 @@ export const api = {
   wallet: () => request<{ balance: number; ledger: Array<{ id: number; reason: string; amount: number; balance_after: number; reference: string; created_at: string }> }>("/wallet"),
   plans: () => request<{ items: Plan[]; checkout_enabled: boolean; payment_mode: string; provider_authorized: boolean }>("/plans"),
   checkout: (code: string) => request<{ url: string }>(`/plans/${code}/checkout`, { method: "POST" }),
+  reseller: () => request<ResellerPayload>("/reseller"),
+  resellerOrders: (q = "", status = "") => {
+    const query = new URLSearchParams();
+    if (q) query.set("q", q);
+    if (status) query.set("status", status);
+    return request<{ items: ResellerOrder[] }>(`/reseller/orders${query.toString() ? `?${query.toString()}` : ""}`);
+  },
+  resellerStats: () => request<ResellerStats>("/reseller/stats"),
+  createResellerKey: (name: string) => request<{ ok: boolean; api_key: string; rotated: boolean; license: ResellerLicense }>("/reseller/keys", json({ name })),
+  revokeResellerKey: (id: number) => request<{ ok: boolean; license: ResellerLicense }>(`/reseller/keys/${id}/revoke`, { method: "POST" }),
+  history: () => request<HistoryPayload>("/history"),
   rewards: () => request<{ items: Reward[]; redemptions: Array<{ id: number; item_id: number; cost_credits: number; status: string; created_at: string }>; balance: number | null }>("/rewards"),
   redeem: (id: number, key: string) => request<{ balance: number; item: Reward; already_processed?: boolean }>(`/rewards/${id}/redeem`, json({ idempotency_key: key })),
   spaces: (params: { kind?: string; q?: string; category?: string } = {}) => {

@@ -31,6 +31,8 @@ import spaceGroupHtml from "../stitch/grupo.html?raw";
 import spaceClanHtml from "../stitch/clan.html?raw";
 import spaceChatHtml from "../stitch/space-chat.html?raw";
 import responsiveHtml from "../stitch/responsive.html?raw";
+import apiReventaHtml from "../stitch/api-reventa.html?raw";
+import historialHtml from "../stitch/historial.html?raw";
 
 export type StitchPage =
   | "inicio"
@@ -60,7 +62,9 @@ export type StitchPage =
   | "space-group"
   | "space-clan"
   | "space-chat"
-  | "responsive";
+  | "responsive"
+  | "api-reventa"
+  | "historial";
 
 const PAGES: Record<StitchPage, string> = {
   inicio: inicioHtml,
@@ -91,6 +95,8 @@ const PAGES: Record<StitchPage, string> = {
   "space-clan": spaceClanHtml,
   "space-chat": spaceChatHtml,
   responsive: responsiveHtml,
+  "api-reventa": apiReventaHtml,
+  historial: historialHtml,
 };
 
 type StitchMessage = {
@@ -114,6 +120,9 @@ type StitchMessage = {
   status?: string;
   applicationId?: number;
   kind?: string;
+  api_key?: string;
+  rotated?: boolean;
+  name?: string;
 };
 
 function ProfileImageDialog({
@@ -211,7 +220,8 @@ export function StitchFrame({ page }: { page: StitchPage }) {
     if (page === "space-create-selector" || page === "spaces") return "/comunidad";
     if (page === "perfil-publico") return "/perfiles";
     if (page === "perfiles") return "/comunidad";
-    if (page === "ajustes" || page === "billetera" || page === "recompensas" || page === "admin") return "/cuenta";
+    if (page === "ajustes" || page === "billetera" || page === "recompensas" || page === "admin" || page === "historial") return "/cuenta";
+    if (page === "api-reventa") return "/ajustes";
     if (page === "soporte") return "/ajustes";
     if (page === "chat") return "/chat";
     return "/";
@@ -340,6 +350,33 @@ export function StitchFrame({ page }: { page: StitchPage }) {
     }
   }, [chatId, chatPayload, postChat]);
 
+  const loadReseller = useCallback(async () => {
+    try {
+      const data = await api.reseller();
+      postChat({
+        type: "stitch:reseller",
+        payload: Object.assign({}, data, { api_base: `${window.location.origin}/api` }),
+      });
+    } catch (reason) {
+      postChat({
+        type: "stitch:reseller-error",
+        message: reason instanceof Error ? reason.message : "No se pudo cargar API Reventa.",
+      });
+    }
+  }, [postChat]);
+
+  const loadHistory = useCallback(async () => {
+    try {
+      const data = await api.history();
+      postChat({ type: "stitch:history", payload: data });
+    } catch (reason) {
+      postChat({
+        type: "stitch:history-error",
+        message: reason instanceof Error ? reason.message : "No se pudo cargar el historial.",
+      });
+    }
+  }, [postChat]);
+
   useEffect(() => {
     if (page !== "perfil-publico" || !id) {
       setProfile(null);
@@ -443,6 +480,34 @@ export function StitchFrame({ page }: { page: StitchPage }) {
               "*"
             );
           });
+        return;
+      }
+      if (data.type === "stitch:reseller-key-create" && data.name) {
+        void api.createResellerKey(data.name)
+          .then(async (result) => {
+            postChat({
+              type: "stitch:reseller-key-created",
+              api_key: result.api_key,
+              rotated: result.rotated,
+            });
+            await loadReseller();
+          })
+          .catch((reason) => postChat({
+            type: "stitch:reseller-error",
+            message: reason instanceof Error ? reason.message : "No se pudo emitir la clave.",
+          }));
+        return;
+      }
+      if (data.type === "stitch:reseller-key-revoke" && data.id) {
+        void api.revokeResellerKey(Number(data.id))
+          .then(async () => {
+            push("Licencia revocada", "success");
+            await loadReseller();
+          })
+          .catch((reason) => postChat({
+            type: "stitch:reseller-error",
+            message: reason instanceof Error ? reason.message : "No se pudo revocar la licencia.",
+          }));
         return;
       }
       if (data.type === "stitch:space-create" && data.space) {
@@ -613,7 +678,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [avatarFor, backFallback, chatId, loadChat, loadSpace, loadSpaceChat, logout, navigate, postChat, profile, push, spaceId, spacePayload]);
+  }, [avatarFor, backFallback, chatId, loadChat, loadReseller, loadSpace, loadSpaceChat, logout, navigate, postChat, profile, push, spaceId, spacePayload]);
 
   useEffect(() => {
     if (!ready) return;
@@ -698,6 +763,12 @@ export function StitchFrame({ page }: { page: StitchPage }) {
       active = false;
     };
   }, [ready, page, user]);
+
+  useEffect(() => {
+    if (!ready) return;
+    if (page === "api-reventa") void loadReseller();
+    if (page === "historial") void loadHistory();
+  }, [ready, page, loadReseller, loadHistory]);
 
   useEffect(() => {
     if (!ready) return;

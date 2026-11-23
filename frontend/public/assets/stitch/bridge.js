@@ -36,6 +36,8 @@
     directorio: "/v2/directorio",
     admin: "/v2/admin",
     billetera: "/v2/billetera",
+    historial: "/v2/historial",
+    "api-reventa": "/v2/api-reventa",
     entrar: "/v2/entrar",
     registro: "/v2/entrar?mode=register",
   };
@@ -1928,7 +1930,7 @@
     if (pathElement) {
       event.preventDefault();
       var path = pathElement.getAttribute("data-path");
-      var privatePaths = ["crear-publicacion", "mensajes", "notificaciones", "perfil", "perfil-propio", "cuenta", "ajustes-privacidad", "ajustes-notificaciones", "ajustes-apariencia", "ajustes-seguridad", "admin"];
+      var privatePaths = ["crear-publicacion", "mensajes", "notificaciones", "perfil", "perfil-propio", "cuenta", "historial", "api-reventa", "ajustes-privacidad", "ajustes-notificaciones", "ajustes-apariencia", "ajustes-seguridad", "admin"];
       if (path === "billetera" && !user) {
         go("/v2/entrar");
       } else if (!user && privatePaths.indexOf(path) !== -1) {
@@ -2066,5 +2068,9 @@
   });
 
   normalizeBackControls();
-  send("stitch:ready");
+  // Defer so page-specific listeners in scripts that follow this one are
+  // registered before the parent answers the ready handshake.
+  setTimeout(function () {
+    send("stitch:ready");
+  }, 0);
 })();

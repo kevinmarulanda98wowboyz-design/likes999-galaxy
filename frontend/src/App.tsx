@@ -41,6 +41,9 @@ export default function App() {
             <Route path="admin" element={<RequireAuth><StitchFrame page="admin" /></RequireAuth>} />
             <Route path="responsive" element={<StitchFrame page="responsive" />} />
             <Route path="cuenta" element={<RequireAuth><StitchFrame page="cuenta" /></RequireAuth>} />
+            <Route path="historial" element={<RequireAuth><StitchFrame page="historial" /></RequireAuth>} />
+            <Route path="api-reventa" element={<RequireAuth><StitchFrame page="api-reventa" /></RequireAuth>} />
+            <Route path="vendedores" element={<RequireAuth><StitchFrame page="api-reventa" /></RequireAuth>} />
             <Route path="ajustes" element={<RequireAuth><StitchFrame page="ajustes" /></RequireAuth>} />
             <Route path="chat" element={<RequireAuth><StitchFrame page="chat-inbox" /></RequireAuth>} />
             <Route path="chat/:id" element={<RequireAuth><StitchFrame page="chat" /></RequireAuth>} />

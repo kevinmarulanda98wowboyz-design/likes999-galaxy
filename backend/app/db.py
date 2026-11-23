@@ -244,6 +244,20 @@ class ApiClient(Base):
         DateTime(timezone=True), nullable=True
     )
 
+    # --- Portal API Reventa (M115) --------------------------------------- #
+    #: Cuenta web propietaria de esta licencia mayorista. ``NULL`` para las
+    #: claves administrativas o de API creadas antes de existir el portal.
+    owner_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True, index=True
+    )
+    #: Instante en que el titular recibio una clave visible. ``NULL`` en una
+    #: licencia aprovisionada pero aun sin clave emitida al usuario. La clave
+    #: en claro nunca se guarda; este campo solo distingue "sin emitir" de
+    #: "emitida y solo conocida por su titular".
+    key_issued_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
     # Integrity for freshly created databases. Existing databases keep working
     # (``create_all`` never alters a table) and are enforced in
     # ``app.licenses`` instead; that gap is documented, not hidden.
@@ -273,6 +287,8 @@ class ApiClient(Base):
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
             "last_used_at": self.last_used_at.isoformat() if self.last_used_at else None,
             "revoked_at": self.revoked_at.isoformat() if self.revoked_at else None,
+            "owner_user_id": self.owner_user_id,
+            "key_issued_at": self.key_issued_at.isoformat() if self.key_issued_at else None,
         }
 
 
@@ -2052,6 +2068,9 @@ _API_CLIENT_LICENSE_COLUMNS: dict[str, str] = {
     "quota_day": "VARCHAR(10) DEFAULT ''",
     "expires_at": "DATETIME",
     "updated_at": "DATETIME",
+    # M115: licencia mayorista ligada a una cuenta web y marca de emision.
+    "owner_user_id": "INTEGER",
+    "key_issued_at": "DATETIME",
 }
 
 
@@ -2116,6 +2135,13 @@ def _migrate_api_clients_license_columns() -> None:
             with _engine.begin() as conn:
                 conn.execute(text(f"ALTER TABLE api_clients ADD COLUMN {column} {ddl}"))
             logger.info("Migracion M65: anadida columna api_clients.%s", column)
+    with _engine.begin() as conn:
+        conn.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_api_clients_owner_user_id "
+                "ON api_clients (owner_user_id)"
+            )
+        )
 
 
 def _ensure_idempotency_unique_index() -> None:

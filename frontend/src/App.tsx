@@ -4,7 +4,6 @@ import { Layout, RequireAuth } from "./components/Layout";
 import { StitchFrame } from "./components/StitchFrame";
 import { SessionProvider } from "./lib/session";
 import { ToastProvider } from "./lib/toast";
-import { ChatPage } from "./pages/Chat";
 import { AuthPage } from "./pages/Auth";
 import { NotFoundPage } from "./pages/NotFound";
 import "./styles/app.css";
@@ -40,9 +39,9 @@ export default function App() {
             <Route path="admin" element={<StitchFrame page="admin" />} />
             <Route path="cuenta" element={<StitchFrame page="cuenta" />} />
             <Route path="ajustes" element={<StitchFrame page="ajustes" />} />
+            <Route path="chat" element={<RequireAuth><StitchFrame page="chat-inbox" /></RequireAuth>} />
+            <Route path="chat/:id" element={<RequireAuth><StitchFrame page="chat" /></RequireAuth>} />
             <Route element={<Layout />}>
-              <Route path="chat" element={<RequireAuth><ChatPage /></RequireAuth>} />
-              <Route path="chat/:id" element={<RequireAuth><ChatPage /></RequireAuth>} />
               <Route path="posts/:id" element={<Navigate to="/comunidad" replace />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>

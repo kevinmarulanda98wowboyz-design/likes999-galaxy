@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { api, avatarFor, coverFor, type User } from "../lib/api";
+import { api, avatarFor, coverFor, type Conversation, type User } from "../lib/api";
 import { useSession } from "../lib/session";
 import { useToast } from "../lib/toast";
 import inicioHtml from "../stitch/inicio.html?raw";
@@ -20,6 +20,8 @@ import misionesHtml from "../stitch/misiones.html?raw";
 import torneosHtml from "../stitch/torneos.html?raw";
 import soporteHtml from "../stitch/soporte.html?raw";
 import adminHtml from "../stitch/admin.html?raw";
+import chatHtml from "../stitch/chat.html?raw";
+import chatInboxHtml from "../stitch/chat-inbox.html?raw";
 
 export type StitchPage =
   | "inicio"
@@ -38,7 +40,9 @@ export type StitchPage =
   | "misiones"
   | "torneos"
   | "soporte"
-  | "admin";
+  | "admin"
+  | "chat"
+  | "chat-inbox";
 
 const PAGES: Record<StitchPage, string> = {
   inicio: inicioHtml,
@@ -58,6 +62,8 @@ const PAGES: Record<StitchPage, string> = {
   torneos: torneosHtml,
   soporte: soporteHtml,
   admin: adminHtml,
+  chat: chatHtml,
+  "chat-inbox": chatInboxHtml,
 };
 
 type StitchMessage = {
@@ -71,6 +77,9 @@ type StitchMessage = {
   payload?: unknown;
   items?: unknown[];
   unread?: number;
+  conversation?: unknown;
+  body?: string;
+  q?: string;
 };
 
 export function StitchFrame({ page }: { page: StitchPage }) {
@@ -82,6 +91,40 @@ export function StitchFrame({ page }: { page: StitchPage }) {
   const [ready, setReady] = useState(false);
   const [profile, setProfile] = useState<User | null>(null);
   const srcDoc = useMemo(() => PAGES[page], [page]);
+  const chatId = page === "chat" && id ? Number(id) : 0;
+  const searchTimer = useRef<number | undefined>(undefined);
+
+  const postChat = useCallback((data: Record<string, unknown>) => {
+    frameRef.current?.contentWindow?.postMessage(data, "*");
+  }, []);
+
+  const chatPayload = useCallback((conversation: Conversation) => ({
+    ...conversation,
+    other: {
+      ...conversation.other,
+      displayName: conversation.other.display_name,
+      avatarUrl: avatarFor(conversation.other),
+    },
+  }), []);
+
+  const loadChat = useCallback(async (showLoading = false) => {
+    if (!chatId) return;
+    if (showLoading) postChat({ type: "stitch:chat-loading" });
+    try {
+      const data = await api.messages(chatId);
+      postChat({
+        type: "stitch:chat",
+        conversation: chatPayload(data.conversation),
+        items: data.items,
+      });
+      await api.readConversation(chatId).catch(() => undefined);
+    } catch (reason) {
+      postChat({
+        type: "stitch:chat-error",
+        message: reason instanceof Error ? reason.message : "No se pudo cargar la conversación.",
+      });
+    }
+  }, [chatId, chatPayload, postChat]);
 
   useEffect(() => {
     if (page !== "perfil-publico" || !id) {
@@ -156,11 +199,58 @@ export function StitchFrame({ page }: { page: StitchPage }) {
               "*"
             );
           });
+        return;
+      }
+      if (data.type === "stitch:chat-retry") {
+        void loadChat(true);
+        return;
+      }
+      if (data.type === "stitch:chat-send" && chatId && data.body) {
+        const body = String(data.body).trim();
+        if (!body) return;
+        void api.sendMessage(chatId, body)
+          .then(async () => {
+            postChat({ type: "stitch:chat-sent" });
+            await loadChat(false);
+          })
+          .catch((reason) => {
+            postChat({
+              type: "stitch:chat-send-error",
+              body,
+              message: reason instanceof Error ? reason.message : "No se pudo enviar el mensaje.",
+            });
+          });
+        return;
+      }
+      if (data.type === "stitch:chat-start" && data.id) {
+        void api.startConversation(Number(data.id))
+          .then((result) => navigate(`/chat/${result.conversation.id}`))
+          .catch((reason) => push(reason instanceof Error ? reason.message : "No se pudo abrir el chat.", "error"));
+        return;
+      }
+      if (data.type === "stitch:chat-search") {
+        window.clearTimeout(searchTimer.current);
+        const query = String(data.q || "").trim();
+        if (query.length < 2) {
+          postChat({ type: "stitch:chat-people", items: [] });
+          return;
+        }
+        searchTimer.current = window.setTimeout(() => {
+          void api.userSearch(query)
+            .then((result) => {
+              postChat({
+                type: "stitch:chat-people",
+                items: result.items.map((person) => ({ ...person, avatarUrl: avatarFor(person) })),
+              });
+            })
+            .catch(() => postChat({ type: "stitch:chat-people", items: [] }));
+        }, 250);
+        return;
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [logout, navigate, profile, push]);
+  }, [avatarFor, chatId, loadChat, logout, navigate, postChat, profile, push]);
 
   useEffect(() => {
     if (!ready) return;
@@ -210,6 +300,38 @@ export function StitchFrame({ page }: { page: StitchPage }) {
       active = false;
     };
   }, [ready, page, user]);
+
+  useEffect(() => {
+    if (!ready || !chatId) return;
+    void loadChat(true);
+    const timer = window.setInterval(() => { void loadChat(false); }, 5000);
+    return () => window.clearInterval(timer);
+  }, [chatId, loadChat, ready]);
+
+  useEffect(() => {
+    if (!ready || (page !== "chat" && page !== "chat-inbox")) return;
+    let active = true;
+    const load = () => {
+      void api.conversations()
+        .then((data) => {
+          if (!active) return;
+          postChat({
+            type: "stitch:chat-conversations",
+            currentId: chatId,
+            items: data.items.map((conversation) => chatPayload(conversation)),
+          });
+        })
+        .catch(() => {
+          if (active) postChat({ type: "stitch:chat-inbox-error" });
+        });
+    };
+    load();
+    const timer = window.setInterval(load, 10000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [chatId, chatPayload, page, postChat, ready]);
 
   useEffect(() => {
     if (!ready) return;

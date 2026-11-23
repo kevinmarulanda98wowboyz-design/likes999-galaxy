@@ -157,6 +157,7 @@ export type ChatMessage = {
   body: string;
   sender_id: number;
   mine: boolean;
+  read?: boolean;
   created_at: string;
 };
 

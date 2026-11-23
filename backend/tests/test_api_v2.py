@@ -100,6 +100,63 @@ def test_story_chat_and_notifications(client):
     assert any(item["kind"] == "mensaje" for item in notices)
 
 
+def test_chat_search_read_state_and_access_control(client):
+    first = _register(client, "chat-reader@example.com", "Reader")
+    second = _register(client, "chat-peer@example.com", "Peer")
+    third = _register(client, "chat-outsider@example.com", "Outsider")
+
+    client.cookies.clear()
+    first = client.post(
+        "/api/v2/auth/login",
+        json={"email": "chat-reader@example.com", "password": "clave-segura-123"},
+    ).json()
+    conv = client.post(
+        "/api/v2/conversations",
+        json={"user_id": second["user"]["id"]},
+        headers=_headers(first["csrf"]),
+    )
+    assert conv.status_code == 201, conv.text
+    conversation_id = conv.json()["conversation"]["id"]
+    sent = client.post(
+        f"/api/v2/conversations/{conversation_id}/messages",
+        json={"body": "Mensaje persistente"},
+        headers=_headers(first["csrf"]),
+    )
+    assert sent.status_code == 201, sent.text
+    assert sent.json()["message"]["read"] is False
+
+    client.cookies.clear()
+    peer = client.post(
+        "/api/v2/auth/login",
+        json={"email": "chat-peer@example.com", "password": "clave-segura-123"},
+    ).json()
+    thread = client.get(f"/api/v2/conversations/{conversation_id}/messages").json()
+    assert thread["items"][0]["mine"] is False
+    assert thread["items"][0]["read"] is False
+    read = client.post(f"/api/v2/conversations/{conversation_id}/read", headers=_headers(peer["csrf"]))
+    assert read.status_code == 200, read.text
+
+    client.cookies.clear()
+    first = client.post(
+        "/api/v2/auth/login",
+        json={"email": "chat-reader@example.com", "password": "clave-segura-123"},
+    ).json()
+    thread = client.get(f"/api/v2/conversations/{conversation_id}/messages").json()
+    assert thread["items"][0]["mine"] is True
+    assert thread["items"][0]["read"] is True
+    assert len(client.get("/api/v2/conversations?q=Peer").json()["items"]) == 1
+    assert client.get("/api/v2/conversations?q=zzz").json()["items"] == []
+
+    client.cookies.clear()
+    client.post(
+        "/api/v2/auth/login",
+        json={"email": "chat-outsider@example.com", "password": "clave-segura-123"},
+    )
+    denied = client.get(f"/api/v2/conversations/{conversation_id}/messages")
+    assert denied.status_code == 404
+    assert client.get("/api/v2/conversations").json()["items"] == []
+
+
 def test_rewards_are_idempotent_and_balance_safe(client):
     first = _register(client, "reward@example.com", "Reward")
     admin = client.post(

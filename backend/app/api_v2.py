@@ -1757,7 +1757,9 @@ def _conversation_for_user(
 
 @router.get("/conversations")
 def conversations(
-    auth: Auth = Depends(auth_required), session: Session = Depends(get_session)
+    q: str = Query("", max_length=60),
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
 ) -> dict:
     ids = session.execute(
         select(ConversationParticipant.conversation_id).where(
@@ -1770,7 +1772,17 @@ def conversations(
         .order_by(Conversation.updated_at.desc())
         .limit(60)
     ).scalars().all()
-    return {"items": [_conversation_card(session, row, auth.user.id) for row in rows]}
+    items = [_conversation_card(session, row, auth.user.id) for row in rows]
+    term = q.strip().lower()
+    if term:
+        items = [
+            item
+            for item in items
+            if term in str(item["other"].get("display_name", "")).lower()
+            or term in str(item["other"].get("handle", "")).lower()
+            or term in str(item["last_message"]["body"] if item["last_message"] else "").lower()
+        ]
+    return {"items": items}
 
 
 @router.post("/conversations", status_code=201)
@@ -1810,6 +1822,13 @@ def conversation_messages(
     session: Session = Depends(get_session),
 ) -> dict:
     conv = _conversation_for_user(session, conversation_id, auth.user.id)
+    other_participant = session.execute(
+        select(ConversationParticipant).where(
+            ConversationParticipant.conversation_id == conv.id,
+            ConversationParticipant.user_id != auth.user.id,
+        )
+    ).scalar_one_or_none()
+    other_read_at = _aware(other_participant.last_read_at) if other_participant else None
     rows = session.execute(
         select(ChatMessage)
         .where(
@@ -1827,6 +1846,7 @@ def conversation_messages(
                 "body": row.body or "",
                 "sender_id": int(row.sender_id),
                 "mine": int(row.sender_id) == int(auth.user.id),
+                "read": bool(other_read_at and _aware(row.created_at) <= other_read_at),
                 "created_at": _iso(row.created_at),
             }
             for row in rows
@@ -1872,7 +1892,17 @@ def send_message(
         )
     _audit(session, actor_id=auth.user.id, action="chat.message", target_type="conversation", target_id=conv.id)
     session.commit()
-    return {"ok": True, "message": {"id": message.id, "body": message.body, "created_at": _iso(message.created_at)}}
+    return {
+        "ok": True,
+        "message": {
+            "id": message.id,
+            "body": message.body,
+            "sender_id": auth.user.id,
+            "mine": True,
+            "read": False,
+            "created_at": _iso(message.created_at),
+        },
+    }
 
 
 @router.post("/conversations/{conversation_id}/read")

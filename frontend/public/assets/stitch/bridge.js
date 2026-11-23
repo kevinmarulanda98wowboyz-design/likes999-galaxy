@@ -260,9 +260,330 @@
     });
   }
 
+  var chatPeer = null;
+  var chatIncomingTemplate = null;
+  var chatOutgoingTemplate = null;
+  var chatTimelineTemplate = null;
+
+  function clockTime(value) {
+    if (!value) return "";
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return "";
+    return date.toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function chatDate(value) {
+    if (!value) return "CONVERSACIÓN PRIVADA";
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return "CONVERSACIÓN PRIVADA";
+    var today = new Date();
+    if (date.toDateString() === today.toDateString()) return "HOY · CONVERSACIÓN PRIVADA";
+    return date.toLocaleDateString("es-CO", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase();
+  }
+
+  function captureChatTemplates() {
+    if (chatIncomingTemplate) return;
+    var thread = document.getElementById("chat-thread");
+    if (!thread) return;
+    chatIncomingTemplate = thread.querySelector('[data-chat-template="incoming"]')?.cloneNode(true) || null;
+    chatOutgoingTemplate = thread.querySelector('[data-chat-template="outgoing"]')?.cloneNode(true) || null;
+    chatTimelineTemplate = document.getElementById("chat-timeline")?.cloneNode(true) || null;
+  }
+
+  function setChatState(text, retry) {
+    var thread = document.getElementById("chat-thread");
+    if (!thread) return;
+    captureChatTemplates();
+    thread.innerHTML = "";
+    var box = document.createElement("div");
+    box.className =
+      "rounded-xl bg-surface-container-low p-6 text-center text-on-surface-variant font-body-md text-body-md flex flex-col items-center gap-2";
+    box.textContent = text;
+    if (retry) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "px-3 py-2 rounded-lg bg-primary-container text-on-primary-container font-label-md text-label-md font-bold";
+      button.textContent = "Reintentar";
+      button.addEventListener("click", function () { send("stitch:chat-retry"); });
+      box.appendChild(button);
+    }
+    thread.appendChild(box);
+  }
+
+  function applyChatPeer(conversation) {
+    var peer = conversation && conversation.other ? conversation.other : null;
+    chatPeer = peer;
+    if (!peer) return;
+    var name = document.getElementById("chat-peer-name");
+    if (name) name.textContent = peer.displayName || peer.display_name || "Jugador";
+    var uid = document.getElementById("chat-peer-uid");
+    if (uid) uid.textContent = peer.game_uid ? "UID: " + peer.game_uid : "ID: " + (peer.id || "");
+    var avatar = document.getElementById("chat-peer-avatar");
+    if (avatar && peer.avatarUrl) avatar.src = peer.avatarUrl;
+    var status = document.getElementById("chat-peer-status");
+    if (status) status.textContent = "Conversación privada";
+    var verified = document.querySelector("#chat-peer-name ~ .material-symbols-outlined");
+    if (verified) verified.style.display = peer.is_verified ? "" : "none";
+    var quick = document.getElementById("chat-quick-active");
+    if (quick && quick.lastChild) quick.lastChild.nodeValue = " " + (peer.displayName || peer.display_name || "Jugador") + " ";
+    document.querySelectorAll("[data-quick-static]").forEach(function (pill) { pill.style.display = "none"; });
+  }
+
+  function applyChatMessages(data) {
+    var thread = document.getElementById("chat-thread");
+    if (!thread) return;
+    captureChatTemplates();
+    var incoming = chatIncomingTemplate;
+    var outgoing = chatOutgoingTemplate;
+    var timeline = chatTimelineTemplate;
+    if (!incoming || !outgoing) return;
+    var messages = Array.isArray(data.items) ? data.items : [];
+    var peer = (data.conversation && data.conversation.other) || chatPeer || {};
+    var peerName = peer.displayName || peer.display_name || "Jugador";
+    var peerAvatar = peer.avatarUrl || peer.avatar || "/v2/assets/stitch/logo.png";
+    var input = document.getElementById("chat-input");
+    if (input) input.placeholder = "Escribe un mensaje táctico...";
+    applyChatPeer(data.conversation);
+    thread.innerHTML = "";
+    if (timeline) {
+      var badge = timeline.cloneNode(true);
+      badge.id = "chat-timeline";
+      var badgeText = badge.lastChild;
+      if (badgeText) badgeText.nodeValue = " " + chatDate(messages.length ? messages[messages.length - 1].created_at : "") + " ";
+      thread.appendChild(badge);
+    }
+    if (!messages.length) {
+      var empty = document.createElement("div");
+      empty.className =
+        "rounded-xl bg-surface-container-low p-6 text-center text-on-surface-variant font-body-md text-body-md";
+      empty.textContent = "Todavía no hay mensajes. Rompe el hielo.";
+      thread.appendChild(empty);
+      return;
+    }
+    messages.forEach(function (message) {
+      var node = (message.mine ? outgoing : incoming).cloneNode(true);
+      node.removeAttribute("data-chat-template");
+      node.setAttribute("data-message-id", String(message.id || ""));
+      var body = node.querySelector("p.font-body-md");
+      if (body) body.textContent = message.body || "";
+      var time = Array.from(node.querySelectorAll("span")).find(function (span) {
+        return /^\d{1,2}:\d{2}/.test((span.textContent || "").trim());
+      });
+      if (time) time.textContent = clockTime(message.created_at);
+      if (message.mine) {
+        var check = node.querySelector(".material-symbols-outlined");
+        if (check) {
+          check.textContent = message.read ? "done_all" : "done";
+          check.title = message.read ? "Leído" : "Enviado";
+          check.className = "material-symbols-outlined " + (message.read ? "text-tertiary" : "text-on-surface-variant") + " text-[16px]";
+        }
+      } else {
+        var avatar = node.querySelector("img");
+        if (avatar) avatar.src = peerAvatar;
+        var author = node.querySelector(".font-label-sm.text-primary");
+        if (author) author.textContent = peerName;
+      }
+      thread.appendChild(node);
+    });
+  }
+
+  function setInboxState(text) {
+    var state = document.getElementById("chat-inbox-state");
+    if (!state) return;
+    state.innerHTML = text
+      ? '<div class="rounded-xl bg-surface-container-low p-6 text-center text-on-surface-variant font-body-md text-body-md">' + text + "</div>"
+      : "";
+  }
+
+  function applyChatConversations(items, currentId, query) {
+    var list = document.getElementById("chat-conversations");
+    if (!list) return;
+    var template = list.querySelector('[data-chat-template="conversation"]');
+    if (!template) return;
+    list.querySelectorAll("[data-chat-row]").forEach(function (row) { row.remove(); });
+    var term = (query || "").trim().toLowerCase();
+    var visible = 0;
+    (Array.isArray(items) ? items : []).forEach(function (conversation) {
+      var peer = conversation.other || {};
+      var name = peer.displayName || peer.display_name || "Jugador";
+      var last = conversation.last_message ? conversation.last_message.body || "" : "Sin mensajes";
+      if (term && (name + " " + last).toLowerCase().indexOf(term) === -1) return;
+      var row = template.cloneNode(true);
+      row.removeAttribute("data-chat-template");
+      row.removeAttribute("class");
+      row.className =
+        "flex items-center gap-space-sm rounded-xl bg-surface-container p-3 shadow-md active:scale-[0.99] transition-all hover:bg-surface-container-high";
+      row.setAttribute("data-chat-row", "");
+      row.setAttribute("data-chat-id", String(conversation.id));
+      row.href = "#";
+      var avatar = row.querySelector("img");
+      if (avatar) avatar.src = peer.avatarUrl || peer.avatar || "/v2/assets/stitch/logo.png";
+      var nameEl = row.querySelector("[data-name]");
+      if (nameEl) nameEl.textContent = name;
+      var lastEl = row.querySelector("[data-last]");
+      if (lastEl) lastEl.textContent = last;
+      var timeEl = row.querySelector("[data-time]");
+      if (timeEl) timeEl.textContent = relativeTime(conversation.updated_at);
+      var unread = row.querySelector("[data-unread]");
+      if (unread) {
+        unread.textContent = String(conversation.unread || 0);
+        unread.style.display = conversation.unread ? "" : "none";
+      }
+      if (String(conversation.id) === String(currentId || "")) {
+        row.className += " ring-1 ring-primary/40";
+      }
+      list.appendChild(row);
+      visible += 1;
+    });
+    if (!visible) setInboxState(term ? "No hay conversaciones que coincidan." : "Todavía no tienes conversaciones. Busca un jugador para empezar.");
+    else setInboxState("");
+  }
+
+  function applyChatPeople(items) {
+    var section = document.getElementById("chat-people-section");
+    var list = document.getElementById("chat-people");
+    if (!section || !list) return;
+    var template = document.querySelector('[data-chat-template="person"]');
+    if (!template) return;
+    list.querySelectorAll("[data-person-id]").forEach(function (row) { row.remove(); });
+    var rows = Array.isArray(items) ? items : [];
+    var count = document.getElementById("chat-people-count");
+    if (count) count.textContent = String(rows.length);
+    section.classList.toggle("hidden", rows.length === 0);
+    rows.forEach(function (person) {
+      var row = template.cloneNode(true);
+      row.removeAttribute("data-chat-template");
+      row.removeAttribute("class");
+      row.className =
+        "flex items-center gap-space-sm rounded-xl bg-surface-container p-2.5 text-left active:scale-[0.99] transition-all hover:bg-surface-container-high";
+      row.setAttribute("data-person-id", String(person.id));
+      var avatar = row.querySelector("img");
+      if (avatar) avatar.src = person.avatarUrl || person.avatar || "/v2/assets/stitch/logo.png";
+      var name = row.querySelector("[data-name]");
+      if (name) name.textContent = person.display_name || person.handle || "Jugador";
+      var handle = row.querySelector("[data-handle]");
+      if (handle) handle.textContent = "@" + (person.handle || person.id);
+      list.appendChild(row);
+    });
+  }
+
+  function insertChatText(text) {
+    var input = document.getElementById("chat-input");
+    if (!input) return;
+    input.value = text;
+    input.focus();
+  }
+
+  function sendChatMessage() {
+    var input = document.getElementById("chat-input");
+    if (!input) return;
+    var body = input.value.trim();
+    if (!body) return;
+    input.value = "";
+    input.placeholder = "Enviando...";
+    send("stitch:chat-send", { body: body });
+  }
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.id === "chat-input") {
+      event.preventDefault();
+      sendChatMessage();
+    }
+  });
+
   document.addEventListener("click", function (event) {
     var target = event.target;
     if (!(target instanceof Element)) return;
+
+    if (target.closest("#send-msg-btn")) {
+      event.preventDefault();
+      sendChatMessage();
+      return;
+    }
+    if (target.closest("#chat-attach-btn")) {
+      event.preventDefault();
+      showToast("Adjuntos: pendiente de habilitar el almacenamiento de chat");
+      return;
+    }
+    if (target.closest("#chat-mic-btn")) {
+      event.preventDefault();
+      showToast("Notas de voz: pendiente de proveedor de audio");
+      return;
+    }
+    if (target.closest("#emoji-trigger")) {
+      event.preventDefault();
+      insertChatText("🔥 ");
+      return;
+    }
+    if (target.closest("#shortcut-code-btn")) {
+      event.preventDefault();
+      insertChatText("Código de sala: ");
+      return;
+    }
+    if (target.closest("#chip-sala")) {
+      event.preventDefault();
+      insertChatText("Clave de Sala FF: 49821 // Pass: 7788");
+      return;
+    }
+    if (target.closest("#chip-ready")) {
+      event.preventDefault();
+      insertChatText("¡Listo bro, ya estoy conectado en la sala de espera!");
+      return;
+    }
+    if (target.closest("#chip-discord")) {
+      event.preventDefault();
+      insertChatText("Entren al canal de voz táctico de escuadra 🎧");
+      return;
+    }
+    if (target.closest("#quick-challenge-btn") || target.closest("#chat-challenge-menu")) {
+      event.preventDefault();
+      insertChatText("⚔️ ¡Te reto formalmente a un 1v1 a headshots en Duelo de Escuadras!");
+      return;
+    }
+    if (target.closest("#menu-toggle-btn")) {
+      event.preventDefault();
+      var menu = document.getElementById("chat-context-menu");
+      if (menu) menu.classList.toggle("hidden");
+      return;
+    }
+    if (target.closest("#chat-view-profile")) {
+      event.preventDefault();
+      if (chatPeer && chatPeer.id) go("/v2/u/" + chatPeer.id);
+      return;
+    }
+    if (target.closest("#chat-mute")) {
+      event.preventDefault();
+      showToast("Conversación silenciada");
+      return;
+    }
+    var chatRow = target.closest("[data-chat-id]");
+    if (chatRow) {
+      event.preventDefault();
+      go("/v2/chat/" + chatRow.getAttribute("data-chat-id"));
+      return;
+    }
+    var person = target.closest("[data-person-id]");
+    if (person) {
+      event.preventDefault();
+      send("stitch:chat-start", { id: Number(person.getAttribute("data-person-id")) });
+      return;
+    }
+    if (target.closest("#chat-search-clear")) {
+      event.preventDefault();
+      var search = document.getElementById("chat-search");
+      if (search) {
+        search.value = "";
+        search.dispatchEvent(new Event("input", { bubbles: true }));
+        search.focus();
+      }
+      return;
+    }
+    if (target.closest("#new-chat-btn")) {
+      event.preventDefault();
+      var newSearch = document.getElementById("chat-search");
+      if (newSearch) newSearch.focus();
+      return;
+    }
 
     if (target.closest("#btn-logout")) {
       event.preventDefault();
@@ -436,6 +757,15 @@
     if (!(input instanceof HTMLInputElement)) return;
     if (input.id === "directory-search-input") filterList(input, "#directory-list > *");
     if (input.id === "griid-search-input") filterList(input, "main article, main [data-searchable]");
+    if (input.id === "chat-search") {
+      var clear = document.getElementById("chat-search-clear");
+      if (clear) clear.classList.toggle("hidden", !input.value.trim());
+      var term = input.value.trim();
+      document.querySelectorAll("[data-chat-row]").forEach(function (row) {
+        row.style.display = !term || (row.textContent || "").toLowerCase().indexOf(term.toLowerCase()) !== -1 ? "" : "none";
+      });
+      send("stitch:chat-search", { q: term });
+    }
   });
 
   document.addEventListener("submit", function (event) {
@@ -449,6 +779,26 @@
     if (data.type === "stitch:user") applyUser(data.user);
     if (data.type === "stitch:home") applyHome(data.payload);
     if (data.type === "stitch:notifications") applyNotifications(data.items, data.unread);
+    if (data.type === "stitch:chat-loading") setChatState("Cargando mensajes...");
+    if (data.type === "stitch:chat-error") setChatState(data.message || "No se pudo cargar la conversación.", true);
+    if (data.type === "stitch:chat") applyChatMessages(data);
+    if (data.type === "stitch:chat-conversations") {
+      applyChatConversations(data.items, data.currentId, document.getElementById("chat-search")?.value || "");
+    }
+    if (data.type === "stitch:chat-people") applyChatPeople(data.items);
+    if (data.type === "stitch:chat-inbox-error") setInboxState("No se pudieron cargar tus conversaciones. Intenta de nuevo.");
+    if (data.type === "stitch:chat-sent") {
+      var chatInput = document.getElementById("chat-input");
+      if (chatInput) chatInput.placeholder = "Escribe un mensaje táctico...";
+    }
+    if (data.type === "stitch:chat-send-error") {
+      var failedInput = document.getElementById("chat-input");
+      if (failedInput) {
+        failedInput.value = data.body || "";
+        failedInput.placeholder = "Escribe un mensaje táctico...";
+      }
+      showToast(data.message || "No se pudo enviar el mensaje");
+    }
     if (data.type === "stitch:claim-ok") {
       var points = document.getElementById("total-points");
       if (points) {

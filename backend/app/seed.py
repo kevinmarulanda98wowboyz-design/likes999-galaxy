@@ -33,13 +33,38 @@ from .db import SocialPost, User
 OFFICIAL_EMAIL = "oficial@griid.online"
 
 #: Nombre publico de la cuenta oficial.
-OFFICIAL_DISPLAY_NAME = BRAND.name
+OFFICIAL_DISPLAY_NAME = f"{BRAND.name} Oficial"
 
 #: Texto de bienvenida. Sin metricas: dice lo que la plataforma es y lo que no
 #: promete, que es justo el contrato de honestidad del resto del sitio.
 WELCOME_BODY = (
     f"Bienvenido a {BRAND.full_name}. Aqui la comunidad comparte sus partidas, "
     "sus rangos y sus envios. Sin metricas infladas: lo que ves es lo que hay."
+)
+
+#: Comunicados institucionales que acompanan a la bienvenida. Son contenido
+#: real de la casa: no crean likes, comentarios ni actividad de usuarios.
+OFFICIAL_POSTS: tuple[dict[str, str], ...] = (
+    {
+        "body": "Bienvenido a GRIID 2.0. Aquí encontrarás torneos, clanes, clips y una comunidad de Free Fire hecha para competir y compartir. Explora, únete y publica tu primera jugada.",
+        "media_url": "/v2/assets/stitch/spaces/group-banner.jpg",
+    },
+    {
+        "body": "Novedades de la temporada: perfiles verificados, espacios de grupo y clan, chat táctico y un feed con publicaciones reales. Seguimos construyendo GRIID contigo.",
+        "media_url": "/v2/assets/stitch/spaces/clan-banner.jpg",
+    },
+    {
+        "body": "Torneos GRIID: consulta la cartelera, inscríbete con tu escuadra y revisa las reglas antes de jugar. Los resultados y premios se publican solo cuando la organización los confirma.",
+        "media_url": "/v2/assets/stitch/avatar-3.png",
+    },
+    {
+        "body": "Recompensas y planes: los créditos, misiones y beneficios se acreditan únicamente por actividad válida dentro de la plataforma. No hay premios automáticos ni métricas infladas.",
+        "media_url": "/v2/assets/stitch/avatar-4.png",
+    },
+    {
+        "body": "Comunidad GRIID: respeto, cero spam y contenido de Free Fire. Si ves algo que no cumple las normas, usa las herramientas de reporte para que el equipo lo revise.",
+        "media_url": "/v2/assets/stitch/avatar-5.png",
+    },
 )
 
 
@@ -58,6 +83,9 @@ def ensure_official_account(session: Session) -> User:
     """
     user = _official_account(session)
     if user is not None:
+        user.display_name = OFFICIAL_DISPLAY_NAME
+        user.is_verified = True
+        session.commit()
         return user
 
     user = User(
@@ -77,6 +105,34 @@ def ensure_official_account(session: Session) -> User:
     session.add(user)
     session.commit()
     return user
+
+
+def ensure_official_posts(session: Session, user: User) -> int:
+    """Publica los comunicados que falten. Devuelve cuantos inserto."""
+    existing = set(
+        session.execute(
+            select(SocialPost.body).where(
+                SocialPost.user_id == user.id, SocialPost.is_official.is_(True)
+            )
+        ).scalars()
+    )
+    created = 0
+    for item in OFFICIAL_POSTS:
+        if item["body"] in existing:
+            continue
+        session.add(
+            SocialPost(
+                user_id=user.id,
+                body=item["body"],
+                media_url=item["media_url"],
+                is_official=True,
+                allow_feed_publish=True,
+                created_at=dt.datetime.now(dt.timezone.utc),
+            )
+        )
+        created += 1
+    session.commit()
+    return created
 
 
 def ensure_welcome_post(session: Session, user: User) -> SocialPost:
@@ -183,6 +239,7 @@ def seed(session: Session) -> None:
     """Siembra todo lo oficial. Es el unico punto de entrada que llama ``init_db``."""
     user = ensure_official_account(session)
     ensure_welcome_post(session, user)
+    ensure_official_posts(session, user)
     ensure_seed_accounts(session)
     # Escaparate de demostracion, **apagado por defecto**. Encendido con
     # ``LIKES999_DEMO_SEED``, rellena el podio y el Pase Epico con un grafo real

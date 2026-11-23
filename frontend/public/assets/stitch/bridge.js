@@ -170,6 +170,21 @@
     if (el && value !== undefined && value !== null) el.textContent = value;
   }
 
+  function iconButton(article, icon) {
+    return Array.from(article.querySelectorAll("button")).find(function (button) {
+      return button.querySelector(".material-symbols-outlined")?.textContent.trim() === icon;
+    });
+  }
+
+  function setButtonCount(article, icon, value) {
+    var button = iconButton(article, icon);
+    if (!button) return;
+    var glyph = button.querySelector(".material-symbols-outlined");
+    button.textContent = "";
+    if (glyph) button.appendChild(glyph);
+    button.appendChild(document.createTextNode(formatCount(value)));
+  }
+
   function applyPost(article, post) {
     if (!article || !post) return;
     var author = post.author || {};
@@ -179,17 +194,18 @@
     var body = article.querySelector("p.font-body-md");
     if (body && post.body) body.textContent = post.body;
     var time = Array.from(article.querySelectorAll("span")).find(function (el) {
-      return /^Hace /.test((el.textContent || "").trim());
+      return /^(Hace |Ahora$)/.test((el.textContent || "").trim());
     });
     if (time) time.textContent = relativeTime(post.created_at);
-    var likeButton = article.querySelector("button .text-error")?.closest("button") || article.querySelector(".like-btn");
-    var likeCount = likeButton?.querySelector("span:last-child");
-    if (likeCount) likeCount.textContent = formatCount(post.likes);
-    var commentButton = Array.from(article.querySelectorAll("button")).find(function (button) {
-      return button.querySelector(".material-symbols-outlined")?.textContent.trim() === "chat_bubble";
+    Array.from(article.querySelectorAll("span")).forEach(function (el) {
+      if (/^Rango /.test((el.textContent || "").trim())) el.remove();
     });
-    var commentCount = commentButton?.querySelector("span:last-child");
-    if (commentCount) commentCount.textContent = formatCount(post.comments_count);
+    var verified = Array.from(article.querySelectorAll(".material-symbols-outlined")).find(function (el) {
+      return (el.textContent || "").trim() === "verified";
+    });
+    if (verified) verified.style.display = post.is_official ? "" : "none";
+    setButtonCount(article, "favorite", post.likes);
+    setButtonCount(article, "chat_bubble", post.comments_count);
     var media = article.querySelector("div.relative.w-full.h-56, div.relative.w-full.rounded-lg");
     if (media) {
       var source = post.media_url || post.clip_poster_url || "";
@@ -198,8 +214,33 @@
       } else {
         var image = media.querySelector("img");
         if (image) image.src = source;
+        Array.from(media.querySelectorAll("button")).forEach(function (node) {
+          if ((node.textContent || "").indexOf("play_arrow") !== -1) node.remove();
+        });
+        Array.from(media.querySelectorAll("div")).forEach(function (node) {
+          var text = (node.textContent || "").trim();
+          if (/^\d+:\d+$/.test(text) || text === "play_arrow" || text.indexOf("videocam") === 0) node.remove();
+        });
       }
     }
+  }
+
+  function renderFeed(items) {
+    var container = document.querySelector("main article")?.parentElement;
+    if (!container) return;
+    var template = container.querySelector("article");
+    if (!template) return;
+    var feed = Array.isArray(items) ? items : [];
+    container.innerHTML = "";
+    if (!feed.length) {
+      container.innerHTML = '<div class="rounded-xl bg-surface-container p-6 text-center text-on-surface-variant font-body-md text-body-md">Aún no hay publicaciones. La actividad oficial aparecerá aquí.</div>';
+      return;
+    }
+    feed.forEach(function (post) {
+      var card = template.cloneNode(true);
+      applyPost(card, post);
+      container.appendChild(card);
+    });
   }
 
   function applyHome(payload) {
@@ -212,9 +253,7 @@
         }
       });
     }
-    if (payload.feed && payload.feed.length) {
-      applyPost(document.querySelector("main article"), payload.feed[0]);
-    }
+    if (payload.feed) renderFeed(payload.feed);
   }
 
   function applyNotifications(items, unread) {

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><base href="/v2/"/><link rel="stylesheet" href="/v2/assets/stitch/stitch.css"/><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/>
+
+<style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#131315;color:#e5e1e4;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body data-stitch-page="planes" class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen"><header class="fixed top-0 w-full z-50 pt-safe bg-[#0e0e12]/90 backdrop-blur-xl shadow-[0_4px_20px_rgba(0,0,0,0.5)]"><div class="h-16 px-margin flex items-center justify-between gap-space-xs"><div class="flex items-center gap-space-sm min-w-0 flex-1"><img alt="GRIID Logo" class="h-8 w-auto object-contain shrink-0" src="/v2/assets/stitch/original/bfbb4501c09d393d7cbc.jpg"/><div class="flex flex-col min-w-0"><span class="font-headline-sm text-headline-sm text-primary font-bold tracking-tight truncate leading-none uppercase">GRIID.online</span><span class="font-label-sm text-label-sm text-on-surface-variant truncate uppercase tracking-wider">TU COMUNIDAD FREE FIRE</span></div></div><div class="flex items-center gap-space-xs shrink-0"><a class="w-11 h-11 relative flex items-center justify-center rounded-lg hover:bg-surface-container transition-colors text-on-surface-variant hover:text-on-surface" data-path="notificaciones" href="#"><span class="material-symbols-outlined text-[22px]">notifications</span><span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-error ring-2 ring-[#0e0e12]"></span></a><a class="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container transition-colors text-on-surface-variant hover:text-on-surface" data-path="mensajes" href="#"><span class="material-symbols-outlined text-[22px]">chat_bubble</span></a><a class="w-11 h-11 flex items-center justify-center rounded-full hover:ring-2 hover:ring-primary transition-all p-0.5" data-path="perfil-propio" href="#"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-primary-container/40" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/></a></div></div></header><main class="flex flex-col relative w-full pt-16 pb-24 bg-surface min-h-screen"><div class="flex flex-col w-full px-margin pb-6">
+<!-- Sub-header de navegación de pantalla secundaria -->
+<div class="flex items-center justify-between py-space-sm mb-space-xs">
+<button aria-label="Volver atrás" class="w-10 h-10 -ml-2 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-primary active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[24px]">arrow_back_ios_new</span>
+</button>
+<h1 class="font-headline-md text-headline-md text-on-surface tracking-wide uppercase">Planes</h1>
+<button aria-label="Opciones" class="w-10 h-10 -mr-2 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-primary active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[24px]">more_vert</span>
+</button>
+</div>
+<!-- Hero: Corona de Estatus y Llamado Premium -->
+<div class="relative flex flex-col items-center text-center pt-space-xs pb-space-md">
+<!-- Resplandor ambiental de fondo -->
+<div class="absolute -top-6 w-48 h-48 rounded-full bg-primary-container/15 blur-3xl pointer-events-none"></div>
+<!-- Corona Dorada Iluminada -->
+<div class="relative w-16 h-16 flex items-center justify-center mb-space-sm">
+<div class="absolute inset-0 rounded-full bg-gradient-to-tr from-primary-container/20 to-primary/30 blur-md animate-pulse"></div>
+<div class="relative w-14 h-14 rounded-full bg-surface-container-high flex items-center justify-center shadow-[0_0_24px_rgba(245,158,11,0.35)]">
+<span class="material-symbols-outlined text-primary text-[32px]" style="font-variation-settings: 'FILL' 1;">workspace_premium</span>
+</div>
+</div>
+<!-- Título y Bajada de Élite -->
+<h2 class="font-headline-xl-mobile text-headline-xl-mobile text-on-surface tracking-tight max-w-[280px]">
+      Hazte Premium <br/>
+<span class="text-primary font-bold">y desbloquea más</span>
+</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs max-w-[290px]">
+      Acelera tu rango en Free Fire, badges dorados, salas exclusivas y recompensas sin límites.
+    </p>
+</div>
+<!-- Listado de Tarjetas de Planes -->
+<div class="flex flex-col gap-space-sm mt-space-xs" id="plans-container">
+<!-- Plan 1: Básico -->
+<div class="plan-card group relative flex items-center justify-between p-space-md rounded-xl bg-surface-container-low hover:bg-surface-container active:scale-[0.99] transition-all cursor-pointer shadow-md" role="button" tabindex="0">
+<div class="flex items-center gap-space-md min-w-0">
+<!-- Icono Básico -->
+<div class="w-12 h-12 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0 text-on-surface-variant group-hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-[26px]">local_fire_department</span>
+</div>
+<!-- Detalles -->
+<div class="flex flex-col min-w-0 text-left">
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold tracking-wide">Básico</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-surface-container-highest text-on-surface-variant uppercase tracking-wider">Estándar</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant mt-0.5 truncate">Funciones esenciales de perfil</span>
+<span class="font-label-sm text-label-sm text-primary mt-1 font-semibold">Gratis de por vida</span>
+</div>
+</div>
+<div class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0">
+<span class="material-symbols-outlined text-[20px]">chevron_right</span>
+</div>
+</div>
+<!-- Plan 2: Elite (Destacado Oficial según Lámina Maestra) -->
+<div class="plan-card selected-plan group relative flex items-center justify-between p-space-md rounded-xl bg-surface-container-high hover:bg-surface-bright active:scale-[0.99] transition-all cursor-pointer shadow-[0_0_20px_rgba(245,158,11,0.22)]" role="button" tabindex="0">
+<!-- Acento de resplandor perimetral -->
+<div class="absolute inset-0 rounded-xl bg-gradient-to-r from-primary-container/20 via-transparent to-primary/10 pointer-events-none"></div>
+<div class="flex items-center gap-space-md min-w-0 z-10">
+<!-- Icono Elite Resplandeciente -->
+<div class="w-12 h-12 rounded-lg bg-gradient-to-tr from-primary-container to-primary flex items-center justify-center shrink-0 text-on-primary-container shadow-[0_0_14px_rgba(245,158,11,0.45)]">
+<span class="material-symbols-outlined text-[26px]" style="font-variation-settings: 'FILL' 1;">military_tech</span>
+</div>
+<!-- Detalles -->
+<div class="flex flex-col min-w-0 text-left">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-headline-sm text-headline-sm text-primary font-bold tracking-wide">Elite</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-primary-container text-on-primary-container font-bold tracking-wider uppercase shadow-sm">
+              $2.99 / mes
+            </span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface mt-0.5 font-medium truncate">Beneficios exclusivos y torneos</span>
+<div class="flex items-center gap-1.5 mt-1 text-primary">
+<span class="material-symbols-outlined text-[14px]">verified</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-medium">Insignia dorada + 2x Puntos</span>
+</div>
+</div>
+</div>
+<div class="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-primary group-hover:bg-primary-container group-hover:text-on-primary-container group-hover:translate-x-0.5 transition-all shrink-0 z-10">
+<span class="material-symbols-outlined text-[20px]">chevron_right</span>
+</div>
+</div>
+<!-- Plan 3: Ultimate -->
+<div class="plan-card group relative flex items-center justify-between p-space-md rounded-xl bg-surface-container-low hover:bg-surface-container active:scale-[0.99] transition-all cursor-pointer shadow-md" role="button" tabindex="0">
+<div class="flex items-center gap-space-md min-w-0">
+<!-- Icono Ultimate Púrpura Eléctrico / Diamante -->
+<div class="w-12 h-12 rounded-lg bg-secondary-container flex items-center justify-center shrink-0 text-secondary group-hover:text-primary transition-colors shadow-sm">
+<span class="material-symbols-outlined text-[26px]" style="font-variation-settings: 'FILL' 1;">diamond</span>
+</div>
+<!-- Detalles -->
+<div class="flex flex-col min-w-0 text-left">
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold tracking-wide">Ultimate</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-surface-container-highest text-secondary font-bold tracking-wider uppercase">VIP</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant mt-0.5 truncate">Todo sin límites &amp; Prioridad total</span>
+<span class="font-label-sm text-label-sm text-secondary-fixed-dim mt-1 font-semibold">$5.99 / mes</span>
+</div>
+</div>
+<div class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0">
+<span class="material-symbols-outlined text-[20px]">chevron_right</span>
+</div>
+</div>
+</div>
+<!-- Botón de Acción Principal Directo (CTA) -->
+<div class="mt-space-lg flex flex-col gap-space-sm items-center">
+<button class="w-full py-3.5 px-space-md rounded-xl bg-gradient-to-r from-primary via-primary-container to-surface-tint text-on-primary font-headline-sm text-headline-sm font-bold uppercase tracking-wider shadow-[0_0_20px_rgba(245,158,11,0.4)] active:scale-[0.98] transition-all flex items-center justify-center gap-space-xs" type="button">
+<span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' 1;">bolt</span>
+<span>Suscribirme a Elite</span>
+</button>
+<!-- Comparar Planes Footer Link -->
+<button class="flex items-center justify-center gap-1.5 py-space-xs text-on-surface-variant hover:text-primary transition-colors active:scale-95" id="compare-btn" type="button">
+<span class="material-symbols-outlined text-[18px]">table_rows</span>
+<span class="font-label-lg text-label-lg font-semibold tracking-wide underline underline-offset-4 decoration-primary/40 hover:decoration-primary">
+        Comparar planes
+      </span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</div>
+<!-- Micro-panel desplegable de Beneficios Rápidos (Interacción nativa) -->
+<div class="mt-space-md p-space-md rounded-xl bg-surface-container-lowest flex flex-col gap-space-sm" id="quick-perks">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-bold">Ventajas GRIID Gamer</span>
+<span class="material-symbols-outlined text-primary text-[18px]">shield</span>
+</div>
+<div class="grid grid-cols-2 gap-space-sm pt-1">
+<div class="flex items-center gap-2 p-2 rounded-lg bg-surface-container-low">
+<span class="material-symbols-outlined text-primary text-[18px]">verified_user</span>
+<span class="font-body-sm text-body-sm text-on-surface truncate">Verificación de Nick</span>
+</div>
+<div class="flex items-center gap-2 p-2 rounded-lg bg-surface-container-low">
+<span class="material-symbols-outlined text-primary text-[18px]">swords</span>
+<span class="font-body-sm text-body-sm text-on-surface truncate">Salas y Torneos</span>
+</div>
+<div class="flex items-center gap-2 p-2 rounded-lg bg-surface-container-low">
+<span class="material-symbols-outlined text-primary text-[18px]">hotel_class</span>
+<span class="font-body-sm text-body-sm text-on-surface truncate">Medallas Doradas</span>
+</div>
+<div class="flex items-center gap-2 p-2 rounded-lg bg-surface-container-low">
+<span class="material-symbols-outlined text-primary text-[18px]">support_agent</span>
+<span class="font-body-sm text-body-sm text-on-surface truncate">Soporte VIP 24/7</span>
+</div>
+</div>
+</div>
+</div>
+</main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-[#0e0e12]/90 backdrop-blur-xl shadow-[0_-4px_24px_rgba(0,0,0,0.6)]" data-active-classes="text-primary [&amp;_.indicator]:opacity-100"><div class="h-16 px-space-xs flex items-center justify-around relative"><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="inicio" href="#"><span class="material-symbols-outlined text-[24px]">sports_esports</span><span class="font-label-sm text-label-sm mt-0.5">Inicio</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="explorar" href="#"><span class="material-symbols-outlined text-[24px]">explore</span><span class="font-label-sm text-label-sm mt-0.5">Explorar</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><div class="flex items-center justify-center -translate-y-4 px-1"><a class="w-14 h-14 rounded-full bg-gradient-to-tr from-primary-container to-primary flex items-center justify-center text-on-primary-container shadow-[0_0_20px_rgba(245,158,11,0.5)] hover:shadow-[0_0_24px_rgba(245,158,11,0.8)] active:scale-95 transition-all" data-path="crear-publicacion" href="#"><span class="material-symbols-outlined text-[28px] font-bold">add</span></a></div><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="comunidad" href="#"><span class="material-symbols-outlined text-[24px]">groups</span><span class="font-label-sm text-label-sm mt-0.5">Comunidad</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors group" data-path="perfil" href="#"><div class="relative w-6 h-6 flex items-center justify-center"><img alt="Perfil" class="w-5 h-5 rounded-full object-cover ring-1 ring-outline/30 group-hover:ring-primary transition-all" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/></div><span class="font-label-sm text-label-sm mt-0.5">Perfil</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a></div></nav><script src="/v2/assets/stitch/bridge.js"></script></body></html>

@@ -14,7 +14,8 @@ from fastapi import APIRouter, FastAPI
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-ROOT = Path(__file__).resolve().parents[1]
+_HERE = Path(__file__).resolve()
+ROOT = _HERE.parents[1] if (_HERE.parents[1] / "frontend" / "dist").exists() else _HERE.parents[2]
 DIST = ROOT / "frontend" / "dist"
 ASSETS = DIST / "assets"
 
@@ -27,7 +28,8 @@ V2_CSP = (
     "media-src 'self'; "
     "connect-src 'self'; "
     "form-action 'self'; "
-    "base-uri 'none'; "
+    "frame-src 'self'; "
+    "base-uri 'self'; "
     "frame-ancestors 'none'"
 )
 

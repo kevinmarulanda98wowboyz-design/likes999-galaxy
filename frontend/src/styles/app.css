@@ -729,3 +729,18 @@ h3 { font-size: 1.05rem; }
   .admin-row { flex-wrap: wrap; }
   .toast-stack { left: 16px; right: 16px; bottom: 82px; max-width: none; }
 }
+
+.stitch-shell {
+  min-height: 100dvh;
+  background: #131315;
+  display: flex;
+  justify-content: center;
+}
+.stitch-frame {
+  display: block;
+  width: 100%;
+  max-width: 600px;
+  height: 100dvh;
+  border: 0;
+  background: #131315;
+}

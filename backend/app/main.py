@@ -39,6 +39,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import accounts
+from . import api_v2
+from . import v2_surface
 from .banners import DEVELOPER
 from .brand import BRAND
 from . import account_page
@@ -203,6 +205,10 @@ app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 # M63: webhooks B2B. Montado aparte; las rutas exigen clave de API.
 app.include_router(webhook_router)
+
+# GRIID 2.0: API JSON aditiva. Las rutas HTML existentes no se modifican.
+app.include_router(api_v2.router)
+v2_surface.install(app)
 
 # M75: recursos graficos del tema de la consola (emblema, portadas e
 # inventario). Son ficheros del propio despliegue servidos desde

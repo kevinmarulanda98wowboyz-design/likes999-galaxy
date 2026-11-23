@@ -1,0 +1,278 @@
+"""Contract tests for the GRIID 2.0 /api/v2 BFF.
+
+These tests exercise the real FastAPI app, real SQLite schema and the real
+account/session/CSRF paths. They do not mock services.
+"""
+
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+import pytest
+
+from app.main import app
+
+
+@pytest.fixture()
+def client(temp_db):
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def _register(client: TestClient, email: str, name: str = "Jugador") -> dict:
+    response = client.post(
+        "/api/v2/auth/register",
+        json={
+            "email": email,
+            "password": "clave-segura-123",
+            "display_name": name,
+        },
+    )
+    assert response.status_code == 201, response.text
+    data = response.json()
+    assert data["csrf"]
+    return data
+
+
+def _headers(csrf: str) -> dict[str, str]:
+    return {"X-CSRF-Token": csrf}
+
+
+def test_register_session_and_feed(client):
+    first = _register(client, "uno@example.com", "Uno")
+    session = client.get("/api/v2/session").json()
+    assert session["authenticated"] is True
+    assert session["user"]["display_name"] == "Uno"
+    assert session["user"]["credits_balance"] == 20
+
+    created = client.post(
+        "/api/v2/posts",
+        json={"body": "Mi primera publicacion real", "allow_feed_publish": True},
+        headers=_headers(first["csrf"]),
+    )
+    assert created.status_code == 201, created.text
+    post = created.json()["post"]
+    assert post["body"] == "Mi primera publicacion real"
+    assert post["author"]["display_name"] == "Uno"
+
+    feed = client.get("/api/v2/feed").json()
+    assert any(item["id"] == post["id"] for item in feed["items"])
+
+
+def test_story_chat_and_notifications(client):
+    first = _register(client, "story@example.com", "Story")
+    second = _register(client, "chat@example.com", "Chat")
+    client.cookies.clear()
+    first = client.post(
+        "/api/v2/auth/login",
+        json={"email": "story@example.com", "password": "clave-segura-123"},
+    ).json()
+
+    story = client.post(
+        "/api/v2/stories",
+        json={"body": "Historia de prueba"},
+        headers=_headers(first["csrf"]),
+    )
+    assert story.status_code == 201, story.text
+    stories = client.get("/api/v2/stories").json()["items"]
+    assert any(item["body"] == "Historia de prueba" for item in stories)
+
+    conv = client.post(
+        "/api/v2/conversations",
+        json={"user_id": second["user"]["id"]},
+        headers=_headers(first["csrf"]),
+    )
+    assert conv.status_code == 201, conv.text
+    conversation_id = conv.json()["conversation"]["id"]
+    sent = client.post(
+        f"/api/v2/conversations/{conversation_id}/messages",
+        json={"body": "Hola desde el chat"},
+        headers=_headers(first["csrf"]),
+    )
+    assert sent.status_code == 201, sent.text
+
+    # The second account sees the unread message and a central notification.
+    client.cookies.clear()
+    client.post(
+        "/api/v2/auth/login",
+        json={"email": "chat@example.com", "password": "clave-segura-123"},
+    )
+    notices = client.get("/api/v2/notifications").json()["items"]
+    assert any(item["kind"] == "mensaje" for item in notices)
+
+
+def test_rewards_are_idempotent_and_balance_safe(client):
+    first = _register(client, "reward@example.com", "Reward")
+    admin = client.post(
+        "/api/v2/admin/login",
+        json={"username": "admin", "password": "test-admin-password"},
+    )
+    assert admin.status_code == 200, admin.text
+    admin_csrf = admin.json()["csrf"]
+    item = client.post(
+        "/api/v2/admin/rewards",
+        json={
+            "key": "test-badge",
+            "name": "Insignia de prueba",
+            "description": "Solo para el test",
+            "cost_credits": 5,
+            "kind": "badge",
+            "stock": 10,
+            "active": True,
+        },
+        headers=_headers(admin_csrf),
+    )
+    assert item.status_code == 201, item.text
+    item_id = item.json()["item"]["id"]
+
+    # Back to the player account.
+    client.cookies.clear()
+    login = client.post(
+        "/api/v2/auth/login",
+        json={"email": "reward@example.com", "password": "clave-segura-123"},
+    )
+    csrf = login.json()["csrf"]
+    redeemed = client.post(
+        f"/api/v2/rewards/{item_id}/redeem",
+        json={"idempotency_key": "reward-test-key-0001"},
+        headers=_headers(csrf),
+    )
+    assert redeemed.status_code == 200, redeemed.text
+    assert redeemed.json()["balance"] == 15
+
+    duplicate = client.post(
+        f"/api/v2/rewards/{item_id}/redeem",
+        json={"idempotency_key": "reward-test-key-0001"},
+        headers=_headers(csrf),
+    )
+    assert duplicate.status_code == 200
+    assert duplicate.json()["already_processed"] is True
+    wallet = client.get("/api/v2/wallet").json()
+    assert wallet["balance"] == 15
+
+
+def test_tournament_and_support_lifecycle(client):
+    first = _register(client, "torneo@example.com", "Torneo")
+    admin = client.post(
+        "/api/v2/admin/login",
+        json={"username": "admin", "password": "test-admin-password"},
+    )
+    admin_csrf = admin.json()["csrf"]
+    created = client.post(
+        "/api/v2/admin/tournaments",
+        json={
+            "slug": "copa-test",
+            "name": "Copa Test",
+            "description": "Torneo de prueba",
+            "mode": "squad",
+            "max_participants": 8,
+            "status": "open",
+        },
+        headers=_headers(admin_csrf),
+    )
+    assert created.status_code == 201, created.text
+    tournament_id = created.json()["tournament"]["id"]
+
+    client.cookies.clear()
+    login = client.post(
+        "/api/v2/auth/login",
+        json={"email": "torneo@example.com", "password": "clave-segura-123"},
+    )
+    csrf = login.json()["csrf"]
+    registered = client.post(
+        f"/api/v2/tournaments/{tournament_id}/register",
+        json={"team_name": "Equipo Test"},
+        headers=_headers(csrf),
+    )
+    assert registered.status_code == 200, registered.text
+    assert registered.json()["tournament"]["registered"] is True
+
+    ticket = client.post(
+        "/api/v2/support/tickets",
+        json={
+            "subject": "No puedo entrar",
+            "category": "cuenta",
+            "priority": "normal",
+            "body": "Necesito ayuda con mi cuenta.",
+        },
+        headers=_headers(csrf),
+    )
+    assert ticket.status_code == 201, ticket.text
+    ticket_id = ticket.json()["ticket"]["id"]
+
+    # Admin replies and the user can read the staff answer.
+    client.cookies.clear()
+    admin = client.post(
+        "/api/v2/admin/login",
+        json={"username": "admin", "password": "test-admin-password"},
+    )
+    admin_csrf = admin.json()["csrf"]
+    reply = client.post(
+        f"/api/v2/admin/tickets/{ticket_id}/reply",
+        json={"body": "Estamos revisando tu caso."},
+        headers=_headers(admin_csrf),
+    )
+    assert reply.status_code == 201, reply.text
+
+    client.cookies.clear()
+    client.post(
+        "/api/v2/auth/login",
+        json={"email": "torneo@example.com", "password": "clave-segura-123"},
+    )
+    detail = client.get(f"/api/v2/support/tickets/{ticket_id}")
+    assert detail.status_code == 200
+    assert any(message["is_staff"] for message in detail.json()["ticket"]["messages"])
+
+
+def test_csrf_is_required(client):
+    first = _register(client, "csrf@example.com", "CSRF")
+    response = client.post(
+        "/api/v2/posts",
+        json={"body": "Sin token"},
+    )
+    assert response.status_code == 403
+    assert response.json()["detail"]["code"] == "csrf"
+
+
+def test_account_settings_round_trip(client):
+    account = _register(client, "ajustes@example.com", "Ajustes")
+    options = client.get("/api/v2/account/options")
+    assert options.status_code == 200, options.text
+    catalog = options.json()
+    assert catalog["avatars"] and catalog["frames"] and catalog["covers"]
+    assert catalog["countries"] and catalog["play_styles"] and catalog["main_modes"]
+
+    updated = client.patch(
+        "/api/v2/account",
+        json={
+            "display_name": "Ajustes Nuevo",
+            "bio": "Jugador competitivo de Free Fire.",
+            "country": catalog["countries"][0]["key"],
+            "play_style": catalog["play_styles"][0]["key"],
+            "main_mode": catalog["main_modes"][0]["key"],
+            "squad": "Equipo Alpha",
+            "game_uid": "123456789",
+            "avatar": catalog["avatars"][0]["key"],
+            "frame": catalog["frames"][0]["key"],
+            "cover": catalog["covers"][0]["key"],
+            "is_private": True,
+        },
+        headers=_headers(account["csrf"]),
+    )
+    assert updated.status_code == 200, updated.text
+    user = updated.json()["user"]
+    assert user["display_name"] == "Ajustes Nuevo"
+    assert user["squad"] == "Equipo Alpha"
+    assert user["avatar"] == catalog["avatars"][0]["key"]
+
+    changed = client.post(
+        "/api/v2/account/password",
+        json={"current_password": "clave-segura-123", "new_password": "clave-nueva-456"},
+        headers=_headers(account["csrf"]),
+    )
+    assert changed.status_code == 200, changed.text
+    client.cookies.clear()
+    relogin = client.post(
+        "/api/v2/auth/login",
+        json={"email": "ajustes@example.com", "password": "clave-nueva-456"},
+    )
+    assert relogin.status_code == 200, relogin.text

@@ -51,3 +51,7 @@ backend/app/static/uploads/*
 # Capturas QA temporales (sin referencias en el codigo)
 backend/app/static/_tmpview/
 backend/app/static/design/_sheet.png
+
+# GRIID 2.0 SPA build artifacts
+frontend/node_modules/
+frontend/dist/

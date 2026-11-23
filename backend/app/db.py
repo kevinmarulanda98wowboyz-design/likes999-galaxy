@@ -319,7 +319,7 @@ class User(Base):
     #: Clave del avatar elegido (ver ``app.profile_page.AVATARS``). Vacio = el
     #: primero de la coleccion. Es una clave, no una ruta: no se guarda ningun
     #: fichero subido ni dato de imagen, solo el nombre de un dibujo del tema.
-    avatar: Mapped[str] = mapped_column(String(32), default="")
+    avatar: Mapped[str] = mapped_column(String(255), default="")
     #: Identidad declarada en el alta. ``display_name`` es el nombre publico que
     #: el jugador quiere que se vea; si lo deja vacio se usa el de pila. No son
     #: credenciales ni se usan para autenticar: solo para saludar y firmar.
@@ -332,7 +332,7 @@ class User(Base):
     #: Clave de la portada elegida (ver ``app.profile_page.COVERS``). Vacio = la
     #: primera del catalogo. Igual que ``avatar``: es una clave del tema, no una
     #: imagen subida, asi que no se guarda ningun fichero del usuario.
-    cover: Mapped[str] = mapped_column(String(32), default="")
+    cover: Mapped[str] = mapped_column(String(255), default="")
     #: Ficha de jugador que el usuario rellena a mano: pais, estilo, modo,
     #: escuadra y UID declarado. Son datos de presentacion, nunca la consulta
     #: real a la fuente. Vacio = el campo no se muestra en el perfil.
@@ -1882,12 +1882,12 @@ def _apply_lightweight_migrations() -> None:
 #: Columnas que el perfil (M88) anade a ``users``. Mismo contrato que las de
 #: ``api_clients``: solo se anaden si faltan, nunca se reescribe una fila.
 _USER_PROFILE_COLUMNS: dict[str, str] = {
-    "avatar": "VARCHAR(32) DEFAULT ''",
+    "avatar": "VARCHAR(255) DEFAULT ''",
     "first_name": "VARCHAR(60) DEFAULT ''",
     "last_name": "VARCHAR(60) DEFAULT ''",
     "display_name": "VARCHAR(60) DEFAULT ''",
     "bio": "VARCHAR(280) DEFAULT ''",
-    "cover": "VARCHAR(32) DEFAULT ''",
+    "cover": "VARCHAR(255) DEFAULT ''",
     "country": "VARCHAR(2) DEFAULT ''",
     "play_style": "VARCHAR(16) DEFAULT ''",
     "main_mode": "VARCHAR(12) DEFAULT ''",

@@ -453,3 +453,72 @@ def test_groups_and_clans_persistence_permissions_and_chat(client):
     client.cookies.clear()
     anonymous = client.get(f"/api/v2/spaces/{clan_id}/messages")
     assert anonymous.status_code == 401
+
+
+def test_profile_avatar_upload_is_persisted_and_validated(client):
+    import base64
+
+    account = _register(client, "avatar@example.com", "Avatar")
+    png = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    )
+    uploaded = client.post(
+        "/api/v2/uploads/image",
+        files={"file": ("avatar.png", png, "image/png")},
+        headers=_headers(account["csrf"]),
+    )
+    assert uploaded.status_code == 200, uploaded.text
+    url = uploaded.json()["url"]
+    assert url.startswith("/static/uploads/")
+
+    saved = client.patch(
+        "/api/v2/account",
+        json={"avatar_url": url},
+        headers=_headers(account["csrf"]),
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["user"]["avatar"] == url
+
+    _login(client, "avatar@example.com")
+    session = client.get("/api/v2/session").json()
+    assert session["user"]["avatar"] == url
+
+    rejected = client.patch(
+        "/api/v2/account",
+        json={"avatar_url": "/static/uploads/../etc/passwd"},
+        headers=_headers(_login(client, "avatar@example.com")["csrf"]),
+    )
+    assert rejected.status_code == 422
+
+
+def test_clan_tag_is_unique_and_owner_can_delete_space(client):
+    owner = _register(client, "space-delete@example.com", "Delete Owner")
+    clan = client.post(
+        "/api/v2/spaces",
+        json={"kind": "clan", "name": "Clan Original", "tag": "TAG1"},
+        headers=_headers(owner["csrf"]),
+    )
+    assert clan.status_code == 201, clan.text
+    duplicate = client.post(
+        "/api/v2/spaces",
+        json={"kind": "clan", "name": "Clan Duplicado", "tag": "TAG1"},
+        headers=_headers(owner["csrf"]),
+    )
+    assert duplicate.status_code == 409
+
+    group = client.post(
+        "/api/v2/spaces",
+        json={"kind": "group", "name": "Grupo Temporal"},
+        headers=_headers(owner["csrf"]),
+    )
+    assert group.status_code == 201, group.text
+    group_id = group.json()["space"]["id"]
+
+    outsider = _register(client, "space-delete-outsider@example.com", "Outsider")
+    denied = client.delete(f"/api/v2/spaces/{group_id}", headers=_headers(outsider["csrf"]))
+    assert denied.status_code == 403
+
+    owner = _login(client, "space-delete@example.com")
+    deleted = client.delete(f"/api/v2/spaces/{group_id}", headers=_headers(owner["csrf"]))
+    assert deleted.status_code == 200, deleted.text
+    assert client.get(f"/api/v2/spaces/{group_id}").status_code == 404

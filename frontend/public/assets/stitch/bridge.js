@@ -10,8 +10,8 @@
     comunidad: "/v2/comunidad",
     explorar: "/v2/explorar",
     perfiles: "/v2/perfiles",
-    perfil: "/v2/u/1",
-    "perfil-propio": "/v2/u/1",
+    perfil: "/v2/cuenta",
+    "perfil-propio": "/v2/cuenta",
     notificaciones: "/v2/notificaciones",
     mensajes: "/v2/chat",
     "crear-publicacion": "/v2/crear",
@@ -403,9 +403,7 @@
   function applyChatConversations(items, currentId, query) {
     var list = document.getElementById("chat-conversations");
     if (!list) return;
-    var template = list.querySelector('[data-chat-template="conversation"]');
-    if (!template) return;
-    list.querySelectorAll("[data-chat-row]").forEach(function (row) { row.remove(); });
+    list.querySelectorAll("[data-chat-sample], [data-chat-row]").forEach(function (row) { row.remove(); });
     var term = (query || "").trim().toLowerCase();
     var visible = 0;
     (Array.isArray(items) ? items : []).forEach(function (conversation) {
@@ -413,35 +411,55 @@
       var name = peer.displayName || peer.display_name || "Jugador";
       var last = conversation.last_message ? conversation.last_message.body || "" : "Sin mensajes";
       if (term && (name + " " + last).toLowerCase().indexOf(term) === -1) return;
-      var row = template.cloneNode(true);
-      row.removeAttribute("data-chat-template");
-      row.removeAttribute("class");
-      row.className =
-        "flex items-center gap-space-sm rounded-xl bg-surface-container p-3 shadow-md active:scale-[0.99] transition-all hover:bg-surface-container-high";
+      var row = document.createElement("a");
+      row.href = "#";
+      row.className = "flex items-center gap-3 rounded-xl bg-surface-container p-3 shadow-md active:scale-[0.99] transition-all hover:bg-surface-container-high";
       row.setAttribute("data-chat-row", "");
       row.setAttribute("data-chat-id", String(conversation.id));
-      row.href = "#";
-      var avatar = row.querySelector("img");
-      if (avatar) avatar.src = peer.avatarUrl || peer.avatar || "/v2/assets/stitch/logo.png";
-      var nameEl = row.querySelector("[data-name]");
-      if (nameEl) nameEl.textContent = name;
-      var lastEl = row.querySelector("[data-last]");
-      if (lastEl) lastEl.textContent = last;
-      var timeEl = row.querySelector("[data-time]");
-      if (timeEl) timeEl.textContent = relativeTime(conversation.updated_at);
-      var unread = row.querySelector("[data-unread]");
-      if (unread) {
-        unread.textContent = String(conversation.unread || 0);
-        unread.style.display = conversation.unread ? "" : "none";
+      var avatar = document.createElement("img");
+      avatar.className = "w-11 h-11 rounded-full object-cover";
+      avatar.src = peer.avatarUrl || peer.avatar || "/v2/assets/stitch/logo.png";
+      avatar.alt = name;
+      var body = document.createElement("div");
+      body.className = "flex-1 min-w-0";
+      var top = document.createElement("div");
+      top.className = "flex items-center justify-between gap-2";
+      var nameEl = document.createElement("span");
+      nameEl.className = "font-label-md text-label-md text-on-surface font-bold truncate";
+      nameEl.textContent = name;
+      var timeEl = document.createElement("span");
+      timeEl.className = "font-label-sm text-label-sm text-on-surface-variant shrink-0";
+      timeEl.textContent = relativeTime(conversation.updated_at);
+      top.appendChild(nameEl); top.appendChild(timeEl);
+      var bottom = document.createElement("div");
+      bottom.className = "flex items-center justify-between gap-2 mt-0.5";
+      var lastEl = document.createElement("span");
+      lastEl.className = "font-body-sm text-body-sm text-on-surface-variant truncate";
+      lastEl.textContent = last;
+      bottom.appendChild(lastEl);
+      if (conversation.unread) {
+        var unread = document.createElement("span");
+        unread.className = "min-w-5 h-5 px-1.5 rounded-full bg-primary text-on-primary text-[10px] font-bold flex items-center justify-center";
+        unread.textContent = String(conversation.unread);
+        bottom.appendChild(unread);
       }
-      if (String(conversation.id) === String(currentId || "")) {
-        row.className += " ring-1 ring-primary/40";
-      }
+      body.appendChild(top); body.appendChild(bottom);
+      row.appendChild(avatar); row.appendChild(body);
+      if (String(conversation.id) === String(currentId || "")) row.classList.add("ring-1", "ring-primary/40");
       list.appendChild(row);
       visible += 1;
     });
-    if (!visible) setInboxState(term ? "No hay conversaciones que coincidan." : "Todavía no tienes conversaciones. Busca un jugador para empezar.");
-    else setInboxState("");
+    if (!visible) {
+      var empty = document.createElement("div");
+      empty.className = "p-6 text-center font-body-sm text-body-sm text-on-surface-variant";
+      empty.textContent = term ? "No hay conversaciones que coincidan." : "Todavía no tienes conversaciones. Busca un jugador para empezar.";
+      list.appendChild(empty);
+    }
+    var totalUnread = (Array.isArray(items) ? items : []).reduce(function (sum, item) { return sum + (Number(item.unread) || 0); }, 0);
+    var unreadCount = document.getElementById("chat-unread-count");
+    if (unreadCount) unreadCount.textContent = totalUnread + " no leídos";
+    var unreadFilter = document.getElementById("chat-unread-filter");
+    if (unreadFilter) unreadFilter.textContent = "No leídos (" + totalUnread + ")";
   }
 
   function applyChatPeople(items) {
@@ -490,6 +508,7 @@
   }
 
   document.addEventListener("keydown", function (event) {
+    if (page !== "chat") return;
     if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.id === "chat-input") {
       event.preventDefault();
       sendChatMessage();
@@ -639,7 +658,7 @@
   }
 
   function renderSpacePosts(space) {
-    var wrap = document.getElementById("spacePosts");
+    var wrap = document.getElementById("spacePosts") || document.getElementById("groupPanelPosts");
     if (!wrap) return;
     var posts = space.posts || [];
     if (!posts.length) {
@@ -661,7 +680,7 @@
   }
 
   function renderSpaceMembers(space) {
-    var wrap = document.getElementById("spaceMembers");
+    var wrap = document.getElementById("spaceMembers") || document.getElementById("groupPanelMembers");
     if (!wrap) return;
     var members = space.members || [];
     if (!members.length) {
@@ -694,7 +713,7 @@
   }
 
   function renderSpaceApplications(space) {
-    var wrap = document.getElementById("spaceApplications");
+    var wrap = document.getElementById("spaceApplications") || document.getElementById("groupPanelRequests");
     if (!wrap) return;
     var applications = space.applications || [];
     if (!applications.length) {
@@ -761,6 +780,9 @@
     if (requestsTab) requestsTab.classList.toggle("hidden", !space.can_manage);
     var fab = document.getElementById("createPostFab");
     if (fab) fab.classList.toggle("hidden", !space.is_member);
+    document.querySelectorAll('[data-group-tab="members"]').forEach(function (button) {
+      button.textContent = "Miembros (" + space.member_count + ")";
+    });
     var membersTab = document.getElementById("groupTabMembers");
     if (membersTab) membersTab.textContent = "Miembros (" + space.member_count + ")";
     var clanMembersCount = document.getElementById("clanMembersCount");
@@ -771,8 +793,9 @@
     if (clanChatInput) clanChatInput.placeholder = "Escribe al clan " + space.name + "...";
     var fullChatInput = document.getElementById("chat-input-field");
     if (fullChatInput) fullChatInput.placeholder = "Escribe en " + space.name + "...";
-    var rules = document.getElementById("spaceRules");
-    if (rules) rules.textContent = space.rules || "Sin reglas publicadas todavía.";
+    var rules = document.getElementById("spaceRules") || document.getElementById("groupPanelRules");
+    if (rules) rules.textContent = (space.rules || "Sin reglas publicadas todavía.").replace(/check\s*\|/gi, "•");
+    document.querySelectorAll("[data-space-sample]").forEach(function (node) { node.remove(); });
     renderSpacePosts(space);
     renderSpaceMembers(space);
     renderSpaceApplications(space);
@@ -848,7 +871,8 @@
       '<div class="grid grid-cols-2 gap-2"><div><label class="font-label-sm text-label-sm text-on-surface-variant">Privacidad</label><select name="visibility" class="w-full rounded-xl bg-surface-container-lowest p-3 text-on-surface"><option value="public">Público</option><option value="private">Privado</option></select></div>' +
       '<div><label class="font-label-sm text-label-sm text-on-surface-variant">Ingreso</label><select name="join_mode" class="w-full rounded-xl bg-surface-container-lowest p-3 text-on-surface"><option value="open">Libre</option><option value="request">Solicitud</option><option value="invite">Invitación</option></select></div></div>' +
       '<label class="font-label-sm text-label-sm text-on-surface-variant">Reglas</label><textarea name="rules" rows="4" class="rounded-xl bg-surface-container-lowest p-3 text-on-surface outline-none"></textarea>' +
-      '<button type="submit" class="py-3 rounded-xl bg-primary text-on-primary font-label-lg text-label-lg font-bold">Guardar cambios</button></form>';
+      '<button type="submit" class="py-3 rounded-xl bg-primary text-on-primary font-label-lg text-label-lg font-bold">Guardar cambios</button>' +
+      '<button type="button" data-space-delete class="py-2.5 rounded-xl bg-error-container/40 text-error font-label-md text-label-md font-bold">Eliminar espacio</button></form>';
     document.body.appendChild(modal);
   }
 
@@ -972,6 +996,19 @@
 
   function handleSpaceClick(event) {
     var target = event.target;
+    var edit = target.closest("[data-profile-edit]");
+    if (edit) {
+      event.preventDefault();
+      send("stitch:profile-edit", { kind: edit.getAttribute("data-profile-edit") });
+      return;
+    }
+    if (target.closest("[data-space-delete]")) {
+      event.preventDefault();
+      if (window.confirm("¿Eliminar este espacio y todo su contenido? Esta acción no se puede deshacer.")) {
+        send("stitch:space-delete");
+      }
+      return;
+    }
     var close = target.closest("[data-space-close-modal]");
     if (close) {
       event.preventDefault();
@@ -1256,6 +1293,7 @@
   }
 
   function handleSpaceMessage(event) {
+    if (page !== "space-chat" && page !== "space-clan" && page !== "space-group") return;
     var input = document.getElementById("chat-input-field") || document.getElementById("chat-input");
     if (event.key === "Enter" && !event.shiftKey && input === event.target) {
       event.preventDefault();
@@ -1381,8 +1419,9 @@
       return;
     }
 
-    var back = target.closest("button");
-    if (back && back.querySelector(".material-symbols-outlined")?.textContent.trim() === "chevron_left") {
+    var back = target.closest("button, a");
+    var backIcon = back && back.querySelector(".material-symbols-outlined")?.textContent.trim();
+    if (back && (backIcon === "chevron_left" || backIcon === "arrow_back" || back.hasAttribute("data-back"))) {
       event.preventDefault();
       send("stitch:back");
       return;
@@ -1515,11 +1554,7 @@
     if (pathElement) {
       event.preventDefault();
       var path = pathElement.getAttribute("data-path");
-      if (path === "perfil" || path === "perfil-propio") {
-        go(user && user.id ? "/v2/u/" + user.id : "/v2/u/1");
-      } else {
-        go(routes[path] || "/v2");
-      }
+      go(routes[path] || "/v2");
       return;
     }
 

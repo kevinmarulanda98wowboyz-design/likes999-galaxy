@@ -29,6 +29,7 @@ import spaceCreateClanHtml from "../stitch/crear-clan.html?raw";
 import spaceGroupHtml from "../stitch/grupo.html?raw";
 import spaceClanHtml from "../stitch/clan.html?raw";
 import spaceChatHtml from "../stitch/space-chat.html?raw";
+import responsiveHtml from "../stitch/responsive.html?raw";
 
 export type StitchPage =
   | "inicio"
@@ -56,7 +57,8 @@ export type StitchPage =
   | "space-create-clan"
   | "space-group"
   | "space-clan"
-  | "space-chat";
+  | "space-chat"
+  | "responsive";
 
 const PAGES: Record<StitchPage, string> = {
   inicio: inicioHtml,
@@ -85,6 +87,7 @@ const PAGES: Record<StitchPage, string> = {
   "space-group": spaceGroupHtml,
   "space-clan": spaceClanHtml,
   "space-chat": spaceChatHtml,
+  responsive: responsiveHtml,
 };
 
 type StitchMessage = {
@@ -107,7 +110,79 @@ type StitchMessage = {
   role?: string;
   status?: string;
   applicationId?: number;
+  kind?: string;
 };
+
+function ProfileImageDialog({
+  kind,
+  current,
+  onClose,
+  onSaved,
+}: {
+  kind: "avatar" | "cover";
+  current: string;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { refresh } = useSession();
+  const { push } = useToast();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    inputRef.current?.click();
+  }, []);
+
+  const choose = (selected: File | null) => {
+    if (!selected) return;
+    if (!/^image\/(jpeg|png|webp|gif)$/.test(selected.type)) {
+      push("Formato no válido. Usa JPG, PNG, WebP o GIF.", "error");
+      return;
+    }
+    if (selected.size > 5 * 1024 * 1024) {
+      push("La imagen supera 5 MB.", "error");
+      return;
+    }
+    setFile(selected);
+    setPreview(URL.createObjectURL(selected));
+  };
+
+  const confirm = async () => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const uploaded = await api.uploadImage(file);
+      await api.updateAccount(kind === "avatar" ? { avatar_url: uploaded.url } : { cover_url: uploaded.url });
+      await refresh();
+      push(kind === "avatar" ? "Foto de perfil actualizada." : "Portada actualizada.", "success");
+      onSaved();
+    } catch (error) {
+      push(error instanceof Error ? error.message : "No se pudo guardar la imagen.", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.78)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <div style={{ width: "min(420px, 100%)", background: "#17171b", border: "1px solid #3a3a42", borderRadius: 18, padding: 18, color: "#e5e1e4", boxShadow: "0 20px 60px rgba(0,0,0,.6)" }}>
+        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>{kind === "avatar" ? "Cambiar foto de perfil" : "Cambiar portada"}</h2>
+        <p style={{ margin: "6px 0 14px", fontSize: 13, color: "#b9b3aa" }}>JPG, PNG, WebP o GIF. Máximo 5 MB.</p>
+        <div style={{ height: kind === "avatar" ? 180 : 140, borderRadius: 14, overflow: "hidden", background: "#0e0e10", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <img src={preview || current} alt="" style={{ width: "100%", height: "100%", objectFit: kind === "avatar" ? "cover" : "cover" }} />
+        </div>
+        <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" style={{ display: "none" }} onChange={(event) => choose(event.target.files?.[0] || null)} />
+        <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
+          <button type="button" onClick={onClose} disabled={busy} style={{ flex: 1, padding: "10px 12px", borderRadius: 12, border: "1px solid #3a3a42", background: "transparent", color: "#e5e1e4", cursor: "pointer" }}>Cancelar</button>
+          <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} style={{ flex: 1, padding: "10px 12px", borderRadius: 12, border: "1px solid #3a3a42", background: "#232329", color: "#e5e1e4", cursor: "pointer" }}>Elegir otra</button>
+          <button type="button" onClick={() => void confirm()} disabled={busy || !file} style={{ flex: 1, padding: "10px 12px", borderRadius: 12, border: 0, background: busy ? "#6b4b12" : "#f59e0b", color: "#1b1200", fontWeight: 700, cursor: "pointer" }}>{busy ? "Guardando..." : "Confirmar"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function StitchFrame({ page }: { page: StitchPage }) {
   const { user, logout } = useSession();
@@ -117,9 +192,11 @@ export function StitchFrame({ page }: { page: StitchPage }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
   const [profile, setProfile] = useState<User | null>(null);
+  const [profileEdit, setProfileEdit] = useState<"avatar" | "cover" | null>(null);
   const srcDoc = useMemo(() => PAGES[page], [page]);
   const chatId = page === "chat" && id ? Number(id) : 0;
   const spaceId = (page === "space-group" || page === "space-clan" || page === "space-chat") && id ? Number(id) : 0;
+  const spaceStateKind = page === "space-clan" ? "clan" : "group";
   const spaceKind = page === "space-clan" ? "clan" : page === "space-group" ? "group" : "";
   const searchTimer = useRef<number | undefined>(undefined);
 
@@ -277,7 +354,13 @@ export function StitchFrame({ page }: { page: StitchPage }) {
         return;
       }
       if (data.type === "stitch:back") {
-        navigate(-1);
+        const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+        if (idx > 0) navigate(-1);
+        else navigate("/");
+        return;
+      }
+      if (data.type === "stitch:profile-edit" && (data.kind === "avatar" || data.kind === "cover")) {
+        setProfileEdit(data.kind);
         return;
       }
       if (data.type === "stitch:toast") {
@@ -356,6 +439,15 @@ export function StitchFrame({ page }: { page: StitchPage }) {
             await loadSpace();
           })
           .catch((reason) => push(reason instanceof Error ? reason.message : "No se pudo publicar.", "error"));
+        return;
+      }
+      if (data.type === "stitch:space-delete" && spaceId) {
+        void api.deleteSpace(spaceId)
+          .then(() => {
+            push("Espacio eliminado.", "success");
+            navigate(spaceStateKind === "clan" ? "/clanes" : "/grupos");
+          })
+          .catch((reason) => push(reason instanceof Error ? reason.message : "No se pudo eliminar el espacio.", "error"));
         return;
       }
       if (data.type === "stitch:space-message" && spaceId && data.body) {
@@ -604,6 +696,14 @@ export function StitchFrame({ page }: { page: StitchPage }) {
         title={`GRIID 2.0 ${page}`}
         srcDoc={srcDoc}
       />
+      {profileEdit ? (
+        <ProfileImageDialog
+          kind={profileEdit}
+          current={profileEdit === "avatar" ? avatarFor(user) : coverFor(user)}
+          onClose={() => setProfileEdit(null)}
+          onSaved={() => setProfileEdit(null)}
+        />
+      ) : null}
     </div>
   );
 }

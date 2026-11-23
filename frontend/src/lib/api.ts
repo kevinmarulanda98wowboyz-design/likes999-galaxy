@@ -354,6 +354,7 @@ export const api = {
   space: (id: number) => request<{ space: Space }>(`/spaces/${id}`),
   createSpace: (body: Record<string, unknown>) => request<{ space: Space }>("/spaces", json(body)),
   updateSpace: (id: number, body: Record<string, unknown>) => request<{ space: Space }>(`/spaces/${id}`, json(body, "PATCH")),
+  deleteSpace: (id: number) => request<{ ok: boolean }>(`/spaces/${id}`, { method: "DELETE" }),
   joinSpace: (id: number) => request<{ status: string; space: Space }>(`/spaces/${id}/join`, { method: "POST" }),
   leaveSpace: (id: number) => request<{ status: string; space: Space }>(`/spaces/${id}/leave`, { method: "POST" }),
   spaceMembers: (id: number) => request<{ items: SpaceMember[] }>(`/spaces/${id}/members`),

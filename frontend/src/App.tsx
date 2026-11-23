@@ -37,6 +37,7 @@ export default function App() {
             <Route path="torneos" element={<StitchFrame page="torneos" />} />
             <Route path="soporte" element={<StitchFrame page="soporte" />} />
             <Route path="admin" element={<StitchFrame page="admin" />} />
+            <Route path="responsive" element={<StitchFrame page="responsive" />} />
             <Route path="cuenta" element={<StitchFrame page="cuenta" />} />
             <Route path="ajustes" element={<StitchFrame page="ajustes" />} />
             <Route path="chat" element={<RequireAuth><StitchFrame page="chat-inbox" /></RequireAuth>} />

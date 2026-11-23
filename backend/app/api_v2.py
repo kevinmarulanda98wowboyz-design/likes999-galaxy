@@ -25,7 +25,7 @@ from typing import Iterator
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -113,6 +113,20 @@ def _limit(request: Request, bucket: str, amount: int) -> None:
 
 def _error(code: str, message: str, status: int = 400) -> HTTPException:
     return HTTPException(status_code=status, detail={"code": code, "message": message})
+
+
+def _valid_upload_url(value: str) -> bool:
+    """Acepta solo una URL plana servida por ``/static/uploads``.
+
+    No se confia en el cliente: el nombre debe existir en el directorio de
+    subidas y no puede contener separadores ni ``..``.
+    """
+    if not value.startswith("/static/uploads/"):
+        return False
+    name = value.rsplit("/", 1)[-1]
+    if not name or name in {".", ".."} or "/" in name or "\\" in name:
+        return False
+    return (UPLOADS_DIR / name).is_file()
 
 
 def _clean_text(raw: object, *, limit: int, label: str = "El texto") -> str:
@@ -788,6 +802,16 @@ def update_account(
         if not pp.is_valid_cover(payload.cover):
             raise _error("portada_invalida", "Esa portada no esta en el catalogo.", 422)
         user.cover = payload.cover
+    if payload.avatar_url is not None:
+        value = payload.avatar_url.strip()
+        if value and not _valid_upload_url(value):
+            raise _error("avatar_invalido", "La imagen de perfil no es una subida valida.", 422)
+        user.avatar = value
+    if payload.cover_url is not None:
+        value = payload.cover_url.strip()
+        if value and not _valid_upload_url(value):
+            raise _error("portada_invalida", "La portada no es una subida valida.", 422)
+        user.cover = value
     if payload.frame is not None:
         if payload.frame and not pp.is_valid_frame(payload.frame):
             raise _error("marco_invalido", "Ese marco no esta en el catalogo.", 422)
@@ -944,6 +968,8 @@ class AccountUpdate(BaseModel):
     is_private: bool | None = None
     avatar: str | None = None
     cover: str | None = None
+    avatar_url: str | None = None
+    cover_url: str | None = None
     frame: str | None = None
 
 
@@ -2368,6 +2394,12 @@ def create_space(
         raise _error("tag_requerido", "El clan necesita un TAG oficial.", 422)
     if tag and (len(tag) > 8 or not re.fullmatch(r"[A-Z0-9]+", tag)):
         raise _error("tag_invalido", "El TAG solo admite letras y números, máximo 8.", 422)
+    if kind == "clan" and tag:
+        taken = session.execute(
+            select(CommunitySpace.id).where(CommunitySpace.kind == "clan", CommunitySpace.tag == tag)
+        ).scalar_one_or_none()
+        if taken is not None:
+            raise _error("tag_ocupado", "Ese TAG de clan ya está en uso.", 409)
     visibility = (payload.visibility or "public").strip().lower()
     if visibility not in SPACE_VISIBILITY:
         raise _error("privacidad_invalida", "La privacidad debe ser public o private.", 422)
@@ -2453,6 +2485,16 @@ def update_space(
         tag = payload.tag.strip().upper()
         if tag and (len(tag) > 8 or not re.fullmatch(r"[A-Z0-9]+", tag)):
             raise _error("tag_invalido", "El TAG solo admite letras y números, máximo 8.", 422)
+        if space.kind == "clan" and tag:
+            taken = session.execute(
+                select(CommunitySpace.id).where(
+                    CommunitySpace.kind == "clan",
+                    CommunitySpace.tag == tag,
+                    CommunitySpace.id != space.id,
+                )
+            ).scalar_one_or_none()
+            if taken is not None:
+                raise _error("tag_ocupado", "Ese TAG de clan ya está en uso.", 409)
         space.tag = tag
     if payload.category is not None:
         space.category = (payload.category or "comunidad").strip().lower()[:32]
@@ -2481,6 +2523,29 @@ def update_space(
     _audit(session, actor_id=auth.user.id, action="space.update", target_type=space.kind, target_id=space.id)
     session.commit()
     return {"space": _space_payload(session, space, auth.user.id, detail=True)}
+
+
+@router.delete("/spaces/{space_id}")
+def delete_space(
+    space_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    _space_owner_required(session, space, auth.user.id)
+    for model in (SpaceMessage, SpacePost, SpaceApplication, SpaceMember):
+        session.execute(delete(model).where(model.space_id == space.id))
+    _audit(
+        session,
+        actor_id=auth.user.id,
+        action="space.delete",
+        target_type=space.kind,
+        target_id=space.id,
+        detail=space.name,
+    )
+    session.delete(space)
+    session.commit()
+    return {"ok": True}
 
 
 @router.post("/spaces/{space_id}/join")

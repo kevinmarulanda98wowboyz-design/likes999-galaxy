@@ -362,6 +362,9 @@ class PostIn(BaseModel):
     game_uid: str = ""
     region: str = ""
     media_url: str = ""
+    clip_url: str = ""
+    clip_poster_url: str = ""
+    clip_seconds: int = 0
     allow_feed_publish: bool = True
 
 
@@ -1056,10 +1059,22 @@ def home(
 def feed(
     request: Request,
     limit: int = Query(30, ge=1, le=60),
+    scope: str = Query("all", pattern="^(all|official|videos|following)$"),
     session: Session = Depends(get_session),
 ) -> dict:
     auth = optional_user(request, session)
-    return {"items": _feed_cards(session, auth.user if auth else None, limit=limit)}
+    viewer = auth.user if auth else None
+    items = _feed_cards(session, viewer, limit=limit)
+    if scope == "official":
+        items = [item for item in items if bool((item.get("author") or {}).get("is_verified"))]
+    elif scope == "videos":
+        items = [item for item in items if bool(item.get("clip_url") or item.get("clip_poster_url"))]
+    elif scope == "following":
+        if viewer is None:
+            raise _error("sin_sesion", "Inicia sesion para ver el contenido que sigues.", 401)
+        followed = {int(row["id"]) for row in social_graph.following_of(session, viewer.id, limit=200)}
+        items = [item for item in items if int(item.get("user_id") or 0) in followed]
+    return {"items": items, "scope": scope}
 
 
 @router.get("/posts/{post_id}")
@@ -1092,6 +1107,9 @@ def create_post(
             region=payload.region,
             allow_feed_publish=payload.allow_feed_publish,
             media_url=payload.media_url,
+            clip_url=payload.clip_url,
+            clip_poster_url=payload.clip_poster_url,
+            clip_seconds=payload.clip_seconds,
         )
         followers = session.execute(
             select(Follow.follower_id).where(Follow.followee_id == auth.user.id)
@@ -1435,6 +1453,50 @@ def unfollow(
         _audit(session, actor_id=auth.user.id, action="follow.delete", target_type="user", target_id=user_id)
         session.commit()
     return {"ok": True, "following": False}
+
+
+@router.get("/profiles/{user_id}/followers")
+def profile_followers(
+    user_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    auth = optional_user(request, session)
+    viewer = auth.user if auth else None
+    person = session.get(User, int(user_id))
+    if person is None:
+        raise _error("no_encontrada", "Ese perfil no existe.", 404)
+    is_owner = bool(viewer and viewer.id == person.id)
+    following = bool(
+        viewer
+        and viewer.id != person.id
+        and social_graph.is_following(session, follower_id=viewer.id, followee_id=person.id)
+    )
+    if person.is_private and not is_owner and not following:
+        raise _error("perfil_privado", "Ese perfil es privado.", 403)
+    return {"items": social_graph.followers_of(session, person.id, limit=100)}
+
+
+@router.get("/profiles/{user_id}/following")
+def profile_following(
+    user_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    auth = optional_user(request, session)
+    viewer = auth.user if auth else None
+    person = session.get(User, int(user_id))
+    if person is None:
+        raise _error("no_encontrada", "Ese perfil no existe.", 404)
+    is_owner = bool(viewer and viewer.id == person.id)
+    following = bool(
+        viewer
+        and viewer.id != person.id
+        and social_graph.is_following(session, follower_id=viewer.id, followee_id=person.id)
+    )
+    if person.is_private and not is_owner and not following:
+        raise _error("perfil_privado", "Ese perfil es privado.", 403)
+    return {"items": social_graph.following_of(session, person.id, limit=100)}
 
 
 @router.get("/leaderboard")

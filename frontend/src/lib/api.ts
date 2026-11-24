@@ -393,7 +393,7 @@ async function request<T>(path: string, options: Options = {}): Promise<T> {
     const detail = payload?.detail;
     const code = typeof detail === "object" ? detail?.code || "error" : "error";
     const message = typeof detail === "object" ? detail?.message || "Error" : detail || `HTTP ${response.status}`;
-    if (response.status === 401) {
+    if (response.status === 401 && !path.startsWith("/admin/")) {
       window.dispatchEvent(new CustomEvent("griid:unauthorized"));
     }
     throw new ApiError(response.status, code, message);
@@ -414,7 +414,8 @@ export const api = {
   login: (body: { email: string; password: string }) => request<{ user: User; csrf: string }>("/auth/login", json(body)),
   logout: () => request<{ ok: boolean }>("/auth/logout", { method: "POST" }),
   home: () => request<{ viewer: User | null; feed: Post[]; stories: Story[]; wallet: { balance: number; followers: number; following: number } | null; missions: MissionSnapshot | null; notifications: Notification[] }>("/home"),
-  feed: (limit = 30) => request<{ items: Post[] }>(`/feed?limit=${limit}`),
+  feed: (limit = 30, scope: "all" | "official" | "videos" | "following" = "all") => request<{ items: Post[]; scope?: string }>(`/feed?limit=${limit}&scope=${scope}`),
+  getPost: (id: number) => request<{ post: Post }>(`/posts/${id}`),
   post: (body: Record<string, unknown>) => request<{ post: Post }>("/posts", json(body)),
   deletePost: (id: number) => request<{ ok: boolean }>(`/posts/${id}`, { method: "DELETE" }),
   react: (id: number, kind: string) => request<{ state: unknown }>(`/posts/${id}/reaction`, json({ kind })),
@@ -430,11 +431,18 @@ export const api = {
     form.append("file", file);
     return request<{ url: string }>("/uploads/image", { method: "POST", body: form });
   },
+  uploadVideo: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<{ url: string }>("/uploads/video", { method: "POST", body: form });
+  },
   viewStory: (id: number) => request<{ ok: boolean }>(`/stories/${id}/view`, { method: "POST" }),
   deleteStory: (id: number) => request<{ ok: boolean }>(`/stories/${id}`, { method: "DELETE" }),
   profile: (id: number) => request<{ profile: User; is_owner: boolean; is_following: boolean; restricted: boolean; posts: Post[]; stories: Story[]; stats: Record<string, number>; activity: Record<string, number> }>(`/profiles/${id}`),
   follow: (id: number) => request<{ following: boolean }>(`/profiles/${id}/follow`, { method: "POST" }),
   unfollow: (id: number) => request<{ following: boolean }>(`/profiles/${id}/follow`, { method: "DELETE" }),
+  followers: (id: number) => request<{ items: Array<Partial<User>> }>(`/profiles/${id}/followers`),
+  following: (id: number) => request<{ items: Array<Partial<User>> }>(`/profiles/${id}/following`),
   leaderboard: (metric: string) => request<{ metric: string; items: Array<{ user: User; score: number; followers: number; likes: number; activity: Record<string, number> }> }>(`/leaderboard?metric=${metric}`),
   directory: (q = "", verified = false) => request<{ items: User[] }>(`/directory?q=${encodeURIComponent(q)}&verified=${verified}`),
   search: (q: string) => request<{ users: User[]; posts: Post[]; rewards: Reward[] }>(`/search?q=${encodeURIComponent(q)}`),

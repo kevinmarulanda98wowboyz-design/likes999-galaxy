@@ -11,11 +11,12 @@ VPS_USER="${VPS_USER:-root}"
 APP_DIR="${APP_DIR:-/srv/likes999-galaxy}"
 COMPOSE_FILE="${COMPOSE_FILE:-.vps/docker-compose.yml}"
 HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8001/health}"
+DEPLOY_BRANCH="${DEPLOY_BRANCH:-main}"
 
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 [[ -n "${GRIID_SSH_KEY:-}" ]] || die "falta GRIID_SSH_KEY"
-[[ "$(git branch --show-current)" == "main" ]] || die "despliega solo desde main"
+[[ "$(git branch --show-current)" == "$DEPLOY_BRANCH" ]] || die "despliega solo desde $DEPLOY_BRANCH (rama actual: $(git branch --show-current))"
 [[ -z "$(git status --porcelain)" ]] || die "hay cambios sin commit; commitea y pushea primero"
 
 SHA="$(git rev-parse --short HEAD)"

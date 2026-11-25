@@ -33,7 +33,7 @@ export function AuthPage() {
   return (
     <div className="auth-page">
       <div className="auth-art">
-        <img src={`${import.meta.env.BASE_URL}assets/stitch/logo.png`} alt="GRIID" />
+        <img src={`${import.meta.env.BASE_URL}assets/stitch/original/24599ac3baba.jpg`} alt="GRIID" />
         <h1>La comunidad competitiva<br /><em>que estabas esperando.</em></h1>
         <p>Perfil, ranking, torneos, creditos y un feed sin ruido. Tu identidad de Free Fire, conectada.</p>
         <div className="auth-points">

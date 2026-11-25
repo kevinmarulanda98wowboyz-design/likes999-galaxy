@@ -31,9 +31,12 @@ from sqlalchemy.orm import Session
 
 from . import accounts, credits, missions, mod_ops, moderation, notifications as notifications_mod
 from . import history as history_mod
+from . import operators
 from . import plans, ranks, reseller, social_feed, social_graph, uploads
 from .config import settings
+from .seed import OFFICIAL_EMAIL
 from .db import (
+    AdminOperator,
     ApiClient,
     AppNotification,
     ChatMessage,
@@ -242,10 +245,12 @@ def _audit(
     target_type: str = "",
     target_id: int | None = None,
     detail: str = "",
+    operator_id: int | None = None,
 ) -> None:
     session.add(
         PlatformAudit(
             actor_id=actor_id,
+            operator_id=operator_id,
             action=action[:48],
             target_type=target_type[:24],
             target_id=target_id,
@@ -271,8 +276,12 @@ def _set_account_cookie(response: Response, user: User) -> str:
     return token
 
 
-def _set_admin_cookie(response: Response, username: str) -> str:
-    token = create_session(username, ttl_seconds=settings.session_ttl_seconds)
+def _set_admin_cookie(
+    response: Response, username: str, *, subject: str | None = None
+) -> str:
+    token = create_session(
+        subject or username, ttl_seconds=settings.session_ttl_seconds
+    )
     response.set_cookie(
         SESSION_COOKIE,
         token,
@@ -295,6 +304,56 @@ class Auth:
 class AdminAuth:
     username: str
     token: str
+    operator_id: int | None = None
+    role: str = operators.ROLE_OWNER
+    display_name: str = ""
+    must_change_password: bool = False
+
+
+# The operator must be able to inspect the session, change the password and
+# log out while the mandatory password change is still pending. Everything
+# else is blocked centrally so a new endpoint cannot accidentally bypass it.
+_ADMIN_PASSWORD_CHANGE_ALLOWED = frozenset(
+    {
+        "/api/v2/admin/session",
+        "/api/v2/admin/password",
+        "/api/v2/admin/logout",
+    }
+)
+# Password and logout are self-service operations available to every active
+# role. All other CSRF-protected admin routes require a write role.
+_ADMIN_SELF_SERVICE = frozenset(
+    {"/api/v2/admin/password", "/api/v2/admin/logout"}
+)
+
+
+def _admin_from_token(session: Session, token: str) -> AdminAuth | None:
+    subject = verify_session(token)
+    if not subject:
+        return None
+    if subject.startswith(operators.SUBJECT_PREFIX):
+        operator = operators.get_by_subject(session, subject)
+        if operator is None:
+            return None
+        return AdminAuth(
+            username=operator.username,
+            token=token,
+            operator_id=int(operator.id),
+            role=operator.role,
+            display_name=operator.display_name or operator.username,
+            must_change_password=bool(operator.must_change_password),
+        )
+    # Compatibility with an environment-configured bootstrap administrator.
+    # New owner/editor accounts use the operator table above.
+    if subject == settings.admin_username:
+        return AdminAuth(
+            username=subject,
+            token=token,
+            operator_id=None,
+            role=operators.ROLE_OWNER,
+            display_name=subject,
+        )
+    return None
 
 
 def optional_user(request: Request, session: Session = Depends(get_session)) -> Auth | None:
@@ -321,18 +380,50 @@ def csrf_required(request: Request, auth: Auth = Depends(auth_required)) -> Auth
     return auth
 
 
-def admin_required(request: Request) -> AdminAuth:
+def admin_required(
+    request: Request, session: Session = Depends(get_session)
+) -> AdminAuth:
     token = request.cookies.get(SESSION_COOKIE) or ""
-    username = verify_session(token)
-    if not username or username != settings.admin_username:
+    auth = _admin_from_token(session, token)
+    if auth is None:
         raise _error("admin_sin_sesion", "Sesion de administracion requerida.", 401)
-    return AdminAuth(username=username, token=token)
+    if (
+        auth.must_change_password
+        and request.url.path not in _ADMIN_PASSWORD_CHANGE_ALLOWED
+    ):
+        raise _error(
+            "cambio_password_requerido",
+            "Debes cambiar la contraseña inicial antes de usar esta función.",
+            403,
+        )
+    return auth
+
+
+def require_owner(auth: AdminAuth = Depends(admin_required)) -> AdminAuth:
+    if auth.role != operators.ROLE_OWNER:
+        raise _error("permiso_denegado", "Solo un owner puede realizar esta accion.", 403)
+    return auth
+
+
+def require_publisher(auth: AdminAuth = Depends(admin_required)) -> AdminAuth:
+    if auth.role not in operators.PUBLISH_ROLES:
+        raise _error("permiso_denegado", "Este operador no puede publicar contenido oficial.", 403)
+    return auth
 
 
 def admin_csrf(request: Request, auth: AdminAuth = Depends(admin_required)) -> AdminAuth:
     presented = request.headers.get("X-CSRF-Token", "")
     if not verify_csrf(auth.token, presented):
         raise _error("csrf", "Token CSRF invalido o ausente.", 403)
+    if (
+        request.url.path not in _ADMIN_SELF_SERVICE
+        and auth.role not in operators.WRITE_ROLES
+    ):
+        raise _error(
+            "permiso_denegado",
+            "Este rol de operador no puede modificar datos administrativos.",
+            403,
+        )
     return auth
 
 
@@ -355,6 +446,30 @@ class LoginIn(BaseModel):
 class AdminLoginIn(BaseModel):
     username: str
     password: str
+
+
+class AdminPasswordIn(BaseModel):
+    current_password: str
+    new_password: str
+
+
+class OperatorCreateIn(BaseModel):
+    username: str = Field(min_length=3, max_length=64)
+    email: str = ""
+    password: str = Field(min_length=16, max_length=256)
+    display_name: str = ""
+    role: str = operators.ROLE_EDITOR
+    must_change_password: bool = True
+
+
+class OperatorUpdateIn(BaseModel):
+    role: str | None = None
+    active: bool | None = None
+    display_name: str | None = None
+
+
+class OperatorPasswordIn(BaseModel):
+    new_password: str = Field(min_length=16, max_length=256)
 
 
 class PostIn(BaseModel):
@@ -919,14 +1034,45 @@ def admin_login(
     session: Session = Depends(get_session),
 ) -> dict:
     _limit(request, "admin_login", 5)
+    operator = operators.authenticate(session, payload.username, payload.password)
+    if operator is not None:
+        token = _set_admin_cookie(
+            response, operator.username, subject=operators.subject_for(operator)
+        )
+        _audit(
+            session,
+            actor_id=None,
+            operator_id=int(operator.id),
+            action="admin.login",
+            target_type="admin",
+            target_id=int(operator.id),
+        )
+        session.commit()
+        return {
+            "ok": True,
+            "csrf": csrf_token(token),
+            "username": operator.username,
+            "role": operator.role,
+            "display_name": operator.display_name,
+            "operator_id": int(operator.id),
+            "must_change_password": bool(operator.must_change_password),
+        }
+
+    # Compatibility path for an environment-configured bootstrap administrator.
     expected = settings.admin_username
     stored = settings.admin_password_hash or settings.admin_password
     if payload.username != expected or not verify_password(payload.password, stored):
+        session.rollback()
         raise _error("credenciales", "Credenciales de administracion invalidas.", 401)
     token = _set_admin_cookie(response, payload.username)
     _audit(session, actor_id=None, action="admin.login", target_type="admin")
     session.commit()
-    return {"ok": True, "csrf": csrf_token(token), "username": payload.username}
+    return {
+        "ok": True,
+        "csrf": csrf_token(token),
+        "username": payload.username,
+        "role": operators.ROLE_OWNER,
+    }
 
 
 @router.post("/admin/logout")
@@ -936,17 +1082,228 @@ def admin_logout(
     session: Session = Depends(get_session),
 ) -> dict:
     revoke_session(auth.token)
-    _audit(session, actor_id=None, action="admin.logout", target_type="admin")
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=auth.operator_id,
+        action="admin.logout",
+        target_type="admin",
+        target_id=auth.operator_id,
+    )
     session.commit()
     response.delete_cookie(SESSION_COOKIE, path="/")
     return {"ok": True}
 
 
-
-
 @router.get("/admin/session")
 def admin_session(auth: AdminAuth = Depends(admin_required)) -> dict:
-    return {"authenticated": True, "csrf": csrf_token(auth.token), "username": auth.username}
+    return {
+        "authenticated": True,
+        "csrf": csrf_token(auth.token),
+        "username": auth.username,
+        "display_name": auth.display_name,
+        "role": auth.role,
+        "operator_id": auth.operator_id,
+        "must_change_password": auth.must_change_password,
+    }
+
+
+@router.post("/admin/password")
+def admin_change_password(
+    payload: AdminPasswordIn,
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    if auth.operator_id is None:
+        raise _error(
+            "operador_requerido",
+            "El cambio de contraseña requiere una cuenta de operador.",
+            400,
+        )
+    operator = session.get(AdminOperator, auth.operator_id)
+    if operator is None or not operator.active:
+        raise _error("operador_inactivo", "La cuenta no está activa.", 403)
+    if not verify_password(payload.current_password, operator.password_hash or ""):
+        raise _error("clave_actual", "La contraseña actual no coincide.", 403)
+    try:
+        operators.change_password(
+            session, operator=operator, new_password=payload.new_password
+        )
+    except operators.OperatorError as exc:
+        raise _error(exc.code, exc.message, 422) from exc
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=int(operator.id),
+        action="admin.password",
+        target_type="operator",
+        target_id=int(operator.id),
+    )
+    session.commit()
+    return {"ok": True}
+
+
+def _operator_payload(operator: AdminOperator) -> dict:
+    return operator.to_dict()
+
+
+@router.get("/admin/operators")
+def admin_list_operators(
+    auth: AdminAuth = Depends(require_owner),
+    session: Session = Depends(get_session),
+) -> dict:
+    return {"items": [_operator_payload(item) for item in operators.list_operators(session)]}
+
+
+@router.post("/admin/operators", status_code=201)
+def admin_create_operator(
+    payload: OperatorCreateIn,
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    if auth.role != operators.ROLE_OWNER:
+        raise _error("permiso_denegado", "Solo un owner puede crear operadores.", 403)
+    try:
+        operator = operators.create_operator(
+            session,
+            username=payload.username,
+            email=payload.email,
+            password=payload.password,
+            role=payload.role,
+            display_name=payload.display_name,
+            created_by_operator_id=auth.operator_id,
+            must_change_password=payload.must_change_password,
+        )
+    except operators.OperatorError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, 422) from exc
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=auth.operator_id,
+        action="admin.operator.create",
+        target_type="operator",
+        target_id=int(operator.id),
+        detail=f"username={operator.username} role={operator.role}",
+    )
+    session.commit()
+    return {"ok": True, "operator": _operator_payload(operator)}
+
+
+@router.patch("/admin/operators/{operator_id}")
+def admin_update_operator(
+    operator_id: int,
+    payload: OperatorUpdateIn,
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    if auth.role != operators.ROLE_OWNER:
+        raise _error("permiso_denegado", "Solo un owner puede modificar operadores.", 403)
+    operator = session.get(AdminOperator, int(operator_id))
+    if operator is None:
+        raise _error("operador_inexistente", "Ese operador no existe.", 404)
+    try:
+        operators.update_operator(
+            session,
+            operator=operator,
+            role=payload.role,
+            active=payload.active,
+            display_name=payload.display_name,
+        )
+    except operators.OperatorError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, 422) from exc
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=auth.operator_id,
+        action="admin.operator.update",
+        target_type="operator",
+        target_id=int(operator.id),
+        detail=f"role={operator.role} active={operator.active}",
+    )
+    session.commit()
+    return {"ok": True, "operator": _operator_payload(operator)}
+
+
+@router.post("/admin/operators/{operator_id}/password")
+def admin_reset_operator_password(
+    operator_id: int,
+    payload: OperatorPasswordIn,
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    if auth.role != operators.ROLE_OWNER:
+        raise _error("permiso_denegado", "Solo un owner puede cambiar contraseñas.", 403)
+    operator = session.get(AdminOperator, int(operator_id))
+    if operator is None:
+        raise _error("operador_inexistente", "Ese operador no existe.", 404)
+    try:
+        operators.change_password(
+            session, operator=operator, new_password=payload.new_password
+        )
+    except operators.OperatorError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, 422) from exc
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=auth.operator_id,
+        action="admin.operator.password",
+        target_type="operator",
+        target_id=int(operator.id),
+    )
+    session.commit()
+    return {"ok": True, "operator": _operator_payload(operator)}
+
+
+@router.post("/admin/official/publish", status_code=201)
+def admin_publish_official(
+    payload: PostIn,
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Publish as the GRIID brand account with an explicit operator audit trail.
+
+    The operator never becomes the public author. The server resolves the
+    official ``users`` row and records ``auth.operator_id`` in the audit ledger.
+    """
+    if auth.role not in operators.PUBLISH_ROLES:
+        raise _error("permiso_denegado", "Este operador no puede publicar como GRIID Oficial.", 403)
+    official = session.execute(
+        select(User).where(User.email == OFFICIAL_EMAIL)
+    ).scalar_one_or_none()
+    if official is None:
+        raise _error("cuenta_oficial_ausente", "La cuenta oficial no existe.", 500)
+    try:
+        post = social_feed.publish(
+            session,
+            user=official,
+            body=payload.body,
+            game_uid=payload.game_uid,
+            region=payload.region,
+            media_url=payload.media_url,
+            clip_url=payload.clip_url,
+            clip_poster_url=payload.clip_poster_url,
+            clip_seconds=payload.clip_seconds,
+            allow_feed_publish=payload.allow_feed_publish,
+            is_official=True,
+            commit=False,
+        )
+    except social_feed.SocialError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, 422) from exc
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=auth.operator_id,
+        action="admin.official.publish",
+        target_type="post",
+        target_id=int(post.id),
+        detail=f"official_user={official.id}",
+    )
+    session.commit()
+    return {"ok": True, "post": _post_card(session, post, None)}
 
 
 class RewardUpdate(BaseModel):
@@ -3796,6 +4153,7 @@ def admin_moderate_user(
     _audit(
         session,
         actor_id=None,
+        operator_id=auth.operator_id,
         action=f"admin.user.{action}",
         target_type="user",
         target_id=target.id,
@@ -3863,6 +4221,7 @@ def admin_resolve_report(
     _audit(
         session,
         actor_id=None,
+        operator_id=auth.operator_id,
         action="admin.report.resolve",
         target_type="report",
         target_id=report.id,
@@ -3904,7 +4263,14 @@ def admin_create_reward(
         active=bool(payload.active),
     )
     session.add(item)
-    _audit(session, actor_id=None, action="admin.reward.create", target_type="reward", detail=key)
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=auth.operator_id,
+        action="admin.reward.create",
+        target_type="reward",
+        detail=key,
+    )
     session.commit()
     return {"ok": True, "item": _reward_card(item)}
 
@@ -3926,6 +4292,7 @@ def admin_update_reward(
     _audit(
         session,
         actor_id=None,
+        operator_id=auth.operator_id,
         action="admin.reward.update",
         target_type="reward",
         target_id=item.id,
@@ -3977,6 +4344,7 @@ def admin_create_tournament(
     _audit(
         session,
         actor_id=None,
+        operator_id=auth.operator_id,
         action="admin.tournament.create",
         target_type="tournament",
         detail=slug,
@@ -4012,6 +4380,7 @@ def admin_update_tournament(
     _audit(
         session,
         actor_id=None,
+        operator_id=auth.operator_id,
         action="admin.tournament.update",
         target_type="tournament",
         target_id=tournament.id,
@@ -4081,6 +4450,7 @@ def admin_ticket_reply(
     _audit(
         session,
         actor_id=None,
+        operator_id=auth.operator_id,
         action="admin.ticket.reply",
         target_type="ticket",
         target_id=ticket.id,
@@ -4107,6 +4477,7 @@ def admin_ticket_status(
     _audit(
         session,
         actor_id=None,
+        operator_id=auth.operator_id,
         action="admin.ticket.status",
         target_type="ticket",
         target_id=ticket.id,
@@ -4129,6 +4500,7 @@ def admin_audit(
             {
                 "id": int(row.id),
                 "actor_id": row.actor_id,
+                "operator_id": row.operator_id,
                 "action": row.action,
                 "target_type": row.target_type,
                 "target_id": row.target_id,

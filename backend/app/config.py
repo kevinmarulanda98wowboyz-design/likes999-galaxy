@@ -379,7 +379,8 @@ class Settings:
     session_cookie_secure: bool = field(
         default_factory=lambda: _env_bool(
             "LIKES999_SESSION_COOKIE_SECURE",
-            os.environ.get("LIKES999_ENV", "dev").strip().lower() != "dev",
+            os.environ.get("LIKES999_ENV", "dev").strip().lower()
+            not in ("dev", "development", "local"),
         )
     )
 

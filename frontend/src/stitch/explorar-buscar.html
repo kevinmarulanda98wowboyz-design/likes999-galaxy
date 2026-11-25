@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><base href="/v2/"/><link href="/v2/assets/stitch/stitch.css" rel="stylesheet"/><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/>
+
+<style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#131315;color:#e5e1e4;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>body { min-height: max(884px, 100dvh); }</style></head><body class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen" data-stitch-page="explorar-buscar"><header class="fixed top-0 w-full z-50 pt-safe bg-[#0e0e12]/90 backdrop-blur-xl shadow-[0_4px_20px_rgba(0,0,0,0.5)]"><div class="h-16 px-margin flex items-center justify-between gap-space-xs"><div class="flex items-center gap-space-sm min-w-0 flex-1"><img alt="GRIID Logo" class="h-8 w-auto object-contain shrink-0" src="/v2/assets/stitch/original/24599ac3baba.jpg"/><div class="flex flex-col min-w-0"><span class="font-headline-sm text-headline-sm text-primary font-bold tracking-tight truncate leading-none uppercase">GRIID.online</span><span class="font-label-sm text-label-sm text-on-surface-variant truncate uppercase tracking-wider">TU COMUNIDAD FREE FIRE</span></div></div><div class="flex items-center gap-space-xs shrink-0"><a class="w-11 h-11 relative flex items-center justify-center rounded-lg hover:bg-surface-container transition-colors text-on-surface-variant hover:text-on-surface" data-path="centro-de-notificaciones---griid-2.0" href="#"><span class="material-symbols-outlined text-[22px]">notifications</span><span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-error ring-2 ring-[#0e0e12]"></span></a><a class="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container transition-colors text-on-surface-variant hover:text-on-surface" data-path="mensajes" href="#"><span class="material-symbols-outlined text-[22px]">chat_bubble</span></a><a class="w-11 h-11 flex items-center justify-center rounded-full hover:ring-2 hover:ring-primary transition-all p-0.5" data-path="10.-cuenta---griid-2.0" href="#"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-primary-container/40" src="/v2/assets/stitch/original/4832a363df8d.jpg"/></a></div></div></header><main class="flex flex-col relative w-full pt-16 pb-24 bg-surface min-h-screen"><div class="flex flex-col w-full pb-10">
+<!-- Cabecera de Navegación y Búsqueda Táctica -->
+<div class="px-margin pt-space-sm pb-space-xs flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<button class="w-10 h-10 rounded-lg bg-surface-container hover:bg-surface-container-high active:scale-95 transition-all flex items-center justify-center text-on-surface">
+<span class="material-symbols-outlined text-[20px]">arrow_back_ios_new</span>
+</button>
+<div class="flex flex-col">
+<div class="flex items-center gap-1.5">
+<span class="inline-block w-2 h-2 rounded-full bg-primary-container animate-pulse"></span>
+<h1 class="font-headline-sm text-headline-sm text-on-surface uppercase tracking-wide">BÚSQUEDA GLOBAL</h1>
+</div>
+<p class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">JUGADORES, CLANES Y CONTENIDO FF</p>
+</div>
+</div>
+<div class="flex items-center gap-1">
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-surface-container-high text-tertiary">SERVER LATAM</span>
+</div>
+</div>
+<!-- Barra de Búsqueda Prominente -->
+<div class="px-margin pt-space-xs pb-space-sm">
+<div class="relative flex items-center">
+<div class="absolute left-3.5 flex items-center pointer-events-none text-primary">
+<span class="material-symbols-outlined text-[22px]">search</span>
+</div>
+<input class="w-full h-12 bg-surface-container-low pl-11 pr-24 rounded-xl font-body-md text-on-surface focus:outline-none focus:bg-surface-container placeholder-outline shadow-inner" placeholder="Buscar jugador, clan, torneo o #tag..." type="text" value="Pochinok"/>
+<div class="absolute right-2 flex items-center gap-1">
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+<button class="w-8 h-8 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary flex items-center justify-center transition-all">
+<span class="material-symbols-outlined text-[18px]">tune</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Pestañas Horizontales Deslizables (Chips) -->
+<div class="w-full overflow-x-auto scrollbar-none px-margin py-space-xs flex items-center gap-2">
+<button class="shrink-0 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-primary-container to-primary text-on-primary-container font-label-md text-label-md shadow-md active:scale-95 transition-transform">
+<span class="material-symbols-outlined text-[16px]">grid_view</span>
+<span>Todos</span>
+<span class="ml-1 w-4 h-4 rounded-full bg-surface-container-lowest/40 text-[10px] flex items-center justify-center font-bold">18</span>
+</button>
+<button class="shrink-0 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-colors">
+<span class="material-symbols-outlined text-[16px]">person</span>
+<span>Jugadores (UID)</span>
+</button>
+<button class="shrink-0 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-colors">
+<span class="material-symbols-outlined text-[16px]">shield</span>
+<span>Clanes &amp; Escuadras</span>
+</button>
+<button class="shrink-0 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-colors">
+<span class="material-symbols-outlined text-[16px]">play_circle</span>
+<span>Videos &amp; Clips</span>
+</button>
+<button class="shrink-0 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-colors">
+<span class="material-symbols-outlined text-[16px]">emoji_events</span>
+<span>Torneos</span>
+</button>
+<button class="shrink-0 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-colors">
+<span class="material-symbols-outlined text-[16px]">tag</span>
+<span>Tags (#)</span>
+</button>
+</div>
+<!-- Métricas Rápidas de Búsqueda -->
+<div class="px-margin pt-space-xs pb-space-sm flex items-center justify-between text-on-surface-variant">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[14px] text-tertiary">offline_bolt</span>
+<span class="font-body-sm text-body-sm">Coincidencias en <strong class="text-on-surface">Pochinok (Bermuda)</strong></span>
+</div>
+<span class="font-label-sm text-label-sm text-primary">0.04s</span>
+</div>
+<!-- 1. SECCIÓN: JUGADORES DESTACADOS -->
+<section class="mt-space-sm px-margin flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-1.5 h-4 rounded-full bg-primary-container"></div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface uppercase tracking-wide">JUGADORES DESTACADOS</h2>
+</div>
+<a class="font-label-sm text-label-sm text-primary flex items-center gap-0.5 hover:underline" href="#">
+        Ver todos (12)
+        <span class="material-symbols-outlined text-[14px]">chevron_right</span>
+</a>
+</div>
+<!-- Tarjeta Kevin999 Pro S28 -->
+<div class="p-3.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-all flex flex-col gap-3 relative overflow-hidden shadow-sm">
+<div class="absolute -right-8 -top-8 w-24 h-24 rounded-full bg-primary-container/10 blur-xl pointer-events-none"></div>
+<div class="flex items-start justify-between relative z-10">
+<div class="flex items-center gap-3">
+<div class="relative">
+<img alt="Kevin999 Avatar" class="w-13 h-13 rounded-xl object-cover shadow-md" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/>
+<span class="absolute -bottom-1 -right-1 w-5 h-5 rounded-md bg-secondary-container text-on-secondary-container flex items-center justify-center font-label-sm text-[9px] font-bold">
+              PRO
+            </span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-headline-sm text-headline-sm text-on-surface truncate">Kevin999</span>
+<span class="material-symbols-outlined text-primary text-[18px]" style="font-variation-settings: 'FILL' 1;">verified</span>
+</div>
+<div class="flex items-center gap-2 text-on-surface-variant font-label-sm text-label-sm mt-0.5">
+<span class="px-1.5 py-0.2 rounded bg-surface-container-high text-primary-fixed">UID: 12345678</span>
+<span class="truncate">Los Reyes de Pochinok</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col items-end shrink-0">
+<span class="font-headline-sm text-headline-sm text-primary font-bold">4.85</span>
+<span class="font-label-sm text-[10px] text-on-surface-variant uppercase tracking-wider">K/D RATIO</span>
+</div>
+</div>
+<!-- Métricas del jugador e interacción -->
+<div class="flex items-center justify-between pt-2 border-t-0 bg-surface-container/50 -mx-3.5 -mb-3.5 p-3 rounded-b-xl gap-2">
+<div class="flex items-center gap-3 text-on-surface-variant font-body-sm text-body-sm">
+<div class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px] text-tertiary">workspace_premium</span>
+<span>Gran Maestro</span>
+</div>
+<div class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px] text-error">military_tech</span>
+<span>S28 Top 100</span>
+</div>
+</div>
+<div class="flex items-center gap-2">
+<button class="px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-bright text-on-surface font-label-md text-label-md active:scale-95 transition-transform flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">sports_kabaddi</span>
+<span>Desafiar 1v1</span>
+</button>
+<button class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-primary-container to-primary text-on-primary-container font-label-md text-label-md font-bold active:scale-95 transition-transform shadow-sm">
+            Ver Ficha
+          </button>
+</div>
+</div>
+</div>
+<!-- Tarjeta DarkFF -->
+<div class="p-3.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-all flex items-center justify-between gap-3 shadow-sm">
+<div class="flex items-center gap-3 min-w-0">
+<div class="relative shrink-0">
+<img alt="DarkFF Avatar" class="w-12 h-12 rounded-xl object-cover" src="/v2/assets/stitch/original/60c6c2d74b68.jpg"/>
+<span class="absolute -top-1 -left-1 w-4 h-4 rounded-full bg-error flex items-center justify-center text-[10px] font-bold text-on-surface shadow-sm">
+            #1
+          </span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-headline-sm text-headline-sm text-on-surface truncate">DarkFF</span>
+<span class="px-1.5 py-0.5 rounded bg-secondary-container/40 text-secondary text-[10px] font-label-sm font-bold uppercase">Capitán</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Capitán Infernales • 6.1M fans</p>
+</div>
+</div>
+<button class="shrink-0 px-3.5 py-1.5 rounded-lg bg-surface-container-high hover:bg-primary hover:text-on-primary-container text-on-surface font-label-md text-label-md transition-all flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]">person_add</span>
+<span>Seguir</span>
+</button>
+</div>
+</section>
+<!-- 2. SECCIÓN: CLANES ENCONTRADOS -->
+<section class="mt-space-md px-margin flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-1.5 h-4 rounded-full bg-secondary-container"></div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface uppercase tracking-wide">CLANES ENCONTRADOS</h2>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">4 Clanes</span>
+</div>
+<!-- Tarjeta Clan Destacado: Los Reyes de Pochinok -->
+<div class="p-4 rounded-xl bg-gradient-to-b from-surface-container-high to-surface-container-low flex flex-col gap-3 relative shadow-md overflow-hidden">
+<div class="absolute -right-6 top-0 w-32 h-32 rounded-full bg-primary/10 blur-2xl pointer-events-none"></div>
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-3">
+<div class="relative shrink-0">
+<img alt="Insignia Reyes de Pochinok" class="w-14 h-14 rounded-xl object-contain bg-surface-container-lowest p-1 shadow-md" src="/v2/assets/stitch/spaces/clan-emblem.jpg"/>
+<span class="absolute -bottom-1 -right-1 px-1.5 py-0.2 rounded bg-primary-container text-on-primary-container font-label-sm text-[9px] font-bold">
+              LVL 6
+            </span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold truncate">Los Reyes de Pochinok</span>
+<span class="material-symbols-outlined text-primary text-[18px]">military_tech</span>
+</div>
+<div class="flex items-center gap-2 font-label-sm text-label-sm text-on-surface-variant mt-0.5">
+<span class="text-tertiary">Región #1 LATAM</span>
+<span>•</span>
+<span class="text-on-surface">48/50 Jugadores</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Métricas Clave del Clan -->
+<div class="grid grid-cols-3 gap-2 py-2 px-3 rounded-lg bg-surface-container-lowest/60 text-center">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant">WINRATE</span>
+<span class="font-headline-sm text-headline-sm text-primary font-bold">84%</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant">HONOR GLORY</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold">2.4M</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant">MODO PRINCIPAL</span>
+<span class="font-headline-sm text-headline-sm text-secondary font-bold">4v4 DE</span>
+</div>
+</div>
+<div class="flex items-center gap-2 pt-1">
+<button class="flex-1 py-2 rounded-lg bg-gradient-to-r from-primary-container to-primary text-on-primary-container font-label-md text-label-md font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 active:scale-95 transition-transform shadow-md">
+<span class="material-symbols-outlined text-[18px]">how_to_reg</span>
+<span>Solicitar Ingreso</span>
+</button>
+<button class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-on-surface hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-[20px]">share</span>
+</button>
+</div>
+</div>
+<!-- Tarjeta Cantera: Pochinok Kings II -->
+<div class="p-3.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-all flex items-center justify-between gap-3 shadow-sm">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-11 h-11 rounded-lg bg-surface-container-high flex items-center justify-center text-primary-fixed shrink-0">
+<span class="font-headline-sm text-headline-sm font-bold">PK2</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-headline-sm text-headline-sm text-on-surface truncate">Pochinok Kings II</span>
+<span class="font-label-sm text-[10px] px-1.5 rounded bg-surface-container-high text-on-surface-variant">CANTERA</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Nivel 4 • 38/50 miembros activos</span>
+</div>
+</div>
+<button class="shrink-0 px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-bright text-on-surface font-label-md text-label-md transition-colors">
+        Ver Roster
+      </button>
+</div>
+</section>
+<!-- 3. SECCIÓN: CLIPS Y VIDEOS RELACIONADOS (#Pochinok) -->
+<section class="mt-space-md px-margin flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-1.5 h-4 rounded-full bg-tertiary"></div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface uppercase tracking-wide">CLIPS Y VIDEOS (#Pochinok)</h2>
+</div>
+<span class="font-label-sm text-label-sm text-tertiary">Populares</span>
+</div>
+<!-- Grid 2 Columnas de Clips -->
+<div class="grid grid-cols-2 gap-3">
+<!-- Clip 1 -->
+<div class="flex flex-col rounded-xl bg-surface-container-low overflow-hidden group cursor-pointer shadow-sm">
+<div class="w-full h-32 bg-cover bg-center relative" data-alt="Free Fire high adrenaline 1v4 clutch gameplay moment in Pochinok town, dramatic neon crosshair targeting, explosive smoke grenades, glowing gold kill notifications, dark esports action atmosphere" style="background-image: url('/v2/assets/stitch/original/60dcbac4dbf9.jpg')">
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest via-transparent to-black/30"></div>
+<div class="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/60 backdrop-blur-md flex items-center gap-1 text-[10px] font-label-sm text-on-surface">
+<span class="material-symbols-outlined text-[12px] text-error" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+<span>124K</span>
+</div>
+<div class="absolute bottom-2 right-2 px-1.5 py-0.2 rounded bg-black/80 font-label-sm text-[10px] text-on-surface">
+            0:45
+          </div>
+</div>
+<div class="p-2.5 flex flex-col gap-1">
+<span class="font-label-md text-label-md text-on-surface line-clamp-2 leading-snug group-hover:text-primary transition-colors">
+            Full Rush en Pochinok 1v4 Copa Booyah
+          </span>
+<div class="flex items-center gap-1.5 text-on-surface-variant font-label-sm text-[10px]">
+<span class="text-primary truncate">@Kevin999</span>
+<span>•</span>
+<span>Hace 3h</span>
+</div>
+</div>
+</div>
+<!-- Clip 2 -->
+<div class="flex flex-col rounded-xl bg-surface-container-low overflow-hidden group cursor-pointer shadow-sm">
+<div class="w-full h-32 bg-cover bg-center relative" data-alt="Tactical spot high ground overhead view of Bermuda Pochinok roofs and warehouses in Free Fire, cyber neon grid overlay, tactical sniper vantage point, dark moody tactical esports style" style="background-image: url('/v2/assets/stitch/original/e7f5bae4bf1f.jpg')">
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest via-transparent to-black/30"></div>
+<div class="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/60 backdrop-blur-md flex items-center gap-1 text-[10px] font-label-sm text-on-surface">
+<span class="material-symbols-outlined text-[12px] text-tertiary" style="font-variation-settings: 'FILL' 1;">visibility</span>
+<span>88K</span>
+</div>
+<div class="absolute bottom-2 right-2 px-1.5 py-0.2 rounded bg-black/80 font-label-sm text-[10px] text-on-surface">
+            1:12
+          </div>
+</div>
+<div class="p-2.5 flex flex-col gap-1">
+<span class="font-label-md text-label-md text-on-surface line-clamp-2 leading-snug group-hover:text-tertiary transition-colors">
+            Mejor spot táctico de Bermuda para Gran Maestro
+          </span>
+<div class="flex items-center gap-1.5 text-on-surface-variant font-label-sm text-[10px]">
+<span class="text-tertiary truncate">@DarkFF_TV</span>
+<span>•</span>
+<span>Ayer</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- 4. SECCIÓN: TORNEOS ACTIVOS EN BERMUDA -->
+<section class="mt-space-md px-margin flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-1.5 h-4 rounded-full bg-primary"></div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface uppercase tracking-wide">TORNEOS ACTIVOS EN BERMUDA</h2>
+</div>
+<span class="font-label-sm text-label-sm text-error flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-error animate-ping"></span>
+        EN VIVO
+      </span>
+</div>
+<!-- Tarjeta Torneo Copa Booyah Pro Series -->
+<div class="rounded-xl bg-surface-container-low overflow-hidden shadow-md">
+<div class="w-full h-28 bg-cover bg-center relative flex items-end p-3" data-alt="Free Fire stadium esports tournament grand championship stage, giant holographic Booyah trophy, laser beams, cyan and golden amber ambient lights, intense pro gaming arena crowd cheering" style="background-image: url('/v2/assets/stitch/original/b653bb79e09b.jpg')">
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-low via-surface-container-low/70 to-transparent"></div>
+<div class="relative z-10 flex items-center justify-between w-full">
+<div class="flex items-center gap-2">
+<span class="px-2 py-0.5 rounded bg-error text-on-error font-label-sm text-[10px] font-bold uppercase tracking-wider">
+              FASE FINAL
+            </span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Lobby 12/12</span>
+</div>
+<div class="px-2 py-0.5 rounded bg-surface-container-lowest/80 text-primary font-headline-sm text-headline-sm font-bold">
+            $2,500 USD
+          </div>
+</div>
+</div>
+<div class="p-3.5 flex flex-col gap-2.5">
+<div class="flex items-start justify-between gap-2">
+<div class="flex flex-col">
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">Copa Booyah Pro Series 2024</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Organizado por GRIID LATAM • Mapa Bermuda Pochinok Finals</p>
+</div>
+</div>
+<div class="flex items-center justify-between pt-1 gap-2">
+<div class="flex items-center gap-1.5 text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[16px] text-tertiary">groups</span>
+<span>48 Escuadras compitiendo</span>
+</div>
+<button class="px-4 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-bright text-primary font-label-md text-label-md font-bold flex items-center gap-1 active:scale-95 transition-transform">
+<span class="material-symbols-outlined text-[16px]">sensors</span>
+<span>Ver Lobby</span>
+</button>
+</div>
+</div>
+</div>
+</section>
+<!-- 5. SECCIÓN: HISTORIAL RECIENTE Y TENDENCIAS POPULARES FF -->
+<section class="mt-space-md px-margin flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">trending_up</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface uppercase tracking-wide">TENDENCIAS POPULARES FF</h2>
+</div>
+<button class="font-label-sm text-label-sm text-outline hover:text-on-surface">Borrar Historial</button>
+</div>
+<!-- Píldoras de Tendencias y Búsquedas Recientes -->
+<div class="flex flex-wrap gap-2">
+<a class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md transition-all active:scale-95" href="#">
+<span class="material-symbols-outlined text-[14px]">local_fire_department</span>
+<span>#Pochinok</span>
+</a>
+<a class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-label-md transition-all active:scale-95" href="#">
+<span class="material-symbols-outlined text-[14px] text-tertiary">tune</span>
+<span>Sensibilidad iPhone</span>
+</a>
+<a class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-label-md transition-all active:scale-95" href="#">
+<span class="material-symbols-outlined text-[14px] text-primary">auto_fix_high</span>
+<span>M1887 Evolutiva</span>
+</a>
+<a class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-label-md transition-all active:scale-95" href="#">
+<span class="material-symbols-outlined text-[14px] text-secondary">nightlight</span>
+<span>Scrims Nocturnas</span>
+</a>
+<a class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-label-md transition-all active:scale-95" href="#">
+<span class="material-symbols-outlined text-[14px] text-error">swords</span>
+<span>Torneo 4v4</span>
+</a>
+<a class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface-variant font-label-md text-label-md transition-all active:scale-95" href="#">
+<span class="material-symbols-outlined text-[14px]">history</span>
+<span>UID 99881122</span>
+</a>
+</div>
+</section>
+<!-- Banner de Consejo de Búsqueda Avanzada Táctica -->
+<div class="mx-margin mt-space-lg p-3.5 rounded-xl bg-surface-container-lowest flex items-center gap-3">
+<div class="w-9 h-9 rounded-lg bg-tertiary/10 text-tertiary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[20px]">lightbulb</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md text-on-surface font-bold">Comando de Búsqueda Rápida</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Escribe <code class="text-primary font-mono">id:</code> seguido de 8 números para saltar al perfil exacto de Free Fire.</p>
+</div>
+</div>
+</div></main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-[#0e0e12]/90 backdrop-blur-xl shadow-[0_-4px_24px_rgba(0,0,0,0.6)]" data-active-classes="text-primary [&_.indicator]:opacity-100"><div class="h-16 px-space-xs flex items-center justify-around relative"><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="inicio" href="#"><span class="material-symbols-outlined text-[24px]">sports_esports</span><span class="font-label-sm text-label-sm mt-0.5">Inicio</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><a aria-current="page" class="flex flex-col items-center justify-center min-w-[56px] h-14 transition-colors text-primary [&_.indicator]:opacity-100" data-path="explorar" href="#"><span class="material-symbols-outlined text-[24px]">explore</span><span class="font-label-sm text-label-sm mt-0.5">Explorar</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><div class="flex items-center justify-center -translate-y-4 px-1"><a class="w-14 h-14 rounded-full bg-gradient-to-tr from-primary-container to-primary flex items-center justify-center text-on-primary-container shadow-[0_0_20px_rgba(245,158,11,0.5)] hover:shadow-[0_0_24px_rgba(245,158,11,0.8)] active:scale-95 transition-all" data-path="crear-publicacion" href="#"><span class="material-symbols-outlined text-[28px] font-bold">add</span></a></div><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="comunidad" href="#"><span class="material-symbols-outlined text-[24px]">groups</span><span class="font-label-sm text-label-sm mt-0.5">Comunidad</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors group" data-path="perfil" href="#"><div class="relative w-6 h-6 flex items-center justify-center"><img alt="Perfil" class="w-5 h-5 rounded-full object-cover ring-1 ring-outline/30 group-hover:ring-primary transition-all" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/></div><span class="font-label-sm text-label-sm mt-0.5">Perfil</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a></div></nav><script src="/v2/assets/stitch/bridge.js"></script></body></html>

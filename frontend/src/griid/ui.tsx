@@ -75,7 +75,7 @@ export function TopBar() {
   return (
     <header className="app-header">
       <div className="app-header-inner">
-        <Link to="/" className="brand" aria-label="GRIID inicio"><img src="/v2/assets/stitch/logo.png" alt="GRIID" /><div className="brand-copy"><span className="brand-title">GRIID.online</span><span className="brand-sub">Tu comunidad Free Fire</span></div></Link>
+        <Link to="/" className="brand" aria-label="GRIID inicio"><img src="/v2/assets/stitch/original/24599ac3baba.jpg" alt="GRIID" /><div className="brand-copy"><span className="brand-title">GRIID.online</span><span className="brand-sub">Tu comunidad Free Fire</span></div></Link>
         <div className="header-actions">
           {user ? <>
             <Link className="header-action" to="/notificaciones" aria-label="Notificaciones"><Ms name="notifications" />{unread ? <span className="dot" /> : null}</Link>

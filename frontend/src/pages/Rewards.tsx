@@ -40,7 +40,7 @@ export function RewardsPage() {
       <div className="wallet-banner">
         <div><span className="eyebrow">Tu saldo</span><strong>{data.balance ?? user?.credits_balance ?? 0}</strong><span>creditos GRIID</span></div>
         <div className="wallet-banner-art"><img src={`${import.meta.env.BASE_URL}assets/stitch/chest.png`} alt="" /></div>
-        <Link to="/planes" className="btn btn-gold btn-md">Ver planes</Link>
+        <Link to="/planes/vip" className="btn btn-gold btn-md">Ver planes</Link>
       </div>
 
       {data.items.length ? (

@@ -1,0 +1,50 @@
+.badge {
+  display: inline-flex;
+  min-height: 22px;
+  align-items: center;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--griid-radius-pill);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-sm);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: var(--griid-lh-label-sm);
+  white-space: nowrap;
+}
+
+.gold {
+  border-color: rgba(245, 158, 11, 0.3);
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--griid-primary);
+}
+
+.green {
+  border-color: rgba(84, 221, 252, 0.25);
+  background: rgba(84, 221, 252, 0.1);
+  color: var(--griid-tertiary);
+}
+
+.danger {
+  border-color: rgba(255, 180, 171, 0.25);
+  background: var(--griid-error-container);
+  color: var(--griid-on-error-container);
+}
+
+.neutral {
+  border-color: var(--griid-outline-variant);
+  background: var(--griid-surface-container);
+  color: var(--griid-on-surface-variant);
+}
+
+.violet {
+  border-color: rgba(208, 188, 255, 0.25);
+  background: rgba(208, 188, 255, 0.1);
+  color: var(--griid-secondary);
+}
+
+.cyan {
+  border-color: rgba(84, 221, 252, 0.25);
+  background: rgba(84, 221, 252, 0.08);
+  color: var(--griid-tertiary);
+}

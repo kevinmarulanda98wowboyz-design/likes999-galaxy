@@ -55,3 +55,6 @@ backend/app/static/design/_sheet.png
 # GRIID 2.0 SPA build artifacts
 frontend/node_modules/
 frontend/dist/
+
+# Enlace local al cache de dependencias (no versionar)
+frontend/node_modules

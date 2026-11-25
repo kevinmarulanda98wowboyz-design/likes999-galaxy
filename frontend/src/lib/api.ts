@@ -350,7 +350,10 @@ export type Space = {
   applications?: SpaceApplication[];
 };
 
-const BASE = "/api/v2";
+// Canonical prefix. The backend aliases /api/v2 for backwards compatibility,
+// but new frontend code must not generate legacy calls.
+export const API_BASE = "/api/v1/v2";
+const BASE = API_BASE;
 let csrf = "";
 
 export class ApiError extends Error {
@@ -371,9 +374,9 @@ export function getCsrf() {
   return csrf;
 }
 
-type Options = RequestInit & { skipCsrf?: boolean };
+export type ApiRequestOptions = RequestInit & { skipCsrf?: boolean };
 
-async function request<T>(path: string, options: Options = {}): Promise<T> {
+export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const headers = new Headers(options.headers || {});
   const method = (options.method || "GET").toUpperCase();
   if (method !== "GET" && method !== "HEAD" && !options.skipCsrf) {
@@ -406,129 +409,129 @@ function json(body: unknown, method = "POST"): RequestInit {
 }
 
 export const api = {
-  session: () => request<{ authenticated: boolean; user: User | null; csrf: string; unread?: number }>("/session"),
-  accountOptions: () => request<{ avatars: Array<{key:string;label:string}>; frames: Array<{key:string;label:string}>; covers: Array<{key:string;label:string}>; countries: Array<{key:string;label:string}>; play_styles: Array<{key:string;label:string}>; main_modes: Array<{key:string;label:string}> }>("/account/options"),
-  updateAccount: (body: Record<string, unknown>) => request<{ user: User }>("/account", json(body, "PATCH")),
-  changePassword: (body: { current_password: string; new_password: string }) => request<{ ok: boolean }>("/account/password", json(body)),
-  register: (body: Record<string, unknown>) => request<{ user: User; csrf: string; bonus: number }>("/auth/register", json(body)),
-  login: (body: { email: string; password: string }) => request<{ user: User; csrf: string }>("/auth/login", json(body)),
-  logout: () => request<{ ok: boolean }>("/auth/logout", { method: "POST" }),
-  home: () => request<{ viewer: User | null; feed: Post[]; stories: Story[]; wallet: { balance: number; followers: number; following: number } | null; missions: MissionSnapshot | null; notifications: Notification[] }>("/home"),
-  feed: (limit = 30, scope: "all" | "official" | "videos" | "following" = "all") => request<{ items: Post[]; scope?: string }>(`/feed?limit=${limit}&scope=${scope}`),
-  getPost: (id: number) => request<{ post: Post }>(`/posts/${id}`),
-  post: (body: Record<string, unknown>) => request<{ post: Post }>("/posts", json(body)),
-  deletePost: (id: number) => request<{ ok: boolean }>(`/posts/${id}`, { method: "DELETE" }),
-  react: (id: number, kind: string) => request<{ state: unknown }>(`/posts/${id}/reaction`, json({ kind })),
-  savePost: (id: number) => request<{ state: unknown }>(`/posts/${id}/save`, { method: "POST" }),
-  sharePost: (id: number) => request<{ ok: boolean }>(`/posts/${id}/share`, { method: "POST" }),
-  comments: (id: number) => request<{ items: Comment[] }>(`/posts/${id}/comments`),
-  comment: (id: number, body: string) => request<{ comment: number }>(`/posts/${id}/comments`, json({ body })),
-  deleteComment: (id: number) => request<{ ok: boolean }>(`/comments/${id}`, { method: "DELETE" }),
-  stories: () => request<{ items: Story[] }>("/stories"),
-  createStory: (body: { body: string; media_url?: string }) => request<{ story: Story }>("/stories", json(body)),
+  session: () => apiRequest<{ authenticated: boolean; user: User | null; csrf: string; unread?: number }>("/session"),
+  accountOptions: () => apiRequest<{ avatars: Array<{key:string;label:string}>; frames: Array<{key:string;label:string}>; covers: Array<{key:string;label:string}>; countries: Array<{key:string;label:string}>; play_styles: Array<{key:string;label:string}>; main_modes: Array<{key:string;label:string}> }>("/account/options"),
+  updateAccount: (body: Record<string, unknown>) => apiRequest<{ user: User }>("/account", json(body, "PATCH")),
+  changePassword: (body: { current_password: string; new_password: string }) => apiRequest<{ ok: boolean }>("/account/password", json(body)),
+  register: (body: Record<string, unknown>) => apiRequest<{ user: User; csrf: string; bonus: number }>("/auth/register", json(body)),
+  login: (body: { email: string; password: string }) => apiRequest<{ user: User; csrf: string }>("/auth/login", json(body)),
+  logout: () => apiRequest<{ ok: boolean }>("/auth/logout", { method: "POST" }),
+  home: () => apiRequest<{ viewer: User | null; feed: Post[]; stories: Story[]; wallet: { balance: number; followers: number; following: number } | null; missions: MissionSnapshot | null; notifications: Notification[] }>("/home"),
+  feed: (limit = 30, scope: "all" | "official" | "videos" | "following" = "all") => apiRequest<{ items: Post[]; scope?: string }>(`/feed?limit=${limit}&scope=${scope}`),
+  getPost: (id: number) => apiRequest<{ post: Post }>(`/posts/${id}`),
+  post: (body: Record<string, unknown>) => apiRequest<{ post: Post }>("/posts", json(body)),
+  deletePost: (id: number) => apiRequest<{ ok: boolean }>(`/posts/${id}`, { method: "DELETE" }),
+  react: (id: number, kind: string) => apiRequest<{ state: unknown }>(`/posts/${id}/reaction`, json({ kind })),
+  savePost: (id: number) => apiRequest<{ state: unknown }>(`/posts/${id}/save`, { method: "POST" }),
+  sharePost: (id: number) => apiRequest<{ ok: boolean }>(`/posts/${id}/share`, { method: "POST" }),
+  comments: (id: number) => apiRequest<{ items: Comment[] }>(`/posts/${id}/comments`),
+  comment: (id: number, body: string) => apiRequest<{ comment: number }>(`/posts/${id}/comments`, json({ body })),
+  deleteComment: (id: number) => apiRequest<{ ok: boolean }>(`/comments/${id}`, { method: "DELETE" }),
+  stories: () => apiRequest<{ items: Story[] }>("/stories"),
+  createStory: (body: { body: string; media_url?: string }) => apiRequest<{ story: Story }>("/stories", json(body)),
   uploadImage: (file: File) => {
     const form = new FormData();
     form.append("file", file);
-    return request<{ url: string }>("/uploads/image", { method: "POST", body: form });
+    return apiRequest<{ url: string }>("/uploads/image", { method: "POST", body: form });
   },
   uploadVideo: (file: File) => {
     const form = new FormData();
     form.append("file", file);
-    return request<{ url: string }>("/uploads/video", { method: "POST", body: form });
+    return apiRequest<{ url: string }>("/uploads/video", { method: "POST", body: form });
   },
-  viewStory: (id: number) => request<{ ok: boolean }>(`/stories/${id}/view`, { method: "POST" }),
-  deleteStory: (id: number) => request<{ ok: boolean }>(`/stories/${id}`, { method: "DELETE" }),
-  profile: (id: number) => request<{ profile: User; is_owner: boolean; is_following: boolean; restricted: boolean; posts: Post[]; stories: Story[]; stats: Record<string, number>; activity: Record<string, number> }>(`/profiles/${id}`),
-  follow: (id: number) => request<{ following: boolean }>(`/profiles/${id}/follow`, { method: "POST" }),
-  unfollow: (id: number) => request<{ following: boolean }>(`/profiles/${id}/follow`, { method: "DELETE" }),
-  followers: (id: number) => request<{ items: Array<Partial<User>> }>(`/profiles/${id}/followers`),
-  following: (id: number) => request<{ items: Array<Partial<User>> }>(`/profiles/${id}/following`),
-  leaderboard: (metric: string) => request<{ metric: string; items: Array<{ user: User; score: number; followers: number; likes: number; activity: Record<string, number> }> }>(`/leaderboard?metric=${metric}`),
-  directory: (q = "", verified = false) => request<{ items: User[] }>(`/directory?q=${encodeURIComponent(q)}&verified=${verified}`),
-  search: (q: string) => request<{ users: User[]; posts: Post[]; rewards: Reward[] }>(`/search?q=${encodeURIComponent(q)}`),
-  notifications: () => request<{ items: Notification[]; unread: number }>("/notifications"),
-  seen: () => request<{ ok: boolean }>("/notifications/seen", { method: "POST" }),
-  missions: () => request<{ snapshot: MissionSnapshot; balance: number }>("/missions"),
-  claim: (key: string) => request<{ credits: number; balance: number }>(`/missions/${key}/claim`, { method: "POST" }),
-  wallet: () => request<{ balance: number; ledger: Array<{ id: number; reason: string; amount: number; balance_after: number; reference: string; created_at: string }> }>("/wallet"),
-  plans: () => request<{ items: Plan[]; checkout_enabled: boolean; payment_mode: string; provider_authorized: boolean }>("/plans"),
-  checkout: (code: string) => request<{ url: string }>(`/plans/${code}/checkout`, { method: "POST" }),
-  reseller: () => request<ResellerPayload>("/reseller"),
+  viewStory: (id: number) => apiRequest<{ ok: boolean }>(`/stories/${id}/view`, { method: "POST" }),
+  deleteStory: (id: number) => apiRequest<{ ok: boolean }>(`/stories/${id}`, { method: "DELETE" }),
+  profile: (id: number) => apiRequest<{ profile: User; is_owner: boolean; is_following: boolean; restricted: boolean; posts: Post[]; stories: Story[]; stats: Record<string, number>; activity: Record<string, number> }>(`/profiles/${id}`),
+  follow: (id: number) => apiRequest<{ following: boolean }>(`/profiles/${id}/follow`, { method: "POST" }),
+  unfollow: (id: number) => apiRequest<{ following: boolean }>(`/profiles/${id}/follow`, { method: "DELETE" }),
+  followers: (id: number) => apiRequest<{ items: Array<Partial<User>> }>(`/profiles/${id}/followers`),
+  following: (id: number) => apiRequest<{ items: Array<Partial<User>> }>(`/profiles/${id}/following`),
+  leaderboard: (metric: string) => apiRequest<{ metric: string; items: Array<{ user: User; score: number; followers: number; likes: number; activity: Record<string, number> }> }>(`/leaderboard?metric=${metric}`),
+  directory: (q = "", verified = false) => apiRequest<{ items: User[] }>(`/directory?q=${encodeURIComponent(q)}&verified=${verified}`),
+  search: (q: string) => apiRequest<{ users: User[]; posts: Post[]; rewards: Reward[] }>(`/search?q=${encodeURIComponent(q)}`),
+  notifications: () => apiRequest<{ items: Notification[]; unread: number }>("/notifications"),
+  seen: () => apiRequest<{ ok: boolean }>("/notifications/seen", { method: "POST" }),
+  missions: () => apiRequest<{ snapshot: MissionSnapshot; balance: number }>("/missions"),
+  claim: (key: string) => apiRequest<{ credits: number; balance: number }>(`/missions/${key}/claim`, { method: "POST" }),
+  wallet: () => apiRequest<{ balance: number; ledger: Array<{ id: number; reason: string; amount: number; balance_after: number; reference: string; created_at: string }> }>("/wallet"),
+  plans: () => apiRequest<{ items: Plan[]; checkout_enabled: boolean; payment_mode: string; provider_authorized: boolean }>("/plans"),
+  checkout: (code: string) => apiRequest<{ url: string }>(`/plans/${code}/checkout`, { method: "POST" }),
+  reseller: () => apiRequest<ResellerPayload>("/reseller"),
   resellerOrders: (q = "", status = "") => {
     const query = new URLSearchParams();
     if (q) query.set("q", q);
     if (status) query.set("status", status);
-    return request<{ items: ResellerOrder[] }>(`/reseller/orders${query.toString() ? `?${query.toString()}` : ""}`);
+    return apiRequest<{ items: ResellerOrder[] }>(`/reseller/orders${query.toString() ? `?${query.toString()}` : ""}`);
   },
-  resellerStats: () => request<ResellerStats>("/reseller/stats"),
-  createResellerKey: (name: string) => request<{ ok: boolean; api_key: string; rotated: boolean; license: ResellerLicense }>("/reseller/keys", json({ name })),
-  revokeResellerKey: (id: number) => request<{ ok: boolean; license: ResellerLicense }>(`/reseller/keys/${id}/revoke`, { method: "POST" }),
-  history: () => request<HistoryPayload>("/history"),
-  rewards: () => request<{ items: Reward[]; redemptions: Array<{ id: number; item_id: number; cost_credits: number; status: string; created_at: string }>; balance: number | null }>("/rewards"),
-  redeem: (id: number, key: string) => request<{ balance: number; item: Reward; already_processed?: boolean }>(`/rewards/${id}/redeem`, json({ idempotency_key: key })),
+  resellerStats: () => apiRequest<ResellerStats>("/reseller/stats"),
+  createResellerKey: (name: string) => apiRequest<{ ok: boolean; api_key: string; rotated: boolean; license: ResellerLicense }>("/reseller/keys", json({ name })),
+  revokeResellerKey: (id: number) => apiRequest<{ ok: boolean; license: ResellerLicense }>(`/reseller/keys/${id}/revoke`, { method: "POST" }),
+  history: () => apiRequest<HistoryPayload>("/history"),
+  rewards: () => apiRequest<{ items: Reward[]; redemptions: Array<{ id: number; item_id: number; cost_credits: number; status: string; created_at: string }>; balance: number | null }>("/rewards"),
+  redeem: (id: number, key: string) => apiRequest<{ balance: number; item: Reward; already_processed?: boolean }>(`/rewards/${id}/redeem`, json({ idempotency_key: key })),
   spaces: (params: { kind?: string; q?: string; category?: string } = {}) => {
     const query = new URLSearchParams();
     if (params.kind) query.set("kind", params.kind);
     if (params.q) query.set("q", params.q);
     if (params.category) query.set("category", params.category);
     const suffix = query.toString() ? `?${query.toString()}` : "";
-    return request<{ items: Space[] }>(`/spaces${suffix}`);
+    return apiRequest<{ items: Space[] }>(`/spaces${suffix}`);
   },
-  space: (id: number) => request<{ space: Space }>(`/spaces/${id}`),
-  createSpace: (body: Record<string, unknown>) => request<{ space: Space }>("/spaces", json(body)),
-  updateSpace: (id: number, body: Record<string, unknown>) => request<{ space: Space }>(`/spaces/${id}`, json(body, "PATCH")),
-  deleteSpace: (id: number) => request<{ ok: boolean }>(`/spaces/${id}`, { method: "DELETE" }),
-  joinSpace: (id: number) => request<{ status: string; space: Space }>(`/spaces/${id}/join`, { method: "POST" }),
-  leaveSpace: (id: number) => request<{ status: string; space: Space }>(`/spaces/${id}/leave`, { method: "POST" }),
-  spaceMembers: (id: number) => request<{ items: SpaceMember[] }>(`/spaces/${id}/members`),
-  spaceApplications: (id: number) => request<{ items: SpaceApplication[] }>(`/spaces/${id}/applications`),
-  requestSpaceAccess: (id: number, message = "") => request<{ application: SpaceApplication; already_pending?: boolean }>(`/spaces/${id}/applications`, json({ direction: "request", message })),
-  inviteToSpace: (id: number, userId: number, message = "") => request<{ application: SpaceApplication }>(`/spaces/${id}/applications`, json({ direction: "invite", user_id: userId, message })),
-  resolveSpaceApplication: (id: number, applicationId: number, status: "accepted" | "rejected", role = "") => request<{ application: SpaceApplication; space: Space }>(`/spaces/${id}/applications/${applicationId}/resolve`, json({ status, role })),
-  spacePosts: (id: number) => request<{ items: SpacePost[] }>(`/spaces/${id}/posts`),
-  createSpacePost: (id: number, body: string, mediaUrl = "") => request<{ post: SpacePost }>(`/spaces/${id}/posts`, json({ body, media_url: mediaUrl })),
-  spaceMessages: (id: number) => request<{ space: Space; items: SpaceMessage[] }>(`/spaces/${id}/messages`),
-  sendSpaceMessage: (id: number, body: string) => request<{ message: SpaceMessage }>(`/spaces/${id}/messages`, json({ body })),
-  readSpace: (id: number) => request<{ ok: boolean }>(`/spaces/${id}/read`, { method: "POST" }),
-  setSpaceRole: (id: number, userId: number, role: string) => request<{ member: SpaceMember }>(`/spaces/${id}/members/${userId}`, json({ role }, "PATCH")),
-  kickSpaceMember: (id: number, userId: number) => request<{ ok: boolean }>(`/spaces/${id}/members/${userId}`, { method: "DELETE" }),
-  spaceInvitations: () => request<{ items: Array<{ application: SpaceApplication; space: Space }> }>("/spaces/invitations"),
-  conversations: () => request<{ items: Conversation[] }>("/conversations"),
-  startConversation: (userId: number) => request<{ conversation: Conversation }>("/conversations", json({ user_id: userId })),
-  messages: (id: number) => request<{ conversation: Conversation; items: ChatMessage[] }>(`/conversations/${id}/messages`),
-  sendMessage: (id: number, body: string) => request<{ message: ChatMessage }>(`/conversations/${id}/messages`, json({ body })),
-  readConversation: (id: number) => request<{ ok: boolean }>(`/conversations/${id}/read`, { method: "POST" }),
-  userSearch: (q: string) => request<{ items: User[] }>(`/users/search?q=${encodeURIComponent(q)}`),
-  tournaments: () => request<{ items: Tournament[] }>("/tournaments"),
-  registerTournament: (id: number, team_name = "") => request<{ tournament: Tournament }>(`/tournaments/${id}/register`, json({ team_name })),
-  unregisterTournament: (id: number) => request<{ ok: boolean }>(`/tournaments/${id}/register`, { method: "DELETE" }),
-  tools: () => request<{ items: Array<{ key: string; name: string; description: string; available: boolean; mode: string }> }>("/tools"),
-  uid: (uid: string, region = "") => request<{ uid: string; source: unknown; cache: unknown; fetch: { status: string; detail: string; error_code: string | null; profile: Record<string, unknown> | null; data_status?: string } }>("/tools/uid", json({ uid, region })),
-  ping: () => request<{ ok: boolean; server_time: string }>("/tools/ping"),
-  services: () => request<{ items: Array<{ key: string; name: string; description: string; href: string; status: string }> }>("/services"),
-  tickets: () => request<{ items: Ticket[] }>("/support/tickets"),
-  ticket: (id: number) => request<{ ticket: Ticket }>(`/support/tickets/${id}`),
-  createTicket: (body: Record<string, unknown>) => request<{ ticket: Ticket }>("/support/tickets", json(body)),
-  replyTicket: (id: number, body: string) => request<{ ticket: Ticket }>(`/support/tickets/${id}/messages`, json({ body })),
-  supportStatus: () => request<{ status: string; open_tickets: number; channels: Array<{ key: string; label: string; available: boolean; reason?: string }> }>("/support/status"),
-  report: (body: Record<string, unknown>) => request<{ report_id: number }>("/reports", json(body)),
-  adminLogin: (body: { username: string; password: string }) => request<{ csrf: string; username: string }>("/admin/login", json(body)),
-  adminSession: () => request<{ authenticated: boolean; csrf: string; username: string }>("/admin/session"),
-  adminLogout: () => request<{ ok: boolean }>("/admin/logout", { method: "POST" }),
-  adminMetrics: () => request<Record<string, number | string | boolean>>("/admin/metrics"),
-  adminUsers: (q = "") => request<{ items: User[] }>(`/admin/users?q=${encodeURIComponent(q)}`),
-  adminModerate: (id: number, body: Record<string, unknown>) => request<{ user: User }>(`/admin/users/${id}/moderate`, json(body)),
-  adminReports: () => request<{ items: Array<Record<string, unknown>> }>("/admin/reports"),
-  adminResolveReport: (id: number, body: Record<string, unknown>) => request<{ ok: boolean }>(`/admin/reports/${id}/resolve`, json(body)),
-  adminRewards: () => request<{ items: Reward[] }>("/admin/rewards"),
-  adminCreateReward: (body: Record<string, unknown>) => request<{ item: Reward }>("/admin/rewards", json(body)),
-  adminTournaments: () => request<{ items: Tournament[] }>("/admin/tournaments"),
-  adminCreateTournament: (body: Record<string, unknown>) => request<{ tournament: Tournament }>("/admin/tournaments", json(body)),
-  adminTickets: () => request<{ items: Ticket[] }>("/admin/tickets"),
-  adminTicket: (id: number) => request<{ ticket: Ticket }>(`/admin/tickets/${id}`),
-  adminReplyTicket: (id: number, body: string) => request<{ ticket: Ticket }>(`/admin/tickets/${id}/reply`, json({ body })),
-  adminTicketStatus: (id: number, status: string) => request<{ ok: boolean }>(`/admin/tickets/${id}`, json({ status }, "PATCH")),
-  adminAudit: () => request<{ items: Array<Record<string, unknown>> }>("/admin/audit")
+  space: (id: number) => apiRequest<{ space: Space }>(`/spaces/${id}`),
+  createSpace: (body: Record<string, unknown>) => apiRequest<{ space: Space }>("/spaces", json(body)),
+  updateSpace: (id: number, body: Record<string, unknown>) => apiRequest<{ space: Space }>(`/spaces/${id}`, json(body, "PATCH")),
+  deleteSpace: (id: number) => apiRequest<{ ok: boolean }>(`/spaces/${id}`, { method: "DELETE" }),
+  joinSpace: (id: number) => apiRequest<{ status: string; space: Space }>(`/spaces/${id}/join`, { method: "POST" }),
+  leaveSpace: (id: number) => apiRequest<{ status: string; space: Space }>(`/spaces/${id}/leave`, { method: "POST" }),
+  spaceMembers: (id: number) => apiRequest<{ items: SpaceMember[] }>(`/spaces/${id}/members`),
+  spaceApplications: (id: number) => apiRequest<{ items: SpaceApplication[] }>(`/spaces/${id}/applications`),
+  requestSpaceAccess: (id: number, message = "") => apiRequest<{ application: SpaceApplication; already_pending?: boolean }>(`/spaces/${id}/applications`, json({ direction: "request", message })),
+  inviteToSpace: (id: number, userId: number, message = "") => apiRequest<{ application: SpaceApplication }>(`/spaces/${id}/applications`, json({ direction: "invite", user_id: userId, message })),
+  resolveSpaceApplication: (id: number, applicationId: number, status: "accepted" | "rejected", role = "") => apiRequest<{ application: SpaceApplication; space: Space }>(`/spaces/${id}/applications/${applicationId}/resolve`, json({ status, role })),
+  spacePosts: (id: number) => apiRequest<{ items: SpacePost[] }>(`/spaces/${id}/posts`),
+  createSpacePost: (id: number, body: string, mediaUrl = "") => apiRequest<{ post: SpacePost }>(`/spaces/${id}/posts`, json({ body, media_url: mediaUrl })),
+  spaceMessages: (id: number) => apiRequest<{ space: Space; items: SpaceMessage[] }>(`/spaces/${id}/messages`),
+  sendSpaceMessage: (id: number, body: string) => apiRequest<{ message: SpaceMessage }>(`/spaces/${id}/messages`, json({ body })),
+  readSpace: (id: number) => apiRequest<{ ok: boolean }>(`/spaces/${id}/read`, { method: "POST" }),
+  setSpaceRole: (id: number, userId: number, role: string) => apiRequest<{ member: SpaceMember }>(`/spaces/${id}/members/${userId}`, json({ role }, "PATCH")),
+  kickSpaceMember: (id: number, userId: number) => apiRequest<{ ok: boolean }>(`/spaces/${id}/members/${userId}`, { method: "DELETE" }),
+  spaceInvitations: () => apiRequest<{ items: Array<{ application: SpaceApplication; space: Space }> }>("/spaces/invitations"),
+  conversations: () => apiRequest<{ items: Conversation[] }>("/conversations"),
+  startConversation: (userId: number) => apiRequest<{ conversation: Conversation }>("/conversations", json({ user_id: userId })),
+  messages: (id: number) => apiRequest<{ conversation: Conversation; items: ChatMessage[] }>(`/conversations/${id}/messages`),
+  sendMessage: (id: number, body: string) => apiRequest<{ message: ChatMessage }>(`/conversations/${id}/messages`, json({ body })),
+  readConversation: (id: number) => apiRequest<{ ok: boolean }>(`/conversations/${id}/read`, { method: "POST" }),
+  userSearch: (q: string) => apiRequest<{ items: User[] }>(`/users/search?q=${encodeURIComponent(q)}`),
+  tournaments: () => apiRequest<{ items: Tournament[] }>("/tournaments"),
+  registerTournament: (id: number, team_name = "") => apiRequest<{ tournament: Tournament }>(`/tournaments/${id}/register`, json({ team_name })),
+  unregisterTournament: (id: number) => apiRequest<{ ok: boolean }>(`/tournaments/${id}/register`, { method: "DELETE" }),
+  tools: () => apiRequest<{ items: Array<{ key: string; name: string; description: string; available: boolean; mode: string }> }>("/tools"),
+  uid: (uid: string, region = "") => apiRequest<{ uid: string; source: unknown; cache: unknown; fetch: { status: string; detail: string; error_code: string | null; profile: Record<string, unknown> | null; data_status?: string } }>("/tools/uid", json({ uid, region })),
+  ping: () => apiRequest<{ ok: boolean; server_time: string }>("/tools/ping"),
+  services: () => apiRequest<{ items: Array<{ key: string; name: string; description: string; href: string; status: string }> }>("/services"),
+  tickets: () => apiRequest<{ items: Ticket[] }>("/support/tickets"),
+  ticket: (id: number) => apiRequest<{ ticket: Ticket }>(`/support/tickets/${id}`),
+  createTicket: (body: Record<string, unknown>) => apiRequest<{ ticket: Ticket }>("/support/tickets", json(body)),
+  replyTicket: (id: number, body: string) => apiRequest<{ ticket: Ticket }>(`/support/tickets/${id}/messages`, json({ body })),
+  supportStatus: () => apiRequest<{ status: string; open_tickets: number; channels: Array<{ key: string; label: string; available: boolean; reason?: string }> }>("/support/status"),
+  report: (body: Record<string, unknown>) => apiRequest<{ report_id: number }>("/reports", json(body)),
+  adminLogin: (body: { username: string; password: string }) => apiRequest<{ csrf: string; username: string; role?: string; must_change_password?: boolean }>("/admin/login", json(body)),
+  adminSession: () => apiRequest<{ authenticated: boolean; csrf: string; username: string; role?: string; must_change_password?: boolean }>("/admin/session"),
+  adminLogout: () => apiRequest<{ ok: boolean }>("/admin/logout", { method: "POST" }),
+  adminMetrics: () => apiRequest<Record<string, number | string | boolean>>("/admin/metrics"),
+  adminUsers: (q = "") => apiRequest<{ items: User[] }>(`/admin/users?q=${encodeURIComponent(q)}`),
+  adminModerate: (id: number, body: Record<string, unknown>) => apiRequest<{ user: User }>(`/admin/users/${id}/moderate`, json(body)),
+  adminReports: () => apiRequest<{ items: Array<Record<string, unknown>> }>("/admin/reports"),
+  adminResolveReport: (id: number, body: Record<string, unknown>) => apiRequest<{ ok: boolean }>(`/admin/reports/${id}/resolve`, json(body)),
+  adminRewards: () => apiRequest<{ items: Reward[] }>("/admin/rewards"),
+  adminCreateReward: (body: Record<string, unknown>) => apiRequest<{ item: Reward }>("/admin/rewards", json(body)),
+  adminTournaments: () => apiRequest<{ items: Tournament[] }>("/admin/tournaments"),
+  adminCreateTournament: (body: Record<string, unknown>) => apiRequest<{ tournament: Tournament }>("/admin/tournaments", json(body)),
+  adminTickets: () => apiRequest<{ items: Ticket[] }>("/admin/tickets"),
+  adminTicket: (id: number) => apiRequest<{ ticket: Ticket }>(`/admin/tickets/${id}`),
+  adminReplyTicket: (id: number, body: string) => apiRequest<{ ticket: Ticket }>(`/admin/tickets/${id}/reply`, json({ body })),
+  adminTicketStatus: (id: number, status: string) => apiRequest<{ ok: boolean }>(`/admin/tickets/${id}`, json({ status }, "PATCH")),
+  adminAudit: () => apiRequest<{ items: Array<Record<string, unknown>> }>("/admin/audit")
 };
 
 export const asset = (name: string) => `${import.meta.env.BASE_URL}assets/stitch/${name}`;

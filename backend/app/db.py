@@ -13,6 +13,7 @@ import logging
 from typing import Iterator
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     Float,
@@ -1728,6 +1729,59 @@ class SpaceMessage(Base):
     )
 
 
+class AdminOperator(Base):
+    """Cuenta humana con acceso al panel administrativo de GRIID.
+
+    Es deliberadamente independiente de ``User``: la cuenta oficial de la
+    marca y las cuentas de jugadores no se usan como sesiones de administración.
+    El hash de la contraseña se genera con :mod:`app.security`; nunca se guarda
+    el texto plano. ``role`` limita las operaciones que el operador puede hacer.
+    """
+
+    __tablename__ = "admin_operators"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    #: Identificador de acceso. Puede ser un correo real o, si no hay buzón
+    #: configurado, un identificador administrativo explícitamente no funcional.
+    email: Mapped[str] = mapped_column(String(255), default="", index=True)
+    display_name: Mapped[str] = mapped_column(String(120), default="")
+    password_hash: Mapped[str] = mapped_column(String(255), default="")
+    role: Mapped[str] = mapped_column(String(16), default="viewer", index=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+    last_login_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    password_changed_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    #: Id del operador que creó esta cuenta. Entero sin FK para que el alta de
+    #: la primera cuenta no dependa de una fila que todavía no existe.
+    created_by_operator_id: Mapped[int | None] = mapped_column(
+        Integer, nullable=True
+    )
+
+    def to_dict(self) -> dict:
+        return {
+            "id": int(self.id),
+            "username": self.username,
+            "email": self.email or "",
+            "display_name": self.display_name or "",
+            "role": self.role,
+            "active": bool(self.active),
+            "must_change_password": bool(self.must_change_password),
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "last_login_at": self.last_login_at.isoformat() if self.last_login_at else None,
+            "password_changed_at": self.password_changed_at.isoformat()
+            if self.password_changed_at
+            else None,
+        }
+
+
 class PlatformAudit(Base):
     """Libro de operaciones importantes de GRIID 2.0."""
 
@@ -1737,6 +1791,10 @@ class PlatformAudit(Base):
     actor_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id"), nullable=True, index=True
     )
+    #: Operador humano que ejecutó una acción administrativa. ``actor_id`` se
+    #: conserva para las acciones de usuarios; este campo evita confundir una
+    #: cuenta pública con una cuenta de administración.
+    operator_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     action: Mapped[str] = mapped_column(String(48), index=True)
     target_type: Mapped[str] = mapped_column(String(24), default="")
     target_id: Mapped[int | None] = mapped_column(Integer, nullable=True)

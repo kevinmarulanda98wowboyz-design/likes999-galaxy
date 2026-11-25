@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><base href="/v2/"/><link href="/v2/assets/stitch/stitch.css" rel="stylesheet"/><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/>
+<style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style></head><body class="bg-surface font-body-md text-body-md text-on-surface antialiased" data-stitch-page="admin-moderacion"><aside class="fixed left-0 top-0 h-full w-72 bg-surface-container-lowest z-50 flex flex-col shadow-[0_1px_8px_rgba(0,0,0,0.4)]"><div class="h-16 px-space-lg flex items-center justify-between bg-surface-container-lowest"><div class="flex items-center gap-space-sm"><img alt="GRIID Logo" class="h-8 w-auto object-contain shrink-0" src="/v2/assets/stitch/original/24599ac3baba.jpg"/><div class="flex flex-col"><span class="font-headline-sm text-headline-sm text-primary uppercase tracking-tight">GRIID</span><span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Master Suite</span></div></div><div class="h-2 w-2 rounded-full bg-primary-container"></div></div><div class="flex-1 overflow-y-auto px-space-sm py-space-md"><nav class="space-y-space-md" data-active-classes="bg-surface-container-high text-primary font-bold shadow-[0_0_12px_-2px_rgba(245,158,11,0.2)]"><div class="space-y-space-xs"><p class="px-space-md py-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline">1. RESUMEN</p><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="dashboard-general" href="#"><span class="material-symbols-outlined text-[18px]">grid_view</span><span class="font-label-md text-label-md">Dashboard General</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="metricas-en-vivo" href="#"><span class="material-symbols-outlined text-[18px]">monitoring</span><span class="font-label-md text-label-md">Métricas en Vivo</span></a></div><div class="space-y-space-xs"><p class="px-space-md py-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline">2. SISTEMA &amp; APPS</p><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="catalogo-de-aplicaciones" href="#"><span class="material-symbols-outlined text-[18px]">apps</span><span class="font-label-md text-label-md">Catálogo Apps</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="configuracion-global" href="#"><span class="material-symbols-outlined text-[18px]">tune</span><span class="font-label-md text-label-md">Configuración Global</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="api-reseller" href="#"><span class="material-symbols-outlined text-[18px]">webhook</span><span class="font-label-md text-label-md">API Reseller</span></a></div><div class="space-y-space-xs"><p class="px-space-md py-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline">3. COMUNIDAD &amp; SOCIAL</p><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="usuarios-y-uids" href="#"><span class="material-symbols-outlined text-[18px]">badge</span><span class="font-label-md text-label-md">Usuarios &amp; UIDs</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="moderacion-y-reportes" href="#"><span class="material-symbols-outlined text-[18px]">gavel</span><span class="font-label-md text-label-md">Moderación &amp; Reportes</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="clanes-y-grupos" href="#"><span class="material-symbols-outlined text-[18px]">shield</span><span class="font-label-md text-label-md">Clanes &amp; Grupos</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="contenido-oficial" href="#"><span class="material-symbols-outlined text-[18px]">campaign</span><span class="font-label-md text-label-md">Contenido Oficial</span></a></div><div class="space-y-space-xs"><p class="px-space-md py-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline">4. ECONOMÍA</p><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="planes-vip" href="#"><span class="material-symbols-outlined text-[18px]">workspace_premium</span><span class="font-label-md text-label-md">Planes VIP</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="billetera-gamer-y-retiros" href="#"><span class="material-symbols-outlined text-[18px]">account_balance_wallet</span><span class="font-label-md text-label-md">Billetera &amp; Retiros</span></a></div><div class="space-y-space-xs"><p class="px-space-md py-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline">5. COMPETITIVO</p><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="torneos-y-scrims" href="#"><span class="material-symbols-outlined text-[18px]">emoji_events</span><span class="font-label-md text-label-md">Torneos &amp; Scrims</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="recompensas-y-misiones" href="#"><span class="material-symbols-outlined text-[18px]">military_tech</span><span class="font-label-md text-label-md">Recompensas &amp; Misiones</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="herramientas-ff" href="#"><span class="material-symbols-outlined text-[18px]">sports_esports</span><span class="font-label-md text-label-md">Herramientas FF</span></a></div><div class="space-y-space-xs"><p class="px-space-md py-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline">6. CONTROL &amp; ACCESOS</p><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="roles-y-permisos" href="#"><span class="material-symbols-outlined text-[18px]">lock_person</span><span class="font-label-md text-label-md">Roles &amp; Permisos</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="auditoria-y-logs" href="#"><span class="material-symbols-outlined text-[18px]">manage_history</span><span class="font-label-md text-label-md">Auditoría &amp; Logs</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="soporte-y-tickets" href="#"><span class="material-symbols-outlined text-[18px]">support_agent</span><span class="font-label-md text-label-md">Soporte &amp; Tickets</span></a></div></nav></div><div class="p-space-md bg-surface-container-low"><div class="flex items-center justify-between rounded-lg bg-surface-container p-space-xs px-space-sm"><div class="flex items-center gap-space-xs"><span class="material-symbols-outlined text-primary text-[16px]">security</span><span class="font-label-sm text-label-sm text-on-surface-variant">Nivel 4 Auth</span></div><span class="font-label-sm text-label-sm text-tertiary-fixed-dim">Activo</span></div></div></aside><div class="pl-72"><header class="fixed top-0 left-72 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-xl z-40 px-space-lg flex items-center justify-between shadow-[0_1px_8px_rgba(0,0,0,0.3)]"><div class="flex items-center gap-space-md flex-1 max-w-xl"><div class="relative w-full"><span class="material-symbols-outlined absolute left-space-sm top-1/2 -translate-y-1/2 text-outline text-[20px]">search</span><input class="w-full bg-surface-container-low text-on-surface placeholder-outline font-body-sm text-body-sm rounded-lg pl-9 pr-space-md py-space-xs border-0 focus:outline-none focus:ring-1 focus:ring-primary-container transition-all" placeholder="Buscar usuario, UID, módulo, reporte o transacción..." type="text"/></div></div><div class="flex items-center gap-space-md"><div class="hidden xl:flex items-center gap-space-xs bg-surface-container-low px-space-md py-space-xs rounded-full"><span class="h-2 w-2 rounded-full bg-tertiary animate-pulse"></span><span class="font-label-sm text-label-sm text-on-surface-variant">Servidor SA: 18ms • v2.4.9 Online • Modo Seguro 256-Bit</span></div><div class="flex items-center gap-space-xs bg-surface-container-low px-space-sm py-space-xs rounded-lg"><span class="material-symbols-outlined text-outline text-[18px]">dns</span><span class="font-label-sm text-label-sm text-on-surface">SA-BRAZIL-01</span><span class="material-symbols-outlined text-outline text-[16px]">expand_more</span></div><button class="relative p-space-xs rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-1 right-1 h-4 min-w-[1rem] px-1 rounded-full bg-primary-container text-on-primary-fixed font-label-sm text-label-sm flex items-center justify-center font-bold">4</span></button><div class="h-6 w-px bg-surface-variant"></div><div class="flex items-center gap-space-sm pl-space-xs"><div class="relative"><img alt="Profile" class="w-8 h-8 rounded-full object-cover" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/><span class="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-surface-container-lowest"></span></div><div class="hidden md:flex flex-col text-left"><span class="font-label-md text-label-md text-on-surface leading-tight">Kevin999</span><span class="font-label-sm text-label-sm text-primary leading-tight">Super Admin / Master</span></div><span class="material-symbols-outlined text-outline text-[16px]">expand_more</span></div></div></header><main class="w-full pt-16 bg-surface min-h-screen"><div class="flex flex-col w-full">
+<div class="px-space-lg py-space-md flex flex-col gap-space-lg max-w-[1720px] mx-auto w-full">
+<!-- 1. CABECERA & STATUS GENERAL -->
+<div class="flex flex-col xl:flex-row xl:items-end justify-between gap-space-md">
+<div class="flex flex-col gap-space-xs">
+<div class="flex items-center gap-space-xs text-primary font-label-sm text-label-sm uppercase tracking-wider">
+<span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">shield_person</span>
+<span>SISTEMA DE SEGURIDAD OPERATIVA • SECTOR F &amp; G</span>
+</div>
+<h1 class="font-headline-lg text-headline-lg text-on-surface">
+          Centro de Moderación, Tribunal Fair-Play &amp; Seguridad
+        </h1>
+<p class="font-body-md text-body-md text-on-surface-variant max-w-3xl">
+          Resolución de denuncias en tiempo real, detección de hacks/macros y auditoría de conducta en comunidad.
+        </p>
+</div>
+<div class="flex items-center gap-space-sm self-start xl:self-auto">
+<div class="flex items-center gap-space-xs bg-surface-container-high px-space-md py-space-xs rounded-lg shadow-sm">
+<span class="h-2 w-2 rounded-full bg-tertiary animate-pulse"></span>
+<span class="font-label-sm text-label-sm text-on-surface">Escudo Fair-Play: <strong class="text-tertiary">Nivel Alto</strong></span>
+</div>
+<button class="flex items-center gap-space-xs bg-surface-container-high hover:bg-surface-container-highest text-on-surface px-space-md py-space-xs rounded-lg transition-colors font-label-md text-label-md">
+<span class="material-symbols-outlined text-[18px]">sync</span>
+<span>Actualizar Telemetría</span>
+</button>
+</div>
+</div>
+<!-- METRICAS DISCIPLINARIAS (KPIS) -->
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md">
+<!-- KPI 1 -->
+<div class="bg-surface-container-low p-space-md rounded-xl flex flex-col justify-between shadow-md relative overflow-hidden group">
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-outline uppercase tracking-wider">Casos Pendientes</span>
+<span class="font-headline-xl text-headline-xl text-primary font-bold mt-space-xs">12</span>
+</div>
+<div class="h-10 w-10 rounded-lg bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[22px]">inbox_customize</span>
+</div>
+</div>
+<div class="mt-space-md flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant">
+<span>Tiempo prom. respuesta</span>
+<span class="text-tertiary font-label-sm text-label-sm bg-surface-container px-space-xs py-0.5 rounded">4m 15s</span>
+</div>
+<div class="absolute bottom-0 left-0 right-0 h-0.5 bg-primary/40"></div>
+</div>
+<!-- KPI 2 -->
+<div class="bg-surface-container-low p-space-md rounded-xl flex flex-col justify-between shadow-md relative overflow-hidden group">
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-outline uppercase tracking-wider">Baneos Anti-Cheat v3.1</span>
+<span class="font-headline-xl text-headline-xl text-error font-bold mt-space-xs">148</span>
+</div>
+<div class="h-10 w-10 rounded-lg bg-surface-container flex items-center justify-center text-error">
+<span class="material-symbols-outlined text-[22px]">security</span>
+</div>
+</div>
+<div class="mt-space-md flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant">
+<span>Últimos 30 días acumulados</span>
+<span class="text-error font-label-sm text-label-sm bg-error-container/40 text-on-error-container px-space-xs py-0.5 rounded">+19% vs mes ant.</span>
+</div>
+<div class="absolute bottom-0 left-0 right-0 h-0.5 bg-error/40"></div>
+</div>
+<!-- KPI 3 -->
+<div class="bg-surface-container-low p-space-md rounded-xl flex flex-col justify-between shadow-md relative overflow-hidden group">
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-outline uppercase tracking-wider">Eficacia de Resolución</span>
+<span class="font-headline-xl text-headline-xl text-tertiary font-bold mt-space-xs">98.4%</span>
+</div>
+<div class="h-10 w-10 rounded-lg bg-surface-container flex items-center justify-center text-tertiary">
+<span class="material-symbols-outlined text-[22px]">verified_user</span>
+</div>
+</div>
+<div class="mt-space-md flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant">
+<span>Apelaciones favorables</span>
+<span class="text-on-surface font-label-sm text-label-sm">&lt; 1.2% revocadas</span>
+</div>
+<div class="absolute bottom-0 left-0 right-0 h-0.5 bg-tertiary/40"></div>
+</div>
+<!-- KPI 4 -->
+<div class="bg-surface-container-low p-space-md rounded-xl flex flex-col justify-between shadow-md relative overflow-hidden group">
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-outline uppercase tracking-wider">Estado de Tribunal</span>
+<span class="font-headline-md text-headline-md text-secondary font-bold mt-space-xs flex items-center gap-1.5">
+<span class="h-2.5 w-2.5 rounded-full bg-secondary animate-pulse"></span>
+              En Guardia
+            </span>
+</div>
+<div class="h-10 w-10 rounded-lg bg-surface-container flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined text-[22px]">gavel</span>
+</div>
+</div>
+<div class="mt-space-md flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant">
+<span>Árbitros conectados</span>
+<span class="text-secondary font-label-sm text-label-sm bg-surface-container px-space-xs py-0.5 rounded">6 Staff Activos</span>
+</div>
+<div class="absolute bottom-0 left-0 right-0 h-0.5 bg-secondary/40"></div>
+</div>
+</div>
+<!-- 2. BANDEJA DE REPORTES ACTIVOS (SPLIT VIEW) -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+<!-- COLUMNA IZQUIERDA: LISTA DE CASOS (5 COLS) -->
+<div class="lg:col-span-5 flex flex-col gap-space-sm bg-surface-container-low p-space-md rounded-xl shadow-lg">
+<div class="flex items-center justify-between pb-space-xs">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-outline text-[18px]">format_list_bulleted</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Cola de Incidentes</h2>
+</div>
+<span class="font-label-sm text-label-sm text-outline-variant bg-surface-container px-space-xs py-0.5 rounded">Filtrar por: Severidad</span>
+</div>
+<!-- LISTADO DE REPORTES -->
+<div class="flex flex-col gap-space-xs" id="casesContainer">
+<!-- CASO 1: SELECCIONADO (ALTA / ROJO) -->
+<div class="p-space-md rounded-lg bg-surface-container-high shadow-[0_0_12px_-2px_rgba(245,158,11,0.25)] flex flex-col gap-space-xs cursor-pointer transition-all">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-primary">#R-4902</span>
+<span class="font-label-sm text-label-sm bg-error-container text-on-error-container px-space-xs py-0.5 rounded font-bold uppercase tracking-wide flex items-center gap-1">
+<span class="h-1.5 w-1.5 rounded-full bg-error"></span> Prioridad Crítica
+              </span>
+</div>
+<p class="font-headline-sm text-headline-sm text-on-surface line-clamp-1">
+              Sospecha de Auto-Aim / Headshot Ratio Anómalo (&gt;88%)
+            </p>
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant pt-space-xs">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-outline">fingerprint</span>
+                UID #8492023
+              </span>
+<span class="text-outline text-label-sm font-label-sm">Hace 12 min</span>
+</div>
+</div>
+<!-- CASO 2: DISPUTA ESCROW (MEDIA / AMBAR) -->
+<div class="p-space-md rounded-lg bg-surface-container hover:bg-surface-container-high transition-all flex flex-col gap-space-xs cursor-pointer">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">#R-4901</span>
+<span class="font-label-sm text-label-sm bg-primary-container text-on-primary-fixed px-space-xs py-0.5 rounded font-bold uppercase tracking-wide">
+                Prioridad Media
+              </span>
+</div>
+<p class="font-headline-sm text-headline-sm text-on-surface line-clamp-1">
+              Disputa de Pago Escrow en Venta de Cuenta S1
+            </p>
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant pt-space-xs">
+<span class="flex items-center gap-1 truncate max-w-[220px]">
+<span class="material-symbols-outlined text-[15px] text-outline">swap_horiz</span>
+                Zeta_Store vs PlayerX
+              </span>
+<span class="text-outline text-label-sm font-label-sm">Hace 26 min</span>
+</div>
+</div>
+<!-- CASO 3: TOXICIDAD CHAT (BAJA / GRIS) -->
+<div class="p-space-md rounded-lg bg-surface-container hover:bg-surface-container-high transition-all flex flex-col gap-space-xs cursor-pointer">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">#R-4899</span>
+<span class="font-label-sm text-label-sm bg-surface-variant text-on-surface-variant px-space-xs py-0.5 rounded font-bold uppercase tracking-wide">
+                Prioridad Baja
+              </span>
+</div>
+<p class="font-headline-sm text-headline-sm text-on-surface line-clamp-1">
+              Lenguaje Ofensivo en Chat de Grupo de Torneo
+            </p>
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant pt-space-xs">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-outline">shield</span>
+                Clan: Lobos Nocturnos
+              </span>
+<span class="text-outline text-label-sm font-label-sm">Hace 41 min</span>
+</div>
+</div>
+<!-- CASO 4: SUPLANTACION STREAMER (ALTA / ROJO) -->
+<div class="p-space-md rounded-lg bg-surface-container hover:bg-surface-container-high transition-all flex flex-col gap-space-xs cursor-pointer">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">#R-4895</span>
+<span class="font-label-sm text-label-sm bg-error-container text-on-error-container px-space-xs py-0.5 rounded font-bold uppercase tracking-wide">
+                Prioridad Alta
+              </span>
+</div>
+<p class="font-headline-sm text-headline-sm text-on-surface line-clamp-1">
+              Suplantación de Identidad de Streamer Verificado
+            </p>
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant pt-space-xs">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-outline">badge</span>
+                UID #7129031 (Falso 'Ghost_BR')
+              </span>
+<span class="text-outline text-label-sm font-label-sm">Hace 1h 05m</span>
+</div>
+</div>
+</div>
+<button class="w-full mt-space-xs py-space-xs bg-surface-container text-on-surface-variant hover:text-on-surface rounded-lg font-label-md text-label-md transition-colors flex items-center justify-center gap-1">
+<span class="material-symbols-outlined text-[16px]">expand_more</span>
+          Cargar 8 casos archivados
+        </button>
+</div>
+<!-- COLUMNA DERECHA: VISOR DE EVIDENCIAS & ACCIONES (7 COLS) -->
+<div class="lg:col-span-7 flex flex-col gap-space-md bg-surface-container-low p-space-lg rounded-xl shadow-xl">
+<!-- ENCABEZADO CASO SELECCIONADO -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm pb-space-sm">
+<div>
+<div class="flex items-center gap-space-xs">
+<span class="bg-error-container text-on-error-container font-label-sm text-label-sm px-space-xs py-0.5 rounded font-bold uppercase">Expediente Disciplinario</span>
+<span class="text-primary font-headline-sm text-headline-sm">#R-4902</span>
+</div>
+<h3 class="font-headline-md text-headline-md text-on-surface mt-1">
+              Sospecha de Auto-Aim / Headshot Ratio Anómalo (&gt;88%)
+            </h3>
+</div>
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-outline text-[18px]">timer</span>
+<span class="font-label-sm text-label-sm text-outline">Asignado a: Kevin999 (Tú)</span>
+</div>
+</div>
+<!-- INFRACTOR META & TELEMETRIA AUTOMATICA -->
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-space-sm">
+<div class="bg-surface-container p-space-sm rounded-lg flex flex-col">
+<span class="font-label-sm text-label-sm text-outline uppercase">Jugador Sospechoso</span>
+<span class="font-label-lg text-label-lg text-on-surface mt-0.5">UID 8492023</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Nick: x_SniperDark_x</span>
+</div>
+<div class="bg-surface-container p-space-sm rounded-lg flex flex-col">
+<span class="font-label-sm text-label-sm text-outline uppercase">Rango / Nivel</span>
+<span class="font-label-lg text-label-lg text-primary mt-0.5">Heroico II • Nivel 64</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Cuenta activa: 4 meses</span>
+</div>
+<div class="bg-surface-container p-space-sm rounded-lg flex flex-col">
+<span class="font-label-sm text-label-sm text-outline uppercase">Módulo Detector</span>
+<span class="font-label-lg text-label-lg text-tertiary mt-0.5">Telemetría Disparo v3.1</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Partida: Scrims Bermuda Final</span>
+</div>
+</div>
+<!-- SECCION DE EVIDENCIAS: CLIP POV + DISPERSION DE RECOIL -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-space-md">
+<!-- CLIP POV -->
+<div class="flex flex-col gap-space-xs">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface uppercase tracking-wider flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-primary">videocam</span>
+                Clip POV Sincronizado (0:45s)
+              </span>
+<span class="text-tertiary text-label-sm font-label-sm">Tick Rate 60hz</span>
+</div>
+<div class="relative w-full h-48 bg-surface-container-lowest rounded-lg overflow-hidden flex flex-col justify-between p-space-sm shadow-inner group">
+<img class="absolute inset-0 w-full h-full object-cover opacity-70 group-hover:scale-105 transition-transform duration-500" data-alt="First-person battle royale shooter view in Free Fire style esports arena, showing red crosshair locked on enemy target helmet, high tension dark competitive aesthetic, dynamic hud overlays with kill count and golden telemetry markers" src="/v2/assets/stitch/original/b265e72c0e05.jpg"/>
+<!-- Gradiente de lectura -->
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest via-transparent to-transparent"></div>
+<div class="relative z-10 flex items-center justify-between">
+<span class="bg-surface-container-lowest/80 backdrop-blur-md px-space-xs py-0.5 rounded text-error font-label-sm text-label-sm uppercase font-bold flex items-center gap-1">
+<span class="h-1.5 w-1.5 rounded-full bg-error animate-ping"></span>
+                  Headshot Lock 0:38
+                </span>
+<span class="bg-surface-container-lowest/80 backdrop-blur-md px-space-xs py-0.5 rounded text-on-surface font-label-sm text-label-sm">M1887 Escopeta</span>
+</div>
+<div class="relative z-10 flex items-center justify-between">
+<button class="h-9 w-9 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-lg hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+<div class="flex items-center gap-2 text-body-sm font-body-sm text-on-surface">
+<span class="font-label-sm text-label-sm text-on-surface">00:38 / 00:45</span>
+<span class="material-symbols-outlined text-[18px] text-outline cursor-pointer hover:text-on-surface">fullscreen</span>
+</div>
+</div>
+</div>
+</div>
+<!-- GRAFICA DE TELEMETRIA: DISPERSION DE RECOIL -->
+<div class="flex flex-col gap-space-xs">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface uppercase tracking-wider flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-error">grain</span>
+                Dispersión de Retroceso M1887
+              </span>
+<span class="text-error text-label-sm font-label-sm font-bold">Script Detected (Zero-Deviation)</span>
+</div>
+<div class="w-full h-48 bg-surface-container-lowest rounded-lg p-space-sm flex flex-col justify-between relative shadow-inner">
+<div class="flex items-center justify-between text-outline text-label-sm font-label-sm">
+<span>Eje Y (Elevación)</span>
+<span class="text-error">Desviación: 0.002px (Anormal)</span>
+</div>
+<!-- SVG CHART INLINE (Menor a 2kb) -->
+<div class="w-full h-28 relative flex items-center justify-center">
+<svg class="w-full h-full text-outline/30" viewbox="0 0 240 90">
+<!-- Retícula de referencia -->
+<line stroke="currentColor" stroke-dasharray="3,3" x1="10" x2="230" y1="15" y2="15"></line>
+<line stroke="currentColor" stroke-dasharray="3,3" x1="10" x2="230" y1="45" y2="45"></line>
+<line stroke="currentColor" stroke-dasharray="3,3" x1="10" x2="230" y1="75" y2="75"></line>
+<line stroke="currentColor" stroke-dasharray="3,3" x1="120" x2="120" y1="5" y2="85"></line>
+<!-- Curva humana normal (verde tenue) -->
+<path d="M 20 70 Q 60 55 100 40 T 180 25 T 220 15" fill="none" opacity="0.4" stroke="#29c1df" stroke-dasharray="2,2" stroke-width="1.5"></path>
+<!-- Curva de disparo analizada del infractor (Línea roja recta anómala sin oscilación) -->
+<path d="M 20 45 L 80 45 L 140 45 L 200 45 L 225 45" fill="none" stroke="#ffb4ab" stroke-width="2.5"></path>
+<!-- Disparos en el mismo píxel (Puntos rojos concentrados) -->
+<circle cx="20" cy="45" fill="#ffb4ab" r="3.5"></circle>
+<circle cx="80" cy="45" fill="#ffb4ab" r="3.5"></circle>
+<circle cx="140" cy="45" fill="#ffb4ab" r="3.5"></circle>
+<circle cx="200" cy="45" fill="#ffb4ab" r="3.5"></circle>
+<circle cx="225" cy="45" fill="#ffb4ab" r="3.5"></circle>
+</svg>
+<div class="absolute bottom-1 right-2 bg-error-container text-on-error-container text-[10px] px-1.5 py-0.5 rounded font-mono font-bold">
+                  DELTA RECOIL = 0.00%
+                </div>
+</div>
+<div class="flex items-center justify-between text-label-sm font-label-sm text-outline">
+<span class="flex items-center gap-1 text-tertiary-fixed-dim">
+<span class="h-1.5 w-1.5 rounded-full bg-tertiary-fixed-dim"></span> Patrón Humano
+                </span>
+<span class="flex items-center gap-1 text-error">
+<span class="h-1.5 w-1.5 rounded-full bg-error"></span> Telemetría de UID 8492023
+                </span>
+</div>
+</div>
+</div>
+</div>
+<!-- FORMULARIO DE RESOLUCION & SANCIONES -->
+<div class="flex flex-col gap-space-sm pt-space-xs">
+<span class="font-label-sm text-label-sm text-outline uppercase tracking-wider">
+            Dictamen del Moderador &amp; Firma Requerida
+          </span>
+<textarea class="w-full bg-surface-container rounded-lg p-space-sm font-body-sm text-body-sm text-on-surface placeholder-outline focus:outline-none focus:ring-1 focus:ring-primary" id="moderatorNotes" placeholder="Describa el sustento pericial: comportamiento detectado en telemetría de ticks de dispersión nula..." rows="2"></textarea>
+<div class="flex flex-wrap items-center justify-between gap-space-xs">
+<div class="flex items-center gap-space-xs text-outline text-label-sm font-label-sm">
+<span class="material-symbols-outlined text-[16px] text-primary">verified</span>
+<span>Firma de Oficial: <strong>Kevin999 (ID: #ADM-009)</strong></span>
+</div>
+<span class="text-label-sm font-label-sm text-outline-variant">Hash SHA-256 generado al emitir sanción</span>
+</div>
+</div>
+<!-- BOTONES DE ACCION RAPIDA (SANCION 1-CLIC) -->
+<div class="flex flex-col gap-space-xs pt-space-xs">
+<span class="font-label-sm text-label-sm text-outline uppercase tracking-wider">
+            Acciones Disciplinarias Ejecutables
+          </span>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-space-xs">
+<!-- Accion 1 -->
+<button class="p-space-sm rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md flex items-center justify-between group transition-all text-left" onclick="handleAction('Descalificado de Copa Booyah')">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-primary text-[18px]">sports_score</span>
+<span>Descalificar de Copa Booyah Actual</span>
+</div>
+<span class="material-symbols-outlined text-outline group-hover:text-primary text-[16px]">chevron_right</span>
+</button>
+<!-- Accion 2 -->
+<button class="p-space-sm rounded-lg bg-surface-container hover:bg-surface-container-high text-primary font-label-md text-label-md flex items-center justify-between group transition-all text-left" onclick="handleAction('Ban Temporal por 30 Días')">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[18px]">schedule</span>
+<span>Ban Temporal (30 Días en Torneos)</span>
+</div>
+<span class="material-symbols-outlined text-outline group-hover:text-primary text-[16px]">chevron_right</span>
+</button>
+<!-- Accion 3 (Critica / Rojo) -->
+<button class="p-space-sm rounded-lg bg-error-container hover:bg-error-container/90 text-on-error-container font-label-md text-label-md flex items-center justify-between group transition-all text-left shadow-sm" onclick="handleAction('Ban Permanente UID &amp; HWID')">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">block</span>
+<span class="font-bold">Ban Permanente UID &amp; HWID</span>
+</div>
+<span class="material-symbols-outlined text-on-error-container group-hover:scale-110 text-[16px]">warning</span>
+</button>
+<!-- Accion 4 (Descartar / Verde) -->
+<button class="p-space-sm rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface font-label-md text-label-md flex items-center justify-between group transition-all text-left" onclick="handleAction('Reporte Descartado')">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-tertiary text-[18px]">rule</span>
+<span>Descartar Reporte (Falso Positivo)</span>
+</div>
+<span class="material-symbols-outlined text-outline group-hover:text-on-surface text-[16px]">close</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- 3. LOG DE ACCIONES DISCIPLINARIAS RECIENTES -->
+<div class="flex flex-col gap-space-md bg-surface-container-low p-space-lg rounded-xl shadow-lg">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-xs pb-space-xs">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-primary text-[20px]">manage_history</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Auditoría &amp; Log Disciplinario Reciente</h2>
+</div>
+<div class="flex items-center gap-space-sm">
+<span class="font-label-sm text-label-sm text-outline">Registro inmutable de firmas administrativas</span>
+<button class="text-tertiary hover:underline font-label-sm text-label-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">download</span> Exportar CSV
+          </button>
+</div>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left font-body-sm text-body-sm">
+<thead>
+<tr class="text-outline font-label-sm text-label-sm uppercase tracking-wider bg-surface-container/60">
+<th class="py-space-xs px-space-md rounded-l-lg">Timestamp</th>
+<th class="py-space-xs px-space-md">Caso</th>
+<th class="py-space-xs px-space-md">UID / Objetivo</th>
+<th class="py-space-xs px-space-md">Veredicto / Medida</th>
+<th class="py-space-xs px-space-md">Firma de Oficial</th>
+<th class="py-space-xs px-space-md text-right rounded-r-lg">Estado</th>
+</tr>
+</thead>
+<tbody class="text-on-surface-variant divide-y-0" id="auditTableBody">
+<tr class="hover:bg-surface-container transition-colors">
+<td class="py-space-sm px-space-md font-mono text-outline text-label-sm">Hoy, 14:28:11</td>
+<td class="py-space-sm px-space-md font-label-md text-label-md text-on-surface">#R-4890</td>
+<td class="py-space-sm px-space-md">
+<span class="text-on-surface font-label-md text-label-md">UID 9018442</span>
+<span class="block text-outline text-[11px]">Clan: DragonesFF</span>
+</td>
+<td class="py-space-sm px-space-md">
+<span class="inline-flex items-center gap-1 text-error bg-error-container/30 px-space-xs py-0.5 rounded font-label-sm text-label-sm">
+                  Ban Permanente HWID (Macro Chino)
+                </span>
+</td>
+<td class="py-space-sm px-space-md font-label-sm text-label-sm text-on-surface">
+                Kevin999 <span class="text-outline">#ADM-009</span>
+</td>
+<td class="py-space-sm px-space-md text-right">
+<span class="text-tertiary font-label-sm text-label-sm font-bold bg-surface-container px-space-xs py-0.5 rounded">Ejecutado</span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container transition-colors">
+<td class="py-space-sm px-space-md font-mono text-outline text-label-sm">Hoy, 13:50:04</td>
+<td class="py-space-sm px-space-md font-label-md text-label-md text-on-surface">#R-4886</td>
+<td class="py-space-sm px-space-md">
+<span class="text-on-surface font-label-md text-label-md">UID 3491028</span>
+<span class="block text-outline text-[11px]">Venta Escrow #T-992</span>
+</td>
+<td class="py-space-sm px-space-md">
+<span class="inline-flex items-center gap-1 text-primary bg-primary-container/20 px-space-xs py-0.5 rounded font-label-sm text-label-sm">
+                  Devolución Forzada a Comprador
+                </span>
+</td>
+<td class="py-space-sm px-space-md font-label-sm text-label-sm text-on-surface">
+                Valkyria_Mod <span class="text-outline">#ADM-014</span>
+</td>
+<td class="py-space-sm px-space-md text-right">
+<span class="text-tertiary font-label-sm text-label-sm font-bold bg-surface-container px-space-xs py-0.5 rounded">Cerrado</span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container transition-colors">
+<td class="py-space-sm px-space-md font-mono text-outline text-label-sm">Hoy, 12:15:42</td>
+<td class="py-space-sm px-space-md font-label-md text-label-md text-on-surface">#R-4881</td>
+<td class="py-space-sm px-space-md">
+<span class="text-on-surface font-label-md text-label-md">UID 1192844</span>
+<span class="block text-outline text-[11px]">Torneo: Copa Oro S3</span>
+</td>
+<td class="py-space-sm px-space-md">
+<span class="inline-flex items-center gap-1 text-on-surface-variant bg-surface-variant px-space-xs py-0.5 rounded font-label-sm text-label-sm">
+                  Descartado (Comprobado Fair-Play)
+                </span>
+</td>
+<td class="py-space-sm px-space-md font-label-sm text-label-sm text-on-surface">
+                Specter_Judge <span class="text-outline">#ADM-003</span>
+</td>
+<td class="py-space-sm px-space-md text-right">
+<span class="text-outline font-label-sm text-label-sm bg-surface-container px-space-xs py-0.5 rounded">Archivado</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<script>
+    function handleAction(actionName) {
+      const notes = document.getElementById('moderatorNotes').value.trim();
+      const confirmed = confirm('¿Confirmar acción disciplinaria: "' + actionName + '" para el UID #8492023?\\nEsta acción queda registrada de forma permanente en los logs con tu firma digital.');
+      
+      if (!confirmed) return;
+
+      const now = new Date();
+      const timeStr = 'Hoy, ' + now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0') + ':' + now.getSeconds().toString().padStart(2, '0');
+
+      const tbody = document.getElementById('auditTableBody');
+      const newRow = document.createElement('tr');
+      newRow.className = 'hover:bg-surface-container transition-colors';
+      
+      let badgeClass = 'text-error bg-error-container/30';
+      if (actionName.includes('Descartado')) badgeClass = 'text-on-surface-variant bg-surface-variant';
+      else if (actionName.includes('Temporal')) badgeClass = 'text-primary bg-primary-container/20';
+
+      newRow.innerHTML = `
+        <td class="py-space-sm px-space-md font-mono text-outline text-label-sm">\${timeStr}</td>
+        <td class="py-space-sm px-space-md font-label-md text-label-md text-primary font-bold">#R-4902</td>
+        <td class="py-space-sm px-space-md">
+          <span class="text-on-surface font-label-md text-label-md">UID 8492023</span>
+          <span class="block text-outline text-[11px]">Scrims Bermuda</span>
+        </td>
+        <td class="py-space-sm px-space-md">
+          <span class="inline-flex items-center gap-1 \${badgeClass} px-space-xs py-0.5 rounded font-label-sm text-label-sm">
+            \${actionName}
+          </span>
+        </td>
+        <td class="py-space-sm px-space-md font-label-sm text-label-sm text-on-surface">
+          Kevin999 <span class="text-outline">#ADM-009</span>
+        </td>
+        <td class="py-space-sm px-space-md text-right">
+          <span class="text-tertiary font-label-sm text-label-sm font-bold bg-surface-container px-space-xs py-0.5 rounded">Ejecutado</span>
+        </td>
+      `;
+
+      tbody.insertBefore(newRow, tbody.firstChild);
+      document.getElementById('moderatorNotes').value = '';
+      alert('Sanción ejecutada exitosamente y transmitida a los servidores de Free Fire SA-BRAZIL-01.');
+    }
+  </script>
+</div></main></div><script src="/v2/assets/stitch/bridge.js"></script></body></html>

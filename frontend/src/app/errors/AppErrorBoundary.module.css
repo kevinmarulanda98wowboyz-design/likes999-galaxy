@@ -1,0 +1,7 @@
+.fallback {
+  min-height: 100dvh;
+  padding: var(--griid-space-lg);
+  background: var(--griid-surface);
+  color: var(--griid-on-surface);
+  font-family: var(--griid-font-body);
+}

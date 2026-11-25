@@ -69,6 +69,7 @@ from . import uploads
 from . import ranks
 from . import notifications as notifications_mod
 from . import history
+from . import operators
 from . import ticker
 from . import admin_api_keys
 from . import plans_page
@@ -247,6 +248,9 @@ def _startup() -> None:
     # serializa el bootstrap para que dos no creen el esquema a la vez.
     with startup_lock():
         init_db()
+        # Additive: creates admin_operators and adds platform_audit.operator_id
+        # on databases that predate the operator subsystem. Never recreates.
+        operators.ensure_schema(db_module._engine)
 
         # Alembic tras ``init_db``: si la base nace vacia, ``create_all`` ya creo
         # el esquema y Alembic solo sella la cabeza; si ya tenia sello, aplica lo
@@ -5350,24 +5354,59 @@ async def _panel_login_required(request: Request, exc: PanelLoginRequired) -> Re
     return RedirectResponse(url="/admin/login", status_code=303)
 
 
+class PanelPasswordRequired(Exception):
+    """Raised when an operator must change the initial password first."""
+
+
+@app.exception_handler(PanelPasswordRequired)
+async def _panel_password_required(request: Request, exc: PanelPasswordRequired) -> Response:
+    return RedirectResponse(url="/admin/password?required=1", status_code=303)
+
+
 def _panel_user(
     request: Request,
     credentials: HTTPBasicCredentials | None = Depends(basic_auth),
+    session: Session = Depends(get_session),
 ) -> str:
     """Resolve the panel user from a session cookie, else from HTTP Basic.
 
-    The cookie is the browser path and is what makes logout possible. Basic
-    stays supported so scripts and the existing tests keep working. Both paths
-    verify the same configured credentials.
+    Operator sessions use the ``operator:<id>`` subject and must still resolve
+    to an active row. The environment-configured administrator remains as a
+    compatibility path for existing deployments and tests.
     """
-    user = verify_session(request.cookies.get(SESSION_COOKIE))
-    if user:
-        return user
+    subject = verify_session(request.cookies.get(SESSION_COOKIE))
+    if subject:
+        if subject.startswith(operators.SUBJECT_PREFIX):
+            operator = operators.get_by_subject(session, subject)
+            if operator is not None:
+                if (
+                    operator.must_change_password
+                    and request.url.path not in ("/admin/password", "/admin/logout")
+                ):
+                    raise PanelPasswordRequired()
+                return operator.username
+        elif subject == settings.admin_username:
+            return subject
     # A browser navigation (Accept: text/html) that has no session is sent to
     # the login form instead of the raw JSON 401, which is unusable on a phone.
     if "text/html" in request.headers.get("accept", ""):
         raise PanelLoginRequired()
     return require_admin_credentials(credentials)
+
+
+def _panel_operator(
+    request: Request, session: Session
+) -> operators.AdminOperator | None:
+    subject = verify_session(request.cookies.get(SESSION_COOKIE))
+    return operators.get_by_subject(session, subject)
+
+
+def _is_panel_owner(request: Request, session: Session, user: str) -> bool:
+    operator = _panel_operator(request, session)
+    if operator is not None:
+        return operator.role == operators.ROLE_OWNER
+    # Compatibility with the environment-configured bootstrap administrator.
+    return bool(user and user == settings.admin_username)
 
 
 def _require_session(request: Request) -> tuple[str, str]:
@@ -5419,12 +5458,13 @@ def admin_login_submit(
     request: Request,
     username: str = Form(""),
     password: str = Form(""),
+    session: Session = Depends(get_session),
 ) -> Response:
     """Verify credentials and start a signed session.
 
-    The failure message is deliberately generic and never echoes the supplied
-    username or password. Attempts are capped per source IP so the endpoint
-    cannot be brute-forced at network speed.
+    Operator credentials are checked first. The environment-configured
+    administrator remains as a compatibility path. Failure messages never echo
+    the supplied username or password.
     """
     allowed, retry = check_login_attempt(_client_ip(request))
     if not allowed:
@@ -5436,6 +5476,31 @@ def admin_login_submit(
             ),
             status_code=429,
         )
+
+    operator = operators.authenticate(session, username, password)
+    if operator is not None:
+        token = create_session(operators.subject_for(operator))
+        operators.record_operator_action(
+            session,
+            operator=operator,
+            action="admin.login",
+            target_type="admin",
+            target_id=int(operator.id),
+        )
+        response = RedirectResponse(
+            url="/admin/password?required=1" if operator.must_change_password else "/admin",
+            status_code=303,
+        )
+        response.set_cookie(
+            SESSION_COOKIE,
+            token,
+            max_age=settings.session_ttl_seconds,
+            httponly=True,
+            samesite="lax",
+            secure=settings.session_cookie_secure,
+            path="/",
+        )
+        return response
 
     expected_user = settings.admin_username
     stored = settings.admin_password_hash or settings.admin_password
@@ -5467,21 +5532,32 @@ def admin_login_submit(
 def admin_logout(
     request: Request,
     csrf_token: str = Form(""),
+    session: Session = Depends(get_session),
 ) -> Response:
     """End the session. CSRF-protected so a third-party page cannot log you out."""
     token = request.cookies.get(SESSION_COOKIE) or ""
     if not _csrf_ok(token, csrf_token):
         raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+    operator = _panel_operator(request, session)
+    if operator is not None:
+        operators.record_operator_action(
+            session,
+            operator=operator,
+            action="admin.logout",
+            target_type="admin",
+            target_id=int(operator.id),
+        )
     # Revoke the token server-side: deleting the cookie only tells this browser
     # to forget it. Without this a captured cookie stayed valid until expiry.
     revoke_session(token)
     response = RedirectResponse(url="/admin/login", status_code=303)
     # Match the attributes the cookie was set with (path/domain decide which
     # cookie is cleared; the rest keep the deletion cookie consistent and avoid
-    # leaving a duplicate).
+    # leaving a duplicate). Operator sessions are site-wide; the env bootstrap
+    # administrator keeps its historical /admin scope.
     response.delete_cookie(
         SESSION_COOKIE,
-        path="/admin",
+        path="/" if operator is not None else "/admin",
         httponly=True,
         samesite="lax",
         secure=settings.session_cookie_secure,
@@ -5518,6 +5594,269 @@ def admin_panel(
             provider=settings.active_provider,
             dry_run=settings.dry_run,
         )
+    )
+
+
+
+@app.get("/admin/password", response_class=HTMLResponse)
+def admin_password_page(
+    request: Request,
+    user: str = Depends(_panel_user),
+    session: Session = Depends(get_session),
+    required: bool = Query(False),
+    message: str = Query("", max_length=200),
+    error: str = Query("", max_length=200),
+) -> HTMLResponse:
+    operator = _panel_operator(request, session)
+    if operator is None:
+        return HTMLResponse(
+            views.error_page(
+                title="Contraseña",
+                message="El cambio de contraseña requiere una cuenta de operador.",
+                status=403,
+            ),
+            status_code=403,
+        )
+    return HTMLResponse(
+        views.admin_password(
+            user=user,
+            csrf=csrf_token(request.cookies.get(SESSION_COOKIE) or ""),
+            required=required or operator.must_change_password,
+            message=message,
+            error=error,
+        )
+    )
+
+
+@app.post("/admin/password", response_class=HTMLResponse)
+def admin_password_submit(
+    request: Request,
+    current_password: str = Form(""),
+    new_password: str = Form(""),
+    csrf_presented: str = Form("", alias="csrf_token"),
+    session: Session = Depends(get_session),
+) -> Response:
+    user, token = _require_session(request)
+    if not _csrf_ok(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+    operator = _panel_operator(request, session)
+    if operator is None:
+        raise HTTPException(status_code=403, detail="Operador requerido.")
+    if not verify_password(current_password, operator.password_hash or ""):
+        return HTMLResponse(
+            views.admin_password(
+                user=user,
+                csrf=csrf_token(token),
+                required=True,
+                error="La contraseña actual no coincide.",
+            ),
+            status_code=403,
+        )
+    try:
+        operators.change_password(
+            session, operator=operator, new_password=new_password
+        )
+    except operators.OperatorError as exc:
+        session.rollback()
+        return HTMLResponse(
+            views.admin_password(
+                user=user,
+                csrf=csrf_token(token),
+                required=True,
+                error=f"{exc.code}: {exc.message}",
+            ),
+            status_code=422,
+        )
+    operators.record_operator_action(
+        session,
+        operator=operator,
+        action="admin.password",
+        target_type="operator",
+        target_id=int(operator.id),
+    )
+    return RedirectResponse(url="/admin?message=Contraseña+actualizada", status_code=303)
+
+
+def _admin_operators_response(
+    request: Request,
+    user: str,
+    session: Session,
+    *,
+    message: str = "",
+    error: str = "",
+    status_code: int = 200,
+) -> HTMLResponse:
+    items = [operator.to_dict() for operator in operators.list_operators(session)]
+    return HTMLResponse(
+        views.admin_operators(
+            user=user,
+            csrf=csrf_token(request.cookies.get(SESSION_COOKIE) or ""),
+            items=items,
+            roles=sorted(operators.ROLES),
+            message=message,
+            error=error,
+        ),
+        status_code=status_code,
+    )
+
+
+@app.get("/admin/operadores", response_class=HTMLResponse)
+def admin_operators_page(
+    request: Request,
+    user: str = Depends(_panel_user),
+    session: Session = Depends(get_session),
+    message: str = Query("", max_length=200),
+    error: str = Query("", max_length=200),
+) -> HTMLResponse:
+    if not _is_panel_owner(request, session, user):
+        return HTMLResponse(
+            views.error_page(
+                title="Solo owner",
+                message="Esta sección solo está disponible para el owner.",
+                status=403,
+            ),
+            status_code=403,
+        )
+    return _admin_operators_response(
+        request, user, session, message=message, error=error
+    )
+
+
+@app.post("/admin/operadores", response_class=HTMLResponse)
+def admin_operators_create(
+    request: Request,
+    username: str = Form(""),
+    email: str = Form(""),
+    display_name: str = Form(""),
+    role: str = Form(operators.ROLE_EDITOR),
+    password: str = Form(""),
+    csrf_presented: str = Form("", alias="csrf_token"),
+    session: Session = Depends(get_session),
+) -> Response:
+    user, token = _require_session(request)
+    if not _csrf_ok(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+    if not _is_panel_owner(request, session, user):
+        return HTMLResponse(
+            views.error_page(title="Solo owner", message="No autorizado.", status=403),
+            status_code=403,
+        )
+    actor = _panel_operator(request, session)
+    try:
+        created = operators.create_operator(
+            session,
+            username=username,
+            email=email,
+            password=password,
+            role=role,
+            display_name=display_name,
+            created_by_operator_id=int(actor.id) if actor else None,
+        )
+    except operators.OperatorError as exc:
+        session.rollback()
+        return _admin_operators_response(
+            request, user, session, error=f"{exc.code}: {exc.message}", status_code=422
+        )
+    if actor is not None:
+        operators.record_operator_action(
+            session,
+            operator=actor,
+            action="admin.operator.create",
+            target_type="operator",
+            target_id=int(created.id),
+            detail=f"username={created.username} role={created.role}",
+        )
+    return RedirectResponse(url="/admin/operadores?message=Operador+creado", status_code=303)
+
+
+@app.post("/admin/operadores/{operator_id}", response_class=HTMLResponse)
+def admin_operators_update(
+    operator_id: int,
+    request: Request,
+    role: str = Form(""),
+    active: str = Form(""),
+    display_name: str = Form(""),
+    csrf_presented: str = Form("", alias="csrf_token"),
+    session: Session = Depends(get_session),
+) -> Response:
+    user, token = _require_session(request)
+    if not _csrf_ok(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+    if not _is_panel_owner(request, session, user):
+        return HTMLResponse(
+            views.error_page(title="Solo owner", message="No autorizado.", status=403),
+            status_code=403,
+        )
+    target = session.get(operators.AdminOperator, int(operator_id))
+    if target is None:
+        return _admin_operators_response(
+            request, user, session, error="Ese operador no existe.", status_code=404
+        )
+    actor = _panel_operator(request, session)
+    try:
+        operators.update_operator(
+            session,
+            operator=target,
+            role=role or target.role,
+            active=bool(active),
+            display_name=display_name,
+        )
+    except operators.OperatorError as exc:
+        session.rollback()
+        return _admin_operators_response(
+            request, user, session, error=f"{exc.code}: {exc.message}", status_code=422
+        )
+    if actor is not None:
+        operators.record_operator_action(
+            session,
+            operator=actor,
+            action="admin.operator.update",
+            target_type="operator",
+            target_id=int(target.id),
+            detail=f"role={target.role} active={target.active}",
+        )
+    return RedirectResponse(url="/admin/operadores?message=Operador+actualizado", status_code=303)
+
+
+@app.post("/admin/operadores/{operator_id}/password", response_class=HTMLResponse)
+def admin_operators_password(
+    operator_id: int,
+    request: Request,
+    new_password: str = Form(""),
+    csrf_presented: str = Form("", alias="csrf_token"),
+    session: Session = Depends(get_session),
+) -> Response:
+    user, token = _require_session(request)
+    if not _csrf_ok(token, csrf_presented):
+        raise HTTPException(status_code=403, detail="Token CSRF invalido.")
+    if not _is_panel_owner(request, session, user):
+        return HTMLResponse(
+            views.error_page(title="Solo owner", message="No autorizado.", status=403),
+            status_code=403,
+        )
+    target = session.get(operators.AdminOperator, int(operator_id))
+    if target is None:
+        return _admin_operators_response(
+            request, user, session, error="Ese operador no existe.", status_code=404
+        )
+    actor = _panel_operator(request, session)
+    try:
+        operators.change_password(session, operator=target, new_password=new_password)
+    except operators.OperatorError as exc:
+        session.rollback()
+        return _admin_operators_response(
+            request, user, session, error=f"{exc.code}: {exc.message}", status_code=422
+        )
+    if actor is not None:
+        operators.record_operator_action(
+            session,
+            operator=actor,
+            action="admin.operator.password",
+            target_type="operator",
+            target_id=int(target.id),
+        )
+    return RedirectResponse(
+        url="/admin/operadores?message=Contraseña+actualizada", status_code=303
     )
 
 

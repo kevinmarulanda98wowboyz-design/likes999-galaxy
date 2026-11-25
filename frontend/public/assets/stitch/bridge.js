@@ -4,6 +4,7 @@
   var page = document.body.getAttribute("data-stitch-page") || "";
   var demoName = "Kevin999";
   var user = null;
+  var currentProfileId = null;
 
   var routes = {
     inicio: "/v2",
@@ -28,7 +29,7 @@
     "ajustes-seguridad": "/v2/ajustes",
     soporte: "/v2/soporte",
     recompensas: "/v2/recompensas",
-    planes: "/v2/planes",
+    planes: "/v2/planes/vip",
     misiones: "/v2/misiones",
     torneos: "/v2/torneos",
     herramientas: "/v2/herramientas",
@@ -37,6 +38,63 @@
     admin: "/v2/admin",
     billetera: "/v2/billetera",
     historial: "/v2/historial",
+    "10.-cuenta---griid-2.0": "/v2/cuenta",
+    "centro-de-notificaciones---griid-2.0": "/v2/notificaciones",
+    "api-reseller": "/v2/api-reventa",
+    apps: "/v2/admin/apps",
+    "auditoria-y-logs": "/v2/admin",
+    "billetera-gamer-y-retiros": "/v2/wallet",
+    "catalogo-de-aplicaciones": "/v2/admin/apps",
+    "clanes-y-grupos": "/v2/grupos",
+    "configuracion-global": "/v2/admin",
+    "contenido-oficial": "/v2/novedades",
+    dashboard: "/v2/admin/dashboard",
+    "dashboard-general": "/v2/admin/dashboard",
+    "herramientas-ff": "/v2/herramientas",
+    "metricas-en-vivo": "/v2/admin/dashboard",
+    moderacion: "/v2/admin/moderacion",
+    "moderacion-y-reportes": "/v2/admin/moderacion",
+    "planes-vip": "/v2/planes/vip",
+    "recompensas-y-misiones": "/v2/recompensas",
+    "roles-y-permisos": "/v2/admin",
+    "soporte-y-tickets": "/v2/soporte/arbitraje",
+    "torneos-y-scrims": "/v2/torneos",
+    usuarios: "/v2/admin/usuarios",
+    "usuarios-y-uids": "/v2/admin/usuarios",
+    "perfil-potenciador": "/v2/perfil/potenciador",
+    novedades: "/v2/novedades",
+    "notificaciones-centro": "/v2/notificaciones",
+    "recompensas-catalogo": "/v2/recompensas/catalogo",
+    "planes-vip": "/v2/planes/vip",
+    "checkout-elite": "/v2/planes/elite/checkout",
+    "pago-vip": "/v2/planes/elite/confirmacion",
+    "crear-contenido": "/v2/crear",
+    "publicacion-exitosa": "/v2/comunidad",
+    "explorar-buscar": "/v2/explorar/buscar",
+    "explorar-publicaciones": "/v2/explorar/publicaciones",
+    "explorar-videos": "/v2/explorar/videos",
+    "explorar-comentarios": "/v2/explorar/videos",
+    "verificador-uid": "/v2/herramientas/uid",
+    "optimizador-sensibilidad": "/v2/herramientas/sensibilidad",
+    "generador-nicks": "/v2/herramientas/nick",
+    "torneo-detalle": "/v2/torneos/copa-booyah",
+    "inscripcion-escuadra": "/v2/torneos/copa-booyah/inscripcion",
+    "lobby-torneo": "/v2/torneos/copa-booyah/lobby",
+    "directorio-ranking": "/v2/directorio/ranking",
+    "editar-perfil": "/v2/cuenta/editar",
+    "detalle-referido": "/v2/perfil/referidos",
+    "perfil-referidos": "/v2/perfil/referidos",
+    "perfil-conexiones": "/v2/u/1/conexiones",
+    "perfil-trofeos": "/v2/u/1/trofeos",
+    "retiro-fondos": "/v2/wallet/retiro",
+    seguridad: "/v2/seguridad",
+    "servicios-marketplace": "/v2/servicios/marketplace",
+    "soporte-arbitraje": "/v2/soporte/arbitraje",
+    "admin-dashboard": "/v2/admin/dashboard",
+    "admin-apps": "/v2/admin/apps",
+    "admin-usuarios": "/v2/admin/usuarios",
+    "admin-moderacion": "/v2/admin/moderacion",
+    "panel-lider": "/v2/clanes/1/panel",
     "api-reventa": "/v2/api-reventa",
     entrar: "/v2/entrar",
     registro: "/v2/entrar?mode=register",
@@ -136,12 +194,19 @@
   function applyUser(next) {
     user = next || null;
     if (user) {
+      document.querySelectorAll('[data-path="notificaciones"], [data-path="mensajes"]').forEach(function (node) { node.style.display = ""; });
+      var profileLink = document.querySelector('[data-path="entrar"], [data-path="perfil-propio"]');
+      if (profileLink) {
+        profileLink.setAttribute("data-path", "perfil-propio");
+        profileLink.className = "w-11 h-11 flex items-center justify-center rounded-full hover:ring-2 hover:ring-primary transition-all p-0.5";
+        profileLink.innerHTML = '<img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-primary-container/40" src="' + (user.avatarUrl || "/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg") + '"/>';
+      }
       setAvatar();
       removeGuestBanner();
     } else {
       ensureGuestBanner();
       document.querySelectorAll('[data-path="notificaciones"], [data-path="mensajes"]').forEach(function (node) { node.style.display = "none"; });
-      var profileLink = document.querySelector('[data-path="perfil-propio"]');
+      var profileLink = document.querySelector('[data-path="perfil-propio"], [data-path="entrar"]');
       if (profileLink) {
         profileLink.setAttribute("data-path", "entrar");
         profileLink.className = "px-3 h-9 rounded-lg bg-primary text-on-primary font-label-sm text-label-sm font-bold flex items-center";
@@ -164,11 +229,18 @@
       if (text === "12345678") el.textContent = user ? id : "—";
       if (text === "@kevin999") el.textContent = user ? "@" + (user.handle || "griid") : "@invitado";
     });
-    document.querySelectorAll("[data-wallet-balance], span").forEach(function (span) {
+    document.querySelectorAll("[data-wallet-balance]").forEach(function (span) {
+      span.textContent = user ? (Number(user.credits || 0)).toLocaleString("es-CO") + " FF" : "— FF";
+    });
+    document.querySelectorAll("span").forEach(function (span) {
+      if (span.hasAttribute("data-wallet-balance")) return;
       if (!/^[\d,.]+ (FF|GRIID PTS|PTS)$/.test((span.textContent || "").trim())) return;
       span.textContent = user
         ? (Number(user.credits || 0)).toLocaleString("es-CO") + " FF"
         : "— FF";
+    });
+    document.querySelectorAll("[data-wallet-usd]").forEach(function (node) {
+      node.textContent = user ? "≈ $" + (Number(user.credits || 0) / 100).toFixed(2) + " USD" : "≈ $0.00 USD";
     });
   }
 
@@ -267,6 +339,7 @@
 
   function applyPost(article, post) {
     if (!article || !post) return;
+    article.setAttribute("data-post-id", String(post.id));
     var author = post.author || {};
     var avatar = article.querySelector("img[alt]");
     if (avatar && author.avatarUrl) avatar.src = author.avatarUrl;
@@ -398,6 +471,7 @@
     if (!data) return;
     var profile = data.profile || {};
     var stats = data.stats || {};
+    currentProfileId = Number(profile.id || profile.user_id || data.user_id || 0) || currentProfileId;
     var name = profile.displayName || profile.display_name || profile.username || "Jugador";
     document.querySelectorAll("[data-profile-name], [data-profile-top-name]").forEach(function (node) { node.textContent = name; });
     document.querySelectorAll("[data-profile-handle]").forEach(function (node) { node.textContent = "@" + (profile.handle || "griid"); });
@@ -515,6 +589,9 @@
     var balance = Number(wallet.balance || 0);
     document.querySelectorAll("[data-wallet-balance]").forEach(function (span) {
       span.textContent = balance.toLocaleString("es-CO") + " FF";
+    });
+    document.querySelectorAll("[data-wallet-usd]").forEach(function (node) {
+      node.textContent = "≈ $" + (balance / 100).toFixed(2) + " USD";
     });
     var ledger = document.getElementById("wallet-ledger");
     if (!ledger) return;
@@ -708,7 +785,7 @@
     var messages = Array.isArray(data.items) ? data.items : [];
     var peer = (data.conversation && data.conversation.other) || chatPeer || {};
     var peerName = peer.displayName || peer.display_name || "Jugador";
-    var peerAvatar = peer.avatarUrl || peer.avatar || "/v2/assets/stitch/logo.png";
+    var peerAvatar = peer.avatarUrl || peer.avatar || "/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg";
     var input = document.getElementById("chat-input");
     if (input) input.placeholder = "Escribe un mensaje táctico...";
     applyChatPeer(data.conversation);
@@ -781,7 +858,7 @@
       row.setAttribute("data-chat-id", String(conversation.id));
       var avatar = document.createElement("img");
       avatar.className = "w-11 h-11 rounded-full object-cover";
-      avatar.src = peer.avatarUrl || peer.avatar || "/v2/assets/stitch/logo.png";
+      avatar.src = peer.avatarUrl || peer.avatar || "/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg";
       avatar.alt = name;
       var body = document.createElement("div");
       body.className = "flex-1 min-w-0";
@@ -845,7 +922,7 @@
         "flex items-center gap-space-sm rounded-xl bg-surface-container p-2.5 text-left active:scale-[0.99] transition-all hover:bg-surface-container-high";
       row.setAttribute("data-person-id", String(person.id));
       var avatar = row.querySelector("img");
-      if (avatar) avatar.src = person.avatarUrl || person.avatar || "/v2/assets/stitch/logo.png";
+      if (avatar) avatar.src = person.avatarUrl || person.avatar || "/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg";
       var name = row.querySelector("[data-name]");
       if (name) name.textContent = person.display_name || person.handle || "Jugador";
       var handle = row.querySelector("[data-handle]");
@@ -1914,9 +1991,27 @@
       return;
     }
 
+    var post = target.closest("[data-post-id]");
+    if (post) {
+      var actionButton = target.closest("button");
+      var glyph = actionButton && actionButton.querySelector(".material-symbols-outlined");
+      var icon = glyph ? (glyph.textContent || "").trim() : "";
+      var action = icon === "favorite" ? "like" : icon === "chat_bubble" ? "comments" : icon === "bookmark" ? "save" : icon === "share" ? "share" : "";
+      if (action) {
+        event.preventDefault();
+        var postId = Number(post.getAttribute("data-post-id"));
+        if (action === "comments") {
+          go("/v2/p/" + postId);
+        } else {
+          send("stitch:post-action", { postId: postId, action: action });
+        }
+        return;
+      }
+    }
+
     if (target.closest("#btn-follow")) {
       event.preventDefault();
-      send("stitch:follow", { id: user && user.id });
+      send("stitch:follow", { id: currentProfileId || (user && user.id) });
       return;
     }
 
@@ -1930,7 +2025,7 @@
     if (pathElement) {
       event.preventDefault();
       var path = pathElement.getAttribute("data-path");
-      var privatePaths = ["crear-publicacion", "mensajes", "notificaciones", "perfil", "perfil-propio", "cuenta", "historial", "api-reventa", "ajustes-privacidad", "ajustes-notificaciones", "ajustes-apariencia", "ajustes-seguridad", "admin"];
+      var privatePaths = ["crear-publicacion", "mensajes", "notificaciones", "perfil", "perfil-propio", "cuenta", "historial", "api-reventa", "api-reseller", "ajustes-privacidad", "ajustes-notificaciones", "ajustes-apariencia", "ajustes-seguridad", "admin", "admin-dashboard", "admin-apps", "admin-usuarios", "admin-moderacion", "dashboard", "dashboard-general", "catalogo-de-aplicaciones", "usuarios", "usuarios-y-uids", "moderacion", "moderacion-y-reportes", "roles-y-permisos", "auditoria-y-logs", "configuracion-global", "billetera-gamer-y-retiros", "retiro-fondos", "seguridad", "editar-perfil", "perfil-potenciador"];
       if (path === "billetera" && !user) {
         go("/v2/entrar");
       } else if (!user && privatePaths.indexOf(path) !== -1) {
@@ -2019,6 +2114,22 @@
       }
       showToast("Recompensa reclamada");
     }
+    if (data.type === "stitch:post-state") {
+      var updated = document.querySelector('[data-post-id="' + Number(data.postId) + '"]');
+      var state = data.state || {};
+      if (updated && data.action === "like") {
+        setButtonCount(updated, "favorite", state.likes);
+        var heart = iconButton(updated, "favorite");
+        var heartGlyph = heart && heart.querySelector(".material-symbols-outlined");
+        if (heartGlyph) heartGlyph.classList.toggle("text-error", Boolean(state.liked));
+      }
+      if (updated && data.action === "save") {
+        var saveButton = iconButton(updated, "bookmark");
+        var saveGlyph = saveButton && saveButton.querySelector(".material-symbols-outlined");
+        if (saveGlyph) saveGlyph.classList.toggle("text-primary", Boolean(state.saved));
+      }
+      return;
+    }
     if (data.type === "stitch:follow-state") {
       var button = document.getElementById("btn-follow");
       var text = document.getElementById("follow-text");
@@ -2073,4 +2184,7 @@
   setTimeout(function () {
     send("stitch:ready");
   }, 0);
+  setTimeout(function () {
+    if (!user) applyUser(null);
+  }, 120);
 })();

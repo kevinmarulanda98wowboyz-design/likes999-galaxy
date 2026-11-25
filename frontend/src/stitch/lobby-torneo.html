@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><base href="/v2/"/><link href="/v2/assets/stitch/stitch.css" rel="stylesheet"/><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/>
+
+
+
+
+
+
+<style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#131315;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen antialiased selection:bg-primary-container selection:text-on-primary" data-stitch-page="lobby-torneo"><header class="fixed top-0 w-full z-50 pt-safe bg-[#0e0e12]/90 backdrop-blur-xl shadow-[0_4px_20px_rgba(0,0,0,0.5)]"><div class="h-16 px-margin flex items-center justify-between gap-space-xs"><div class="flex items-center gap-space-sm min-w-0 flex-1"><img alt="GRIID Logo" class="h-8 w-auto object-contain shrink-0" src="/v2/assets/stitch/original/24599ac3baba.jpg"/><div class="flex flex-col min-w-0"><span class="font-headline-sm text-headline-sm text-primary font-bold tracking-tight truncate leading-none uppercase">GRIID.online</span><span class="font-label-sm text-label-sm text-on-surface-variant truncate uppercase tracking-wider">TU COMUNIDAD FREE FIRE</span></div></div><div class="flex items-center gap-space-xs shrink-0"><a class="w-11 h-11 relative flex items-center justify-center rounded-lg hover:bg-surface-container transition-colors text-on-surface-variant hover:text-on-surface" data-path="notificaciones" href="#"><span class="material-symbols-outlined text-[22px]">notifications</span><span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-error ring-2 ring-[#0e0e12]"></span></a><a class="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container transition-colors text-on-surface-variant hover:text-on-surface" data-path="mensajes" href="#"><span class="material-symbols-outlined text-[22px]">chat_bubble</span></a><a class="w-11 h-11 flex items-center justify-center rounded-full hover:ring-2 hover:ring-primary transition-all p-0.5" data-path="perfil-propio" href="#"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-primary-container/40" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/></a></div></div></header><main class="flex-1 flex flex-col relative w-full pt-16 pb-24 bg-surface min-h-screen"><div class="flex flex-col w-full">
+<!-- Status Live Banner -->
+<div class="px-gutter pt-space-xs pb-space-sm">
+<div class="bg-surface-container-high rounded-lg p-space-sm flex items-center justify-between shadow-md">
+<div class="flex items-center gap-space-xs min-w-0">
+<span class="relative flex h-2.5 w-2.5 shrink-0">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-error opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-error"></span>
+</span>
+<span class="font-label-sm text-label-sm text-on-surface uppercase tracking-wider truncate">
+          Sala Clasificatoria En Vivo — Grupo Bravo
+        </span>
+</div>
+<div class="flex items-center gap-1 bg-surface-container-lowest px-2 py-0.5 rounded text-tertiary font-label-sm text-label-sm shrink-0">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse"></span>
+<span>LATAM</span>
+</div>
+</div>
+</div>
+<!-- Countdown & Server Heartbeat Bento -->
+<div class="px-gutter mb-space-md">
+<div class="relative overflow-hidden rounded-xl bg-surface-container-low p-space-md shadow-xl">
+<div class="flex items-center justify-between mb-space-xs">
+<div class="flex items-center gap-1.5 text-primary">
+<span class="material-symbols-outlined text-[18px]">timer</span>
+<span class="font-label-sm text-label-sm uppercase tracking-wider">Apertura de Sala FF</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant bg-surface-container px-2 py-0.5 rounded">Ronda 2/5</span>
+</div>
+<div class="flex items-baseline justify-center gap-1 my-space-xs">
+<div class="bg-surface-container-highest px-3 py-1.5 rounded-lg text-center min-w-[58px]">
+<span class="font-headline-xl-mobile text-headline-xl-mobile text-primary tracking-tight" id="timer-min">04</span>
+<span class="block font-label-sm text-label-sm text-on-surface-variant -mt-1">MIN</span>
+</div>
+<span class="font-headline-xl-mobile text-headline-xl-mobile text-primary-container px-1">:</span>
+<div class="bg-surface-container-highest px-3 py-1.5 rounded-lg text-center min-w-[58px]">
+<span class="font-headline-xl-mobile text-headline-xl-mobile text-primary tracking-tight" id="timer-sec">32</span>
+<span class="block font-label-sm text-label-sm text-on-surface-variant -mt-1">SEG</span>
+</div>
+<span class="font-headline-xl-mobile text-headline-xl-mobile text-primary-container px-1">:</span>
+<div class="bg-surface-container-highest px-3 py-1.5 rounded-lg text-center min-w-[58px]">
+<span class="font-headline-xl-mobile text-headline-xl-mobile text-on-surface tracking-tight opacity-75" id="timer-ms">84</span>
+<span class="block font-label-sm text-label-sm text-on-surface-variant -mt-1">MS</span>
+</div>
+</div>
+<div class="mt-space-sm pt-space-xs flex items-center justify-between bg-surface-container-lowest/80 px-space-sm py-1.5 rounded-lg">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="material-symbols-outlined text-tertiary text-[16px] shrink-0">wifi_tethering</span>
+<span class="font-body-sm text-body-sm text-on-surface truncate">Bermuda LATAM Pro Hub</span>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<span class="w-2 h-2 rounded-full bg-[#10b981]"></span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">28 ms</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Tactical Matchup Card -->
+<div class="px-gutter mb-space-md">
+<div class="bg-surface-container rounded-xl p-space-sm shadow-md">
+<div class="flex items-center justify-between text-on-surface-variant pb-space-xs px-space-xs">
+<span class="font-label-sm text-label-sm uppercase tracking-wider">Slot #4 vs Slot #5</span>
+<span class="font-label-sm text-label-sm text-primary-fixed-dim">Modo Escuadra BR</span>
+</div>
+<div class="grid grid-cols-11 gap-1 items-center bg-surface-container-lowest rounded-lg p-space-sm">
+<!-- Clan Left: Los Reyes de Pochinok -->
+<div class="col-span-5 flex flex-col items-center text-center">
+<div class="relative w-12 h-12 mb-1.5">
+<img class="w-full h-full rounded-full object-cover shadow-[0_0_12px_rgba(245,158,11,0.35)]" data-alt="Tactical esports clan crest featuring a golden crown and neon cyan assault rifle insignia on a dark carbon hexagonal shield with glowing ambient light" src="/v2/assets/stitch/original/0b791dc15bbc.jpg"/>
+<div class="absolute -bottom-1 -right-1 bg-surface-container-highest p-0.5 rounded-full">
+<span class="material-symbols-outlined text-primary text-[14px]">military_tech</span>
+</div>
+</div>
+<span class="font-headline-sm text-headline-sm text-on-surface truncate w-full">LRP Clann</span>
+<span class="font-label-sm text-label-sm text-primary truncate max-w-full">Los Reyes Pochinok</span>
+<div class="mt-1.5 flex items-center gap-1 bg-surface-container px-2 py-0.5 rounded-full">
+<span class="material-symbols-outlined text-[13px] text-tertiary">headset_mic</span>
+<span class="font-label-sm text-label-sm text-on-surface">4/4 In-Voice</span>
+</div>
+</div>
+<!-- Center VS Flame -->
+<div class="col-span-1 flex flex-col items-center justify-center">
+<div class="w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center shadow-lg">
+<span class="font-headline-sm text-headline-sm text-primary-container italic">VS</span>
+</div>
+<span class="material-symbols-outlined text-primary-container text-[14px] mt-1 animate-pulse">local_fire_department</span>
+</div>
+<!-- Clan Right: HYDRA -->
+<div class="col-span-5 flex flex-col items-center text-center">
+<div class="relative w-12 h-12 mb-1.5">
+<img class="w-full h-full rounded-full object-cover shadow-[0_0_12px_rgba(139,92,246,0.3)]" data-alt="Competitive esports team emblem of a cybernetic mythical hydra serpent head with purple violet laser eyes and dark titanium tactical armor badge" src="/v2/assets/stitch/original/9680a54c0172.jpg"/>
+<div class="absolute -bottom-1 -right-1 bg-surface-container-highest p-0.5 rounded-full">
+<span class="material-symbols-outlined text-secondary text-[14px]">shield</span>
+</div>
+</div>
+<span class="font-headline-sm text-headline-sm text-on-surface truncate w-full">HYDRA Pro</span>
+<span class="font-label-sm text-label-sm text-secondary truncate max-w-full">Clan HYDRA Esports</span>
+<div class="mt-1.5 flex items-center gap-1 bg-surface-container px-2 py-0.5 rounded-full">
+<span class="material-symbols-outlined text-[13px] text-secondary">headset_mic</span>
+<span class="font-label-sm text-label-sm text-on-surface">4/4 In-Voice</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- FF Custom Room Credentials Box -->
+<div class="px-gutter mb-space-md">
+<div class="relative overflow-hidden rounded-xl bg-surface-container-high p-space-md shadow-xl">
+<div class="flex items-center justify-between mb-space-sm">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]">vpn_key</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Credenciales Oficiales FF</h2>
+</div>
+<span class="bg-primary/10 text-primary px-2 py-0.5 rounded font-label-sm text-label-sm">SLOT ASIGNADO: #4</span>
+</div>
+<div class="space-y-space-sm">
+<!-- Room ID Tile -->
+<div class="bg-surface-container-lowest rounded-lg p-space-sm flex items-center justify-between">
+<div class="min-w-0 pr-2">
+<span class="font-label-sm text-label-sm text-on-surface-variant block uppercase">ID de Sala Custom Free Fire</span>
+<span class="font-headline-md text-headline-md text-on-surface font-mono tracking-wider" id="room-id-value">9842105</span>
+</div>
+<button class="flex items-center gap-1 px-3 py-1.5 rounded-md bg-surface-container-highest text-primary hover:bg-surface-bright active:scale-95 transition-transform shrink-0" id="btn-copy-id">
+<span class="material-symbols-outlined text-[16px]">content_copy</span>
+<span class="font-label-sm text-label-sm" id="copy-label">Copiar ID</span>
+</button>
+</div>
+<!-- Room Password Tile -->
+<div class="bg-surface-container-lowest rounded-lg p-space-sm flex items-center justify-between">
+<div class="min-w-0 pr-2">
+<span class="font-label-sm text-label-sm text-on-surface-variant block uppercase">Contraseña Secreta</span>
+<div class="flex items-center gap-2">
+<span class="font-headline-md text-headline-md text-on-surface tracking-widest" id="room-pw-masked">••••••</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant italic">(Se libera en 00:00)</span>
+</div>
+</div>
+<button class="flex items-center gap-1 px-3 py-1.5 rounded-md bg-surface-container text-on-surface-variant hover:text-on-surface active:scale-95 transition-transform shrink-0" id="btn-reveal-pw">
+<span class="material-symbols-outlined text-[16px]">lock</span>
+<span class="font-label-sm text-label-sm">Bloqueada</span>
+</button>
+</div>
+</div>
+<!-- Warning Notice Callout -->
+<div class="mt-space-sm bg-surface-container-lowest/60 rounded-lg p-space-sm flex items-start gap-2.5">
+<span class="material-symbols-outlined text-primary-container text-[18px] shrink-0 mt-0.5">warning</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+<strong class="text-on-surface">Importante:</strong> Tu escuadra debe ocupar estrictamente el <span class="text-primary font-bold">Slot #4</span> en el lobby de Free Fire. Invasión de slots externos causará descalificación automática inmediata del torneo.
+        </p>
+</div>
+</div>
+</div>
+<!-- Match Chat & Official Scrim Marshall Log -->
+<div class="px-gutter mb-space-md">
+<div class="bg-surface-container-low rounded-xl p-space-md shadow-md">
+<div class="flex items-center justify-between pb-space-xs mb-space-xs">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-tertiary text-[18px]">gavel</span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Canal de Capitanes &amp; Arbitraje</h3>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-[#10b981]"></span> Árbitro GRIID en línea
+        </span>
+</div>
+<!-- Messages Stream -->
+<div class="space-y-space-sm">
+<!-- Marshall Directive -->
+<div class="bg-surface-container-high rounded-lg p-space-sm">
+<div class="flex items-center justify-between mb-1">
+<div class="flex items-center gap-1.5">
+<span class="bg-tertiary-container text-on-tertiary-container font-label-sm text-label-sm px-1.5 py-0.2 rounded font-bold uppercase">Árbitro GRIID</span>
+<span class="font-label-sm text-label-sm text-on-surface font-semibold">Marshal_Kruger</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">14:58</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface">
+            Recuerden que la M1887 doble disparo tiene restricción estricta de aditamentos nivel 3 según el reglamento de competencia v2.4. Graben pantalla POV obligatoria.
+          </p>
+</div>
+<!-- Captain LRP Confirmation -->
+<div class="bg-surface-container rounded-lg p-space-sm ml-2">
+<div class="flex items-center justify-between mb-1">
+<div class="flex items-center gap-1.5">
+<span class="bg-primary/20 text-primary font-label-sm text-label-sm px-1.5 py-0.2 rounded font-bold uppercase">Capitán LRP</span>
+<span class="font-label-sm text-label-sm text-on-surface font-semibold">GhostPochinok</span>
+</div>
+<div class="flex items-center gap-1 text-[#10b981]">
+<span class="material-symbols-outlined text-[14px]">check_circle</span>
+<span class="font-label-sm text-label-sm">Listo</span>
+</div>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+            Entendido señor juez. Escuadra Los Reyes en posición, listos para recibir contraseña.
+          </p>
+</div>
+<!-- Captain HYDRA Confirmation -->
+<div class="bg-surface-container rounded-lg p-space-sm ml-2">
+<div class="flex items-center justify-between mb-1">
+<div class="flex items-center gap-1.5">
+<span class="bg-secondary/20 text-secondary font-label-sm text-label-sm px-1.5 py-0.2 rounded font-bold uppercase">Capitán HYD</span>
+<span class="font-label-sm text-label-sm text-on-surface font-semibold">HydraViper_7</span>
+</div>
+<div class="flex items-center gap-1 text-[#10b981]">
+<span class="material-symbols-outlined text-[14px]">check_circle</span>
+<span class="font-label-sm text-label-sm">Listo</span>
+</div>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+            HYDRA squad completa y en canal táctico. Suerte a Pochinok en Bermuda.
+          </p>
+</div>
+</div>
+</div>
+</div>
+<!-- Primary CTA Actions -->
+<div class="px-gutter pb-space-lg flex flex-col gap-space-sm">
+<!-- Big Gold Tactical Action Button -->
+<button class="w-full py-3.5 px-space-md rounded-xl bg-gradient-to-r from-primary-container via-primary to-primary-fixed-dim text-surface-container-lowest font-headline-sm text-headline-sm flex items-center justify-center gap-2.5 shadow-[0_0_20px_rgba(245,158,11,0.4)] active:scale-[0.98] transition-transform" id="btn-open-game">
+<span class="material-symbols-outlined text-[24px]">sports_esports</span>
+<span>Abrir Free Fire y Entrar a la Sala</span>
+</button>
+<!-- Secondary Marshal Call Button -->
+<button class="w-full py-3 px-space-md rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-lg text-label-lg flex items-center justify-center gap-2 active:scale-[0.98] transition-all" id="btn-call-ref">
+<span class="material-symbols-outlined text-tertiary text-[20px]">support_agent</span>
+<span>Llamar al Árbitro / Soporte de Sala</span>
+</button>
+</div>
+<!-- Toast Notification Modal for copy/referee alert -->
+<div class="fixed bottom-24 left-1/2 -translate-x-1/2 bg-surface-container-highest/95 backdrop-blur-md px-4 py-2 rounded-full shadow-2xl text-on-surface font-label-sm text-label-sm flex items-center gap-2 opacity-0 pointer-events-none transition-opacity duration-200 z-50" id="quick-toast">
+<span class="material-symbols-outlined text-primary text-[18px]">verified</span>
+<span id="toast-text">ID de Sala copiada al portapapeles</span>
+</div>
+</div>
+<script>
+  (function initWaitingRoom() {
+    // Interactive Copy ID
+    const copyBtn = document.getElementById('btn-copy-id');
+    const toast = document.getElementById('quick-toast');
+    const toastText = document.getElementById('toast-text');
+
+    function showToast(msg) {
+      if (!toast) return;
+      toastText.textContent = msg;
+      toast.classList.remove('opacity-0', 'pointer-events-none');
+      toast.classList.add('opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0', 'pointer-events-none');
+      }, 2200);
+    }
+
+    if (copyBtn) {
+      copyBtn.addEventListener('click', () => {
+        const idVal = document.getElementById('room-id-value')?.innerText || '9842105';
+        navigator.clipboard?.writeText(idVal).catch(() => {});
+        showToast('¡ID Free Fire #' + idVal + ' copiado al portapapeles!');
+      });
+    }
+
+    const revealBtn = document.getElementById('btn-reveal-pw');
+    if (revealBtn) {
+      revealBtn.addEventListener('click', () => {
+        showToast('Contraseña restringida. Se revelará automáticamente en 00:00.');
+      });
+    }
+
+    const openGameBtn = document.getElementById('btn-open-game');
+    if (openGameBtn) {
+      openGameBtn.addEventListener('click', () => {
+        showToast('Iniciando Free Fire MAX e integrando Slot #4...');
+      });
+    }
+
+    const callRefBtn = document.getElementById('btn-call-ref');
+    if (callRefBtn) {
+      callRefBtn.addEventListener('click', () => {
+        showToast('Alerta de asistencia enviada al Juez Marshal_Kruger.');
+      });
+    }
+
+    // Dynamic Micro Countdown Timer
+    let totalSeconds = 4 * 60 + 32;
+    let msVal = 84;
+    const minEl = document.getElementById('timer-min');
+    const secEl = document.getElementById('timer-sec');
+    const msEl = document.getElementById('timer-ms');
+
+    setInterval(() => {
+      msVal = Math.floor(Math.random() * 89) + 10;
+      if (msEl) msEl.textContent = msVal < 10 ? '0' + msVal : msVal;
+    }, 120);
+
+    setInterval(() => {
+      if (totalSeconds > 0) {
+        totalSeconds--;
+        const m = Math.floor(totalSeconds / 60);
+        const s = totalSeconds % 60;
+        if (minEl) minEl.textContent = m < 10 ? '0' + m : m;
+        if (secEl) secEl.textContent = s < 10 ? '0' + s : s;
+      } else {
+        const pwMask = document.getElementById('room-pw-masked');
+        if (pwMask) {
+          pwMask.textContent = 'POCHINOK2024';
+          pwMask.classList.add('text-primary');
+        }
+      }
+    }, 1000);
+  })();
+</script></main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-[#0e0e12]/90 backdrop-blur-xl shadow-[0_-4px_24px_rgba(0,0,0,0.6)]" data-active-classes="text-primary [&_.indicator]:opacity-100"><div class="h-16 px-space-xs flex items-center justify-around relative"><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="inicio" href="#"><span class="material-symbols-outlined text-[24px]">sports_esports</span><span class="font-label-sm text-label-sm mt-0.5">Inicio</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="explorar" href="#"><span class="material-symbols-outlined text-[24px]">explore</span><span class="font-label-sm text-label-sm mt-0.5">Explorar</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><div class="flex items-center justify-center -translate-y-4 px-1"><a class="w-14 h-14 rounded-full bg-gradient-to-tr from-primary-container to-primary flex items-center justify-center text-on-primary-container shadow-[0_0_20px_rgba(245,158,11,0.5)] hover:shadow-[0_0_24px_rgba(245,158,11,0.8)] active:scale-95 transition-all" data-path="crear-publicacion" href="#"><span class="material-symbols-outlined text-[28px] font-bold">add</span></a></div><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="comunidad" href="#"><span class="material-symbols-outlined text-[24px]">groups</span><span class="font-label-sm text-label-sm mt-0.5">Comunidad</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors group" data-path="perfil" href="#"><div class="relative w-6 h-6 flex items-center justify-center"><img alt="Perfil" class="w-5 h-5 rounded-full object-cover ring-1 ring-outline/30 group-hover:ring-primary transition-all" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/></div><span class="font-label-sm text-label-sm mt-0.5">Perfil</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a></div></nav><script src="/v2/assets/stitch/bridge.js"></script></body></html>

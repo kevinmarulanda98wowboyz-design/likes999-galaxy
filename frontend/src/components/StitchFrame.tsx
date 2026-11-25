@@ -3,101 +3,29 @@ import { useNavigate, useParams } from "react-router-dom";
 import { api, avatarFor, coverFor, type Conversation, type Space, type User } from "../lib/api";
 import { useSession } from "../lib/session";
 import { useToast } from "../lib/toast";
-import inicioHtml from "../stitch/inicio.html?raw";
-import comunidadHtml from "../stitch/comunidad.html?raw";
-import explorarHtml from "../stitch/explorar.html?raw";
-import perfilesHtml from "../stitch/perfiles.html?raw";
-import perfilPublicoHtml from "../stitch/perfil-publico.html?raw";
-import recompensasHtml from "../stitch/recompensas.html?raw";
-import billeteraHtml from "../stitch/billetera.html?raw";
-import planesHtml from "../stitch/planes.html?raw";
-import notificacionesHtml from "../stitch/notificaciones.html?raw";
-import ajustesHtml from "../stitch/ajustes.html?raw";
-import cuentaHtml from "../stitch/cuenta.html?raw";
-import herramientasHtml from "../stitch/herramientas.html?raw";
-import serviciosHtml from "../stitch/servicios.html?raw";
-import directorioHtml from "../stitch/directorio.html?raw";
-import misionesHtml from "../stitch/misiones.html?raw";
-import torneosHtml from "../stitch/torneos.html?raw";
-import soporteHtml from "../stitch/soporte.html?raw";
-import adminHtml from "../stitch/admin.html?raw";
-import chatHtml from "../stitch/chat.html?raw";
-import chatInboxHtml from "../stitch/chat-inbox.html?raw";
-import spacesHtml from "../stitch/grupos.html?raw";
-import spaceCreateSelectorHtml from "../stitch/crear.html?raw";
-import spaceCreateGroupHtml from "../stitch/crear-grupo.html?raw";
-import spaceCreateClanHtml from "../stitch/crear-clan.html?raw";
-import spaceGroupHtml from "../stitch/grupo.html?raw";
-import spaceClanHtml from "../stitch/clan.html?raw";
-import spaceChatHtml from "../stitch/space-chat.html?raw";
-import responsiveHtml from "../stitch/responsive.html?raw";
-import apiReventaHtml from "../stitch/api-reventa.html?raw";
-import historialHtml from "../stitch/historial.html?raw";
+const STITCH_MODULES = import.meta.glob("../stitch/*.html", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>;
 
-export type StitchPage =
-  | "inicio"
-  | "comunidad"
-  | "explorar"
-  | "perfiles"
-  | "perfil-publico"
-  | "recompensas"
-  | "billetera"
-  | "planes"
-  | "notificaciones"
-  | "ajustes"
-  | "cuenta"
-  | "herramientas"
-  | "servicios"
-  | "directorio"
-  | "misiones"
-  | "torneos"
-  | "soporte"
-  | "admin"
-  | "chat"
-  | "chat-inbox"
-  | "spaces"
-  | "space-create-selector"
-  | "space-create-group"
-  | "space-create-clan"
-  | "space-group"
-  | "space-clan"
-  | "space-chat"
-  | "responsive"
-  | "api-reventa"
-  | "historial";
+const PAGES: Record<string, string> = Object.fromEntries(
+  Object.entries(STITCH_MODULES).map(([path, html]) => [path.split("/").pop()!.replace(/\.html$/, ""), html])
+);
 
-const PAGES: Record<StitchPage, string> = {
-  inicio: inicioHtml,
-  comunidad: comunidadHtml,
-  explorar: explorarHtml,
-  perfiles: perfilesHtml,
-  "perfil-publico": perfilPublicoHtml,
-  recompensas: recompensasHtml,
-  billetera: billeteraHtml,
-  planes: planesHtml,
-  notificaciones: notificacionesHtml,
-  ajustes: ajustesHtml,
-  cuenta: cuentaHtml,
-  herramientas: herramientasHtml,
-  servicios: serviciosHtml,
-  directorio: directorioHtml,
-  misiones: misionesHtml,
-  torneos: torneosHtml,
-  soporte: soporteHtml,
-  admin: adminHtml,
-  chat: chatHtml,
-  "chat-inbox": chatInboxHtml,
-  spaces: spacesHtml,
-  "space-create-selector": spaceCreateSelectorHtml,
-  "space-create-group": spaceCreateGroupHtml,
-  "space-create-clan": spaceCreateClanHtml,
-  "space-group": spaceGroupHtml,
-  "space-clan": spaceClanHtml,
-  "space-chat": spaceChatHtml,
-  responsive: responsiveHtml,
-  "api-reventa": apiReventaHtml,
-  historial: historialHtml,
+const PAGE_ALIASES: Record<string, string> = {
+  spaces: "grupos",
+  "space-create-selector": "crear",
+  "space-create-group": "crear-grupo",
+  "space-create-clan": "crear-clan",
+  "space-group": "grupo",
+  "space-clan": "clan",
 };
+for (const [alias, target] of Object.entries(PAGE_ALIASES)) {
+  if (PAGES[target]) PAGES[alias] = PAGES[target];
+}
+
+export type StitchPage = string;
 
 type StitchMessage = {
   type?: string;
@@ -119,6 +47,8 @@ type StitchMessage = {
   role?: string;
   status?: string;
   applicationId?: number;
+  postId?: number;
+  action?: string;
   kind?: string;
   api_key?: string;
   rotated?: boolean;
@@ -207,6 +137,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
   const [profileView, setProfileView] = useState<Awaited<ReturnType<typeof api.profile>> | null>(null);
   const [profileEdit, setProfileEdit] = useState<"avatar" | "cover" | null>(null);
   const srcDoc = useMemo(() => PAGES[page], [page]);
+  const wide = useMemo(() => /content="web_dashboard"/i.test(srcDoc), [srcDoc]);
   const chatId = page === "chat" && id ? Number(id) : 0;
   const spaceId = (page === "space-group" || page === "space-clan" || page === "space-chat") && id ? Number(id) : 0;
   const spaceStateKind = page === "space-clan" ? "clan" : "group";
@@ -223,6 +154,9 @@ export function StitchFrame({ page }: { page: StitchPage }) {
     if (page === "ajustes" || page === "billetera" || page === "recompensas" || page === "admin" || page === "historial") return "/cuenta";
     if (page === "api-reventa") return "/ajustes";
     if (page === "soporte") return "/ajustes";
+    if (page === "planes" || page === "planes-vip") return "/planes/vip";
+    if (page === "notificaciones-centro") return "/notificaciones";
+    if (page === "login-tactico") return "/entrar";
     if (page === "chat") return "/chat";
     return "/";
   }, [id, page, spaceStateKind]);
@@ -453,15 +387,72 @@ export function StitchFrame({ page }: { page: StitchPage }) {
         void api.seen().catch(() => undefined);
         return;
       }
+      if (data.type === "stitch:post-action" && data.postId && data.action) {
+        const postId = Number(data.postId);
+        const action = String(data.action);
+        const request =
+          action === "like"
+            ? api.react(postId, "like")
+            : action === "save"
+              ? api.savePost(postId)
+              : action === "share"
+                ? api.sharePost(postId)
+                : null;
+        if (!request) return;
+        void request
+          .then(async (result) => {
+            if (action !== "share") {
+              postChat({
+                type: "stitch:post-state",
+                postId,
+                action,
+                state: (result as { state?: unknown }).state,
+              });
+            }
+            if (action === "share") {
+              const url = `${window.location.origin}/v2/p/${postId}`;
+              if (navigator.share) {
+                await navigator.share({ title: "GRIID", text: "Publicación GRIID", url }).catch(() => undefined);
+              } else if (navigator.clipboard) {
+                await navigator.clipboard.writeText(url).catch(() => undefined);
+              }
+            }
+            postChat({
+              type: "stitch:toast",
+              message:
+                action === "like"
+                  ? "Reacción registrada"
+                  : action === "save"
+                    ? "Publicación guardada"
+                    : "Enlace de la publicación listo",
+            });
+          })
+          .catch((reason) => {
+            postChat({
+              type: "stitch:toast",
+              message: reason instanceof Error ? reason.message : "No se pudo completar la acción",
+            });
+          });
+        return;
+      }
       if (data.type === "stitch:follow" && data.id) {
-        const following = Boolean(profile);
+        const following = Boolean(profileView?.is_following);
         const action = following ? api.unfollow(data.id) : api.follow(data.id);
         void action
           .then(() => {
+            setProfileView((current) => current ? {
+              ...current,
+              is_following: !following,
+              stats: {
+                ...current.stats,
+                followers: Math.max(0, Number(current.stats.followers || 0) + (following ? -1 : 1)),
+              },
+            } : current);
             frameRef.current?.contentWindow?.postMessage(
               { type: "stitch:follow-state", following: !following },
               "*"
             );
+            void api.profile(Number(data.id)).then(setProfileView).catch(() => undefined);
           })
           .catch(() => undefined);
         return;
@@ -678,7 +669,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [avatarFor, backFallback, chatId, loadChat, loadReseller, loadSpace, loadSpaceChat, logout, navigate, postChat, profile, push, spaceId, spacePayload]);
+  }, [avatarFor, backFallback, chatId, loadChat, loadReseller, loadSpace, loadSpaceChat, logout, navigate, postChat, profile, profileView, push, spaceId, spacePayload]);
 
   useEffect(() => {
     if (!ready) return;
@@ -871,7 +862,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
   }, [ready, user, profile, profileView, page]);
 
   return (
-    <div className="stitch-shell">
+    <div className={`stitch-shell${wide ? " is-wide" : ""}`}>
       <iframe
         ref={frameRef}
         className="stitch-frame"

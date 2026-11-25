@@ -308,6 +308,9 @@ class TestBootCheckScript:
         # Never inherit a developer's local overrides for these two.
         env.pop("LIKES999_BOOTSTRAP_API_KEY", None)
         env.pop("LIKES999_TEST_MODE", None)
+        # Use the interpreter that is actually running this suite. The script
+        # otherwise falls back to the system python, which lacks the app deps.
+        env["PYTHON"] = sys.executable
         proc = subprocess.run(
             ["bash", str(BOOT_CHECK)],
             capture_output=True, text=True, env=env, timeout=240,

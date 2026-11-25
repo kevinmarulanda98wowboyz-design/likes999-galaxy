@@ -34,7 +34,7 @@ export function AccountPage() {
         <Card>
           <div className="rail-head"><span className="eyebrow">Accesos</span></div>
           <div className="account-links">
-            <Link to="/planes"><Icon name="crown" size={18} /><span><strong>Planes</strong><small>Amplia tus cupos</small></span><Icon name="chevron" size={15} /></Link>
+            <Link to="/planes/vip"><Icon name="crown" size={18} /><span><strong>Planes</strong><small>Amplia tus cupos</small></span><Icon name="chevron" size={15} /></Link>
             <Link to="/chat"><Icon name="chat" size={18} /><span><strong>Mensajes</strong><small>Habla con tu squad</small></span><Icon name="chevron" size={15} /></Link>
             <Link to="/torneos"><Icon name="target" size={18} /><span><strong>Torneos</strong><small>Compite con tu equipo</small></span><Icon name="chevron" size={15} /></Link>
             <Link to="/soporte"><Icon name="life" size={18} /><span><strong>Soporte</strong><small>Tickets con seguimiento</small></span><Icon name="chevron" size={15} /></Link>

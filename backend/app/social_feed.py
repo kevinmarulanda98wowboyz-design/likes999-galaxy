@@ -89,6 +89,8 @@ def publish(
     clip_seconds: int = 0,
     clip_poster_url: object = "",
     clip_week: str = "",
+    is_official: bool = False,
+    commit: bool = True,
 ) -> SocialPost:
     """Publica en el feed a nombre de ``user``. Nunca marca la cuenta como verificada.
 
@@ -138,10 +140,14 @@ def publish(
         clip_seconds=(int(clip_seconds) if clip and int(clip_seconds) > 0 else 0),
         clip_poster_url=_internal_media(clip_poster_url) if clip else "",
         clip_week=(str(clip_week)[:8] if clip else ""),
+        is_official=bool(is_official),
         created_at=dt.datetime.now(dt.timezone.utc),
     )
     session.add(post)
-    session.commit()
+    if commit:
+        session.commit()
+    else:
+        session.flush()
     return post
 
 

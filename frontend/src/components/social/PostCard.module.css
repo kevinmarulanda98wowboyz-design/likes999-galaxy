@@ -1,0 +1,225 @@
+.card {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--griid-radius);
+  background: var(--griid-surface-container);
+  box-shadow: var(--griid-shadow-md);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 14px 10px;
+}
+
+.authorLink {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.identity {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.nameRow {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+}
+
+.name {
+  overflow: hidden;
+  color: var(--griid-on-surface);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-headline-sm);
+  font-weight: 700;
+  line-height: var(--griid-lh-headline-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.verified {
+  flex: 0 0 auto;
+  color: var(--griid-primary);
+}
+
+.meta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-label-sm);
+  letter-spacing: 0.02em;
+  line-height: var(--griid-lh-label-sm);
+}
+
+.metaDot {
+  color: rgba(216, 195, 173, 0.7);
+  font-size: var(--griid-fs-label-2xs);
+}
+
+.more {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: var(--griid-radius-sm);
+  background: transparent;
+  color: var(--griid-on-surface-variant);
+  cursor: pointer;
+}
+
+.more:hover {
+  background: var(--griid-surface-high);
+  color: var(--griid-on-surface);
+}
+
+.more:focus-visible,
+.action:focus-visible,
+.mediaLink:focus-visible {
+  outline: 2px solid var(--griid-primary);
+  outline-offset: 1px;
+}
+
+.body {
+  padding: 0 14px 10px;
+  color: var(--griid-on-surface);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-md);
+  line-height: var(--griid-lh-body-md);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.mediaLink {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 224px;
+  overflow: hidden;
+  background: var(--griid-surface-lowest);
+}
+
+.media {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 260ms ease;
+}
+
+.mediaLink:hover .media {
+  transform: scale(1.025);
+}
+
+.clipOverlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(14, 14, 16, 0.2);
+}
+
+.play {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  border-radius: 9999px;
+  background: rgba(14, 14, 16, 0.8);
+  color: var(--griid-primary);
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.5);
+  backdrop-filter: blur(8px);
+}
+
+.actions {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgba(42, 42, 44, 0.4);
+}
+
+.actionGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.action {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-md);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.action:hover {
+  color: var(--griid-on-surface);
+}
+
+.action:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.liked {
+  color: var(--griid-error);
+}
+
+.saved {
+  color: var(--griid-primary);
+}
+
+.iconButton {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--griid-on-surface-variant);
+  cursor: pointer;
+}
+
+.iconButton:hover {
+  color: var(--griid-primary);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+@media (min-width: 768px) {
+  .mediaLink {
+    height: 280px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .media,
+  .action,
+  .iconButton {
+    transition: none;
+  }
+}

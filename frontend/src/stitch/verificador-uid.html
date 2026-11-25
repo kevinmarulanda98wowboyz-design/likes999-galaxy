@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><base href="/v2/"/><link href="/v2/assets/stitch/stitch.css" rel="stylesheet"/><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/>
+
+
+
+
+
+
+
+<style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#131315;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head><body class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen antialiased selection:bg-primary-container selection:text-on-primary" data-stitch-page="verificador-uid"><header class="fixed top-0 w-full z-50 pt-safe bg-[#0e0e12]/90 backdrop-blur-xl shadow-[0_4px_20px_rgba(0,0,0,0.5)]"><div class="h-16 px-margin flex items-center justify-between gap-space-xs"><div class="flex items-center gap-space-sm min-w-0 flex-1"><img alt="GRIID Logo" class="h-8 w-auto object-contain shrink-0" src="/v2/assets/stitch/original/24599ac3baba.jpg"/><div class="flex flex-col min-w-0"><span class="font-headline-sm text-headline-sm text-primary font-bold tracking-tight truncate leading-none uppercase">GRIID.online</span><span class="font-label-sm text-label-sm text-on-surface-variant truncate uppercase tracking-wider">TU COMUNIDAD FREE FIRE</span></div></div><div class="flex items-center gap-space-xs shrink-0"><a class="w-11 h-11 relative flex items-center justify-center rounded-lg hover:bg-surface-container transition-colors text-on-surface-variant hover:text-on-surface" data-path="notificaciones" href="#"><span class="material-symbols-outlined text-[22px]">notifications</span><span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-error ring-2 ring-[#0e0e12]"></span></a><a class="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container transition-colors text-on-surface-variant hover:text-on-surface" data-path="mensajes" href="#"><span class="material-symbols-outlined text-[22px]">chat_bubble</span></a><a class="w-11 h-11 flex items-center justify-center rounded-full hover:ring-2 hover:ring-primary transition-all p-0.5" data-path="perfil-propio" href="#"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-primary-container/40" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/></a></div></div></header><main class="flex-1 flex flex-col relative w-full pt-16 pb-24 bg-surface min-h-screen"><div class="flex flex-col w-full">
+<!-- Sub-cabecera con retroceso y estado de API de Garena -->
+<div class="px-gutter pt-space-sm pb-space-sm flex items-center justify-between">
+<button class="flex items-center gap-1.5 text-on-surface-variant hover:text-primary transition-colors py-1 group" type="button">
+<span class="material-symbols-outlined text-[18px] group-hover:-translate-x-0.5 transition-transform">arrow_back</span>
+<span class="font-headline-sm text-headline-sm tracking-wide">Herramientas</span>
+</button>
+<div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-surface-container-high shadow-inner">
+<span class="relative flex h-2 w-2">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-tertiary opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2 w-2 bg-tertiary"></span>
+</span>
+<span class="font-label-sm text-label-sm text-tertiary tracking-wider uppercase">API GARENA • ACTIVO</span>
+</div>
+</div>
+<!-- Contenedor Principal en Columna -->
+<div class="px-gutter flex flex-col gap-space-md">
+<!-- Buscador Táctico de UID -->
+<section class="bg-surface-container rounded-xl p-space-md shadow-md flex flex-col gap-space-sm relative overflow-hidden">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]">radar</span>
+<span class="font-headline-sm text-headline-sm text-on-surface">Inspección de Jugador</span>
+</div>
+<span class="font-label-sm text-label-sm text-primary uppercase bg-primary/10 px-2 py-0.5 rounded">GRIID 2.0</span>
+</div>
+<!-- Formulario de Búsqueda -->
+<div class="flex flex-col gap-2.5 mt-1">
+<div class="flex gap-2">
+<div class="relative flex-1">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[20px]">tag</span>
+<input class="w-full bg-surface-container-lowest text-on-surface pl-10 pr-3 py-2.5 rounded-lg font-headline-sm text-headline-sm outline-none focus:bg-surface-container-high transition-colors tracking-widest placeholder:text-outline-variant" id="uidInput" placeholder="UID de 8-10 dígitos..." type="text" value="12345678"/>
+</div>
+<div class="relative min-w-[110px]">
+<select aria-label="Seleccionar Región de Garena" class="w-full h-full bg-surface-container-lowest text-on-surface-variant font-label-md text-label-md px-2.5 py-2.5 rounded-lg outline-none appearance-none cursor-pointer">
+<option selected="" value="LATAM">LATAM</option>
+<option value="EEUU">EE.UU.</option>
+<option value="SAC">SAC (Sur)</option>
+</select>
+<span class="material-symbols-outlined absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant text-[18px]">expand_more</span>
+</div>
+</div>
+<button class="w-full py-3 px-4 rounded-lg bg-gradient-to-r from-primary-container via-primary to-primary-container text-on-primary font-headline-sm text-headline-sm uppercase tracking-wider shadow-md hover:brightness-110 active:scale-[0.99] transition-all flex items-center justify-center gap-2" id="btnInspect" type="button">
+<span class="material-symbols-outlined text-[20px]">troubleshoot</span>
+<span>Inspeccionar Jugador</span>
+</button>
+</div>
+<!-- Historial de Búsquedas Recientes -->
+<div class="flex flex-col gap-1.5 mt-1">
+<span class="font-label-sm text-label-sm text-on-surface-variant flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">history</span> Consultas Recientes
+        </span>
+<div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+<button class="recent-chip whitespace-nowrap bg-surface-container-high text-primary font-label-md text-label-md px-2.5 py-1 rounded-full hover:bg-surface-bright transition-colors flex items-center gap-1 shadow-sm" type="button">
+<span>Kevin999</span>
+<span class="text-on-surface-variant text-[10px]">(12345678)</span>
+</button>
+<button class="recent-chip whitespace-nowrap bg-surface-container-high text-on-surface font-label-md text-label-md px-2.5 py-1 rounded-full hover:bg-surface-bright transition-colors flex items-center gap-1 shadow-sm" type="button">
+<span>zeta_elite_99</span>
+<span class="text-on-surface-variant text-[10px]">(33445566)</span>
+</button>
+<button class="recent-chip whitespace-nowrap bg-surface-container-high text-on-surface font-label-md text-label-md px-2.5 py-1 rounded-full hover:bg-surface-bright transition-colors flex items-center gap-1 shadow-sm" type="button">
+<span>DarkFF</span>
+<span class="text-on-surface-variant text-[10px]">(87654321)</span>
+</button>
+</div>
+</div>
+</section>
+<!-- Tarjeta de Perfil Táctico Inspeccionado -->
+<article class="bg-surface-container rounded-xl overflow-hidden shadow-lg flex flex-col">
+<!-- Banner de Estatus con atmósfera de podio -->
+<div class="relative bg-gradient-to-r from-surface-container-high via-surface-container to-surface-container-high p-space-md flex flex-col gap-space-sm">
+<!-- Header del perfil: Avatar + Nick + Badges -->
+<div class="flex items-start gap-3.5">
+<div class="relative shrink-0">
+<div class="w-16 h-16 rounded-full overflow-hidden shadow-md">
+<img alt="Retrato competitivo de Kevin999" class="w-full h-full object-cover" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/>
+</div>
+<!-- Medalla V Dorado Free Fire -->
+<div class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-headline-sm text-headline-sm shadow-md" title="Influencer / Pro V Verificado">
+<span class="font-headline-sm text-[12px] font-bold">V</span>
+</div>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-1.5 flex-wrap">
+<h2 class="font-headline-lg text-headline-lg text-on-surface truncate">Kevin999</h2>
+<span class="material-symbols-outlined text-primary text-[20px]" title="Verificado Oficial">verified</span>
+<span class="px-2 py-0.5 rounded bg-primary-container text-on-primary-container font-label-sm text-label-sm uppercase">PRO S28</span>
+</div>
+<div class="flex items-center gap-2 mt-1 text-on-surface-variant">
+<div class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px] text-tertiary">shield</span>
+<span class="font-body-sm text-body-sm truncate text-on-surface">Los Reyes de Pochinok</span>
+<span class="font-label-sm text-label-sm px-1.5 py-0.2 rounded bg-surface-container-highest text-tertiary">LVL 6</span>
+</div>
+</div>
+<!-- UID y Copiar -->
+<div class="flex items-center gap-3 mt-2">
+<span class="font-label-sm text-label-sm text-on-surface-variant tracking-wider">UID: 12345678</span>
+<button class="flex items-center gap-1 text-primary hover:text-primary-container font-label-sm text-label-sm transition-colors py-0.5 px-1.5 rounded bg-surface-container-high" id="copyUidBtn" title="Copiar UID" type="button">
+<span class="material-symbols-outlined text-[14px]">content_copy</span>
+<span id="copyUidText">Copiar</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Barra Rápida de Métricas Base: Nivel, Likes, Región -->
+<div class="grid grid-cols-3 gap-2 pt-2 bg-surface-container-lowest/60 p-2.5 rounded-lg">
+<div class="flex flex-col items-center justify-center text-center">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Nivel</span>
+<div class="flex items-center gap-1 text-primary">
+<span class="material-symbols-outlined text-[15px]">military_tech</span>
+<span class="font-headline-sm text-headline-sm">75</span>
+</div>
+</div>
+<div class="flex flex-col items-center justify-center text-center">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Likes FF</span>
+<div class="flex items-center gap-1 text-tertiary">
+<span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">thumb_up</span>
+<span class="font-headline-sm text-headline-sm">28,450</span>
+</div>
+</div>
+<div class="flex flex-col items-center justify-center text-center">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Región</span>
+<div class="flex items-center gap-1 text-on-surface">
+<span class="material-symbols-outlined text-[15px]">public</span>
+<span class="font-headline-sm text-headline-sm">LATAM</span>
+</div>
+</div>
+</div>
+<!-- Rangos de Temporada BR vs DE -->
+<div class="grid grid-cols-2 gap-2 mt-1">
+<!-- Battle Royale -->
+<div class="bg-surface-container-high p-3 rounded-lg flex items-center gap-2.5">
+<div class="w-10 h-10 rounded-lg bg-primary-container/20 flex items-center justify-center text-primary shrink-0">
+<span class="material-symbols-outlined text-[24px]">workspace_premium</span>
+</div>
+<div class="min-w-0 flex-1">
+<span class="font-label-sm text-label-sm text-on-surface-variant block uppercase">BR Clasificatoria</span>
+<span class="font-headline-sm text-headline-sm text-primary truncate block">Gran Maestro V</span>
+</div>
+</div>
+<!-- Duelo de Escuadras -->
+<div class="bg-surface-container-high p-3 rounded-lg flex items-center gap-2.5">
+<div class="w-10 h-10 rounded-lg bg-secondary-container/40 flex items-center justify-center text-secondary shrink-0">
+<span class="material-symbols-outlined text-[24px]">hotel_class</span>
+</div>
+<div class="min-w-0 flex-1">
+<span class="font-label-sm text-label-sm text-on-surface-variant block uppercase">DE Clasificatoria</span>
+<span class="font-headline-sm text-headline-sm text-secondary truncate block">Heroico ★★★</span>
+</div>
+</div>
+</div>
+</div>
+</article>
+<!-- Telemetría y Rendimiento Competitivo -->
+<section class="bg-surface-container rounded-xl p-space-md shadow-md flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-tertiary text-[20px]">analytics</span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Telemetría de Combate</h3>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Temporada 28 Actual</span>
+</div>
+<!-- Bento Grid de Estadísticas -->
+<div class="grid grid-cols-2 gap-2.5">
+<!-- K/D Ratio -->
+<div class="bg-surface-container-low p-3 rounded-lg flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">K/D Ratio</span>
+<span class="font-label-sm text-label-sm px-1.5 py-0.2 rounded bg-primary/10 text-primary">Élite</span>
+</div>
+<div class="my-1.5">
+<span class="font-headline-xl text-headline-xl text-primary font-bold">4.82</span>
+</div>
+<!-- Barra de rendimiento -->
+<div class="w-full bg-surface-container-highest rounded-full h-1.5 overflow-hidden">
+<div class="bg-primary h-full rounded-full" style="width: 88%;"></div>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant mt-1.5 text-right">Top 1.2% Servidor</span>
+</div>
+<!-- Headshot Rate (HS%) -->
+<div class="bg-surface-container-low p-3 rounded-lg flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Puntería HS%</span>
+<span class="material-symbols-outlined text-error text-[18px]">save_as</span>
+</div>
+<div class="my-1.5">
+<span class="font-headline-xl text-headline-xl text-on-surface font-bold">68.4%</span>
+</div>
+<div class="w-full bg-surface-container-highest rounded-full h-1.5 overflow-hidden">
+<div class="bg-error h-full rounded-full" style="width: 68.4%;"></div>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant mt-1.5 text-right">Puntería Letal</span>
+</div>
+<!-- Win Rate -->
+<div class="bg-surface-container-low p-3 rounded-lg flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Tasa Victoria</span>
+<span class="material-symbols-outlined text-tertiary text-[18px]">emoji_events</span>
+</div>
+<div class="my-1">
+<span class="font-headline-lg text-headline-lg text-tertiary font-bold">38.2%</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">142 Wins / 372 Matches</span>
+</div>
+<!-- Daño Promedio -->
+<div class="bg-surface-container-low p-3 rounded-lg flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Daño Prom.</span>
+<span class="material-symbols-outlined text-secondary text-[18px]">electric_bolt</span>
+</div>
+<div class="my-1">
+<span class="font-headline-lg text-headline-lg text-secondary font-bold">1,420</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">DMG por enfrentamiento</span>
+</div>
+</div>
+<!-- Armas Favoritas y Maestría -->
+<div class="bg-surface-container-high p-3 rounded-lg flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[22px]">target</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Armamento de Dominio</span>
+<span class="font-headline-sm text-headline-sm text-on-surface">M1887 &amp; MP40</span>
+</div>
+</div>
+<div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-tertiary/10 text-tertiary">
+<span class="material-symbols-outlined text-[15px]">diamond</span>
+<span class="font-label-sm text-label-sm">GRIID</span>
+</div>
+</div>
+</section>
+<!-- Certificado de Integridad Fair-Play y Anti-Cheat -->
+<section class="bg-surface-container rounded-xl p-space-md shadow-md flex flex-col gap-3">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-tertiary text-[20px]">verified_user</span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Certificación Fair-Play GRIID</h3>
+</div>
+<span class="font-label-sm text-label-sm text-tertiary bg-tertiary/10 px-2 py-0.5 rounded uppercase">Anti-Cheat v4.2</span>
+</div>
+<div class="bg-surface-container-low p-3.5 rounded-lg flex items-start gap-3">
+<div class="w-10 h-10 rounded-full bg-tertiary/15 text-tertiary flex items-center justify-center shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[24px]">health_and_safety</span>
+</div>
+<div class="flex flex-col flex-1">
+<span class="font-headline-sm text-headline-sm text-on-surface">Verificación Limpia</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+            Sin historial de inyecciones, scripts, macros de recarga ni modificaciones de paquetes no autorizadas por Garena.
+          </p>
+<div class="flex items-center justify-between mt-3 pt-2 bg-surface-container/60 px-2.5 py-1.5 rounded">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Índice de Confianza:</span>
+<span class="font-headline-sm text-headline-sm text-tertiary font-bold">100 / 100 • Apto Pro</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Acciones Tácticas y Redes Comunitarias -->
+<section class="flex flex-col gap-space-sm pt-space-xs pb-space-lg">
+<button class="w-full py-3.5 px-4 rounded-lg bg-gradient-to-r from-primary-container via-primary to-primary-container text-on-primary font-headline-sm text-headline-sm uppercase tracking-wider shadow-lg hover:brightness-110 active:scale-[0.99] transition-all flex items-center justify-center gap-2" type="button">
+<span class="material-symbols-outlined text-[22px]">group_add</span>
+<span>Invitar a mi Escuadra / Clan</span>
+</button>
+<button class="w-full py-3 px-4 rounded-lg bg-surface-container-high text-on-surface hover:text-primary font-headline-sm text-headline-sm tracking-wide transition-colors flex items-center justify-center gap-2 shadow-sm" type="button">
+<span class="material-symbols-outlined text-[20px]">history_toggle_off</span>
+<span>Ver Historial de Partidas Recientes</span>
+</button>
+<!-- Fila de Compartir Ficha Táctica -->
+<div class="flex items-center justify-between pt-2">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Compartir Ficha:</span>
+<div class="flex items-center gap-2">
+<button aria-label="Compartir en WhatsApp" class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-tertiary hover:bg-surface-container-high transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">send</span>
+</button>
+<button aria-label="Compartir en Discord" class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-secondary hover:bg-surface-container-high transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">sports_esports</span>
+</button>
+<button aria-label="Copiar Enlace de Ficha" class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container-high transition-colors" id="shareLinkBtn" type="button">
+<span class="material-symbols-outlined text-[20px]">share</span>
+</button>
+</div>
+</div>
+</section>
+</div>
+</div>
+<script>
+  // Micro-interacción: Copiar UID al Portapapeles con feedback visual háptico
+  const copyBtn = document.getElementById('copyUidBtn');
+  const copyText = document.getElementById('copyUidText');
+  if (copyBtn && copyText) {
+    copyBtn.addEventListener('click', () => {
+      navigator.clipboard.writeText('12345678').then(() => {
+        const originalText = copyText.textContent;
+        copyText.textContent = '¡Copiado!';
+        copyBtn.classList.add('text-tertiary');
+        setTimeout(() => {
+          copyText.textContent = originalText;
+          copyBtn.classList.remove('text-tertiary');
+        }, 1800);
+      }).catch(() => {
+        copyText.textContent = '12345678';
+      });
+    });
+  }
+
+  // Micro-interacción: Chips de Búsquedas Rápidas
+  const uidInput = document.getElementById('uidInput');
+  const chips = document.querySelectorAll('.recent-chip');
+  chips.forEach(chip => {
+    chip.addEventListener('click', () => {
+      const match = chip.textContent.match(/\((.*?)\)/);
+      if (match && match[1] && uidInput) {
+        uidInput.value = match[1];
+        chips.forEach(c => c.classList.remove('text-primary'));
+        chip.classList.add('text-primary');
+      }
+    });
+  });
+
+  // Micro-interacción: Botón Inspeccionar Jugador
+  const btnInspect = document.getElementById('btnInspect');
+  if (btnInspect) {
+    btnInspect.addEventListener('click', () => {
+      const icon = btnInspect.querySelector('.material-symbols-outlined');
+      if (icon) {
+        icon.classList.add('animate-spin');
+        setTimeout(() => {
+          icon.classList.remove('animate-spin');
+        }, 600);
+      }
+    });
+  }
+
+  // Micro-interacción: Compartir enlace
+  const shareBtn = document.getElementById('shareLinkBtn');
+  if (shareBtn) {
+    shareBtn.addEventListener('click', () => {
+      if (navigator.share) {
+        navigator.share({
+          title: 'Ficha de Kevin999 — GRIID Free Fire',
+          text: 'Inspecciona las estadísticas competitivas y el perfil verificado de Kevin999 en GRIID.',
+          url: window.location.href
+        }).catch(() => {});
+      } else {
+        navigator.clipboard.writeText(window.location.href);
+      }
+    });
+  }
+</script></main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-[#0e0e12]/90 backdrop-blur-xl shadow-[0_-4px_24px_rgba(0,0,0,0.6)]" data-active-classes="text-primary [&_.indicator]:opacity-100"><div class="h-16 px-space-xs flex items-center justify-around relative"><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="inicio" href="#"><span class="material-symbols-outlined text-[24px]">sports_esports</span><span class="font-label-sm text-label-sm mt-0.5">Inicio</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="explorar" href="#"><span class="material-symbols-outlined text-[24px]">explore</span><span class="font-label-sm text-label-sm mt-0.5">Explorar</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><div class="flex items-center justify-center -translate-y-4 px-1"><a class="w-14 h-14 rounded-full bg-gradient-to-tr from-primary-container to-primary flex items-center justify-center text-on-primary-container shadow-[0_0_20px_rgba(245,158,11,0.5)] hover:shadow-[0_0_24px_rgba(245,158,11,0.8)] active:scale-95 transition-all" data-path="crear-publicacion" href="#"><span class="material-symbols-outlined text-[28px] font-bold">add</span></a></div><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="comunidad" href="#"><span class="material-symbols-outlined text-[24px]">groups</span><span class="font-label-sm text-label-sm mt-0.5">Comunidad</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors group" data-path="perfil" href="#"><div class="relative w-6 h-6 flex items-center justify-center"><img alt="Perfil" class="w-5 h-5 rounded-full object-cover ring-1 ring-outline/30 group-hover:ring-primary transition-all" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/></div><span class="font-label-sm text-label-sm mt-0.5">Perfil</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a></div></nav><script src="/v2/assets/stitch/bridge.js"></script></body></html>

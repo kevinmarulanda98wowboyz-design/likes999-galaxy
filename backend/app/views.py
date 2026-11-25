@@ -608,6 +608,8 @@ def _admin_header(user: str, csrf: str, active: str) -> str:
         + link("/admin/participantes", "Participantes", "participantes")
         + link("/admin/solicitudes", "Solicitudes", "solicitudes")
         + link("/admin/api-keys", "API Keys", "api-keys")
+        + link("/admin/operadores", "Operadores", "operadores")
+        + link("/admin/password", "Contraseña", "password")
         + f'<span class="dim">{esc(user)}</span>'
         + f'<form method="post" action="/admin/logout" style="margin:0">'
         + f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
@@ -662,6 +664,136 @@ def admin_dashboard(
         "se ejecuta con <span class='mono'>POST /api/followers/purge</span> "
         "(rol admin) o mediante el planificador documentado.</p></div>"
         + "</div></main></body></html>"
+    )
+
+
+def admin_operators(
+    *,
+    user: str,
+    csrf: str,
+    items: list[dict],
+    roles: list[str],
+    message: str = "",
+    error: str = "",
+) -> str:
+    """Owner-only management page for human administrative operators."""
+    notice = ""
+    if message:
+        notice += f'<div class="note ok">{esc(message)}</div>'
+    if error:
+        notice += f'<div class="note bad">{esc(error)}</div>'
+
+    role_options = "".join(f'<option value="{esc(role)}">{esc(role)}</option>' for role in roles)
+    rows = []
+    for item in items:
+        options = "".join(
+            f'<option value="{esc(role)}"'
+            + (" selected" if role == item.get("role") else "")
+            + f">{esc(role)}</option>"
+            for role in roles
+        )
+        checked = " checked" if item.get("active") else ""
+        rows.append(
+            "<tr>"
+            f"<td>{esc(item.get('id'))}</td>"
+            f"<td>{esc(item.get('username'))}</td>"
+            f"<td>{esc(item.get('email') or '—')}</td>"
+            f"<td>{esc(item.get('display_name') or '—')}</td>"
+            f"<td>{esc(item.get('last_login_at') or 'nunca')}</td>"
+            "<td>"
+            f'<form method="post" action="/admin/operadores/{esc(item.get("id"))}" class="row" style="gap:8px;flex-wrap:wrap">'
+            f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+            f'<select name="role">{options}</select>'
+            f'<label class="dim"><input type="checkbox" name="active" value="1"{checked}> activo</label>'
+            f'<input name="display_name" value="{esc(item.get("display_name") or "")}" placeholder="Nombre visible">'
+            '<button class="ghost" type="submit">Guardar</button>'
+            "</form>"
+            "</td>"
+            "<td>"
+            f'<form method="post" action="/admin/operadores/{esc(item.get("id"))}/password" class="row" style="gap:8px;flex-wrap:wrap">'
+            f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+            '<input name="new_password" type="password" minlength="16" placeholder="Nueva contraseña" autocomplete="new-password" required>'
+            '<button class="ghost" type="submit">Resetear</button>'
+            "</form>"
+            "</td>"
+            "</tr>"
+        )
+    table = (
+        "<table><thead><tr><th>ID</th><th>Usuario</th><th>Identificador</th>"
+        "<th>Nombre</th><th>Último acceso</th><th>Rol / estado</th><th>Contraseña</th>"
+        "</tr></thead><tbody>"
+        + "".join(rows)
+        + "</tbody></table>"
+    ) if rows else '<div class="empty">Todavía no hay operadores.</div>'
+
+    create = (
+        '<div class="card"><h2>Crear operador</h2>'
+        f'<form method="post" action="/admin/operadores" class="row" style="gap:8px;flex-wrap:wrap">'
+        f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        '<input name="username" placeholder="usuario" required minlength="3" maxlength="64">'
+        '<input name="email" placeholder="identificador (no buzón si no hay correo)" maxlength="255">'
+        '<input name="display_name" placeholder="nombre visible" maxlength="120">'
+        f'<select name="role">{role_options}</select>'
+        '<input name="password" type="password" minlength="16" placeholder="contraseña inicial" autocomplete="new-password" required>'
+        '<button type="submit">Crear</button>'
+        "</form>"
+        '<p class="dim">La contraseña se guarda solo como hash PBKDF2. Si no hay un buzón verificado, el identificador no sirve para recibir correo.</p>'
+        "</div>"
+    )
+    return (
+        chrome.head("Operadores", body_attrs=' data-noir="admin"')
+        + _admin_header(user, csrf, "operadores")
+        + '<main class="wrap">'
+        + notice
+        + '<div class="card"><h2>Operadores administrativos</h2>'
+        + '<p class="dim">El owner puede crear y modificar cuentas humanas. La cuenta pública '
+        + '<span class="mono">oficial@griid.online</span> no se usa como login.</p>'
+        + table
+        + "</div>"
+        + create
+        + "</main></body></html>"
+    )
+
+
+
+def admin_password(
+    *,
+    user: str,
+    csrf: str,
+    required: bool = False,
+    message: str = "",
+    error: str = "",
+) -> str:
+    notice = ""
+    if message:
+        notice += f'<div class="note ok">{esc(message)}</div>'
+    if error:
+        notice += f'<div class="note bad">{esc(error)}</div>'
+    if required:
+        notice += (
+            '<div class="note bad">Debes cambiar la contraseña inicial antes de '
+            "usar el panel.</div>"
+        )
+    form = (
+        '<div class="card"><h2>Cambiar contraseña</h2>'
+        '<form method="post" action="/admin/password" class="row" style="gap:8px;flex-wrap:wrap">'
+        f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
+        '<input name="current_password" type="password" placeholder="Contraseña actual" '
+        'autocomplete="current-password" required>'
+        '<input name="new_password" type="password" placeholder="Nueva contraseña (mínimo 16)" '
+        'autocomplete="new-password" minlength="16" required>'
+        '<button type="submit">Cambiar</button>'
+        "</form>"
+        '<p class="dim">La nueva contraseña se guarda solo como hash PBKDF2.</p>'
+        "</div>"
+    )
+    return (
+        chrome.head("Contraseña", body_attrs=' data-noir="admin"')
+        + _admin_header(user, csrf, "password")
+        + '<main class="wrap">'
+        + notice
+        + form
+        + "</main></body></html>"
     )
 
 

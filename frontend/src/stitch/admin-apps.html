@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><base href="/v2/"/><link href="/v2/assets/stitch/stitch.css" rel="stylesheet"/><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/>
+<style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style></head><body class="bg-surface font-body-md text-body-md text-on-surface antialiased" data-stitch-page="admin-apps"><aside class="fixed left-0 top-0 h-full w-72 bg-surface-container-lowest z-50 flex flex-col shadow-[0_1px_8px_rgba(0,0,0,0.4)]"><div class="h-16 px-space-lg flex items-center justify-between bg-surface-container-lowest"><div class="flex items-center gap-space-sm"><img alt="GRIID Logo" class="h-8 w-auto object-contain shrink-0" src="/v2/assets/stitch/original/24599ac3baba.jpg"/><div class="flex flex-col"><span class="font-headline-sm text-headline-sm text-primary uppercase tracking-tight">GRIID</span><span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Master Suite</span></div></div><div class="h-2 w-2 rounded-full bg-primary-container"></div></div><div class="flex-1 overflow-y-auto px-space-sm py-space-md"><nav class="space-y-space-md" data-active-classes="bg-surface-container-high text-primary font-bold shadow-[0_0_12px_-2px_rgba(245,158,11,0.2)]"><div class="space-y-space-xs"><p class="px-space-md py-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline">1. RESUMEN</p><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="dashboard-general" href="#"><span class="material-symbols-outlined text-[18px]">grid_view</span><span class="font-label-md text-label-md">Dashboard General</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="metricas-en-vivo" href="#"><span class="material-symbols-outlined text-[18px]">monitoring</span><span class="font-label-md text-label-md">Métricas en Vivo</span></a></div><div class="space-y-space-xs"><p class="px-space-md py-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline">2. SISTEMA &amp; APPS</p><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="catalogo-de-aplicaciones" href="#"><span class="material-symbols-outlined text-[18px]">apps</span><span class="font-label-md text-label-md">Catálogo Apps</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="configuracion-global" href="#"><span class="material-symbols-outlined text-[18px]">tune</span><span class="font-label-md text-label-md">Configuración Global</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="api-reseller" href="#"><span class="material-symbols-outlined text-[18px]">webhook</span><span class="font-label-md text-label-md">API Reseller</span></a></div><div class="space-y-space-xs"><p class="px-space-md py-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline">3. COMUNIDAD &amp; SOCIAL</p><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="usuarios-y-uids" href="#"><span class="material-symbols-outlined text-[18px]">badge</span><span class="font-label-md text-label-md">Usuarios &amp; UIDs</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="moderacion-y-reportes" href="#"><span class="material-symbols-outlined text-[18px]">gavel</span><span class="font-label-md text-label-md">Moderación &amp; Reportes</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="clanes-y-grupos" href="#"><span class="material-symbols-outlined text-[18px]">shield</span><span class="font-label-md text-label-md">Clanes &amp; Grupos</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="contenido-oficial" href="#"><span class="material-symbols-outlined text-[18px]">campaign</span><span class="font-label-md text-label-md">Contenido Oficial</span></a></div><div class="space-y-space-xs"><p class="px-space-md py-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline">4. ECONOMÍA</p><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="planes-vip" href="#"><span class="material-symbols-outlined text-[18px]">workspace_premium</span><span class="font-label-md text-label-md">Planes VIP</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="billetera-gamer-y-retiros" href="#"><span class="material-symbols-outlined text-[18px]">account_balance_wallet</span><span class="font-label-md text-label-md">Billetera &amp; Retiros</span></a></div><div class="space-y-space-xs"><p class="px-space-md py-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline">5. COMPETITIVO</p><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="torneos-y-scrims" href="#"><span class="material-symbols-outlined text-[18px]">emoji_events</span><span class="font-label-md text-label-md">Torneos &amp; Scrims</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="recompensas-y-misiones" href="#"><span class="material-symbols-outlined text-[18px]">military_tech</span><span class="font-label-md text-label-md">Recompensas &amp; Misiones</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="herramientas-ff" href="#"><span class="material-symbols-outlined text-[18px]">sports_esports</span><span class="font-label-md text-label-md">Herramientas FF</span></a></div><div class="space-y-space-xs"><p class="px-space-md py-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline">6. CONTROL &amp; ACCESOS</p><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="roles-y-permisos" href="#"><span class="material-symbols-outlined text-[18px]">lock_person</span><span class="font-label-md text-label-md">Roles &amp; Permisos</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="auditoria-y-logs" href="#"><span class="material-symbols-outlined text-[18px]">manage_history</span><span class="font-label-md text-label-md">Auditoría &amp; Logs</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="soporte-y-tickets" href="#"><span class="material-symbols-outlined text-[18px]">support_agent</span><span class="font-label-md text-label-md">Soporte &amp; Tickets</span></a></div></nav></div><div class="p-space-md bg-surface-container-low"><div class="flex items-center justify-between rounded-lg bg-surface-container p-space-xs px-space-sm"><div class="flex items-center gap-space-xs"><span class="material-symbols-outlined text-primary text-[16px]">security</span><span class="font-label-sm text-label-sm text-on-surface-variant">Nivel 4 Auth</span></div><span class="font-label-sm text-label-sm text-tertiary-fixed-dim">Activo</span></div></div></aside><div class="pl-72"><header class="fixed top-0 left-72 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-xl z-40 px-space-lg flex items-center justify-between shadow-[0_1px_8px_rgba(0,0,0,0.3)]"><div class="flex items-center gap-space-md flex-1 max-w-xl"><div class="relative w-full"><span class="material-symbols-outlined absolute left-space-sm top-1/2 -translate-y-1/2 text-outline text-[20px]">search</span><input class="w-full bg-surface-container-low text-on-surface placeholder-outline font-body-sm text-body-sm rounded-lg pl-9 pr-space-md py-space-xs border-0 focus:outline-none focus:ring-1 focus:ring-primary-container transition-all" placeholder="Buscar usuario, UID, módulo, reporte o transacción..." type="text"/></div></div><div class="flex items-center gap-space-md"><div class="hidden xl:flex items-center gap-space-xs bg-surface-container-low px-space-md py-space-xs rounded-full"><span class="h-2 w-2 rounded-full bg-tertiary animate-pulse"></span><span class="font-label-sm text-label-sm text-on-surface-variant">Servidor SA: 18ms • v2.4.9 Online • Modo Seguro 256-Bit</span></div><div class="flex items-center gap-space-xs bg-surface-container-low px-space-sm py-space-xs rounded-lg"><span class="material-symbols-outlined text-outline text-[18px]">dns</span><span class="font-label-sm text-label-sm text-on-surface">SA-BRAZIL-01</span><span class="material-symbols-outlined text-outline text-[16px]">expand_more</span></div><button class="relative p-space-xs rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-1 right-1 h-4 min-w-[1rem] px-1 rounded-full bg-primary-container text-on-primary-fixed font-label-sm text-label-sm flex items-center justify-center font-bold">4</span></button><div class="h-6 w-px bg-surface-variant"></div><div class="flex items-center gap-space-sm pl-space-xs"><div class="relative"><img alt="Profile" class="w-8 h-8 rounded-full object-cover" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/><span class="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-surface-container-lowest"></span></div><div class="hidden md:flex flex-col text-left"><span class="font-label-md text-label-md text-on-surface leading-tight">Kevin999</span><span class="font-label-sm text-label-sm text-primary leading-tight">Super Admin / Master</span></div><span class="material-symbols-outlined text-outline text-[16px]">expand_more</span></div></div></header><main class="w-full pt-16 bg-surface min-h-screen"><div class="flex flex-col w-full">
+<div class="p-space-lg max-w-7xl mx-auto w-full space-y-space-xl">
+<!-- 1. ENCABEZADO DE MÓDULO -->
+<div class="relative overflow-hidden rounded-xl bg-surface-container-low p-space-lg shadow-xl">
+<div class="absolute -right-20 -top-20 w-80 h-80 rounded-full bg-primary/5 blur-3xl pointer-events-none"></div>
+<div class="absolute -left-16 -bottom-16 w-60 h-60 rounded-full bg-tertiary/5 blur-2xl pointer-events-none"></div>
+<div class="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-space-lg">
+<div class="space-y-space-xs max-w-3xl">
+<div class="flex items-center gap-space-xs">
+<span class="inline-flex items-center px-space-xs py-0.5 rounded-full bg-surface-container-high text-primary font-label-sm text-label-sm uppercase tracking-wider">
+<span class="w-1.5 h-1.5 rounded-full bg-primary mr-1.5 animate-pulse"></span> Ecosistema Activo
+            </span>
+<span class="text-outline font-label-sm text-label-sm">CORE-STACK v2.4.9</span>
+</div>
+<h1 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">
+            Gestión de Aplicaciones &amp; Ecosistema de Módulos
+          </h1>
+<p class="font-body-md text-body-md text-on-surface-variant">
+            Control central de versiones, activación granular de microservicios, switches de mantenimiento perimetral y orquestación de despliegues funcionales en tiempo real.
+          </p>
+</div>
+<div class="flex flex-wrap items-center gap-space-sm shrink-0">
+<button class="flex items-center gap-space-xs px-space-md py-space-xs rounded-lg bg-surface-container-high text-on-surface font-label-md text-label-md hover:bg-surface-variant hover:text-primary transition-all">
+<span class="material-symbols-outlined text-[18px]">verified_user</span>
+<span>Auditar Permisos</span>
+</button>
+<button class="flex items-center gap-space-xs px-space-md py-space-xs rounded-lg bg-surface-container-high text-on-surface font-label-md text-label-md hover:bg-surface-variant hover:text-tertiary transition-all">
+<span class="material-symbols-outlined text-[18px]">sync</span>
+<span>Recargar Balancers</span>
+</button>
+<button class="flex items-center gap-space-xs px-space-md py-space-xs rounded-lg bg-primary-container text-on-primary font-label-md text-label-md font-bold hover:shadow-[0_0_16px_rgba(245,158,11,0.4)] transition-all">
+<span class="material-symbols-outlined text-[18px]">rocket_launch</span>
+<span>Desplegar Nueva Versión</span>
+</button>
+</div>
+</div>
+</div>
+<!-- 2. RESUMEN DE COBERTURA & FILTROS -->
+<div class="space-y-space-md">
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-md">
+<!-- Metric Card 1 -->
+<div class="bg-surface-container-low rounded-xl p-space-md flex items-center justify-between shadow-md">
+<div class="space-y-space-xs">
+<p class="font-label-sm text-label-sm uppercase tracking-wider text-outline">En Producción</p>
+<div class="flex items-baseline gap-space-xs">
+<span class="font-headline-xl text-headline-xl text-on-surface font-bold">18</span>
+<span class="font-label-sm text-label-sm text-tertiary">Módulos Online</span>
+</div>
+</div>
+<div class="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-tertiary">
+<span class="material-symbols-outlined text-[26px]">all_inclusive</span>
+</div>
+</div>
+<!-- Metric Card 2 -->
+<div class="bg-surface-container-low rounded-xl p-space-md flex items-center justify-between shadow-md">
+<div class="space-y-space-xs">
+<p class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Mantenimiento Programado</p>
+<div class="flex items-baseline gap-space-xs">
+<span class="font-headline-xl text-headline-xl text-primary font-bold">02</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Ventana 04:00 UTC</span>
+</div>
+</div>
+<div class="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[26px]">build_circle</span>
+</div>
+</div>
+<!-- Metric Card 3 -->
+<div class="bg-surface-container-low rounded-xl p-space-md flex items-center justify-between shadow-md">
+<div class="space-y-space-xs">
+<p class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Canal Canary / Beta</p>
+<div class="flex items-baseline gap-space-xs">
+<span class="font-headline-xl text-headline-xl text-secondary font-bold">01</span>
+<span class="font-label-sm text-label-sm text-secondary-fixed">FF AI Replay Hub</span>
+</div>
+</div>
+<div class="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined text-[26px]">science</span>
+</div>
+</div>
+</div>
+<!-- Category Filter Pills -->
+<div class="flex items-center gap-space-xs overflow-x-auto py-space-xs">
+<button class="px-space-md py-space-xs rounded-full bg-primary text-on-primary font-label-md text-label-md shrink-0 shadow-sm">
+          Todos (21)
+        </button>
+<button class="px-space-md py-space-xs rounded-full bg-surface-container-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label-md text-label-md shrink-0 transition-all">
+          Social &amp; Contenido
+        </button>
+<button class="px-space-md py-space-xs rounded-full bg-surface-container-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label-md text-label-md shrink-0 transition-all">
+          Competitivo &amp; Torneos
+        </button>
+<button class="px-space-md py-space-xs rounded-full bg-surface-container-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label-md text-label-md shrink-0 transition-all">
+          Economía &amp; Wallet
+        </button>
+<button class="px-space-md py-space-xs rounded-full bg-surface-container-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label-md text-label-md shrink-0 transition-all">
+          Herramientas FF
+        </button>
+<button class="px-space-md py-space-xs rounded-full bg-surface-container-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label-md text-label-md shrink-0 transition-all">
+          Infraestructura
+        </button>
+</div>
+</div>
+<!-- 3. CATÁLOGO MODULAR -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-space-lg">
+<!-- MÓDULO 1: Feed Social -->
+<div class="bg-surface-container-low rounded-xl p-space-md flex flex-col justify-between shadow-lg relative overflow-hidden group">
+<div class="space-y-space-md">
+<div class="flex items-start justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[22px]">play_circle</span>
+</div>
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Explorar &amp; Feed Social</h2>
+<div class="flex items-center gap-space-xs">
+<span class="font-label-sm text-label-sm text-outline">v2.4.2</span>
+<span class="text-outline">•</span>
+<span class="font-label-sm text-label-sm text-tertiary">Videos &amp; Shortposts</span>
+</div>
+</div>
+</div>
+<!-- Master Toggle -->
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-11 h-6 bg-surface-container-highest rounded-full peer peer-checked:bg-primary-container peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-on-primary-fixed after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+</label>
+</div>
+<!-- Metrics bar -->
+<div class="bg-surface-container rounded-lg p-space-xs px-space-sm flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Rendimiento 24h</span>
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-tertiary text-[16px]">visibility</span>
+<span class="font-label-md text-label-md text-on-surface">142k views hoy</span>
+</div>
+</div>
+<!-- Feature switches list -->
+<div class="space-y-space-xs">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Micro-funciones</span>
+<div class="space-y-1">
+<div class="flex items-center justify-between p-space-xs bg-surface-container/60 rounded">
+<span class="font-body-sm text-body-sm text-on-surface">Subida de videos cortometrajes</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container-highest text-tertiary">ON</span>
+</div>
+<div class="flex items-center justify-between p-space-xs bg-surface-container/60 rounded">
+<span class="font-body-sm text-body-sm text-on-surface">Comentarios e hilos interactivos</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container-highest text-tertiary">ON</span>
+</div>
+<div class="flex items-center justify-between p-space-xs bg-surface-container/60 rounded">
+<span class="font-body-sm text-body-sm text-on-surface">Filtro automático toxicidad FF</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container-highest text-primary">ACTIVO</span>
+</div>
+</div>
+</div>
+</div>
+<div class="mt-space-md pt-space-sm flex items-center justify-between gap-space-xs">
+<div class="flex items-center gap-space-xs">
+<button class="px-space-sm py-1 rounded bg-surface-container text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm">
+              Ver Logs
+            </button>
+<button class="px-space-sm py-1 rounded bg-surface-container text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm">
+              Limitar Ancho
+            </button>
+</div>
+<button class="px-space-sm py-1 rounded bg-surface-container-high text-primary hover:bg-surface-variant font-label-sm text-label-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">settings</span>
+<span>Configurar</span>
+</button>
+</div>
+</div>
+<!-- MÓDULO 2: Torneos & Scrims -->
+<div class="bg-surface-container-low rounded-xl p-space-md flex flex-col justify-between shadow-lg relative overflow-hidden group">
+<div class="space-y-space-md">
+<div class="flex items-start justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[22px]">emoji_events</span>
+</div>
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Torneos &amp; Scrims Competitivos</h2>
+<div class="flex items-center gap-space-xs">
+<span class="font-label-sm text-label-sm text-outline">v2.4.9</span>
+<span class="text-outline">•</span>
+<span class="font-label-sm text-label-sm text-primary">Bermuda Engine Core</span>
+</div>
+</div>
+</div>
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-11 h-6 bg-surface-container-highest rounded-full peer peer-checked:bg-primary-container peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-on-primary-fixed after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+</label>
+</div>
+<div class="bg-surface-container rounded-lg p-space-xs px-space-sm flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Salas Simultáneas</span>
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-primary text-[16px]">groups</span>
+<span class="font-label-md text-label-md text-on-surface">48 escuadras en lobby</span>
+</div>
+</div>
+<div class="space-y-space-xs">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Micro-funciones</span>
+<div class="space-y-1">
+<div class="flex items-center justify-between p-space-xs bg-surface-container/60 rounded">
+<span class="font-body-sm text-body-sm text-on-surface">Generador salas ID/Pass automático</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container-highest text-tertiary">ON</span>
+</div>
+<div class="flex items-center justify-between p-space-xs bg-surface-container/60 rounded">
+<span class="font-body-sm text-body-sm text-on-surface">Asignación automática de árbitros</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container-highest text-tertiary">ON</span>
+</div>
+<div class="flex items-center justify-between p-space-xs bg-surface-container/60 rounded">
+<span class="font-body-sm text-body-sm text-on-surface">Integración Brackets &amp; Puntos FF</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container-highest text-tertiary">ON</span>
+</div>
+</div>
+</div>
+</div>
+<div class="mt-space-md pt-space-sm flex items-center justify-between gap-space-xs">
+<div class="flex items-center gap-space-xs">
+<button class="px-space-sm py-1 rounded bg-surface-container text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm">
+              Historial de Salas
+            </button>
+</div>
+<button class="px-space-sm py-1 rounded bg-surface-container-high text-primary hover:bg-surface-variant font-label-sm text-label-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">tune</span>
+<span>Configurar Reglas</span>
+</button>
+</div>
+</div>
+<!-- MÓDULO 3: Billetera Gamer -->
+<div class="bg-surface-container-low rounded-xl p-space-md flex flex-col justify-between shadow-lg relative overflow-hidden group">
+<div class="space-y-space-md">
+<div class="flex items-start justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[22px]">account_balance_wallet</span>
+</div>
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Billetera Gamer &amp; Pagos Escrow</h2>
+<div class="flex items-center gap-space-xs">
+<span class="font-label-sm text-label-sm text-outline">v2.3.8</span>
+<span class="text-outline">•</span>
+<span class="font-label-sm text-label-sm text-tertiary">Fintech Shield</span>
+</div>
+</div>
+</div>
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-11 h-6 bg-surface-container-highest rounded-full peer peer-checked:bg-primary-container peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-on-primary-fixed after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+</label>
+</div>
+<div class="bg-surface-container rounded-lg p-space-xs px-space-sm flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Fondo Custodiado</span>
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-primary text-[16px]">payments</span>
+<span class="font-label-md text-label-md text-primary font-bold">$125,480.00 USD</span>
+</div>
+</div>
+<div class="space-y-space-xs">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Micro-funciones</span>
+<div class="space-y-1">
+<div class="flex items-center justify-between p-space-xs bg-surface-container/60 rounded">
+<span class="font-body-sm text-body-sm text-on-surface">Retiros SPEI / Nequi / OXXO</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container-highest text-tertiary">ON</span>
+</div>
+<div class="flex items-center justify-between p-space-xs bg-surface-container/60 rounded">
+<span class="font-body-sm text-body-sm text-on-surface">Retiro Cripto (USDT TRC20)</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container-highest text-tertiary">ON</span>
+</div>
+<div class="flex items-center justify-between p-space-xs bg-surface-container/60 rounded">
+<span class="font-body-sm text-body-sm text-on-surface">Protección Escrow 100% Antifraude</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container-highest text-primary">ENFORCED</span>
+</div>
+</div>
+</div>
+</div>
+<div class="mt-space-md pt-space-sm flex items-center justify-between gap-space-xs">
+<div class="flex items-center gap-space-xs">
+<button class="px-space-sm py-1 rounded bg-surface-container text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm">
+              Auditoría Bancaria
+            </button>
+</div>
+<button class="px-space-sm py-1 rounded bg-surface-container-high text-primary hover:bg-surface-variant font-label-sm text-label-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">tune</span>
+<span>Ajustar Límites</span>
+</button>
+</div>
+</div>
+<!-- MÓDULO 4: API Reseller -->
+<div class="bg-surface-container-low rounded-xl p-space-md flex flex-col justify-between shadow-lg relative overflow-hidden group">
+<div class="space-y-space-md">
+<div class="flex items-start justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[22px]">webhook</span>
+</div>
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">API Reseller &amp; Socios B2B</h2>
+<div class="flex items-center gap-space-xs">
+<span class="font-label-sm text-label-sm text-outline">v2.1.0</span>
+<span class="text-outline">•</span>
+<span class="font-label-sm text-label-sm text-tertiary">Gateway Externo</span>
+</div>
+</div>
+</div>
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-11 h-6 bg-surface-container-highest rounded-full peer peer-checked:bg-primary-container peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-on-primary-fixed after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+</label>
+</div>
+<div class="bg-surface-container rounded-lg p-space-xs px-space-sm flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Tráfico Clientes</span>
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-tertiary text-[16px]">speed</span>
+<span class="font-label-md text-label-md text-on-surface">18 clientes | 8.4k req/h</span>
+</div>
+</div>
+<div class="space-y-space-xs">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Micro-funciones</span>
+<div class="space-y-1">
+<div class="flex items-center justify-between p-space-xs bg-surface-container/60 rounded">
+<span class="font-body-sm text-body-sm text-on-surface">Emisión de API Keys dinámicas</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container-highest text-tertiary">ON</span>
+</div>
+<div class="flex items-center justify-between p-space-xs bg-surface-container/60 rounded">
+<span class="font-body-sm text-body-sm text-on-surface">Límites de consumo (Rate Limit / IP)</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container-highest text-tertiary">ON</span>
+</div>
+<div class="flex items-center justify-between p-space-xs bg-surface-container/60 rounded">
+<span class="font-body-sm text-body-sm text-on-surface">Webhooks de estado de torneos</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container-highest text-tertiary">ON</span>
+</div>
+</div>
+</div>
+</div>
+<div class="mt-space-md pt-space-sm flex items-center justify-between gap-space-xs">
+<div class="flex items-center gap-space-xs">
+<button class="px-space-sm py-1 rounded bg-surface-container text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm">
+              Ver Clientes
+            </button>
+</div>
+<button class="px-space-sm py-1 rounded bg-surface-container-high text-primary hover:bg-surface-variant font-label-sm text-label-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">key</span>
+<span>Rotar Llaves</span>
+</button>
+</div>
+</div>
+<!-- MÓDULO 5: Herramientas FF -->
+<div class="bg-surface-container-low rounded-xl p-space-md flex flex-col justify-between shadow-lg relative overflow-hidden group">
+<div class="space-y-space-md">
+<div class="flex items-start justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[22px]">sports_esports</span>
+</div>
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Herramientas Tácticas Free Fire</h2>
+<div class="flex items-center gap-space-xs">
+<span class="font-label-sm text-label-sm text-outline">v2.0.4</span>
+<span class="text-outline">•</span>
+<span class="font-label-sm text-label-sm text-tertiary">Garena Scraping &amp; DPI</span>
+</div>
+</div>
+</div>
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-11 h-6 bg-surface-container-highest rounded-full peer peer-checked:bg-primary-container peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-on-primary-fixed after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+</label>
+</div>
+<div class="bg-surface-container rounded-lg p-space-xs px-space-sm flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Consultas Diarias</span>
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-tertiary text-[16px]">query_stats</span>
+<span class="font-label-md text-label-md text-on-surface">12,850 consultas hoy</span>
+</div>
+</div>
+<div class="space-y-space-xs">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Micro-funciones</span>
+<div class="space-y-1">
+<div class="flex items-center justify-between p-space-xs bg-surface-container/60 rounded">
+<span class="font-body-sm text-body-sm text-on-surface">Inspección en vivo UID Garena</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container-highest text-tertiary">ON</span>
+</div>
+<div class="flex items-center justify-between p-space-xs bg-surface-container/60 rounded">
+<span class="font-body-sm text-body-sm text-on-surface">Optimizador DPI por modelo móvil</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container-highest text-tertiary">ON</span>
+</div>
+<div class="flex items-center justify-between p-space-xs bg-surface-container/60 rounded">
+<span class="font-body-sm text-body-sm text-on-surface">Generador de Nicks y Espacio Unicode</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container-highest text-tertiary">ON</span>
+</div>
+</div>
+</div>
+</div>
+<div class="mt-space-md pt-space-sm flex items-center justify-between gap-space-xs">
+<div class="flex items-center gap-space-xs">
+<button class="px-space-sm py-1 rounded bg-surface-container text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm">
+              Logs de Scrape
+            </button>
+</div>
+<button class="px-space-sm py-1 rounded bg-surface-container-high text-primary hover:bg-surface-variant font-label-sm text-label-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">tune</span>
+<span>Ajustes Parser</span>
+</button>
+</div>
+</div>
+<!-- MÓDULO 6: Clanes & Comunidades -->
+<div class="bg-surface-container-low rounded-xl p-space-md flex flex-col justify-between shadow-lg relative overflow-hidden group">
+<div class="space-y-space-md">
+<div class="flex items-start justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[22px]">shield</span>
+</div>
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Clanes &amp; Comunidades (LRP)</h2>
+<div class="flex items-center gap-space-xs">
+<span class="font-label-sm text-label-sm text-outline">v2.2.0</span>
+<span class="text-outline">•</span>
+<span class="font-label-sm text-label-sm text-tertiary">Gestión Grupal</span>
+</div>
+</div>
+</div>
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-11 h-6 bg-surface-container-highest rounded-full peer peer-checked:bg-primary-container peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-on-primary-fixed after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+</label>
+</div>
+<div class="bg-surface-container rounded-lg p-space-xs px-space-sm flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Ecosistema Social</span>
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-primary text-[16px]">military_tech</span>
+<span class="font-label-md text-label-md text-on-surface">1,240 clanes activos</span>
+</div>
+</div>
+<div class="space-y-space-xs">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Micro-funciones</span>
+<div class="space-y-1">
+<div class="flex items-center justify-between p-space-xs bg-surface-container/60 rounded">
+<span class="font-body-sm text-body-sm text-on-surface">Registro oficial e insignias doradas</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container-highest text-tertiary">ON</span>
+</div>
+<div class="flex items-center justify-between p-space-xs bg-surface-container/60 rounded">
+<span class="font-body-sm text-body-sm text-on-surface">Gestor de alineaciones (Roster Scrims)</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container-highest text-tertiary">ON</span>
+</div>
+<div class="flex items-center justify-between p-space-xs bg-surface-container/60 rounded">
+<span class="font-body-sm text-body-sm text-on-surface">Chat encriptado de escuadras</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container-highest text-tertiary">ON</span>
+</div>
+</div>
+</div>
+</div>
+<div class="mt-space-md pt-space-sm flex items-center justify-between gap-space-xs">
+<div class="flex items-center gap-space-xs">
+<button class="px-space-sm py-1 rounded bg-surface-container text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm">
+              Ver Directorio
+            </button>
+</div>
+<button class="px-space-sm py-1 rounded bg-surface-container-high text-primary hover:bg-surface-variant font-label-sm text-label-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">tune</span>
+<span>Permisos Grupos</span>
+</button>
+</div>
+</div>
+</div>
+<!-- 4. PANEL INFERIOR: CONFIGURACIÓN DE DEPENDENCIAS & MANTENIMIENTO -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-space-lg">
+<!-- Selector de Modo Mantenimiento Global -->
+<div class="lg:col-span-2 bg-surface-container-low rounded-xl p-space-lg shadow-xl space-y-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<div class="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[20px]">construction</span>
+</div>
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Killswitch &amp; Mantenimiento Móvil</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Activa una pantalla de bloqueo perimetral en las aplicaciones iOS/Android de GRIID.</p>
+</div>
+</div>
+<span class="px-space-sm py-0.5 rounded bg-surface-container text-outline font-label-sm text-label-sm uppercase">Inactivo</span>
+</div>
+<div class="space-y-space-sm">
+<label class="block font-label-sm text-label-sm uppercase tracking-wider text-outline">Mensaje para la comunidad móvil</label>
+<input class="w-full bg-surface-container text-on-surface font-body-sm text-body-sm rounded-lg px-space-md py-space-xs border-0 focus:outline-none focus:ring-1 focus:ring-primary-container" type="text" value="Estamos optimizando los servidores de Scrims y Billetera para la Season 34. Volvemos en 15 minutos."/>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-space-md pt-space-xs">
+<div class="flex items-center gap-space-sm">
+<label class="flex items-center gap-space-xs cursor-pointer">
+<input checked="" class="rounded bg-surface-container text-primary-container focus:ring-0" type="checkbox"/>
+<span class="font-body-sm text-body-sm text-on-surface">Permitir acceso a Creadores VIP</span>
+</label>
+<label class="flex items-center gap-space-xs cursor-pointer">
+<input checked="" class="rounded bg-surface-container text-primary-container focus:ring-0" type="checkbox"/>
+<span class="font-body-sm text-body-sm text-on-surface">Mantener Socket de Billetera Abierto</span>
+</label>
+</div>
+<button class="px-space-md py-space-xs rounded-lg bg-error-container text-on-error font-label-md text-label-md hover:bg-error transition-colors flex items-center gap-1 font-bold">
+<span class="material-symbols-outlined text-[16px]">power_settings_new</span>
+<span>Activar Modo Mantenimiento</span>
+</button>
+</div>
+</div>
+<!-- Panel Rollback Rápido 1-Clic -->
+<div class="bg-surface-container-low rounded-xl p-space-lg shadow-xl space-y-space-md flex flex-col justify-between">
+<div class="space-y-space-xs">
+<div class="flex items-center gap-space-xs text-primary">
+<span class="material-symbols-outlined text-[20px]">history</span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Rollback Inmediato (1-Click)</h3>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Revertir el clúster a una versión anterior estable en menos de 10 segundos.</p>
+</div>
+<div class="bg-surface-container rounded-lg p-space-sm space-y-space-xs">
+<div class="flex items-center justify-between text-outline font-label-sm text-label-sm">
+<span>Versión anterior disponible:</span>
+<span class="text-tertiary">v2.4.8-STABLE</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface">Commit: 7a9df02 (Bermuda Matchmaking Fixed)</p>
+<div class="w-full bg-surface-container-lowest h-1.5 rounded-full overflow-hidden">
+<div class="bg-primary h-full w-full"></div>
+</div>
+</div>
+<button class="w-full py-space-xs rounded-lg bg-surface-container-high text-on-surface hover:text-error hover:bg-surface-variant font-label-md text-label-md font-bold flex items-center justify-center gap-2 transition-all">
+<span class="material-symbols-outlined text-[18px]">undo</span>
+<span>Revertir a v2.4.8</span>
+</button>
+</div>
+</div>
+</div>
+</div></main></div><script src="/v2/assets/stitch/bridge.js"></script></body></html>

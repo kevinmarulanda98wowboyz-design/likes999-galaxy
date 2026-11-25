@@ -1,0 +1,145 @@
+/* GRIID 2.0 design tokens — extracted from the approved Stitch exports. */
+@font-face {
+  font-family: "Outfit";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/v2/assets/stitch/fonts/97312486bc63.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Space Grotesk";
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("/v2/assets/stitch/fonts/4ecc7e89b711.woff2") format("woff2");
+}
+
+:root {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --griid-surface: #131315;
+  --griid-surface-lowest: #0e0e10;
+  --griid-surface-low: #1c1b1d;
+  --griid-surface-container-low: #1c1b1d;
+  --griid-surface-container: #201f21;
+  --griid-surface-high: #2a2a2c;
+  --griid-surface-container-high: #2a2a2c;
+  --griid-surface-highest: #353437;
+  --griid-surface-variant: #353437;
+
+  /* Brand */
+  --griid-primary: #ffc174;
+  --griid-primary-container: #f59e0b;
+  --griid-primary-fixed: #ffddb8;
+  --griid-primary-fixed-dim: #ffb95f;
+  --griid-on-primary: #472a00;
+  --griid-on-primary-container: #613b00;
+  --griid-secondary: #d0bcff;
+  --griid-secondary-container: #571bc1;
+  --griid-on-secondary: #3c0091;
+  --griid-on-secondary-container: #c4abff;
+  --griid-tertiary: #54ddfc;
+  --griid-tertiary-container: #29c1df;
+  --griid-error: #ffb4ab;
+  --griid-error-container: #93000a;
+  --griid-on-error-container: #ffdad6;
+
+  /* Text and lines */
+  --griid-on-surface: #e5e1e4;
+  --griid-on-surface-variant: #d8c3ad;
+  --griid-outline: #a08e7a;
+  --griid-outline-variant: #534434;
+  --griid-on-background: #e5e1e4;
+
+  /* Type */
+  --griid-font-head: "Space Grotesk", "Outfit", system-ui, sans-serif;
+  --griid-font-body: "Outfit", "Space Grotesk", system-ui, sans-serif;
+  --griid-fs-headline-xl: 36px;
+  --griid-lh-headline-xl: 44px;
+  --griid-fs-headline-xl-mobile: 28px;
+  --griid-lh-headline-xl-mobile: 36px;
+  --griid-fs-headline-lg: 24px;
+  --griid-lh-headline-lg: 32px;
+  --griid-fs-headline-md: 20px;
+  --griid-lh-headline-md: 28px;
+  --griid-fs-headline-sm: 16px;
+  --griid-lh-headline-sm: 24px;
+  --griid-fs-body-lg: 16px;
+  --griid-lh-body-lg: 24px;
+  --griid-fs-body-md: 14px;
+  --griid-lh-body-md: 20px;
+  --griid-fs-body-sm: 12px;
+  --griid-lh-body-sm: 16px;
+  --griid-fs-body-xs: 11px;
+  --griid-lh-body-xs: 14px;
+  --griid-fs-label-lg: 14px;
+  --griid-lh-label-lg: 20px;
+  --griid-fs-label-md: 12px;
+  --griid-lh-label-md: 16px;
+  --griid-fs-label-sm: 10px;
+  --griid-lh-label-sm: 12px;
+  --griid-fs-label-xs: 9px;
+  --griid-lh-label-xs: 12px;
+  --griid-fs-label-2xs: 8px;
+  --griid-lh-label-2xs: 10px;
+
+  /* Spacing and shape */
+  --griid-space-xs: 4px;
+  --griid-space-sm: 8px;
+  --griid-space-md: 16px;
+  --griid-space-lg: 24px;
+  --griid-space-xl: 32px;
+  --griid-margin: 16px;
+  --griid-radius: 12px;
+  --griid-radius-sm: 8px;
+  --griid-radius-pill: 9999px;
+
+  /* Composition */
+  --griid-header-height: 64px;
+  --griid-nav-height: 64px;
+  --griid-content-max: 760px;
+  --griid-feed-max: 760px;
+  --griid-rail-width: 288px;
+  --griid-rail-compact: 88px;
+
+  /* Depth */
+  --griid-shadow-md: 0 18px 60px rgba(0, 0, 0, 0.36);
+  --griid-shadow-header: 0 4px 20px rgba(0, 0, 0, 0.5);
+  --griid-shadow-nav: 0 -4px 24px rgba(0, 0, 0, 0.6);
+  --griid-glow-gold: 0 0 12px rgba(245, 158, 11, 0.45);
+  --griid-glow-violet: 0 0 12px rgba(139, 92, 246, 0.4);
+  --griid-glow-cyan: 0 0 10px rgba(84, 221, 252, 0.3);
+
+  /* Icons and media overlays */
+  --griid-icon-sm: 20px;
+  --griid-icon-md: 22px;
+  --griid-icon-lg: 24px;
+  --griid-icon-xl: 28px;
+  --griid-on-media: #ffffff;
+  --griid-on-media-muted: #b9b3aa;
+  --griid-story-gradient-from: #3a2a08;
+  --griid-story-gradient-to: #15151a;
+}
+
+.material-symbols-outlined {
+  font-family: "Material Symbols Outlined";
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  font-feature-settings: "liga";
+  -webkit-font-smoothing: antialiased;
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+}
+
+.material-symbols-outlined[data-filled="true"] {
+  font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24;
+}

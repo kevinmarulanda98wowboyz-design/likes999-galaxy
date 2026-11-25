@@ -11,7 +11,7 @@ const rows = [
   { to: "/ajustes/privacidad", icon: "visibility_off", title: "Privacidad", sub: "Quién puede ver tu contenido" },
   { to: "/ajustes/notificaciones", icon: "notifications", title: "Notificaciones", sub: "Estado real de las alertas" },
   { to: "/ajustes/apariencia", icon: "palette", title: "Apariencia", sub: "Tema visual de GRIID" },
-  { to: "/planes", icon: "workspace_premium", title: "Planes VIP", sub: "Starter, Pro y Elite" },
+  { to: "/planes/vip", icon: "workspace_premium", title: "Planes VIP", sub: "Starter, Pro y Elite" },
   { to: "/api-reventa", icon: "api", title: "API Reventa", sub: "Licencia y consumo B2B" },
   { to: "/soporte", icon: "support_agent", title: "Ayuda y soporte", sub: "Tickets y estado de atención" },
 ];

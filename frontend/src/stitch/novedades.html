@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><base href="/v2/"/><link href="/v2/assets/stitch/stitch.css" rel="stylesheet"/><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/>
+
+
+
+
+<style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#131315;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head><body class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen antialiased selection:bg-primary-container selection:text-on-primary" data-stitch-page="novedades"><header class="fixed top-0 w-full z-50 pt-safe bg-[#0e0e12]/90 backdrop-blur-xl shadow-[0_4px_20px_rgba(0,0,0,0.5)]"><div class="h-16 px-margin flex items-center justify-between gap-space-xs"><div class="flex items-center gap-space-sm min-w-0 flex-1"><img alt="GRIID Logo" class="h-8 w-auto object-contain shrink-0" src="/v2/assets/stitch/original/24599ac3baba.jpg"/><div class="flex flex-col min-w-0"><span class="font-headline-sm text-headline-sm text-primary font-bold tracking-tight truncate leading-none uppercase">GRIID.online</span><span class="font-label-sm text-label-sm text-on-surface-variant truncate uppercase tracking-wider">TU COMUNIDAD FREE FIRE</span></div></div><div class="flex items-center gap-space-xs shrink-0"><a class="w-11 h-11 relative flex items-center justify-center rounded-lg hover:bg-surface-container transition-colors text-on-surface-variant hover:text-on-surface" data-path="notificaciones" href="#"><span class="material-symbols-outlined text-[22px]">notifications</span><span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-error ring-2 ring-[#0e0e12]"></span></a><a class="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container transition-colors text-on-surface-variant hover:text-on-surface" data-path="mensajes" href="#"><span class="material-symbols-outlined text-[22px]">chat_bubble</span></a><a class="w-11 h-11 flex items-center justify-center rounded-full hover:ring-2 hover:ring-primary transition-all p-0.5" data-path="perfil-propio" href="#"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-primary-container/40" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/></a></div></div></header><main class="flex-1 flex flex-col relative w-full pt-16 pb-24 bg-surface min-h-screen"><div class="flex flex-col w-full pb-10">
+<!-- Sub-cabecera institucional -->
+<section class="px-gutter pt-space-md flex flex-col gap-space-sm">
+<div class="flex items-center gap-space-xs">
+<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-primary-container text-on-primary font-label-sm text-label-sm uppercase tracking-widest shadow-[0_0_12px_rgba(245,158,11,0.35)]">
+<span class="material-symbols-outlined text-[13px]" style="font-variation-settings: 'FILL' 1;">verified</span>
+        Canal Institucional GRIID
+      </span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container-high text-primary font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-ping"></span>
+        v2.0 OFICIAL
+      </span>
+</div>
+<div>
+<h1 class="font-headline-xl-mobile text-headline-xl-mobile text-on-surface font-bold tracking-tight">
+        Centro de Novedades
+      </h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-0.5">
+        Comunicados oficiales, notas de parche, mantenimiento y eventos aprobados de la plataforma.
+      </p>
+</div>
+<!-- Barra de búsqueda rápida de comunicados -->
+<div class="relative mt-space-xs">
+<span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[20px]">
+        search
+      </span>
+<input class="w-full h-11 pl-11 pr-10 rounded-xl bg-surface-container text-on-surface placeholder:text-on-surface-variant font-body-md text-body-md focus:outline-none focus:bg-surface-container-high transition-colors" placeholder="Buscar comunicados, parches o avisos..." type="search"/>
+<button aria-label="Filtrar" class="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-[18px]">tune</span>
+</button>
+</div>
+</section>
+<!-- Filtro por Categorías Oficiales (Píldoras horizontales deslizables) -->
+<section class="mt-space-md overflow-x-auto no-scrollbar px-gutter flex items-center gap-space-xs pb-1">
+<!-- Todos (Activo) -->
+<button class="flex-shrink-0 px-3.5 py-2 rounded-xl bg-primary-container text-on-primary font-label-md text-label-md flex items-center gap-1.5 shadow-[0_0_16px_rgba(245,158,11,0.3)] transition-transform active:scale-95">
+<span>Todos</span>
+<span class="px-1.5 py-0.2 rounded-full bg-on-primary-container text-primary font-label-sm text-label-sm">24</span>
+</button>
+<!-- Actualización -->
+<button class="flex-shrink-0 px-3.5 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md flex items-center gap-1.5 transition-colors">
+<span class="w-2 h-2 rounded-full bg-tertiary shadow-[0_0_8px_#54ddfc]"></span>
+<span>Actualización</span>
+<span class="px-1.5 py-0.2 rounded-full bg-surface-container-highest text-tertiary font-label-sm text-label-sm">8</span>
+</button>
+<!-- Anuncio -->
+<button class="flex-shrink-0 px-3.5 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md flex items-center gap-1.5 transition-colors">
+<span class="w-2 h-2 rounded-full bg-primary-fixed-dim shadow-[0_0_8px_#ffb95f]"></span>
+<span>Anuncio</span>
+<span class="px-1.5 py-0.2 rounded-full bg-surface-container-highest text-primary font-label-sm text-label-sm">6</span>
+</button>
+<!-- Mantenimiento -->
+<button class="flex-shrink-0 px-3.5 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md flex items-center gap-1.5 transition-colors">
+<span class="w-2 h-2 rounded-full bg-error shadow-[0_0_8px_#ffb4ab]"></span>
+<span>Mantenimiento</span>
+<span class="px-1.5 py-0.2 rounded-full bg-surface-container-highest text-error font-label-sm text-label-sm">1</span>
+</button>
+<!-- Evento -->
+<button class="flex-shrink-0 px-3.5 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md flex items-center gap-1.5 transition-colors">
+<span class="w-2 h-2 rounded-full bg-secondary shadow-[0_0_8px_#d0bcff]"></span>
+<span>Evento</span>
+<span class="px-1.5 py-0.2 rounded-full bg-surface-container-highest text-secondary font-label-sm text-label-sm">5</span>
+</button>
+<!-- Novedad -->
+<button class="flex-shrink-0 px-3.5 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md flex items-center gap-1.5 transition-colors">
+<span class="w-2 h-2 rounded-full bg-tertiary-container"></span>
+<span>Novedad</span>
+<span class="px-1.5 py-0.2 rounded-full bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm">4</span>
+</button>
+</section>
+<!-- 1. ANUNCIO PRINCIPAL DESTACADO (Hero Banner Institucional) -->
+<section class="px-gutter mt-space-lg">
+<article class="relative w-full rounded-2xl bg-surface-container overflow-hidden shadow-[0_8px_30px_rgba(0,0,0,0.6)] flex flex-col group">
+<!-- Media Cover Holográfica Táctica -->
+<div class="relative w-full h-52 overflow-hidden bg-surface-container-lowest">
+<img alt="Holograma táctico de Free Fire Bermuda e interfaz de escuadra competitiva" class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 ease-out" src="/v2/assets/stitch/original/f004782f7eaa99c90340.jpg"/>
+<!-- Degradado inferior para legibilidad -->
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container via-surface-container/40 to-transparent"></div>
+<!-- Badges Flotantes -->
+<div class="absolute top-3 left-3 right-3 flex items-center justify-between">
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-surface-container-lowest/90 backdrop-blur-md text-tertiary font-label-sm text-label-sm uppercase tracking-wider shadow-[0_0_12px_rgba(84,221,252,0.35)]">
+<span class="material-symbols-outlined text-[14px]">terminal</span>
+            ACTUALIZACIÓN 2.4 — NOTAS DE PARCHE
+          </span>
+<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-error text-on-error font-label-sm text-label-sm font-bold uppercase shadow-[0_0_10px_rgba(255,180,171,0.5)]">
+<span class="w-1.5 h-1.5 rounded-full bg-on-error animate-pulse"></span>
+            LIVE
+          </span>
+</div>
+<!-- Metadatos de Publicación -->
+<div class="absolute bottom-3 left-3 flex items-center gap-2 text-on-surface-variant font-label-sm text-label-sm">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px] text-tertiary">schedule</span>
+            Hoy, 14:00 UTC
+          </span>
+<span>•</span>
+<span class="flex items-center gap-1 text-primary">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">shield_person</span>
+            Por Equipo de Producto GRIID
+          </span>
+</div>
+</div>
+<!-- Contenido del comunicado -->
+<div class="p-space-md flex flex-col gap-space-sm bg-surface-container">
+<h2 class="font-headline-md text-headline-md text-on-surface font-bold leading-snug">
+          Gran Actualización v2.4: Sistema de Clanes 2.0 y Reducción de Latencia en Servidores Bermuda
+        </h2>
+<p class="font-body-md text-body-md text-on-surface-variant line-clamp-3">
+          Implementamos optimizaciones de red a 60 FPS estables, verificación automática de UIDs para torneos y nuevas salas personalizadas con selector de armamento meta.
+        </p>
+<!-- Métricas tácticas miniatura -->
+<div class="grid grid-cols-3 gap-space-xs pt-space-xs">
+<div class="p-2.5 rounded-xl bg-surface-container-high flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Ping Global</span>
+<span class="font-headline-sm text-headline-sm text-tertiary font-bold mt-0.5">-38% ms</span>
+</div>
+<div class="p-2.5 rounded-xl bg-surface-container-high flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Anticheat UID</span>
+<span class="font-headline-sm text-headline-sm text-primary font-bold mt-0.5">Automático</span>
+</div>
+<div class="p-2.5 rounded-xl bg-surface-container-high flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Versión App</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold mt-0.5">Build 4.5.1</span>
+</div>
+</div>
+<!-- Botón CTA Dorado -->
+<div class="pt-space-xs">
+<button class="w-full py-3 px-4 rounded-xl bg-primary-container text-on-primary font-headline-sm text-headline-sm font-bold flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(245,158,11,0.4)] active:scale-[0.98] transition-transform">
+<span>Leer Comunicado Completo</span>
+<span class="material-symbols-outlined text-[20px]">arrow_forward</span>
+</button>
+</div>
+</div>
+</article>
+</section>
+<!-- 2. AVISO DE MANTENIMIENTO PROGRAMADO (Alerta de Sistema) -->
+<section class="px-gutter mt-space-lg">
+<div class="relative w-full rounded-2xl bg-surface-container-low p-space-md overflow-hidden flex flex-col gap-space-xs shadow-md">
+<!-- Glow ambiental suave en esquina -->
+<div class="absolute -top-12 -right-12 w-32 h-32 rounded-full bg-error/15 blur-2xl pointer-events-none"></div>
+<!-- Cabecera de la alerta -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-8 h-8 rounded-lg bg-surface-container-highest flex items-center justify-center text-primary-fixed-dim">
+<span class="material-symbols-outlined text-[20px]">engineering</span>
+</span>
+<span class="font-label-md text-label-md uppercase tracking-wider text-primary-fixed-dim font-bold">
+            Mantenimiento Programado
+          </span>
+</div>
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-surface-container-highest text-error font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-error animate-pulse"></span>
+          Pausa Temporal
+        </span>
+</div>
+<!-- Horario y Título -->
+<div class="mt-1">
+<p class="font-label-sm text-label-sm text-primary font-semibold flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">event</span>
+          Jueves 24 de Octubre • 03:00 - 05:00 UTC (120 min)
+        </p>
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold mt-1">
+          Mantenimiento de Servidores y Base de Datos de Rangos
+        </h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1 leading-relaxed">
+          Las salas competitivas y la API de reventa estarán en pausa durante 120 minutos. No afectará tus créditos ni puntos acumulados de clan.
+        </p>
+</div>
+<!-- Footer con CTA Secundario Táctico -->
+<div class="pt-2 flex items-center justify-between">
+<div class="flex items-center gap-1.5 text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[16px] text-tertiary">check_circle</span>
+<span>Billeteras y UID protegidos</span>
+</div>
+<button class="px-3.5 py-1.5 rounded-lg bg-surface-container-high text-on-surface hover:text-primary font-label-md text-label-md flex items-center gap-1 transition-colors">
+<span>Ver Calendario</span>
+<span class="material-symbols-outlined text-[16px]">open_in_new</span>
+</button>
+</div>
+</div>
+</section>
+<!-- 3. EVENTO Y TORNEO DESTACADO (Comunicado Editorial) -->
+<section class="px-gutter mt-space-lg flex flex-col gap-space-xs">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary shadow-[0_0_8px_#d0bcff]"></span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">
+          Torneo Mayor Oficial
+        </h3>
+</div>
+<span class="font-label-sm text-label-sm text-secondary font-bold uppercase tracking-wider">Circuito GRIID Pro</span>
+</div>
+<article class="relative w-full rounded-2xl bg-surface-container overflow-hidden shadow-lg flex flex-col">
+<!-- Media Cover de Celebración Cyber Revival -->
+<div class="relative w-full h-44 overflow-hidden bg-surface-container-lowest">
+<img alt="Torneo Oficial Free Fire Cyber Revival con fuegos artificiales y premios de 10,000 USD" class="w-full h-full object-cover object-center" src="/v2/assets/stitch/original/aa299c235b923bafa36d.jpg"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container via-surface-container/30 to-transparent"></div>
+<!-- Badges -->
+<div class="absolute top-3 left-3 flex items-center gap-2">
+<span class="px-2.5 py-1 rounded bg-secondary-container text-on-secondary-container font-label-sm text-label-sm font-bold uppercase shadow-[0_0_12px_rgba(87,27,193,0.5)]">
+            EVENTO OFICIAL
+          </span>
+<span class="px-2 py-1 rounded bg-surface-container-lowest/80 backdrop-blur-sm text-primary font-label-sm text-label-sm font-bold">
+            🏆 $10,000 USD
+          </span>
+</div>
+</div>
+<!-- Cuerpo del Torneo -->
+<div class="p-space-md flex flex-col gap-space-xs">
+<h4 class="font-headline-sm text-headline-sm text-on-surface font-bold">
+          Copa Booyah Latam: Bolsa de Premios de $10,000 USD y Puntos de Maestría
+        </h4>
+<div class="flex items-center gap-2 text-on-surface-variant font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[16px] text-primary">how_to_reg</span>
+<span>Inscripciones abiertas hasta el 28 de Octubre • 128 Escuadras</span>
+</div>
+<div class="pt-space-xs flex items-center gap-space-xs">
+<button class="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-secondary-container to-primary-container text-on-surface font-label-lg text-label-lg font-bold flex items-center justify-center gap-1.5 shadow-[0_0_14px_rgba(245,158,11,0.25)] active:scale-[0.98] transition-transform">
+<span>Ver Bases del Torneo</span>
+<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</button>
+<button aria-label="Compartir evento" class="w-11 h-11 rounded-xl bg-surface-container-high flex items-center justify-center text-on-surface hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-[20px]">share</span>
+</button>
+</div>
+</div>
+</article>
+</section>
+<!-- 4. LISTA DE COMUNICADOS RECIENTES (Historial de Novedades) -->
+<section class="px-gutter mt-space-lg flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">
+        Historial de Comunicados
+      </h3>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Editorial GRIID</span>
+</div>
+<div class="flex flex-col gap-space-xs">
+<!-- Noticia 1 -->
+<article class="p-3.5 rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors flex items-start gap-3">
+<div class="w-10 h-10 rounded-xl bg-surface-container-highest flex-shrink-0 flex items-center justify-center text-tertiary-container">
+<span class="material-symbols-outlined text-[22px]">rocket_launch</span>
+</div>
+<div class="flex-1 min-w-0 flex flex-col gap-0.5">
+<div class="flex items-center justify-between">
+<span class="px-1.5 py-0.2 rounded bg-tertiary-container/20 text-tertiary font-label-sm text-label-sm font-bold uppercase">
+              NOVEDAD
+            </span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Hace 1 día</span>
+</div>
+<h4 class="font-label-lg text-label-lg text-on-surface font-semibold truncate mt-0.5">
+            Nuevo Sistema de Potenciadores 1.5x en Mi Perfil para Creadores
+          </h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-1">
+            Los streamers verificados ya pueden activar multiplicadores de experiencia para sus seguidores en salas comunitarias.
+          </p>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant text-[18px] self-center">chevron_right</span>
+</article>
+<!-- Noticia 2 -->
+<article class="p-3.5 rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors flex items-start gap-3">
+<div class="w-10 h-10 rounded-xl bg-surface-container-highest flex-shrink-0 flex items-center justify-center text-primary-fixed-dim">
+<span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' 1;">security</span>
+</div>
+<div class="flex-1 min-w-0 flex flex-col gap-0.5">
+<div class="flex items-center justify-between">
+<span class="px-1.5 py-0.2 rounded bg-primary-container/20 text-primary font-label-sm text-label-sm font-bold uppercase">
+              ANUNCIO
+            </span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Hace 3 días</span>
+</div>
+<h4 class="font-label-lg text-label-lg text-on-surface font-semibold truncate mt-0.5">
+            Normas de Convivencia y Medidas Anti-Toxicidad en Chat de Escuadra
+          </h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-1">
+            Sanciones automáticas y congelamiento de créditos para infracciones en canales de voz en vivo durante scrims.
+          </p>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant text-[18px] self-center">chevron_right</span>
+</article>
+<!-- Noticia 3 -->
+<article class="p-3.5 rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors flex items-start gap-3">
+<div class="w-10 h-10 rounded-xl bg-surface-container-highest flex-shrink-0 flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined text-[22px]">api</span>
+</div>
+<div class="flex-1 min-w-0 flex flex-col gap-0.5">
+<div class="flex items-center justify-between">
+<span class="px-1.5 py-0.2 rounded bg-secondary-container/20 text-secondary font-label-sm text-label-sm font-bold uppercase">
+              ACTUALIZACIÓN
+            </span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Hace 5 días</span>
+</div>
+<h4 class="font-label-lg text-label-lg text-on-surface font-semibold truncate mt-0.5">
+            Integración de API Reventa v1.2 para distribuidores autorizados
+          </h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-1">
+            Documentación técnica disponible para canje instantáneo de tokens y liquidación de premios de torneos independientes.
+          </p>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant text-[18px] self-center">chevron_right</span>
+</article>
+</div>
+</section>
+<!-- 5. SECCIÓN CREADORES SELECCIONADOS POR LA EDITORIAL GRIID -->
+<section class="mt-space-lg flex flex-col gap-space-sm">
+<div class="px-gutter flex items-center justify-between">
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold">
+          Creadores Destacados del Mes
+        </h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+          Selección editorial oficial por mérito y fair-play
+        </p>
+</div>
+<span class="p-1 rounded bg-surface-container text-primary material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">
+        stars
+      </span>
+</div>
+<!-- Carrusel Horizontal de Creadores -->
+<div class="overflow-x-auto no-scrollbar px-gutter flex gap-space-md pb-2">
+<!-- Creador 1: zeta_elite_99 -->
+<div class="flex-shrink-0 w-64 p-3.5 rounded-2xl bg-surface-container flex flex-col gap-space-xs shadow-md">
+<div class="flex items-center gap-3">
+<div class="relative">
+<img class="w-12 h-12 rounded-full object-cover p-0.5 bg-gradient-to-tr from-primary-container to-secondary" data-alt="Avatar gamer estilizado de Zeta Elite con antifaz cibernético, iluminación magenta y dorada sobre fondo negro táctico pro player de Free Fire" src="/v2/assets/stitch/original/cb754a97e800.jpg"/>
+<span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-label-sm text-[9px] font-bold">
+              ★
+            </span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1">
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold truncate">@zeta_elite_99</span>
+<span class="material-symbols-outlined text-primary text-[16px]" style="font-variation-settings: 'FILL' 1;">verified</span>
+</div>
+<span class="font-label-sm text-label-sm text-primary uppercase font-bold">Gran Maestro • 2.4M</span>
+</div>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-2">
+          Especialista en rusheo con MP40 y estratega de escuadra. Creador de contenido oficial GRIID.
+        </p>
+<button class="w-full mt-1 py-1.5 rounded-lg bg-surface-container-high hover:bg-primary-container hover:text-on-primary text-on-surface font-label-md text-label-md transition-colors flex items-center justify-center gap-1">
+<span class="material-symbols-outlined text-[16px]">person_add</span>
+<span>Seguir Perfil</span>
+</button>
+</div>
+<!-- Creador 2: Valkyrie_FF -->
+<div class="flex-shrink-0 w-64 p-3.5 rounded-2xl bg-surface-container flex flex-col gap-space-xs shadow-md">
+<div class="flex items-center gap-3">
+<div class="relative">
+<img class="w-12 h-12 rounded-full object-cover p-0.5 bg-gradient-to-tr from-tertiary to-primary" data-alt="Avatar gamer de capitana de esport Valkyrie FF con auriculares de neon cian, corte moderno y mirada enfocada en pantalla de juego" src="/v2/assets/stitch/original/d2f1d500b58b.jpg"/>
+<span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-tertiary text-on-tertiary flex items-center justify-center font-label-sm text-[9px] font-bold">
+              ★
+            </span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1">
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold truncate">@Valkyrie_FF</span>
+<span class="material-symbols-outlined text-tertiary text-[16px]" style="font-variation-settings: 'FILL' 1;">verified</span>
+</div>
+<span class="font-label-sm text-label-sm text-tertiary uppercase font-bold">Capitana de Roster</span>
+</div>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-2">
+          Líder de escuadra femenina campeona del clasificatorio Latam Sur. Análisis de mapas y rotaciones.
+        </p>
+<button class="w-full mt-1 py-1.5 rounded-lg bg-surface-container-high hover:bg-tertiary hover:text-on-tertiary text-on-surface font-label-md text-label-md transition-colors flex items-center justify-center gap-1">
+<span class="material-symbols-outlined text-[16px]">person_add</span>
+<span>Seguir Perfil</span>
+</button>
+</div>
+</div>
+</section>
+<!-- Enlace Archivo Histórico de Anuncios -->
+<section class="px-gutter mt-space-lg text-center">
+<a class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container text-on-surface-variant hover:text-primary transition-colors font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined text-[18px]">history_edu</span>
+<span>📜 Ver Archivo Histórico de Anuncios Anteriores (2024)</span>
+</a>
+</section>
+</div>
+<script>
+  // Sincronizar estado de la pestaña activa en el dock inferior del app shell
+  (function initDockActiveState() {
+    const bottomNav = document.querySelector('nav[data-active-classes]');
+    if (!bottomNav) return;
+    const inicioLink = bottomNav.querySelector('a[data-path="inicio"]');
+    if (inicioLink) {
+      inicioLink.classList.remove('text-on-surface-variant');
+      inicioLink.classList.add('text-primary');
+      const indicator = inicioLink.querySelector('.indicator');
+      if (indicator) {
+        indicator.classList.remove('opacity-0');
+        indicator.classList.add('opacity-100');
+      }
+    }
+  })();
+</script></main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-[#0e0e12]/90 backdrop-blur-xl shadow-[0_-4px_24px_rgba(0,0,0,0.6)]" data-active-classes="text-primary [&_.indicator]:opacity-100"><div class="h-16 px-space-xs flex items-center justify-around relative"><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="inicio" href="#"><span class="material-symbols-outlined text-[24px]">sports_esports</span><span class="font-label-sm text-label-sm mt-0.5">Inicio</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="explorar" href="#"><span class="material-symbols-outlined text-[24px]">explore</span><span class="font-label-sm text-label-sm mt-0.5">Explorar</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><div class="flex items-center justify-center -translate-y-4 px-1"><a class="w-14 h-14 rounded-full bg-gradient-to-tr from-primary-container to-primary flex items-center justify-center text-on-primary-container shadow-[0_0_20px_rgba(245,158,11,0.5)] hover:shadow-[0_0_24px_rgba(245,158,11,0.8)] active:scale-95 transition-all" data-path="crear-publicacion" href="#"><span class="material-symbols-outlined text-[28px] font-bold">add</span></a></div><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors" data-path="comunidad" href="#"><span class="material-symbols-outlined text-[24px]">groups</span><span class="font-label-sm text-label-sm mt-0.5">Comunidad</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant hover:text-on-surface transition-colors group" data-path="perfil" href="#"><div class="relative w-6 h-6 flex items-center justify-center"><img alt="Perfil" class="w-5 h-5 rounded-full object-cover ring-1 ring-outline/30 group-hover:ring-primary transition-all" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/></div><span class="font-label-sm text-label-sm mt-0.5">Perfil</span><span class="indicator opacity-0 w-1 h-1 rounded-full bg-primary mt-0.5 transition-opacity"></span></a></div></nav><script src="/v2/assets/stitch/bridge.js"></script></body></html>

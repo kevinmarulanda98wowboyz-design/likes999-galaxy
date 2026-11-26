@@ -4,6 +4,7 @@ import { asset } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { Avatar } from "../brand/Avatar";
 import { Icon } from "../foundation/Icon";
+import { GriidAppShell } from "../../design-system/components/navigation/GriidAppShell";
 import {
   ADMIN_NAV,
   PRIMARY_NAV,
@@ -103,17 +104,23 @@ export function AppShell({
   variant = "app",
   adminSection,
   onAdminSection,
-  adminRole
+  adminRole,
+  chrome = "legacy"
 }: {
   children: ReactNode;
   variant?: "app" | "admin";
   adminSection?: AdminSection;
   onAdminSection?: (section: AdminSection) => void;
   adminRole?: string;
+  chrome?: "legacy" | "griid";
 }) {
   const { user, unread } = useSession();
   const { pathname } = useLocation();
   const isAdmin = variant === "admin";
+
+  if (chrome === "griid" && !isAdmin) {
+    return <GriidAppShell>{children}</GriidAppShell>;
+  }
 
   return (
     <div className={styles.app}>

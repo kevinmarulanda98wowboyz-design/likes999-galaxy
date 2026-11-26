@@ -1,0 +1,74 @@
+import { Icon } from "../../../components/foundation/Icon";
+import styles from "./navigation.module.css";
+
+export type GriidNavId = "inicio" | "explorar" | "crear" | "comunidad" | "perfil";
+
+export type GriidNavItem = {
+  id: GriidNavId;
+  label: string;
+  icon: string;
+  href?: string;
+};
+
+export const GRIID_NAV_ITEMS: GriidNavItem[] = [
+  { id: "inicio", label: "Inicio", icon: "sports_esports" },
+  { id: "explorar", label: "Explorar", icon: "explore" },
+  { id: "crear", label: "Crear", icon: "add" },
+  { id: "comunidad", label: "Comunidad", icon: "groups" },
+  { id: "perfil", label: "Perfil", icon: "person" }
+];
+
+export type GriidBottomNavProps = {
+  active?: GriidNavId;
+  avatarSrc?: string;
+  items?: GriidNavItem[];
+  onCreate?: () => void;
+  onNavigate?: (id: GriidNavId) => void;
+  className?: string;
+};
+
+export function GriidBottomNav({
+  active,
+  avatarSrc,
+  items = GRIID_NAV_ITEMS,
+  onCreate,
+  onNavigate,
+  className = ""
+}: GriidBottomNavProps) {
+  return (
+    <nav className={`${styles.nav} ${className}`.trim()} aria-label="Navegación principal">
+      <div className={styles.navInner}>
+        {items.map((item) => {
+          if (item.id === "crear") {
+            return (
+              <div className={styles.createWrap} key={item.id}>
+                <button type="button" className={styles.create} onClick={onCreate} aria-label="Crear contenido">
+                  <Icon name="add" size={28} />
+                </button>
+              </div>
+            );
+          }
+
+          const isActive = active === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={`${styles.navItem} ${isActive ? styles.navItemActive : ""}`.trim()}
+              onClick={() => onNavigate?.(item.id)}
+              aria-current={isActive ? "page" : undefined}
+            >
+              {item.id === "perfil" && avatarSrc ? (
+                <img className={styles.navAvatar} src={avatarSrc} alt="" />
+              ) : (
+                <Icon name={item.icon} size={24} />
+              )}
+              <span className={styles.navLabel}>{item.label}</span>
+              <span className={styles.indicator} aria-hidden="true" />
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}

@@ -11,6 +11,7 @@ import { NotFoundPage } from "./features/not-found/NotFoundPage";
 import { AuthPage } from "./pages/Auth";
 import { CreatePage } from "./griid/pages/Create";
 import { PostDetailPage } from "./griid/pages/PostDetail";
+import { DesignSystemShowcase } from "./features/design-system/ShowcasePage";
 import { useSession } from "./lib/session";
 import "./styles/app.css";
 
@@ -128,6 +129,7 @@ export default function App() {
             <Route path="api-reventa" element={<RequireAuth><StitchFrame page="api-reventa" /></RequireAuth>} />
             <Route path="vendedores" element={<Navigate to="/api-reventa" replace />} />
             <Route path="responsive" element={<StitchFrame page="responsive" />} />
+            <Route path="design-system" element={<DesignSystemShowcase />} />
 
             <Route path="admin" element={<AdminPage />} />
             <Route path="admin/*" element={<Navigate to="/admin" replace />} />

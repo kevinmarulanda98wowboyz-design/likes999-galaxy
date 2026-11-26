@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, relative, type Post } from "../../lib/api";
+import { api, avatarFor, relative, type Post } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
+import { GriidAvatar } from "../../design-system/components/ui/GriidAvatar";
 import { Avatar } from "../brand/Avatar";
 import { Icon } from "../foundation/Icon";
 import styles from "./PostCard.module.css";
@@ -20,12 +21,28 @@ function timeLabel(value: string): string {
   return text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}` : "";
 }
 
+function durationLabel(seconds?: number): string {
+  if (!seconds || seconds < 1) return "";
+  const minutes = Math.floor(seconds / 60);
+  return `${String(minutes).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function authorContext(post: Post): string {
+  const squad = post.author.squad?.trim();
+  if (squad) return squad;
+  const mode = post.author.main_mode?.trim();
+  if (mode) return mode;
+  return post.author.handle ? `@${post.author.handle}` : "Miembro GRIID";
+}
+
 export function PostCard({
   post,
-  onChange
+  onChange,
+  variant = "default"
 }: {
   post: Post;
   onChange?: (post: Post) => void;
+  variant?: "default" | "home";
 }) {
   const { user } = useSession();
   const { push } = useToast();
@@ -36,6 +53,8 @@ export function PostCard({
   const detailPath = `/p/${post.id}`;
   const media = post.clip_poster_url || post.media_url;
   const mediaIsClip = Boolean(post.clip_url && post.clip_poster_url);
+  const isHome = variant === "home";
+  const clipDuration = durationLabel(post.clip_seconds);
 
   const requireSession = () => {
     if (user) return true;
@@ -108,18 +127,37 @@ export function PostCard({
   };
 
   return (
-    <article className={styles.card} data-post-id={post.id} data-testid="post-card">
-      <header className={styles.head}>
+    <article
+      className={`${styles.card} ${isHome ? styles.homeCard : ""}`.trim()}
+      data-post-id={post.id}
+      data-testid="post-card"
+      data-variant={variant}
+    >
+      <header className={`${styles.head} ${isHome ? styles.homeHead : ""}`.trim()}>
         <Link to={`/u/${post.author.id}`} className={styles.authorLink} aria-label={`Perfil de ${post.author.display_name}`}>
-          <Avatar user={post.author} size={40} ring="gold" />
+          {isHome ? (
+            <GriidAvatar
+              src={avatarFor(post.author)}
+              alt={`Avatar de ${post.author.display_name}`}
+              size={40}
+              ring={post.author.is_verified ? "gold" : "muted"}
+            />
+          ) : (
+            <Avatar user={post.author} size={40} ring="gold" />
+          )}
           <span className={styles.identity}>
             <span className={styles.nameRow}>
               <span className={styles.name}>{post.author.display_name}</span>
               {post.author.is_verified ? <Icon name="verified" size={16} filled className={styles.verified} /> : null}
             </span>
-            <span className={styles.meta}>
+            <span className={`${styles.meta} ${isHome ? styles.homeMeta : ""}`.trim()}>
               <span>{timeLabel(post.created_at)}</span>
-              {post.author.handle ? (
+              {isHome ? (
+                <>
+                  <span className={styles.metaDot} aria-hidden="true">•</span>
+                  <span className={styles.authorContext}>{authorContext(post)}</span>
+                </>
+              ) : post.author.handle ? (
                 <>
                   <span className={styles.metaDot} aria-hidden="true">•</span>
                   <span>@{post.author.handle}</span>
@@ -141,13 +179,26 @@ export function PostCard({
       {post.body ? <p className={styles.body}>{post.body}</p> : null}
 
       {media ? (
-        <Link to={detailPath} className={styles.mediaLink} aria-label={mediaIsClip ? "Abrir publicación con clip" : "Abrir publicación"}>
+        <Link
+          to={detailPath}
+          className={`${styles.mediaLink} ${isHome ? styles.homeMediaLink : ""}`.trim()}
+          aria-label={mediaIsClip ? "Abrir publicación con clip" : "Abrir publicación"}
+        >
           <img className={styles.media} src={media} alt="" loading="lazy" />
           {mediaIsClip ? (
             <span className={styles.clipOverlay} aria-hidden="true">
               <span className={styles.play}>
                 <Icon name="play_arrow" size={32} filled />
               </span>
+            </span>
+          ) : null}
+          {isHome && mediaIsClip ? (
+            <span className={styles.mediaBadges} aria-hidden="true">
+              <span className={styles.mediaBadge}>
+                <Icon name="videocam" size={14} filled />
+                {clipDuration || "Clip"}
+              </span>
+              <span className={styles.mediaMode}>{post.author.main_mode || "Clip GRIID"}</span>
             </span>
           ) : null}
         </Link>

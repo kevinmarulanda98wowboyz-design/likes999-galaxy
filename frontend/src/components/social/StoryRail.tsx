@@ -39,7 +39,7 @@ export function StoryRail({
     }
   };
 
-  const storyImage = (story: Story) => story.author.avatar || avatarFor(story.author);
+  const storyImage = (story: Story) => avatarFor(story.author);
 
   return (
     <section className={styles.wrap} aria-labelledby="griid-stories-title">

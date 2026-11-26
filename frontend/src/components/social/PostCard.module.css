@@ -223,3 +223,80 @@
     transition: none;
   }
 }
+
+.homeCard {
+  border: 1px solid rgba(255, 255, 255, 0.045);
+  background: var(--griid-surface-container);
+}
+
+.homeHead {
+  padding: 14px 14px 10px;
+}
+
+.homeMeta {
+  gap: 6px;
+}
+
+.authorContext {
+  overflow: hidden;
+  color: var(--griid-secondary);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-label-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.homeMediaLink {
+  height: 224px;
+}
+
+.mediaBadges {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.mediaBadge,
+.mediaMode {
+  display: inline-flex;
+  min-height: 22px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border-radius: var(--griid-radius-xs);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-sm);
+  font-weight: 700;
+  line-height: var(--griid-lh-label-sm);
+}
+
+.mediaBadge {
+  background: rgba(14, 14, 16, 0.8);
+  color: var(--griid-on-surface);
+  backdrop-filter: blur(6px);
+}
+
+.mediaBadge :global(.material-symbols-outlined) {
+  color: var(--griid-error);
+}
+
+.mediaMode {
+  max-width: 62%;
+  overflow: hidden;
+  background: rgba(87, 27, 193, 0.9);
+  color: var(--griid-on-secondary-container);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .homeMediaLink {
+    height: 280px;
+  }
+}

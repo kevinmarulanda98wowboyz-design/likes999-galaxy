@@ -1,11 +1,20 @@
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
-import { useSession } from "../../lib/session";
 import { api, asset, type Post, type Story, type Tournament } from "../../lib/api";
-import { EmptyState, ErrorState, Skeleton } from "../../components/feedback/Feedback";
+import { useSession } from "../../lib/session";
+import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { PostCard } from "../../components/social/PostCard";
 import { StoryRail } from "../../components/social/StoryRail";
+import {
+  GriidAppShell,
+  GriidBadge,
+  GriidButton,
+  GriidCard,
+  GriidChip,
+  GriidSkeleton
+} from "../../design-system";
 import {
   homeKeys,
   replaceHomePost,
@@ -15,12 +24,39 @@ import {
 import { useHomeQuery } from "./useHomeQuery";
 import styles from "./HomePage.module.css";
 
+type FeedFilter = "all" | "videos";
+
 function homeErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
   if (!message || /failed to fetch|networkerror|load failed/i.test(message)) {
     return "No se pudo conectar con el servidor. Revisa tu conexión y vuelve a intentarlo.";
   }
+  if (/^HTTP \d{3}$/.test(message)) {
+    return "El servidor no está disponible en este momento. Vuelve a intentarlo.";
+  }
   return message;
+}
+
+function eventStatus(value: string): string {
+  if (value === "live") return "En Vivo";
+  if (value === "open") return "Inscripciones abiertas";
+  return value || "Torneo";
+}
+
+function eventSchedule(event: Tournament): string {
+  if (event.status === "live") return "En vivo ahora";
+  if (!event.starts_at) return "Fecha por confirmar";
+  const date = new Date(event.starts_at);
+  if (Number.isNaN(date.getTime())) return "Fecha por confirmar";
+  return `Comienza ${new Intl.DateTimeFormat("es-CO", {
+    dateStyle: "medium",
+    timeStyle: "short"
+  }).format(date)}`;
+}
+
+function eventMode(event: Tournament): string {
+  if (event.mode === "squad") return "Escuadras";
+  return event.mode || "Competitivo";
 }
 
 function StatusRow({ balance, canOpenWallet }: { balance: number | null; canOpenWallet: boolean }) {
@@ -29,7 +65,7 @@ function StatusRow({ balance, canOpenWallet }: { balance: number | null; canOpen
     <div className={styles.statusRow}>
       <div className={styles.statusLeft}>
         <span className={styles.pulse} aria-hidden="true" />
-        <span className={styles.statusLabel}>GRIID • Activa</span>
+        <span className={styles.statusLabel}>Temporada 38 • Activa</span>
       </div>
       <Link
         to={canOpenWallet ? "/wallet" : "/entrar?next=%2Fwallet"}
@@ -43,115 +79,127 @@ function StatusRow({ balance, canOpenWallet }: { balance: number | null; canOpen
   );
 }
 
-function eventDate(value: string | null): string {
-  if (!value) return "Fecha por confirmar";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Fecha por confirmar";
-  return new Intl.DateTimeFormat("es-CO", {
-    dateStyle: "medium",
-    timeStyle: "short"
-  }).format(date);
-}
-
-function eventStatus(value: string): string {
-  if (value === "live") return "En vivo";
-  if (value === "open") return "Inscripciones abiertas";
-  return value || "Torneo";
-}
-
-function EventHero({ event }: { event: Tournament }) {
+function FeaturedEvent({ event }: { event: Tournament }) {
+  const navigate = useNavigate();
   return (
-    <section className={styles.event} aria-label={`Torneo ${event.name}`} data-testid="home-event">
+    <GriidCard className={styles.eventCard} data-testid="home-event">
       <div
         className={styles.eventMedia}
-        style={{ backgroundImage: `url(${asset("original/aa299c235b923bafa36d.jpg")})` }}
+        style={{ backgroundImage: `url(${asset("home/banner-combo.png")})` }}
       >
         <div className={styles.eventScrim} aria-hidden="true" />
         <div className={styles.eventTop}>
-          <span className={styles.eventBadge}>
+          <GriidBadge tone="gold">
             <Icon name="emoji_events" size={16} filled />
-            <span>Torneo GRIID</span>
-          </span>
+            Gran Torneo FF
+          </GriidBadge>
           <span className={`${styles.eventStatus} ${event.status === "live" ? styles.eventLive : ""}`.trim()}>
             <span className={styles.eventDot} aria-hidden="true" />
             {eventStatus(event.status)}
           </span>
         </div>
         <div className={styles.eventBottom}>
-          <span className={styles.eventKicker}>{event.mode === "squad" ? "Escuadras" : event.mode || "Competitivo"}</span>
+          <span className={styles.eventKicker}>{eventMode(event)}</span>
           <h2 className={styles.eventTitle}>{event.name}</h2>
-          <p className={styles.eventBody}>{event.description || "Convocatoria oficial de la comunidad GRIID."}</p>
+          <p className={styles.eventBody}>
+            {event.description || "Convocatoria oficial de la comunidad GRIID."}
+          </p>
           <div className={styles.eventFooter}>
             <div className={styles.eventMeta}>
-              <span><Icon name="schedule" size={16} /> {eventDate(event.starts_at)}</span>
+              <span><Icon name="schedule" size={16} /> {eventSchedule(event)}</span>
               <span><Icon name="groups" size={16} /> {event.participants}/{event.max_participants}</span>
             </div>
-            <Link to={`/torneos/${event.slug}`} className={styles.eventCta}>
-              Ver torneo
+            <GriidButton size="sm" onClick={() => navigate(`/torneos/${event.slug}`)}>
+              Ver evento
               <Icon name="arrow_forward" size={16} />
-            </Link>
+            </GriidButton>
           </div>
         </div>
       </div>
-    </section>
+    </GriidCard>
   );
 }
 
 function EventEmpty() {
   return (
-    <section className={styles.eventEmpty} aria-label="Torneos" data-testid="home-event-empty">
-      <span className={styles.eventEmptyIcon}><Icon name="emoji_events" size={22} /></span>
-      <div>
-        <p className={styles.eventEmptyTitle}>Sin convocatoria activa</p>
-        <p className={styles.eventEmptyBody}>Cuando el equipo publique un torneo real aparecerá aquí.</p>
+    <GriidCard className={styles.eventCard} data-testid="home-event-empty">
+      <div
+        className={`${styles.eventMedia} ${styles.eventEmptyMedia}`.trim()}
+        style={{ backgroundImage: `url(${asset("home/banner-combo.png")})` }}
+      >
+        <div className={styles.eventScrim} aria-hidden="true" />
+        <div className={styles.eventBottom}>
+          <span className={styles.eventKicker}>Torneos GRIID</span>
+          <h2 className={styles.eventTitle}>Sin convocatoria activa</h2>
+          <p className={styles.eventBody}>
+            Cuando el equipo publique un torneo real aparecerá aquí con su fecha, cupos y reglas.
+          </p>
+          <div className={styles.eventFooter}>
+            <Link to="/torneos" className={styles.eventEmptyLink}>Ver torneos</Link>
+          </div>
+        </div>
       </div>
-      <Link to="/torneos" className={styles.eventEmptyLink}>Ver torneos</Link>
-    </section>
+    </GriidCard>
+  );
+}
+
+function FeedFilters({ value, onChange }: { value: FeedFilter; onChange: (value: FeedFilter) => void }) {
+  return (
+    <div className={styles.filters} role="group" aria-label="Filtros de comunidad">
+      <GriidChip selected={value === "all"} onClick={() => onChange("all")}>
+        <Icon name="whatshot" size={16} filled />
+        Destacados
+      </GriidChip>
+      <GriidChip disabled title="El feed de escuadras todavía no tiene endpoint propio.">
+        Escuadras
+      </GriidChip>
+      <GriidChip selected={value === "videos"} onClick={() => onChange("videos")}>
+        Clips Épicos
+      </GriidChip>
+      <GriidChip disabled title="Reclutamiento todavía no tiene endpoint de feed.">
+        Reclutamiento
+      </GriidChip>
+    </div>
   );
 }
 
 function HomeSkeleton() {
   return (
-    <div className={styles.section} aria-busy="true" aria-label="Cargando inicio">
-      <div className={styles.skeletonHead} style={{ marginBottom: 10 }}>
-        <Skeleton width={128} height={20} />
-        <Skeleton width={54} height={12} style={{ marginLeft: "auto" }} />
+    <div className={styles.skeleton} aria-busy="true" aria-label="Cargando inicio">
+      <div className={styles.skeletonStories}>
+        <div className={styles.skeletonHead}>
+          <GriidSkeleton width={156} height={20} />
+          <GriidSkeleton width={58} height={12} />
+        </div>
+        <div className={styles.skeletonStoryTrack}>
+          {[0, 1, 2, 3, 4].map((item) => (
+            <div key={item} className={styles.skeletonStory}>
+              <GriidSkeleton width={64} height={64} circle />
+              <GriidSkeleton width={48} height={9} />
+            </div>
+          ))}
+        </div>
       </div>
-      <div style={{ display: "flex", gap: 8, overflow: "hidden" }}>
-        {[0, 1, 2, 3, 4].map((item) => (
-          <div key={item} style={{ display: "grid", gap: 6, justifyItems: "center" }}>
-            <Skeleton width={64} height={64} circle />
-            <Skeleton width={48} height={9} />
-          </div>
-        ))}
-      </div>
-      <div style={{ height: 58, marginTop: 12, borderRadius: 12, background: "var(--griid-surface-container-low)" }} />
-      <div style={{ display: "flex", gap: 6, marginTop: 14 }}>
+      <GriidSkeleton width="100%" height={208} />
+      <div className={styles.skeletonChips}>
         {[92, 78, 96, 110].map((width, index) => (
-          <Skeleton key={index} width={width} height={30} style={{ borderRadius: 9999, flex: "0 0 auto" }} />
+          <GriidSkeleton key={index} width={width} height={30} />
         ))}
       </div>
-      <div className={styles.feed} style={{ marginTop: 14 }}>
-        {[0, 1].map((item) => (
-          <div key={item} className={styles.skeletonCard}>
-            <div className={styles.skeletonHead}>
-              <Skeleton width={40} height={40} circle />
-              <div className={styles.skeletonCopy}>
-                <Skeleton width="42%" height={14} />
-                <Skeleton width="28%" height={10} />
-              </div>
-            </div>
-            <Skeleton width="92%" height={12} />
-            <Skeleton width="70%" height={12} />
-            {item === 0 ? <div className={styles.skeletonMedia} /> : null}
-            <div className={styles.skeletonActions}>
-              <Skeleton width={48} height={16} />
-              <Skeleton width={40} height={16} />
-              <Skeleton width={56} height={16} style={{ marginLeft: "auto" }} />
+      {[0, 1].map((item) => (
+        <div key={item} className={styles.skeletonCard}>
+          <div className={styles.skeletonHead}>
+            <GriidSkeleton width={40} height={40} circle />
+            <div className={styles.skeletonCopy}>
+              <GriidSkeleton width="42%" height={14} />
+              <GriidSkeleton width="28%" height={10} />
             </div>
           </div>
-        ))}
-      </div>
+          <GriidSkeleton width="92%" height={12} />
+          <GriidSkeleton width="70%" height={12} />
+          {item === 0 ? <GriidSkeleton width="100%" height={224} /> : null}
+        </div>
+      ))}
     </div>
   );
 }
@@ -167,6 +215,7 @@ export function HomePage() {
   });
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const [filter, setFilter] = useState<FeedFilter>("all");
   const queryKey = homeKeys.viewer(user?.id);
 
   const updatePost = (post: Post) => {
@@ -183,64 +232,65 @@ export function HomePage() {
   const event = events.find((item) => item.status === "live")
     ?? events.find((item) => item.status === "open")
     ?? events[0];
+  const feed = data?.feed ?? [];
+  const filteredFeed = filter === "videos"
+    ? feed.filter((post) => Boolean(post.clip_url || post.clip_poster_url))
+    : feed;
 
   return (
-    <div className={styles.home} data-testid="home-page">
-      <StatusRow balance={balance} canOpenWallet={Boolean(user)} />
+    <GriidAppShell active="inicio" headerVariant="hub">
+      <div className={styles.home} data-testid="home-page">
+        <StatusRow balance={balance} canOpenWallet={Boolean(user)} />
 
-      {loading ? (
-        <HomeSkeleton />
-      ) : isError || !data ? (
-        <div className={styles.errorWrap}>
-          <ErrorState message={homeErrorMessage(error)} onRetry={() => void refetch()} />
-        </div>
-      ) : (
-        <>
-          <StoryRail
-            stories={data.stories}
-            onCreate={user ? () => navigate("/crear?tab=historia") : undefined}
-            onViewed={updateStory}
-          />
-
-          {tournamentsQuery.isLoading ? (
-            <div className={styles.eventLoading} aria-busy="true" aria-label="Cargando torneos">
-              <Skeleton width="100%" height={208} />
-            </div>
-          ) : event ? (
-            <EventHero event={event} />
-          ) : (
-            <EventEmpty />
-          )}
-
-          <div className={styles.filters} role="group" aria-label="Filtros de comunidad">
-            <button type="button" className={`${styles.chip} ${styles.chipActive}`.trim()}>
-              <Icon name="whatshot" size={16} filled />
-              <span>Destacados</span>
-            </button>
-            <button type="button" className={styles.chip} disabled title="Disponible en una siguiente fase">
-              Escuadras
-            </button>
-            <button type="button" className={styles.chip} disabled title="Disponible en una siguiente fase">
-              Clips Épicos
-            </button>
-            <button type="button" className={styles.chip} disabled title="Disponible en una siguiente fase">
-              Reclutamiento
-            </button>
+        {loading ? (
+          <HomeSkeleton />
+        ) : isError || !data ? (
+          <div className={styles.errorWrap}>
+            <ErrorState message={homeErrorMessage(error)} onRetry={() => void refetch()} />
           </div>
+        ) : (
+          <>
+            <StoryRail
+              stories={data.stories}
+              onCreate={user ? () => navigate("/crear?tab=historia") : undefined}
+              onViewed={updateStory}
+            />
 
-          <section className={styles.feed} aria-label="Publicaciones de la comunidad" data-testid="home-feed">
-            {data.feed.length ? (
-              data.feed.map((post) => <PostCard key={post.id} post={post} onChange={updatePost} />)
+            {tournamentsQuery.isLoading ? (
+              <GriidSkeleton width="100%" height={208} />
+            ) : event ? (
+              <FeaturedEvent event={event} />
             ) : (
-              <EmptyState
-                icon="campaign"
-                title="Aún no hay publicaciones"
-                body="La actividad oficial y de la comunidad aparecerá aquí cuando exista contenido real."
-              />
+              <EventEmpty />
             )}
-          </section>
-        </>
-      )}
-    </div>
+
+            <FeedFilters value={filter} onChange={setFilter} />
+
+            <section className={styles.feed} aria-label="Publicaciones de la comunidad" data-testid="home-feed">
+              {filteredFeed.length ? (
+                filteredFeed.map((post) => (
+                  <PostCard key={post.id} post={post} onChange={updatePost} variant="home" />
+                ))
+              ) : (
+                <EmptyState
+                  icon={filter === "videos" ? "videocam_off" : "campaign"}
+                  title={filter === "videos" ? "Aún no hay clips épicos" : "Aún no hay publicaciones"}
+                  body={
+                    filter === "videos"
+                      ? "Los clips reales que publique la comunidad aparecerán aquí."
+                      : "La actividad oficial y de la comunidad aparecerá aquí cuando exista contenido real."
+                  }
+                  action={
+                    filter === "videos" ? (
+                      <GriidButton variant="ghost" onClick={() => setFilter("all")}>Ver destacados</GriidButton>
+                    ) : undefined
+                  }
+                />
+              )}
+            </section>
+          </>
+        )}
+      </div>
+    </GriidAppShell>
   );
 }

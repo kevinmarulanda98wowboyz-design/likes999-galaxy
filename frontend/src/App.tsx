@@ -53,7 +53,7 @@ export default function App() {
             <Route path="recuperar" element={<AuthPage />} />
             <Route path="login-tactico" element={<RedirectWithSearch to="/entrar" />} />
 
-            <Route index element={<Shell><HomePage /></Shell>} />
+            <Route index element={<HomePage />} />
             <Route path="comunidad" element={<StitchFrame page="comunidad" />} />
             <Route path="comunidad/personas" element={<RedirectWithSearch to="/directorio" />} />
             <Route path="explorar" element={<StitchFrame page="explorar" />} />

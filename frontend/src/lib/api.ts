@@ -34,6 +34,7 @@ export type Post = {
   media_url?: string;
   clip_url?: string;
   clip_poster_url?: string;
+  clip_seconds?: number;
   likes: number;
   comments_count: number;
   my_reaction: string;

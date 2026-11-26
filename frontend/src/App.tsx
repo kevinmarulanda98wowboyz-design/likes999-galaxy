@@ -8,6 +8,7 @@ import { RequireAuth } from "./app/guards/RouteGuards";
 import { AdminPage } from "./features/admin/AdminPage";
 import { HomePage } from "./features/home/HomePage";
 import { ExplorePage } from "./features/explore/ExplorePage";
+import { CommunityPage } from "./features/community/CommunityPage";
 import { NotFoundPage } from "./features/not-found/NotFoundPage";
 import { AuthPage } from "./pages/Auth";
 import { CreatePage } from "./griid/pages/Create";
@@ -55,7 +56,7 @@ export default function App() {
             <Route path="login-tactico" element={<RedirectWithSearch to="/entrar" />} />
 
             <Route index element={<HomePage />} />
-            <Route path="comunidad" element={<StitchFrame page="comunidad" />} />
+            <Route path="comunidad" element={<CommunityPage />} />
             <Route path="comunidad/personas" element={<RedirectWithSearch to="/directorio" />} />
             <Route path="explorar" element={<ExplorePage />} />
             <Route path="explorar/buscar" element={<ExplorePage />} />

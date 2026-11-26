@@ -7,6 +7,7 @@ import { AppErrorBoundary } from "./app/errors/AppErrorBoundary";
 import { RequireAuth } from "./app/guards/RouteGuards";
 import { AdminPage } from "./features/admin/AdminPage";
 import { HomePage } from "./features/home/HomePage";
+import { ExplorePage } from "./features/explore/ExplorePage";
 import { NotFoundPage } from "./features/not-found/NotFoundPage";
 import { AuthPage } from "./pages/Auth";
 import { CreatePage } from "./griid/pages/Create";
@@ -56,10 +57,10 @@ export default function App() {
             <Route index element={<HomePage />} />
             <Route path="comunidad" element={<StitchFrame page="comunidad" />} />
             <Route path="comunidad/personas" element={<RedirectWithSearch to="/directorio" />} />
-            <Route path="explorar" element={<StitchFrame page="explorar" />} />
-            <Route path="explorar/buscar" element={<StitchFrame page="explorar-buscar" />} />
-            <Route path="explorar/publicaciones" element={<StitchFrame page="explorar-publicaciones" />} />
-            <Route path="explorar/videos" element={<StitchFrame page="explorar-videos" />} />
+            <Route path="explorar" element={<ExplorePage />} />
+            <Route path="explorar/buscar" element={<ExplorePage />} />
+            <Route path="explorar/publicaciones" element={<ExplorePage />} />
+            <Route path="explorar/videos" element={<ExplorePage initialFilter="juegos" />} />
             <Route path="explorar/videos/:id/comentarios" element={<StitchFrame page="explorar-comentarios" />} />
             <Route path="perfiles" element={<RedirectWithSearch to="/directorio" />} />
             <Route path="u/:id" element={<StitchFrame page="perfil-publico" />} />

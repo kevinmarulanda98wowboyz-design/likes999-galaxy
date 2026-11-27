@@ -48,6 +48,7 @@ export function PostCard({
   const { push } = useToast();
   const navigate = useNavigate();
   const [busy, setBusy] = useState<"react" | "save" | "share" | "">("");
+  const [mediaFailed, setMediaFailed] = useState(false);
 
   const update = (patch: Partial<Post>) => onChange?.({ ...post, ...patch });
   const detailPath = `/p/${post.id}`;
@@ -197,14 +198,25 @@ export function PostCard({
             </span>
           ) : null}
         </div>
-      ) : media ? (
+      ) : media && !mediaFailed ? (
         <Link
           to={detailPath}
           className={`${styles.mediaLink} ${isHome ? styles.homeMediaLink : ""}`.trim()}
           aria-label="Abrir publicación"
         >
-          <img className={styles.media} src={media} alt="" loading="lazy" />
+          <img
+            className={styles.media}
+            src={media}
+            alt=""
+            loading="lazy"
+            onError={() => setMediaFailed(true)}
+          />
         </Link>
+      ) : mediaFailed ? (
+        <div className={styles.mediaFallback} role="img" aria-label="Imagen no disponible">
+          <Icon name="image_not_supported" size={30} />
+          <span>Imagen no disponible</span>
+        </div>
       ) : null}
 
       <footer className={styles.actions}>

@@ -124,6 +124,21 @@
   transform: scale(1.025);
 }
 
+.mediaFallback {
+  display: flex;
+  width: 100%;
+  height: 224px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--griid-surface-lowest);
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-label-sm);
+  line-height: var(--griid-lh-label-sm);
+}
+
 .clipOverlay {
   position: absolute;
   inset: 0;
@@ -297,6 +312,10 @@
 
 @media (min-width: 768px) {
   .homeMediaLink {
+    height: 280px;
+  }
+
+  .mediaFallback {
     height: 280px;
   }
 }

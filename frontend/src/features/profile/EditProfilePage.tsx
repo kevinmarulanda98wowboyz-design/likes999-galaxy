@@ -83,8 +83,14 @@ export function EditProfilePage() {
     setBusy("save");
     try {
       const payload: Record<string, unknown> = { ...form };
-      if (avatar) payload.avatar = avatar;
-      if (cover) payload.cover = cover;
+      if (avatar) {
+        const uploaded = /^(\/|https?:|data:)/.test(avatar);
+        payload[uploaded ? "avatar_url" : "avatar"] = avatar;
+      }
+      if (cover) {
+        const uploaded = /^(\/|https?:|data:)/.test(cover);
+        payload[uploaded ? "cover_url" : "cover"] = cover;
+      }
       await api.updateAccount(payload);
       await refresh();
       push("Perfil actualizado.", "success");

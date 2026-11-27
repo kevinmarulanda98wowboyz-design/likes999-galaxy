@@ -615,6 +615,7 @@ def _post_card(session: Session, post: SocialPost | dict, viewer: User | None) -
         ).scalar_one_or_none()
     )
     data["comments_preview"] = social_graph.comments_for(session, post_id, limit=3)
+    data["reactions"] = social_graph.reaction_breakdown(session, post_id)
     return data
 
 

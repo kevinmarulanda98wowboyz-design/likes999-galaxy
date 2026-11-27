@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, avatarFor, postMediaFor, relative, type Post } from "../../lib/api";
+import { api, avatarFor, postMediaFor, relative, type Post, type ReactionCount } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
+import { useSocial } from "../../features/social/SocialProvider";
+import { PostMenuSheet, PostShareSheet } from "../../features/social/PostActionSheets";
 import { GriidAvatar } from "../../design-system/components/ui/GriidAvatar";
 import { Avatar } from "../brand/Avatar";
 import { Icon } from "../foundation/Icon";
+import { GRIID_REACTIONS, reactionFor } from "./reactions";
 import styles from "./PostCard.module.css";
 
 function formatCount(value: number): string {
@@ -38,26 +41,41 @@ function authorContext(post: Post): string {
 export function PostCard({
   post,
   onChange,
+  onDeleted,
   variant = "default",
   priority = false
 }: {
   post: Post;
   onChange?: (post: Post) => void;
+  onDeleted?: (id: number) => void;
   variant?: "default" | "home";
   priority?: boolean;
 }) {
   const { user } = useSession();
   const { push } = useToast();
   const navigate = useNavigate();
-  const [busy, setBusy] = useState<"react" | "save" | "share" | "">("");
+  const { openComments, openMedia } = useSocial();
+  const [busy, setBusy] = useState<"react" | "save" | "">("");
   const [mediaFailed, setMediaFailed] = useState(false);
   const [mediaLoaded, setMediaLoaded] = useState(false);
+  const [reaction, setReaction] = useState(post.my_reaction || "");
+  const [likes, setLikes] = useState(post.likes || 0);
+  const [breakdown, setBreakdown] = useState<ReactionCount[]>(post.reactions || []);
+  const [commentsCount, setCommentsCount] = useState(post.comments_count || 0);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [deleted, setDeleted] = useState(false);
   const mediaRef = useRef<HTMLImageElement>(null);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  const pressTimer = useRef<number | null>(null);
+  const longPressed = useRef(false);
 
   const update = (patch: Partial<Post>) => onChange?.({ ...post, ...patch });
   const detailPath = `/p/${post.id}`;
   const media = postMediaFor(post.clip_poster_url || post.media_url);
   const isHome = variant === "home";
+  const selected = reactionFor(reaction);
 
   useEffect(() => {
     setMediaLoaded(false);
@@ -69,6 +87,29 @@ export function PostCard({
     }
   }, [media]);
 
+  useEffect(() => {
+    setReaction(post.my_reaction || "");
+    setLikes(post.likes || 0);
+    setBreakdown(post.reactions || []);
+  }, [post.my_reaction, post.likes, post.reactions]);
+
+  useEffect(() => {
+    setCommentsCount(post.comments_count || 0);
+  }, [post.comments_count]);
+
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const closePicker = (event: PointerEvent) => {
+      if (!pickerRef.current?.contains(event.target as Node)) setPickerOpen(false);
+    };
+    document.addEventListener("pointerdown", closePicker);
+    return () => document.removeEventListener("pointerdown", closePicker);
+  }, [pickerOpen]);
+
+  useEffect(() => () => {
+    if (pressTimer.current) window.clearTimeout(pressTimer.current);
+  }, []);
+
   const clipDuration = durationLabel(post.clip_seconds);
 
   const requireSession = () => {
@@ -78,21 +119,54 @@ export function PostCard({
     return false;
   };
 
-  const react = async () => {
+  const applyReaction = async (kind?: string) => {
     if (!requireSession() || busy) return;
+    const current = reaction;
+    const target = kind === undefined ? (current ? "" : "like") : current === kind ? "" : kind;
+    const previous = { reaction, likes, breakdown };
+    setPickerOpen(false);
+    setReaction(target);
+    setLikes(Math.max(0, likes + (target ? (current ? 0 : 1) : -1)));
     setBusy("react");
     try {
-      const active = Boolean(post.my_reaction);
-      await api.react(post.id, "like");
-      update({
-        my_reaction: active ? "" : "like",
-        likes: Math.max(0, post.likes + (active ? -1 : 1))
-      });
+      const data = await api.react(post.id, target);
+      const next = data.state;
+      setReaction(next.reaction || "");
+      setLikes(next.likes || 0);
+      setBreakdown(next.breakdown || []);
+      update({ my_reaction: next.reaction || "", likes: next.likes || 0, reactions: next.breakdown || [] });
     } catch (reason) {
+      setReaction(previous.reaction);
+      setLikes(previous.likes);
+      setBreakdown(previous.breakdown);
       push(reason instanceof Error ? reason.message : "No se pudo reaccionar.", "error");
     } finally {
       setBusy("");
     }
+  };
+
+  const startPress = () => {
+    longPressed.current = false;
+    if (pressTimer.current) window.clearTimeout(pressTimer.current);
+    pressTimer.current = window.setTimeout(() => {
+      longPressed.current = true;
+      setPickerOpen(true);
+    }, 450);
+  };
+
+  const stopPress = () => {
+    if (pressTimer.current) {
+      window.clearTimeout(pressTimer.current);
+      pressTimer.current = null;
+    }
+  };
+
+  const clickReaction = () => {
+    if (longPressed.current) {
+      longPressed.current = false;
+      return;
+    }
+    void applyReaction();
   };
 
   const save = async () => {
@@ -109,37 +183,14 @@ export function PostCard({
     }
   };
 
-  const share = async () => {
-    if (busy) return;
-    setBusy("share");
-    const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-    const url = `${window.location.origin}${base}${detailPath}`;
-    try {
-      if (user) await api.sharePost(post.id);
-      if (navigator.share) {
-        await navigator.share({ title: "GRIID", text: post.body || "Publicación GRIID", url });
-      } else if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url);
-        push("Enlace copiado.", "success");
-      } else {
-        const area = document.createElement("textarea");
-        area.value = url;
-        area.style.position = "fixed";
-        area.style.opacity = "0";
-        document.body.appendChild(area);
-        area.select();
-        const copied = document.execCommand("copy");
-        area.remove();
-        if (!copied) throw new Error("El navegador no permite copiar el enlace.");
-        push("Enlace copiado.", "success");
-      }
-    } catch (reason) {
-      if (reason instanceof Error && reason.name === "AbortError") return;
-      push(reason instanceof Error ? reason.message : "No se pudo compartir.", "error");
-    } finally {
-      setBusy("");
-    }
+  const openCommentSheet = () => {
+    openComments({ ...post, comments_count: commentsCount }, (next) => {
+      setCommentsCount(next.comments_count || 0);
+      update({ comments_count: next.comments_count });
+    });
   };
+
+  if (deleted) return null;
 
   return (
     <article
@@ -184,8 +235,9 @@ export function PostCard({
         <button
           type="button"
           className={styles.more}
-          aria-label="Abrir publicación"
-          onClick={() => navigate(detailPath)}
+          aria-label="Opciones de la publicación"
+          aria-haspopup="dialog"
+          onClick={() => setMenuOpen(true)}
         >
           <Icon name="more_vert" size={20} />
         </button>
@@ -203,6 +255,14 @@ export function PostCard({
             playsInline
             preload="metadata"
           />
+          <button
+            type="button"
+            className={styles.mediaExpand}
+            onClick={() => openMedia([{ type: "video", src: post.clip_url || "", poster: post.clip_poster_url }])}
+            aria-label="Ver vídeo en pantalla completa"
+          >
+            <Icon name="fullscreen" size={18} />
+          </button>
           {isHome ? (
             <span className={styles.mediaBadges} aria-hidden="true">
               <span className={styles.mediaBadge}>
@@ -214,10 +274,11 @@ export function PostCard({
           ) : null}
         </div>
       ) : media && !mediaFailed ? (
-        <Link
-          to={detailPath}
+        <button
+          type="button"
           className={`${styles.mediaLink} ${isHome ? styles.homeMediaLink : ""}`.trim()}
-          aria-label="Abrir publicación"
+          aria-label="Ampliar imagen de la publicación"
+          onClick={() => openMedia([{ type: "image", src: media, alt: `Imagen de ${post.author.display_name}` }])}
         >
           <img
             ref={mediaRef}
@@ -235,7 +296,7 @@ export function PostCard({
               <span>Cargando imagen</span>
             </span>
           ) : null}
-        </Link>
+        </button>
       ) : mediaFailed ? (
         <div className={styles.mediaFallback} role="img" aria-label="Imagen no disponible">
           <Icon name="image_not_supported" size={30} />
@@ -243,27 +304,61 @@ export function PostCard({
         </div>
       ) : null}
 
+      {breakdown.length ? (
+        <div className={styles.reactionSummary} aria-label="Resumen de reacciones">
+          {breakdown.filter((item) => item.count > 0).map((item) => (
+            <span key={item.key} title={`${item.label}: ${item.count}`}>
+              <span aria-hidden="true">{item.emoji}</span>
+              {formatCount(item.count)}
+            </span>
+          ))}
+          {commentsCount ? <span className={styles.summaryComments}>{formatCount(commentsCount)} comentarios</span> : null}
+        </div>
+      ) : null}
+
       <footer className={styles.actions}>
-        <div className={styles.actionGroup}>
+        <div className={`${styles.actionGroup} ${styles.reactionGroup}`.trim()}>
+          {pickerOpen ? (
+            <div className={styles.reactionPicker} ref={pickerRef} role="menu" aria-label="Elegir reacción">
+              {GRIID_REACTIONS.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="menuitem"
+                  className={styles.reactionChoice}
+                  title={item.label}
+                  aria-label={item.label}
+                  onClick={() => void applyReaction(item.key)}
+                >
+                  <span aria-hidden="true">{item.emoji}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
           <button
             type="button"
-            className={`${styles.action} ${post.my_reaction ? styles.liked : ""}`.trim()}
-            onClick={() => void react()}
+            className={`${styles.action} ${reaction ? styles.liked : ""}`.trim()}
+            onClick={clickReaction}
+            onPointerDown={startPress}
+            onPointerUp={stopPress}
+            onPointerLeave={stopPress}
+            onPointerCancel={stopPress}
+            onBlur={stopPress}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              setPickerOpen(true);
+            }}
             disabled={busy === "react"}
-            aria-label={post.my_reaction ? "Quitar me gusta" : "Me gusta"}
-            aria-pressed={Boolean(post.my_reaction)}
+            aria-label={selected ? `Reacción: ${selected.label}` : "Me gusta"}
+            aria-pressed={Boolean(reaction)}
+            title="Toca para Me gusta; mantén pulsado para elegir reacción"
           >
-            <Icon name="favorite" size={20} filled={Boolean(post.my_reaction)} />
-            <span>{formatCount(post.likes)}</span>
+            {selected ? <span className={styles.selectedEmoji} aria-hidden="true">{selected.emoji}</span> : <Icon name="favorite" size={20} />}
+            <span>{formatCount(likes)}</span>
           </button>
-          <button
-            type="button"
-            className={styles.action}
-            onClick={() => navigate(detailPath)}
-            aria-label="Ver comentarios"
-          >
+          <button type="button" className={styles.action} onClick={openCommentSheet} aria-label="Ver comentarios">
             <Icon name="chat_bubble" size={20} />
-            <span>{formatCount(post.comments_count)}</span>
+            <span>{formatCount(commentsCount)}</span>
           </button>
         </div>
         <div className={styles.actionGroup}>
@@ -280,14 +375,27 @@ export function PostCard({
           <button
             type="button"
             className={styles.iconButton}
-            onClick={() => void share()}
-            disabled={busy === "share"}
+            onClick={() => setShareOpen(true)}
             aria-label="Compartir publicación"
+            aria-haspopup="dialog"
           >
             <Icon name="share" size={20} />
           </button>
         </div>
       </footer>
+
+      <PostShareSheet post={post} open={shareOpen} onClose={() => setShareOpen(false)} />
+      <PostMenuSheet
+        post={post}
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        onPostChange={(patch) => update(patch)}
+        onDeleted={(id) => {
+          setDeleted(true);
+          onDeleted?.(id);
+        }}
+        onShare={() => setShareOpen(true)}
+      />
     </article>
   );
 }

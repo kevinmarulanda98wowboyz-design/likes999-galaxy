@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { avatarFor } from "../../../lib/api";
 import { useSession } from "../../../lib/session";
+import { useSocial } from "../../../features/social/SocialProvider";
 import { GriidBottomNav, type GriidNavId } from "./GriidBottomNav";
 import { GriidHeader, type GriidHeaderVariant } from "./GriidHeader";
 import styles from "./navigation.module.css";
@@ -42,6 +43,7 @@ export function GriidAppShell({
   const navigate = useNavigate();
   const location = useLocation();
   const { user, unread, unreadMessages } = useSession();
+  const { openComposer } = useSocial();
   const current = active ?? activeFromPath(location.pathname);
   const avatarSrc = user ? avatarFor(user) : undefined;
 
@@ -67,7 +69,7 @@ export function GriidAppShell({
       {showBottomNav ? (
         <GriidBottomNav
           active={current}
-          onCreate={() => navigate("/crear")}
+          onCreate={openComposer}
           onNavigate={(id) => {
             const routes: Record<Exclude<GriidNavId, "crear">, string> = {
               inicio: "/",

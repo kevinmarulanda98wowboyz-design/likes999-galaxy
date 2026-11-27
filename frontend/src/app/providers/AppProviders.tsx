@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { SessionProvider } from "../../lib/session";
 import { ThemeProvider } from "../../lib/theme";
 import { ToastProvider } from "../../lib/toast";
+import { SocialProvider } from "../../features/social/SocialProvider";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -22,7 +23,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <SessionProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <ToastProvider>
+            <SocialProvider>{children}</SocialProvider>
+          </ToastProvider>
         </SessionProvider>
       </ThemeProvider>
     </QueryClientProvider>

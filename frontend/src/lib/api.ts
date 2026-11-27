@@ -24,6 +24,22 @@ export type User = {
   created_at?: string;
 };
 
+export type ReactionCount = {
+  key: string;
+  label: string;
+  emoji: string;
+  tone: string;
+  count: number;
+};
+
+export type ReactionState = {
+  post_id: number;
+  liked: boolean;
+  likes: number;
+  reaction: string;
+  breakdown: ReactionCount[];
+};
+
 export type Post = {
   id: number;
   user_id: number;
@@ -38,6 +54,7 @@ export type Post = {
   likes: number;
   comments_count: number;
   my_reaction: string;
+  reactions?: ReactionCount[];
   saved: boolean;
   author: User;
   comments_preview: Comment[];
@@ -422,7 +439,7 @@ export const api = {
   getPost: (id: number) => apiRequest<{ post: Post }>(`/posts/${id}`),
   post: (body: Record<string, unknown>) => apiRequest<{ post: Post }>("/posts", json(body)),
   deletePost: (id: number) => apiRequest<{ ok: boolean }>(`/posts/${id}`, { method: "DELETE" }),
-  react: (id: number, kind: string) => apiRequest<{ state: unknown }>(`/posts/${id}/reaction`, json({ kind })),
+  react: (id: number, kind: string) => apiRequest<{ ok: boolean; state: ReactionState }>(`/posts/${id}/reaction`, json({ kind })),
   savePost: (id: number) => apiRequest<{ state: unknown }>(`/posts/${id}/save`, { method: "POST" }),
   sharePost: (id: number) => apiRequest<{ ok: boolean }>(`/posts/${id}/share`, { method: "POST" }),
   comments: (id: number) => apiRequest<{ items: Comment[] }>(`/posts/${id}/comments`),

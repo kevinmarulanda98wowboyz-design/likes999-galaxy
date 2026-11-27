@@ -346,3 +346,104 @@
     height: 280px;
   }
 }
+
+.mediaLink {
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mediaExpand {
+  position: absolute;
+  top: var(--griid-space-sm);
+  right: var(--griid-space-sm);
+  z-index: 2;
+  display: inline-grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 0;
+  border-radius: var(--griid-radius-pill);
+  background: rgba(0, 0, 0, 0.58);
+  color: var(--griid-on-media);
+  cursor: pointer;
+}
+
+.reactionSummary {
+  display: flex;
+  align-items: center;
+  gap: var(--griid-space-sm);
+  padding: 0 14px var(--griid-space-xs);
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-label-xs);
+  line-height: var(--griid-lh-label-xs);
+}
+
+.reactionSummary > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.summaryComments {
+  margin-left: auto;
+  color: var(--griid-text-muted);
+}
+
+.reactionGroup {
+  position: relative;
+}
+
+.reactionPicker {
+  position: absolute;
+  bottom: calc(100% + var(--griid-space-sm));
+  left: 0;
+  z-index: 6;
+  display: flex;
+  gap: 2px;
+  padding: var(--griid-space-xs);
+  border: var(--griid-border-subtle);
+  border-radius: var(--griid-radius-pill);
+  background: var(--griid-surface-high);
+  box-shadow: var(--griid-shadow-card);
+  animation: reactionPop 150ms ease both;
+}
+
+.reactionChoice {
+  display: inline-grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 0;
+  border-radius: var(--griid-radius-pill);
+  background: transparent;
+  font-size: var(--griid-fs-headline-md);
+  cursor: pointer;
+  transition: transform 120ms ease, background 120ms ease;
+}
+
+.reactionChoice:hover,
+.reactionChoice:focus-visible {
+  background: var(--griid-state-hover);
+  transform: translateY(-2px) scale(1.08);
+}
+
+.selectedEmoji {
+  font-size: var(--griid-fs-label-lg);
+  line-height: 1;
+}
+
+@keyframes reactionPop {
+  from { opacity: 0; transform: translateY(6px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reactionPicker,
+  .reactionChoice {
+    animation: none;
+    transition: none;
+  }
+}

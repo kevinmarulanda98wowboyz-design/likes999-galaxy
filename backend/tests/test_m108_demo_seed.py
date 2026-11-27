@@ -196,10 +196,10 @@ class TestIdempotent:
 
 
 # =========================================================================== #
-# 5. El Blueprint de Render pide el escaparate
+# 5. El Blueprint de Render no siembra datos de demostracion
 # =========================================================================== #
 class TestRenderBlueprint:
-    def test_the_blueprint_enables_the_demo_seed(self):
+    def test_the_blueprint_disables_the_demo_seed(self):
         from pathlib import Path
 
         import yaml
@@ -207,4 +207,4 @@ class TestRenderBlueprint:
         root = Path(__file__).resolve().parents[2]
         doc = yaml.safe_load((root / "render.yaml").read_text(encoding="utf-8"))
         envs = {e["key"]: e for e in doc["services"][0]["envVars"]}
-        assert envs["LIKES999_DEMO_SEED"]["value"] == "true"
+        assert envs["LIKES999_DEMO_SEED"]["value"] == "false"

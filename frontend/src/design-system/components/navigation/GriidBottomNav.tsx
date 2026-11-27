@@ -1,7 +1,7 @@
 import { Icon } from "../../../components/foundation/Icon";
 import styles from "./navigation.module.css";
 
-export type GriidNavId = "inicio" | "explorar" | "crear" | "comunidad" | "vip" | "perfil";
+export type GriidNavId = "inicio" | "explorar" | "crear" | "comunidad" | "vip";
 
 export type GriidNavItem = {
   id: GriidNavId;
@@ -20,7 +20,6 @@ export const GRIID_NAV_ITEMS: GriidNavItem[] = [
 
 export type GriidBottomNavProps = {
   active?: GriidNavId;
-  avatarSrc?: string;
   items?: GriidNavItem[];
   onCreate?: () => void;
   onNavigate?: (id: GriidNavId) => void;
@@ -29,7 +28,6 @@ export type GriidBottomNavProps = {
 
 export function GriidBottomNav({
   active,
-  avatarSrc,
   items = GRIID_NAV_ITEMS,
   onCreate,
   onNavigate,
@@ -59,11 +57,7 @@ export function GriidBottomNav({
               aria-label={item.id === "vip" ? "VIP y servicios" : item.label}
               aria-current={isActive ? "page" : undefined}
             >
-              {item.id === "perfil" && avatarSrc ? (
-                <img className={styles.navAvatar} src={avatarSrc} alt="" />
-              ) : (
-                <Icon name={item.icon} size={24} />
-              )}
+              <Icon name={item.icon} size={24} />
               <span className={styles.navLabel}>{item.label}</span>
               <span className={styles.indicator} aria-hidden="true" />
             </button>

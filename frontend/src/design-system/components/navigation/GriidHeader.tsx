@@ -10,20 +10,18 @@ export type GriidHeaderProps = {
   title?: string;
   logoSrc?: string;
   avatarSrc?: string;
-  coinBalance?: number | null;
   hasUnreadNotifications?: boolean;
   unreadMessages?: number;
   onHome?: () => void;
   onBack?: () => void;
   onNotifications?: () => void;
   onMessages?: () => void;
-  onWallet?: () => void;
   onProfile?: () => void;
   actions?: ReactNode;
   className?: string;
 };
 
-const DEFAULT_LOGO = asset("logo.png");
+const DEFAULT_LOGO = asset("original/24599ac3baba.jpg");
 const DEFAULT_AVATAR = asset("original/0ad60c3c7a48c1298434.jpg");
 
 export function GriidHeader({
@@ -31,14 +29,12 @@ export function GriidHeader({
   title = "",
   logoSrc = DEFAULT_LOGO,
   avatarSrc = DEFAULT_AVATAR,
-  coinBalance = null,
   hasUnreadNotifications = false,
   unreadMessages = 0,
   onHome,
   onBack,
   onNotifications,
   onMessages,
-  onWallet,
   onProfile,
   actions,
   className = ""
@@ -54,8 +50,8 @@ export function GriidHeader({
     <button type="button" className={styles.identity} onClick={onHome} aria-label="Ir al inicio de GRIID">
       <img className={styles.logo} src={logoSrc} alt="GRIID" />
       <span className={styles.brand}>
-        <span className={styles.wordmark}>GRIID.online</span>
-        <span className={styles.tagline}>Tu comunidad Free Fire</span>
+        <span className={styles.wordmark}>GRIID.ONLINE</span>
+        <span className={styles.tagline}>TU COMUNIDAD FREE FIRE</span>
       </span>
     </button>
   );
@@ -66,10 +62,6 @@ export function GriidHeader({
         {identity}
         <div className={styles.actions}>
           {actions}
-          <button type="button" className={styles.coin} onClick={onWallet} aria-label={`Saldo de G Coins: ${coinBalance == null ? "no disponible" : coinBalance}`}>
-            <Icon name="monetization_on" size={16} filled />
-            <span>{coinBalance == null ? "—" : new Intl.NumberFormat("es-CO", { notation: "compact", maximumFractionDigits: 1 }).format(coinBalance)}</span>
-          </button>
           <button type="button" className={styles.action} onClick={onNotifications} aria-label="Notificaciones">
             <Icon name="notifications" size={22} />
             {hasUnreadNotifications ? <span className={styles.unread} aria-hidden="true" /> : null}

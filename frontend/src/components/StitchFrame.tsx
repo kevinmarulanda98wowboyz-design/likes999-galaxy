@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { api, avatarFor, coverFor, type Conversation, type Space, type User } from "../lib/api";
 import { useSession } from "../lib/session";
 import { useToast } from "../lib/toast";
+import { GriidAppShell, activeFromPath } from "../design-system";
 const STITCH_MODULES = import.meta.glob("../stitch/*.html", {
   query: "?raw",
   import: "default",
@@ -130,14 +131,15 @@ export function StitchFrame({ page }: { page: StitchPage }) {
   const { user, logout } = useSession();
   const { push } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
   const { id } = useParams();
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
   const [profile, setProfile] = useState<User | null>(null);
   const [profileView, setProfileView] = useState<Awaited<ReturnType<typeof api.profile>> | null>(null);
   const [profileEdit, setProfileEdit] = useState<"avatar" | "cover" | null>(null);
-  const srcDoc = useMemo(() => PAGES[page], [page]);
-  const wide = useMemo(() => /content="web_dashboard"/i.test(srcDoc), [srcDoc]);
+  const rawDoc = useMemo(() => PAGES[page] ?? "", [page]);
+  const wide = useMemo(() => /content="web_dashboard"/i.test(rawDoc), [rawDoc]);
   const chatId = page === "chat" && id ? Number(id) : 0;
   const spaceId = (page === "space-group" || page === "space-clan" || page === "space-chat") && id ? Number(id) : 0;
   const spaceStateKind = page === "space-clan" ? "clan" : "group";
@@ -861,13 +863,13 @@ export function StitchFrame({ page }: { page: StitchPage }) {
     }
   }, [ready, user, profile, profileView, page]);
 
-  return (
+  const frame = (
     <div className={`stitch-shell${wide ? " is-wide" : ""}`}>
       <iframe
         ref={frameRef}
         className="stitch-frame"
         title={`GRIID 2.0 ${page}`}
-        srcDoc={srcDoc}
+        srcDoc={rawDoc}
       />
       {profileEdit ? (
         <ProfileImageDialog
@@ -878,5 +880,13 @@ export function StitchFrame({ page }: { page: StitchPage }) {
         />
       ) : null}
     </div>
+  );
+
+  if (wide) return frame;
+
+  return (
+    <GriidAppShell active={activeFromPath(location.pathname)} bare>
+      {frame}
+    </GriidAppShell>
   );
 }

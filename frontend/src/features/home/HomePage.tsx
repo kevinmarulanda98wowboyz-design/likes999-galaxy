@@ -334,8 +334,15 @@ export function HomePage() {
     ?? events.find((item) => item.status === "open")
     ?? events[0];
   const feed = data?.feed ?? [];
+  const videosQuery = useQuery({
+    queryKey: ["home", "videos"],
+    queryFn: () => api.feed(60, "videos"),
+    enabled: filter === "videos",
+    staleTime: 60_000,
+    retry: 1
+  });
   const filteredFeed = filter === "videos"
-    ? feed.filter((post) => Boolean(post.clip_url || post.clip_poster_url))
+    ? (videosQuery.data?.items ?? feed.filter((post) => Boolean(post.clip_url)))
     : feed;
 
   return (
@@ -368,7 +375,9 @@ export function HomePage() {
             <FeedFilters value={filter} onChange={setFilter} />
 
             <section className={styles.feed} aria-label="Publicaciones de la comunidad" data-testid="home-feed">
-              {filteredFeed.length ? (
+              {filter === "videos" && videosQuery.isLoading ? (
+                <GriidSkeleton width="100%" height={220} />
+              ) : filteredFeed.length ? (
                 filteredFeed.map((post) => (
                   <PostCard key={post.id} post={post} onChange={updatePost} variant="home" />
                 ))

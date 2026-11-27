@@ -142,9 +142,10 @@ export function CommunityPage() {
   const searching = submitted.length > 0;
   const followingEnabled = tab === "siguiendo" && Boolean(user);
 
+  const feedScope = clipsOnly ? "videos" : tab === "siguiendo" ? "following" : "all";
   const feedQuery = useQuery({
-    queryKey: ["community", "feed", tab === "siguiendo" ? "following" : "all"],
-    queryFn: () => api.feed(30, tab === "siguiendo" ? "following" : "all"),
+    queryKey: ["community", "feed", feedScope],
+    queryFn: () => api.feed(clipsOnly ? 60 : 30, feedScope),
     enabled: !searching && (tab === "todo" || followingEnabled),
     staleTime: 30_000,
     retry: 1
@@ -169,7 +170,7 @@ export function CommunityPage() {
 
   const feed = (feedQuery.data?.items ?? [])
     .filter((post) => !verifiedOnly || post.author.is_verified)
-    .filter((post) => !clipsOnly || Boolean(post.clip_url || post.clip_poster_url))
+    .filter((post) => !clipsOnly || Boolean(post.clip_url))
     .map(withOverride);
   const clans = clansQuery.data?.items ?? [];
 

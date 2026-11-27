@@ -8,7 +8,8 @@ type Mode = "post" | "clip" | "story";
 
 export function CreatePage() {
   const [params] = useSearchParams();
-  const initial = params.get("tab") === "historia" ? "story" : "post";
+  const tab = params.get("tab");
+  const initial = tab === "historia" ? "story" : tab === "clip" ? "clip" : "post";
   const [mode, setMode] = useState<Mode>(initial);
   const [body, setBody] = useState("");
   const [uid, setUid] = useState("");

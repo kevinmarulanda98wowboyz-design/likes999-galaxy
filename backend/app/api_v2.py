@@ -20,7 +20,6 @@ import datetime as dt
 import re
 import secrets
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Iterator
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
@@ -81,7 +80,7 @@ from .sessions import (
 )
 
 ACCOUNT_COOKIE = "likes999_user"
-UPLOADS_DIR = Path(__file__).resolve().parent / "static" / "uploads"
+UPLOADS_DIR = uploads.UPLOADS_DIR
 STORY_TTL = dt.timedelta(hours=24)
 TOURNAMENT_STATUSES = {"draft", "open", "closed", "live", "finished", "cancelled"}
 TICKET_STATUSES = {"open", "pending", "resolved", "closed"}
@@ -1441,11 +1440,15 @@ def feed(
 ) -> dict:
     auth = optional_user(request, session)
     viewer = auth.user if auth else None
-    items = _feed_cards(session, viewer, limit=limit)
+    if scope == "videos":
+        items = [
+            _post_card(session, post, viewer)
+            for post in social_feed.feed(session, limit=limit, videos_only=True)
+        ]
+    else:
+        items = _feed_cards(session, viewer, limit=limit)
     if scope == "official":
         items = [item for item in items if bool((item.get("author") or {}).get("is_verified"))]
-    elif scope == "videos":
-        items = [item for item in items if bool(item.get("clip_url") or item.get("clip_poster_url"))]
     elif scope == "following":
         if viewer is None:
             raise _error("sin_sesion", "Inicia sesion para ver el contenido que sigues.", 401)
@@ -1717,6 +1720,8 @@ async def upload_image(
     data = await file.read()
     try:
         url = uploads.store_image(data, raw_name=file.filename or "", upload_dir=UPLOADS_DIR)
+    except uploads.StorageError:
+        raise _error("almacenamiento", "No se pudo guardar el archivo.", 503)
     except uploads.UploadError as exc:
         raise _error(exc.code, exc.message, 422) from exc
     return {"ok": True, "url": url}
@@ -1733,6 +1738,8 @@ async def upload_video(
     data = await file.read()
     try:
         url = uploads.store_video(data, raw_name=file.filename or "", upload_dir=UPLOADS_DIR)
+    except uploads.StorageError:
+        raise _error("almacenamiento", "No se pudo guardar el archivo.", 503)
     except uploads.UploadError as exc:
         raise _error(exc.code, exc.message, 422) from exc
     return {"ok": True, "url": url}

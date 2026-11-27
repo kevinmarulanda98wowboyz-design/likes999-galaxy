@@ -19,8 +19,8 @@ import styles from "./ExplorePage.module.css";
 type ExploreFilter = "publicaciones" | "videos";
 
 const FILTERS: Array<{ id: ExploreFilter; label: string }> = [
-  { id: "publicaciones", label: "Publicaciones" },
-  { id: "videos", label: "Videos" }
+  { id: "videos", label: "Videos" },
+  { id: "publicaciones", label: "Publicaciones" }
 ];
 
 function errorMessage(error: unknown): string {
@@ -158,7 +158,7 @@ function PostList({ posts, onChange }: { posts: Post[]; onChange: (post: Post) =
   );
 }
 
-export function ExplorePage({ initialFilter = "publicaciones" }: { initialFilter?: ExploreFilter }) {
+export function ExplorePage({ initialFilter = "videos" }: { initialFilter?: ExploreFilter }) {
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState(params.get("q") ?? "");
   const [submitted, setSubmitted] = useState((params.get("q") ?? "").trim());

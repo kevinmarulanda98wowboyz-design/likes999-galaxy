@@ -128,7 +128,7 @@ export function ProfilePage() {
 
   if (!Number.isFinite(userId)) {
     return (
-      <GriidAppShell active="perfil" headerVariant="hub">
+      <GriidAppShell headerVariant="hub">
         <ErrorState message="El identificador del perfil no es válido." />
       </GriidAppShell>
     );
@@ -136,7 +136,7 @@ export function ProfilePage() {
 
   if (query.isLoading) {
     return (
-      <GriidAppShell active="perfil" headerVariant="hub">
+      <GriidAppShell headerVariant="hub">
         <div className={styles.page}><ProfileSkeleton /></div>
       </GriidAppShell>
     );
@@ -144,7 +144,7 @@ export function ProfilePage() {
 
   if (query.isError || !query.data) {
     return (
-      <GriidAppShell active="perfil" headerVariant="hub">
+      <GriidAppShell headerVariant="hub">
         <div className={styles.page}>
           <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
         </div>
@@ -238,7 +238,7 @@ export function ProfilePage() {
   };
 
   return (
-    <GriidAppShell active="perfil" headerVariant="hub">
+    <GriidAppShell headerVariant="hub">
       <div className={styles.page} data-testid="profile-page">
         <div className={styles.subbar}>
           <button type="button" className={styles.iconButton} onClick={() => navigate(-1)} aria-label="Volver">
@@ -463,7 +463,7 @@ export function ProfileConnectionsPage() {
   });
 
   return (
-    <GriidAppShell active="perfil" headerVariant="hub">
+    <GriidAppShell headerVariant="hub">
       <div className={styles.page} data-testid="profile-connections-page">
         <div className={styles.subbar}>
           <Link to={`/u/${userId}`} className={styles.iconButton} aria-label="Volver al perfil">

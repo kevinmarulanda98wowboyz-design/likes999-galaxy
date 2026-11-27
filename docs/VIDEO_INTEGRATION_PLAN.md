@@ -3,6 +3,12 @@
 Estado: **documento de preparación**. No se ha añadido un sistema multimedia
 nuevo ni se ha modificado el almacenamiento de producción.
 
+> Nota 0B-3/0B-5: el backend actual acepta `LIKES999_UPLOADS_DIR` para mover el
+> directorio físico de media a `/data/uploads` en el VPS. Eso mejora la
+> persistencia local, pero **no** sustituye el almacén de objetos de este plan:
+> los clips siguen siendo archivos del backend y no hay URLs firmadas ni worker
+> de transcodificación.
+
 ## Objetivo
 
 Incorporar clips de la comunidad a GRIID 2.0 con un flujo que no dependa de
@@ -51,7 +57,10 @@ VPS en un almacén de video sin control.
 
 ## Lo que no se debe hacer
 
-- No servir videos desde `backend/static/uploads` en el VPS.
+- No servir videos desde `backend/app/static/uploads` en producción. Ese es el
+  directorio físico de desarrollo; en el VPS la media debe vivir en
+  `/data/uploads` (`LIKES999_UPLOADS_DIR`) y, para el plan de objetos, fuera del
+  disco del contenedor.
 - No usar el disco del contenedor como almacenamiento persistente.
 - No aceptar el `Content-Type` del navegador como prueba de que el archivo es
   video.

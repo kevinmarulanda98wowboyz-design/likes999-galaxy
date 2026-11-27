@@ -14,11 +14,20 @@ Dos decisiones que no son negociables:
 from __future__ import annotations
 
 import logging
+import os
 import re
 import secrets
 from pathlib import Path
 
+from .config import settings
+
 logger = logging.getLogger(__name__)
+
+#: Prefijo publico estable. Cambiar el directorio fisico no cambia las URLs.
+PUBLIC_UPLOADS_URL = "/static/uploads"
+
+#: Directorio historico de desarrollo, servido desde el propio arbol.
+DEFAULT_UPLOADS_DIR = Path(__file__).resolve().parent / "static" / "uploads"
 
 #: Tamano maximo aceptado para una imagen. Un avatar o un adjunto de feed no
 #: necesita mas.
@@ -56,6 +65,109 @@ class UploadError(Exception):
         super().__init__(message)
         self.code = code
         self.message = message
+
+
+class StorageError(RuntimeError):
+    """Fallo interno al persistir un archivo; nunca es culpa del cliente."""
+
+    code = "almacenamiento"
+
+    def __init__(self, message: str = "No se pudo guardar el archivo.") -> None:
+        super().__init__(message)
+        self.message = message
+
+
+class UploadConfigError(RuntimeError):
+    """Configuracion del directorio de uploads invalida o inutilizable."""
+
+
+def _uploads_path(raw: str | None = None) -> Path:
+    """Calcula la ruta sin crear ni escribir nada en disco.
+
+    Las rutas absolutas se normalizan para que ``StaticFiles`` y la API usen
+    exactamente el mismo valor. Una ruta relativa se conserva para que el
+    arranque pueda rechazarla con un mensaje operativo claro.
+    """
+    value = (raw or "").strip()
+    if not value:
+        return DEFAULT_UPLOADS_DIR.resolve()
+    path = Path(value)
+    return path.resolve() if path.is_absolute() else path
+
+
+def resolve_uploads_dir(raw: str | None = None) -> Path:
+    """Resuelve y valida la ruta, sin crear el directorio."""
+    path = _uploads_path(raw)
+    if not path.is_absolute():
+        raise UploadConfigError(
+            "LIKES999_UPLOADS_DIR debe ser una ruta absoluta."
+        )
+    return path
+
+
+def _prepare_uploads_dir(path: Path) -> Path:
+    if path.exists() and not path.is_dir():
+        raise UploadConfigError(
+            f"El directorio de uploads no es un directorio: {path}"
+        )
+
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise UploadConfigError(
+            f"No se pudo crear el directorio de uploads {path}: {exc}"
+        ) from exc
+
+    if not path.is_dir():
+        raise UploadConfigError(f"El directorio de uploads no existe: {path}")
+    if not os.access(path, os.W_OK | os.X_OK):
+        raise UploadConfigError(f"El directorio de uploads no es escribible: {path}")
+    return path
+
+
+def configured_dir(raw: str | None = None) -> Path:
+    """Resuelve, crea y comprueba una ruta de uploads explicita."""
+    return _prepare_uploads_dir(resolve_uploads_dir(raw))
+
+
+def ensure_uploads_dir() -> Path:
+    """Crea y valida la ruta compartida durante el arranque de la app."""
+    path = UPLOADS_DIR
+    if not path.is_absolute():
+        raise UploadConfigError(
+            "LIKES999_UPLOADS_DIR debe ser una ruta absoluta."
+        )
+    return _prepare_uploads_dir(path)
+
+
+#: Ruta compartida por ``main.py`` y ``api_v2.py``. El import solo la calcula;
+#: ``ensure_uploads_dir()`` la crea y valida al arrancar la aplicación.
+UPLOADS_DIR = _uploads_path(settings.uploads_dir)
+
+
+def _save(data: bytes, *, filename: str, upload_dir: Path) -> str:
+    """Escribe el archivo y devuelve la URL publica invariante.
+
+    Un fallo de disco se registra como error operativo y se convierte en
+    :class:`StorageError`; no se confunde con una validacion del archivo.
+    """
+    target = upload_dir / filename
+    try:
+        upload_dir.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    except OSError as exc:
+        try:
+            target.unlink(missing_ok=True)
+        except OSError:
+            logger.warning("No se pudo limpiar el archivo parcial (%s).", filename)
+        logger.error(
+            "Fallo de almacenamiento al guardar media (%s): tipo=%s errno=%s",
+            filename,
+            type(exc).__name__,
+            getattr(exc, "errno", None),
+        )
+        raise StorageError() from exc
+    return f"{PUBLIC_UPLOADS_URL}/{filename}"
 
 
 def detect_video_type(data: bytes) -> str | None:
@@ -107,7 +219,8 @@ def safe_stem(raw_name: str) -> str:
 def store_image(data: bytes, *, raw_name: str, upload_dir: Path) -> str:
     """Guarda ``data`` si es una imagen valida y devuelve su URL publica.
 
-    Lanza :class:`UploadError` con un codigo estable cuando no se puede.
+    Lanza :class:`UploadError` con un codigo estable para errores de validacion
+    y :class:`StorageError` si falla la escritura en disco.
     """
     if not data:
         raise UploadError("vacio", "El archivo llego vacio.")
@@ -125,14 +238,8 @@ def store_image(data: bytes, *, raw_name: str, upload_dir: Path) -> str:
             "Solo se aceptan imagenes JPG, PNG, GIF o WebP.",
         )
 
-    upload_dir.mkdir(parents=True, exist_ok=True)
-    # ``secrets.token_hex`` en vez de un contador: el nombre no debe ser
-    # adivinable ni colisionar entre subidas concurrentes.
     filename = f"{safe_stem(raw_name)}-{secrets.token_hex(8)}.{kind}"
-    target = upload_dir / filename
-    target.write_bytes(data)
-
-    return f"/static/uploads/{filename}"
+    return _save(data, filename=filename, upload_dir=upload_dir)
 
 
 def store_video(data: bytes, *, raw_name: str, upload_dir: Path) -> str:
@@ -161,9 +268,5 @@ def store_video(data: bytes, *, raw_name: str, upload_dir: Path) -> str:
             "Solo se aceptan clips MP4, WebM u OGV.",
         )
 
-    upload_dir.mkdir(parents=True, exist_ok=True)
     filename = f"{safe_stem(raw_name)}-{secrets.token_hex(8)}.{kind}"
-    target = upload_dir / filename
-    target.write_bytes(data)
-
-    return f"/static/uploads/{filename}"
+    return _save(data, filename=filename, upload_dir=upload_dir)

@@ -62,8 +62,13 @@ degradación silenciosa.
 ### KI-04 — Media
 
 Las imágenes y clips se guardan en `/static/uploads/` con nombre generado por el
-servidor y validación por magic bytes. No hay CDN, cuota por usuario ni limpieza
-automática. En un disco efímero, el contenido desaparece al redesplegar.
+servidor y validación por magic bytes. El directorio físico se configura con
+`LIKES999_UPLOADS_DIR`: vacío conserva `backend/app/static/uploads`; en el VPS
+se usa `/data/uploads` dentro del volumen persistente. No hay CDN, cuota por
+usuario ni limpieza automática. Si la variable no apunta al volumen, el
+contenido desaparece al redesplegar; además debe incluirse en el backup. Los
+fallos internos de disco o permisos se devuelven como 5xx y se registran como
+error operativo, no como archivo inválido.
 
 ### KI-05 — Backups
 

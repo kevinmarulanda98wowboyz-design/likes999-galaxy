@@ -4,7 +4,7 @@ export type { GriidHeaderProps, GriidHeaderVariant } from "./components/navigati
 export { GriidBottomNav, GRIID_NAV_ITEMS } from "./components/navigation/GriidBottomNav";
 export type { GriidBottomNavProps, GriidNavId, GriidNavItem } from "./components/navigation/GriidBottomNav";
 
-export { GriidAppShell } from "./components/navigation/GriidAppShell";
+export { GriidAppShell, activeFromPath } from "./components/navigation/GriidAppShell";
 export type { GriidAppShellProps } from "./components/navigation/GriidAppShell";
 
 export { GriidButton } from "./components/ui/GriidButton";

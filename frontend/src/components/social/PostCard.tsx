@@ -52,7 +52,6 @@ export function PostCard({
   const update = (patch: Partial<Post>) => onChange?.({ ...post, ...patch });
   const detailPath = `/p/${post.id}`;
   const media = post.clip_poster_url || post.media_url;
-  const mediaIsClip = Boolean(post.clip_url && post.clip_poster_url);
   const isHome = variant === "home";
   const clipDuration = durationLabel(post.clip_seconds);
 
@@ -178,21 +177,17 @@ export function PostCard({
 
       {post.body ? <p className={styles.body}>{post.body}</p> : null}
 
-      {media ? (
-        <Link
-          to={detailPath}
-          className={`${styles.mediaLink} ${isHome ? styles.homeMediaLink : ""}`.trim()}
-          aria-label={mediaIsClip ? "Abrir publicación con clip" : "Abrir publicación"}
-        >
-          <img className={styles.media} src={media} alt="" loading="lazy" />
-          {mediaIsClip ? (
-            <span className={styles.clipOverlay} aria-hidden="true">
-              <span className={styles.play}>
-                <Icon name="play_arrow" size={32} filled />
-              </span>
-            </span>
-          ) : null}
-          {isHome && mediaIsClip ? (
+      {post.clip_url ? (
+        <div className={`${styles.mediaLink} ${isHome ? styles.homeMediaLink : ""}`.trim()}>
+          <video
+            className={styles.media}
+            src={post.clip_url}
+            poster={post.clip_poster_url || undefined}
+            controls
+            playsInline
+            preload="metadata"
+          />
+          {isHome ? (
             <span className={styles.mediaBadges} aria-hidden="true">
               <span className={styles.mediaBadge}>
                 <Icon name="videocam" size={14} filled />
@@ -201,6 +196,14 @@ export function PostCard({
               <span className={styles.mediaMode}>{post.author.main_mode || "Clip GRIID"}</span>
             </span>
           ) : null}
+        </div>
+      ) : media ? (
+        <Link
+          to={detailPath}
+          className={`${styles.mediaLink} ${isHome ? styles.homeMediaLink : ""}`.trim()}
+          aria-label="Abrir publicación"
+        >
+          <img className={styles.media} src={media} alt="" loading="lazy" />
         </Link>
       ) : null}
 

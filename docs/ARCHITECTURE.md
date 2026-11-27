@@ -242,7 +242,12 @@ completa y evita dos fuentes de verdad para el mismo dato.
 - Los valores dinámicos se escriben con `textContent`/`setAttribute`, no con
   `innerHTML` sobre datos del backend.
 - La media se sirve desde `/static/uploads/`; el nombre lo genera el servidor y
-  el tipo se decide por bytes, no por extensión.
+  el tipo se decide por bytes, no por extensión. El directorio físico se
+  configura con `LIKES999_UPLOADS_DIR`: vacío usa
+  `backend/app/static/uploads`; en el VPS se apunta a `/data/uploads`, dentro
+  del volumen persistente y con UID/GID `10001`. La app valida y crea ese
+  directorio en el arranque; el import solo calcula la ruta. Las URLs públicas
+  no cambian.
 - El CSS compartido está en `chrome.PREMIUM_STYLE`; la consola añade
   `galaxy_theme.CONSOLE_CSS` con ámbito. Los tests verifican que no se carguen
   dos hojas rivales.
@@ -274,10 +279,12 @@ El despliegue documentado actual es:
 - dominio: `griid.online`;
 - script: `scripts/deploy-vps.sh`.
 
-El script exige rama `main`, árbol limpio y `GRIID_SSH_KEY`; reconstruye la clave
-en un temporal, la destruye al salir y verifica `/health` contra el SHA. El
-compose específico del VPS (`.vps/docker-compose.yml`) no está versionado en
-este árbol: es una dependencia del host y debe conservarse allí.
+El script exige la rama de producción viva en el VPS
+(`integration/griid2-fase3.5`, configurable con `DEPLOY_BRANCH`), árbol limpio y
+`GRIID_SSH_KEY`; reconstruye la clave en un temporal, la destruye al salir y
+verifica `/health` contra el SHA. El compose específico del VPS
+(`.vps/docker-compose.yml`) no está versionado en este árbol: es una dependencia
+del host y debe conservarse allí.
 
 ### Render — legado conservado
 

@@ -148,6 +148,28 @@ Variables de entorno (16), todas sin valor secreto salvo las tres declaradas:
 No aparece **ningún** valor de secreto en el archivo. Los tres secretos se
 declaran como generados por la plataforma o pedidos en el panel.
 
+### 3.1.1 Media en Render y en el VPS
+
+`LIKES999_UPLOADS_DIR` no se define en `render.yaml`: Render Free no ofrece un
+disco persistente y definir la variable sin un volumen solo trasladaría el
+problema. En ese entorno la media sigue siendo efímera y no debe considerarse
+almacenamiento duradero.
+
+La producción oficial en el VPS usa el volumen `/data`:
+
+| Concepto | Valor |
+|---|---|
+| Directorio físico | `/data/uploads` |
+| Variable | `LIKES999_UPLOADS_DIR=/data/uploads` |
+| URL pública | `/static/uploads/<archivo>` |
+| Propietario | UID/GID `10001` (usuario `appuser` del contenedor) |
+
+La variable se declara en el compose real `.vps` no versionado. El compose
+versionado no define esa variable; solo documenta la ruta. No se crea el
+directorio desde Render. El arranque valida la ruta y falla con un error
+operativo claro si no puede crearla o escribir en ella. La migración de archivos
+antiguos y el backup separado están descritos en `docs/BACKUP-POLICY.md`.
+
 ### 3.2 `backend/scripts/render_secrets.py` (nuevo) — generador de secretos
 
 Dos utilidades offline (sin red, sin escribir en el repositorio):

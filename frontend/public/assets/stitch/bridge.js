@@ -13,6 +13,7 @@
     perfiles: "/v2/perfiles",
     perfil: "/v2/cuenta",
     "perfil-propio": "/v2/cuenta",
+    vip: "/v2/planes/vip",
     notificaciones: "/v2/notificaciones",
     mensajes: "/v2/chat",
     "crear-publicacion": "/v2/crear",

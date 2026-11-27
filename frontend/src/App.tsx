@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
-import { AppShell } from "./components/navigation/AppShell";
 import { StitchFrame } from "./components/StitchFrame";
+import { GriidAppShell, activeFromPath } from "./design-system";
 import { AppProviders } from "./app/providers/AppProviders";
 import { AppErrorBoundary } from "./app/errors/AppErrorBoundary";
 import { RequireAuth } from "./app/guards/RouteGuards";
@@ -31,7 +31,8 @@ import { useSession } from "./lib/session";
 import "./styles/app.css";
 
 function Shell({ children }: { children: ReactNode }) {
-  return <AppShell>{children}</AppShell>;
+  const location = useLocation();
+  return <GriidAppShell active={activeFromPath(location.pathname)}>{children}</GriidAppShell>;
 }
 
 function ScrollToTop() {
@@ -73,7 +74,7 @@ export default function App() {
             <Route path="comunidad/personas" element={<RedirectWithSearch to="/directorio" />} />
             <Route path="explorar" element={<ExplorePage />} />
             <Route path="explorar/buscar" element={<ExplorePage />} />
-            <Route path="explorar/publicaciones" element={<ExplorePage />} />
+            <Route path="explorar/publicaciones" element={<ExplorePage initialFilter="publicaciones" />} />
             <Route path="explorar/videos" element={<ExplorePage initialFilter="videos" />} />
             <Route path="explorar/videos/:id/comentarios" element={<StitchFrame page="explorar-comentarios" />} />
             <Route path="perfiles" element={<RedirectWithSearch to="/directorio" />} />

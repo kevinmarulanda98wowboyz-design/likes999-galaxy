@@ -36,6 +36,12 @@ function money(value: number): string {
   return new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 }).format(value || 0);
 }
 
+const PLAN_ICONS: Record<string, string> = {
+  starter: "local_fire_department",
+  pro: "shield",
+  elite: "military_tech"
+};
+
 function PlanCard({
   plan,
   checkoutEnabled,
@@ -53,20 +59,27 @@ function PlanCard({
 }) {
   const unavailable = !checkoutEnabled;
   return (
-    <GriidCard className={`${styles.planCard} ${plan.recommended ? styles.planRecommended : ""}`.trim()}>
-      <div className={styles.planHead}>
-        <div>
-          <span className={styles.planCode}>{plan.code.toUpperCase()}</span>
-          <h3>{plan.name}</h3>
+    <article className={`${styles.vipPlanCard} ${plan.recommended ? styles.vipPlanFeatured : ""}`.trim()}>
+      {plan.recommended ? <span className={styles.vipPlanRibbon}>Recomendado</span> : null}
+      <div className={styles.vipPlanTop}>
+        <span className={styles.vipPlanIcon}>
+          <Icon name={PLAN_ICONS[plan.code] || "workspace_premium"} size={24} filled />
+        </span>
+        <div className={styles.vipPlanCopy}>
+          <div className={styles.vipPlanName}>
+            <h3>{plan.name}</h3>
+            <GriidBadge tone={plan.recommended ? "gold" : "neutral"}>
+              {plan.recommended ? "Popular" : plan.code === "elite" ? "VIP" : "Estándar"}
+            </GriidBadge>
+          </div>
           <p>{plan.tagline}</p>
         </div>
-        {plan.recommended ? <GriidBadge tone="gold">Recomendado</GriidBadge> : null}
       </div>
-      <div className={styles.planPrice}>
-        <strong>${plan.price_usd}</strong>
-        <span>USD / mes</span>
+      <div className={styles.vipPlanPriceRow}>
+        <span>{plan.likes_per_day.toLocaleString("es-CO")} Likes / día</span>
+        <strong>${plan.price_usd.toFixed(2)} <small>/ mes</small></strong>
       </div>
-      <ul className={styles.planList}>
+      <ul className={styles.vipPlanFeatures}>
         <li><Icon name="favorite" size={16} filled />{money(plan.likes_per_day)} Likes por día</li>
         <li><Icon name="person_search" size={16} />{plan.uid_queries_label} consultas UID / día</li>
         <li><Icon name="history" size={16} />{plan.history}</li>
@@ -88,7 +101,20 @@ function PlanCard({
             : "El cobro y la entrega real no están habilitados en este entorno. No se simula ningún pago."}
         </small>
       ) : null}
-    </GriidCard>
+    </article>
+  );
+}
+
+function VipHero() {
+  return (
+    <div className={styles.vipHero}>
+      <span className={styles.vipEmblem}>
+        <Icon name="workspace_premium" size={34} filled />
+        <span className={styles.vipEmblemSpark} aria-hidden="true"><Icon name="bolt" size={14} filled /></span>
+      </span>
+      <h1>Hazte <em>Premium</em> y desbloquea más</h1>
+      <p>Acelera tu rango en Free Fire, badges dorados, salas exclusivas y recompensas sin límites.</p>
+    </div>
   );
 }
 
@@ -190,15 +216,25 @@ export function ServicesHubPage({ initialTab = "vip" }: { initialTab?: ServicesT
   const plans = plansQuery.data?.items ?? [];
   const checkoutEnabled = Boolean(plansQuery.data?.checkout_enabled);
   const paymentMode = plansQuery.data?.payment_mode ?? "off";
+  const recommended = plans.find((plan) => plan.recommended) ?? plans[0];
 
   return (
     <GriidAppShell active="vip" headerVariant="hub">
       <div className={styles.page} data-testid="services-page">
-        <header className={styles.pageHead}>
-          <span className={styles.eyebrow}>Productos GRIID</span>
-          <h1>VIP y servicios</h1>
-          <p>Membresías, servicios de Likes y API para revendedores, cada uno con su propio contrato.</p>
-        </header>
+        {tab === "vip" ? (
+          <div className={styles.vipSubbar}>
+            <span>PLANES</span>
+            <small>MEMBRESÍAS GRIID</small>
+          </div>
+        ) : (
+          <header className={styles.pageHead}>
+            <span className={styles.eyebrow}>Productos GRIID</span>
+            <h1>VIP y servicios</h1>
+            <p>Membresías, servicios de Likes y API para revendedores, cada uno con su propio contrato.</p>
+          </header>
+        )}
+
+        {tab === "vip" ? <VipHero /> : null}
 
         <GriidTabs
           value={tab}
@@ -212,18 +248,18 @@ export function ServicesHubPage({ initialTab = "vip" }: { initialTab?: ServicesT
             <div className={styles.sectionHead}>
               <div>
                 <span className={styles.eyebrow}>VIP</span>
-                <h2>Planes reales</h2>
+                <h2>Elige tu nivel</h2>
               </div>
               <GriidBadge tone={checkoutEnabled ? "gold" : "neutral"}>
                 {checkoutEnabled ? "Cobro activo" : "Cobro no habilitado"}
               </GriidBadge>
             </div>
             {plansQuery.isLoading ? (
-              <div className={styles.planGrid}>{[0, 1, 2].map((item) => <GriidSkeleton key={item} width="100%" height={320} />)}</div>
+              <div className={styles.vipPlanStack}>{[0, 1, 2].map((item) => <GriidSkeleton key={item} width="100%" height={220} />)}</div>
             ) : plansQuery.isError ? (
               <ErrorState message={errorMessage(plansQuery.error)} onRetry={() => void plansQuery.refetch()} />
             ) : plans.length ? (
-              <div className={styles.planGrid}>
+              <div className={styles.vipPlanStack}>
                 {plans.map((plan) => (
                   <PlanCard
                     key={plan.code}
@@ -239,6 +275,32 @@ export function ServicesHubPage({ initialTab = "vip" }: { initialTab?: ServicesT
             ) : (
               <EmptyState icon="workspace_premium" title="Sin planes configurados" body="El backend no devolvió planes comerciales." />
             )}
+            {recommended ? (
+              <GriidButton
+                fullWidth
+                size="lg"
+                disabled={!checkoutEnabled || Boolean(busyPlan)}
+                loading={busyPlan === recommended.code}
+                onClick={() => void choosePlan(recommended)}
+              >
+                <Icon name="bolt" size={20} filled />
+                {checkoutEnabled
+                  ? `Suscribirme a ${recommended.name} ($${recommended.price_usd.toFixed(2)})`
+                  : "Cobro no habilitado"}
+              </GriidButton>
+            ) : null}
+            <div className={styles.vipBenefits}>
+              <div className={styles.vipBenefitsHead}>
+                <span><Icon name="verified_user" size={18} filled /> Ventajas GRIID Gamer</span>
+                <small>Temporada actual</small>
+              </div>
+              <div className={styles.vipBenefitGrid}>
+                <span><Icon name="favorite" size={16} filled />{recommended ? `${money(recommended.likes_per_day)} Likes / día` : "Likes incluidos"}</span>
+                <span><Icon name="person_search" size={16} />{recommended ? `${recommended.uid_queries_label} consultas UID` : "Consultas UID"}</span>
+                <span><Icon name="history" size={16} />{recommended?.history || "Historial de actividad"}</span>
+                <span><Icon name="support_agent" size={16} />{recommended?.support || "Soporte GRIID"}</span>
+              </div>
+            </div>
             <div className={styles.note}>
               <Icon name="info" size={18} />
               <span>Los precios, cuotas y beneficios se leen de la configuración del backend. No se modifican desde la interfaz.</span>

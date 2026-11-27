@@ -9,12 +9,40 @@ authentication path rather than bypassing it.
 
 from __future__ import annotations
 
+import atexit
 import os
+import shutil
 import sys
 import tempfile
 from pathlib import Path
 
 import pytest
+
+# La ruta de uploads se fija antes de importar app.config/app.uploads. Asi una
+# prueba no puede escribir en el directorio de desarrollo ni en produccion,
+# aunque el operador tenga LIKES999_UPLOADS_DIR exportado en su shell.
+# El marcador evita crear una segunda raiz si ``conftest`` se importa tambien
+# como modulo suelto desde una prueba historica.
+_TEST_ROOT_MARKER = "LIKES999_TEST_UPLOADS_ROOT"
+_existing_root = os.environ.get(_TEST_ROOT_MARKER)
+if _existing_root and Path(_existing_root).is_dir():
+    _TEST_UPLOADS_ROOT = Path(_existing_root)
+else:
+    _TEST_UPLOADS_ROOT = Path(tempfile.mkdtemp(prefix="likes999-test-uploads-"))
+    os.environ[_TEST_ROOT_MARKER] = str(_TEST_UPLOADS_ROOT)
+os.environ["LIKES999_UPLOADS_DIR"] = str(_TEST_UPLOADS_ROOT / "uploads")
+
+
+def _cleanup_test_uploads() -> None:
+    shutil.rmtree(_TEST_UPLOADS_ROOT, ignore_errors=True)
+
+
+atexit.register(_cleanup_test_uploads)
+
+
+def pytest_sessionfinish(session, exitstatus) -> None:
+    _cleanup_test_uploads()
+
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -81,6 +109,7 @@ def _restore_settings():
         "max_requests_per_ip_per_hour",
         "max_requests_global_per_hour",
         "allowed_regions",
+        "uploads_dir",
         "api_key_pepper",
         "bootstrap_api_key",
         "admin_username",

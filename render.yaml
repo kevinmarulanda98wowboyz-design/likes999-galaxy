@@ -71,6 +71,9 @@ services:
       # a real limitation, not a configuration mistake: see the mission doc.
       - key: LIKES999_DATABASE_URL
         value: sqlite:///./likes999.db
+      # Render Free no ofrece disco persistente. No definir
+      # LIKES999_UPLOADS_DIR aquí sin un disco adjunto: la media seguiría
+      # siendo efímera. El VPS usa /data/uploads (volumen persistente).
       # Aplica Alembic en el arranque. En SQLite el fichero no sobrevive a un
       # redeploy, asi que en la practica sella una base recien creada; queda
       # encendido para que el dia que se adjunte un disco persistente el
@@ -79,16 +82,12 @@ services:
         value: "true"
       - key: LIKES999_ALLOWED_REGIONS
         value: BR,SAC,US,NA
-      # Escaparate de demostracion (ver ``app.demo_seed``). Render Free sirve la
-      # base sobre un disco efimero: cada redeploy borra SQLite y el Salon de la
-      # Fama volveria a "Puesto libre". Encendido, el arranque siembra un grafo
-      # real de cuentas de demostracion (perfiles de elite tipo ZETA_ELITE_99)
-      # con sus publicaciones, reacciones, seguimientos y referidos, para que el
-      # podio y el Pase Epico midan hechos en vez de inventar cifras. Es
-      # idempotente y las cuentas sembradas no pueden iniciar sesion (nacen sin
-      # contrasena). Apagado, la base nace honesta y vacia.
+      # Sin datos de demostracion en produccion. Las cuentas, publicaciones y
+      # cifras sembradas se confunden con actividad real; la base debe nacer
+      # honesta y vacia. El escaparate sigue disponible para pruebas locales
+      # con LIKES999_DEMO_SEED=true, nunca en el Blueprint de Render.
       - key: LIKES999_DEMO_SEED
-        value: "true"
+        value: "false"
 
       # --- Fuente de perfil: NO se sirve la demo en produccion -------------
       # El defecto del codigo es la fuente de ejemplo (``offline-sample``), que

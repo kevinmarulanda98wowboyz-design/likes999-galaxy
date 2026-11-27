@@ -103,7 +103,7 @@ export function EditProfilePage() {
   };
 
   return (
-    <GriidAppShell active="perfil" headerVariant="hub">
+    <GriidAppShell headerVariant="hub">
       <div className={styles.page} data-testid="edit-profile-page">
         <div className={styles.subbar}>
           <Link to={`/u/${user.id}`} className={styles.iconButton} aria-label="Volver al perfil">

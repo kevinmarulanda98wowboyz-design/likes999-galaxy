@@ -221,12 +221,16 @@ _DESIGN_DIR = Path(__file__).resolve().parent / "static" / "design"
 if _DESIGN_DIR.is_dir():
     app.mount("/static/design", StaticFiles(directory=str(_DESIGN_DIR)), name="design")
 
-# Media subida por el usuario. El directorio se crea en el arranque si no
-# existe: en Render Free el sistema de ficheros es efimero, asi que lo subido
-# no sobrevive a un redeploy, pero el servicio no debe caerse por ello.
-_UPLOADS_DIR = Path(__file__).resolve().parent / "static" / "uploads"
-_UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
-app.mount("/static/uploads", StaticFiles(directory=str(_UPLOADS_DIR)), name="uploads")
+# Media subida por el usuario. La ruta fisica se resuelve una sola vez en
+# ``uploads.UPLOADS_DIR``: por defecto el arbol del proyecto, y en produccion
+# ``LIKES999_UPLOADS_DIR=/data/uploads`` dentro del volumen persistente. El
+# import no crea el directorio; ``_startup`` lo valida y lo crea.
+_UPLOADS_DIR = uploads.UPLOADS_DIR
+app.mount(
+    "/static/uploads",
+    StaticFiles(directory=str(_UPLOADS_DIR), check_dir=False),
+    name="uploads",
+)
 
 # M67: /api/v1 es el prefijo canonico. /api sigue respondiendo, pero con la
 # cabecera Warning de deprecacion y una traza de auditoria en el log.
@@ -241,6 +245,12 @@ def _startup() -> None:
         detail = " | ".join(problems)
         logger.error("Configuracion insegura: %s", detail)
         raise RuntimeError(f"Configuracion insegura para el entorno: {detail}")
+
+    try:
+        uploads.ensure_uploads_dir()
+    except uploads.UploadConfigError as exc:
+        logger.error("Configuracion de uploads invalida: %s", exc)
+        raise RuntimeError("Configuracion de uploads invalida.") from exc
 
     from .startup_lock import startup_lock
 
@@ -2671,6 +2681,11 @@ async def feed_upload(
         url = uploads.store_image(
             data, raw_name=file.filename or "", upload_dir=_UPLOADS_DIR
         )
+    except uploads.StorageError:
+        return JSONResponse(
+            {"ok": False, "code": "almacenamiento", "message": "No se pudo guardar el archivo."},
+            status_code=503,
+        )
     except uploads.UploadError as exc:
         return JSONResponse(
             {"ok": False, "code": exc.code, "message": exc.message}, status_code=400
@@ -2705,6 +2720,11 @@ async def feed_upload_clip(
     try:
         url = uploads.store_video(
             data, raw_name=file.filename or "", upload_dir=_UPLOADS_DIR
+        )
+    except uploads.StorageError:
+        return JSONResponse(
+            {"ok": False, "code": "almacenamiento", "message": "No se pudo guardar el archivo."},
+            status_code=503,
         )
     except uploads.UploadError as exc:
         return JSONResponse(

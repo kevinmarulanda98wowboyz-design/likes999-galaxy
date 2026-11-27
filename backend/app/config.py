@@ -89,6 +89,13 @@ class Settings:
         )
     )
 
+    #: Directorio fisico de los archivos subidos por usuarios. Vacio conserva
+    #: ``backend/app/static/uploads`` (desarrollo); en el VPS se configura con
+    #: ``/data/uploads``, dentro del volumen persistente que ya monta la app.
+    uploads_dir: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_UPLOADS_DIR", "").strip()
+    )
+
     #: Secret pepper used to HMAC-hash API keys before storage. Mandatory in
     #: production: without it a database leak would expose keys directly.
     api_key_pepper: str = field(

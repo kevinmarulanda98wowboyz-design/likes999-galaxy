@@ -78,33 +78,6 @@
   gap: 1px;
 }
 
-.coin {
-  display: inline-flex;
-  min-height: 30px;
-  align-items: center;
-  gap: 4px;
-  padding: 0 var(--griid-space-sm);
-  border: 1px solid rgba(245, 158, 11, 0.32);
-  border-radius: var(--griid-radius-pill);
-  background: rgba(245, 158, 11, 0.1);
-  color: var(--griid-primary);
-  font-family: var(--griid-font-head);
-  font-size: var(--griid-fs-label-sm);
-  font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.coin:hover {
-  background: rgba(245, 158, 11, 0.18);
-}
-
-.coin:focus-visible {
-  outline: 2px solid var(--griid-primary);
-  outline-offset: 2px;
-}
-
 .action {
   position: relative;
   display: inline-grid;
@@ -338,6 +311,11 @@
   padding-bottom: calc(var(--griid-space-lg) + env(safe-area-inset-bottom, 0px));
 }
 
+.mainBare {
+  max-width: none;
+  padding: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .create {
     transition: none;
@@ -352,27 +330,22 @@
   }
 
   .logo {
-    width: 28px;
-    height: 28px;
-  }
-
-  .tagline {
-    display: none;
+    width: 30px;
+    height: 30px;
   }
 
   .wordmark {
-    font-size: var(--griid-fs-label-md);
+    font-size: var(--griid-fs-label-lg);
+  }
+
+  .tagline {
+    font-size: var(--griid-fs-label-2xs);
+    letter-spacing: 0.04em;
   }
 
   .action {
     width: 38px;
     height: 38px;
-  }
-
-  .coin {
-    min-height: 28px;
-    padding: 0 var(--griid-space-xs);
-    font-size: var(--griid-fs-label-sm);
   }
 
   .profile {

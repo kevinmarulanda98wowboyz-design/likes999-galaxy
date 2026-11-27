@@ -15,6 +15,10 @@ services:
       LIKES999_PROVIDER: "simulated"
       LIKES999_ALLOWED_REGIONS: "BR,SAC,US,NA"
       LIKES999_DATABASE_URL: "sqlite:////data/likes999.db"
+      # En el VPS, el compose real (.vps, no versionado) declara
+      # LIKES999_UPLOADS_DIR=/data/uploads dentro del volumen /data y el
+      # directorio pertenece a UID/GID 10001. En local, omitirlo conserva
+      # backend/app/static/uploads.
 
       # --- Required secrets ---------------------------------------------
       # There are NO default values on purpose. Supply them from a .env file

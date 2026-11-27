@@ -23,7 +23,7 @@ import { TournamentDetailPage } from "./features/tournaments/TournamentDetailPag
 import { TournamentRegisterPage } from "./features/tournaments/TournamentRegisterPage";
 import { TournamentLobbyPage } from "./features/tournaments/TournamentLobbyPage";
 import { NotFoundPage } from "./features/not-found/NotFoundPage";
-import { AuthPage } from "./pages/Auth";
+import { AuthPage, NewPasswordScreen, PasswordResetSuccessScreen } from "./pages/Auth";
 import { CreatePage } from "./griid/pages/Create";
 import { PostDetailPage } from "./griid/pages/PostDetail";
 import { DesignSystemShowcase } from "./features/design-system/ShowcasePage";
@@ -121,6 +121,8 @@ export default function App() {
             <Route path="ajustes/notificaciones" element={<RequireAuth><SettingsPage /></RequireAuth>} />
             <Route path="ajustes/apariencia" element={<RequireAuth><SettingsPage /></RequireAuth>} />
             <Route path="ajustes/seguridad" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+            <Route path="ajustes/seguridad/contrasena" element={<RequireAuth><NewPasswordScreen /></RequireAuth>} />
+            <Route path="ajustes/seguridad/contrasena/cambiada" element={<PasswordResetSuccessScreen />} />
             <Route path="ajustes/servicios" element={<RequireAuth><SettingsPage /></RequireAuth>} />
 
             <Route path="chat" element={<RequireAuth><MessagesPage /></RequireAuth>} />

@@ -8,8 +8,7 @@ import { Icon } from "../../components/foundation/Icon";
 import {
   GriidAppShell,
   GriidAvatar,
-  GriidBadge,
-  GriidButton
+  GriidBadge
 } from "../../design-system";
 import styles from "./Settings.module.css";
 
@@ -69,10 +68,6 @@ export function SettingsPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [privateBusy, setPrivateBusy] = useState(false);
-  const [passwordBusy, setPasswordBusy] = useState(false);
-  const [passwordError, setPasswordError] = useState("");
-  const [passwordOk, setPasswordOk] = useState(false);
-  const [passwords, setPasswords] = useState({ current: "", next: "", confirm: "" });
 
   useEffect(() => {
     const section = location.pathname.split("/").filter(Boolean).pop() || "";
@@ -93,27 +88,6 @@ export function SettingsPage() {
       push(reason instanceof Error ? reason.message : "No se pudo cambiar la privacidad.", "error");
     } finally {
       setPrivateBusy(false);
-    }
-  };
-
-  const changePassword = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setPasswordError("");
-    setPasswordOk(false);
-    if (passwords.next !== passwords.confirm) {
-      setPasswordError("La confirmación no coincide con la nueva contraseña.");
-      return;
-    }
-    setPasswordBusy(true);
-    try {
-      await api.changePassword({ current_password: passwords.current, new_password: passwords.next });
-      setPasswords({ current: "", next: "", confirm: "" });
-      setPasswordOk(true);
-      push("Contraseña actualizada.", "success");
-    } catch (reason) {
-      setPasswordError(reason instanceof Error ? reason.message : "No se pudo cambiar la contraseña.");
-    } finally {
-      setPasswordBusy(false);
     }
   };
 
@@ -195,50 +169,12 @@ export function SettingsPage() {
         </Section>
 
         <Section id="seguridad" title="Seguridad">
-          <form className={styles.passwordForm} onSubmit={changePassword}>
-            <div className={styles.passwordHead}>
-              <span className={styles.rowIcon}><Icon name="key" size={20} /></span>
-              <span className={styles.rowCopy}>
-                <strong>Cambiar contraseña</strong>
-                <small>La sesión actual seguirá activa después del cambio.</small>
-              </span>
-            </div>
-            <label className={styles.field}>
-              <span>Contraseña actual</span>
-              <input
-                type="password"
-                autoComplete="current-password"
-                value={passwords.current}
-                onChange={(event) => setPasswords((current) => ({ ...current, current: event.target.value }))}
-                required
-              />
-            </label>
-            <label className={styles.field}>
-              <span>Nueva contraseña</span>
-              <input
-                type="password"
-                autoComplete="new-password"
-                value={passwords.next}
-                onChange={(event) => setPasswords((current) => ({ ...current, next: event.target.value }))}
-                minLength={8}
-                required
-              />
-            </label>
-            <label className={styles.field}>
-              <span>Confirmar nueva contraseña</span>
-              <input
-                type="password"
-                autoComplete="new-password"
-                value={passwords.confirm}
-                onChange={(event) => setPasswords((current) => ({ ...current, confirm: event.target.value }))}
-                minLength={8}
-                required
-              />
-            </label>
-            {passwordError ? <p className={styles.formError} role="alert">{passwordError}</p> : null}
-            {passwordOk ? <p className={styles.formOk} role="status">Contraseña actualizada correctamente.</p> : null}
-            <GriidButton type="submit" loading={passwordBusy} fullWidth>Guardar nueva contraseña</GriidButton>
-          </form>
+          <SettingsRow
+            icon="key"
+            title="Cambiar contraseña"
+            body="Actualiza tu contraseña con verificación de la contraseña actual."
+            to="/ajustes/seguridad/contrasena"
+          />
           <div className={styles.note}>
             <Icon name="info" size={18} />
             <span>El backend solo expone la sesión firmada de este navegador. No hay listado ni revocación de otras sesiones desde la API actual.</span>

@@ -6,6 +6,7 @@ type SessionState = {
   user: User | null;
   csrf: string;
   unread: number;
+  unreadMessages: number;
   refresh: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
   register: (payload: Record<string, unknown>) => Promise<void>;
@@ -19,6 +20,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [csrf, setLocalCsrf] = useState("");
   const [unread, setUnread] = useState(0);
+  const [unreadMessages, setUnreadMessages] = useState(0);
 
   const refresh = useCallback(async () => {
     try {
@@ -26,10 +28,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setUser(data.user);
       setLocalCsrf(data.csrf);
       setUnread(data.unread || 0);
+      setUnreadMessages(data.unread_messages || 0);
       setCsrf(data.csrf);
     } catch {
       setUser(null);
       setLocalCsrf("");
+      setUnread(0);
+      setUnreadMessages(0);
       setCsrf("");
     } finally {
       setLoading(false);
@@ -41,6 +46,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const onUnauthorized = () => {
       setUser(null);
       setLocalCsrf("");
+      setUnread(0);
+      setUnreadMessages(0);
       setCsrf("");
     };
     window.addEventListener("griid:unauthorized", onUnauthorized);
@@ -69,13 +76,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } finally {
       setUser(null);
       setLocalCsrf("");
+      setUnread(0);
+      setUnreadMessages(0);
       setCsrf("");
     }
   }, []);
 
   const value = useMemo(
-    () => ({ loading, user, csrf, unread, refresh, login, register, logout }),
-    [loading, user, csrf, unread, refresh, login, register, logout]
+    () => ({ loading, user, csrf, unread, unreadMessages, refresh, login, register, logout }),
+    [loading, user, csrf, unread, unreadMessages, refresh, login, register, logout]
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

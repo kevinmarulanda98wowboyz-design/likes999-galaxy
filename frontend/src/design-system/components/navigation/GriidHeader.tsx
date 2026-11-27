@@ -10,11 +10,14 @@ export type GriidHeaderProps = {
   title?: string;
   logoSrc?: string;
   avatarSrc?: string;
+  coinBalance?: number | null;
   hasUnreadNotifications?: boolean;
+  unreadMessages?: number;
   onHome?: () => void;
   onBack?: () => void;
   onNotifications?: () => void;
   onMessages?: () => void;
+  onWallet?: () => void;
   onProfile?: () => void;
   actions?: ReactNode;
   className?: string;
@@ -28,11 +31,14 @@ export function GriidHeader({
   title = "",
   logoSrc = DEFAULT_LOGO,
   avatarSrc = DEFAULT_AVATAR,
+  coinBalance = null,
   hasUnreadNotifications = false,
+  unreadMessages = 0,
   onHome,
   onBack,
   onNotifications,
   onMessages,
+  onWallet,
   onProfile,
   actions,
   className = ""
@@ -60,12 +66,17 @@ export function GriidHeader({
         {identity}
         <div className={styles.actions}>
           {actions}
+          <button type="button" className={styles.coin} onClick={onWallet} aria-label={`Saldo de G Coins: ${coinBalance == null ? "no disponible" : coinBalance}`}>
+            <Icon name="monetization_on" size={16} filled />
+            <span>{coinBalance == null ? "—" : new Intl.NumberFormat("es-CO", { notation: "compact", maximumFractionDigits: 1 }).format(coinBalance)}</span>
+          </button>
           <button type="button" className={styles.action} onClick={onNotifications} aria-label="Notificaciones">
             <Icon name="notifications" size={22} />
             {hasUnreadNotifications ? <span className={styles.unread} aria-hidden="true" /> : null}
           </button>
           <button type="button" className={styles.action} onClick={onMessages} aria-label="Mensajes">
             <Icon name="chat_bubble" size={22} />
+            {unreadMessages > 0 ? <span className={styles.messageBadge}>{unreadMessages > 99 ? "99+" : unreadMessages}</span> : null}
           </button>
           <button type="button" className={styles.profile} onClick={onProfile} aria-label="Abrir perfil">
             <img src={avatarSrc} alt="" />

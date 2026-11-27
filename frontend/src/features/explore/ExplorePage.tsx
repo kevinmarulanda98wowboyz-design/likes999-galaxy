@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { api, avatarFor, type Post, type Space, type Tournament, type User } from "../../lib/api";
+import { api, avatarFor, type Post, type Tournament, type User } from "../../lib/api";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { PostCard } from "../../components/social/PostCard";
@@ -16,51 +16,12 @@ import {
 } from "../../design-system";
 import styles from "./ExplorePage.module.css";
 
-type ExploreFilter = "todos" | "juegos" | "eventos" | "noticias" | "creadores" | "clanes";
+type ExploreFilter = "publicaciones" | "videos";
 
 const FILTERS: Array<{ id: ExploreFilter; label: string }> = [
-  { id: "todos", label: "Todos" },
-  { id: "juegos", label: "Juegos" },
-  { id: "eventos", label: "Eventos" },
-  { id: "noticias", label: "Noticias" },
-  { id: "creadores", label: "Creadores" },
-  { id: "clanes", label: "Clanes" }
+  { id: "publicaciones", label: "Publicaciones" },
+  { id: "videos", label: "Videos" }
 ];
-
-const FEATURES = [
-  {
-    id: "eventos",
-    title: "Eventos",
-    subtitle: "En vivo & Salas",
-    icon: "celebration",
-    tone: "violet",
-    to: "/torneos"
-  },
-  {
-    id: "torneos",
-    title: "Torneos",
-    subtitle: "Premios & Copas",
-    icon: "emoji_events",
-    tone: "emerald",
-    to: "/torneos"
-  },
-  {
-    id: "noticias",
-    title: "Noticias",
-    subtitle: "Parches & Meta",
-    icon: "campaign",
-    tone: "gold",
-    to: "/novedades"
-  },
-  {
-    id: "creadores",
-    title: "Creadores",
-    subtitle: "Clips & Directos",
-    icon: "sports_esports",
-    tone: "cyan",
-    to: "/directorio"
-  }
-] as const;
 
 function errorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
@@ -189,46 +150,6 @@ function CreatorRow({ person }: { person: User }) {
   );
 }
 
-function TournamentRow({ tournament }: { tournament: Tournament }) {
-  return (
-    <Link to={`/torneos/${tournament.slug}`} className={styles.tournamentRow}>
-      <span className={styles.tournamentIcon}>
-        <Icon name="emoji_events" size={24} filled />
-      </span>
-      <span className={styles.tournamentCopy}>
-        <span className={styles.tournamentMeta}>
-          <span>{tournamentStatus(tournament.status)}</span>
-          <span>·</span>
-          <span>{tournament.participants}/{tournament.max_participants} cupos</span>
-        </span>
-        <strong>{tournament.name}</strong>
-        <span className={styles.tournamentBody}>{tournament.description || "Convocatoria oficial de GRIID."}</span>
-      </span>
-      <Icon name="chevron_right" size={18} className={styles.rowChevron} />
-    </Link>
-  );
-}
-
-function SpaceRow({ space }: { space: Space }) {
-  return (
-    <Link to={`/clanes/${space.id}`} className={styles.tournamentRow}>
-      <span className={styles.spaceIcon}>
-        <Icon name="groups" size={24} filled />
-      </span>
-      <span className={styles.tournamentCopy}>
-        <span className={styles.tournamentMeta}>
-          <span>{space.kind_label || "Clan"}</span>
-          <span>·</span>
-          <span>{space.member_count || 0} miembros</span>
-        </span>
-        <strong>{space.name}</strong>
-        <span className={styles.tournamentBody}>{space.description || "Comunidad de GRIID."}</span>
-      </span>
-      <Icon name="chevron_right" size={18} className={styles.rowChevron} />
-    </Link>
-  );
-}
-
 function PostList({ posts, onChange }: { posts: Post[]; onChange: (post: Post) => void }) {
   return (
     <div className={styles.postList}>
@@ -237,7 +158,7 @@ function PostList({ posts, onChange }: { posts: Post[]; onChange: (post: Post) =
   );
 }
 
-export function ExplorePage({ initialFilter = "todos" }: { initialFilter?: ExploreFilter }) {
+export function ExplorePage({ initialFilter = "publicaciones" }: { initialFilter?: ExploreFilter }) {
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState(params.get("q") ?? "");
   const [submitted, setSubmitted] = useState((params.get("q") ?? "").trim());
@@ -246,12 +167,12 @@ export function ExplorePage({ initialFilter = "todos" }: { initialFilter?: Explo
 
   const searchEnabled = submitted.length >= 2;
   const searching = submitted.length > 0;
-  const feedScope = filter === "juegos" ? "videos" : filter === "noticias" ? "official" : "all";
+  const feedScope = filter === "videos" ? "videos" : "all";
 
   const feedQuery = useQuery({
     queryKey: ["explore", "feed", feedScope],
     queryFn: () => api.feed(30, feedScope),
-    enabled: !searching && (filter === "todos" || filter === "juegos" || filter === "noticias"),
+    enabled: !searching,
     staleTime: 30_000,
     retry: 1
   });
@@ -273,13 +194,6 @@ export function ExplorePage({ initialFilter = "todos" }: { initialFilter?: Explo
     staleTime: 60_000,
     retry: 1
   });
-  const spacesQuery = useQuery({
-    queryKey: ["explore", "clanes"],
-    queryFn: () => api.spaces({ kind: "clan" }),
-    enabled: !searching && filter === "clanes",
-    staleTime: 60_000,
-    retry: 1
-  });
   const searchQuery = useQuery({
     queryKey: ["explore", "search", submitted],
     queryFn: () => api.search(submitted),
@@ -293,37 +207,14 @@ export function ExplorePage({ initialFilter = "todos" }: { initialFilter?: Explo
 
   const tournaments = tournamentsQuery.data?.items ?? [];
   const trending = (directoryQuery.data?.items ?? []).slice(0, 3);
-  const creators = directoryQuery.data?.items ?? [];
   const officialPost = officialQuery.data?.items?.[0];
 
-  const contentLoading = searching
-    ? searchEnabled && searchQuery.isLoading
-    : filter === "eventos"
-      ? tournamentsQuery.isLoading
-      : filter === "clanes"
-        ? spacesQuery.isLoading
-        : filter === "creadores"
-          ? directoryQuery.isLoading
-          : feedQuery.isLoading;
-  const contentError = searching
-    ? searchEnabled ? searchQuery.error : null
-    : filter === "eventos"
-      ? tournamentsQuery.error
-      : filter === "clanes"
-        ? spacesQuery.error
-        : filter === "creadores"
-          ? directoryQuery.error
-          : feedQuery.error;
+  const contentLoading = searching ? searchEnabled && searchQuery.isLoading : feedQuery.isLoading;
+  const contentError = searching ? (searchEnabled ? searchQuery.error : null) : feedQuery.error;
 
   const retryContent = () => {
     if (searching) {
       if (searchEnabled) void searchQuery.refetch();
-    } else if (filter === "eventos") {
-      void tournamentsQuery.refetch();
-    } else if (filter === "clanes") {
-      void spacesQuery.refetch();
-    } else if (filter === "creadores") {
-      void directoryQuery.refetch();
     } else {
       void feedQuery.refetch();
     }
@@ -351,17 +242,9 @@ export function ExplorePage({ initialFilter = "todos" }: { initialFilter?: Explo
 
   const contentTitle = searching
     ? `Resultados para “${submitted}”`
-    : filter === "juegos"
-      ? "Clips y partidas"
-      : filter === "eventos"
-        ? "Torneos y eventos"
-        : filter === "noticias"
-          ? "Comunicados oficiales"
-          : filter === "creadores"
-            ? "Creadores de GRIID"
-            : filter === "clanes"
-              ? "Clanes en GRIID"
-              : "Descubrir publicaciones";
+    : filter === "videos"
+      ? "Videos de la comunidad"
+      : "Publicaciones de la comunidad";
 
   return (
     <GriidAppShell active="explorar" headerVariant="hub">
@@ -397,30 +280,12 @@ export function ExplorePage({ initialFilter = "todos" }: { initialFilter?: Explo
           ))}
         </div>
 
-        <section className={styles.featureGrid} aria-label="Categorías destacadas">
-          {FEATURES.map((feature) => (
-            <Link
-              key={feature.id}
-              to={feature.to}
-              className={`${styles.featureCard} ${styles[feature.tone]}`.trim()}
-            >
-              <span className={styles.featureIcon}>
-                <Icon name={feature.icon} size={26} filled />
-              </span>
-              <span className={styles.featureCopy}>
-                <strong>{feature.title}</strong>
-                <span>{feature.subtitle}</span>
-              </span>
-            </Link>
-          ))}
-        </section>
-
         {!searching ? (
           <section className={styles.section} aria-label="Recomendados">
             <SectionHead
               icon="stars"
               title="Recomendados"
-              action={<Link to="/torneos" className={styles.seeAll}>Ver todos <Icon name="arrow_forward" size={15} /></Link>}
+              action={<Link to="/torneos" className={styles.seeAll}>Ver torneos <Icon name="arrow_forward" size={15} /></Link>}
             />
             {tournamentsQuery.isLoading || officialQuery.isLoading ? (
               <GriidSkeleton width="100%" height={112} />
@@ -470,7 +335,7 @@ export function ExplorePage({ initialFilter = "todos" }: { initialFilter?: Explo
 
         <section className={styles.section} aria-label={contentTitle}>
           <SectionHead
-            icon={searching ? "search" : filter === "clanes" ? "groups" : filter === "eventos" ? "emoji_events" : "dynamic_feed"}
+            icon={searching ? "search" : filter === "videos" ? "videocam" : "dynamic_feed"}
             title={contentTitle}
           />
           {contentLoading ? (
@@ -501,36 +366,12 @@ export function ExplorePage({ initialFilter = "todos" }: { initialFilter?: Explo
                 body={`No encontramos publicaciones ni perfiles para “${submitted}”. Prueba otra búsqueda.`}
               />
             )
-          ) : filter === "eventos" ? (
-            tournaments.length ? (
-              <div className={styles.list}>
-                {tournaments.map((tournament) => <TournamentRow key={tournament.id} tournament={tournament} />)}
-              </div>
-            ) : (
-              <EmptyState icon="emoji_events" title="Sin torneos publicados" body="Las convocatorias reales aparecerán aquí." />
-            )
-          ) : filter === "clanes" ? (
-            spacesQuery.data?.items.length ? (
-              <div className={styles.list}>
-                {spacesQuery.data.items.map((space) => <SpaceRow key={space.id} space={space} />)}
-              </div>
-            ) : (
-              <EmptyState icon="groups" title="Sin clanes públicos" body="Cuando existan clanes públicos aparecerán en esta sección." />
-            )
-          ) : filter === "creadores" ? (
-            creators.length ? (
-              <div className={styles.userList}>
-                {creators.map((person) => <CreatorRow key={person.id} person={person} />)}
-              </div>
-            ) : (
-              <EmptyState icon="group" title="Sin creadores públicos" body="La comunidad aparecerá aquí cuando haya perfiles disponibles." />
-            )
           ) : (feedQuery.data?.items?.length ?? 0) ? (
             <PostList posts={(feedQuery.data?.items ?? []).map(withOverride)} onChange={applyPost} />
           ) : (
             <EmptyState
-              icon={filter === "juegos" ? "videocam_off" : filter === "noticias" ? "campaign" : "dynamic_feed"}
-              title={filter === "juegos" ? "Sin clips todavía" : filter === "noticias" ? "Sin comunicados oficiales" : "Sin publicaciones todavía"}
+              icon={filter === "videos" ? "videocam_off" : "dynamic_feed"}
+              title={filter === "videos" ? "Sin videos todavía" : "Sin publicaciones todavía"}
               body="Cuando la comunidad publique contenido real aparecerá aquí."
             />
           )}

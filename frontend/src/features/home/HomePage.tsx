@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { api, asset, type Post, type Story, type Tournament } from "../../lib/api";
@@ -60,7 +60,7 @@ function eventMode(event: Tournament): string {
 }
 
 function StatusRow({ balance, canOpenWallet }: { balance: number | null; canOpenWallet: boolean }) {
-  const value = balance == null ? "— FF" : `${balance.toLocaleString("es-CO")} FF`;
+  const value = balance == null ? "— G" : `${balance.toLocaleString("es-CO")} G`;
   return (
     <div className={styles.statusRow}>
       <div className={styles.statusLeft}>
@@ -70,7 +70,7 @@ function StatusRow({ balance, canOpenWallet }: { balance: number | null; canOpen
       <Link
         to={canOpenWallet ? "/wallet" : "/entrar?next=%2Fwallet"}
         className={styles.wallet}
-        aria-label="Ver saldo y billetera"
+        aria-label="Ver saldo de G Coins y billetera"
       >
         <Icon name="monetization_on" size={14} filled className={styles.walletIcon} />
         <span className={styles.walletValue}>{value}</span>
@@ -160,6 +160,107 @@ function FeedFilters({ value, onChange }: { value: FeedFilter; onChange: (value:
         Reclutamiento
       </GriidChip>
     </div>
+  );
+}
+
+
+const QUICK_ACCESS = [
+  {
+    title: "Herramientas",
+    body: "Utilidades para jugar mejor",
+    icon: "handyman",
+    to: "/herramientas"
+  },
+  {
+    title: "Grupos",
+    body: "Encuentra tu próxima escuadra",
+    icon: "groups",
+    to: "/grupos"
+  },
+  {
+    title: "Clanes",
+    body: "Compite con tu clan",
+    icon: "shield",
+    to: "/clanes"
+  },
+  {
+    title: "Ajustes",
+    body: "Cuenta, privacidad y seguridad",
+    icon: "settings",
+    to: "/ajustes"
+  }
+] as const;
+
+function QuickAccessCarousel() {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
+
+  const syncActive = () => {
+    const track = trackRef.current;
+    if (!track) return;
+    const cards = Array.from(track.children) as HTMLElement[];
+    if (!cards.length) return;
+    const next = cards.reduce((best, card, index) => (
+      Math.abs(card.offsetLeft - track.scrollLeft) < Math.abs(cards[best].offsetLeft - track.scrollLeft)
+        ? index
+        : best
+    ), 0);
+    setActive(next);
+  };
+
+  const goTo = (index: number) => {
+    const track = trackRef.current;
+    const card = track?.children[index] as HTMLElement | undefined;
+    if (!track || !card) return;
+    track.scrollTo({ left: card.offsetLeft, behavior: "smooth" });
+    setActive(index);
+  };
+
+  return (
+    <section className={styles.quickSection} aria-label="Accesos rápidos" data-testid="home-quick-access">
+      <div className={styles.quickHead}>
+        <div>
+          <span className={styles.quickEyebrow}>Atajos GRIID</span>
+          <h2 className={styles.quickTitle}>Accesos rápidos</h2>
+        </div>
+        <span className={styles.quickHint}>Desliza</span>
+      </div>
+      <div ref={trackRef} className={styles.quickTrack} onScroll={syncActive}>
+        {QUICK_ACCESS.map((item) => (
+          <Link key={item.title} to={item.to} className={styles.quickCard}>
+            <span className={styles.quickIcon}><Icon name={item.icon} size={22} filled /></span>
+            <span className={styles.quickCopy}>
+              <strong>{item.title}</strong>
+              <small>{item.body}</small>
+            </span>
+            <Icon name="chevron_right" size={18} className={styles.quickArrow} />
+          </Link>
+        ))}
+      </div>
+      <div className={styles.quickDots} role="group" aria-label="Posición del carrusel">
+        {QUICK_ACCESS.map((item, index) => (
+          <button
+            key={item.title}
+            type="button"
+            className={`${styles.quickDot} ${active === index ? styles.quickDotActive : ""}`.trim()}
+            onClick={() => goTo(index)}
+            aria-label={`Ir a ${item.title}`}
+            aria-current={active === index ? "true" : undefined}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function HomeFooter() {
+  return (
+    <footer className={styles.homeFooter}>
+      <span className={styles.footerBrand}>GRIID.online</span>
+      <span className={styles.footerDot} aria-hidden="true" />
+      <span>Tu comunidad Free Fire oficial</span>
+      <small>© 2026 GRIID · Todos los derechos reservados</small>
+    </footer>
   );
 }
 
@@ -291,6 +392,8 @@ export function HomePage() {
           </>
         )}
       </div>
+      <QuickAccessCarousel />
+      <HomeFooter />
     </GriidAppShell>
   );
 }

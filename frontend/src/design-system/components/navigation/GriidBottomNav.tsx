@@ -1,7 +1,7 @@
 import { Icon } from "../../../components/foundation/Icon";
 import styles from "./navigation.module.css";
 
-export type GriidNavId = "inicio" | "explorar" | "crear" | "comunidad" | "perfil";
+export type GriidNavId = "inicio" | "explorar" | "crear" | "comunidad" | "vip" | "perfil";
 
 export type GriidNavItem = {
   id: GriidNavId;
@@ -15,7 +15,7 @@ export const GRIID_NAV_ITEMS: GriidNavItem[] = [
   { id: "explorar", label: "Explorar", icon: "explore" },
   { id: "crear", label: "Crear", icon: "add" },
   { id: "comunidad", label: "Comunidad", icon: "groups" },
-  { id: "perfil", label: "Perfil", icon: "person" }
+  { id: "vip", label: "VIP", icon: "workspace_premium" }
 ];
 
 export type GriidBottomNavProps = {
@@ -56,6 +56,7 @@ export function GriidBottomNav({
               type="button"
               className={`${styles.navItem} ${isActive ? styles.navItemActive : ""}`.trim()}
               onClick={() => onNavigate?.(item.id)}
+              aria-label={item.id === "vip" ? "VIP y servicios" : item.label}
               aria-current={isActive ? "page" : undefined}
             >
               {item.id === "perfil" && avatarSrc ? (

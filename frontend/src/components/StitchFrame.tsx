@@ -152,7 +152,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
     if (page === "perfil-publico") return "/perfiles";
     if (page === "perfiles") return "/comunidad";
     if (page === "ajustes" || page === "billetera" || page === "recompensas" || page === "admin" || page === "historial") return "/cuenta";
-    if (page === "api-reventa") return "/ajustes";
+    if (page === "api-reventa") return "/servicios?tab=reapi";
     if (page === "soporte") return "/ajustes";
     if (page === "planes" || page === "planes-vip") return "/planes/vip";
     if (page === "notificaciones-centro") return "/notificaciones";
@@ -367,7 +367,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
         void api
           .claim(data.key)
           .then(async (result) => {
-            push(`Misión cobrada: ganaste ${result.credits} FF.`);
+            push(`Misión cobrada: ganaste ${result.credits} G Coins.`);
             const next = await api.missions();
             frameRef.current?.contentWindow?.postMessage(
               { type: "stitch:missions", snapshot: next.snapshot, balance: next.balance },

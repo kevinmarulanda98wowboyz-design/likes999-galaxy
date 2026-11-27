@@ -351,6 +351,18 @@ export function ProfilePage() {
           )}
         </div>
 
+        {isOwner ? (
+          <div className={styles.connectionLinks}>
+            <Link to="/perfil/potenciador" className={styles.connectionLink}>
+              <GriidCard className={styles.connectionCard}>
+                <span className={styles.connectionIcon}><Icon name="rocket_launch" size={22} /></span>
+                <span><strong>Potenciar cuenta</strong><small>Acelerador de rango y sincronización competitiva</small></span>
+                <Icon name="chevron_right" size={18} />
+              </GriidCard>
+            </Link>
+          </div>
+        ) : null}
+
         <GriidTabs
           value={tab}
           onChange={(value) => setTab(value as ProfileTab)}

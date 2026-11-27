@@ -246,6 +246,21 @@ export function CommunityPage() {
           </div>
         </header>
 
+        <section className={styles.hub} aria-label="Explorar comunidad">
+          <Link to="/grupos" className={styles.hubCard}>
+            <span className={styles.hubIcon}><Icon name="groups" size={20} filled /></span>
+            <span className={styles.hubCopy}><strong>Grupos</strong><small>Encuentra tu escuadra</small></span>
+          </Link>
+          <Link to="/clanes" className={styles.hubCard}>
+            <span className={styles.hubIcon}><Icon name="shield" size={20} filled /></span>
+            <span className={styles.hubCopy}><strong>Clanes</strong><small>Compite en equipo</small></span>
+          </Link>
+          <Link to="/torneos" className={styles.hubCard}>
+            <span className={styles.hubIcon}><Icon name="emoji_events" size={20} filled /></span>
+            <span className={styles.hubCopy}><strong>Torneos</strong><small>Inscríbete y compite</small></span>
+          </Link>
+        </section>
+
         {showSearch ? (
           <GriidSearchBar
             value={query}

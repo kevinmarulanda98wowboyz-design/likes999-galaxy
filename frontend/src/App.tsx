@@ -11,6 +11,8 @@ import { ExplorePage } from "./features/explore/ExplorePage";
 import { CommunityPage } from "./features/community/CommunityPage";
 import { ProfilePage, ProfileConnectionsPage } from "./features/profile/ProfilePage";
 import { EditProfilePage } from "./features/profile/EditProfilePage";
+import { SettingsPage } from "./features/settings/SettingsPage";
+import { ServicesHubPage } from "./features/services/ServicesHubPage";
 import { MessagesPage, SpaceChatPage } from "./features/messages/MessagesPage";
 import { SpacesDirectoryPage } from "./features/spaces/SpacesDirectoryPage";
 import { SpaceDetailPage } from "./features/spaces/SpaceDetailPage";
@@ -72,7 +74,7 @@ export default function App() {
             <Route path="explorar" element={<ExplorePage />} />
             <Route path="explorar/buscar" element={<ExplorePage />} />
             <Route path="explorar/publicaciones" element={<ExplorePage />} />
-            <Route path="explorar/videos" element={<ExplorePage initialFilter="juegos" />} />
+            <Route path="explorar/videos" element={<ExplorePage initialFilter="videos" />} />
             <Route path="explorar/videos/:id/comentarios" element={<StitchFrame page="explorar-comentarios" />} />
             <Route path="perfiles" element={<RedirectWithSearch to="/directorio" />} />
             <Route path="u/:id" element={<ProfilePage />} />
@@ -88,7 +90,7 @@ export default function App() {
             <Route path="recompensas/catalogo" element={<StitchFrame page="recompensas-catalogo" />} />
             <Route path="misiones" element={<StitchFrame page="misiones" />} />
             <Route path="planes" element={<RedirectWithSearch to="/planes/vip" />} />
-            <Route path="planes/vip" element={<StitchFrame page="planes-vip" />} />
+            <Route path="planes/vip" element={<ServicesHubPage initialTab="vip" />} />
             <Route path="planes/elite/checkout" element={<StitchFrame page="checkout-elite" />} />
             <Route path="planes/elite/confirmacion" element={<StitchFrame page="pago-vip" />} />
             <Route path="wallet" element={<RequireAuth><StitchFrame page="billetera" /></RequireAuth>} />
@@ -101,19 +103,24 @@ export default function App() {
             <Route path="herramientas" element={<StitchFrame page="herramientas" />} />
             <Route path="herramientas/uid" element={<StitchFrame page="verificador-uid" />} />
             <Route path="herramientas/nick" element={<StitchFrame page="generador-nicks" />} />
-            <Route path="servicios" element={<StitchFrame page="servicios" />} />
+            <Route path="servicios" element={<ServicesHubPage />} />
+            <Route path="servicios/likes" element={<ServicesHubPage initialTab="likes" />} />
+            <Route path="servicios/reapi" element={<ServicesHubPage initialTab="reapi" />} />
             <Route path="servicios/marketplace" element={<StitchFrame page="servicios-marketplace" />} />
             <Route path="soporte" element={<StitchFrame page="soporte" />} />
             <Route path="soporte/arbitraje" element={<StitchFrame page="soporte-arbitraje" />} />
-            <Route path="seguridad" element={<RequireAuth><StitchFrame page="seguridad" /></RequireAuth>} />
+            <Route path="seguridad" element={<RedirectWithSearch to="/ajustes/seguridad" />} />
             <Route path="cuenta" element={<RequireAuth><StitchFrame page="cuenta" /></RequireAuth>} />
             <Route path="cuenta/editar" element={<RequireAuth><EditProfilePage /></RequireAuth>} />
             <Route path="cuenta/entrar" element={<Navigate to="/entrar" replace />} />
             <Route path="cuenta/registro" element={<Navigate to="/registro" replace />} />
-            <Route path="ajustes" element={<RequireAuth><StitchFrame page="ajustes" /></RequireAuth>} />
-            <Route path="ajustes/privacidad" element={<RequireAuth><StitchFrame page="ajustes" /></RequireAuth>} />
-            <Route path="ajustes/notificaciones" element={<RequireAuth><StitchFrame page="ajustes" /></RequireAuth>} />
-            <Route path="ajustes/apariencia" element={<RequireAuth><StitchFrame page="ajustes" /></RequireAuth>} />
+            <Route path="ajustes" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+            <Route path="ajustes/cuenta" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+            <Route path="ajustes/privacidad" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+            <Route path="ajustes/notificaciones" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+            <Route path="ajustes/apariencia" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+            <Route path="ajustes/seguridad" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+            <Route path="ajustes/servicios" element={<RequireAuth><SettingsPage /></RequireAuth>} />
 
             <Route path="chat" element={<RequireAuth><MessagesPage /></RequireAuth>} />
             <Route path="chat/:id" element={<RequireAuth><MessagesPage /></RequireAuth>} />

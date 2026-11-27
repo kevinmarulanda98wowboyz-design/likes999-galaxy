@@ -856,7 +856,7 @@ def session_state(
 ) -> dict:
     auth = optional_user(request, session)
     if auth is None:
-        return {"authenticated": False, "user": None, "csrf": ""}
+        return {"authenticated": False, "user": None, "csrf": "", "unread": 0, "unread_messages": 0}
     unread = notifications_mod.unread_count(session, auth.user.id) + int(
         session.execute(
             select(func.count())
@@ -867,11 +867,31 @@ def session_state(
             )
         ).scalar_one()
     )
+    unread_messages = int(
+        session.execute(
+            select(func.count())
+            .select_from(ChatMessage)
+            .join(
+                ConversationParticipant,
+                ConversationParticipant.conversation_id == ChatMessage.conversation_id,
+            )
+            .where(
+                ConversationParticipant.user_id == auth.user.id,
+                ChatMessage.sender_id != auth.user.id,
+                ChatMessage.deleted_at.is_(None),
+                or_(
+                    ConversationParticipant.last_read_at.is_(None),
+                    ChatMessage.created_at > ConversationParticipant.last_read_at,
+                ),
+            )
+        ).scalar_one()
+    )
     return {
         "authenticated": True,
         "user": _self_user(auth.user),
         "csrf": csrf_token(auth.token),
         "unread": unread,
+        "unread_messages": unread_messages,
     }
 
 

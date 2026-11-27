@@ -436,11 +436,11 @@
 .userRow,
 .clanCard {
   padding: 0;
-  border: 0;
-  border-bottom: 1px solid var(--griid-divider);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+  border: 0 !important;
+  border-bottom: 1px solid var(--griid-divider) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 .clanCard {

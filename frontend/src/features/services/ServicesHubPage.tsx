@@ -275,18 +275,16 @@ export function ServicesHubPage({ initialTab = "vip" }: { initialTab?: ServicesT
             ) : (
               <EmptyState icon="workspace_premium" title="Sin planes configurados" body="El backend no devolvió planes comerciales." />
             )}
-            {recommended ? (
+            {recommended && checkoutEnabled ? (
               <GriidButton
                 fullWidth
                 size="lg"
-                disabled={!checkoutEnabled || Boolean(busyPlan)}
+                disabled={Boolean(busyPlan)}
                 loading={busyPlan === recommended.code}
                 onClick={() => void choosePlan(recommended)}
               >
                 <Icon name="bolt" size={20} filled />
-                {checkoutEnabled
-                  ? `Suscribirme a ${recommended.name} ($${recommended.price_usd.toFixed(2)})`
-                  : "Cobro no habilitado"}
+                {`Suscribirme a ${recommended.name} ($${recommended.price_usd.toFixed(2)})`}
               </GriidButton>
             ) : null}
             <div className={styles.vipBenefits}>

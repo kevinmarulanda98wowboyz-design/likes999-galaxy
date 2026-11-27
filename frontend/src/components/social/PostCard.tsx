@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, avatarFor, relative, type Post } from "../../lib/api";
+import { api, avatarFor, postMediaFor, relative, type Post } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { GriidAvatar } from "../../design-system/components/ui/GriidAvatar";
@@ -38,22 +38,37 @@ function authorContext(post: Post): string {
 export function PostCard({
   post,
   onChange,
-  variant = "default"
+  variant = "default",
+  priority = false
 }: {
   post: Post;
   onChange?: (post: Post) => void;
   variant?: "default" | "home";
+  priority?: boolean;
 }) {
   const { user } = useSession();
   const { push } = useToast();
   const navigate = useNavigate();
   const [busy, setBusy] = useState<"react" | "save" | "share" | "">("");
   const [mediaFailed, setMediaFailed] = useState(false);
+  const [mediaLoaded, setMediaLoaded] = useState(false);
+  const mediaRef = useRef<HTMLImageElement>(null);
 
   const update = (patch: Partial<Post>) => onChange?.({ ...post, ...patch });
   const detailPath = `/p/${post.id}`;
-  const media = post.clip_poster_url || post.media_url;
+  const media = postMediaFor(post.clip_poster_url || post.media_url);
   const isHome = variant === "home";
+
+  useEffect(() => {
+    setMediaLoaded(false);
+    setMediaFailed(false);
+    const image = mediaRef.current;
+    if (image?.complete) {
+      if (image.naturalWidth > 0) setMediaLoaded(true);
+      else setMediaFailed(true);
+    }
+  }, [media]);
+
   const clipDuration = durationLabel(post.clip_seconds);
 
   const requireSession = () => {
@@ -205,12 +220,21 @@ export function PostCard({
           aria-label="Abrir publicación"
         >
           <img
-            className={styles.media}
+            ref={mediaRef}
+            className={`${styles.media} ${mediaLoaded ? styles.mediaLoaded : styles.mediaLoading}`.trim()}
             src={media}
             alt=""
-            loading="lazy"
+            loading={priority ? "eager" : "lazy"}
+            decoding="async"
+            onLoad={() => setMediaLoaded(true)}
             onError={() => setMediaFailed(true)}
           />
+          {!mediaLoaded ? (
+            <span className={styles.mediaPlaceholder} aria-hidden="true">
+              <Icon name="image" size={28} />
+              <span>Cargando imagen</span>
+            </span>
+          ) : null}
         </Link>
       ) : mediaFailed ? (
         <div className={styles.mediaFallback} role="img" aria-label="Imagen no disponible">

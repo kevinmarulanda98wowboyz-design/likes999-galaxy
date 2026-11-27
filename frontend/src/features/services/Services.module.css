@@ -677,16 +677,18 @@
 .vipBenefitGrid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  column-gap: var(--griid-space-md);
+  border-top: 1px solid var(--griid-divider);
 }
 
 .vipBenefitGrid > span {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: var(--griid-space-xs);
-  border-radius: var(--griid-radius-sm);
-  background: var(--griid-surface-container-high);
+  padding: 9px 0;
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
   color: var(--griid-on-surface);
   font-family: var(--griid-font-body);
   font-size: var(--griid-fs-body-xs);

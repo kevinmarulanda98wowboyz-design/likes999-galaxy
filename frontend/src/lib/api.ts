@@ -544,8 +544,14 @@ export const avatarFor = (user?: Partial<User> | null, seed = 1) => {
   const raw = user?.avatar || "";
   if (raw.startsWith("/") || raw.startsWith("http") || raw.startsWith("data:")) return raw;
   const id = Number(user?.id || seed);
-  return asset(`avatar-${(id % 5) + 1}.png`);
+  return asset(`avatar-${(id % 5) + 1}-sm.jpg`);
 };
+
+export const postMediaFor = (url?: string) => {
+  if (!url) return "";
+  return /\/assets\/stitch\/avatar-[1-5]\.png$/.test(url) ? url.replace(/\.png$/, "-md.jpg") : url;
+};
+
 export const coverFor = (user?: Partial<User> | null) => {
   const raw = user?.cover || "";
   if (raw.startsWith("/") || raw.startsWith("http") || raw.startsWith("data:")) return raw;

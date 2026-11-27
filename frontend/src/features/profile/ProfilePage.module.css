@@ -805,23 +805,23 @@
 
 .connectionCard {
   padding: var(--griid-space-md) var(--griid-margin);
-  border: 0;
-  border-bottom: 1px solid var(--griid-divider);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+  border: 0 !important;
+  border-bottom: 1px solid var(--griid-divider) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 .connectionLink:last-child .connectionCard {
-  border-bottom: 0;
+  border-bottom: 0 !important;
 }
 
 .connectionRow {
-  border: 0;
-  border-bottom: 1px solid var(--griid-divider);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+  border: 0 !important;
+  border-bottom: 1px solid var(--griid-divider) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 .connectionUser {
@@ -830,8 +830,8 @@
 
 .infoCard {
   padding: 0 var(--griid-margin);
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }

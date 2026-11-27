@@ -380,8 +380,8 @@ export function HomePage() {
               {filter === "videos" && videosQuery.isLoading ? (
                 <GriidSkeleton width="100%" height={220} />
               ) : filteredFeed.length ? (
-                filteredFeed.map((post) => (
-                  <PostCard key={post.id} post={post} onChange={updatePost} variant="home" />
+                filteredFeed.map((post, index) => (
+                  <PostCard key={post.id} post={post} onChange={updatePost} variant="home" priority={index < 3} />
                 ))
               ) : (
                 <EmptyState

@@ -121,7 +121,7 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(0deg, var(--griid-surface-lowest) 0%, rgba(14, 14, 16, 0.58) 52%, rgba(14, 14, 16, 0.08) 100%),
+    linear-gradient(0deg, rgba(8, 8, 10, 0.94) 0%, rgba(14, 14, 16, 0.58) 52%, rgba(14, 14, 16, 0.08) 100%),
     linear-gradient(90deg, rgba(14, 14, 16, 0.9) 0%, rgba(14, 14, 16, 0.28) 68%, rgba(14, 14, 16, 0.06) 100%);
 }
 
@@ -190,7 +190,7 @@
 
 .eventTitle {
   margin: 0;
-  color: var(--griid-on-surface);
+  color: var(--griid-on-media);
   font-family: var(--griid-font-head);
   font-size: var(--griid-fs-headline-xl-mobile);
   font-weight: 800;
@@ -203,7 +203,7 @@
   display: -webkit-box;
   overflow: hidden;
   margin: 0;
-  color: var(--griid-on-surface-variant);
+  color: var(--griid-on-media-muted);
   font-family: var(--griid-font-body);
   font-size: var(--griid-fs-body-sm);
   line-height: var(--griid-lh-body-sm);
@@ -225,7 +225,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--griid-space-sm);
-  color: var(--griid-on-surface);
+  color: var(--griid-on-media);
   font-family: var(--griid-font-head);
   font-size: var(--griid-fs-label-sm);
   font-weight: 600;
@@ -544,11 +544,11 @@
 /* GRIID 2.0 — inicio continuo: hero y atajos sin tarjetas flotantes. */
 .eventCard {
   margin-inline: calc(-1 * var(--griid-margin));
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 .eventMedia {
@@ -600,5 +600,9 @@
 @media (min-width: 760px) {
   .quickCard {
     flex: 1 1 0;
+  }
+
+  .quickHint {
+    display: none;
   }
 }

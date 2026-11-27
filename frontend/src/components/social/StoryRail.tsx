@@ -77,7 +77,7 @@ export function StoryRail({
           >
             <span className={`${styles.ring} ${story.viewed ? styles.ringViewed : RINGS[index % RINGS.length]}`.trim()}>
               <span className={styles.imageWrap}>
-                <img className={styles.image} src={storyImage(story)} alt="" loading="lazy" />
+                <img className={styles.image} src={storyImage(story)} alt="" />
               </span>
               {!story.viewed ? (
                 <span className={styles.addBadge} aria-hidden="true">

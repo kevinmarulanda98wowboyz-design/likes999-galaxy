@@ -31,8 +31,12 @@
 }
 
 .button:disabled {
+  border-color: var(--griid-chrome-border);
+  background: var(--griid-surface-container-high);
+  color: var(--griid-on-surface-variant);
+  box-shadow: none;
   cursor: not-allowed;
-  opacity: var(--griid-state-disabled);
+  opacity: 1;
 }
 
 .primary {
@@ -412,6 +416,15 @@
   border-radius: inherit;
   object-fit: cover;
   background: var(--griid-surface-container);
+  transition: opacity 180ms ease;
+}
+
+.avatarImageLoading {
+  opacity: 0;
+}
+
+.avatarImageLoaded {
+  opacity: 1;
 }
 
 .avatarGold { background: linear-gradient(135deg, var(--griid-primary), var(--griid-primary-container)); box-shadow: var(--griid-glow-gold); }
@@ -421,6 +434,7 @@
 .avatarPlain { padding: 0; background: transparent; }
 
 .avatarWrap {
+  position: relative;
   display: flex;
   width: 100%;
   height: 100%;
@@ -428,6 +442,18 @@
   justify-content: center;
   overflow: hidden;
   border-radius: var(--griid-radius-pill);
+}
+
+.avatarFallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--griid-surface-container);
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-head);
+  font-weight: 700;
+  line-height: 1;
 }
 
 .card {

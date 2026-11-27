@@ -205,13 +205,14 @@
   --griid-state-pressed: rgba(0, 0, 0, 0.09);
   --griid-focus-ring: 0 0 0 2px var(--griid-surface), 0 0 0 4px var(--griid-primary);
   --griid-error-border: rgba(185, 28, 28, 0.3);
+  --griid-on-media: #ffffff;
   --griid-on-media-muted: #e4e6eb;
   --griid-story-gradient-from: #292524;
   --griid-story-gradient-to: #0c0a09;
 }
 
 .material-symbols-outlined {
-  font-family: "Material Symbols Outlined";
+  font-family: "Material Symbols Outlined" !important;
   font-weight: normal;
   font-style: normal;
   font-size: 24px;

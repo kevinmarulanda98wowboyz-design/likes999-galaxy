@@ -316,6 +316,25 @@
   padding: 0;
 }
 
+@media (min-width: 900px) {
+  .main {
+    max-width: 720px;
+    margin-inline: auto;
+  }
+
+  .headerInner {
+    width: 100%;
+    max-width: 1100px;
+    margin-inline: auto;
+  }
+
+  .navInner {
+    width: 100%;
+    max-width: 720px;
+    margin-inline: auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .create {
     transition: none;
@@ -351,5 +370,15 @@
   .profile {
     width: 32px;
     height: 32px;
+  }
+}
+
+@media (max-width: 360px) {
+  .navItem {
+    font-size: var(--griid-fs-label-xs);
+  }
+
+  .navLabel {
+    letter-spacing: -0.02em;
   }
 }

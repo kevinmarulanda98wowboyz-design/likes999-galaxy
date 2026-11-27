@@ -16,6 +16,10 @@ import { SpacesDirectoryPage } from "./features/spaces/SpacesDirectoryPage";
 import { SpaceDetailPage } from "./features/spaces/SpaceDetailPage";
 import { SpaceAdminPage } from "./features/spaces/SpaceAdminPage";
 import { CreateSpacePage } from "./features/spaces/CreateSpacePage";
+import { TournamentsDirectoryPage } from "./features/tournaments/TournamentsDirectoryPage";
+import { TournamentDetailPage } from "./features/tournaments/TournamentDetailPage";
+import { TournamentRegisterPage } from "./features/tournaments/TournamentRegisterPage";
+import { TournamentLobbyPage } from "./features/tournaments/TournamentLobbyPage";
 import { NotFoundPage } from "./features/not-found/NotFoundPage";
 import { AuthPage } from "./pages/Auth";
 import { CreatePage } from "./griid/pages/Create";
@@ -131,10 +135,10 @@ export default function App() {
             <Route path="grupos/:id/panel" element={<RequireAuth><SpaceAdminPage /></RequireAuth>} />
             <Route path="clanes/:id/panel" element={<RequireAuth><SpaceAdminPage /></RequireAuth>} />
 
-            <Route path="torneos" element={<StitchFrame page="torneos" />} />
-            <Route path="torneos/:slug" element={<StitchFrame page="torneo-detalle" />} />
-            <Route path="torneos/:slug/inscripcion" element={<RequireAuth><StitchFrame page="inscripcion-escuadra" /></RequireAuth>} />
-            <Route path="torneos/:slug/lobby" element={<RequireAuth><StitchFrame page="lobby-torneo" /></RequireAuth>} />
+            <Route path="torneos" element={<TournamentsDirectoryPage />} />
+            <Route path="torneos/:slug" element={<TournamentDetailPage />} />
+            <Route path="torneos/:slug/inscripcion" element={<RequireAuth><TournamentRegisterPage /></RequireAuth>} />
+            <Route path="torneos/:slug/lobby" element={<RequireAuth><TournamentLobbyPage /></RequireAuth>} />
 
             <Route path="api-reventa" element={<RequireAuth><StitchFrame page="api-reventa" /></RequireAuth>} />
             <Route path="vendedores" element={<Navigate to="/api-reventa" replace />} />

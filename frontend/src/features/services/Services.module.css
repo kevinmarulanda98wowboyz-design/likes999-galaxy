@@ -704,3 +704,85 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* GRIID 2.0 — VIP y servicios como secciones continuas. */
+.page {
+  max-width: none;
+  margin: 0;
+}
+
+.vipSubbar {
+  padding: var(--griid-space-sm) 0;
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+}
+
+.vipPlanStack,
+.planGrid,
+.resellerPlans {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  border-top: 1px solid var(--griid-divider);
+}
+
+.vipPlanCard,
+.summaryCard,
+.likesCard,
+.loginCard,
+.resellerPlan {
+  padding: var(--griid-space-md) 0;
+  border: 0 !important;
+  border-bottom: 1px solid var(--griid-divider) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.vipPlanFeatured {
+  border: 0 !important;
+  border-bottom: 1px solid var(--griid-divider) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.vipPlanPriceRow {
+  padding: var(--griid-space-sm) 0;
+  border: 0;
+  border-top: 1px solid var(--griid-divider);
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.vipBenefits {
+  padding: var(--griid-space-md) 0;
+  border: 0;
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+}
+
+.metricGrid {
+  gap: 0;
+}
+
+.metricGrid > div {
+  border: 0;
+  border-right: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+}
+
+.metricGrid > div:last-child {
+  border-right: 0;
+}
+
+.likesTable {
+  border-top: 1px solid var(--griid-divider);
+}
+
+.loginCard {
+  padding: var(--griid-space-xl) 0;
+}

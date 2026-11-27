@@ -119,3 +119,87 @@
 .skeletonLine{width:72%}.skeletonLineShort{width:48%}.skeletonLineTiny{width:92%;height:9px}
 @media (min-width:760px){.featuredCard{min-height:420px}.featuredTitle{font-size:var(--griid-fs-headline-xl);line-height:var(--griid-lh-headline-xl)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{min-height:360px}.heroContent h1{font-size:var(--griid-fs-headline-xl);line-height:var(--griid-lh-headline-xl)}}
 @media (max-width:380px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.infoGrid{grid-template-columns:minmax(0,1fr)}.featuredTitle,.heroContent h1{font-size:var(--griid-fs-headline-md);line-height:var(--griid-lh-headline-md)}}
+
+/* GRIID 2.0 — torneos continuos, sin tarjetas flotantes. */
+.page {
+  max-width: none;
+  margin: 0;
+}
+
+.featuredCard,
+.hero {
+  margin-inline: calc(-1 * var(--griid-margin));
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.card,
+.skeletonCard {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  border: 0;
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.cardBanner,
+.cardFeatured .cardBanner {
+  height: 100%;
+  min-height: 96px;
+}
+
+.cardBody {
+  padding: var(--griid-space-md) 0;
+}
+
+.stats,
+.countdown,
+.infoGrid,
+.capacity,
+.description,
+.formSection,
+.registerSummary,
+.registrationState,
+.participantCount,
+.blockedNote {
+  border: 0;
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.stats,
+.countdown,
+.infoGrid {
+  gap: 0;
+}
+
+.stat,
+.countdown span,
+.infoItem {
+  background: transparent;
+  border-bottom: 1px solid var(--griid-divider);
+}
+
+.infoGrid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.description h3,
+.formSection h2 {
+  padding-bottom: var(--griid-space-xs);
+  border-bottom: 1px solid var(--griid-divider);
+}
+
+.actionRow {
+  padding: var(--griid-space-sm) 0;
+}

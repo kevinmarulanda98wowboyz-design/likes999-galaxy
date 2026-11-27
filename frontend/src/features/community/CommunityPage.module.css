@@ -141,6 +141,13 @@
   gap: var(--griid-space-md);
 }
 
+.postList {
+  gap: 0;
+  margin-inline: calc(-1 * var(--griid-margin));
+  border-top: 1px solid var(--griid-divider);
+  background: var(--griid-surface);
+}
+
 .skeletonComposer {
   display: flex;
   align-items: center;
@@ -379,5 +386,74 @@
   line-height: var(--griid-lh-label-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* GRIID 2.0 — comunidad continua, sin tarjetas flotantes. */
+.hub {
+  gap: 0;
+  border-top: 1px solid var(--griid-divider);
+  border-bottom: 1px solid var(--griid-divider);
+}
+
+.hubCard {
+  flex-direction: row;
+  align-items: center;
+  padding: var(--griid-space-sm) var(--griid-space-xs);
+  border: 0;
+  border-right: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+}
+
+.hubCard:last-child {
+  border-right: 0;
+}
+
+.hubCard:hover {
+  border-color: var(--griid-divider);
+  background: var(--griid-state-hover);
+}
+
+.hubIcon {
+  width: 32px;
+  height: 32px;
+}
+
+.hubCopy small {
+  display: none;
+}
+
+.composer {
+  padding: var(--griid-space-sm) 0;
+  border: 0;
+  border-top: 1px solid var(--griid-divider);
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.userRow,
+.clanCard {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.clanCard {
+  padding: var(--griid-space-md) 0;
+}
+
+.userLink {
+  padding: var(--griid-space-md) 0;
+}
+
+.userList,
+.clanList,
+.searchResults {
+  gap: 0;
 }
 

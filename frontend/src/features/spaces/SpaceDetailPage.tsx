@@ -255,7 +255,7 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
                   <span className={styles.panelHint}>{posts.length} recientes</span>
                 </div>
                 {posts.length ? (
-                  <div className={styles.loading}>
+                  <div className={styles.postList}>
                     {posts.map((post) => <PostCard post={post} key={post.id} />)}
                   </div>
                 ) : (

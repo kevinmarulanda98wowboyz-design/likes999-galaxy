@@ -270,7 +270,10 @@
 .feed {
   display: flex;
   flex-direction: column;
-  gap: var(--griid-space-md);
+  gap: 0;
+  margin-inline: calc(-1 * var(--griid-margin));
+  border-top: 1px solid var(--griid-divider);
+  background: var(--griid-surface);
 }
 
 .errorWrap {
@@ -516,5 +519,86 @@
 @media (min-width: 760px) {
   .quickCard {
     flex-basis: 240px;
+  }
+}
+
+:global(:root[data-theme="light"]) .eventScrim {
+  background:
+    linear-gradient(0deg, rgba(10, 10, 12, 0.96) 0%, rgba(10, 10, 12, 0.62) 52%, rgba(10, 10, 12, 0.12) 100%),
+    linear-gradient(90deg, rgba(10, 10, 12, 0.92) 0%, rgba(10, 10, 12, 0.3) 68%, rgba(10, 10, 12, 0.06) 100%);
+}
+
+:global(:root[data-theme="light"]) .eventTitle,
+:global(:root[data-theme="light"]) .eventMeta {
+  color: #ffffff;
+}
+
+:global(:root[data-theme="light"]) .eventBody {
+  color: #e5e7eb;
+}
+
+:global(:root[data-theme="light"]) .eventKicker {
+  color: #fbbf24;
+}
+
+/* GRIID 2.0 — inicio continuo: hero y atajos sin tarjetas flotantes. */
+.eventCard {
+  margin-inline: calc(-1 * var(--griid-margin));
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.eventMedia {
+  height: 228px;
+  border-radius: 0;
+}
+
+.quickSection {
+  margin-top: var(--griid-space-sm);
+}
+
+.quickTrack {
+  gap: 0;
+  padding: 0;
+  border-top: 1px solid var(--griid-divider);
+  border-bottom: 1px solid var(--griid-divider);
+}
+
+.quickCard {
+  min-height: 76px;
+  flex: 0 0 46%;
+  padding: var(--griid-space-sm) var(--griid-space-md);
+  border: 0;
+  border-right: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.quickCard:last-child {
+  border-right: 0;
+}
+
+.quickCard:hover {
+  border-color: var(--griid-divider);
+  transform: none;
+  background: var(--griid-state-hover);
+}
+
+.quickIcon {
+  width: 38px;
+  height: 38px;
+}
+
+.quickDots {
+  display: none;
+}
+
+@media (min-width: 760px) {
+  .quickCard {
+    flex: 1 1 0;
   }
 }

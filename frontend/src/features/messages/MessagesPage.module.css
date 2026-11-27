@@ -796,3 +796,90 @@
     max-width: 92%;
   }
 }
+
+/* GRIID 2.0 — mensajes continuos, sin paneles flotantes. */
+.layout {
+  gap: 0;
+  border-top: 1px solid var(--griid-divider);
+}
+
+.inbox,
+.thread {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.inbox {
+  border-right: 1px solid var(--griid-divider);
+}
+
+.inboxHead {
+  padding: var(--griid-space-md) 0 var(--griid-space-sm);
+}
+
+.search {
+  margin: 0;
+}
+
+.filters {
+  padding: var(--griid-space-sm) 0;
+}
+
+.conversationRow {
+  padding: var(--griid-space-md) 0;
+  border-bottom: 1px solid var(--griid-divider);
+}
+
+.people {
+  padding: var(--griid-space-sm) 0;
+  border-bottom: 1px solid var(--griid-divider);
+  background: transparent;
+}
+
+.threadHead {
+  padding: var(--griid-space-sm) 0;
+  border-bottom: 1px solid var(--griid-divider);
+  background: transparent;
+}
+
+.threadBody,
+.groupMessages {
+  padding: var(--griid-space-md) 0;
+  background: transparent;
+}
+
+.composer {
+  padding: var(--griid-space-sm) 0;
+  border-top: 1px solid var(--griid-divider);
+  background: transparent;
+}
+
+.groupThread {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.groupTopbar {
+  padding-bottom: var(--griid-space-sm);
+  border-bottom: 1px solid var(--griid-divider);
+}
+
+.memberRail {
+  padding: var(--griid-space-sm) 0;
+  border-bottom: 1px solid var(--griid-divider);
+}
+
+.limitNote {
+  padding-top: var(--griid-space-sm);
+  border-top: 1px solid var(--griid-divider);
+}
+
+@media (max-width: 899px) {
+  .inbox {
+    border-right: 0;
+  }
+}

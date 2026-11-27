@@ -372,6 +372,8 @@ export function HomePage() {
               <EventEmpty />
             )}
 
+            <QuickAccessCarousel />
+
             <FeedFilters value={filter} onChange={setFilter} />
 
             <section className={styles.feed} aria-label="Publicaciones de la comunidad" data-testid="home-feed">
@@ -401,7 +403,6 @@ export function HomePage() {
           </>
         )}
       </div>
-      <QuickAccessCarousel />
       <HomeFooter />
     </GriidAppShell>
   );

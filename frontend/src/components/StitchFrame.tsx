@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { api, avatarFor, coverFor, type Conversation, type Space, type User } from "../lib/api";
 import { useSession } from "../lib/session";
+import { useTheme } from "../lib/theme";
 import { useToast } from "../lib/toast";
 import { GriidAppShell, activeFromPath } from "../design-system";
 const STITCH_MODULES = import.meta.glob("../stitch/*.html", {
@@ -25,6 +26,71 @@ const PAGE_ALIASES: Record<string, string> = {
 for (const [alias, target] of Object.entries(PAGE_ALIASES)) {
   if (PAGES[target]) PAGES[alias] = PAGES[target];
 }
+
+const ROOT_STITCH_PAGES = new Set([
+  "inicio",
+  "comunidad",
+  "explorar",
+  "perfiles",
+  "torneos",
+  "grupos",
+  "clanes",
+  "planes",
+  "servicios",
+  "chat-inbox"
+]);
+
+const STITCH_TITLES: Record<string, string> = {
+  "ajustes": "Ajustes",
+  "api-reventa": "API Reventa",
+  "billetera": "Billetera",
+  "chat": "Conversación",
+  "chat-inbox": "Mensajes",
+  "clan": "Clan",
+  "crear": "Crear",
+  "crear-clan": "Crear clan",
+  "crear-grupo": "Crear grupo",
+  "cuenta": "Cuenta",
+  "detalle-referido": "Detalle de referido",
+  "directorio": "Directorio",
+  "directorio-ranking": "Ranking",
+  "editar-perfil": "Editar perfil",
+  "explorar-comentarios": "Comentarios",
+  "explorar-publicaciones": "Publicaciones",
+  "explorar-videos": "Videos",
+  "generador-nicks": "Generador de nicks",
+  "grupo": "Grupo",
+  "grupos": "Grupos",
+  "herramientas": "Herramientas",
+  "historial": "Historial",
+  "inscripcion-escuadra": "Inscripción",
+  "lobby-torneo": "Lobby del torneo",
+  "misiones": "Misiones",
+  "notificaciones": "Notificaciones",
+  "notificaciones-centro": "Centro de notificaciones",
+  "pago-vip": "Pago VIP",
+  "panel-lider": "Panel del líder",
+  "perfil-conexiones": "Conexiones",
+  "perfil-potenciador": "Potenciar cuenta",
+  "perfil-publico": "Perfil",
+  "perfil-referidos": "Referidos",
+  "perfil-trofeos": "Trofeos",
+  "perfiles": "Perfiles",
+  "planes": "Planes",
+  "planes-vip": "Planes VIP",
+  "recompensas": "Recompensas",
+  "recompensas-catalogo": "Catálogo de recompensas",
+  "retiro-fondos": "Retiro de fondos",
+  "seguridad": "Seguridad",
+  "servicios": "Servicios",
+  "servicios-marketplace": "Marketplace",
+  "soporte": "Soporte",
+  "soporte-arbitraje": "Arbitraje",
+  "space-chat": "Chat del grupo",
+  "torneo-detalle": "Torneo",
+  "torneos": "Torneos",
+  "verificador-uid": "Verificador UID"
+};
 
 export type StitchPage = string;
 
@@ -110,17 +176,17 @@ function ProfileImageDialog({
 
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.78)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div style={{ width: "min(420px, 100%)", background: "#17171b", border: "1px solid #3a3a42", borderRadius: 18, padding: 18, color: "#e5e1e4", boxShadow: "0 20px 60px rgba(0,0,0,.6)" }}>
-        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>{kind === "avatar" ? "Cambiar foto de perfil" : "Cambiar portada"}</h2>
-        <p style={{ margin: "6px 0 14px", fontSize: 13, color: "#b9b3aa" }}>JPG, PNG, WebP o GIF. Máximo 5 MB.</p>
-        <div style={{ height: kind === "avatar" ? 180 : 140, borderRadius: 14, overflow: "hidden", background: "#0e0e10", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <div style={{ width: "min(420px, 100%)", background: "var(--griid-surface-container)", border: "var(--griid-border-subtle)", borderRadius: "var(--griid-radius)", padding: 18, color: "var(--griid-on-surface)", boxShadow: "var(--griid-shadow-md)" }}>
+        <h2 style={{ margin: 0, fontSize: "var(--griid-fs-headline-sm)", fontWeight: 700 }}>{kind === "avatar" ? "Cambiar foto de perfil" : "Cambiar portada"}</h2>
+        <p style={{ margin: "6px 0 14px", fontSize: "var(--griid-fs-body-sm)", color: "var(--griid-on-surface-variant)" }}>JPG, PNG, WebP o GIF. Máximo 5 MB.</p>
+        <div style={{ height: kind === "avatar" ? 180 : 140, borderRadius: "var(--griid-radius-sm)", overflow: "hidden", background: "var(--griid-surface-lowest)", display: "flex", alignItems: "center", justifyContent: "center" }}>
           <img src={preview || current} alt="" style={{ width: "100%", height: "100%", objectFit: kind === "avatar" ? "cover" : "cover" }} />
         </div>
         <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" style={{ display: "none" }} onChange={(event) => choose(event.target.files?.[0] || null)} />
         <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
-          <button type="button" onClick={onClose} disabled={busy} style={{ flex: 1, padding: "10px 12px", borderRadius: 12, border: "1px solid #3a3a42", background: "transparent", color: "#e5e1e4", cursor: "pointer" }}>Cancelar</button>
-          <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} style={{ flex: 1, padding: "10px 12px", borderRadius: 12, border: "1px solid #3a3a42", background: "#232329", color: "#e5e1e4", cursor: "pointer" }}>Elegir otra</button>
-          <button type="button" onClick={() => void confirm()} disabled={busy || !file} style={{ flex: 1, padding: "10px 12px", borderRadius: 12, border: 0, background: busy ? "#6b4b12" : "#f59e0b", color: "#1b1200", fontWeight: 700, cursor: "pointer" }}>{busy ? "Guardando..." : "Confirmar"}</button>
+          <button type="button" onClick={onClose} disabled={busy} style={{ flex: 1, padding: "10px 12px", borderRadius: "var(--griid-radius-sm)", border: "var(--griid-border-strong)", background: "transparent", color: "var(--griid-on-surface)", cursor: "pointer" }}>Cancelar</button>
+          <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} style={{ flex: 1, padding: "10px 12px", borderRadius: "var(--griid-radius-sm)", border: "var(--griid-border-strong)", background: "var(--griid-surface-high)", color: "var(--griid-on-surface)", cursor: "pointer" }}>Elegir otra</button>
+          <button type="button" onClick={() => void confirm()} disabled={busy || !file} style={{ flex: 1, padding: "10px 12px", borderRadius: "var(--griid-radius-sm)", border: 0, background: busy ? "var(--griid-primary-container)" : "var(--griid-primary)", color: "var(--griid-on-primary)", fontWeight: 700, cursor: "pointer" }}>{busy ? "Guardando..." : "Confirmar"}</button>
         </div>
       </div>
     </div>
@@ -129,6 +195,7 @@ function ProfileImageDialog({
 
 export function StitchFrame({ page }: { page: StitchPage }) {
   const { user, logout } = useSession();
+  const { theme } = useTheme();
   const { push } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -139,6 +206,72 @@ export function StitchFrame({ page }: { page: StitchPage }) {
   const [profileView, setProfileView] = useState<Awaited<ReturnType<typeof api.profile>> | null>(null);
   const [profileEdit, setProfileEdit] = useState<"avatar" | "cover" | null>(null);
   const rawDoc = useMemo(() => PAGES[page] ?? "", [page]);
+  const themedDoc = useMemo(() => {
+    const edgeCss = `
+      <style id="griid-edge">
+        :root { --griid-surface: #131315; --griid-on-surface: #e5e1e4; --griid-divider: rgba(255, 255, 255, 0.09); }
+        html.light { --griid-surface: #f0f2f5; --griid-on-surface: #1c1e21; --griid-divider: #e4e6eb; }
+        html, body { width: 100% !important; min-height: 100dvh !important; background: var(--griid-surface) !important; color: var(--griid-on-surface) !important; }
+        body { overscroll-behavior: contain; }
+        main { width: 100% !important; max-width: none !important; margin: 0 !important; }
+        /* Una sola barra contextual: la del shell. */
+        main > div > div:first-child:has([data-back]),
+        main > div > header:first-child,
+        main > header:first-child { display: none !important; }
+        body > nav, main > nav, main nav[class*="fixed"], [class*="bottom-nav"] { display: none !important; }
+        /* Las tarjetas con padding se convierten en filas continuas. */
+        [class*="rounded-xl"][class*="bg-surface-container"][class*="p-"],
+        [class*="rounded-lg"][class*="bg-surface-container"][class*="p-"],
+        [class*="rounded-2xl"][class*="bg-surface-container"][class*="p-"],
+        [class*="rounded-xl"][class*="bg-surface-low"][class*="p-"],
+        [class*="rounded-lg"][class*="bg-surface-low"][class*="p-"],
+        [class*="rounded-xl"][class*="bg-gradient-to"][class~="p-4"],
+        [class*="rounded-xl"][class*="bg-gradient-to"][class~="p-5"],
+        [class*="rounded-xl"][class*="bg-gradient-to"][class~="p-6"],
+        [class*="rounded-2xl"][class*="bg-gradient-to"][class~="p-4"],
+        [class*="rounded-2xl"][class*="bg-gradient-to"][class~="p-5"],
+        [class*="rounded-2xl"][class*="bg-gradient-to"][class~="p-6"],
+        [class*="rounded-3xl"][class*="bg-gradient-to"][class~="p-4"],
+        [class*="rounded-3xl"][class*="bg-gradient-to"][class~="p-5"],
+        [class*="rounded-3xl"][class*="bg-gradient-to"][class~="p-6"] {
+          background: transparent !important;
+          border-radius: 0 !important;
+          box-shadow: none !important;
+          border-bottom: 1px solid var(--griid-divider) !important;
+        }
+        [class*="rounded-xl"][class*="bg-surface-container"]:not([class*="p-"]),
+        [class*="rounded-lg"][class*="bg-surface-container"]:not([class*="p-"]),
+        [class*="rounded-2xl"][class*="bg-surface-container"]:not([class*="p-"]) {
+          border-radius: 0 !important;
+          box-shadow: none !important;
+        }
+        [class*="shadow-md"], [class*="shadow-lg"], [class*="shadow-xl"] { box-shadow: none !important; }
+        div[class*="flex-col"][class*="gap-space-md"]:has(> [class*="rounded-xl"][class*="bg-surface-container"]),
+        div[class*="flex-col"][class*="gap-space-sm"]:has(> [class*="rounded-xl"][class*="bg-surface-container"]) { gap: 0 !important; }
+        [class*="px-margin"] { padding-left: 16px !important; padding-right: 16px !important; }
+        [class*="rounded-full"] img, img[class*="rounded-full"], video[class*="rounded"] { border-radius: inherit !important; }
+      </style>
+    `;
+    const lightCss = theme === "light" ? `
+      <style id="griid-light-theme">
+        html.light, html.light body { background-color: #f0f2f5 !important; color: #1c1e21 !important; }
+        html.light .bg-surface { background-color: #f0f2f5 !important; }
+        html.light [class*="bg-surface-container"], html.light [class*="bg-surface-low"], html.light [class*="bg-surface-high"] { background-color: #ffffff !important; }
+        html.light [class*="text-on-surface-variant"] { color: #65676b !important; opacity: 1 !important; }
+        html.light [class*="text-on-surface"] { color: #1c1e21 !important; opacity: 1 !important; }
+        html.light [class*="text-primary"] { color: #b45309 !important; opacity: 1 !important; }
+        html.light [class*="text-secondary"] { color: #6d28d9 !important; opacity: 1 !important; }
+        html.light [class*="text-tertiary"] { color: #0e7490 !important; opacity: 1 !important; }
+        html.light [class*="text-error"] { color: #b91c1c !important; opacity: 1 !important; }
+        html.light [class*="border-outline"], html.light [class*="border-surface"] { border-color: #e4e6eb !important; }
+        html.light .shadow-md, html.light .shadow-sm, html.light .shadow-lg { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1) !important; }
+        html.light [class*="rounded-xl"][class*="bg-surface-container"][class*="p-"] { background: transparent !important; }
+      </style>
+    ` : "";
+    return rawDoc
+      .replace('<html class="dark"', `<html class="${theme}"`)
+      .replace("</head>", `${edgeCss}${lightCss}</head>`);
+  }, [rawDoc, theme]);
   const wide = useMemo(() => /content="web_dashboard"/i.test(rawDoc), [rawDoc]);
   const chatId = page === "chat" && id ? Number(id) : 0;
   const spaceId = (page === "space-group" || page === "space-clan" || page === "space-chat") && id ? Number(id) : 0;
@@ -869,7 +1002,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
         ref={frameRef}
         className="stitch-frame"
         title={`GRIID 2.0 ${page}`}
-        srcDoc={rawDoc}
+        srcDoc={themedDoc}
       />
       {profileEdit ? (
         <ProfileImageDialog
@@ -884,8 +1017,17 @@ export function StitchFrame({ page }: { page: StitchPage }) {
 
   if (wide) return frame;
 
+  const isRootPage = ROOT_STITCH_PAGES.has(page);
+  const pageTitle = STITCH_TITLES[page] ?? "GRIID";
+
   return (
-    <GriidAppShell active={activeFromPath(location.pathname)} bare>
+    <GriidAppShell
+      active={activeFromPath(location.pathname)}
+      headerVariant={isRootPage ? "hub" : "stack"}
+      title={isRootPage ? undefined : pageTitle}
+      onBack={isRootPage ? undefined : () => navigate(backFallback)}
+      bare
+    >
       {frame}
     </GriidAppShell>
   );

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, avatarFor, coverFor, relative, type Post, type User } from "../../lib/api";
@@ -105,6 +105,36 @@ function Stat({ value, label, accent = false, to }: { value: string; label: stri
   return to ? <Link to={to} className={styles.stat}>{body}</Link> : <div className={styles.stat}>{body}</div>;
 }
 
+function ProfileContextBar({
+  title,
+  subtitle,
+  verified = false,
+  onBack,
+  children
+}: {
+  title: string;
+  subtitle: string;
+  verified?: boolean;
+  onBack: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={styles.subbar}>
+      <button type="button" className={styles.iconButton} onClick={onBack} aria-label="Volver">
+        <Icon name="arrow_back" size={20} />
+      </button>
+      <div className={styles.subbarTitle}>
+        <strong>
+          {title}
+          {verified ? <Icon name="verified" size={15} filled className={styles.verified} /> : null}
+        </strong>
+        <span>{subtitle}</span>
+      </div>
+      <div className={styles.subbarActions}>{children}</div>
+    </div>
+  );
+}
+
 export function ProfilePage() {
   const { id } = useParams();
   const userId = Number(id);
@@ -128,25 +158,36 @@ export function ProfilePage() {
 
   if (!Number.isFinite(userId)) {
     return (
-      <GriidAppShell headerVariant="hub">
-        <ErrorState message="El identificador del perfil no es válido." />
+      <GriidAppShell showHeader={false} bare>
+        <div className={styles.page}>
+          <ProfileContextBar title="Perfil" subtitle="GRIID" onBack={() => navigate(-1)} />
+          <div className={styles.profileState}>
+            <ErrorState message="El identificador del perfil no es válido." />
+          </div>
+        </div>
       </GriidAppShell>
     );
   }
 
   if (query.isLoading) {
     return (
-      <GriidAppShell headerVariant="hub">
-        <div className={styles.page}><ProfileSkeleton /></div>
+      <GriidAppShell showHeader={false} bare>
+        <div className={styles.page}>
+          <ProfileContextBar title="Perfil" subtitle="Cargando..." onBack={() => navigate(-1)} />
+          <div className={styles.profileState}><ProfileSkeleton /></div>
+        </div>
       </GriidAppShell>
     );
   }
 
   if (query.isError || !query.data) {
     return (
-      <GriidAppShell headerVariant="hub">
+      <GriidAppShell showHeader={false} bare>
         <div className={styles.page}>
-          <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
+          <ProfileContextBar title="Perfil" subtitle="GRIID" onBack={() => navigate(-1)} />
+          <div className={styles.profileState}>
+            <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
+          </div>
         </div>
       </GriidAppShell>
     );
@@ -238,52 +279,45 @@ export function ProfilePage() {
   };
 
   return (
-    <GriidAppShell headerVariant="hub">
+    <GriidAppShell showHeader={false} bare>
       <div className={styles.page} data-testid="profile-page">
-        <div className={styles.subbar}>
-          <button type="button" className={styles.iconButton} onClick={() => navigate(-1)} aria-label="Volver">
-            <Icon name="arrow_back" size={20} />
+        <ProfileContextBar
+          title={person.display_name}
+          subtitle={person.is_private ? "Perfil privado" : isOwner ? "Mi perfil" : "Perfil GRIID"}
+          verified={person.is_verified}
+          onBack={() => navigate(-1)}
+        >
+          <button type="button" className={styles.iconButton} onClick={() => void share()} aria-label="Compartir perfil">
+            <Icon name="share" size={19} />
           </button>
-          <div className={styles.subbarTitle}>
-            <strong>
-              {person.display_name}
-              {person.is_verified ? <Icon name="verified" size={15} filled className={styles.verified} /> : null}
-            </strong>
-            <span>{person.is_private ? "Perfil privado" : isOwner ? "Mi perfil" : "Perfil GRIID"}</span>
-          </div>
-          <div className={styles.subbarActions}>
-            <button type="button" className={styles.iconButton} onClick={() => void share()} aria-label="Compartir perfil">
-              <Icon name="share" size={19} />
+          <div className={styles.menuWrap}>
+            <button
+              type="button"
+              className={styles.iconButton}
+              aria-label="Más opciones del perfil"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((current) => !current)}
+            >
+              <Icon name="more_vert" size={20} />
             </button>
-            <div className={styles.menuWrap}>
-              <button
-                type="button"
-                className={styles.iconButton}
-                aria-label="Más opciones del perfil"
-                aria-expanded={menuOpen}
-                onClick={() => setMenuOpen((current) => !current)}
-              >
-                <Icon name="more_vert" size={20} />
-              </button>
-              {menuOpen ? (
-                <div className={styles.menu} role="menu">
-                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); void share(); }}>
-                    <Icon name="content_copy" size={17} />Copiar enlace
+            {menuOpen ? (
+              <div className={styles.menu} role="menu">
+                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); void share(); }}>
+                  <Icon name="content_copy" size={17} />Copiar enlace
+                </button>
+                {isOwner ? (
+                  <Link role="menuitem" to="/cuenta/editar" onClick={() => setMenuOpen(false)}>
+                    <Icon name="edit" size={17} />Editar perfil
+                  </Link>
+                ) : (
+                  <button type="button" role="menuitem" onClick={() => void report()} disabled={busy === "report"}>
+                    <Icon name="flag" size={17} />Reportar perfil
                   </button>
-                  {isOwner ? (
-                    <Link role="menuitem" to="/cuenta/editar" onClick={() => setMenuOpen(false)}>
-                      <Icon name="edit" size={17} />Editar perfil
-                    </Link>
-                  ) : (
-                    <button type="button" role="menuitem" onClick={() => void report()} disabled={busy === "report"}>
-                      <Icon name="flag" size={17} />Reportar perfil
-                    </button>
-                  )}
-                </div>
-              ) : null}
-            </div>
+                )}
+              </div>
+            ) : null}
           </div>
-        </div>
+        </ProfileContextBar>
 
         <div className={styles.cover}>
           <img src={coverFor(person)} alt="" className={styles.coverImage} />
@@ -363,16 +397,18 @@ export function ProfilePage() {
           </div>
         ) : null}
 
-        <GriidTabs
-          value={tab}
-          onChange={(value) => setTab(value as ProfileTab)}
-          ariaLabel="Contenido del perfil"
-          items={[
-            { id: "posts", label: "Publicaciones" },
-            { id: "ficha", label: "Ficha" },
-            { id: "connections", label: "Conexiones" }
-          ]}
-        />
+        <div className={styles.profileBody}>
+          <GriidTabs
+            value={tab}
+            onChange={(value) => setTab(value as ProfileTab)}
+            ariaLabel="Contenido del perfil"
+            className={styles.profileTabs}
+            items={[
+              { id: "posts", label: "Publicaciones" },
+              { id: "ficha", label: "Ficha" },
+              { id: "connections", label: "Conexiones" }
+            ]}
+          />
 
         {data.restricted ? (
           <EmptyState
@@ -422,6 +458,7 @@ export function ProfilePage() {
             </Link>
           </div>
         )}
+        </div>
       </div>
     </GriidAppShell>
   );
@@ -463,7 +500,7 @@ export function ProfileConnectionsPage() {
   });
 
   return (
-    <GriidAppShell headerVariant="hub">
+    <GriidAppShell showHeader={false}>
       <div className={styles.page} data-testid="profile-connections-page">
         <div className={styles.subbar}>
           <Link to={`/u/${userId}`} className={styles.iconButton} aria-label="Volver al perfil">

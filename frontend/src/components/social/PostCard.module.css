@@ -3,9 +3,10 @@
   width: 100%;
   flex-direction: column;
   overflow: hidden;
-  border-radius: var(--griid-radius);
-  background: var(--griid-surface-container);
-  box-shadow: var(--griid-shadow-md);
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: var(--griid-surface);
+  box-shadow: none;
 }
 
 .head {
@@ -165,8 +166,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 12px;
-  background: rgba(42, 42, 44, 0.4);
+  padding: 6px 10px 8px;
+  border-top: 1px solid var(--griid-divider);
+  background: transparent;
 }
 
 .actionGroup {
@@ -240,8 +242,9 @@
 }
 
 .homeCard {
-  border: 1px solid rgba(255, 255, 255, 0.045);
-  background: var(--griid-surface-container);
+  border: 0;
+  border-bottom: 1px solid var(--griid-divider);
+  background: var(--griid-surface);
 }
 
 .homeHead {

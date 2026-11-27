@@ -133,6 +133,7 @@
   --griid-border-subtle: 1px solid rgba(255, 255, 255, 0.08);
   --griid-border-strong: 1px solid rgba(255, 255, 255, 0.14);
   --griid-border-gold: 1px solid rgba(245, 158, 11, 0.35);
+  --griid-divider: rgba(255, 255, 255, 0.09);
   --griid-shadow-card: 0 8px 32px rgba(0, 0, 0, 0.65);
   --griid-shadow-gold: 0 4px 16px rgba(245, 158, 11, 0.35);
   --griid-chrome-bg: rgba(14, 14, 18, 0.9);
@@ -146,6 +147,67 @@
 
   /* P1-A provisional: not present in every master; documented in manifest */
   --griid-text-muted: #8e8a93;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Facebook-inspired light surfaces, still GRIID at the accent level. */
+  --griid-surface: #f0f2f5;
+  --griid-surface-lowest: #ffffff;
+  --griid-surface-low: #f7f8fa;
+  --griid-surface-container-low: #ffffff;
+  --griid-surface-container: #ffffff;
+  --griid-surface-high: #f0f2f5;
+  --griid-surface-container-high: #e4e6eb;
+  --griid-surface-highest: #d8dadf;
+  --griid-surface-variant: #e4e6eb;
+  --griid-surface-bright: #ffffff;
+
+  --griid-primary: #b45309;
+  --griid-primary-container: #d97706;
+  --griid-primary-fixed: #f59e0b;
+  --griid-primary-fixed-dim: #d97706;
+  --griid-on-primary: #ffffff;
+  --griid-on-primary-container: #ffffff;
+  --griid-secondary: #6d28d9;
+  --griid-secondary-container: #ede9fe;
+  --griid-on-secondary: #ffffff;
+  --griid-on-secondary-container: #4c1d95;
+  --griid-tertiary: #0e7490;
+  --griid-tertiary-container: #cffafe;
+  --griid-error: #b91c1c;
+  --griid-error-container: #fee2e2;
+  --griid-on-error-container: #7f1d1d;
+
+  --griid-on-surface: #1c1e21;
+  --griid-on-surface-variant: #65676b;
+  --griid-outline: #8a8d91;
+  --griid-outline-variant: #ced0d4;
+  --griid-on-background: #1c1e21;
+  --griid-text-muted: #65676b;
+
+  --griid-border-subtle: 1px solid #e4e6eb;
+  --griid-border-strong: 1px solid #ced0d4;
+  --griid-border-gold: 1px solid rgba(180, 83, 9, 0.32);
+  --griid-divider: #e4e6eb;
+  --griid-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.1);
+  --griid-shadow-md: 0 2px 12px rgba(0, 0, 0, 0.08);
+  --griid-shadow-header: 0 1px 2px rgba(0, 0, 0, 0.1);
+  --griid-shadow-nav: 0 -1px 2px rgba(0, 0, 0, 0.08);
+  --griid-shadow-gold: 0 4px 14px rgba(180, 83, 9, 0.16);
+  --griid-glow-gold: 0 0 10px rgba(180, 83, 9, 0.18);
+  --griid-glow-violet: 0 0 10px rgba(109, 40, 217, 0.14);
+  --griid-glow-cyan: 0 0 10px rgba(14, 116, 144, 0.14);
+  --griid-chrome-bg: rgba(255, 255, 255, 0.94);
+  --griid-chrome-border: #e4e6eb;
+  --griid-state-hover: rgba(0, 0, 0, 0.05);
+  --griid-state-pressed: rgba(0, 0, 0, 0.09);
+  --griid-focus-ring: 0 0 0 2px var(--griid-surface), 0 0 0 4px var(--griid-primary);
+  --griid-error-border: rgba(185, 28, 28, 0.3);
+  --griid-on-media-muted: #e4e6eb;
+  --griid-story-gradient-from: #292524;
+  --griid-story-gradient-to: #0c0a09;
 }
 
 .material-symbols-outlined {

@@ -128,6 +128,26 @@
   background: linear-gradient(135deg, rgba(8, 48, 66, 0.95), var(--griid-surface-low) 82%);
 }
 
+:root[data-theme="light"] .violet {
+  background: linear-gradient(135deg, #ede9fe, #ffffff 82%);
+}
+
+:root[data-theme="light"] .emerald {
+  background: linear-gradient(135deg, #d1fae5, #ffffff 82%);
+}
+
+:root[data-theme="light"] .gold {
+  background: linear-gradient(135deg, #fef3c7, #ffffff 82%);
+}
+
+:root[data-theme="light"] .cyan {
+  background: linear-gradient(135deg, #cffafe, #ffffff 82%);
+}
+
+:root[data-theme="light"] .featureIcon {
+  background: rgba(0, 0, 0, 0.05);
+}
+
 .featureIcon {
   position: relative;
   z-index: 1;
@@ -263,6 +283,14 @@
 
 .recommendCommunity {
   background: linear-gradient(90deg, rgba(23, 10, 42, 0.9), var(--griid-surface-container) 82%);
+}
+
+:root[data-theme="light"] .recommendCommunity {
+  background: linear-gradient(90deg, #f5f3ff, #ffffff 82%);
+}
+
+:root[data-theme="light"] .recommendIcon {
+  background: linear-gradient(135deg, #fef3c7, #ffffff);
 }
 
 .recommendIcon,
@@ -465,6 +493,13 @@
   gap: var(--griid-space-sm);
 }
 
+.postList {
+  gap: 0;
+  margin-inline: calc(-1 * var(--griid-margin));
+  border-top: 1px solid var(--griid-divider);
+  background: var(--griid-surface);
+}
+
 .userRow {
   padding: 0;
   overflow: hidden;
@@ -642,4 +677,109 @@
   .creatorCard {
     transition: none;
   }
+}
+
+/* GRIID 2.0 — explorar continuo, sin tarjetas flotantes. */
+.featureCard {
+  min-height: 0;
+  padding: var(--griid-space-md) 0;
+  border: 0;
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none;
+}
+
+.featureCard::after {
+  display: none;
+}
+
+.featureCard:hover {
+  border-color: transparent;
+  background: transparent !important;
+  transform: none;
+}
+
+.featureIcon {
+  background: var(--griid-surface-high);
+}
+
+.recommendList,
+.userList,
+.searchResults,
+.list {
+  gap: 0;
+}
+
+.recommendList {
+  border-top: 1px solid var(--griid-divider);
+}
+
+.recommendCard {
+  padding: var(--griid-space-md) 0;
+  border: 0;
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none;
+}
+
+.recommendCard:hover {
+  background: transparent !important;
+  transform: none;
+}
+
+.recommendCommunity {
+  background: transparent !important;
+}
+
+.recommendArrow {
+  border: 1px solid var(--griid-divider);
+  background: transparent;
+}
+
+.creatorGrid {
+  gap: 0;
+  border-top: 1px solid var(--griid-divider);
+  border-bottom: 1px solid var(--griid-divider);
+}
+
+.creatorCard {
+  padding: var(--griid-space-md) var(--griid-space-xs);
+  border-right: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+}
+
+.creatorCard:last-child {
+  border-right: 0;
+}
+
+.creatorCard:hover {
+  background: transparent;
+  transform: none;
+}
+
+.userRow {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.userLink {
+  padding: var(--griid-space-md) 0;
+}
+
+.featureGrid {
+  gap: 0;
+}
+
+.featureCard {
+  border: 0;
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+  box-shadow: none;
 }

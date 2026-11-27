@@ -302,8 +302,8 @@
 
 .main {
   width: 100%;
-  max-width: calc(var(--griid-content-max) + 2 * var(--griid-margin));
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
   padding: var(--griid-margin) var(--griid-margin) calc(var(--griid-bottom-nav-height) + 24px + env(safe-area-inset-bottom, 0px));
 }
 

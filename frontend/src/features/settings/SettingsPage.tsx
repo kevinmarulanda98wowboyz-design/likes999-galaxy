@@ -2,16 +2,22 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, avatarFor } from "../../lib/api";
 import { useSession } from "../../lib/session";
+import { useTheme, type ThemePreference } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
 import { Icon } from "../../components/foundation/Icon";
 import {
   GriidAppShell,
   GriidAvatar,
   GriidBadge,
-  GriidButton,
-  GriidCard
+  GriidButton
 } from "../../design-system";
 import styles from "./Settings.module.css";
+
+const THEMES: Array<{ id: ThemePreference; label: string; body: string; icon: string }> = [
+  { id: "dark", label: "Oscuro", body: "Identidad GRIID", icon: "dark_mode" },
+  { id: "light", label: "Claro", body: "Limpio y luminoso", icon: "light_mode" },
+  { id: "system", label: "Sistema", body: "Sigue al dispositivo", icon: "brightness_auto" }
+];
 
 type RowProps = {
   icon: string;
@@ -51,13 +57,14 @@ function Section({ id, title, children }: { id: string; title: string; children:
   return (
     <section id={id} className={styles.section} aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} className={styles.sectionTitle}>{title}</h2>
-      <GriidCard className={styles.card}>{children}</GriidCard>
+      <div className={styles.group}>{children}</div>
     </section>
   );
 }
 
 export function SettingsPage() {
   const { user, refresh, logout } = useSession();
+  const { preference, theme, setPreference } = useTheme();
   const { push } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -131,7 +138,7 @@ export function SettingsPage() {
           <GriidBadge tone="gold">GRIID 2.0</GriidBadge>
         </div>
 
-        <GriidCard className={styles.identity}>
+        <div className={styles.identity}>
           <GriidAvatar src={avatarFor(user)} alt={`Avatar de ${user.display_name}`} size={64} ring={user.is_verified ? "gold" : "muted"} />
           <div className={styles.identityCopy}>
             <strong>{user.display_name}{user.is_verified ? <Icon name="verified" size={16} filled className={styles.verified} /> : null}</strong>
@@ -142,7 +149,7 @@ export function SettingsPage() {
             <span>{balance.toLocaleString("es-CO")} G</span>
             <small>G Coins</small>
           </div>
-        </GriidCard>
+        </div>
 
         <Section id="cuenta" title="Cuenta">
           <SettingsRow
@@ -252,17 +259,31 @@ export function SettingsPage() {
         </Section>
 
         <Section id="apariencia" title="Apariencia">
-          <div className={styles.row}>
-            <span className={styles.rowIcon}><Icon name="palette" size={20} /></span>
-            <span className={styles.rowCopy}>
-              <strong>Tema Oscuro Neón</strong>
-              <small>Identidad visual activa de GRIID 2.0.</small>
-            </span>
-            <GriidBadge tone="gold">Activo</GriidBadge>
+          <div className={styles.themePicker} role="radiogroup" aria-label="Tema de la interfaz">
+            {THEMES.map((item) => {
+              const selected = preference === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  className={`${styles.themeOption} ${selected ? styles.themeOptionActive : ""}`.trim()}
+                  onClick={() => setPreference(item.id)}
+                >
+                  <Icon name={item.icon} size={22} filled={selected} />
+                  <strong>{item.label}</strong>
+                  <small>{item.body}</small>
+                </button>
+              );
+            })}
           </div>
           <div className={styles.note}>
             <Icon name="info" size={18} />
-            <span>No existe un endpoint de temas; el tema se define con la interfaz desplegada.</span>
+            <span>
+              El tema se guarda en este dispositivo. Ahora se muestra en modo {theme === "light" ? "claro" : "oscuro"}
+              {preference === "system" ? " según la preferencia del sistema." : "."}
+            </span>
           </div>
         </Section>
 

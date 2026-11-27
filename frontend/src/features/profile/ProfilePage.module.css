@@ -1,15 +1,38 @@
 .page {
   display: flex;
+  width: 100%;
+  max-width: var(--griid-content-max);
   flex-direction: column;
-  gap: var(--griid-space-sm);
-  padding-bottom: var(--griid-space-sm);
+  gap: 0;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding-bottom: calc(var(--griid-bottom-nav-height) + var(--griid-space-md) + env(safe-area-inset-bottom, 0px));
+  background: var(--griid-surface);
 }
 
 .subbar {
+  position: sticky;
+  top: 0;
+  z-index: 45;
   display: flex;
+  min-height: 56px;
   align-items: center;
   gap: var(--griid-space-sm);
-  min-height: 48px;
+  padding: 6px var(--griid-space-sm);
+  border-bottom: 1px solid var(--griid-divider);
+  background: var(--griid-chrome-bg);
+  backdrop-filter: blur(var(--griid-chrome-blur));
+}
+
+.profileState {
+  padding: var(--griid-margin);
+}
+
+.profileBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--griid-space-sm);
+  margin: 0 var(--griid-margin) var(--griid-space-md);
 }
 
 .subbarTitle {
@@ -121,10 +144,17 @@
 
 .cover {
   position: relative;
-  height: 176px;
+  width: 100%;
+  height: 220px;
   overflow: hidden;
-  border-radius: var(--griid-radius);
+  border-radius: 0;
   background: var(--griid-surface-low);
+}
+
+@media (min-width: 768px) {
+  .cover {
+    height: 300px;
+  }
 }
 
 .coverImage {
@@ -171,8 +201,8 @@
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  margin-top: -52px;
-  padding: 0 var(--griid-space-sm);
+  margin-top: -58px;
+  padding: 0 var(--griid-space-sm) var(--griid-space-sm);
   text-align: center;
 }
 
@@ -182,7 +212,7 @@
   padding: 3px;
   border-radius: 50%;
   background: linear-gradient(135deg, var(--griid-primary), var(--griid-secondary), var(--griid-primary));
-  box-shadow: 0 0 24px rgba(245, 158, 11, 0.24);
+  box-shadow: 0 0 0 4px var(--griid-surface), 0 0 24px rgba(245, 158, 11, 0.24);
 }
 
 .name {
@@ -257,6 +287,12 @@
   border: var(--griid-border-subtle);
   border-radius: var(--griid-radius);
   background: var(--griid-surface-low);
+}
+
+.page > .stats,
+.page > .actions,
+.page > .connectionLinks {
+  margin: 0 var(--griid-margin) var(--griid-space-sm);
 }
 
 .stat {
@@ -358,7 +394,10 @@
 .postList {
   display: flex;
   flex-direction: column;
-  gap: var(--griid-space-md);
+  gap: 0;
+  margin-inline: calc(-1 * var(--griid-margin));
+  border-top: 1px solid var(--griid-divider);
+  background: var(--griid-surface);
 }
 
 .infoCard {
@@ -695,4 +734,104 @@
   .editGrid {
     grid-template-columns: 1fr;
   }
+}
+
+/* GRIID 2.0 — perfil continuo, sin tarjetas flotantes. */
+.page {
+  max-width: none;
+  margin: 0;
+}
+
+.identity {
+  padding-left: var(--griid-margin);
+  padding-right: var(--griid-margin);
+}
+
+.page > .stats,
+.page > .actions,
+.page > .connectionLinks {
+  margin: 0;
+}
+
+.page > .stats {
+  padding: var(--griid-space-sm) 0;
+  border-right: 0;
+  border-left: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.page > .actions {
+  padding: var(--griid-space-sm) var(--griid-margin) var(--griid-space-md);
+}
+
+.profileBody {
+  gap: 0;
+  margin: 0;
+}
+
+.profileTabs {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+}
+
+.profileTabs button {
+  flex: 1;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.profileTabs button[aria-selected="true"] {
+  border-bottom-color: var(--griid-primary);
+  background: transparent;
+  color: var(--griid-primary);
+  box-shadow: none;
+}
+
+.postList {
+  margin-inline: 0;
+}
+
+.connectionLinks,
+.connectionList {
+  gap: 0;
+}
+
+.connectionCard {
+  padding: var(--griid-space-md) var(--griid-margin);
+  border: 0;
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.connectionLink:last-child .connectionCard {
+  border-bottom: 0;
+}
+
+.connectionRow {
+  border: 0;
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.connectionUser {
+  padding: var(--griid-space-md) var(--griid-margin);
+}
+
+.infoCard {
+  padding: 0 var(--griid-margin);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }

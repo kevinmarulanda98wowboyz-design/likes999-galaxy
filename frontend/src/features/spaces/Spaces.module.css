@@ -74,7 +74,8 @@
 .panelHead { display: flex; align-items: center; justify-content: space-between; gap: var(--griid-space-sm); }
 .panelTitle { margin: 0; color: var(--griid-on-surface); font-family: var(--griid-font-head); font-size: var(--griid-fs-headline-sm); font-weight: 700; line-height: var(--griid-lh-headline-sm); }
 .panelHint { margin: 0; color: var(--griid-text-muted); font-family: var(--griid-font-body); font-size: var(--griid-fs-body-xs); line-height: var(--griid-lh-body-xs); }
-.post { display: flex; flex-direction: column; gap: var(--griid-space-sm); padding: var(--griid-space-md); border: var(--griid-border-subtle); border-radius: var(--griid-radius); background: var(--griid-surface-container); }
+.postList { display: flex; flex-direction: column; gap: 0; margin-inline: calc(-1 * var(--griid-margin)); border-top: 1px solid var(--griid-divider); background: var(--griid-surface); }
+.post { display: flex; flex-direction: column; gap: var(--griid-space-sm); padding: var(--griid-space-md); border: 0; border-bottom: 1px solid var(--griid-divider); border-radius: 0; background: var(--griid-surface); }
 .postHead { display: flex; align-items: center; gap: var(--griid-space-sm); }
 .postHeadCopy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 1px; }
 .postHeadCopy strong { color: var(--griid-on-surface); font-family: var(--griid-font-body); font-size: var(--griid-fs-body-sm); font-weight: 700; line-height: var(--griid-lh-body-sm); }
@@ -152,4 +153,113 @@
   .fieldRow { grid-template-columns: minmax(0, 1fr); }
   .bannerEmblem { width: 68px; height: 68px; }
   .identityTitle h1 { font-size: var(--griid-fs-headline-md); line-height: var(--griid-lh-headline-md); }
+}
+
+/* GRIID 2.0 — grupos y clanes como directorio continuo. */
+.page {
+  max-width: none;
+  margin: 0;
+}
+
+.grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.spaceCard,
+.skeletonCard {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  border: 0;
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.banner {
+  border: 0;
+  border-radius: 0;
+}
+
+.spaceBanner {
+  height: 100%;
+  min-height: 96px;
+}
+
+.spaceCardFeatured {
+  display: flex;
+  flex-direction: column;
+}
+
+.spaceCardFeatured .spaceBanner {
+  height: 196px;
+}
+
+.spaceCardBody,
+.spaceCardFeatured .spaceCardBody {
+  padding: var(--griid-space-md) 0;
+}
+
+.spaceCardEmblem,
+.spaceCardFeatured .spaceCardEmblem {
+  width: 46px;
+  height: 46px;
+  margin-top: 0;
+  border-radius: var(--griid-radius-sm);
+}
+
+.stats,
+.memberList,
+.roleCard,
+.rules,
+.formSection,
+.inviteBox,
+.adminHeader,
+.statusBanner,
+.notice,
+.composer,
+.registrationState,
+.participantCount,
+.registerSummary {
+  border: 0;
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.stats {
+  gap: 0;
+}
+
+.stat,
+.memberRow,
+.applicationRow,
+.inviteRow {
+  background: transparent;
+  border-bottom: 1px solid var(--griid-divider);
+}
+
+.memberList {
+  gap: 0;
+}
+
+.memberRow:last-child,
+.applicationRow:last-child,
+.inviteRow:last-child {
+  border-bottom: 0;
+}
+
+.formSection h2 {
+  padding-bottom: var(--griid-space-xs);
+  border-bottom: 1px solid var(--griid-divider);
+}
+
+.roleLegend {
+  gap: 0;
+}
+
+.adminHeader {
+  padding: var(--griid-space-md) 0;
 }

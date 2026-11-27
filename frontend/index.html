@@ -4,6 +4,23 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0e0e10" />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem("griid.theme");
+          var preference = stored === "dark" || stored === "light" || stored === "system" ? stored : "system";
+          var theme = preference === "system"
+            ? (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")
+            : preference;
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.style.colorScheme = theme;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", theme === "light" ? "#f0f2f5" : "#0e0e10");
+        } catch (error) {
+          document.documentElement.dataset.theme = "dark";
+        }
+      })();
+    </script>
     <meta name="description" content="GRIID 2.0 — la comunidad competitiva de Free Fire." />
     <link rel="icon" href="/v2/assets/stitch/logo.png" />
     <title>GRIID 2.0</title>

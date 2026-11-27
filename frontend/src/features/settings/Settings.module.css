@@ -257,6 +257,66 @@
   outline-offset: 2px;
 }
 
+.themePicker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--griid-space-xs);
+  padding: var(--griid-space-sm);
+}
+
+.themeOption {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: var(--griid-space-sm) var(--griid-space-xs);
+  border: var(--griid-border-subtle);
+  border-radius: var(--griid-radius-sm);
+  background: var(--griid-surface-low);
+  color: var(--griid-on-surface-variant);
+  text-align: center;
+  cursor: pointer;
+}
+
+.themeOption:hover {
+  background: var(--griid-surface-high);
+  color: var(--griid-on-surface);
+}
+
+.themeOption:focus-visible {
+  outline: 2px solid var(--griid-primary);
+  outline-offset: 2px;
+}
+
+.themeOptionActive {
+  border-color: var(--griid-primary);
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--griid-primary);
+}
+
+.themeOption strong {
+  color: inherit;
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-md);
+  font-weight: 700;
+  line-height: var(--griid-lh-label-md);
+}
+
+.themeOption small {
+  overflow: hidden;
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-label-xs);
+  line-height: var(--griid-lh-label-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.themeOptionActive small {
+  color: var(--griid-on-surface-variant);
+}
+
 .passwordForm {
   display: flex;
   flex-direction: column;
@@ -363,4 +423,86 @@
     max-width: 720px;
     margin: 0 auto;
   }
+}
+
+/* GRIID 2.0 — ajustes como secciones continuas, sin tarjetas flotantes. */
+.page {
+  max-width: none;
+  margin: 0;
+  gap: var(--griid-space-lg);
+}
+
+.subbar {
+  padding-bottom: var(--griid-space-sm);
+  border-bottom: 1px solid var(--griid-divider);
+}
+
+.identity {
+  padding: var(--griid-space-md) 0;
+  border-bottom: 1px solid var(--griid-divider);
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.section {
+  gap: var(--griid-space-xs);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--griid-divider);
+  border-bottom: 1px solid var(--griid-divider);
+}
+
+.row {
+  padding: var(--griid-space-sm) var(--griid-space-sm) var(--griid-space-sm) 0;
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.row:hover {
+  background: transparent;
+}
+
+.themePicker {
+  gap: 0;
+  padding: 0;
+  border-top: 1px solid var(--griid-divider);
+  border-bottom: 1px solid var(--griid-divider);
+}
+
+.themeOption {
+  border: 0;
+  border-right: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+  padding: var(--griid-space-md) var(--griid-space-xs);
+}
+
+.themeOption:last-child {
+  border-right: 0;
+}
+
+.themeOptionActive {
+  border-color: var(--griid-divider);
+  background: var(--griid-state-hover);
+}
+
+.passwordForm {
+  padding: var(--griid-space-md) 0;
+  border-bottom: 1px solid var(--griid-divider);
+}
+
+.note {
+  padding: var(--griid-space-sm) 0;
+}
+
+.footer {
+  padding-bottom: var(--griid-space-lg);
 }

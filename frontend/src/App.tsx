@@ -9,6 +9,8 @@ import { AdminPage } from "./features/admin/AdminPage";
 import { HomePage } from "./features/home/HomePage";
 import { ExplorePage } from "./features/explore/ExplorePage";
 import { CommunityPage } from "./features/community/CommunityPage";
+import { ProfilePage, ProfileConnectionsPage } from "./features/profile/ProfilePage";
+import { EditProfilePage } from "./features/profile/EditProfilePage";
 import { NotFoundPage } from "./features/not-found/NotFoundPage";
 import { AuthPage } from "./pages/Auth";
 import { CreatePage } from "./griid/pages/Create";
@@ -64,8 +66,8 @@ export default function App() {
             <Route path="explorar/videos" element={<ExplorePage initialFilter="juegos" />} />
             <Route path="explorar/videos/:id/comentarios" element={<StitchFrame page="explorar-comentarios" />} />
             <Route path="perfiles" element={<RedirectWithSearch to="/directorio" />} />
-            <Route path="u/:id" element={<StitchFrame page="perfil-publico" />} />
-            <Route path="u/:id/conexiones" element={<StitchFrame page="perfil-conexiones" />} />
+            <Route path="u/:id" element={<ProfilePage />} />
+            <Route path="u/:id/conexiones" element={<ProfileConnectionsPage />} />
             <Route path="u/:id/trofeos" element={<StitchFrame page="perfil-trofeos" />} />
             <Route path="directorio" element={<StitchFrame page="directorio" />} />
             <Route path="directorio/ranking" element={<StitchFrame page="directorio-ranking" />} />
@@ -97,7 +99,7 @@ export default function App() {
             <Route path="soporte/arbitraje" element={<StitchFrame page="soporte-arbitraje" />} />
             <Route path="seguridad" element={<RequireAuth><StitchFrame page="seguridad" /></RequireAuth>} />
             <Route path="cuenta" element={<RequireAuth><StitchFrame page="cuenta" /></RequireAuth>} />
-            <Route path="cuenta/editar" element={<RequireAuth><StitchFrame page="editar-perfil" /></RequireAuth>} />
+            <Route path="cuenta/editar" element={<RequireAuth><EditProfilePage /></RequireAuth>} />
             <Route path="cuenta/entrar" element={<Navigate to="/entrar" replace />} />
             <Route path="cuenta/registro" element={<Navigate to="/registro" replace />} />
             <Route path="ajustes" element={<RequireAuth><StitchFrame page="ajustes" /></RequireAuth>} />

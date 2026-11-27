@@ -413,6 +413,72 @@ class Settings:
     )
 
     # ------------------------------------------------------------------ #
+    # Recuperación de contraseña por correo
+    # ------------------------------------------------------------------ #
+    #: Proveedor transaccional. ``smtp`` es la unica integracion implementada;
+    #: vacio desactiva la recuperacion y la API responde 503 (fail-closed).
+    #: No se inventa un proveedor ni se simula un envio.
+    email_provider: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_EMAIL_PROVIDER", "").strip().lower()
+    )
+    email_from: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_EMAIL_FROM", "").strip()
+    )
+    smtp_host: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_SMTP_HOST", "").strip()
+    )
+    smtp_port: int = field(
+        default_factory=lambda: _env_int("LIKES999_SMTP_PORT", 587)
+    )
+    smtp_username: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_SMTP_USERNAME", "").strip()
+    )
+    smtp_password: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_SMTP_PASSWORD", "")
+    )
+    #: ``starttls`` (587), ``ssl`` (465) o ``none``. En produccion solo se
+    #: aceptan los dos primeros para no enviar credenciales en claro.
+    smtp_security: str = field(
+        default_factory=lambda: os.environ.get(
+            "LIKES999_SMTP_SECURITY", "starttls"
+        ).strip().lower()
+    )
+    smtp_timeout_seconds: float = field(
+        default_factory=lambda: _env_float("LIKES999_SMTP_TIMEOUT", 10.0)
+    )
+
+    #: Pepper para HMAC del codigo de seis digitos. Si falta se usa el secreto
+    #: de sesion (obligatorio en produccion), nunca se guarda el codigo en claro.
+    password_reset_pepper: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_PASSWORD_RESET_PEPPER", "")
+    )
+    password_reset_code_ttl_seconds: int = field(
+        default_factory=lambda: _env_int("LIKES999_PASSWORD_RESET_CODE_TTL", 600)
+    )
+    password_reset_token_ttl_seconds: int = field(
+        default_factory=lambda: _env_int("LIKES999_PASSWORD_RESET_TOKEN_TTL", 900)
+    )
+    password_reset_max_attempts: int = field(
+        default_factory=lambda: _env_int("LIKES999_PASSWORD_RESET_MAX_ATTEMPTS", 5)
+    )
+    password_reset_request_cooldown_seconds: int = field(
+        default_factory=lambda: _env_int("LIKES999_PASSWORD_RESET_COOLDOWN", 60)
+    )
+    password_reset_requests_per_hour: int = field(
+        default_factory=lambda: _env_int("LIKES999_PASSWORD_RESET_REQUESTS_PER_HOUR", 5)
+    )
+    password_reset_retention_days: int = field(
+        default_factory=lambda: _env_int("LIKES999_PASSWORD_RESET_RETENTION_DAYS", 7)
+    )
+
+    @property
+    def email_configured(self) -> bool:
+        """True solo si hay un transporte real completo y usable."""
+        if self.email_provider != "smtp":
+            return False
+        return bool(self.email_from and self.smtp_host and 0 < self.smtp_port < 65536)
+
+    # ------------------------------------------------------------------ #
     # Public portal (unauthenticated, per-IP limited)
     # ------------------------------------------------------------------ #
     #: Read requests (profile lookup, status check) per IP per rolling hour.
@@ -928,6 +994,34 @@ class Settings:
                     "LIKES999_HSTS_MAX_AGE esta activo pero "
                     "LIKES999_SESSION_COOKIE_SECURE no: HSTS solo tiene sentido "
                     "cuando el panel se sirve por HTTPS."
+                )
+
+        # La recuperacion por correo es opcional, pero si se declara un
+        # proveedor debe estar completo. Un proveedor a medias no puede
+        # "parecer" configurado y fallar en cada solicitud.
+        if self.email_provider not in ("", "smtp"):
+            problems.append(
+                "LIKES999_EMAIL_PROVIDER solo admite 'smtp' (o vacio para "
+                "desactivar la recuperacion por correo)."
+            )
+        elif self.email_provider == "smtp":
+            if not self.email_from:
+                problems.append("LIKES999_EMAIL_FROM es obligatorio con LIKES999_EMAIL_PROVIDER=smtp.")
+            if not self.smtp_host:
+                problems.append("LIKES999_SMTP_HOST es obligatorio con LIKES999_EMAIL_PROVIDER=smtp.")
+            if not (0 < self.smtp_port < 65536):
+                problems.append("LIKES999_SMTP_PORT debe estar entre 1 y 65535.")
+            if bool(self.smtp_username) != bool(self.smtp_password):
+                problems.append(
+                    "LIKES999_SMTP_USERNAME y LIKES999_SMTP_PASSWORD deben "
+                    "definirse juntos o dejarse ambos vacios."
+                )
+            if self.smtp_security not in ("starttls", "ssl", "none"):
+                problems.append("LIKES999_SMTP_SECURITY solo admite starttls, ssl o none.")
+            if self.is_production and self.smtp_security == "none":
+                problems.append(
+                    "LIKES999_SMTP_SECURITY=none no se permite en produccion: "
+                    "las credenciales SMTP no pueden viajar sin TLS."
                 )
 
         # Applies in any environment: the persistence backend must be one we

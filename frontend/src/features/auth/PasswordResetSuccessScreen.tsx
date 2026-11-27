@@ -8,6 +8,7 @@ import styles from "./auth.module.css";
 
 type SuccessState = {
   passwordChanged?: boolean;
+  recovery?: boolean;
 };
 
 export function PasswordResetSuccessScreen() {
@@ -17,12 +18,21 @@ export function PasswordResetSuccessScreen() {
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const state = location.state as SuccessState | null;
+  const recoveryRoute = location.pathname.endsWith("/recuperar/completado");
+  const recovery = Boolean(state?.recovery || recoveryRoute);
 
-  if ((!user && !leaving) || !state?.passwordChanged) {
+  if (!state?.passwordChanged) {
+    return <Navigate to={recoveryRoute ? "/recuperar" : "/ajustes/seguridad"} replace />;
+  }
+  if (!recovery && !user && !leaving) {
     return <Navigate to="/ajustes/seguridad" replace />;
   }
 
   const loginAgain = async () => {
+    if (recovery) {
+      navigate("/entrar", { replace: true });
+      return;
+    }
     setBusy(true);
     setLeaving(true);
     try {
@@ -33,19 +43,27 @@ export function PasswordResetSuccessScreen() {
   };
 
   return (
-    <AuthShell backTo="/ajustes/seguridad" backLabel="Volver a seguridad">
+    <AuthShell backTo={recovery ? "/entrar" : "/ajustes/seguridad"} backLabel={recovery ? "Ir a iniciar sesión" : "Volver a seguridad"}>
       <div className={styles.successHero}>
         <span className={styles.successMark}><Icon name="check" size={34} /></span>
         <span className={styles.eyebrow}>CAMBIO CONFIRMADO</span>
         <h1>Contraseña actualizada</h1>
-        <p>El servidor confirmó el cambio. Ya puedes usar tu nueva contraseña para volver a entrar.</p>
+        <p>
+          {recovery
+            ? "El servidor confirmó el cambio. Inicia sesión con tu nueva contraseña."
+            : "El servidor confirmó el cambio. Ya puedes usar tu nueva contraseña para volver a entrar."}
+        </p>
       </div>
 
       <div className={styles.success}>
         <Icon name="verified_user" size={22} />
         <div>
           <strong>Tu cuenta quedó protegida con la nueva clave</strong>
-          <p>La sesión actual sigue activa hasta que salgas. No mostramos correos, IP ni cierres de sesión que no se hayan producido.</p>
+          <p>
+            {recovery
+              ? "El código y el token de recuperación ya se consumieron. No se puede reutilizar este enlace."
+              : "La sesión actual sigue activa hasta que salgas. No mostramos correos, IP ni cierres de sesión que no se hayan producido."}
+          </p>
         </div>
       </div>
 
@@ -58,10 +76,10 @@ export function PasswordResetSuccessScreen() {
           onClick={() => void loginAgain()}
           icon={<Icon name="login" size={19} />}
         >
-          Entrar con la nueva clave
+          {recovery ? "Iniciar sesión con la nueva clave" : "Entrar con la nueva clave"}
         </GriidButton>
-        <Link className={styles.secondaryCta} to="/ajustes/seguridad">
-          <span>Volver a seguridad</span>
+        <Link className={styles.secondaryCta} to={recovery ? "/" : "/ajustes/seguridad"}>
+          <span>{recovery ? "Volver al inicio" : "Volver a seguridad"}</span>
           <Icon name="arrow_back" size={18} />
         </Link>
       </div>

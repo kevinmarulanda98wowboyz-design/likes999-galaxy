@@ -4,6 +4,7 @@ import { RecoveryScreen } from "../features/auth/RecoveryScreen";
 import { RegisterScreen } from "../features/auth/RegisterScreen";
 
 export { NewPasswordScreen } from "../features/auth/NewPasswordScreen";
+export { VerifyCodeScreen } from "../features/auth/VerifyCodeScreen";
 export { PasswordResetSuccessScreen } from "../features/auth/PasswordResetSuccessScreen";
 
 export function AuthPage() {

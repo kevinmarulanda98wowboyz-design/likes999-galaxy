@@ -23,7 +23,7 @@ import { TournamentDetailPage } from "./features/tournaments/TournamentDetailPag
 import { TournamentRegisterPage } from "./features/tournaments/TournamentRegisterPage";
 import { TournamentLobbyPage } from "./features/tournaments/TournamentLobbyPage";
 import { NotFoundPage } from "./features/not-found/NotFoundPage";
-import { AuthPage, NewPasswordScreen, PasswordResetSuccessScreen } from "./pages/Auth";
+import { AuthPage, NewPasswordScreen, PasswordResetSuccessScreen, VerifyCodeScreen } from "./pages/Auth";
 import { CreatePage } from "./griid/pages/Create";
 import { PostDetailPage } from "./griid/pages/PostDetail";
 import { DesignSystemShowcase } from "./features/design-system/ShowcasePage";
@@ -67,6 +67,9 @@ export default function App() {
             <Route path="entrar" element={<AuthPage />} />
             <Route path="registro" element={<AuthPage />} />
             <Route path="recuperar" element={<AuthPage />} />
+            <Route path="recuperar/verificar" element={<VerifyCodeScreen />} />
+            <Route path="recuperar/nueva" element={<NewPasswordScreen />} />
+            <Route path="recuperar/completado" element={<PasswordResetSuccessScreen />} />
             <Route path="login-tactico" element={<RedirectWithSearch to="/entrar" />} />
 
             <Route index element={<HomePage />} />

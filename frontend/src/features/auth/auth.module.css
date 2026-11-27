@@ -43,7 +43,7 @@
 .brandName {
   color: var(--griid-primary-container);
   font-family: var(--griid-font-head);
-  font-size: var(--griid-fs-headline-sm);
+  font-size: var(--griid-fs-headline-md);
   font-weight: 700;
   letter-spacing: 0.08em;
   line-height: var(--griid-lh-headline-sm);
@@ -590,6 +590,100 @@
 .securityNote :global(.material-symbols-outlined) {
   flex: 0 0 auto;
   color: var(--griid-primary-container);
+}
+
+.otpGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.otpLabel {
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-md);
+  font-weight: 600;
+  line-height: var(--griid-lh-label-md);
+}
+
+.otpGrid {
+  display: grid;
+  width: 100%;
+  max-width: 420px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--griid-space-xs);
+}
+
+.otpInput {
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 1;
+  padding: 0;
+  border: var(--griid-border-subtle);
+  border-radius: var(--griid-radius);
+  background: var(--griid-surface-low);
+  color: var(--griid-on-surface);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-headline-md);
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  caret-color: var(--griid-primary-container);
+}
+
+.otpInput:focus-visible {
+  border-color: var(--griid-primary-container);
+  outline: 2px solid var(--griid-primary-container);
+  outline-offset: 2px;
+}
+
+.otpInput[aria-invalid="true"] {
+  border-color: var(--griid-error-border);
+}
+
+.otpInput:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.successNote {
+  padding: 10px 12px;
+  border: 1px dashed color-mix(in srgb, var(--griid-primary-container) 55%, transparent);
+  border-radius: var(--griid-radius-sm);
+  color: var(--griid-primary-container);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-xs);
+  line-height: var(--griid-lh-body-xs);
+}
+
+.resendRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--griid-text-muted);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-xs);
+  line-height: var(--griid-lh-body-xs);
+}
+
+.resendButton {
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--griid-primary-container);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-md);
+  font-weight: 600;
+  line-height: var(--griid-lh-label-md);
+  cursor: pointer;
+}
+
+.resendButton:disabled {
+  color: var(--griid-text-muted);
+  cursor: not-allowed;
 }
 
 .footer {

@@ -144,6 +144,21 @@ def _restore_settings():
         "whatsapp_verify_token",
         "whatsapp_app_secret",
         "whatsapp_idempotency_window_seconds",
+        "email_provider",
+        "email_from",
+        "smtp_host",
+        "smtp_port",
+        "smtp_username",
+        "smtp_password",
+        "smtp_security",
+        "smtp_timeout_seconds",
+        "password_reset_pepper",
+        "password_reset_code_ttl_seconds",
+        "password_reset_token_ttl_seconds",
+        "password_reset_max_attempts",
+        "password_reset_request_cooldown_seconds",
+        "password_reset_requests_per_hour",
+        "password_reset_retention_days",
     ]
     snapshot = {k: getattr(settings, k) for k in keys}
     # Every test runs with a known pepper and dev environment unless it says
@@ -157,6 +172,23 @@ def _restore_settings():
     # A stable session secret keeps signed cookies reproducible in tests.
     _set("session_secret", "test-session-secret-not-a-real-secret-0123456789")
     _set("session_cookie_secure", False)
+    # Transporte de correo simulado solo en pruebas: la suite captura el código
+    # mediante una función de entrega inyectada; nunca hay SMTP real ni red.
+    _set("email_provider", "")
+    _set("email_from", "GRIID <no-reply@example.com>")
+    _set("smtp_host", "127.0.0.1")
+    _set("smtp_port", 2525)
+    _set("smtp_username", "")
+    _set("smtp_password", "")
+    _set("smtp_security", "starttls")
+    _set("smtp_timeout_seconds", 2.0)
+    _set("password_reset_pepper", "test-reset-pepper-not-a-real-secret")
+    _set("password_reset_code_ttl_seconds", 600)
+    _set("password_reset_token_ttl_seconds", 900)
+    _set("password_reset_max_attempts", 5)
+    _set("password_reset_request_cooldown_seconds", 0)
+    _set("password_reset_requests_per_hour", 100)
+    _set("password_reset_retention_days", 7)
     providers_module.reset_registry_for_tests()
     # Clear only the in-process fallbacks here. The shared tables are cleared by
     # the ``temp_db`` fixture, after the engine points at a throwaway database,

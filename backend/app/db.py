@@ -485,6 +485,58 @@ class User(Base):
         }
 
 
+class PasswordResetChallenge(Base):
+    """Solicitud de recuperación de contraseña por correo.
+
+    Nunca guarda el código ni el token en claro:
+
+    * ``code_hash`` es HMAC-SHA256(pepper, ``public_id:code``). Un volcado de
+      SQLite sin el pepper no permite probar los 10^6 códigos offline.
+    * ``token_hash`` es SHA-256 del token de alta entropía emitido tras verificar
+      el código; se consume una sola vez.
+
+    ``consumed_at`` invalida tanto un código reemplazado como un token ya usado.
+    La tabla se limpia por retención en ``app.password_reset``.
+    """
+
+    __tablename__ = "password_reset_challenges"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    #: Identificador aleatorio que entra en el HMAC; no se envía al cliente.
+    public_id: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    code_hash: Mapped[str] = mapped_column(String(64))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=5)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    verified_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    token_hash: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, index=True
+    )
+    token_expires_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    consumed_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    last_sent_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    send_count: Mapped[int] = mapped_column(Integer, default=0)
+
+    __table_args__ = (
+        CheckConstraint("attempts >= 0", name="ck_password_reset_attempts_non_negative"),
+        CheckConstraint("send_count >= 0", name="ck_password_reset_sends_non_negative"),
+    )
+
+
 class SocialPost(Base):
     """Publicacion del feed social de la portada (M89).
 
@@ -1951,6 +2003,7 @@ def _apply_lightweight_migrations() -> None:
     _migrate_post_likes_columns()
     _migrate_post_engagement_tables()
     _migrate_moderation_tables()
+    _migrate_password_reset_table()
 
 
 #: Columnas que el perfil (M88) anade a ``users``. Mismo contrato que las de
@@ -2167,6 +2220,23 @@ def _migrate_moderation_tables() -> None:
     if ModerationAction.__table__.name not in names:
         ModerationAction.__table__.create(bind=_engine, checkfirst=True)
         logger.info("Migracion M105: creada tabla %s", ModerationAction.__table__.name)
+
+
+def _migrate_password_reset_table() -> None:
+    """Crea ``password_reset_challenges`` en una base ya existente.
+
+    ``create_all`` no añade tablas nuevas a un esquema viejo. Idempotente y no
+    destructivo: solo crea la tabla si falta, nunca toca datos de usuarios.
+    """
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    if PasswordResetChallenge.__tablename__ not in set(inspector.get_table_names()):
+        PasswordResetChallenge.__table__.create(bind=_engine, checkfirst=True)
+        logger.info(
+            "Migracion password-reset: creada tabla %s",
+            PasswordResetChallenge.__tablename__,
+        )
 
 
 def _migrate_api_clients_license_columns() -> None:

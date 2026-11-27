@@ -22,7 +22,10 @@ export function authErrorMessage(reason: unknown): string {
       password_debil: "La contraseña debe tener al menos 8 caracteres.",
       password_invalida: "La contraseña no es válida.",
       clave_actual: "La contraseña actual no coincide.",
-      clave_corta: "La nueva contraseña debe tener al menos 8 caracteres."
+      clave_corta: "La nueva contraseña debe tener al menos 8 caracteres.",
+      recuperacion_no_disponible: "La recuperación por correo no está disponible ahora. Usa soporte.",
+      codigo_invalido: "El código no es válido o venció. Solicita uno nuevo.",
+      token_invalido: "El enlace de recuperación no es válido o venció. Inicia el proceso otra vez."
     };
     return messages[reason.code] || reason.message;
   }

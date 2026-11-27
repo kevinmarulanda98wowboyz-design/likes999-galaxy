@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { GriidButton, GriidInput } from "../../design-system";
@@ -13,6 +13,12 @@ type Checks = {
   number: boolean;
   special: boolean;
   mixedCase: boolean;
+};
+
+type ResetState = {
+  resetToken?: string;
+  email?: string;
+  next?: string;
 };
 
 function passwordChecks(value: string): Checks {
@@ -33,7 +39,11 @@ function strengthLabel(score: number): string {
 
 export function NewPasswordScreen() {
   const { user } = useSession();
+  const location = useLocation();
   const navigate = useNavigate();
+  const state = (location.state || {}) as ResetState;
+  const resetToken = state.resetToken || "";
+  const recovery = Boolean(resetToken);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -48,13 +58,15 @@ export function NewPasswordScreen() {
   const matches = Boolean(next && confirm && next === confirm);
   const mismatch = Boolean(confirm && next !== confirm);
 
-  if (!user) return <Navigate to="/entrar?next=%2Fajustes%2Fseguridad%2Fcontrasena" replace />;
+  if (!user && !recovery) {
+    return <Navigate to="/entrar?next=%2Fajustes%2Fseguridad%2Fcontrasena" replace />;
+  }
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy) return;
     setError("");
-    if (!current) {
+    if (!recovery && !current) {
       setError("Escribe tu contraseña actual para confirmar tu identidad.");
       return;
     }
@@ -68,8 +80,19 @@ export function NewPasswordScreen() {
     }
     setBusy(true);
     try {
-      await api.changePassword({ current_password: current, new_password: next });
-      navigate("/ajustes/seguridad/contrasena/cambiada", { replace: true, state: { passwordChanged: true } });
+      if (recovery) {
+        await api.confirmPasswordReset({ token: resetToken, new_password: next });
+        navigate("/recuperar/completado", {
+          replace: true,
+          state: { passwordChanged: true, recovery: true }
+        });
+      } else {
+        await api.changePassword({ current_password: current, new_password: next });
+        navigate("/ajustes/seguridad/contrasena/cambiada", {
+          replace: true,
+          state: { passwordChanged: true }
+        });
+      }
     } catch (reason) {
       setError(authErrorMessage(reason));
     } finally {
@@ -78,42 +101,48 @@ export function NewPasswordScreen() {
   };
 
   return (
-    <AuthShell backTo="/ajustes/seguridad" backLabel="Volver a seguridad">
+    <AuthShell backTo={recovery ? "/recuperar" : "/ajustes/seguridad"} backLabel={recovery ? "Volver a recuperación" : "Volver a seguridad"}>
       <header className={styles.cardHead}>
-        <span className={styles.eyebrow}>SEGURIDAD DE LA CUENTA</span>
+        <span className={styles.eyebrow}>{recovery ? "RECUPERACIÓN VERIFICADA" : "SEGURIDAD DE LA CUENTA"}</span>
         <h1>Crea una nueva contraseña</h1>
         <p>Protege tu cuenta con una contraseña que solo tú conozcas.</p>
       </header>
 
       <div className={styles.securityBox}>
-        <span className={styles.securityIcon}><Icon name="lock" size={22} /></span>
+        <span className={styles.securityIcon}><Icon name={recovery ? "verified_user" : "lock"} size={22} /></span>
         <div>
-          <strong>Cambio autenticado</strong>
-          <p>Para cambiar la contraseña necesitas tu contraseña actual. La sesión actual seguirá activa.</p>
+          <strong>{recovery ? "Código verificado" : "Cambio autenticado"}</strong>
+          <p>
+            {recovery
+              ? "El código es válido. Al guardar, el token de recuperación se consume y no puede reutilizarse."
+              : "Para cambiar la contraseña necesitas tu contraseña actual. La sesión actual seguirá activa."}
+          </p>
         </div>
       </div>
 
       <form className={styles.form} onSubmit={submit} noValidate>
-        <GriidInput
-          label="Contraseña actual"
-          type={showCurrent ? "text" : "password"}
-          value={current}
-          onChange={(event) => setCurrent(event.target.value)}
-          placeholder="Tu contraseña actual"
-          autoComplete="current-password"
-          leadingIcon={<Icon name="lock" size={18} />}
-          trailing={(
-            <button
-              type="button"
-              className={styles.eye}
-              onClick={() => setShowCurrent((value) => !value)}
-              aria-label={showCurrent ? "Ocultar contraseña actual" : "Mostrar contraseña actual"}
-            >
-              <Icon name={showCurrent ? "visibility_off" : "visibility"} size={18} />
-            </button>
-          )}
-          required
-        />
+        {!recovery ? (
+          <GriidInput
+            label="Contraseña actual"
+            type={showCurrent ? "text" : "password"}
+            value={current}
+            onChange={(event) => setCurrent(event.target.value)}
+            placeholder="Tu contraseña actual"
+            autoComplete="current-password"
+            leadingIcon={<Icon name="lock" size={18} />}
+            trailing={(
+              <button
+                type="button"
+                className={styles.eye}
+                onClick={() => setShowCurrent((value) => !value)}
+                aria-label={showCurrent ? "Ocultar contraseña actual" : "Mostrar contraseña actual"}
+              >
+                <Icon name={showCurrent ? "visibility_off" : "visibility"} size={18} />
+              </button>
+            )}
+            required
+          />
+        ) : null}
 
         <GriidInput
           label="Nueva contraseña"
@@ -184,17 +213,22 @@ export function NewPasswordScreen() {
         ) : null}
 
         <GriidButton type="submit" size="lg" fullWidth loading={busy} icon={<Icon name="arrow_forward" size={19} />}>
-          Actualizar contraseña
+          {recovery ? "Guardar nueva contraseña" : "Actualizar contraseña"}
         </GriidButton>
       </form>
 
       <div className={styles.securityNote}>
         <Icon name="verified_user" size={20} />
-        <p>Tu contraseña se guarda con hash PBKDF2-SHA256. El backend no expone cierre de otras sesiones, así que no mostramos esa opción.</p>
+        <p>
+          {recovery
+            ? "El token de recuperación caduca y se invalida al guardar. Si vence, solicita un código nuevo."
+            : "Tu contraseña se guarda con hash PBKDF2-SHA256. El backend no expone cierre de otras sesiones, así que no mostramos esa opción."}
+        </p>
       </div>
 
       <p className={styles.legal}>
-        ¿Problemas con el acceso? <Link to="/soporte">Contactar soporte</Link>.
+        {recovery ? "¿El código ya no sirve? " : "¿Problemas con el acceso? "}
+        <Link to={recovery ? "/recuperar" : "/soporte"}>{recovery ? "Solicitar otro código" : "Contactar soporte"}</Link>.
       </p>
     </AuthShell>
   );

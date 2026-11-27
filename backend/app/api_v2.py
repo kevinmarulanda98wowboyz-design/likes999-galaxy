@@ -28,7 +28,7 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import accounts, credits, missions, mod_ops, moderation, notifications as notifications_mod
+from . import accounts, credits, missions, mod_ops, moderation, notifications as notifications_mod, password_reset
 from . import history as history_mod
 from . import operators
 from . import plans, ranks, reseller, social_feed, social_graph, uploads
@@ -440,6 +440,20 @@ class RegisterIn(BaseModel):
 class LoginIn(BaseModel):
     email: str
     password: str
+
+
+class PasswordResetRequestIn(BaseModel):
+    email: str = Field(max_length=320)
+
+
+class PasswordResetVerifyIn(BaseModel):
+    email: str = Field(max_length=320)
+    code: str = Field(max_length=16)
+
+
+class PasswordResetConfirmIn(BaseModel):
+    token: str = Field(max_length=128)
+    new_password: str = Field(max_length=256)
 
 
 class AdminLoginIn(BaseModel):
@@ -1013,6 +1027,91 @@ def register(
         raise _error(exc.code, exc.message, exc.status_code) from exc
     token = _set_account_cookie(response, user)
     return {"ok": True, "user": _self_user(user), "csrf": csrf_token(token), "bonus": bonus}
+
+
+@router.post("/auth/password-reset/request", status_code=202)
+def password_reset_request(
+    payload: PasswordResetRequestIn,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+) -> dict:
+    """Solicita un código. La respuesta es genérica para no enumerar cuentas."""
+    response.headers["Cache-Control"] = "no-store"
+    _limit(request, "password_reset_request", 5)
+    try:
+        result = password_reset.request_reset(session, email=payload.email)
+    except password_reset.ResetUnavailable as exc:
+        raise _error(exc.code, exc.message, exc.status_code) from exc
+    except password_reset.ResetError as exc:
+        raise _error(exc.code, exc.message, exc.status_code) from exc
+    if result.user_id and result.sent:
+        _audit(
+            session,
+            actor_id=result.user_id,
+            action="account.password_reset_request",
+            target_type="user",
+            target_id=result.user_id,
+        )
+        session.commit()
+    return {
+        "ok": True,
+        "message": result.message,
+        "expires_in": result.expires_in,
+        "resend_after": result.resend_after,
+    }
+
+
+@router.post("/auth/password-reset/verify")
+def password_reset_verify(
+    payload: PasswordResetVerifyIn,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    _limit(request, "password_reset_verify", 10)
+    try:
+        result = password_reset.verify_code(
+            session, email=payload.email, code=payload.code
+        )
+    except password_reset.ResetError as exc:
+        raise _error(exc.code, exc.message, exc.status_code) from exc
+    _audit(
+        session,
+        actor_id=result.user_id,
+        action="account.password_reset_verify",
+        target_type="user",
+        target_id=result.user_id,
+    )
+    session.commit()
+    return {"ok": True, "token": result.token, "expires_in": result.expires_in}
+
+
+@router.post("/auth/password-reset/confirm")
+def password_reset_confirm(
+    payload: PasswordResetConfirmIn,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    _limit(request, "password_reset_confirm", 10)
+    try:
+        result = password_reset.confirm_reset(
+            session, token=payload.token, new_password=payload.new_password
+        )
+    except password_reset.ResetError as exc:
+        raise _error(exc.code, exc.message, exc.status_code) from exc
+    _audit(
+        session,
+        actor_id=result.user_id,
+        action="account.password_reset_complete",
+        target_type="user",
+        target_id=result.user_id,
+    )
+    session.commit()
+    return {"ok": True}
 
 
 @router.post("/auth/login")

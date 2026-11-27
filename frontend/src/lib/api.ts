@@ -497,7 +497,10 @@ export const api = {
   setSpaceRole: (id: number, userId: number, role: string) => apiRequest<{ member: SpaceMember }>(`/spaces/${id}/members/${userId}`, json({ role }, "PATCH")),
   kickSpaceMember: (id: number, userId: number) => apiRequest<{ ok: boolean }>(`/spaces/${id}/members/${userId}`, { method: "DELETE" }),
   spaceInvitations: () => apiRequest<{ items: Array<{ application: SpaceApplication; space: Space }> }>("/spaces/invitations"),
-  conversations: () => apiRequest<{ items: Conversation[] }>("/conversations"),
+  conversations: (q = "") => {
+    const query = q ? `?q=${encodeURIComponent(q)}` : "";
+    return apiRequest<{ items: Conversation[] }>(`/conversations${query}`);
+  },
   startConversation: (userId: number) => apiRequest<{ conversation: Conversation }>("/conversations", json({ user_id: userId })),
   messages: (id: number) => apiRequest<{ conversation: Conversation; items: ChatMessage[] }>(`/conversations/${id}/messages`),
   sendMessage: (id: number, body: string) => apiRequest<{ message: ChatMessage }>(`/conversations/${id}/messages`, json({ body })),

@@ -11,6 +11,7 @@ import { ExplorePage } from "./features/explore/ExplorePage";
 import { CommunityPage } from "./features/community/CommunityPage";
 import { ProfilePage, ProfileConnectionsPage } from "./features/profile/ProfilePage";
 import { EditProfilePage } from "./features/profile/EditProfilePage";
+import { MessagesPage, SpaceChatPage } from "./features/messages/MessagesPage";
 import { NotFoundPage } from "./features/not-found/NotFoundPage";
 import { AuthPage } from "./pages/Auth";
 import { CreatePage } from "./griid/pages/Create";
@@ -106,8 +107,8 @@ export default function App() {
             <Route path="ajustes/notificaciones" element={<RequireAuth><StitchFrame page="ajustes" /></RequireAuth>} />
             <Route path="ajustes/apariencia" element={<RequireAuth><StitchFrame page="ajustes" /></RequireAuth>} />
 
-            <Route path="chat" element={<RequireAuth><StitchFrame page="chat-inbox" /></RequireAuth>} />
-            <Route path="chat/:id" element={<RequireAuth><StitchFrame page="chat" /></RequireAuth>} />
+            <Route path="chat" element={<RequireAuth><MessagesPage /></RequireAuth>} />
+            <Route path="chat/:id" element={<RequireAuth><MessagesPage /></RequireAuth>} />
             <Route path="grupos" element={<StitchFrame page="spaces" />} />
             <Route path="clanes" element={<StitchFrame page="spaces" />} />
             <Route path="comunidad/grupos" element={<Navigate to="/grupos" replace />} />
@@ -120,8 +121,8 @@ export default function App() {
             <Route path="grupos/:id" element={<StitchFrame page="space-group" />} />
             <Route path="clanes/:id" element={<StitchFrame page="space-clan" />} />
             <Route path="grupos/:id/configuracion" element={<StitchFrame page="space-group" />} />
-            <Route path="grupos/:id/chat" element={<RequireAuth><StitchFrame page="space-chat" /></RequireAuth>} />
-            <Route path="clanes/:id/chat" element={<RequireAuth><StitchFrame page="space-chat" /></RequireAuth>} />
+            <Route path="grupos/:id/chat" element={<RequireAuth><SpaceChatPage /></RequireAuth>} />
+            <Route path="clanes/:id/chat" element={<RequireAuth><SpaceChatPage /></RequireAuth>} />
             <Route path="clanes/:id/panel" element={<RequireAuth><StitchFrame page="panel-lider" /></RequireAuth>} />
 
             <Route path="torneos" element={<StitchFrame page="torneos" />} />

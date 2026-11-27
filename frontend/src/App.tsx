@@ -91,7 +91,6 @@ export default function App() {
             <Route path="novedades" element={<StitchFrame page="novedades" />} />
             <Route path="herramientas" element={<StitchFrame page="herramientas" />} />
             <Route path="herramientas/uid" element={<StitchFrame page="verificador-uid" />} />
-            <Route path="herramientas/sensibilidad" element={<StitchFrame page="optimizador-sensibilidad" />} />
             <Route path="herramientas/nick" element={<StitchFrame page="generador-nicks" />} />
             <Route path="servicios" element={<StitchFrame page="servicios" />} />
             <Route path="servicios/marketplace" element={<StitchFrame page="servicios-marketplace" />} />

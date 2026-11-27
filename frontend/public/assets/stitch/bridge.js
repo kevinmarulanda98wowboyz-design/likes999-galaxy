@@ -75,7 +75,6 @@
     "explorar-videos": "/v2/explorar/videos",
     "explorar-comentarios": "/v2/explorar/videos",
     "verificador-uid": "/v2/herramientas/uid",
-    "optimizador-sensibilidad": "/v2/herramientas/sensibilidad",
     "generador-nicks": "/v2/herramientas/nick",
     "torneo-detalle": "/v2/torneos/copa-booyah",
     "inscripcion-escuadra": "/v2/torneos/copa-booyah/inscripcion",

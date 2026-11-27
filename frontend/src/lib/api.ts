@@ -487,7 +487,7 @@ export const api = {
   spaceMembers: (id: number) => apiRequest<{ items: SpaceMember[] }>(`/spaces/${id}/members`),
   spaceApplications: (id: number) => apiRequest<{ items: SpaceApplication[] }>(`/spaces/${id}/applications`),
   requestSpaceAccess: (id: number, message = "") => apiRequest<{ application: SpaceApplication; already_pending?: boolean }>(`/spaces/${id}/applications`, json({ direction: "request", message })),
-  inviteToSpace: (id: number, userId: number, message = "") => apiRequest<{ application: SpaceApplication }>(`/spaces/${id}/applications`, json({ direction: "invite", user_id: userId, message })),
+  inviteToSpace: (id: number, userId: number, message = "") => apiRequest<{ application: SpaceApplication; already_pending?: boolean }>(`/spaces/${id}/applications`, json({ direction: "invite", user_id: userId, message })),
   resolveSpaceApplication: (id: number, applicationId: number, status: "accepted" | "rejected", role = "") => apiRequest<{ application: SpaceApplication; space: Space }>(`/spaces/${id}/applications/${applicationId}/resolve`, json({ status, role })),
   spacePosts: (id: number) => apiRequest<{ items: SpacePost[] }>(`/spaces/${id}/posts`),
   createSpacePost: (id: number, body: string, mediaUrl = "") => apiRequest<{ post: SpacePost }>(`/spaces/${id}/posts`, json({ body, media_url: mediaUrl })),

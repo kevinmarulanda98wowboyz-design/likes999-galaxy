@@ -12,6 +12,10 @@ import { CommunityPage } from "./features/community/CommunityPage";
 import { ProfilePage, ProfileConnectionsPage } from "./features/profile/ProfilePage";
 import { EditProfilePage } from "./features/profile/EditProfilePage";
 import { MessagesPage, SpaceChatPage } from "./features/messages/MessagesPage";
+import { SpacesDirectoryPage } from "./features/spaces/SpacesDirectoryPage";
+import { SpaceDetailPage } from "./features/spaces/SpaceDetailPage";
+import { SpaceAdminPage } from "./features/spaces/SpaceAdminPage";
+import { CreateSpacePage } from "./features/spaces/CreateSpacePage";
 import { NotFoundPage } from "./features/not-found/NotFoundPage";
 import { AuthPage } from "./pages/Auth";
 import { CreatePage } from "./griid/pages/Create";
@@ -109,21 +113,23 @@ export default function App() {
 
             <Route path="chat" element={<RequireAuth><MessagesPage /></RequireAuth>} />
             <Route path="chat/:id" element={<RequireAuth><MessagesPage /></RequireAuth>} />
-            <Route path="grupos" element={<StitchFrame page="spaces" />} />
-            <Route path="clanes" element={<StitchFrame page="spaces" />} />
+            <Route path="grupos" element={<SpacesDirectoryPage kind="group" />} />
+            <Route path="clanes" element={<SpacesDirectoryPage kind="clan" />} />
             <Route path="comunidad/grupos" element={<Navigate to="/grupos" replace />} />
             <Route path="crear/espacio" element={<RequireAuth><StitchFrame page="space-create-selector" /></RequireAuth>} />
             <Route path="crear/contenido" element={<Navigate to="/crear" replace />} />
             <Route path="crear/exito" element={<Navigate to="/comunidad" replace />} />
             <Route path="publicar" element={<Navigate to="/crear" replace />} />
-            <Route path="grupos/crear" element={<RequireAuth><StitchFrame page="space-create-group" /></RequireAuth>} />
-            <Route path="clanes/crear" element={<RequireAuth><StitchFrame page="space-create-clan" /></RequireAuth>} />
-            <Route path="grupos/:id" element={<StitchFrame page="space-group" />} />
-            <Route path="clanes/:id" element={<StitchFrame page="space-clan" />} />
-            <Route path="grupos/:id/configuracion" element={<StitchFrame page="space-group" />} />
+            <Route path="grupos/crear" element={<RequireAuth><CreateSpacePage kind="group" /></RequireAuth>} />
+            <Route path="clanes/crear" element={<RequireAuth><CreateSpacePage kind="clan" /></RequireAuth>} />
+            <Route path="grupos/:id" element={<SpaceDetailPage kind="group" />} />
+            <Route path="clanes/:id" element={<SpaceDetailPage kind="clan" />} />
+            <Route path="grupos/:id/configuracion" element={<RequireAuth><SpaceAdminPage /></RequireAuth>} />
+            <Route path="clanes/:id/configuracion" element={<RequireAuth><SpaceAdminPage /></RequireAuth>} />
             <Route path="grupos/:id/chat" element={<RequireAuth><SpaceChatPage /></RequireAuth>} />
             <Route path="clanes/:id/chat" element={<RequireAuth><SpaceChatPage /></RequireAuth>} />
-            <Route path="clanes/:id/panel" element={<RequireAuth><StitchFrame page="panel-lider" /></RequireAuth>} />
+            <Route path="grupos/:id/panel" element={<RequireAuth><SpaceAdminPage /></RequireAuth>} />
+            <Route path="clanes/:id/panel" element={<RequireAuth><SpaceAdminPage /></RequireAuth>} />
 
             <Route path="torneos" element={<StitchFrame page="torneos" />} />
             <Route path="torneos/:slug" element={<StitchFrame page="torneo-detalle" />} />

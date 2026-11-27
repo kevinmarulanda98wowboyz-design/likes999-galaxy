@@ -317,13 +317,16 @@ export function CommunityPage() {
               action={<Link to="/entrar?next=%2Fcomunidad" className={styles.emptyLink}>Iniciar sesión</Link>}
             />
           ) : tab === "clanes" ? (
-            clans.length ? (
-              <div className={styles.clanList}>
-                {clans.map((space) => <ClanCard key={space.id} space={space} />)}
-              </div>
-            ) : (
-              <EmptyState icon="shield" title="Sin clanes públicos" body="Cuando existan clanes públicos aparecerán aquí." />
-            )
+            <>
+              <Link to="/clanes" className={styles.emptyLink}>Ver directorio completo de grupos y clanes →</Link>
+              {clans.length ? (
+                <div className={styles.clanList}>
+                  {clans.map((space) => <ClanCard key={space.id} space={space} />)}
+                </div>
+              ) : (
+                <EmptyState icon="shield" title="Sin clanes públicos" body="Cuando existan clanes públicos aparecerán aquí." />
+              )}
+            </>
           ) : feed.length ? (
             <div className={styles.postList}>
               {feed.map((post) => <PostCard key={post.id} post={post} onChange={applyPost} />)}

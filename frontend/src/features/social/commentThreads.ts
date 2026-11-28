@@ -10,13 +10,30 @@ export function isReplyTo(comment: Comment, name: string): boolean {
 }
 
 export function buildThreads(items: Comment[]): { threads: CommentThread[]; orphanReplies: Comment[] } {
-  const roots = items.filter((item) => !/^@[^\s]+\s/.test(item.body));
-  const threads = roots.map((root) => ({
-    root,
-    replies: items.filter((item) => item.id !== root.id && isReplyTo(item, root.author.display_name))
-  }));
-  const attached = new Set(threads.flatMap((thread) => thread.replies.map((item) => item.id)));
-  const orphanReplies = items.filter((item) => !roots.includes(item) && !attached.has(item.id));
+  const threads: CommentThread[] = [];
+  const orphanReplies: Comment[] = [];
+
+  for (const item of items) {
+    if (!/^@[^\s]+\s/.test(item.body)) {
+      threads.push({ root: item, replies: [] });
+      continue;
+    }
+
+    // A reply has no parent id in the backend contract. Attach it only to the
+    // nearest preceding root from the mentioned author, so one reply can never
+    // be painted in several threads when that author has multiple posts.
+    let target: CommentThread | undefined;
+    for (let index = threads.length - 1; index >= 0; index -= 1) {
+      if (isReplyTo(item, threads[index].root.author.display_name)) {
+        target = threads[index];
+        break;
+      }
+    }
+
+    if (target) target.replies.push(item);
+    else orphanReplies.push(item);
+  }
+
   return { threads, orphanReplies };
 }
 

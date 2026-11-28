@@ -109,8 +109,11 @@ test("comment threads attach replies and paginate progressively", () => {
   ];
   const built = buildThreads(items);
   assert.equal(built.threads.length, 2);
-  assert.deepEqual(built.threads[0].replies.map((item) => item.id), [2, 4]);
+  assert.deepEqual(built.threads[0].replies.map((item) => item.id), [2]);
+  assert.deepEqual(built.threads[1].replies.map((item) => item.id), [4]);
   assert.deepEqual(built.orphanReplies, []);
+  assert.equal(renderedCommentCount(built), items.length);
+  assert.equal(new Set(renderedCommentIds(built)).size, items.length);
 
   const first = commentPage(built.threads, built.orphanReplies, 1);
   assert.equal(first.threads.length, 1);
@@ -119,3 +122,59 @@ test("comment threads attach replies and paginate progressively", () => {
   assert.equal(second.threads.length, 2);
   assert.equal(second.remaining, 0);
 });
+
+test("same-author roots never share a reply", () => {
+  const comment = (id, name, body) => ({
+    id,
+    body,
+    created_at: "2026-11-22T00:00:00Z",
+    author: { id, display_name: name, handle: name.toLowerCase() }
+  });
+  const items = [
+    comment(1, "Ana", "Primera raíz"),
+    comment(2, "Luis", "@Ana respuesta única"),
+    comment(3, "Ana", "Segunda raíz")
+  ];
+  const built = buildThreads(items);
+  assert.equal(built.threads.length, 2);
+  assert.deepEqual(built.threads[0].replies.map((item) => item.id), [2]);
+  assert.deepEqual(built.threads[1].replies, []);
+  assert.deepEqual(built.orphanReplies, []);
+  assert.equal(renderedCommentCount(built), items.length);
+});
+
+test("multiple roots, replies and orphan replies keep unique counts", () => {
+  const comment = (id, name, body) => ({
+    id,
+    body,
+    created_at: "2026-11-22T00:00:00Z",
+    author: { id, display_name: name, handle: name.toLowerCase() }
+  });
+  const items = [
+    comment(1, "Ana", "Raíz uno"),
+    comment(2, "Luis", "@Ana respuesta uno"),
+    comment(3, "Ana", "Raíz dos"),
+    comment(4, "Luis", "@Ana respuesta dos"),
+    comment(5, "Ana", "Raíz tres"),
+    comment(6, "Luis", "@Ana respuesta tres"),
+    comment(7, "Luis", "@Nadie respuesta huérfana")
+  ];
+  const built = buildThreads(items);
+  assert.deepEqual(built.threads.map(({ replies }) => replies.map((item) => item.id)), [[2], [4], [6]]);
+  assert.deepEqual(built.orphanReplies.map((item) => item.id), [7]);
+  assert.equal(renderedCommentCount(built), items.length);
+  assert.equal(new Set(renderedCommentIds(built)).size, items.length);
+  const page = commentPage(built.threads, built.orphanReplies, 2);
+  assert.equal(page.remaining, 2);
+});
+
+function renderedCommentCount({ threads, orphanReplies }) {
+  return threads.reduce((total, thread) => total + 1 + thread.replies.length, 0) + orphanReplies.length;
+}
+
+function renderedCommentIds({ threads, orphanReplies }) {
+  return [
+    ...threads.flatMap((thread) => [thread.root.id, ...thread.replies.map((item) => item.id)]),
+    ...orphanReplies.map((item) => item.id)
+  ];
+}

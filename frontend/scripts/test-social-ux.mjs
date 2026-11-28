@@ -71,7 +71,7 @@ test("catalog exposes the requested reactions and keeps legacy keys resolvable",
     "Me divierte",
     "Me asombra",
     "Me entristece",
-    "Me enoja"
+    "Me enfada"
   ]);
   assert.equal(reactionFor("care")?.tone, "#F7B267");
   assert.equal(reactionFor("fire")?.legacy, true);

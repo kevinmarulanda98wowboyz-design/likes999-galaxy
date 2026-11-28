@@ -347,7 +347,7 @@ export function HomePage() {
   const feedError = filter === "following" ? followingQuery.error : null;
 
   return (
-    <GriidAppShell active="inicio" headerVariant="hub">
+    <GriidAppShell active="inicio" headerVariant="hub" fixedHeader>
       <div className={styles.home} data-testid="home-page">
         <StatusRow balance={balance} canOpenWallet={Boolean(user)} />
 

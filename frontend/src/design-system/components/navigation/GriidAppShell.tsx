@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { avatarFor } from "../../../lib/api";
 import { useSession } from "../../../lib/session";
@@ -14,6 +14,7 @@ export type GriidAppShellProps = {
   headerVariant?: GriidHeaderVariant;
   title?: string;
   showHeader?: boolean;
+  fixedHeader?: boolean;
   showBottomNav?: boolean;
   bare?: boolean;
   onBack?: () => void;
@@ -36,6 +37,7 @@ export function GriidAppShell({
   headerVariant = "hub",
   title,
   showHeader = true,
+  fixedHeader = false,
   showBottomNav = true,
   bare = false,
   onBack,
@@ -48,6 +50,8 @@ export function GriidAppShell({
   const current = active ?? activeFromPath(location.pathname);
   const navHidden = useSmartBottomNav(location.pathname);
   const avatarSrc = user ? avatarFor(user) : undefined;
+  const headerHostRef = useRef<HTMLDivElement>(null);
+  const [headerHeight, setHeaderHeight] = useState(0);
 
   const goToNav = (id: GriidNavId) => {
     if (id === "crear") {
@@ -57,26 +61,56 @@ export function GriidAppShell({
     navigate({ inicio: "/", explorar: "/explorar", comunidad: "/comunidad", vip: "/planes/vip" }[id]);
   };
 
+  useLayoutEffect(() => {
+    if (!fixedHeader || !showHeader) {
+      setHeaderHeight(0);
+      return;
+    }
+    const header = headerHostRef.current?.querySelector<HTMLElement>("header");
+    if (!header) return;
+    const measure = () => setHeaderHeight(header.getBoundingClientRect().height);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [fixedHeader, showHeader, location.pathname]);
+
+  const header = showHeader ? (
+    <GriidHeader
+      className={fixedHeader ? styles.headerFixed : ""}
+      variant={headerVariant}
+      title={title}
+      avatarSrc={avatarSrc}
+      hasUnreadNotifications={unread > 0}
+      unreadMessages={unreadMessages}
+      onHome={() => navigate("/")}
+      onBack={onBack ?? (() => navigate(-1))}
+      onNotifications={() => navigate("/notificaciones")}
+      onMessages={() => navigate(user ? "/chat" : "/entrar?next=%2Fchat")}
+      onProfile={() => navigate(user ? `/u/${user.id}` : "/entrar")}
+      onSettings={() => navigate(user ? "/ajustes" : "/entrar?next=%2Fajustes")}
+      onWallet={() => navigate(user ? "/wallet" : "/entrar?next=%2Fwallet")}
+      onSupport={() => navigate("/soporte")}
+      onSearch={(query) => navigate(`/explorar/buscar?q=${encodeURIComponent(query)}`)}
+    />
+  ) : null;
+
   return (
     <div className={`${styles.shell} ${className}`.trim()}>
-      {showHeader ? (
-        <GriidHeader
-          variant={headerVariant}
-          title={title}
-          avatarSrc={avatarSrc}
-          hasUnreadNotifications={unread > 0}
-          unreadMessages={unreadMessages}
-          onHome={() => navigate("/")}
-          onBack={onBack ?? (() => navigate(-1))}
-          onNotifications={() => navigate("/notificaciones")}
-          onMessages={() => navigate(user ? "/chat" : "/entrar?next=%2Fchat")}
-          onProfile={() => navigate(user ? `/u/${user.id}` : "/entrar")}
-          onSettings={() => navigate(user ? "/ajustes" : "/entrar?next=%2Fajustes")}
-          onWallet={() => navigate(user ? "/wallet" : "/entrar?next=%2Fwallet")}
-          onSupport={() => navigate("/soporte")}
-          onSearch={(query) => navigate(`/explorar/buscar?q=${encodeURIComponent(query)}`)}
-        />
-      ) : null}
+      {fixedHeader && header ? (
+        <>
+          <div ref={headerHostRef} className={styles.headerHost}>{header}</div>
+          <div
+            className={styles.headerSpacer}
+            style={headerHeight > 0 ? { height: headerHeight } : undefined}
+            aria-hidden="true"
+          />
+        </>
+      ) : header}
       <div className={styles.body}>
         {showBottomNav ? (
           <aside className={styles.desktopRail} aria-label="Navegación de escritorio">

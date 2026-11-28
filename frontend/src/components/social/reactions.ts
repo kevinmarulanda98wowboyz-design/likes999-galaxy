@@ -2,6 +2,7 @@ export type GriidReaction = {
   key: string;
   label: string;
   tone: string;
+  ink?: string;
   legacy?: boolean;
 };
 
@@ -9,13 +10,13 @@ export type GriidReaction = {
 // pero con ilustraciones propias en ReactionIcon. El backend conserva fire/clap
 // para no romper filas historicas; se muestran si ya existen, no en el picker.
 export const FACEBOOK_REACTIONS: GriidReaction[] = [
-  { key: "like", label: "Me gusta", tone: "#2D8CFF" },
-  { key: "love", label: "Me encanta", tone: "#F2536D" },
-  { key: "care", label: "Me importa", tone: "#F7B267" },
-  { key: "haha", label: "Me divierte", tone: "#F6C445" },
-  { key: "wow", label: "Me asombra", tone: "#F6C445" },
-  { key: "sad", label: "Me entristece", tone: "#5B9BD5" },
-  { key: "angry", label: "Me enoja", tone: "#E4572E" }
+  { key: "like", label: "Me gusta", tone: "#2D8CFF", ink: "#FFFFFF" },
+  { key: "love", label: "Me encanta", tone: "#F2536D", ink: "#FFFFFF" },
+  { key: "care", label: "Me importa", tone: "#F7B267", ink: "#3A2500" },
+  { key: "haha", label: "Me divierte", tone: "#F6C445", ink: "#3A2A00" },
+  { key: "wow", label: "Me asombra", tone: "#F6C445", ink: "#3A2A00" },
+  { key: "sad", label: "Me entristece", tone: "#5B9BD5", ink: "#FFFFFF" },
+  { key: "angry", label: "Me enfada", tone: "#E4572E", ink: "#FFFFFF" }
 ];
 
 export const LEGACY_REACTIONS: GriidReaction[] = [

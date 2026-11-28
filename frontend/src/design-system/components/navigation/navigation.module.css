@@ -13,6 +13,24 @@
   transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
 }
 
+/* Only Home opts into this class; other sections keep the shared sticky header. */
+.headerFixed {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  width: 100%;
+}
+
+.headerHost {
+  height: 0;
+}
+
+.headerSpacer {
+  height: calc(var(--griid-header-height) + env(safe-area-inset-top, 0px));
+  flex: 0 0 auto;
+}
+
 .headerInner {
   display: flex;
   width: 100%;

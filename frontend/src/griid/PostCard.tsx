@@ -20,11 +20,16 @@ export function PostCard({ post, onChange, onDeleted }: { post: Post; onChange?:
 
   const react = async () => {
     if (!user) { push("Inicia sesión para reaccionar.", "info"); return; }
+    if (busy === "react") return;
     setBusy("react");
     try {
       const next = post.my_reaction ? "" : "like";
-      await api.react(post.id, "like");
-      update({ my_reaction: next, likes: Math.max(0, post.likes + (next ? 1 : -1)) });
+      const result = await api.react(post.id, next);
+      update({
+        my_reaction: result.state.reaction || "",
+        likes: result.state.likes || 0,
+        reactions: result.state.breakdown || []
+      });
     } catch (reason) {
       push(reason instanceof Error ? reason.message : "No se pudo reaccionar.", "error");
     } finally { setBusy(""); }

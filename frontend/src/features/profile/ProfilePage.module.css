@@ -163,6 +163,44 @@
   object-fit: cover;
 }
 
+.profilePanel {
+  position: relative;
+  z-index: 2;
+  margin-top: -28px;
+  padding-bottom: var(--griid-space-sm);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 26px 26px 0 0;
+  background: var(--griid-surface);
+  box-shadow: 0 -18px 44px rgba(0, 0, 0, 0.18);
+}
+
+.profilePanel .identity {
+  margin-top: -58px;
+}
+
+.profilePanel .stats {
+  margin: 0 var(--griid-margin);
+  border: 0;
+  border-top: var(--griid-border-subtle);
+  border-bottom: var(--griid-border-subtle);
+  border-radius: 0;
+  background: transparent;
+}
+
+.profilePanel .actions {
+  margin: var(--griid-space-sm) var(--griid-margin) 0;
+}
+
+.profilePanel .connectionLinks {
+  margin: var(--griid-space-sm) var(--griid-margin) 0;
+}
+
+.profileTabsWrap {
+  margin-top: var(--griid-space-sm);
+  padding: var(--griid-space-xs) var(--griid-margin) 0;
+  border-top: var(--griid-border-subtle);
+}
+
 .coverScrim {
   position: absolute;
   inset: 0;
@@ -287,12 +325,6 @@
   border: var(--griid-border-subtle);
   border-radius: var(--griid-radius);
   background: var(--griid-surface-low);
-}
-
-.page > .stats,
-.page > .actions,
-.page > .connectionLinks {
-  margin: 0 var(--griid-margin) var(--griid-space-sm);
 }
 
 .stat {

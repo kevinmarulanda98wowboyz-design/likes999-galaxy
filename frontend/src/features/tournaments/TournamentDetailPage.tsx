@@ -112,7 +112,7 @@ export function TournamentDetailPage() {
   };
 
   return (
-    <GriidAppShell active="explorar" headerVariant="hub">
+    <GriidAppShell active="explorar" showHeader={false}>
       <div className={styles.page} data-testid="tournament-detail-page">
         <div className={styles.topbar}>
           <Link to="/torneos" className={styles.back} aria-label="Volver a torneos">

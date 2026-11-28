@@ -3,10 +3,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { api, asset, type Post, type Story, type Tournament } from "../../lib/api";
 import { useSession } from "../../lib/session";
+import { uniqueById } from "../../lib/collections";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { PostCard } from "../../components/social/PostCard";
 import { StoryRail } from "../../components/social/StoryRail";
+import { QuickComposer } from "./QuickComposer";
 import {
   GriidAppShell,
   GriidBadge,
@@ -333,7 +335,7 @@ export function HomePage() {
   const event = events.find((item) => item.status === "live")
     ?? events.find((item) => item.status === "open")
     ?? events[0];
-  const feed = data?.feed ?? [];
+  const feed = uniqueById(data?.feed ?? []);
   const videosQuery = useQuery({
     queryKey: ["home", "videos"],
     queryFn: () => api.feed(60, "videos"),
@@ -342,13 +344,14 @@ export function HomePage() {
     retry: 1
   });
   const filteredFeed = filter === "videos"
-    ? (videosQuery.data?.items ?? feed.filter((post) => Boolean(post.clip_url)))
+    ? uniqueById(videosQuery.data?.items ?? feed.filter((post) => Boolean(post.clip_url)))
     : feed;
 
   return (
     <GriidAppShell active="inicio" headerVariant="hub">
       <div className={styles.home} data-testid="home-page">
         <StatusRow balance={balance} canOpenWallet={Boolean(user)} />
+        <QuickComposer />
 
         {loading ? (
           <HomeSkeleton />

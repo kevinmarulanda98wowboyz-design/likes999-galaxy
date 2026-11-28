@@ -5,6 +5,7 @@ import { useSession } from "../../../lib/session";
 import { useSocial } from "../../../features/social/SocialProvider";
 import { GriidBottomNav, type GriidNavId } from "./GriidBottomNav";
 import { GriidHeader, type GriidHeaderVariant } from "./GriidHeader";
+import { useSmartBottomNav } from "./useSmartBottomNav";
 import styles from "./navigation.module.css";
 
 export type GriidAppShellProps = {
@@ -45,6 +46,7 @@ export function GriidAppShell({
   const { user, unread, unreadMessages } = useSession();
   const { openComposer } = useSocial();
   const current = active ?? activeFromPath(location.pathname);
+  const navHidden = useSmartBottomNav(location.pathname);
   const avatarSrc = user ? avatarFor(user) : undefined;
 
   return (
@@ -61,13 +63,15 @@ export function GriidAppShell({
           onNotifications={() => navigate("/notificaciones")}
           onMessages={() => navigate(user ? "/chat" : "/entrar?next=%2Fchat")}
           onProfile={() => navigate(user ? `/u/${user.id}` : "/entrar")}
+          onSearch={(query) => navigate(`/explorar/buscar?q=${encodeURIComponent(query)}`)}
         />
       ) : null}
-      <main className={`${styles.main} ${showBottomNav ? "" : styles.mainWithoutNav} ${bare ? styles.mainBare : ""} ${contentClassName}`.trim()}>
+      <main className={`${styles.main} ${showBottomNav ? "" : styles.mainWithoutNav} ${bare ? styles.mainBare : ""} ${navHidden ? styles.mainNavHidden : ""} ${contentClassName}`.trim()}>
         {children}
       </main>
       {showBottomNav ? (
         <GriidBottomNav
+          hidden={navHidden}
           active={current}
           onCreate={openComposer}
           onNavigate={(id) => {

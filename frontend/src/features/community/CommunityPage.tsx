@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, avatarFor, type Post, type Space, type User } from "../../lib/api";
 import { useSession } from "../../lib/session";
+import { uniqueById } from "../../lib/collections";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { PostCard } from "../../components/social/PostCard";
@@ -168,7 +169,7 @@ export function CommunityPage() {
   const applyPost = (post: Post) => setPostOverrides((current) => ({ ...current, [post.id]: post }));
   const withOverride = (post: Post) => postOverrides[post.id] ?? post;
 
-  const feed = (feedQuery.data?.items ?? [])
+  const feed = uniqueById(feedQuery.data?.items ?? [])
     .filter((post) => !verifiedOnly || post.author.is_verified)
     .filter((post) => !clipsOnly || Boolean(post.clip_url))
     .map(withOverride);

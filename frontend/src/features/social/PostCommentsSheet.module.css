@@ -263,3 +263,25 @@
 @keyframes commentSpin {
   to { transform: rotate(360deg); }
 }
+
+.more {
+  display: inline-flex;
+  min-height: var(--griid-touch-min);
+  align-items: center;
+  align-self: center;
+  justify-content: center;
+  gap: var(--griid-space-xs);
+  padding: 0 var(--griid-space-md);
+  border: var(--griid-border-subtle);
+  border-radius: var(--griid-radius-pill);
+  background: var(--griid-surface-container);
+  color: var(--griid-primary);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-md);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.more:hover {
+  background: var(--griid-state-hover);
+}

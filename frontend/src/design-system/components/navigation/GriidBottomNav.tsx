@@ -24,6 +24,7 @@ export type GriidBottomNavProps = {
   onCreate?: () => void;
   onNavigate?: (id: GriidNavId) => void;
   className?: string;
+  hidden?: boolean;
 };
 
 export function GriidBottomNav({
@@ -31,10 +32,15 @@ export function GriidBottomNav({
   items = GRIID_NAV_ITEMS,
   onCreate,
   onNavigate,
-  className = ""
+  className = "",
+  hidden = false
 }: GriidBottomNavProps) {
   return (
-    <nav className={`${styles.nav} ${className}`.trim()} aria-label="Navegación principal">
+    <nav
+      className={`${styles.nav} ${hidden ? styles.navHidden : ""} ${className}`.trim()}
+      aria-label="Navegación principal"
+      data-nav-hidden={hidden ? "true" : undefined}
+    >
       <div className={styles.navInner}>
         {items.map((item) => {
           if (item.id === "crear") {

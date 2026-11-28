@@ -22,6 +22,18 @@ export default defineConfig({
   build: {
     outDir: "dist",
     assetsDir: "assets",
-    sourcemap: false
+    sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return undefined;
+          if (id.includes("react-router")) return "router-vendor";
+          if (id.includes("@tanstack")) return "query-vendor";
+          if (id.includes("react-dom") || /[\\/]react[\\/]/.test(id)) return "react-vendor";
+          if (id.includes("zustand")) return "state-vendor";
+          return "vendor";
+        }
+      }
+    }
   }
 });

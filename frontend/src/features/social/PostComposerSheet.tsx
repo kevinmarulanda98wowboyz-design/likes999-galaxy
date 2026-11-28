@@ -12,10 +12,12 @@ const MAX_IMAGE = 8 * 1024 * 1024;
 
 export function PostComposerSheet({
   open,
-  onClose
+  onClose,
+  initialFile = null
 }: {
   open: boolean;
   onClose: () => void;
+  initialFile?: File | null;
 }) {
   const { user } = useSession();
   const { push } = useToast();
@@ -26,6 +28,7 @@ export function PostComposerSheet({
   const [stage, setStage] = useState("");
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const submittingRef = useRef(false);
 
   const isVideo = Boolean(file?.type.startsWith("video/"));
 
@@ -42,10 +45,10 @@ export function PostComposerSheet({
   useEffect(() => {
     if (!open) return;
     setBody("");
-    setFile(null);
+    setFile(initialFile);
     setStage("");
     setBusy(false);
-  }, [open]);
+  }, [open, initialFile]);
 
   const reset = () => {
     setBody("");
@@ -69,11 +72,12 @@ export function PostComposerSheet({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!user || busy) return;
+    if (!user || submittingRef.current) return;
     if (!body.trim() && !file) {
       push("Escribe algo o adjunta una foto o un vídeo.", "info");
       return;
     }
+    submittingRef.current = true;
     setBusy(true);
     try {
       let media_url = "";
@@ -98,6 +102,7 @@ export function PostComposerSheet({
     } catch (reason) {
       push(reason instanceof Error ? reason.message : "No se pudo publicar.", "error");
     } finally {
+      submittingRef.current = false;
       setBusy(false);
       setStage("");
     }
@@ -142,7 +147,7 @@ export function PostComposerSheet({
             className={styles.textarea}
             value={body}
             onChange={(event) => setBody(event.target.value.slice(0, 1000))}
-            placeholder="¿Qué está pasando en tu escuadra?"
+            placeholder="¿Qué estás pensando?"
             rows={4}
             maxLength={1000}
             autoFocus

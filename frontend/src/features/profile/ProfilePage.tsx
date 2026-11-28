@@ -330,85 +330,90 @@ export function ProfilePage() {
           ) : null}
         </div>
 
-        <div className={styles.identity}>
-          <div className={styles.avatarWrap}>
-            <GriidAvatar src={avatarFor(person)} alt={`Avatar de ${person.display_name}`} size={104} ring={person.is_verified ? "gold" : "muted"} />
+        <section className={styles.profilePanel} aria-label="Información del perfil">
+          <div className={styles.identity}>
+            <div className={styles.avatarWrap}>
+              <GriidAvatar src={avatarFor(person)} alt={`Avatar de ${person.display_name}`} size={104} ring={person.is_verified ? "gold" : "muted"} />
+            </div>
+            <h1 className={styles.name}>
+              {person.display_name}
+              {person.is_verified ? <Icon name="verified" size={20} filled className={styles.verified} /> : null}
+            </h1>
+            <span className={styles.handle}>{person.handle ? `@${person.handle}` : `Jugador #${person.id}`}</span>
+            {person.bio ? <p className={styles.bio}>{person.bio}</p> : <p className={styles.bioMuted}>Este jugador todavía no escribió una biografía.</p>}
+            <div className={styles.pills}>
+              {place ? <span className={styles.pill}><Icon name="public" size={14} />{place}</span> : null}
+              {style ? <span className={styles.pill}><Icon name="swords" size={14} />{style}</span> : null}
+              {mode ? <span className={styles.pill}><Icon name="sports_esports" size={14} />{mode}</span> : null}
+              {person.is_private ? <span className={styles.pill}><Icon name="lock" size={14} />Privado</span> : null}
+            </div>
           </div>
-          <h1 className={styles.name}>
-            {person.display_name}
-            {person.is_verified ? <Icon name="verified" size={20} filled className={styles.verified} /> : null}
-          </h1>
-          <span className={styles.handle}>{person.handle ? `@${person.handle}` : `Jugador #${person.id}`}</span>
-          {person.bio ? <p className={styles.bio}>{person.bio}</p> : <p className={styles.bioMuted}>Este jugador todavía no escribió una biografía.</p>}
-          <div className={styles.pills}>
-            {place ? <span className={styles.pill}><Icon name="public" size={14} />{place}</span> : null}
-            {style ? <span className={styles.pill}><Icon name="swords" size={14} />{style}</span> : null}
-            {mode ? <span className={styles.pill}><Icon name="sports_esports" size={14} />{mode}</span> : null}
-            {person.is_private ? <span className={styles.pill}><Icon name="lock" size={14} />Privado</span> : null}
+
+          <div className={styles.stats}>
+            <Stat value={compact(stats.posts ?? posts.length)} label="Publicaciones" to={undefined} />
+            <span className={styles.divider} />
+            <Stat value={compact(followers)} label="Seguidores" accent to={`/u/${userId}/conexiones?tab=followers`} />
+            <span className={styles.divider} />
+            <Stat value={compact(stats.following ?? person.following_count)} label="Siguiendo" to={`/u/${userId}/conexiones?tab=following`} />
           </div>
-        </div>
 
-        <div className={styles.stats}>
-          <Stat value={compact(stats.posts ?? posts.length)} label="Publicaciones" to={undefined} />
-          <span className={styles.divider} />
-          <Stat value={compact(followers)} label="Seguidores" accent to={`/u/${userId}/conexiones?tab=followers`} />
-          <span className={styles.divider} />
-          <Stat value={compact(stats.following ?? person.following_count)} label="Siguiendo" to={`/u/${userId}/conexiones?tab=following`} />
-        </div>
+          <div className={styles.actions}>
+            {isOwner ? (
+              <>
+                <Link to="/cuenta/editar" className={styles.primaryAction}>
+                  <Icon name="edit" size={19} />Editar perfil
+                </Link>
+                <Link to="/ajustes" className={styles.secondaryAction} aria-label="Ajustes de cuenta">
+                  <Icon name="settings" size={19} />
+                </Link>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className={`${styles.primaryAction} ${isFollowing ? styles.followingAction : ""}`.trim()}
+                  onClick={() => void toggleFollow()}
+                  disabled={busy === "follow"}
+                  aria-pressed={isFollowing}
+                >
+                  <Icon name={isFollowing ? "person_remove" : "person_add"} size={19} />
+                  {busy === "follow" ? "Guardando..." : isFollowing ? "Siguiendo" : "Seguir"}
+                </button>
+                <button type="button" className={styles.secondaryAction} onClick={() => void message()} disabled={busy === "message"} aria-label="Enviar mensaje">
+                  <Icon name="chat" size={19} />
+                </button>
+              </>
+            )}
+          </div>
 
-        <div className={styles.actions}>
           {isOwner ? (
-            <>
-              <Link to="/cuenta/editar" className={styles.primaryAction}>
-                <Icon name="edit" size={19} />Editar perfil
+            <div className={styles.connectionLinks}>
+              <Link to="/perfil/potenciador" className={styles.connectionLink}>
+                <GriidCard className={styles.connectionCard}>
+                  <span className={styles.connectionIcon}><Icon name="rocket_launch" size={22} /></span>
+                  <span><strong>Potenciar cuenta</strong><small>Acelerador de rango y sincronización competitiva</small></span>
+                  <Icon name="chevron_right" size={18} />
+                </GriidCard>
               </Link>
-              <Link to="/ajustes" className={styles.secondaryAction} aria-label="Ajustes de cuenta">
-                <Icon name="settings" size={19} />
-              </Link>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className={`${styles.primaryAction} ${isFollowing ? styles.followingAction : ""}`.trim()}
-                onClick={() => void toggleFollow()}
-                disabled={busy === "follow"}
-                aria-pressed={isFollowing}
-              >
-                <Icon name={isFollowing ? "person_remove" : "person_add"} size={19} />
-                {busy === "follow" ? "Guardando..." : isFollowing ? "Siguiendo" : "Seguir"}
-              </button>
-              <button type="button" className={styles.secondaryAction} onClick={() => void message()} disabled={busy === "message"} aria-label="Enviar mensaje">
-                <Icon name="chat" size={19} />
-              </button>
-            </>
-          )}
-        </div>
+            </div>
+          ) : null}
 
-        {isOwner ? (
-          <div className={styles.connectionLinks}>
-            <Link to="/perfil/potenciador" className={styles.connectionLink}>
-              <GriidCard className={styles.connectionCard}>
-                <span className={styles.connectionIcon}><Icon name="rocket_launch" size={22} /></span>
-                <span><strong>Potenciar cuenta</strong><small>Acelerador de rango y sincronización competitiva</small></span>
-                <Icon name="chevron_right" size={18} />
-              </GriidCard>
-            </Link>
+          <div className={styles.profileTabsWrap}>
+            <GriidTabs
+              value={tab}
+              onChange={(value) => setTab(value as ProfileTab)}
+              ariaLabel="Contenido del perfil"
+              className={styles.profileTabs}
+              items={[
+                { id: "posts", label: "Publicaciones" },
+                { id: "ficha", label: "Ficha" },
+                { id: "connections", label: "Conexiones" }
+              ]}
+            />
           </div>
-        ) : null}
+        </section>
 
         <div className={styles.profileBody}>
-          <GriidTabs
-            value={tab}
-            onChange={(value) => setTab(value as ProfileTab)}
-            ariaLabel="Contenido del perfil"
-            className={styles.profileTabs}
-            items={[
-              { id: "posts", label: "Publicaciones" },
-              { id: "ficha", label: "Ficha" },
-              { id: "connections", label: "Conexiones" }
-            ]}
-          />
 
         {data.restricted ? (
           <EmptyState

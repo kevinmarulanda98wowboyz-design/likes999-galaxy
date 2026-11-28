@@ -10,12 +10,7 @@ import { Avatar } from "../brand/Avatar";
 import { Icon } from "../foundation/Icon";
 import { FACEBOOK_REACTIONS, reactionFor } from "./reactions";
 import { ReactionIcon } from "./ReactionIcon";
-import {
-  playReactionSound,
-  primeReactionAudio,
-  reactionSoundEnabled,
-  setReactionSoundEnabled
-} from "./reactionSound";
+import { playReactionSound, primeReactionAudio } from "./reactionSound";
 import {
   applyServerReaction,
   optimisticReaction,
@@ -82,7 +77,6 @@ export function PostCard({
   const { reaction, likes } = reactionView;
   const [commentsCount, setCommentsCount] = useState(post.comments_count || 0);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [soundOn, setSoundOn] = useState(() => reactionSoundEnabled());
   const [shareOpen, setShareOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleted, setDeleted] = useState(false);
@@ -193,14 +187,6 @@ export function PostCard({
       window.clearTimeout(pressTimer.current);
       pressTimer.current = null;
     }
-  };
-
-  const toggleSound = () => {
-    setSoundOn((current) => {
-      const next = !current;
-      setReactionSoundEnabled(next);
-      return next;
-    });
   };
 
   const clickReaction = () => {
@@ -361,38 +347,27 @@ export function PostCard({
       <footer className={styles.actions}>
         <div className={`${styles.actionGroup} ${styles.reactionGroup}`.trim()}>
           {pickerOpen ? (
-            <div className={styles.reactionPicker} ref={pickerRef}>
-              <div className={styles.pickerTop}>
-                <span className={styles.pickerTitle}>Reaccionar</span>
+            <div
+              className={styles.reactionPicker}
+              ref={pickerRef}
+              role="menu"
+              aria-label="Elegir reacción"
+            >
+              {FACEBOOK_REACTIONS.map((item) => (
                 <button
+                  key={item.key}
                   type="button"
-                  className={`${styles.soundToggle} ${soundOn ? styles.soundToggleOn : ""}`.trim()}
-                  onClick={toggleSound}
-                  aria-label={soundOn ? "Silenciar sonidos de reacciones" : "Activar sonidos de reacciones"}
-                  aria-pressed={soundOn}
-                  title={soundOn ? "Silenciar sonidos" : "Activar sonidos"}
+                  role="menuitem"
+                  className={`${styles.reactionChoice} ${reaction === item.key ? styles.reactionChoiceActive : ""}`.trim()}
+                  style={reactionStyle(item.tone, item.ink)}
+                  title={item.label}
+                  aria-label={item.label}
+                  data-reaction={item.key}
+                  onClick={() => void applyReaction(item.key)}
                 >
-                  <Icon name={soundOn ? "volume_up" : "volume_off"} size={15} />
+                  <ReactionIcon name={item.key} size={27} className={styles.reactionGlyph} />
                 </button>
-              </div>
-              <div className={styles.reactionChoices} role="menu" aria-label="Elegir reacción">
-                {FACEBOOK_REACTIONS.map((item) => (
-                  <button
-                    key={item.key}
-                    type="button"
-                    role="menuitem"
-                    className={`${styles.reactionChoice} ${reaction === item.key ? styles.reactionChoiceActive : ""}`.trim()}
-                    style={reactionStyle(item.tone, item.ink)}
-                    title={item.label}
-                    aria-label={item.label}
-                    data-reaction={item.key}
-                    onClick={() => void applyReaction(item.key)}
-                  >
-                    <span className={styles.reactionChoiceGlow} aria-hidden="true" />
-                    <ReactionIcon name={item.key} size={27} className={styles.reactionGlyph} />
-                  </button>
-                ))}
-              </div>
+              ))}
             </div>
           ) : null}
           <button

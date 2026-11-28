@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, avatarFor, formatDate, type Comment, type Post } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
+import { uniqueById } from "../../lib/collections";
 import { GriidAvatar } from "../../design-system/components/ui/GriidAvatar";
 import { GriidBottomSheet } from "../../design-system/components/ui/GriidBottomSheet";
 import { Icon } from "../../components/foundation/Icon";
@@ -77,6 +78,7 @@ export function PostCommentsSheet({ post, open, onClose, onCountChange }: PostCo
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const sendingRef = useRef(false);
 
   const load = useCallback(async () => {
     if (!post) return;
@@ -84,8 +86,9 @@ export function PostCommentsSheet({ post, open, onClose, onCountChange }: PostCo
     setError("");
     try {
       const data = await api.comments(post.id);
-      setItems(data.items);
-      onCountChange?.(data.items.length);
+      const nextItems = uniqueById(data.items);
+      setItems(nextItems);
+      onCountChange?.(nextItems.length);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "No se pudieron cargar los comentarios.");
     } finally {
@@ -115,10 +118,11 @@ export function PostCommentsSheet({ post, open, onClose, onCountChange }: PostCo
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!post || !user || sending) return;
+    if (!post || !user || sendingRef.current) return;
     const text = body.trim();
     if (!text) return;
     const payload = `${prefix}${text.slice(0, maxBody)}`.trim();
+    sendingRef.current = true;
     setSending(true);
     try {
       await api.comment(post.id, payload);
@@ -132,6 +136,7 @@ export function PostCommentsSheet({ post, open, onClose, onCountChange }: PostCo
     } catch (reason) {
       push(reason instanceof Error ? reason.message : "No se pudo publicar el comentario.", "error");
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, avatarFor, postMediaFor, relative, type Post, type ReactionCount } from "../../lib/api";
+import { api, avatarFor, postMediaFor, relative, type Post } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { useSocial } from "../../features/social/SocialProvider";
@@ -8,7 +8,14 @@ import { PostMenuSheet, PostShareSheet } from "../../features/social/PostActionS
 import { GriidAvatar } from "../../design-system/components/ui/GriidAvatar";
 import { Avatar } from "../brand/Avatar";
 import { Icon } from "../foundation/Icon";
-import { GRIID_REACTIONS, reactionFor } from "./reactions";
+import { FACEBOOK_REACTIONS, reactionFor } from "./reactions";
+import { ReactionIcon } from "./ReactionIcon";
+import {
+  applyServerReaction,
+  optimisticReaction,
+  reactionViewFromPost,
+  summaryBreakdown
+} from "./reactionState";
 import styles from "./PostCard.module.css";
 
 function formatCount(value: number): string {
@@ -58,9 +65,8 @@ export function PostCard({
   const [busy, setBusy] = useState<"react" | "save" | "">("");
   const [mediaFailed, setMediaFailed] = useState(false);
   const [mediaLoaded, setMediaLoaded] = useState(false);
-  const [reaction, setReaction] = useState(post.my_reaction || "");
-  const [likes, setLikes] = useState(post.likes || 0);
-  const [breakdown, setBreakdown] = useState<ReactionCount[]>(post.reactions || []);
+  const [reactionView, setReactionView] = useState(() => reactionViewFromPost(post));
+  const { reaction, likes } = reactionView;
   const [commentsCount, setCommentsCount] = useState(post.comments_count || 0);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -70,12 +76,14 @@ export function PostCard({
   const pickerRef = useRef<HTMLDivElement>(null);
   const pressTimer = useRef<number | null>(null);
   const longPressed = useRef(false);
+  const reactionInFlight = useRef(false);
 
   const update = (patch: Partial<Post>) => onChange?.({ ...post, ...patch });
   const detailPath = `/p/${post.id}`;
   const media = postMediaFor(post.clip_poster_url || post.media_url);
   const isHome = variant === "home";
   const selected = reactionFor(reaction);
+  const summary = summaryBreakdown(reactionView);
 
   useEffect(() => {
     setMediaLoaded(false);
@@ -88,9 +96,7 @@ export function PostCard({
   }, [media]);
 
   useEffect(() => {
-    setReaction(post.my_reaction || "");
-    setLikes(post.likes || 0);
-    setBreakdown(post.reactions || []);
+    setReactionView(reactionViewFromPost(post));
   }, [post.my_reaction, post.likes, post.reactions]);
 
   useEffect(() => {
@@ -120,27 +126,28 @@ export function PostCard({
   };
 
   const applyReaction = async (kind?: string) => {
-    if (!requireSession() || busy) return;
-    const current = reaction;
+    if (!requireSession() || reactionInFlight.current) return;
+    const current = reactionView.reaction;
     const target = kind === undefined ? (current ? "" : "like") : current === kind ? "" : kind;
-    const previous = { reaction, likes, breakdown };
+    const previous = reactionView;
     setPickerOpen(false);
-    setReaction(target);
-    setLikes(Math.max(0, likes + (target ? (current ? 0 : 1) : -1)));
+    setReactionView(optimisticReaction(previous, target, reactionFor(target)));
+    reactionInFlight.current = true;
     setBusy("react");
     try {
       const data = await api.react(post.id, target);
-      const next = data.state;
-      setReaction(next.reaction || "");
-      setLikes(next.likes || 0);
-      setBreakdown(next.breakdown || []);
-      update({ my_reaction: next.reaction || "", likes: next.likes || 0, reactions: next.breakdown || [] });
+      const next = applyServerReaction(previous, data.state);
+      setReactionView(next);
+      update({
+        my_reaction: next.reaction,
+        likes: next.likes,
+        reactions: next.breakdown
+      });
     } catch (reason) {
-      setReaction(previous.reaction);
-      setLikes(previous.likes);
-      setBreakdown(previous.breakdown);
+      setReactionView(previous);
       push(reason instanceof Error ? reason.message : "No se pudo reaccionar.", "error");
     } finally {
+      reactionInFlight.current = false;
       setBusy("");
     }
   };
@@ -304,11 +311,11 @@ export function PostCard({
         </div>
       ) : null}
 
-      {breakdown.length ? (
-        <div className={styles.reactionSummary} aria-label="Resumen de reacciones">
-          {breakdown.filter((item) => item.count > 0).map((item) => (
+      {summary.length || commentsCount ? (
+        <div className={styles.reactionSummary} aria-label="Resumen de otras reacciones">
+          {summary.map((item) => (
             <span key={item.key} title={`${item.label}: ${item.count}`}>
-              <span aria-hidden="true">{item.emoji}</span>
+              <ReactionIcon name={item.key} size={14} />
               {formatCount(item.count)}
             </span>
           ))}
@@ -320,7 +327,7 @@ export function PostCard({
         <div className={`${styles.actionGroup} ${styles.reactionGroup}`.trim()}>
           {pickerOpen ? (
             <div className={styles.reactionPicker} ref={pickerRef} role="menu" aria-label="Elegir reacción">
-              {GRIID_REACTIONS.map((item) => (
+              {FACEBOOK_REACTIONS.map((item) => (
                 <button
                   key={item.key}
                   type="button"
@@ -330,14 +337,15 @@ export function PostCard({
                   aria-label={item.label}
                   onClick={() => void applyReaction(item.key)}
                 >
-                  <span aria-hidden="true">{item.emoji}</span>
+                  <ReactionIcon name={item.key} size={26} />
                 </button>
               ))}
             </div>
           ) : null}
           <button
             type="button"
-            className={`${styles.action} ${reaction ? styles.liked : ""}`.trim()}
+            className={`${styles.action} ${styles.reactionAction} ${selected ? styles.liked : ""}`.trim()}
+            style={{ "--reaction-tone": selected?.tone ?? "#2D8CFF" } as CSSProperties}
             onClick={clickReaction}
             onPointerDown={startPress}
             onPointerUp={stopPress}
@@ -353,7 +361,8 @@ export function PostCard({
             aria-pressed={Boolean(reaction)}
             title="Toca para Me gusta; mantén pulsado para elegir reacción"
           >
-            {selected ? <span className={styles.selectedEmoji} aria-hidden="true">{selected.emoji}</span> : <Icon name="favorite" size={20} />}
+            <ReactionIcon name={selected?.key ?? "like"} size={20} />
+            <span className={styles.actionLabel}>{selected?.label ?? "Me gusta"}</span>
             <span>{formatCount(likes)}</span>
           </button>
           <button type="button" className={styles.action} onClick={openCommentSheet} aria-label="Ver comentarios">

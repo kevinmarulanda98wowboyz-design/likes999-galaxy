@@ -64,6 +64,11 @@ REACTIONS: tuple[dict[str, str], ...] = (
     {"key": "wow", "label": "Asombroso", "emoji": "\U0001f62e", "tone": "#ffd166"},
     {"key": "haha", "label": "Me divierte", "emoji": "\U0001f602", "tone": "#7ee0ac"},
     {"key": "clap", "label": "Bravo", "emoji": "\U0001f44f", "tone": "#8fd0ff"},
+    # Reacciones nuevas del catalogo visual GRIID. Se agregan al final para no
+    # alterar el orden historico que ya consumen el feed y los clientes.
+    {"key": "care", "label": "Me importa", "emoji": "", "tone": "#f7b267"},
+    {"key": "sad", "label": "Me entristece", "emoji": "", "tone": "#5b9bd5"},
+    {"key": "angry", "label": "Me enoja", "emoji": "", "tone": "#e4572e"},
 )
 
 #: Reaccion que se aplica cuando no se elige ninguna.

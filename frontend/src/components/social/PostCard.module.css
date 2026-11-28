@@ -226,8 +226,31 @@
   opacity: 0.6;
 }
 
-.liked {
-  color: var(--griid-error);
+.reactionAction {
+  min-height: 38px;
+  padding: 0 9px;
+  background: rgba(45, 140, 255, 0.12);
+  color: #2d8cff;
+}
+
+.reactionAction:hover {
+  background: rgba(45, 140, 255, 0.18);
+  color: #1d6fd1;
+}
+
+.reactionAction.liked {
+  background: color-mix(in srgb, var(--reaction-tone, #2d8cff) 14%, transparent);
+  color: var(--reaction-tone, #2d8cff);
+}
+
+.reactionAction.liked:hover {
+  background: color-mix(in srgb, var(--reaction-tone, #2d8cff) 22%, transparent);
+}
+
+.actionLabel {
+  font-size: var(--griid-fs-label-sm);
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .saved {

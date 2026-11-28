@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { StitchFrame } from "./components/StitchFrame";
 import { GriidAppShell, activeFromPath } from "./design-system";
@@ -35,9 +35,34 @@ function Shell({ children }: { children: ReactNode }) {
   return <GriidAppShell active={activeFromPath(location.pathname)}>{children}</GriidAppShell>;
 }
 
-function ScrollToTop() {
+function ScrollRestoration() {
   const location = useLocation();
-  useEffect(() => { window.scrollTo({ top: 0, behavior: "smooth" }); }, [location.pathname]);
+  const previous = useRef({ key: location.key, path: `${location.pathname}${location.search}` });
+
+  useLayoutEffect(() => {
+    if (typeof window === "undefined") return;
+    if ("scrollRestoration" in window.history) window.history.scrollRestoration = "manual";
+    const previousEntry = previous.current;
+    if (previousEntry.key !== location.key) {
+      try {
+        sessionStorage.setItem(`griid:scroll:${previousEntry.key}`, String(window.scrollY));
+      } catch {
+        // Private mode can reject storage; navigation still works.
+      }
+    }
+    previous.current = { key: location.key, path: `${location.pathname}${location.search}` };
+    let saved = 0;
+    try {
+      saved = Number(sessionStorage.getItem(`griid:scroll:${location.key}`) || 0);
+    } catch {
+      saved = 0;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: Number.isFinite(saved) ? saved : 0, behavior: "auto" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [location.key, location.pathname, location.search]);
+
   return null;
 }
 
@@ -62,7 +87,7 @@ export default function App() {
     <BrowserRouter basename="/v2">
       <AppProviders>
         <AppErrorBoundary>
-          <ScrollToTop />
+          <ScrollRestoration />
           <Routes>
             <Route path="entrar" element={<AuthPage />} />
             <Route path="registro" element={<AuthPage />} />

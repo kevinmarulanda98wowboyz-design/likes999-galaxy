@@ -554,7 +554,7 @@ def _comment_thread(
 
 
 def _heart_svg() -> str:
-    """Corazon del pulgar "Me gusta". Se usa para la reaccion ``like``."""
+    """Corazon de ``love``. Se conserva para el resumen historico."""
     return (
         '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" '
         'stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" '
@@ -563,15 +563,92 @@ def _heart_svg() -> str:
     )
 
 
-def _reaction_icon(key: str) -> str:
-    """Icono de una reaccion concreta.
+def _thumb_svg() -> str:
+    """Pulgar de ``like``. No es el corazon: la reaccion por defecto es Me gusta."""
+    return (
+        '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" '
+        'stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" '
+        'stroke-linecap="round" aria-hidden="true">'
+        '<path d="M8.8 10.7V20h-3V10.7h3Z"/>'
+        '<path d="M8.8 11.2 11.2 5c.3-.9 1.2-1.5 2.1-1.2.9.3 1.4 1.2 1.2 2.1'
+        'l-.7 2.9h3.1c1.2 0 2.1 1.1 1.8 2.3l-1.2 5.6c-.2.8-1 1.4-1.8 1.4H8.8Z"/>'
+        '</svg>'
+    )
 
-    El pulgar lleva el corazon de siempre; el resto comparten un trazo generico.
-    Todos heredan el color del contenedor (``--rc``) y son decorativos: el
-    nombre accesible lo pone el boton con ``aria-label``.
-    """
-    if social_graph.normalise_reaction(key) == "like":
+
+def _reaction_icon(key: str) -> str:
+    """Icono propio por reaccion; hereda el color del catalogo via ``--rc``."""
+    kind = social_graph.normalise_reaction(key)
+    if kind == "like":
+        return _thumb_svg()
+    if kind == "love":
         return _heart_svg()
+    if kind == "care":
+        return (
+            '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" '
+            'stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" '
+            'stroke-linecap="round" aria-hidden="true">'
+            '<path d="M12 18.5S5.5 14.5 5.5 9.9A3.9 3.9 0 0 1 12 6.6'
+            'a3.9 3.9 0 0 1 6.5 3.3c0 4.6-6.5 8.6-6.5 8.6Z"/>'
+            '<path d="M4.5 14.5c1.4-.4 2.5.3 3 1.5l.7 1.5M19.5 14.5'
+            'c-1.4-.4-2.5.3-3 1.5l-.7 1.5"/></svg>'
+        )
+    if kind == "haha":
+        return (
+            '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" '
+            'stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" '
+            'stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/>'
+            '<path d="M8.2 9.4c.7-1 1.8-1.3 2.7-.7M15.8 9.4c-.7-1-1.8-1.3-2.7-.7"/>'
+            '<path d="M7.8 13.5c1.1 2.6 2.5 3.9 4.2 3.9s3.1-1.3 4.2-3.9H7.8Z"/>'
+            '<path d="M10.2 16.8c.6.5 1.2.8 1.8.8s1.2-.3 1.8-.8"/></svg>'
+        )
+    if kind == "wow":
+        return (
+            '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" '
+            'stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" '
+            'stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/>'
+            '<circle cx="9" cy="10" r=".8" fill="currentColor" stroke="none"/>'
+            '<circle cx="15" cy="10" r=".8" fill="currentColor" stroke="none"/>'
+            '<ellipse cx="12" cy="15.8" rx="2.3" ry="2.8"/>'
+            '<path d="M7.7 7.9c.7-.7 1.6-.9 2.4-.5M16.3 7.9c-.7-.7-1.6-.9-2.4-.5"/></svg>'
+        )
+    if kind == "sad":
+        return (
+            '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" '
+            'stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" '
+            'stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/>'
+            '<path d="M8.6 9.3h.01M15.4 9.3h.01"/>'
+            '<path d="M8.4 17.1c1-1.8 2.2-2.7 3.6-2.7s2.6.9 3.6 2.7"/>'
+            '<path d="M17 12.6c0 1.2-.7 2.1-1.6 2.1s-1.6-.9-1.6-2.1c0-1.3 1.6-3 1.6-3s1.6 1.7 1.6 3Z"/></svg>'
+        )
+    if kind == "angry":
+        return (
+            '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" '
+            'stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" '
+            'stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/>'
+            '<path d="M7.2 8.3 10 9.4M16.8 8.3 14 9.4M8.7 11.2h.01M15.3 11.2h.01"/>'
+            '<path d="M8.3 17c.9-1.4 2.2-2.1 3.7-2.1s2.8.7 3.7 2.1"/></svg>'
+        )
+    if kind == "fire":
+        return (
+            '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" '
+            'stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" '
+            'stroke-linecap="round" aria-hidden="true">'
+            '<path d="M13.2 3.4c.4 3.4-2.3 4.2-2.3 6.6 0 1 .5 1.7 1.2 2.1'
+            '-.2-1.8.8-2.9 2-3.7 1.8 1.9 2.8 3.9 2.8 6 0 2.9-2.1 5-4.9 5'
+            '-3 0-5.1-2.2-5.1-5.1 0-3.5 2.8-6 6.3-10.9Z"/></svg>'
+        )
+    if kind == "clap":
+        return (
+            '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" '
+            'stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" '
+            'stroke-linecap="round" aria-hidden="true">'
+            '<path d="M7.4 14.2c1.5-2.1 3.2-3.4 4.8-4.1l1.1 1.6-3.7 4.1'
+            'c-.9 1-2.1.9-2.7.2-.4-.5-.2-1.2.5-1.8Z"/>'
+            '<path d="M16.6 14.2c-1.5-2.1-3.2-3.4-4.8-4.1l-1.1 1.6 3.7 4.1'
+            'c.9 1 2.1.9 2.7.2.4-.5.2-1.2-.5-1.8Z"/>'
+            '<path d="m9 5.8.6 1.6M12 5.2v1.7M15 5.8l-.6 1.6"/></svg>'
+        )
     return _reaction_icons()
 
 

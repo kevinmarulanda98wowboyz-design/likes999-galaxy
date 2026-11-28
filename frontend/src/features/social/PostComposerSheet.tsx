@@ -26,6 +26,7 @@ export function PostComposerSheet({
   const [stage, setStage] = useState("");
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const submittingRef = useRef(false);
 
   const isVideo = Boolean(file?.type.startsWith("video/"));
 
@@ -69,11 +70,12 @@ export function PostComposerSheet({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!user || busy) return;
+    if (!user || submittingRef.current) return;
     if (!body.trim() && !file) {
       push("Escribe algo o adjunta una foto o un vídeo.", "info");
       return;
     }
+    submittingRef.current = true;
     setBusy(true);
     try {
       let media_url = "";
@@ -98,6 +100,7 @@ export function PostComposerSheet({
     } catch (reason) {
       push(reason instanceof Error ? reason.message : "No se pudo publicar.", "error");
     } finally {
+      submittingRef.current = false;
       setBusy(false);
       setStage("");
     }

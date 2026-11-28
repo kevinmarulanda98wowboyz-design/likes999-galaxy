@@ -299,6 +299,29 @@ class TestLikes:
             sg.toggle_like(session, user=ana, post_id=999999)
         assert exc.value.code == "no_encontrada"
 
+    @pytest.mark.parametrize(
+        ("kind", "label", "tone"),
+        [
+            ("care", "Me importa", "#f7b267"),
+            ("sad", "Me entristece", "#5b9bd5"),
+            ("angry", "Me enoja", "#e4572e"),
+        ],
+    )
+    def test_new_visual_reactions_are_persisted_once(self, session, kind, label, tone):
+        ana = _user(session, "ana@x.com", "Ana")
+        beto = _user(session, "beto@x.com", "Beto")
+        post = self._post(session, beto)
+
+        state = sg.toggle_like(session, user=ana, post_id=post.id, kind=kind)
+
+        assert state["liked"] is True
+        assert state["likes"] == 1
+        assert state["reaction"] == kind
+        assert state["breakdown"] == [
+            {"key": kind, "label": label, "emoji": "", "tone": tone, "count": 1}
+        ]
+        assert session.query(PostLike).count() == 1
+
     def test_post_card_exposes_the_real_reaction_breakdown(self, session):
         """El cliente puede pintar el resumen sin inventar contadores."""
         from app.api_v2 import _post_card

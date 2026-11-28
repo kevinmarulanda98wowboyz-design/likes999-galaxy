@@ -1,4 +1,5 @@
 import { api, type Post, type Story } from "../../lib/api";
+import { uniqueById } from "../../lib/collections";
 
 export type HomeData = Awaited<ReturnType<typeof api.home>>;
 export type HomeQueryKey = readonly ["home", number | "guest"];
@@ -14,12 +15,12 @@ export async function fetchHome(): Promise<HomeData> {
 
 export function replaceHomePost(data: HomeData | undefined, post: Post): HomeData | undefined {
   if (!data) return data;
-  return { ...data, feed: data.feed.map((item) => (item.id === post.id ? post : item)) };
+  return { ...data, feed: uniqueById(data.feed.map((item) => (item.id === post.id ? post : item))) };
 }
 
 export function removeHomePost(data: HomeData | undefined, postId: number): HomeData | undefined {
   if (!data) return data;
-  return { ...data, feed: data.feed.filter((item) => item.id !== postId) };
+  return { ...data, feed: uniqueById(data.feed.filter((item) => item.id !== postId)) };
 }
 
 export function replaceHomeStory(data: HomeData | undefined, story: Story): HomeData | undefined {

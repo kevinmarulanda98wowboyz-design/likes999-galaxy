@@ -7,12 +7,11 @@ import { useToast } from "../lib/toast";
 import { GriidAppShell, activeFromPath } from "../design-system";
 const STITCH_MODULES = import.meta.glob("../stitch/*.html", {
   query: "?raw",
-  import: "default",
-  eager: true,
-}) as Record<string, string>;
+  import: "default"
+}) as Record<string, () => Promise<string>>;
 
-const PAGES: Record<string, string> = Object.fromEntries(
-  Object.entries(STITCH_MODULES).map(([path, html]) => [path.split("/").pop()!.replace(/\.html$/, ""), html])
+const PAGE_LOADERS: Record<string, () => Promise<string>> = Object.fromEntries(
+  Object.entries(STITCH_MODULES).map(([path, loader]) => [path.split("/").pop()!.replace(/\.html$/, ""), loader])
 );
 
 const PAGE_ALIASES: Record<string, string> = {
@@ -24,7 +23,8 @@ const PAGE_ALIASES: Record<string, string> = {
   "space-clan": "clan",
 };
 for (const [alias, target] of Object.entries(PAGE_ALIASES)) {
-  if (PAGES[target]) PAGES[alias] = PAGES[target];
+  const loader = PAGE_LOADERS[target];
+  if (loader) PAGE_LOADERS[alias] = loader;
 }
 
 const ROOT_STITCH_PAGES = new Set([
@@ -202,10 +202,28 @@ export function StitchFrame({ page }: { page: StitchPage }) {
   const { id } = useParams();
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
+  const [rawDoc, setRawDoc] = useState("");
   const [profile, setProfile] = useState<User | null>(null);
   const [profileView, setProfileView] = useState<Awaited<ReturnType<typeof api.profile>> | null>(null);
   const [profileEdit, setProfileEdit] = useState<"avatar" | "cover" | null>(null);
-  const rawDoc = useMemo(() => PAGES[page] ?? "", [page]);
+  useEffect(() => {
+    setReady(false);
+    setRawDoc("");
+    const loader = PAGE_LOADERS[page];
+    if (!loader) return;
+    let active = true;
+    void loader()
+      .then((html) => {
+        if (active) setRawDoc(html);
+      })
+      .catch(() => {
+        if (active) setRawDoc("");
+      });
+    return () => {
+      active = false;
+    };
+  }, [page]);
+
   const themedDoc = useMemo(() => {
     const edgeCss = `
       <style id="griid-edge">
@@ -998,12 +1016,18 @@ export function StitchFrame({ page }: { page: StitchPage }) {
 
   const frame = (
     <div className={`stitch-shell${wide ? " is-wide" : ""}`}>
-      <iframe
-        ref={frameRef}
-        className="stitch-frame"
-        title={`GRIID 2.0 ${page}`}
-        srcDoc={themedDoc}
-      />
+      {rawDoc ? (
+        <iframe
+          ref={frameRef}
+          className="stitch-frame"
+          title={`GRIID 2.0 ${page}`}
+          srcDoc={themedDoc}
+        />
+      ) : (
+        <div className="stitch-loading" role="status" style={{ display: "grid", minHeight: "55vh", placeItems: "center", color: "var(--griid-on-surface-variant)" }}>
+          Cargando sección…
+        </div>
+      )}
       {profileEdit ? (
         <ProfileImageDialog
           kind={profileEdit}

@@ -200,6 +200,12 @@
   background: var(--griid-chrome-bg);
   box-shadow: var(--griid-shadow-nav);
   backdrop-filter: blur(var(--griid-chrome-blur));
+  will-change: transform;
+  transition: transform 220ms cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+.navHidden {
+  transform: translateY(calc(100% + 24px + env(safe-area-inset-bottom, 0px)));
 }
 
 .navInner {
@@ -311,6 +317,10 @@
   padding-bottom: calc(var(--griid-space-lg) + env(safe-area-inset-bottom, 0px));
 }
 
+.mainNavHidden {
+  padding-bottom: calc(var(--griid-space-lg) + env(safe-area-inset-bottom, 0px));
+}
+
 .mainBare {
   max-width: none;
   padding: 0;
@@ -336,7 +346,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .create {
+  .create,
+  .nav {
     transition: none;
   }
 }

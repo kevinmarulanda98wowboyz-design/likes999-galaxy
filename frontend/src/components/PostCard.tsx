@@ -22,14 +22,22 @@ export function PostCard({ post, onChange }: { post: Post; onChange?: (post: Pos
 
   const toggleLike = async () => {
     if (!user) { push("Entra para reaccionar.", "info"); return; }
+    if (busy) return;
+    setBusy(true);
     try {
-      await api.react(post.id, liked ? "none" : "like");
-      const next = !liked;
+      const result = await api.react(post.id, liked ? "" : "like");
+      const next = Boolean(result.state.reaction);
       setLiked(next);
-      setLikes((value) => Math.max(0, value + (next ? 1 : -1)));
-      update({ my_reaction: next ? "like" : "", likes: likes + (next ? 1 : -1) });
+      setLikes(result.state.likes || 0);
+      update({
+        my_reaction: result.state.reaction || "",
+        likes: result.state.likes || 0,
+        reactions: result.state.breakdown || []
+      });
     } catch (error) {
       push(error instanceof Error ? error.message : "No se pudo reaccionar.", "error");
+    } finally {
+      setBusy(false);
     }
   };
 

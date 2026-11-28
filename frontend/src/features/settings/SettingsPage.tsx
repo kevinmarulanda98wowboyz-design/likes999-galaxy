@@ -99,7 +99,7 @@ export function SettingsPage() {
   const balance = user.credits_balance ?? 0;
 
   return (
-    <GriidAppShell headerVariant="hub">
+    <GriidAppShell showHeader={false}>
       <div className={styles.page} data-testid="settings-page">
         <div className={styles.subbar}>
           <Link to={`/u/${user.id}`} className={styles.back} aria-label="Volver al perfil">

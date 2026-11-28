@@ -12,10 +12,12 @@ const MAX_IMAGE = 8 * 1024 * 1024;
 
 export function PostComposerSheet({
   open,
-  onClose
+  onClose,
+  initialFile = null
 }: {
   open: boolean;
   onClose: () => void;
+  initialFile?: File | null;
 }) {
   const { user } = useSession();
   const { push } = useToast();
@@ -43,10 +45,10 @@ export function PostComposerSheet({
   useEffect(() => {
     if (!open) return;
     setBody("");
-    setFile(null);
+    setFile(initialFile);
     setStage("");
     setBusy(false);
-  }, [open]);
+  }, [open, initialFile]);
 
   const reset = () => {
     setBody("");
@@ -145,7 +147,7 @@ export function PostComposerSheet({
             className={styles.textarea}
             value={body}
             onChange={(event) => setBody(event.target.value.slice(0, 1000))}
-            placeholder="¿Qué está pasando en tu escuadra?"
+            placeholder="¿Qué estás pensando?"
             rows={4}
             maxLength={1000}
             autoFocus

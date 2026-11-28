@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../../../components/foundation/Icon";
 import styles from "../../styles/components.module.css";
@@ -12,6 +12,7 @@ export type GriidBottomSheetProps = {
   footer?: ReactNode;
   closeOnBackdrop?: boolean;
   onBeforeClose?: () => boolean;
+  expandable?: boolean;
   className?: string;
 };
 
@@ -33,6 +34,7 @@ export function GriidBottomSheet({
   footer,
   closeOnBackdrop = true,
   onBeforeClose,
+  expandable = false,
   className = ""
 }: GriidBottomSheetProps) {
   const titleId = useId();
@@ -48,6 +50,8 @@ export function GriidBottomSheet({
   const onBeforeCloseRef = useRef(onBeforeClose);
   const [closing, setClosing] = useState(false);
   const [dragY, setDragY] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -71,6 +75,7 @@ export function GriidBottomSheet({
     closingRef.current = false;
     setClosing(false);
     setDragY(0);
+    setExpanded(false);
     dragOffset.current = 0;
     previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previousOverflow = document.body.style.overflow;
@@ -141,6 +146,21 @@ export function GriidBottomSheet({
     };
   }, [open, close]);
 
+  useEffect(() => {
+    if (!open || typeof window === "undefined") return;
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const update = () => setViewportHeight(Math.round(viewport.height));
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+      setViewportHeight(null);
+    };
+  }, [open]);
+
   if (!open || typeof document === "undefined") return null;
 
   const startDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -153,7 +173,7 @@ export function GriidBottomSheet({
 
   const moveDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!dragging.current) return;
-    const offset = Math.max(0, event.clientY - dragStart.current);
+    const offset = Math.max(-96, Math.min(140, event.clientY - dragStart.current));
     dragOffset.current = offset;
     setDragY(offset);
   };
@@ -161,12 +181,16 @@ export function GriidBottomSheet({
   const endDrag = () => {
     if (!dragging.current) return;
     dragging.current = false;
-    if (dragOffset.current > 88) {
+    const offset = dragOffset.current;
+    if (offset > 88) {
       close();
-    } else {
-      dragOffset.current = 0;
-      setDragY(0);
+    } else if (expandable && offset < -40) {
+      setExpanded(true);
+    } else if (expandable && expanded && offset > 40) {
+      setExpanded(false);
     }
+    dragOffset.current = 0;
+    setDragY(0);
   };
 
   return createPortal(
@@ -178,13 +202,17 @@ export function GriidBottomSheet({
     >
       <div
         ref={sheetRef}
-        className={`${styles.sheet} ${closing ? styles.sheetClosing : ""} ${className}`.trim()}
+        className={`${styles.sheet} ${expandable ? styles.sheetExpandable : ""} ${expanded ? styles.sheetExpanded : ""} ${closing ? styles.sheetClosing : ""} ${className}`.trim()}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        style={dragY ? { transform: `translateY(${dragY}px)` } : undefined}
+        data-expanded={expanded ? "true" : undefined}
+        style={{
+          ...(dragY ? { transform: `translateY(${dragY}px)` } : {}),
+          ...(viewportHeight ? { "--griid-sheet-viewport": `${viewportHeight}px` } : {})
+        } as CSSProperties}
       >
         <div
           className={styles.sheetGrabber}

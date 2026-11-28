@@ -63,6 +63,7 @@ export function GriidAppShell({
           onNotifications={() => navigate("/notificaciones")}
           onMessages={() => navigate(user ? "/chat" : "/entrar?next=%2Fchat")}
           onProfile={() => navigate(user ? `/u/${user.id}` : "/entrar")}
+          onSearch={(query) => navigate(`/explorar/buscar?q=${encodeURIComponent(query)}`)}
         />
       ) : null}
       <main className={`${styles.main} ${showBottomNav ? "" : styles.mainWithoutNav} ${bare ? styles.mainBare : ""} ${navHidden ? styles.mainNavHidden : ""} ${contentClassName}`.trim()}>

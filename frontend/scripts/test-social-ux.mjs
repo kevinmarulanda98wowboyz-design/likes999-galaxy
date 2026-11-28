@@ -11,6 +11,7 @@ import {
 import { FACEBOOK_REACTIONS, reactionFor } from "../src/components/social/reactions.ts";
 import { uniqueById } from "../src/lib/collections.ts";
 import { nextNavVisibility } from "../src/design-system/components/navigation/smartNav.ts";
+import { buildThreads, commentPage } from "../src/features/social/commentThreads.ts";
 
 const like = { key: "like", label: "Me gusta", emoji: "old", tone: "#2D8CFF", count: 1 };
 const love = { key: "love", label: "Me encanta", emoji: "old", tone: "#F2536D", count: 2 };
@@ -91,4 +92,30 @@ test("smart nav ignores noise and always returns at the top", () => {
   assert.equal(nextNavVisibility(true, 100, 104), true);
   assert.equal(nextNavVisibility(false, 100, 96), false);
   assert.equal(nextNavVisibility(true, 30, 5), false);
+});
+
+test("comment threads attach replies and paginate progressively", () => {
+  const comment = (id, name, body) => ({
+    id,
+    body,
+    created_at: "2026-11-22T00:00:00Z",
+    author: { id, display_name: name, handle: name.toLowerCase() }
+  });
+  const items = [
+    comment(1, "Ana", "Hola"),
+    comment(2, "Luis", "@Ana respuesta"),
+    comment(3, "Ana", "Otra raíz"),
+    comment(4, "Luis", "@Ana segunda")
+  ];
+  const built = buildThreads(items);
+  assert.equal(built.threads.length, 2);
+  assert.deepEqual(built.threads[0].replies.map((item) => item.id), [2, 4]);
+  assert.deepEqual(built.orphanReplies, []);
+
+  const first = commentPage(built.threads, built.orphanReplies, 1);
+  assert.equal(first.threads.length, 1);
+  assert.equal(first.remaining, 1);
+  const second = commentPage(built.threads, built.orphanReplies, 2);
+  assert.equal(second.threads.length, 2);
+  assert.equal(second.remaining, 0);
 });

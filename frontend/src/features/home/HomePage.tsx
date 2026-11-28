@@ -8,6 +8,7 @@ import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { PostCard } from "../../components/social/PostCard";
 import { StoryRail } from "../../components/social/StoryRail";
+import { QuickComposer } from "./QuickComposer";
 import {
   GriidAppShell,
   GriidBadge,
@@ -350,6 +351,7 @@ export function HomePage() {
     <GriidAppShell active="inicio" headerVariant="hub">
       <div className={styles.home} data-testid="home-page">
         <StatusRow balance={balance} canOpenWallet={Boolean(user)} />
+        <QuickComposer />
 
         {loading ? (
           <HomeSkeleton />

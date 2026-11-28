@@ -9,9 +9,13 @@ type CommentTarget = {
   onChange?: (post: Post) => void;
 };
 
+type ComposerRequest = {
+  file?: File | null;
+};
+
 type SocialContextValue = {
   openComments: (post: Post, onChange?: (post: Post) => void) => void;
-  openComposer: () => void;
+  openComposer: (options?: ComposerRequest) => void;
   openMedia: (items: MediaItem[], index?: number) => void;
 };
 
@@ -19,7 +23,7 @@ const SocialContext = createContext<SocialContextValue | null>(null);
 
 export function SocialProvider({ children }: { children: ReactNode }) {
   const [comments, setComments] = useState<CommentTarget | null>(null);
-  const [composerOpen, setComposerOpen] = useState(false);
+  const [composerRequest, setComposerRequest] = useState<ComposerRequest | null>(null);
   const [viewer, setViewer] = useState<{ items: MediaItem[]; index: number } | null>(null);
   const commentsRef = useRef<CommentTarget | null>(null);
 
@@ -31,7 +35,7 @@ export function SocialProvider({ children }: { children: ReactNode }) {
     setComments({ post, onChange });
   }, []);
 
-  const openComposer = useCallback(() => setComposerOpen(true), []);
+  const openComposer = useCallback((options?: ComposerRequest) => setComposerRequest(options ?? {}), []);
 
   const openMedia = useCallback((items: MediaItem[], index = 0) => {
     setViewer({ items, index });
@@ -59,7 +63,11 @@ export function SocialProvider({ children }: { children: ReactNode }) {
         onClose={() => setComments(null)}
         onCountChange={handleCountChange}
       />
-      <PostComposerSheet open={composerOpen} onClose={() => setComposerOpen(false)} />
+      <PostComposerSheet
+        open={Boolean(composerRequest)}
+        initialFile={composerRequest?.file ?? null}
+        onClose={() => setComposerRequest(null)}
+      />
       {viewer ? (
         <MediaViewer
           items={viewer.items}

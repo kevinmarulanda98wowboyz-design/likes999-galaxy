@@ -1,0 +1,93 @@
+.composer {
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  border-radius: var(--griid-radius-lg);
+  background: var(--griid-surface-container-low);
+  box-shadow: var(--griid-shadow-card);
+}
+
+.prompt {
+  display: flex;
+  width: 100%;
+  min-height: 66px;
+  align-items: center;
+  gap: var(--griid-space-sm);
+  padding: var(--griid-space-sm) var(--griid-space-md);
+  border: 0;
+  background: transparent;
+  color: var(--griid-on-surface-variant);
+  text-align: left;
+  cursor: pointer;
+}
+
+.prompt:hover {
+  background: var(--griid-state-hover);
+}
+
+.promptText {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.promptIcon {
+  display: inline-grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: var(--griid-radius-pill);
+  background: var(--griid-surface-high);
+  color: var(--griid-primary);
+}
+
+.actions {
+  display: flex;
+  gap: 2px;
+  padding: 0 var(--griid-space-xs) var(--griid-space-xs);
+  border-top: 1px solid var(--griid-divider);
+}
+
+.action {
+  display: inline-flex;
+  min-height: 40px;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 var(--griid-space-xs);
+  border: 0;
+  border-radius: var(--griid-radius-sm);
+  background: transparent;
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.action:hover {
+  background: var(--griid-state-hover);
+  color: var(--griid-on-surface);
+}
+
+.action:focus-visible,
+.prompt:focus-visible {
+  outline: 2px solid var(--griid-primary);
+  outline-offset: 2px;
+}
+
+.fileInput {
+  display: none;
+}
+
+@media (max-width: 360px) {
+  .action {
+    font-size: var(--griid-fs-label-xs);
+  }
+}

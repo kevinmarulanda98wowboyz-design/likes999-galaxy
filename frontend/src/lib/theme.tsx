@@ -15,9 +15,9 @@ const STORAGE_KEY = "griid.theme";
 const LIGHT_MEDIA = "(prefers-color-scheme: light)";
 
 function readPreference(): ThemePreference {
-  if (typeof window === "undefined") return "system";
+  if (typeof window === "undefined") return "dark";
   const stored = window.localStorage.getItem(STORAGE_KEY);
-  return stored === "dark" || stored === "light" || stored === "system" ? stored : "system";
+  return stored === "dark" || stored === "light" || stored === "system" ? stored : "dark";
 }
 
 function systemTheme(): ResolvedTheme {

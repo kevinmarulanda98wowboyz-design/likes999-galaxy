@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../../../components/foundation/Icon";
 import { asset } from "../../../lib/api";
 import styles from "./navigation.module.css";
@@ -17,6 +17,7 @@ export type GriidHeaderProps = {
   onNotifications?: () => void;
   onMessages?: () => void;
   onProfile?: () => void;
+  onSearch?: (query: string) => void;
   actions?: ReactNode;
   className?: string;
 };
@@ -36,9 +37,28 @@ export function GriidHeader({
   onNotifications,
   onMessages,
   onProfile,
+  onSearch,
   actions,
   className = ""
 }: GriidHeaderProps) {
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    const timer = window.setTimeout(() => searchRef.current?.focus(), 40);
+    return () => window.clearTimeout(timer);
+  }, [searchOpen]);
+
+  const submitSearch = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const term = query.trim();
+    if (!term) return;
+    onSearch?.(term);
+    setSearchOpen(false);
+  };
+
   const identity = variant === "stack" ? (
     <div className={styles.stackIdentity}>
       <button type="button" className={styles.back} onClick={onBack} aria-label="Volver">
@@ -57,11 +77,59 @@ export function GriidHeader({
   );
 
   return (
-    <header className={`${styles.header} ${className}`.trim()}>
+    <header className={`${styles.header} ${variant === "hub" ? styles.hubHeader : ""} ${className}`.trim()}>
       <div className={styles.headerInner}>
         {identity}
+
+        {variant === "hub" ? (
+          <form
+            id="griid-header-search"
+            className={`${styles.search} ${searchOpen ? styles.searchOpen : ""}`.trim()}
+            role="search"
+            onSubmit={submitSearch}
+          >
+            <Icon name="search" size={18} className={styles.searchIcon} />
+            <input
+              ref={searchRef}
+              className={styles.searchInput}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => { if (event.key === "Escape") setSearchOpen(false); }}
+              placeholder="Buscar en GRIID"
+              aria-label="Buscar en GRIID"
+              enterKeyHint="search"
+              autoComplete="off"
+            />
+            {query ? (
+              <button
+                type="button"
+                className={styles.searchClear}
+                onClick={() => { setQuery(""); searchRef.current?.focus(); }}
+                aria-label="Limpiar búsqueda"
+              >
+                <Icon name="close" size={16} />
+              </button>
+            ) : null}
+            <button type="submit" className={styles.searchSubmit} aria-label="Ejecutar búsqueda">
+              <Icon name="arrow_forward" size={17} />
+            </button>
+          </form>
+        ) : null}
+
         <div className={styles.actions}>
           {actions}
+          {variant === "hub" ? (
+            <button
+              type="button"
+              className={`${styles.action} ${styles.searchToggle} ${searchOpen ? styles.actionActive : ""}`.trim()}
+              onClick={() => setSearchOpen((current) => !current)}
+              aria-label={searchOpen ? "Cerrar búsqueda" : "Abrir búsqueda"}
+              aria-expanded={searchOpen}
+              aria-controls="griid-header-search"
+            >
+              <Icon name={searchOpen ? "close" : "search"} size={22} />
+            </button>
+          ) : null}
           <button type="button" className={styles.action} onClick={onNotifications} aria-label="Notificaciones">
             <Icon name="notifications" size={22} />
             {hasUnreadNotifications ? <span className={styles.unread} aria-hidden="true" /> : null}

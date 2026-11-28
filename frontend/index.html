@@ -8,7 +8,7 @@
       (function () {
         try {
           var stored = localStorage.getItem("griid.theme");
-          var preference = stored === "dark" || stored === "light" || stored === "system" ? stored : "system";
+          var preference = stored === "dark" || stored === "light" || stored === "system" ? stored : "dark";
           var theme = preference === "system"
             ? (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")
             : preference;

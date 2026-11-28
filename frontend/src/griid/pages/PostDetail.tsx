@@ -1,21 +1,27 @@
 import { useParams } from "react-router-dom";
 import { api } from "../../lib/api";
 import { PostCard } from "../../components/social/PostCard";
-import { ErrorState, Loader, PageHeader, useAsync } from "../ui";
+import { GriidAppShell } from "../../design-system";
+import { ErrorState, Loader, useAsync } from "../ui";
 
 export function PostDetailPage() {
   const { id } = useParams();
   const postId = Number(id);
   const { data, loading, error, reload, setData } = useAsync(() => api.getPost(postId), [postId]);
 
-  if (!Number.isFinite(postId)) return <div className="pad"><ErrorState message="Publicación no válida." /></div>;
-  if (loading) return <Loader label="Cargando publicación..." />;
-  if (error || !data) return <div className="pad"><ErrorState message={error || "No se encontró la publicación."} onRetry={reload} /></div>;
-
   return (
-    <div className="pad stack">
-      <PageHeader eyebrow="Publicación" title="Detalle" back />
-      <PostCard post={data.post} onChange={(post) => setData({ post })} />
-    </div>
+    <GriidAppShell headerVariant="stack" title="Publicación">
+      <div className="pad stack">
+        {!Number.isFinite(postId) ? (
+          <ErrorState message="Publicación no válida." />
+        ) : loading ? (
+          <Loader label="Cargando publicación..." />
+        ) : error || !data ? (
+          <ErrorState message={error || "No se encontró la publicación."} onRetry={reload} />
+        ) : (
+          <PostCard post={data.post} onChange={(post) => setData({ post })} />
+        )}
+      </div>
+    </GriidAppShell>
   );
 }

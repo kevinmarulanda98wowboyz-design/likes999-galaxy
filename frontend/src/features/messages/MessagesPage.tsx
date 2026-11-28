@@ -308,7 +308,7 @@ export function MessagesPage() {
   const listError = conversationsQuery.error ? errorMessage(conversationsQuery.error, "No se pudieron cargar tus mensajes.") : "";
 
   return (
-    <GriidAppShell active={undefined} headerVariant="hub" contentClassName={styles.wideMain}>
+    <GriidAppShell active={undefined} headerVariant="hub" showHeader={!conversationId} contentClassName={styles.wideMain}>
       <div className={styles.page} data-testid="messages-page">
         <div className={styles.pageIntro}>
           <span className={styles.eyebrow}>Mensajes</span>
@@ -512,7 +512,7 @@ export function SpaceChatPage() {
   const error = threadQuery.error ? errorMessage(threadQuery.error, "No se pudo abrir el chat del grupo.") : "";
 
   return (
-    <GriidAppShell active="comunidad" headerVariant="hub" contentClassName={styles.wideMain}>
+    <GriidAppShell active="comunidad" showHeader={false} contentClassName={styles.wideMain}>
       <div className={styles.page} data-testid="space-chat-page">
         <div className={styles.groupTopbar}>
           <Link to={backTo} className={styles.smallIcon} aria-label="Volver al grupo">

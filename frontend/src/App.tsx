@@ -185,8 +185,8 @@ export default function App() {
 
             <Route path="admin" element={<AdminPage />} />
             <Route path="admin/*" element={<Navigate to="/admin" replace />} />
-            <Route path="crear" element={<Shell><RequireAuth><CreatePage /></RequireAuth></Shell>} />
-            <Route path="p/:id" element={<Shell><PostDetailPage /></Shell>} />
+            <Route path="crear" element={<RequireAuth><CreatePage /></RequireAuth>} />
+            <Route path="p/:id" element={<PostDetailPage />} />
             <Route path="posts/:id" element={<RedirectPostAlias />} />
             <Route path="perfil" element={<ProfileAlias />} />
             <Route path="monedas" element={<RedirectWithSearch to="/wallet" />} />

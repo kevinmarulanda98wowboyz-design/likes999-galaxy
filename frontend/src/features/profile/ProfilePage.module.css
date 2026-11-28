@@ -195,9 +195,9 @@
   margin: var(--griid-space-sm) var(--griid-margin) 0;
 }
 
-.profileTabs {
-  margin: var(--griid-space-sm) var(--griid-margin) 0;
-  padding-top: var(--griid-space-xs);
+.profileTabsWrap {
+  margin-top: var(--griid-space-sm);
+  padding: var(--griid-space-xs) var(--griid-margin) 0;
   border-top: var(--griid-border-subtle);
 }
 

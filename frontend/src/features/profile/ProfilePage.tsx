@@ -398,6 +398,7 @@ export function ProfilePage() {
             </div>
           ) : null}
 
+          <div className={styles.profileTabsWrap}>
             <GriidTabs
               value={tab}
               onChange={(value) => setTab(value as ProfileTab)}
@@ -409,6 +410,7 @@ export function ProfilePage() {
                 { id: "connections", label: "Conexiones" }
               ]}
             />
+          </div>
         </section>
 
         <div className={styles.profileBody}>

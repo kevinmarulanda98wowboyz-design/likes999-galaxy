@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { avatarFor } from "../../../lib/api";
 import { useSession } from "../../../lib/session";
-import { useSocial } from "../../../features/social/SocialProvider";
-import { GriidBottomNav, type GriidNavId } from "./GriidBottomNav";
+import { Icon } from "../../../components/foundation/Icon";
+import { GRIID_NAV_ITEMS, GriidBottomNav, type GriidNavId } from "./GriidBottomNav";
 import { GriidHeader, type GriidHeaderVariant } from "./GriidHeader";
 import { useSmartBottomNav } from "./useSmartBottomNav";
 import styles from "./navigation.module.css";
@@ -24,6 +24,7 @@ export type GriidAppShellProps = {
 export function activeFromPath(pathname: string): GriidNavId | undefined {
   if (pathname === "/") return "inicio";
   if (pathname.startsWith("/explorar")) return "explorar";
+  if (pathname.startsWith("/crear")) return "crear";
   if (pathname.startsWith("/comunidad") || pathname.startsWith("/grupos") || pathname.startsWith("/clanes") || pathname.startsWith("/torneos")) return "comunidad";
   if (pathname.startsWith("/servicios") || pathname.startsWith("/planes") || pathname.startsWith("/api-reventa") || pathname.startsWith("/vendedores")) return "vip";
   return undefined;
@@ -44,10 +45,17 @@ export function GriidAppShell({
   const navigate = useNavigate();
   const location = useLocation();
   const { user, unread, unreadMessages } = useSession();
-  const { openComposer } = useSocial();
   const current = active ?? activeFromPath(location.pathname);
   const navHidden = useSmartBottomNav(location.pathname);
   const avatarSrc = user ? avatarFor(user) : undefined;
+
+  const goToNav = (id: GriidNavId) => {
+    if (id === "crear") {
+      navigate("/crear");
+      return;
+    }
+    navigate({ inicio: "/", explorar: "/explorar", comunidad: "/comunidad", vip: "/planes/vip" }[id]);
+  };
 
   return (
     <div className={`${styles.shell} ${className}`.trim()}>
@@ -69,23 +77,34 @@ export function GriidAppShell({
           onSearch={(query) => navigate(`/explorar/buscar?q=${encodeURIComponent(query)}`)}
         />
       ) : null}
-      <main className={`${styles.main} ${showBottomNav ? "" : styles.mainWithoutNav} ${bare ? styles.mainBare : ""} ${navHidden ? styles.mainNavHidden : ""} ${contentClassName}`.trim()}>
-        {children}
-      </main>
+      <div className={styles.body}>
+        {showBottomNav ? (
+          <aside className={styles.desktopRail} aria-label="Navegación de escritorio">
+            <span className={styles.railTitle}>Navegar</span>
+            {GRIID_NAV_ITEMS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`${styles.railItem} ${current === item.id ? styles.railItemActive : ""}`.trim()}
+                onClick={() => goToNav(item.id)}
+                aria-current={current === item.id ? "page" : undefined}
+              >
+                <Icon name={item.icon} size={22} filled={current === item.id} />
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </aside>
+        ) : null}
+        <main className={`${styles.main} ${showBottomNav ? "" : styles.mainWithoutNav} ${bare ? styles.mainBare : ""} ${navHidden ? styles.mainNavHidden : ""} ${contentClassName}`.trim()}>
+          {children}
+        </main>
+      </div>
       {showBottomNav ? (
         <GriidBottomNav
           hidden={navHidden}
           active={current}
-          onCreate={openComposer}
-          onNavigate={(id) => {
-            const routes: Record<Exclude<GriidNavId, "crear">, string> = {
-              inicio: "/",
-              explorar: "/explorar",
-              comunidad: "/comunidad",
-              vip: "/planes/vip"
-            };
-            if (id !== "crear") navigate(routes[id]);
-          }}
+          onCreate={() => navigate("/crear")}
+          onNavigate={goToNav}
         />
       ) : null}
     </div>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, avatarFor, relative, type Space, type SpacePost } from "../../lib/api";
@@ -39,7 +39,11 @@ function PostCard({ post }: { post: SpacePost }) {
           <small>{relative(post.created_at)}</small>
         </span>
       </div>
-      {post.media_url ? <img className={styles.postMedia} src={post.media_url} alt="" loading="lazy" /> : null}
+      {post.media_url ? (
+        /\.(mp4|webm|ogg)(\?|$)/i.test(post.media_url)
+          ? <video className={styles.postMedia} src={post.media_url} controls playsInline preload="metadata" />
+          : <img className={styles.postMedia} src={post.media_url} alt="" loading="lazy" />
+      ) : null}
       <p className={styles.postBody}>{post.body}</p>
     </article>
   );
@@ -76,6 +80,18 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
   const [joining, setJoining] = useState(false);
   const [postBody, setPostBody] = useState("");
   const [posting, setPosting] = useState(false);
+  const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const [mediaPreview, setMediaPreview] = useState("");
+
+  useEffect(() => {
+    if (!mediaFile) {
+      setMediaPreview("");
+      return;
+    }
+    const url = URL.createObjectURL(mediaFile);
+    setMediaPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [mediaFile]);
 
   const spaceQuery = useQuery({
     queryKey: ["space", spaceId],
@@ -117,11 +133,21 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
   };
 
   const publish = async () => {
-    if (!space || posting || !postBody.trim()) return;
+    if (!space || posting || (!postBody.trim() && !mediaFile)) return;
     setPosting(true);
     try {
-      await api.createSpacePost(space.id, postBody.trim());
+      let mediaUrl = "";
+      if (mediaFile) {
+        if (mediaFile.type.startsWith("video/")) {
+          if (mediaFile.size > 25 * 1024 * 1024) throw new Error("El vídeo supera los 25 MB permitidos.");
+          mediaUrl = (await api.uploadVideo(mediaFile)).url;
+        } else {
+          mediaUrl = (await api.uploadImage(mediaFile)).url;
+        }
+      }
+      await api.createSpacePost(space.id, postBody.trim(), mediaUrl);
       setPostBody("");
+      setMediaFile(null);
       await refresh();
       push("Publicación creada.", "success");
     } catch (reason) {
@@ -230,8 +256,25 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
                   maxLength={2000}
                   aria-label="Escribir publicación"
                 />
+                {mediaPreview ? (
+                  <div className={styles.composerMedia}>
+                    {mediaFile?.type.startsWith("video/")
+                      ? <video src={mediaPreview} controls playsInline />
+                      : <img src={mediaPreview} alt="Vista previa del archivo" />}
+                    <button type="button" onClick={() => setMediaFile(null)} aria-label="Quitar archivo">Quitar</button>
+                  </div>
+                ) : null}
                 <div className={styles.formActions}>
-                  <GriidButton size="sm" loading={posting} disabled={!postBody.trim()} onClick={() => void publish()} icon={<Icon name="send" size={17} />}>Publicar</GriidButton>
+                  <label className={styles.composerAttach}>
+                    <Icon name="attach_file" size={17} />
+                    Foto o vídeo
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/ogg"
+                      onChange={(event) => setMediaFile(event.target.files?.[0] ?? null)}
+                    />
+                  </label>
+                  <GriidButton size="sm" loading={posting} disabled={!postBody.trim() && !mediaFile} onClick={() => void publish()} icon={<Icon name="send" size={17} />}>Publicar</GriidButton>
                 </div>
               </div>
             ) : null}

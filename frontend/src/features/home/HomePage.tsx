@@ -8,7 +8,6 @@ import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { PostCard } from "../../components/social/PostCard";
 import { StoryRail } from "../../components/social/StoryRail";
-import { QuickComposer } from "./QuickComposer";
 import {
   GriidAppShell,
   GriidBadge,
@@ -26,7 +25,7 @@ import {
 import { useHomeQuery } from "./useHomeQuery";
 import styles from "./HomePage.module.css";
 
-type FeedFilter = "all" | "videos";
+type FeedFilter = "all" | "following";
 
 function homeErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
@@ -145,21 +144,21 @@ function EventEmpty() {
   );
 }
 
-function FeedFilters({ value, onChange }: { value: FeedFilter; onChange: (value: FeedFilter) => void }) {
+function FeedFilters({ value, onChange, canFollow }: { value: FeedFilter; onChange: (value: FeedFilter) => void; canFollow: boolean }) {
   return (
-    <div className={styles.filters} role="group" aria-label="Filtros de comunidad">
+    <div className={styles.filters} role="group" aria-label="Filtros del feed">
       <GriidChip selected={value === "all"} onClick={() => onChange("all")}>
         <Icon name="whatshot" size={16} filled />
         Destacados
       </GriidChip>
-      <GriidChip disabled title="El feed de escuadras todavía no tiene endpoint propio.">
-        Escuadras
-      </GriidChip>
-      <GriidChip selected={value === "videos"} onClick={() => onChange("videos")}>
-        Clips Épicos
-      </GriidChip>
-      <GriidChip disabled title="Reclutamiento todavía no tiene endpoint de feed.">
-        Reclutamiento
+      <GriidChip
+        selected={value === "following"}
+        disabled={!canFollow}
+        title={canFollow ? "Publicaciones de las cuentas que sigues" : "Inicia sesión para ver Siguiendo"}
+        onClick={() => onChange("following")}
+      >
+        <Icon name="group" size={16} filled />
+        Siguiendo
       </GriidChip>
     </div>
   );
@@ -336,22 +335,21 @@ export function HomePage() {
     ?? events.find((item) => item.status === "open")
     ?? events[0];
   const feed = uniqueById(data?.feed ?? []);
-  const videosQuery = useQuery({
-    queryKey: ["home", "videos"],
-    queryFn: () => api.feed(60, "videos"),
-    enabled: filter === "videos",
-    staleTime: 60_000,
+  const followingQuery = useQuery({
+    queryKey: ["home", "following", user?.id],
+    queryFn: () => api.feed(40, "following"),
+    enabled: filter === "following" && Boolean(user),
+    staleTime: 45_000,
     retry: 1
   });
-  const filteredFeed = filter === "videos"
-    ? uniqueById(videosQuery.data?.items ?? feed.filter((post) => Boolean(post.clip_url)))
-    : feed;
+  const filteredFeed = filter === "following" ? uniqueById(followingQuery.data?.items ?? []) : feed;
+  const feedLoading = filter === "following" ? followingQuery.isLoading : false;
+  const feedError = filter === "following" ? followingQuery.error : null;
 
   return (
     <GriidAppShell active="inicio" headerVariant="hub">
       <div className={styles.home} data-testid="home-page">
         <StatusRow balance={balance} canOpenWallet={Boolean(user)} />
-        <QuickComposer />
 
         {loading ? (
           <HomeSkeleton />
@@ -363,7 +361,7 @@ export function HomePage() {
           <>
             <StoryRail
               stories={data.stories}
-              onCreate={user ? () => navigate("/crear?tab=historia") : undefined}
+              onCreate={user ? () => navigate("/crear/publicacion?tab=historia") : undefined}
               onViewed={updateStory}
             />
 
@@ -377,28 +375,25 @@ export function HomePage() {
 
             <QuickAccessCarousel />
 
-            <FeedFilters value={filter} onChange={setFilter} />
+            <FeedFilters value={filter} onChange={setFilter} canFollow={Boolean(user)} />
 
             <section className={styles.feed} aria-label="Publicaciones de la comunidad" data-testid="home-feed">
-              {filter === "videos" && videosQuery.isLoading ? (
+              {feedLoading ? (
                 <GriidSkeleton width="100%" height={220} />
+              ) : feedError ? (
+                <ErrorState message={homeErrorMessage(feedError)} onRetry={() => void followingQuery.refetch()} />
               ) : filteredFeed.length ? (
                 filteredFeed.map((post, index) => (
                   <PostCard key={post.id} post={post} onChange={updatePost} variant="home" priority={index < 3} />
                 ))
               ) : (
                 <EmptyState
-                  icon={filter === "videos" ? "videocam_off" : "campaign"}
-                  title={filter === "videos" ? "Aún no hay clips épicos" : "Aún no hay publicaciones"}
+                  icon={filter === "following" ? "group" : "campaign"}
+                  title={filter === "following" ? "Tu feed Siguiendo está vacío" : "Aún no hay publicaciones"}
                   body={
-                    filter === "videos"
-                      ? "Los clips reales que publique la comunidad aparecerán aquí."
+                    filter === "following"
+                      ? "Sigue a más jugadores para ver aquí sus publicaciones."
                       : "La actividad oficial y de la comunidad aparecerá aquí cuando exista contenido real."
-                  }
-                  action={
-                    filter === "videos" ? (
-                      <GriidButton variant="ghost" onClick={() => setFilter("all")}>Ver destacados</GriidButton>
-                    ) : undefined
                   }
                 />
               )}

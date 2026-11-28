@@ -1,361 +1,261 @@
-import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { api, avatarFor, type Post, type Space, type User } from "../../lib/api";
+import { useMemo } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, type Space, type SpaceApplication } from "../../lib/api";
 import { useSession } from "../../lib/session";
-import { uniqueById } from "../../lib/collections";
+import { useToast } from "../../lib/toast";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
-import { PostCard } from "../../components/social/PostCard";
-import {
-  GriidAppShell,
-  GriidAvatar,
-  GriidBadge,
-  GriidCard,
-  GriidChip,
-  GriidSearchBar,
-  GriidSkeleton
-} from "../../design-system";
+import { GriidAppShell, GriidBadge, GriidSkeleton } from "../../design-system";
+import { spaceError, spacePath, formatCount } from "../spaces/spaceShared";
 import styles from "./CommunityPage.module.css";
 
-type CommunityTab = "todo" | "amigos" | "siguiendo" | "clanes";
-
-const TABS: Array<{ id: CommunityTab; label: string }> = [
-  { id: "todo", label: "Todo" },
-  { id: "amigos", label: "Amigos" },
-  { id: "siguiendo", label: "Siguiendo" },
-  { id: "clanes", label: "Clanes Top" }
-];
-
-function errorMessage(error: unknown): string {
-  const message = error instanceof Error ? error.message : "";
-  if (!message || /failed to fetch|networkerror|load failed/i.test(message)) {
-    return "No se pudo conectar con el servidor. Revisa tu conexión y vuelve a intentarlo.";
-  }
-  if (/^HTTP \d{3}$/.test(message)) {
-    return "El servidor no está disponible en este momento. Vuelve a intentarlo.";
-  }
-  return message;
+function communityError(error: unknown): string {
+  return spaceError(error, "No se pudieron cargar tus comunidades.");
 }
 
-function formatCount(value: number): string {
-  return new Intl.NumberFormat("es-CO", { notation: "compact", maximumFractionDigits: 1 }).format(value || 0);
-}
-
-function CommunitySkeleton() {
+function SpaceCard({
+  space,
+  onJoin,
+  busy
+}: {
+  space: Space;
+  onJoin?: (space: Space) => void;
+  busy?: boolean;
+}) {
+  const joined = space.is_member || space.membership_status === "active";
+  const pending = space.membership_status === "pending";
+  const invited = space.membership_status === "invited";
   return (
-    <div className={styles.skeleton} aria-busy="true" aria-label="Cargando comunidad">
-      <div className={styles.skeletonComposer}>
-        <GriidSkeleton width={36} height={36} circle />
-        <GriidSkeleton width="100%" height={38} />
-      </div>
-      {[0, 1, 2].map((item) => (
-        <div key={item} className={styles.skeletonPost}>
-          <div className={styles.skeletonHead}>
-            <GriidSkeleton width={40} height={40} circle />
-            <div className={styles.skeletonCopy}>
-              <GriidSkeleton width="42%" height={13} />
-              <GriidSkeleton width="28%" height={9} />
-            </div>
-          </div>
-          <GriidSkeleton width="94%" height={12} />
-          <GriidSkeleton width="72%" height={12} />
-          {item === 0 ? <GriidSkeleton width="100%" height={190} /> : null}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function CreatorRow({ person }: { person: User }) {
-  return (
-    <GriidCard className={styles.userRow}>
-      <Link to={`/u/${person.id}`} className={styles.userLink}>
-        <GriidAvatar src={avatarFor(person)} alt="" size={44} ring={person.is_verified ? "gold" : "muted"} />
-        <span className={styles.userCopy}>
-          <strong className={styles.userName}>
-            {person.display_name}
-            {person.is_verified ? <Icon name="verified" size={15} filled className={styles.verifiedIcon} /> : null}
-          </strong>
-          <span className={styles.userMeta}>
-            @{person.handle || person.id} · {formatCount(person.followers_count)} seguidores
+    <article className={styles.spaceCard}>
+      <Link to={spacePath(space)} className={styles.spaceBody}>
+        <span className={styles.spaceMedia}>
+          {space.banner ? <img src={space.banner} alt="" loading="lazy" /> : null}
+          <span className={styles.spaceShade} aria-hidden="true" />
+          <GriidBadge tone={space.kind === "clan" ? "gold" : "cyan"}>{space.kind_label || "Espacio"}</GriidBadge>
+          <span className={styles.spacePrivacy}>
+            <Icon name={space.visibility === "private" ? "lock" : "public"} size={12} />
+            {space.visibility === "private" ? "Privado" : "Público"}
           </span>
         </span>
-        <Icon name="chevron_right" size={18} className={styles.rowChevron} />
-      </Link>
-    </GriidCard>
-  );
-}
-
-function ClanCard({ space }: { space: Space }) {
-  return (
-    <Link to={`/clanes/${space.id}`} className={styles.clanCard}>
-      <span className={styles.clanEmblem}>
-        <Icon name="shield" size={25} filled />
-      </span>
-      <span className={styles.clanCopy}>
-        <span className={styles.clanMeta}>
-          <GriidBadge tone="gold">{space.kind_label || "Clan"}</GriidBadge>
-          <span>{space.member_count || 0} miembros</span>
-          {space.online_count ? <span>· {space.online_count} en línea</span> : null}
+        <span className={styles.spaceCopy}>
+          <span className={styles.spaceName}>
+            <strong>{space.name}</strong>
+            {space.tag ? <small>[{space.tag}]</small> : null}
+          </span>
+          <span className={styles.spaceDescription}>{space.description || "Comunidad GRIID sin descripción todavía."}</span>
+          <span className={styles.spaceMeta}>
+            <span><Icon name="groups" size={14} /> {formatCount(space.member_count)} miembros</span>
+            <span><Icon name="forum" size={14} /> {formatCount(space.post_count)} publicaciones</span>
+            {space.region ? <span><Icon name="my_location" size={14} /> {space.region}</span> : null}
+          </span>
         </span>
-        <strong>{space.name}</strong>
-        <span className={styles.clanBody}>{space.description || "Escuadra competitiva de GRIID."}</span>
-      </span>
-      <Icon name="chevron_right" size={18} className={styles.rowChevron} />
-    </Link>
+      </Link>
+      <div className={styles.spaceAction}>
+        {joined ? (
+          <span className={styles.joined}><Icon name="check_circle" size={15} filled /> Ya eres miembro</span>
+        ) : pending ? (
+          <span className={styles.pending}><Icon name="schedule" size={15} /> Solicitud pendiente</span>
+        ) : invited ? (
+          <span className={styles.invited}><Icon name="mail" size={15} /> Invitación recibida</span>
+        ) : onJoin ? (
+          <button type="button" className={styles.joinButton} disabled={busy} onClick={() => onJoin(space)}>
+            {space.join_mode === "open" ? "Unirme" : "Solicitar acceso"}
+            <Icon name="arrow_forward" size={15} />
+          </button>
+        ) : null}
+      </div>
+    </article>
   );
 }
 
-function Composer({ user }: { user: User | null }) {
+function SpaceColumn({
+  title,
+  icon,
+  spaces,
+  createTo,
+  onJoin,
+  busyId
+}: {
+  title: string;
+  icon: string;
+  spaces: Space[];
+  createTo: string;
+  onJoin: (space: Space) => void;
+  busyId?: number;
+}) {
   return (
-    <div className={styles.composer}>
-      <GriidAvatar
-        src={user ? avatarFor(user) : undefined}
-        alt={user ? `Avatar de ${user.display_name}` : "Avatar de GRIID"}
-        size={36}
-        ring={user ? "gold" : "muted"}
-      />
-      <Link to="/crear" className={styles.composerInput}>
-        <span>Crear publicación...</span>
-        <Icon name="image" size={18} />
-      </Link>
-      <Link to="/crear" className={styles.composerMedia} aria-label="Publicar imagen o clip">
-        <Icon name="videocam" size={18} />
-      </Link>
-    </div>
+    <section className={styles.section} aria-label={title}>
+      <div className={styles.sectionHead}>
+        <div className={styles.sectionTitle}>
+          <Icon name={icon} size={19} filled />
+          <h2>{title}</h2>
+          <span>{formatCount(spaces.length)}</span>
+        </div>
+        <Link to={createTo} className={styles.sectionAction}>
+          Crear <Icon name="add" size={15} />
+        </Link>
+      </div>
+      {spaces.length ? (
+        <div className={styles.spaceGrid}>
+          {spaces.slice(0, 6).map((space) => (
+            <SpaceCard key={space.id} space={space} onJoin={onJoin} busy={busyId === space.id} />
+          ))}
+        </div>
+      ) : (
+        <p className={styles.emptyLine}>Aún no hay {title.toLowerCase()} para mostrar. Puedes crear el primero desde aquí.</p>
+      )}
+      {spaces.length > 6 ? (
+        <Link to={createTo.replace("/crear", "")} className={styles.moreLink}>Ver todos <Icon name="arrow_forward" size={15} /></Link>
+      ) : null}
+    </section>
   );
 }
 
 export function CommunityPage() {
   const { user } = useSession();
-  const [params, setParams] = useSearchParams();
-  const [tab, setTab] = useState<CommunityTab>("todo");
-  const [showSearch, setShowSearch] = useState(Boolean(params.get("q")));
-  const [showFilters, setShowFilters] = useState(false);
-  const [query, setQuery] = useState(params.get("q") ?? "");
-  const [submitted, setSubmitted] = useState((params.get("q") ?? "").trim());
-  const [verifiedOnly, setVerifiedOnly] = useState(false);
-  const [clipsOnly, setClipsOnly] = useState(false);
-  const [postOverrides, setPostOverrides] = useState<Record<number, Post>>({});
-
-  const searchEnabled = submitted.length >= 2;
-  const searching = submitted.length > 0;
-  const followingEnabled = tab === "siguiendo" && Boolean(user);
-
-  const feedScope = clipsOnly ? "videos" : tab === "siguiendo" ? "following" : "all";
-  const feedQuery = useQuery({
-    queryKey: ["community", "feed", feedScope],
-    queryFn: () => api.feed(clipsOnly ? 60 : 30, feedScope),
-    enabled: !searching && (tab === "todo" || followingEnabled),
-    staleTime: 30_000,
+  const navigate = useNavigate();
+  const { push } = useToast();
+  const queryClient = useQueryClient();
+  const spacesQuery = useQuery({
+    queryKey: ["community", "spaces"],
+    queryFn: () => api.spaces(),
+    staleTime: 20_000,
     retry: 1
   });
-  const clansQuery = useQuery({
-    queryKey: ["community", "clanes"],
-    queryFn: () => api.spaces({ kind: "clan" }),
-    enabled: !searching && tab === "clanes",
-    staleTime: 60_000,
-    retry: 1
-  });
-  const searchQuery = useQuery({
-    queryKey: ["community", "search", submitted],
-    queryFn: () => api.search(submitted),
-    enabled: searchEnabled,
-    staleTime: 15_000,
+  const invitationsQuery = useQuery({
+    queryKey: ["community", "invitations"],
+    queryFn: () => api.spaceInvitations(),
+    enabled: Boolean(user),
+    staleTime: 20_000,
     retry: 1
   });
 
-  const applyPost = (post: Post) => setPostOverrides((current) => ({ ...current, [post.id]: post }));
-  const withOverride = (post: Post) => postOverrides[post.id] ?? post;
+  const items = spacesQuery.data?.items ?? [];
+  const mySpaces = useMemo(() => items.filter((space) => space.is_member || space.membership_status === "active"), [items]);
+  const pending = useMemo(() => items.filter((space) => space.membership_status === "pending"), [items]);
+  const invited = useMemo(() => items.filter((space) => space.membership_status === "invited"), [items]);
+  const groups = useMemo(() => items.filter((space) => space.kind === "group" && !space.is_member), [items]);
+  const clans = useMemo(() => items.filter((space) => space.kind === "clan" && !space.is_member), [items]);
+  const invitations = invitationsQuery.data?.items ?? [];
 
-  const feed = uniqueById(feedQuery.data?.items ?? [])
-    .filter((post) => !verifiedOnly || post.author.is_verified)
-    .filter((post) => !clipsOnly || Boolean(post.clip_url))
-    .map(withOverride);
-  const clans = clansQuery.data?.items ?? [];
+  const joinMutation = useMutation({
+    mutationFn: async (space: Space) => {
+      if (space.join_mode === "open") return api.joinSpace(space.id);
+      const result = await api.requestSpaceAccess(space.id);
+      return { status: result.application.status || "pending", space };
+    },
+    onSuccess: (result, space) => {
+      push(result.status === "pending" ? "Solicitud enviada. El clan o grupo la revisará." : `Te uniste a ${space.name}.`, "success");
+      void queryClient.invalidateQueries({ queryKey: ["community", "spaces"] });
+    },
+    onError: (error) => push(error instanceof Error ? error.message : "No se pudo unir al espacio.", "error")
+  });
 
-  const contentLoading = searching
-    ? searchEnabled && searchQuery.isLoading
-    : tab === "clanes"
-      ? clansQuery.isLoading
-      : followingEnabled || tab === "todo"
-        ? feedQuery.isLoading
-        : false;
-  const contentError = searching
-    ? searchEnabled ? searchQuery.error : null
-    : tab === "clanes"
-      ? clansQuery.error
-      : followingEnabled || tab === "todo"
-        ? feedQuery.error
-        : null;
+  const resolveInvite = useMutation({
+    mutationFn: ({ space, application, status }: { space: Space; application: SpaceApplication; status: "accepted" | "rejected" }) =>
+      api.resolveSpaceApplication(space.id, application.id, status),
+    onSuccess: (_, input) => {
+      push(input.status === "accepted" ? "Invitación aceptada." : "Invitación rechazada.", "success");
+      void queryClient.invalidateQueries({ queryKey: ["community", "spaces"] });
+      void queryClient.invalidateQueries({ queryKey: ["community", "invitations"] });
+    },
+    onError: (error) => push(error instanceof Error ? error.message : "No se pudo responder a la invitación.", "error")
+  });
 
-  const retryContent = () => {
-    if (searching) {
-      if (searchEnabled) void searchQuery.refetch();
-    } else if (tab === "clanes") {
-      void clansQuery.refetch();
-    } else if (followingEnabled || tab === "todo") {
-      void feedQuery.refetch();
+  const join = (space: Space) => {
+    if (!user) {
+      navigate(`/entrar?next=${encodeURIComponent(spacePath(space))}`);
+      return;
     }
+    joinMutation.mutate(space);
   };
 
-  const chooseTab = (next: CommunityTab) => {
-    setTab(next);
-    setShowSearch(false);
-    setSubmitted("");
-    setQuery("");
-    setParams({});
-  };
-
-  const submitSearch = (value: string) => {
-    const term = value.trim();
-    setQuery(value);
-    setSubmitted(term);
-    setParams(term ? { q: term } : {});
-  };
-
-  const clearSearch = () => {
-    setQuery("");
-    setSubmitted("");
-    setParams({});
-  };
+  const loading = spacesQuery.isLoading || (Boolean(user) && invitationsQuery.isLoading);
+  const error = spacesQuery.error || (Boolean(user) ? invitationsQuery.error : null);
 
   return (
     <GriidAppShell active="comunidad" headerVariant="hub">
       <div className={styles.page} data-testid="community-page">
-        <header className={styles.pageHead}>
-          <h1 className={styles.title}>Comunidad</h1>
-          <div className={styles.headActions}>
-            <button
-              type="button"
-              className={styles.iconButton}
-              aria-label="Buscar en Comunidad"
-              aria-pressed={showSearch}
-              onClick={() => setShowSearch((current) => !current)}
-            >
-              <Icon name="search" size={19} />
-            </button>
-            <button
-              type="button"
-              className={`${styles.iconButton} ${showFilters ? styles.iconButtonActive : ""}`.trim()}
-              aria-label="Mostrar filtros de Comunidad"
-              aria-pressed={showFilters}
-              onClick={() => setShowFilters((current) => !current)}
-            >
-              <Icon name="tune" size={19} />
-            </button>
-          </div>
+        <header className={styles.head}>
+          <span className={styles.eyebrow}>GRIID · Comunidad</span>
+          <h1>Tus grupos y clanes</h1>
+          <p>Descubre escuadras, administra tus espacios y participa en sus muros internos.</p>
         </header>
 
-        <section className={styles.hub} aria-label="Explorar comunidad">
-          <Link to="/grupos" className={styles.hubCard}>
-            <span className={styles.hubIcon}><Icon name="groups" size={20} filled /></span>
-            <span className={styles.hubCopy}><strong>Grupos</strong><small>Encuentra tu escuadra</small></span>
-          </Link>
-          <Link to="/clanes" className={styles.hubCard}>
-            <span className={styles.hubIcon}><Icon name="shield" size={20} filled /></span>
-            <span className={styles.hubCopy}><strong>Clanes</strong><small>Compite en equipo</small></span>
-          </Link>
-          <Link to="/torneos" className={styles.hubCard}>
-            <span className={styles.hubIcon}><Icon name="emoji_events" size={20} filled /></span>
-            <span className={styles.hubCopy}><strong>Torneos</strong><small>Inscríbete y compite</small></span>
-          </Link>
+        <section className={styles.actions} aria-label="Accesos de comunidad">
+          <Link to="/grupos" className={styles.actionCard}><Icon name="groups" size={20} filled /><span><strong>Grupos</strong><small>Descubrir</small></span></Link>
+          <Link to="/clanes" className={styles.actionCard}><Icon name="shield" size={20} filled /><span><strong>Clanes</strong><small>Descubrir</small></span></Link>
+          <Link to="/grupos/crear" className={styles.actionCard}><Icon name="add_circle" size={20} filled /><span><strong>Crear grupo</strong><small>Nuevo espacio</small></span></Link>
+          <Link to="/clanes/crear" className={styles.actionCard}><Icon name="add_circle" size={20} filled /><span><strong>Crear clan</strong><small>Nueva escuadra</small></span></Link>
         </section>
 
-        {showSearch ? (
-          <GriidSearchBar
-            value={query}
-            onChange={setQuery}
-            onClear={clearSearch}
-            onSubmit={submitSearch}
-            placeholder="Buscar en GRIID..."
-            label="Buscar en Comunidad"
-          />
-        ) : null}
-
-        <div className={styles.tabs} role="group" aria-label="Filtros de Comunidad">
-          {TABS.map((item) => (
-            <GriidChip key={item.id} selected={tab === item.id} onClick={() => chooseTab(item.id)}>
-              {item.label}
-            </GriidChip>
-          ))}
-        </div>
-
-        {showFilters ? (
-          <div className={styles.filterBar} role="group" aria-label="Filtros del feed">
-            <GriidChip selected={verifiedOnly} onClick={() => setVerifiedOnly((current) => !current)}>
-              Solo verificados
-            </GriidChip>
-            <GriidChip selected={clipsOnly} onClick={() => setClipsOnly((current) => !current)}>
-              Con clips
-            </GriidChip>
+        {loading ? (
+          <div className={styles.skeletonGrid} aria-busy="true">
+            {[0, 1, 2, 3].map((item) => <GriidSkeleton key={item} width="100%" height={138} />)}
           </div>
-        ) : null}
-
-        {!searching && tab !== "clanes" ? <Composer user={user} /> : null}
-
-        <section className={styles.content} aria-label={searching ? `Resultados para ${submitted}` : "Comunidad"}>
-          {contentLoading ? (
-            <CommunitySkeleton />
-          ) : contentError ? (
-            <ErrorState message={errorMessage(contentError)} onRetry={retryContent} />
-          ) : searching ? (
-            !searchEnabled ? (
-              <EmptyState icon="search" title="Escribe al menos 2 caracteres" body="La búsqueda necesita un término más largo para consultar GRIID." />
-            ) : (searchQuery.data?.users?.length || searchQuery.data?.posts?.length) ? (
-              <div className={styles.searchResults}>
-                {searchQuery.data?.users?.length ? (
-                  <div className={styles.userList}>
-                    {searchQuery.data.users.slice(0, 5).map((person) => <CreatorRow key={person.id} person={person} />)}
+        ) : error ? (
+          <ErrorState message={communityError(error)} onRetry={() => void spacesQuery.refetch()} />
+        ) : (
+          <>
+            {(mySpaces.length || pending.length || invited.length) ? (
+              <section className={styles.section} aria-label="Mis comunidades">
+                <div className={styles.sectionHead}>
+                  <div className={styles.sectionTitle}>
+                    <Icon name="bookmarks" size={19} filled />
+                    <h2>Mis comunidades</h2>
+                    <span>{formatCount(mySpaces.length)}</span>
                   </div>
-                ) : null}
-                {searchQuery.data?.posts?.length ? (
-                  <div className={styles.postList}>
-                    {searchQuery.data.posts.map((post) => <PostCard key={post.id} post={withOverride(post)} onChange={applyPost} />)}
-                  </div>
-                ) : null}
-              </div>
-            ) : (
-              <EmptyState icon="search_off" title="Sin resultados" body={`No encontramos publicaciones ni perfiles para “${submitted}”.`} />
-            )
-          ) : tab === "amigos" ? (
-            <EmptyState
-              icon="group"
-              title="Amigos todavía no tiene feed propio"
-              body="GRIID aún no expone un endpoint de publicaciones solo para amigos. Mientras tanto, revisa Siguiendo o el directorio."
-              action={<Link to="/directorio" className={styles.emptyLink}>Abrir directorio</Link>}
-            />
-          ) : tab === "siguiendo" && !user ? (
-            <EmptyState
-              icon="lock"
-              title="Inicia sesión para ver Siguiendo"
-              body="El feed de las cuentas que sigues necesita una sesión activa."
-              action={<Link to="/entrar?next=%2Fcomunidad" className={styles.emptyLink}>Iniciar sesión</Link>}
-            />
-          ) : tab === "clanes" ? (
-            <>
-              <Link to="/clanes" className={styles.emptyLink}>Ver directorio completo de grupos y clanes →</Link>
-              {clans.length ? (
-                <div className={styles.clanList}>
-                  {clans.map((space) => <ClanCard key={space.id} space={space} />)}
                 </div>
-              ) : (
-                <EmptyState icon="shield" title="Sin clanes públicos" body="Cuando existan clanes públicos aparecerán aquí." />
-              )}
-            </>
-          ) : feed.length ? (
-            <div className={styles.postList}>
-              {feed.map((post) => <PostCard key={post.id} post={post} onChange={applyPost} />)}
-            </div>
-          ) : (
-            <EmptyState
-              icon={clipsOnly ? "videocam_off" : verifiedOnly ? "verified" : "dynamic_feed"}
-              title={clipsOnly ? "Sin clips en este feed" : verifiedOnly ? "Sin publicaciones verificadas" : "Comunidad vacía"}
-              body={tab === "siguiendo" ? "Sigue a más jugadores para llenar esta vista." : "Cuando la comunidad publique contenido real aparecerá aquí."}
-            />
-          )}
-        </section>
+                <div className={styles.spaceGrid}>
+                  {[...mySpaces, ...pending, ...invited].slice(0, 8).map((space) => (
+                    <SpaceCard key={space.id} space={space} onJoin={join} busy={joinMutation.isPending && joinMutation.variables?.id === space.id} />
+                  ))}
+                </div>
+              </section>
+            ) : null}
+
+            {invitations.length ? (
+              <section className={styles.section} aria-label="Invitaciones">
+                <div className={styles.sectionHead}>
+                  <div className={styles.sectionTitle}>
+                    <Icon name="mail" size={19} filled />
+                    <h2>Invitaciones</h2>
+                    <span>{invitations.length}</span>
+                  </div>
+                </div>
+                <div className={styles.inviteList}>
+                  {invitations.map(({ application, space }) => (
+                    <article key={application.id} className={styles.inviteRow}>
+                      <img src={space.emblem} alt="" className={styles.inviteEmblem} />
+                      <span className={styles.inviteCopy}>
+                        <strong>{space.name}</strong>
+                        <small>{space.kind_label || "Espacio"} · {space.member_count} miembros</small>
+                        {application.message ? <span>{application.message}</span> : null}
+                      </span>
+                      <div className={styles.inviteActions}>
+                        <button type="button" className={styles.accept} disabled={resolveInvite.isPending} onClick={() => resolveInvite.mutate({ space, application, status: "accepted" })}>Aceptar</button>
+                        <button type="button" className={styles.reject} disabled={resolveInvite.isPending} onClick={() => resolveInvite.mutate({ space, application, status: "rejected" })}>Rechazar</button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+
+            <SpaceColumn title="Descubrir grupos" icon="groups" spaces={groups} createTo="/grupos/crear" onJoin={join} busyId={joinMutation.isPending ? joinMutation.variables?.id : undefined} />
+            <SpaceColumn title="Descubrir clanes" icon="shield" spaces={clans} createTo="/clanes/crear" onJoin={join} busyId={joinMutation.isPending ? joinMutation.variables?.id : undefined} />
+
+            {!items.length ? (
+              <EmptyState
+                icon="groups"
+                title="Todavía no hay comunidades"
+                body="Crea el primer grupo o clan de GRIID y abre su muro interno."
+                action={<Link to="/crear/espacio" className={styles.emptyAction}>Crear comunidad</Link>}
+              />
+            ) : null}
+          </>
+        )}
       </div>
     </GriidAppShell>
   );

@@ -7,8 +7,9 @@ import { AppErrorBoundary } from "./app/errors/AppErrorBoundary";
 import { RequireAuth } from "./app/guards/RouteGuards";
 import { AdminPage } from "./features/admin/AdminPage";
 import { HomePage } from "./features/home/HomePage";
-import { ExplorePage } from "./features/explore/ExplorePage";
+import { VideoExplorePage } from "./features/explore/VideoExplorePage";
 import { CommunityPage } from "./features/community/CommunityPage";
+import { CreateChooserPage } from "./features/create/CreateChooserPage";
 import { ProfilePage, ProfileConnectionsPage } from "./features/profile/ProfilePage";
 import { EditProfilePage } from "./features/profile/EditProfilePage";
 import { SettingsPage } from "./features/settings/SettingsPage";
@@ -100,10 +101,10 @@ export default function App() {
             <Route index element={<HomePage />} />
             <Route path="comunidad" element={<CommunityPage />} />
             <Route path="comunidad/personas" element={<RedirectWithSearch to="/directorio" />} />
-            <Route path="explorar" element={<ExplorePage />} />
-            <Route path="explorar/buscar" element={<ExplorePage />} />
-            <Route path="explorar/publicaciones" element={<ExplorePage initialFilter="todos" />} />
-            <Route path="explorar/videos" element={<ExplorePage initialFilter="juegos" />} />
+            <Route path="explorar" element={<VideoExplorePage />} />
+            <Route path="explorar/buscar" element={<VideoExplorePage />} />
+            <Route path="explorar/publicaciones" element={<Navigate to="/explorar" replace />} />
+            <Route path="explorar/videos" element={<VideoExplorePage />} />
             <Route path="explorar/videos/:id/comentarios" element={<StitchFrame page="explorar-comentarios" />} />
             <Route path="perfiles" element={<RedirectWithSearch to="/directorio" />} />
             <Route path="u/:id" element={<ProfilePage />} />
@@ -159,9 +160,11 @@ export default function App() {
             <Route path="clanes" element={<SpacesDirectoryPage kind="clan" />} />
             <Route path="comunidad/grupos" element={<Navigate to="/grupos" replace />} />
             <Route path="crear/espacio" element={<RequireAuth><StitchFrame page="space-create-selector" /></RequireAuth>} />
-            <Route path="crear/contenido" element={<Navigate to="/crear" replace />} />
+            <Route path="crear/publicacion" element={<RequireAuth><CreatePage initialMode="post" /></RequireAuth>} />
+            <Route path="crear/video" element={<RequireAuth><CreatePage initialMode="clip" /></RequireAuth>} />
+            <Route path="crear/contenido" element={<Navigate to="/crear/publicacion" replace />} />
             <Route path="crear/exito" element={<Navigate to="/comunidad" replace />} />
-            <Route path="publicar" element={<Navigate to="/crear" replace />} />
+            <Route path="publicar" element={<Navigate to="/crear/publicacion" replace />} />
             <Route path="grupos/crear" element={<RequireAuth><CreateSpacePage kind="group" /></RequireAuth>} />
             <Route path="clanes/crear" element={<RequireAuth><CreateSpacePage kind="clan" /></RequireAuth>} />
             <Route path="grupos/:id" element={<SpaceDetailPage kind="group" />} />
@@ -185,7 +188,7 @@ export default function App() {
 
             <Route path="admin" element={<AdminPage />} />
             <Route path="admin/*" element={<Navigate to="/admin" replace />} />
-            <Route path="crear" element={<RequireAuth><CreatePage /></RequireAuth>} />
+            <Route path="crear" element={<RequireAuth><CreateChooserPage /></RequireAuth>} />
             <Route path="p/:id" element={<PostDetailPage />} />
             <Route path="posts/:id" element={<RedirectPostAlias />} />
             <Route path="perfil" element={<ProfileAlias />} />

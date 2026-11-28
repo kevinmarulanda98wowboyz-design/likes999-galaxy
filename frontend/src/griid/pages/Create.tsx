@@ -1,8 +1,9 @@
 import { useEffect, useId, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { api } from "../../lib/api";
+import { api, avatarFor } from "../../lib/api";
+import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
-import { GriidAppShell } from "../../design-system";
+import { GriidAppShell, GriidAvatar } from "../../design-system";
 import { Icon } from "../../components/foundation/Icon";
 import styles from "./Create.module.css";
 
@@ -48,22 +49,40 @@ function FilePicker({
   );
 }
 
-export function CreatePage() {
+export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
   const [params] = useSearchParams();
   const tab = params.get("tab");
-  const initial: Mode = tab === "historia" ? "story" : tab === "clip" ? "clip" : "post";
+  const locked = Boolean(initialMode);
+  const initial: Mode = initialMode === "clip"
+    ? "clip"
+    : tab === "historia"
+      ? "story"
+      : initialMode === "post"
+        ? "post"
+        : tab === "clip"
+          ? "clip"
+          : "post";
   const [mode, setMode] = useState<Mode>(initial);
   const [body, setBody] = useState("");
   const [uid, setUid] = useState("");
   const [region, setRegion] = useState("");
-  const [publish, setPublish] = useState(true);
+  const [audience, setAudience] = useState<"public" | "profile">("public");
+  const [location, setLocation] = useState("");
+  const [feeling, setFeeling] = useState("");
+  const [tagged, setTagged] = useState("");
+  const [panel, setPanel] = useState<"location" | "feeling" | "tagged" | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [poster, setPoster] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
   const [posterPreview, setPosterPreview] = useState("");
   const [busy, setBusy] = useState(false);
+  const { user } = useSession();
   const { push } = useToast();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    setMode(initial);
+  }, [initial]);
 
   useEffect(() => {
     if (!file) {
@@ -94,16 +113,23 @@ export function CreatePage() {
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!body.trim() && !file) {
+    if (!body.trim() && !location.trim() && !feeling.trim() && !tagged.trim() && !file) {
       push("Escribe algo o adjunta un archivo.", "info");
       return;
     }
     setBusy(true);
     try {
+      const extras = [
+        body.trim(),
+        location.trim() ? `📍 ${location.trim()}` : "",
+        feeling.trim() ? `Me siento ${feeling.trim()}` : "",
+        tagged.trim() ? `Con ${tagged.trim()}` : ""
+      ].filter(Boolean);
+      const finalBody = extras.join("\n").slice(0, mode === "story" ? 280 : 500);
       if (mode === "story") {
         let media_url = "";
         if (file) media_url = (await api.uploadImage(file)).url;
-        await api.createStory({ body: body.trim(), media_url });
+        await api.createStory({ body: finalBody, media_url });
         push("Historia publicada.", "success");
         navigate("/");
         return;
@@ -120,9 +146,17 @@ export function CreatePage() {
           media_url = (await api.uploadImage(file)).url;
         }
       }
-      await api.post({ body: body.trim(), game_uid: uid.trim(), region: region.trim(), media_url, clip_url, clip_poster_url, allow_feed_publish: publish });
-      push(mode === "clip" ? "Clip publicado." : "Publicación creada.", "success");
-      navigate(mode === "clip" ? "/explorar/videos" : "/comunidad");
+      await api.post({
+        body: finalBody,
+        game_uid: uid.trim(),
+        region: region.trim(),
+        media_url,
+        clip_url,
+        clip_poster_url,
+        allow_feed_publish: audience === "public"
+      });
+      push(mode === "clip" ? "Vídeo publicado en Explorar." : "Publicación creada.", "success");
+      navigate(mode === "clip" ? "/explorar" : "/");
     } catch (reason) {
       push(reason instanceof Error ? reason.message : "No se pudo publicar.", "error");
     } finally {
@@ -131,33 +165,56 @@ export function CreatePage() {
   };
 
   const selected = MODES.find((item) => item.id === mode) ?? MODES[0];
-  const maxBody = mode === "story" ? 280 : 1000;
+  const maxBody = mode === "story" ? 280 : 500;
+  const pageTitle = mode === "clip" ? "Crear vídeo" : mode === "story" ? "Crear historia" : "Crear publicación";
+  const publishLabel = mode === "clip" ? "Publicar vídeo" : mode === "story" ? "Publicar historia" : "Publicar";
 
   return (
-    <GriidAppShell headerVariant="stack" title="Crear contenido">
+    <GriidAppShell headerVariant="stack" title={pageTitle}>
       <div className={styles.page} data-testid="create-content-page">
         <div className={styles.contextBar}>
           <span>Centro de creación</span>
-          <span className={styles.contextStatus}><span className={styles.dot} aria-hidden="true" /> GRIID 2.0</span>
-        </div>
-
-        <div className={styles.formatTabs} role="tablist" aria-label="Formato de contenido">
-          {MODES.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={mode === item.id}
-              className={`${styles.formatTab} ${mode === item.id ? styles.formatActive : ""}`.trim()}
-              onClick={() => chooseMode(item.id)}
-            >
-              <Icon name={item.icon} size={18} filled={mode === item.id} />
-              {item.label}
+          <div className={styles.contextActions}>
+            <span className={styles.contextStatus}><span className={styles.dot} aria-hidden="true" /> GRIID 2.0</span>
+            <button type="submit" form="create-form" className={styles.topPublish} disabled={busy}>
+              {busy ? "Publicando..." : publishLabel}
             </button>
-          ))}
+          </div>
         </div>
 
-        <form className={styles.form} onSubmit={submit}>
+        {!locked ? (
+          <div className={styles.formatTabs} role="tablist" aria-label="Formato de contenido">
+            {MODES.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={mode === item.id}
+                className={`${styles.formatTab} ${mode === item.id ? styles.formatActive : ""}`.trim()}
+                onClick={() => chooseMode(item.id)}
+              >
+                <Icon name={item.icon} size={18} filled={mode === item.id} />
+                {item.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        <form id="create-form" className={styles.form} onSubmit={submit}>
+          <div className={styles.authorRow}>
+            <GriidAvatar src={user ? avatarFor(user) : undefined} alt="" size={44} ring="gold" />
+            <div className={styles.authorCopy}>
+              <strong>{user?.display_name || "Tu cuenta GRIID"}</strong>
+              <label className={styles.audience}>
+                <Icon name="public" size={14} />
+                <select value={audience} onChange={(event) => setAudience(event.target.value as "public" | "profile")} aria-label="Audiencia de la publicación">
+                  <option value="public">Público · Toda la comunidad</option>
+                  <option value="profile">Solo en mi perfil</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
           <section className={styles.mediaSection} aria-label={selected.hint}>
             <div className={`${styles.mediaCanvas} ${preview ? styles.hasPreview : ""}`.trim()}>
               {preview ? (
@@ -230,21 +287,47 @@ export function CreatePage() {
                 </label>
               </div>
             ) : null}
-            {mode !== "story" ? (
-              <label className={styles.publishRow}>
-                <input type="checkbox" checked={publish} onChange={(event) => setPublish(event.target.checked)} />
-                <span><strong>Mostrar también en el feed público</strong><small>Si lo desactivas, queda solo en tu perfil y en el módulo correspondiente.</small></span>
+
+            <div className={styles.toolRail} role="toolbar" aria-label="Añadir contexto a la publicación">
+              <button type="button" className={`${styles.toolButton} ${panel === "location" ? styles.toolActive : ""}`.trim()} onClick={() => setPanel(panel === "location" ? null : "location")}>
+                <Icon name="location_on" size={18} /> Ubicación
+              </button>
+              <button type="button" className={`${styles.toolButton} ${panel === "feeling" ? styles.toolActive : ""}`.trim()} onClick={() => setPanel(panel === "feeling" ? null : "feeling")}>
+                <Icon name="mood" size={18} /> Sentimiento
+              </button>
+              <button type="button" className={`${styles.toolButton} ${panel === "tagged" ? styles.toolActive : ""}`.trim()} onClick={() => setPanel(panel === "tagged" ? null : "tagged")}>
+                <Icon name="person_add" size={18} /> Etiquetar
+              </button>
+              <button type="button" className={styles.toolButton} disabled title="El backend actual no expone encuestas con votación.">
+                <Icon name="poll" size={18} /> Encuesta
+              </button>
+              <button type="button" className={styles.toolButton} disabled title="El backend actual guarda una imagen por publicación; los álbumes requieren esquema nuevo.">
+                <Icon name="photo_library" size={18} /> Álbum
+              </button>
+            </div>
+
+            {panel ? (
+              <label className={styles.field}>
+                <span className={styles.fieldLabel}>
+                  <span>{panel === "location" ? "Ubicación" : panel === "feeling" ? "¿Cómo te sientes?" : "Etiquetar personas"}</span>
+                  <small>Se añade al texto</small>
+                </span>
+                <input
+                  className={styles.input}
+                  value={panel === "location" ? location : panel === "feeling" ? feeling : tagged}
+                  onChange={(event) => {
+                    if (panel === "location") setLocation(event.target.value);
+                    else if (panel === "feeling") setFeeling(event.target.value);
+                    else setTagged(event.target.value);
+                  }}
+                  placeholder={panel === "location" ? "Bermuda, Pochinok..." : panel === "feeling" ? "concentrado, feliz, competitivo..." : "@jugador o nombre de la escuadra"}
+                  maxLength={80}
+                />
               </label>
             ) : null}
           </section>
 
-          <section className={styles.submitSection}>
-            <button type="submit" className={styles.submitButton} disabled={busy}>
-              <Icon name={mode === "clip" ? "videocam" : mode === "story" ? "auto_stories" : "send"} size={20} filled />
-              {busy ? "Publicando..." : mode === "clip" ? "Publicar clip" : mode === "story" ? "Publicar historia" : "Publicar"}
-            </button>
-            <p className={styles.hint}>Las imágenes y clips se validan por sus bytes en el servidor. Un video puede pesar hasta 25 MB.</p>
-          </section>
+          <p className={styles.hint}>Las imágenes y clips se validan por sus bytes en el servidor. Un vídeo puede pesar hasta 25 MB.</p>
         </form>
 
         <section className={styles.communityCta}>

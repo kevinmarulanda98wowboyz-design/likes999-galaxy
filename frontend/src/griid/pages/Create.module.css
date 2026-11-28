@@ -6,12 +6,16 @@
 }
 
 .contextBar {
+  position: sticky;
+  top: var(--griid-header-height);
+  z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--griid-space-sm);
   padding: var(--griid-space-xs) var(--griid-margin);
   border-bottom: 1px solid var(--griid-divider);
+  background: var(--griid-surface);
   color: var(--griid-on-surface-variant);
   font-family: var(--griid-font-head);
   font-size: var(--griid-fs-label-sm);
@@ -532,5 +536,128 @@
 
   .mediaSection {
     padding: var(--griid-space-lg) var(--griid-space-xl) 0;
+  }
+}
+
+.contextActions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--griid-space-sm);
+}
+
+.topPublish {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--griid-radius-sm);
+  background: var(--griid-primary);
+  color: var(--griid-on-primary);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-sm);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.topPublish:disabled {
+  cursor: wait;
+  opacity: var(--griid-state-disabled);
+}
+
+.authorRow {
+  display: flex;
+  width: 100%;
+  max-width: 1080px;
+  align-items: center;
+  gap: var(--griid-space-sm);
+  margin: 0 auto;
+  padding: var(--griid-space-sm) var(--griid-margin) 0;
+}
+
+.authorCopy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.authorCopy strong {
+  overflow: hidden;
+  color: var(--griid-on-surface);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-lg);
+  font-weight: 700;
+  line-height: var(--griid-lh-label-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.audience {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 4px;
+  color: var(--griid-on-surface-variant);
+}
+
+.audience select {
+  max-width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-label-sm);
+  cursor: pointer;
+}
+
+.toolRail {
+  display: flex;
+  width: 100%;
+  gap: var(--griid-space-xs);
+  overflow-x: auto;
+  padding: 2px 0;
+  scrollbar-width: none;
+}
+
+.toolRail::-webkit-scrollbar {
+  display: none;
+}
+
+.toolButton {
+  display: inline-flex;
+  min-height: 36px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px;
+  border: 1px solid var(--griid-divider);
+  border-radius: var(--griid-radius-sm);
+  background: var(--griid-surface-low);
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.toolButton:hover:not(:disabled),
+.toolActive {
+  border-color: var(--griid-primary);
+  color: var(--griid-primary);
+}
+
+.toolButton:disabled {
+  cursor: not-allowed;
+  opacity: var(--griid-state-disabled);
+}
+
+@media (min-width: 680px) {
+  .contextActions {
+    gap: var(--griid-space-md);
+  }
+
+  .authorRow {
+    padding-right: var(--griid-space-xl);
+    padding-left: var(--griid-space-xl);
   }
 }

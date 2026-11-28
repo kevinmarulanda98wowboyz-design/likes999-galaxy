@@ -44,6 +44,7 @@ export function EditProfilePage() {
   const [avatar, setAvatar] = useState("");
   const [cover, setCover] = useState("");
   const [busy, setBusy] = useState("");
+  const [photoError, setPhotoError] = useState("");
   const [editor, setEditor] = useState<{ kind: PhotoFramingKind; file?: File; src: string } | null>(null);
 
   useEffect(() => {
@@ -74,6 +75,7 @@ export function EditProfilePage() {
   };
 
   const openFraming = (kind: PhotoFramingKind, file?: File) => {
+    setPhotoError("");
     setEditor({ kind, file, src: file ? "" : currentPhoto(kind) });
   };
 
@@ -105,10 +107,13 @@ export function EditProfilePage() {
       const uploaded = await api.uploadImage(result.file);
       if (kind === "avatar") setAvatar(uploaded.url);
       else setCover(uploaded.url);
+      setPhotoError("");
       setEditor(null);
       push(`${kind === "avatar" ? "Avatar" : "Portada"} recortada. Pulsa Guardar para publicarla.`, "success");
     } catch (reason) {
-      push(reason instanceof Error ? reason.message : "No se pudo subir la imagen.", "error");
+      const message = reason instanceof Error ? reason.message : "No se pudo subir la imagen.";
+      setPhotoError(message);
+      push(message, "error");
     } finally {
       setBusy("");
     }
@@ -116,6 +121,10 @@ export function EditProfilePage() {
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (photoError) {
+      push("No se puede guardar: la imagen no se subió. Elige otra o vuelve a intentarlo.", "error");
+      return;
+    }
     setBusy("save");
     try {
       const payload: Record<string, unknown> = { ...form };

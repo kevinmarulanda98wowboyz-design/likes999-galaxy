@@ -273,3 +273,63 @@
 .spaceDetailPage > .actionRow {
   padding-inline: var(--griid-margin);
 }
+
+.composerMedia {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--griid-divider);
+  background: var(--griid-surface-container-lowest);
+}
+
+.composerMedia img,
+.composerMedia video {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  object-fit: cover;
+}
+
+.composerMedia button {
+  position: absolute;
+  top: var(--griid-space-xs);
+  right: var(--griid-space-xs);
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--griid-divider);
+  background: var(--griid-chrome-bg);
+  color: var(--griid-on-surface);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-xs);
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.composerAttach {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 9px;
+  border: 1px solid var(--griid-divider);
+  border-radius: var(--griid-radius-sm);
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.composerAttach:hover {
+  border-color: var(--griid-primary);
+  color: var(--griid-primary);
+}
+
+.composerAttach input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

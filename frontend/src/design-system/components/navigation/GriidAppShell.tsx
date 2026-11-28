@@ -63,6 +63,9 @@ export function GriidAppShell({
           onNotifications={() => navigate("/notificaciones")}
           onMessages={() => navigate(user ? "/chat" : "/entrar?next=%2Fchat")}
           onProfile={() => navigate(user ? `/u/${user.id}` : "/entrar")}
+          onSettings={() => navigate(user ? "/ajustes" : "/entrar?next=%2Fajustes")}
+          onWallet={() => navigate(user ? "/wallet" : "/entrar?next=%2Fwallet")}
+          onSupport={() => navigate("/soporte")}
           onSearch={(query) => navigate(`/explorar/buscar?q=${encodeURIComponent(query)}`)}
         />
       ) : null}

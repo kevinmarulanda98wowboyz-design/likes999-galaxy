@@ -7,6 +7,7 @@ import { useToast } from "../../lib/toast";
 import { ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { GriidAppShell, GriidAvatar, GriidSkeleton } from "../../design-system";
+import { PhotoFramingEditor, type PhotoFramingKind, type PhotoFramingResult } from "./PhotoFramingEditor";
 import styles from "./ProfilePage.module.css";
 
 type Form = {
@@ -43,6 +44,7 @@ export function EditProfilePage() {
   const [avatar, setAvatar] = useState("");
   const [cover, setCover] = useState("");
   const [busy, setBusy] = useState("");
+  const [editor, setEditor] = useState<{ kind: PhotoFramingKind; file?: File; src: string } | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -64,13 +66,47 @@ export function EditProfilePage() {
 
   const update = <K extends keyof Form>(key: K, value: Form[K]) => setForm((current) => ({ ...current, [key]: value }));
 
-  const upload = async (file: File, kind: "avatar" | "cover") => {
+  const currentPhoto = (kind: PhotoFramingKind) => {
+    const raw = kind === "avatar" ? avatar : cover;
+    return kind === "avatar"
+      ? avatarFor({ ...user, avatar: raw || user.avatar })
+      : coverFor({ ...user, cover: raw || user.cover });
+  };
+
+  const openFraming = (kind: PhotoFramingKind, file?: File) => {
+    setEditor({ kind, file, src: file ? "" : currentPhoto(kind) });
+  };
+
+  const chooseFile = (event: React.ChangeEvent<HTMLInputElement>, kind: PhotoFramingKind) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      push("Solo se aceptan imágenes JPG, PNG, GIF o WebP.", "error");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      push("La imagen supera el límite de 5 MB.", "error");
+      return;
+    }
+    openFraming(kind, file);
+  };
+
+  const applyFraming = async (result: PhotoFramingResult) => {
+    if (!editor) return;
+    if (result.unchanged) {
+      setEditor(null);
+      return;
+    }
+    if (!result.file) return;
+    const kind = editor.kind;
     setBusy(kind);
     try {
-      const result = await api.uploadImage(file);
-      if (kind === "avatar") setAvatar(result.url);
-      else setCover(result.url);
-      push(`${kind === "avatar" ? "Avatar" : "Portada"} lista para guardar.`, "success");
+      const uploaded = await api.uploadImage(result.file);
+      if (kind === "avatar") setAvatar(uploaded.url);
+      else setCover(uploaded.url);
+      setEditor(null);
+      push(`${kind === "avatar" ? "Avatar" : "Portada"} recortada. Pulsa Guardar para publicarla.`, "success");
     } catch (reason) {
       push(reason instanceof Error ? reason.message : "No se pudo subir la imagen.", "error");
     } finally {
@@ -121,18 +157,27 @@ export function EditProfilePage() {
         <div className={styles.editPreview}>
           <div className={styles.editCover}>
             <img src={cover || coverFor(user)} alt="" />
-            <label className={styles.uploadBadge}>
-              <Icon name="photo_camera" size={15} />
-              {busy === "cover" ? "Subiendo..." : "Cambiar portada"}
-              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file, "cover"); }} />
-            </label>
+            <div className={styles.coverTools}>
+              <label className={styles.uploadBadge}>
+                <Icon name="photo_camera" size={15} />
+                Cambiar portada
+                <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => chooseFile(event, "cover")} />
+              </label>
+              <button type="button" className={styles.adjustBadge} onClick={() => openFraming("cover")}>
+                <Icon name="crop" size={15} />
+                Ajustar
+              </button>
+            </div>
           </div>
           <div className={styles.editAvatar}>
             <GriidAvatar src={avatar ? avatarFor({ ...user, avatar }) : avatarFor(user)} alt="" size={92} ring="gold" />
             <label className={styles.avatarUpload} aria-label="Cambiar avatar">
               <Icon name="photo_camera" size={16} />
-              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file, "avatar"); }} />
+              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => chooseFile(event, "avatar")} />
             </label>
+            <button type="button" className={styles.avatarAdjust} onClick={() => openFraming("avatar")} aria-label="Ajustar encuadre del avatar">
+              <Icon name="crop" size={15} />
+            </button>
           </div>
         </div>
 
@@ -142,58 +187,117 @@ export function EditProfilePage() {
           <ErrorState message="No se pudieron cargar las opciones del perfil." onRetry={() => void options.refetch()} />
         ) : (
           <form id="edit-profile-form" className={styles.editForm} onSubmit={save}>
-            <label className={styles.field}>
-              <span>Nombre público</span>
-              <input value={form.display_name} onChange={(event) => update("display_name", event.target.value)} maxLength={40} required />
-            </label>
-            <label className={styles.field}>
-              <span>Biografía</span>
-              <textarea value={form.bio} onChange={(event) => update("bio", event.target.value)} maxLength={300} rows={4} placeholder="Cuenta quién eres en Free Fire..." />
-            </label>
-            <div className={styles.editGrid}>
+            <section className={styles.editSection}>
+              <div className={styles.editSectionHead}>
+                <span className={styles.editStep}>01</span>
+                <div>
+                  <h2>Identidad táctica</h2>
+                  <p>Tu nombre público, UID y datos competitivos visibles en la ficha.</p>
+                </div>
+              </div>
               <label className={styles.field}>
-                <span>País</span>
-                <select value={form.country} onChange={(event) => update("country", event.target.value)}>
-                  <option value="">Sin indicar</option>
-                  {options.data.countries.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
-                </select>
+                <span>Nombre público <small>{form.display_name.length}/40</small></span>
+                <input value={form.display_name} onChange={(event) => update("display_name", event.target.value)} maxLength={40} required />
               </label>
+              <div className={styles.editGrid}>
+                <label className={styles.field}>
+                  <span>País</span>
+                  <select value={form.country} onChange={(event) => update("country", event.target.value)}>
+                    <option value="">Sin indicar</option>
+                    {options.data.countries.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+                  </select>
+                </label>
+                <label className={styles.field}>
+                  <span>UID Free Fire</span>
+                  <input value={form.game_uid} onChange={(event) => update("game_uid", event.target.value)} inputMode="numeric" maxLength={20} />
+                </label>
+              </div>
+            </section>
+
+            <section className={styles.editSection}>
+              <div className={styles.editSectionHead}>
+                <span className={styles.editStep}>02</span>
+                <div>
+                  <h2>Estilo y escuadra</h2>
+                  <p>Así te encuentra la comunidad cuando busca jugadores con tu perfil.</p>
+                </div>
+              </div>
+              <div className={styles.editGrid}>
+                <label className={styles.field}>
+                  <span>Estilo de juego</span>
+                  <select value={form.play_style} onChange={(event) => update("play_style", event.target.value)}>
+                    <option value="">Sin indicar</option>
+                    {options.data.play_styles.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+                  </select>
+                </label>
+                <label className={styles.field}>
+                  <span>Modo principal</span>
+                  <select value={form.main_mode} onChange={(event) => update("main_mode", event.target.value)}>
+                    <option value="">Sin indicar</option>
+                    {options.data.main_modes.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+                  </select>
+                </label>
+              </div>
               <label className={styles.field}>
-                <span>UID Free Fire</span>
-                <input value={form.game_uid} onChange={(event) => update("game_uid", event.target.value)} inputMode="numeric" maxLength={20} />
+                <span>Escuadra o clan</span>
+                <input value={form.squad} onChange={(event) => update("squad", event.target.value)} maxLength={40} placeholder="Nombre de tu escuadra" />
               </label>
+            </section>
+
+            <section className={styles.editSection}>
+              <div className={styles.editSectionHead}>
+                <span className={styles.editStep}>03</span>
+                <div>
+                  <h2>Biografía y privacidad</h2>
+                  <p>Una descripción breve y el control de quién puede ver tu ficha.</p>
+                </div>
+              </div>
               <label className={styles.field}>
-                <span>Estilo de juego</span>
-                <select value={form.play_style} onChange={(event) => update("play_style", event.target.value)}>
-                  <option value="">Sin indicar</option>
-                  {options.data.play_styles.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
-                </select>
+                <span>Biografía <small>{form.bio.length}/300</small></span>
+                <textarea value={form.bio} onChange={(event) => update("bio", event.target.value)} maxLength={300} rows={4} placeholder="Cuenta quién eres en Free Fire..." />
               </label>
-              <label className={styles.field}>
-                <span>Modo principal</span>
-                <select value={form.main_mode} onChange={(event) => update("main_mode", event.target.value)}>
-                  <option value="">Sin indicar</option>
-                  {options.data.main_modes.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
-                </select>
+              <label className={styles.privacyRow}>
+                <span>
+                  <strong>Perfil privado</strong>
+                  <small>Solo tus seguidores y tú podrán ver tus publicaciones y ficha.</small>
+                </span>
+                <input type="checkbox" checked={form.is_private} onChange={(event) => update("is_private", event.target.checked)} />
               </label>
-            </div>
-            <label className={styles.field}>
-              <span>Escuadra o clan</span>
-              <input value={form.squad} onChange={(event) => update("squad", event.target.value)} maxLength={40} placeholder="Nombre de tu escuadra" />
-            </label>
-            <label className={styles.privacyRow}>
-              <span>
-                <strong>Perfil privado</strong>
-                <small>Solo tus seguidores y tú podrán ver tus publicaciones y ficha.</small>
-              </span>
-              <input type="checkbox" checked={form.is_private} onChange={(event) => update("is_private", event.target.checked)} />
-            </label>
+            </section>
+
+            <section className={styles.editSection}>
+              <div className={styles.editSectionHead}>
+                <span className={styles.editStep}>04</span>
+                <div>
+                  <h2>Vista previa pública</h2>
+                  <p>Estos datos se publican en tu perfil de GRIID al guardar.</p>
+                </div>
+              </div>
+              <div className={styles.previewPublic}>
+                <GriidAvatar src={avatar ? avatarFor({ ...user, avatar }) : avatarFor(user)} alt="" size={56} ring="gold" />
+                <span className={styles.previewCopy}>
+                  <strong>{form.display_name.trim() || "Tu nombre público"}</strong>
+                  <small>@{user.handle || user.id}{form.country ? ` · ${options.data.countries.find((item) => item.key === form.country)?.label || form.country}` : ""}</small>
+                  <span>{form.bio.trim() || "Tu biografía aparecerá aquí."}</span>
+                </span>
+              </div>
+            </section>
+
             <button type="submit" className={styles.primaryAction} disabled={busy === "save"}>
               <Icon name="save" size={18} />{busy === "save" ? "Guardando..." : "Guardar cambios"}
             </button>
           </form>
         )}
       </div>
+      <PhotoFramingEditor
+        open={Boolean(editor)}
+        kind={editor?.kind ?? "avatar"}
+        file={editor?.file}
+        src={editor?.src}
+        busy={Boolean(editor && busy === editor.kind)}
+        onCancel={() => setEditor(null)}
+        onApply={applyFraming}
+      />
     </GriidAppShell>
   );
 }

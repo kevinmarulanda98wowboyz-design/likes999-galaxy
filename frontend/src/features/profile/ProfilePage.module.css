@@ -145,16 +145,10 @@
 .cover {
   position: relative;
   width: 100%;
-  height: 220px;
+  aspect-ratio: var(--griid-cover-ratio);
   overflow: hidden;
   border-radius: 0;
   background: var(--griid-surface-low);
-}
-
-@media (min-width: 768px) {
-  .cover {
-    height: 300px;
-  }
 }
 
 .coverImage {
@@ -603,7 +597,7 @@
 
 .editCover {
   position: relative;
-  height: 150px;
+  aspect-ratio: var(--griid-cover-ratio);
   overflow: hidden;
 }
 
@@ -613,21 +607,33 @@
   object-fit: cover;
 }
 
-.uploadBadge {
+.coverTools {
   position: absolute;
   right: var(--griid-space-sm);
   bottom: var(--griid-space-sm);
+  left: var(--griid-space-sm);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--griid-space-xs);
+}
+
+.uploadBadge,
+.adjustBadge {
   display: inline-flex;
+  min-height: 34px;
   align-items: center;
   gap: 5px;
-  padding: 7px 10px;
+  padding: 0 10px;
+  border: var(--griid-border-subtle);
   border-radius: var(--griid-radius-pill);
-  background: rgba(10, 10, 12, 0.78);
+  background: var(--griid-chrome-bg);
   color: var(--griid-on-surface);
   font-family: var(--griid-font-head);
   font-size: var(--griid-fs-label-sm);
   font-weight: 600;
   cursor: pointer;
+  backdrop-filter: blur(10px);
 }
 
 .uploadBadge input,
@@ -666,6 +672,21 @@
   border-radius: 50%;
   background: var(--griid-primary);
   color: var(--griid-on-primary);
+  cursor: pointer;
+}
+
+.avatarAdjust {
+  position: absolute;
+  bottom: -2px;
+  left: -2px;
+  display: inline-grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 2px solid var(--griid-surface-low);
+  border-radius: 50%;
+  background: var(--griid-surface-container);
+  color: var(--griid-on-surface);
   cursor: pointer;
 }
 
@@ -755,10 +776,6 @@
 }
 
 @media (max-width: 420px) {
-  .cover {
-    height: 160px;
-  }
-
   .subbarTitle strong {
     font-size: var(--griid-fs-body-md);
   }
@@ -866,4 +883,135 @@
   border-radius: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
+}
+
+/* Editor de perfil — secciones editoriales continuas, sin tarjetas flotantes. */
+.editForm {
+  gap: 0;
+  padding-bottom: 0;
+}
+
+.editSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--griid-space-sm);
+  padding: var(--griid-space-lg) 0;
+  border-top: 1px solid var(--griid-divider);
+}
+
+.editSectionHead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--griid-space-sm);
+  margin-bottom: var(--griid-space-xs);
+}
+
+.editStep {
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--griid-divider);
+  border-radius: var(--griid-radius-sm);
+  color: var(--griid-primary);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-sm);
+  font-weight: 700;
+}
+
+.editSectionHead h2 {
+  margin: 0;
+  color: var(--griid-on-surface);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-headline-sm);
+  font-weight: 700;
+  line-height: var(--griid-lh-headline-sm);
+}
+
+.editSectionHead p {
+  margin: 2px 0 0;
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-sm);
+  line-height: var(--griid-lh-body-sm);
+}
+
+.field > span:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--griid-space-sm);
+}
+
+.field > span:first-child small {
+  color: var(--griid-text-muted);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-label-sm);
+  font-weight: 400;
+  line-height: var(--griid-lh-label-sm);
+}
+
+.previewPublic {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--griid-space-sm);
+  padding: var(--griid-space-sm) 0;
+  border-top: 1px solid var(--griid-divider);
+  border-bottom: 1px solid var(--griid-divider);
+}
+
+.previewCopy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.previewCopy strong {
+  overflow: hidden;
+  color: var(--griid-on-surface);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-lg);
+  font-weight: 700;
+  line-height: var(--griid-lh-label-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.previewCopy small {
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-xs);
+  line-height: var(--griid-lh-body-xs);
+}
+
+.previewCopy span {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-sm);
+  line-height: var(--griid-lh-body-sm);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.editPreview {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.editForm .primaryAction {
+  width: 100%;
+  margin-top: var(--griid-space-md);
+}
+
+@media (min-width: 760px) {
+  .editSection {
+    padding: var(--griid-space-xl) 0;
+  }
 }

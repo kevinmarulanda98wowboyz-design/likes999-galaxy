@@ -679,29 +679,26 @@
   }
 }
 
-/* GRIID 2.0 — explorar continuo, sin tarjetas flotantes. */
+/* GRIID 2.0 — mosaico de descubrimiento con la personalidad de Stitch. */
 .featureCard {
-  min-height: 0;
-  padding: var(--griid-space-md) 0;
-  border: 0;
-  border-bottom: 1px solid var(--griid-divider);
-  border-radius: 0;
-  background: transparent !important;
-  box-shadow: none;
+  min-height: 148px;
+  padding: var(--griid-space-md);
+  border: var(--griid-border-subtle);
+  border-radius: var(--griid-radius-sm);
+  box-shadow: var(--griid-shadow-card);
 }
 
 .featureCard::after {
-  display: none;
+  display: block;
 }
 
 .featureCard:hover {
-  border-color: transparent;
-  background: transparent !important;
-  transform: none;
+  border-color: var(--feature-accent);
+  transform: translateY(-1px);
 }
 
 .featureIcon {
-  background: var(--griid-surface-high);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .recommendList,
@@ -774,12 +771,5 @@
 }
 
 .featureGrid {
-  gap: 0;
-}
-
-.featureCard {
-  border: 0;
-  border-bottom: 1px solid var(--griid-divider);
-  border-radius: 0;
-  box-shadow: none;
+  gap: 12px;
 }

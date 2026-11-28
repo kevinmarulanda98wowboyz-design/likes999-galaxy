@@ -560,6 +560,38 @@ def test_profile_avatar_upload_is_persisted_and_validated(client):
     assert rejected.status_code == 422
 
 
+def test_space_create_accepts_uploaded_banner_and_emblem(client):
+    import base64
+
+    owner = _register(client, "space-assets@example.com", "Assets Owner")
+    png = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    )
+    uploaded = client.post(
+        "/api/v2/uploads/image",
+        files={"file": ("space.png", png, "image/png")},
+        headers=_headers(owner["csrf"]),
+    )
+    assert uploaded.status_code == 200, uploaded.text
+    url = uploaded.json()["url"]
+
+    created = client.post(
+        "/api/v2/spaces",
+        json={"kind": "group", "name": "Grupo con portada", "emblem": url, "banner": url},
+        headers=_headers(owner["csrf"]),
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["space"]["emblem"] == url
+    assert created.json()["space"]["banner"] == url
+
+    rejected = client.post(
+        "/api/v2/spaces",
+        json={"kind": "group", "name": "Grupo inválido", "banner": "/static/uploads/../etc/passwd"},
+        headers=_headers(owner["csrf"]),
+    )
+    assert rejected.status_code == 422
+
+
 def test_clan_tag_is_unique_and_owner_can_delete_space(client):
     owner = _register(client, "space-delete@example.com", "Delete Owner")
     clan = client.post(

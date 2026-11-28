@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, avatarFor, postMediaFor, relative, type Post } from "../../lib/api";
 import { useSession } from "../../lib/session";
@@ -345,7 +345,6 @@ export function PostCard({
           <button
             type="button"
             className={`${styles.action} ${styles.reactionAction} ${selected ? styles.liked : ""}`.trim()}
-            style={{ "--reaction-tone": selected?.tone ?? "#2D8CFF" } as CSSProperties}
             onClick={clickReaction}
             onPointerDown={startPress}
             onPointerUp={stopPress}

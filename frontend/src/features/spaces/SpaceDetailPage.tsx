@@ -150,7 +150,7 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
 
   return (
     <GriidAppShell active="comunidad" showHeader={false}>
-      <div className={styles.page} data-testid="space-detail-page">
+      <div className={`${styles.page} ${styles.spaceDetailPage}`} data-testid="space-detail-page">
         <div className={styles.topbar}>
           <Link to={backPath} className={styles.back} aria-label="Volver al directorio">
             <Icon name="arrow_back" size={20} />

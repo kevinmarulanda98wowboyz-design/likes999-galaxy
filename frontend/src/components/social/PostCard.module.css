@@ -228,23 +228,34 @@
 
 .reactionAction {
   min-height: 38px;
-  padding: 0 9px;
-  background: rgba(45, 140, 255, 0.12);
-  color: #2d8cff;
+  padding: 0 10px;
+  background: var(--griid-surface-container);
+  color: var(--griid-on-surface);
+  transition: background-color 140ms ease, color 140ms ease, transform 120ms ease;
 }
 
 .reactionAction:hover {
-  background: rgba(45, 140, 255, 0.18);
-  color: #1d6fd1;
+  background: var(--griid-surface-high);
+  color: var(--griid-on-surface);
+}
+
+.reactionAction:active {
+  transform: scale(0.975);
 }
 
 .reactionAction.liked {
-  background: color-mix(in srgb, var(--reaction-tone, #2d8cff) 14%, transparent);
-  color: var(--reaction-tone, #2d8cff);
+  background: var(--griid-reaction-blue);
+  color: var(--griid-on-reaction);
 }
 
 .reactionAction.liked:hover {
-  background: color-mix(in srgb, var(--reaction-tone, #2d8cff) 22%, transparent);
+  background: var(--griid-reaction-blue);
+  color: var(--griid-on-reaction);
+  filter: brightness(1.05);
+}
+
+.reactionAction.liked svg {
+  filter: brightness(0) invert(1);
 }
 
 .actionLabel {

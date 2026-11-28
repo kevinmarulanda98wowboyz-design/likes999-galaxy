@@ -102,8 +102,8 @@ export default function App() {
             <Route path="comunidad/personas" element={<RedirectWithSearch to="/directorio" />} />
             <Route path="explorar" element={<ExplorePage />} />
             <Route path="explorar/buscar" element={<ExplorePage />} />
-            <Route path="explorar/publicaciones" element={<ExplorePage initialFilter="publicaciones" />} />
-            <Route path="explorar/videos" element={<ExplorePage initialFilter="videos" />} />
+            <Route path="explorar/publicaciones" element={<ExplorePage initialFilter="todos" />} />
+            <Route path="explorar/videos" element={<ExplorePage initialFilter="juegos" />} />
             <Route path="explorar/videos/:id/comentarios" element={<StitchFrame page="explorar-comentarios" />} />
             <Route path="perfiles" element={<RedirectWithSearch to="/directorio" />} />
             <Route path="u/:id" element={<ProfilePage />} />

@@ -2863,6 +2863,8 @@ class SpaceCreateIn(BaseModel):
     schedule: str = ""
     rules: str = ""
     member_limit: int = 150
+    emblem: str = ""
+    banner: str = ""
 
 
 class SpaceUpdateIn(BaseModel):
@@ -3260,6 +3262,12 @@ def create_space(
     if member_limit < 2 or member_limit > 500:
         raise _error("limite_invalido", "El límite debe estar entre 2 y 500 miembros.", 422)
     category = (payload.category or "comunidad").strip().lower()[:32]
+    emblem = (payload.emblem or "").strip()
+    banner = (payload.banner or "").strip()
+    if emblem and not _valid_upload_url(emblem):
+        raise _error("emblema_invalido", "El emblema no es una subida válida.", 422)
+    if banner and not _valid_upload_url(banner):
+        raise _error("portada_invalida", "La portada no es una subida válida.", 422)
     space = CommunitySpace(
         kind=kind,
         slug=_slugify_space(name, kind),
@@ -3273,8 +3281,8 @@ def create_space(
         min_kd=max(0.0, float(payload.min_kd or 0)),
         schedule=(payload.schedule or "").strip()[:120],
         rules=(payload.rules or "").strip()[:2000],
-        emblem=SPACE_DEFAULT_ASSETS[kind][1],
-        banner=SPACE_DEFAULT_ASSETS[kind][0],
+        emblem=emblem or SPACE_DEFAULT_ASSETS[kind][1],
+        banner=banner or SPACE_DEFAULT_ASSETS[kind][0],
         member_limit=member_limit,
         owner_id=auth.user.id,
         created_at=_utcnow(),

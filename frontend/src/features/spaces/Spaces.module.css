@@ -263,3 +263,13 @@
 .adminHeader {
   padding: var(--griid-space-md) 0;
 }
+
+/* Detalle de espacio — portada a sangre y lectura editorial. */
+.spaceDetailPage > .banner {
+  margin: 0 calc(-1 * var(--griid-margin));
+}
+
+.spaceDetailPage > .identityBlock,
+.spaceDetailPage > .actionRow {
+  padding-inline: var(--griid-margin);
+}

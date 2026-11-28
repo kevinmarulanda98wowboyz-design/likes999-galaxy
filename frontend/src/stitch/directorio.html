@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><base href="/v2/"/><link rel="stylesheet" href="/v2/assets/stitch/stitch.css"/><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/>
+
+<style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#131315;color:#e5e1e4;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body data-stitch-page="directorio" class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen"><main class="flex flex-col relative w-full bg-surface min-h-screen"><div class="flex flex-col w-full px-margin pb-space-xl gap-space-md">
+<!-- Cabecera interna -->
+<div class="flex items-center justify-between pt-space-sm pb-space-xs">
+<div class="flex items-center gap-space-sm min-w-0">
+<button aria-label="Volver" class="stitch-back w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-on-surface hover:bg-surface-container-high active:scale-95 transition-all shadow-sm" data-back="1" type="button">
+<span class="material-symbols-outlined text-[20px]">arrow_back_ios_new</span>
+</button>
+<h1 class="font-headline-lg text-headline-lg text-on-surface truncate">Directorio</h1>
+</div>
+<button aria-label="Buscar o filtrar" class="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-primary hover:bg-surface-container-high active:scale-95 transition-all shadow-sm" id="toggle-search-btn" type="button">
+<span class="material-symbols-outlined text-[22px]">search</span>
+</button>
+</div>
+<!-- Barra de búsqueda desplegable (oculta por defecto) -->
+<div class="hidden" id="directory-search-bar">
+<div class="flex items-center gap-space-sm bg-surface-container-low rounded-xl px-space-md py-space-sm shadow-md">
+<span class="material-symbols-outlined text-on-surface-variant text-[20px]">search</span>
+<input class="w-full bg-transparent text-on-surface placeholder:text-outline font-body-md text-body-md focus:outline-none" id="directory-search-input" placeholder="Buscar jugador, clan o creador..." type="text"/>
+<button class="hidden text-on-surface-variant hover:text-on-surface" id="clear-search-btn" type="button">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+</div>
+<!-- Pestañas superiores -->
+<div class="flex items-center justify-between bg-surface-container-low rounded-xl p-space-xs shadow-sm" role="tablist">
+<button aria-selected="true" class="tab-btn flex-1 flex flex-col items-center py-space-sm rounded-lg bg-surface-container text-primary transition-all" data-tab="usuarios" role="tab" type="button">
+<span class="font-label-lg text-label-lg">Usuarios</span>
+<span class="tab-indicator w-8 h-0.5 rounded-full bg-primary-container mt-1 shadow-[0_0_8px_rgba(245,158,11,0.8)]"></span>
+</button>
+<button aria-selected="false" class="tab-btn flex-1 flex flex-col items-center py-space-sm rounded-lg text-on-surface-variant hover:text-on-surface transition-all" data-tab="creadores" role="tab" type="button">
+<span class="font-label-lg text-label-lg">Creadores</span>
+<span class="tab-indicator w-8 h-0.5 rounded-full bg-transparent mt-1 transition-all"></span>
+</button>
+<button aria-selected="false" class="tab-btn flex-1 flex flex-col items-center py-space-sm rounded-lg text-on-surface-variant hover:text-on-surface transition-all" data-tab="clanes" role="tab" type="button">
+<span class="font-label-lg text-label-lg">Clanes</span>
+<span class="tab-indicator w-8 h-0.5 rounded-full bg-transparent mt-1 transition-all"></span>
+</button>
+</div>
+<!-- Lista de perfiles del directorio -->
+<div class="flex flex-col gap-space-sm" id="directory-list">
+<!-- 1. ZETA_ELITE_99 -->
+<div class="directory-card flex items-center justify-between gap-space-sm bg-surface-container rounded-xl p-space-md shadow-md hover:bg-surface-container-high active:scale-[0.99] transition-all cursor-pointer" data-name="ZETA_ELITE_99">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="relative shrink-0">
+<img class="w-12 h-12 rounded-full object-cover shadow-[0_0_14px_rgba(245,158,11,0.55)]" data-alt="Futuristic esports pro gamer avatar portrait, young male with glowing cyan and gold tactical visor, dark carbon hood, purple neon rim lighting, intense competitive expression, Free Fire esports aesthetic, ultra detailed digital art on dark background" src="/v2/assets/stitch/original/e57d30219d6f2ccc595c.jpg"/>
+<span class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-label-sm text-label-sm shadow-sm">1</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="font-headline-sm text-headline-sm text-on-surface truncate">ZETA_ELITE_99</span>
+<span class="material-symbols-outlined text-tertiary text-[16px] shrink-0" style="font-variation-settings: 'FILL' 1;">verified</span>
+<span class="material-symbols-outlined text-primary text-[16px] shrink-0" style="font-variation-settings: 'FILL' 1;">workspace_premium</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Gran Maestro • Clan ZETA</span>
+</div>
+</div>
+<button class="kudos-btn flex items-center gap-1.5 shrink-0 px-space-sm py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest active:scale-90 transition-all" type="button">
+<span class="font-label-lg text-label-lg text-on-surface">12.4M</span>
+<span class="material-symbols-outlined text-error text-[18px] transition-transform" style="font-variation-settings: 'FILL' 1;">favorite</span>
+</button>
+</div>
+<!-- 2. TeamElite -->
+<div class="directory-card flex items-center justify-between gap-space-sm bg-surface-container rounded-xl p-space-md shadow-md hover:bg-surface-container-high active:scale-[0.99] transition-all cursor-pointer" data-name="TeamElite">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="relative shrink-0">
+<img class="w-12 h-12 rounded-full object-cover shadow-[0_0_14px_rgba(208,188,255,0.45)]" data-alt="Competitive mobile gaming squad emblem avatar, sleek cybernetic wolf with glowing violet and electric magenta eyes, dark obsidian armor plating, dramatic esports studio lighting, high contrast dark gaming style" src="/v2/assets/stitch/original/b1bbcc2ff78a3b803b40.jpg"/>
+<span class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-surface-container-highest text-on-surface flex items-center justify-center font-label-sm text-label-sm shadow-sm">2</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="font-headline-sm text-headline-sm text-on-surface truncate">TeamElite</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Heroico • Escuadra Pro</span>
+</div>
+</div>
+<button class="kudos-btn flex items-center gap-1.5 shrink-0 px-space-sm py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest active:scale-90 transition-all" type="button">
+<span class="font-label-lg text-label-lg text-on-surface">8.7M</span>
+<span class="material-symbols-outlined text-error text-[18px] transition-transform" style="font-variation-settings: 'FILL' 1;">favorite</span>
+</button>
+</div>
+<!-- 3. DarkFF -->
+<div class="directory-card flex items-center justify-between gap-space-sm bg-surface-container rounded-xl p-space-md shadow-md hover:bg-surface-container-high active:scale-[0.99] transition-all cursor-pointer" data-name="DarkFF">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="relative shrink-0">
+<img class="w-12 h-12 rounded-full object-cover shadow-[0_0_14px_rgba(84,221,252,0.45)]" data-alt="Dark tactical ninja gamer avatar, glowing cyan katana reflection on matte black mask, electric blue energy aura, moody dark background, Free Fire esports character portrait" src="/v2/assets/stitch/original/3670192169e75387c552.jpg"/>
+<span class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-surface-container-highest text-on-surface flex items-center justify-center font-label-sm text-label-sm shadow-sm">3</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="font-headline-sm text-headline-sm text-on-surface truncate">DarkFF</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">GRIID IV • Rushers LATAM</span>
+</div>
+</div>
+<button class="kudos-btn flex items-center gap-1.5 shrink-0 px-space-sm py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest active:scale-90 transition-all" type="button">
+<span class="font-label-lg text-label-lg text-on-surface">6.1M</span>
+<span class="material-symbols-outlined text-error text-[18px] transition-transform" style="font-variation-settings: 'FILL' 1;">favorite</span>
+</button>
+</div>
+<!-- 4. GRIID_OFICIAL -->
+<div class="directory-card flex items-center justify-between gap-space-sm bg-surface-container rounded-xl p-space-md shadow-md hover:bg-surface-container-high active:scale-[0.99] transition-all cursor-pointer" data-name="GRIID_OFICIAL">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="relative shrink-0">
+<img class="w-12 h-12 rounded-full object-cover shadow-[0_0_14px_rgba(245,158,11,0.5)]" data-alt="Official esports brand avatar, golden metallic crown crest over dark carbon shield, subtle amber and violet neon glow, premium luxury gaming aesthetic, ultra sharp vector render" src="/v2/assets/stitch/original/6b376b941ff056aa10f8.jpg"/>
+<span class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-surface-container-highest text-on-surface flex items-center justify-center font-label-sm text-label-sm shadow-sm">4</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="font-headline-sm text-headline-sm text-on-surface truncate">GRIID_OFICIAL</span>
+<span class="material-symbols-outlined text-tertiary text-[16px] shrink-0" style="font-variation-settings: 'FILL' 1;">verified</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Cuenta Oficial • Torneos</span>
+</div>
+</div>
+<button class="kudos-btn flex items-center gap-1.5 shrink-0 px-space-sm py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest active:scale-90 transition-all" type="button">
+<span class="font-label-lg text-label-lg text-on-surface">5.9M</span>
+<span class="material-symbols-outlined text-error text-[18px] transition-transform" style="font-variation-settings: 'FILL' 1;">favorite</span>
+</button>
+</div>
+<!-- 5. Kevin999 -->
+<div class="directory-card flex items-center justify-between gap-space-sm bg-surface-container rounded-xl p-space-md shadow-md hover:bg-surface-container-high active:scale-[0.99] transition-all cursor-pointer" data-name="Kevin999">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="relative shrink-0">
+<img class="w-12 h-12 rounded-full object-cover shadow-[0_0_14px_rgba(208,188,255,0.4)]" data-alt="Stylish young gamer portrait with white spiky anime hair, dark tactical jacket with gold trim, glowing purple eyes, neon magenta and amber rim light, Free Fire community streamer vibe" src="/v2/assets/stitch/original/864fceb2ff5cecafc949.jpg"/>
+<span class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-surface-container-highest text-on-surface flex items-center justify-center font-label-sm text-label-sm shadow-sm">5</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="font-headline-sm text-headline-sm text-on-surface truncate">Kevin999</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Maestro • Creador de Clips</span>
+</div>
+</div>
+<button class="kudos-btn flex items-center gap-1.5 shrink-0 px-space-sm py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest active:scale-90 transition-all" type="button">
+<span class="font-label-lg text-label-lg text-on-surface">4.8M</span>
+<span class="material-symbols-outlined text-error text-[18px] transition-transform" style="font-variation-settings: 'FILL' 1;">favorite</span>
+</button>
+</div>
+</div>
+</div>
+</main><script src="/v2/assets/stitch/bridge.js"></script></body></html>

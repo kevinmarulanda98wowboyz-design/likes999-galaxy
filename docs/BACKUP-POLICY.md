@@ -1,13 +1,137 @@
 # Política de copias de seguridad — LIKES 999 GALAXY
 
 Fecha: 2026-10-28
-Alcance: copias de seguridad de la base de datos del backend. Esta política
-**documenta** el procedimiento; en la Misión 10 **no** se automatiza nada, **no**
-se borran copias y **no** se cambia la retención de la base de datos.
+Alcance: copias de seguridad de la base de datos del backend y, de forma
+separada, de los archivos subidos por usuarios. Esta política **documenta** el
+procedimiento; en la Misión 10 **no** se automatiza nada, **no** se borran
+copias y **no** se cambia la retención de la base de datos.
 
 > Aviso de alcance. Este documento no es asesoramiento legal. Señala lo que hay
 > que revisar antes de operar públicamente; la decisión final corresponde a la
 > persona responsable del servicio.
+
+### Archivos subidos por usuarios
+
+`backup_db.py` respalda **solo SQLite**. Las imágenes y clips no están dentro de
+la base: viven en el directorio físico configurado por
+`LIKES999_UPLOADS_DIR`.
+
+| Contexto | Directorio físico | URL pública |
+|---|---|---|
+| Desarrollo, sin variable | `backend/app/static/uploads` | `/static/uploads/<archivo>` |
+| Producción VPS | `/data/uploads`, dentro del volumen `/data` | `/static/uploads/<archivo>` |
+| Render Free | No usar disco persistente: no hay volumen adjunto | `/static/uploads/<archivo>` |
+
+En producción el directorio debe pertenecer al usuario del contenedor,
+**UID/GID `10001`**:
+
+```bash
+install -d -o 10001 -g 10001 /data/uploads
+```
+
+No se debe crear ni cambiar ese directorio desde las pruebas. La app lo valida
+al arrancar y falla de forma explícita si no puede crearlo o escribir en él.
+
+Una copia completa del servicio debe incluir ese directorio además de la base.
+Para respaldarlo de forma consistente:
+
+```bash
+tar --numeric-owner -czf uploads.tar.gz -C /data uploads
+```
+
+El archivo resultante debe tener permisos `0600`, su directorio `0700`, y debe
+verificarse con un manifiesto SHA-256. Al restaurar, se extrae en una ruta nueva
+o en el volumen de recuperación antes de arrancar el backend. Las URLs públicas
+siguen siendo `/static/uploads/<archivo>`; no se renombran archivos.
+
+Este snapshot local no sustituye una copia externa cifrada.
+
+### Migración segura y reversible a `/data/uploads`
+
+Este procedimiento se ejecuta **solo en una ventana autorizada**, nunca desde
+las pruebas ni desde el repositorio de trabajo. No inventa archivos ni elimina
+referencias históricas. Define rutas reales antes de empezar:
+
+```bash
+ORIGEN=/ruta/al/directorio/antiguo
+DESTINO=/data/uploads
+WORK=/ruta/a/backups/migracion-$(date -u +%Y%m%dT%H%M%SZ)
+mkdir -p "$WORK"
+```
+
+1. **Inventario del origen.** Guarda ruta relativa, tamaño y fecha:
+
+   ```bash
+   find "$ORIGEN" -type f -printf '%P\t%s\t%TY-%Tm-%TdT%TH:%TM:%TS\n' \
+     | LC_ALL=C sort > "$WORK/inventario-origen.tsv"
+   ```
+
+2. **Backup del origen.** No continúes si el archivo no se crea:
+
+   ```bash
+   tar --numeric-owner -czf "$WORK/uploads-origen.tar.gz" \
+     -C "$(dirname "$ORIGEN")" "$(basename "$ORIGEN")"
+   sha256sum "$WORK/uploads-origen.tar.gz" > "$WORK/uploads-origen.tar.gz.sha256"
+   ```
+
+3. **Manifiesto SHA-256 del origen.**
+
+   ```bash
+   (cd "$ORIGEN" && find . -type f -print0 | sort -z | xargs -0 sha256sum) \
+     > "$WORK/origen.sha256"
+   ```
+
+4. **Comprobar conflictos antes de copiar.** Si el mismo nombre existe con
+   contenido distinto, detente; no sobrescribas:
+
+   ```bash
+   while IFS= read -r -d '' f; do
+     rel=${f#"$ORIGEN"/}
+     if [ -e "$DESTINO/$rel" ] && ! cmp -s "$f" "$DESTINO/$rel"; then
+       echo "CONFLICTO: $rel" >&2
+       exit 1
+     fi
+   done < <(find "$ORIGEN" -type f -print0)
+   ```
+
+5. **Copiar sin sobrescribir** y preservar metadatos:
+
+   ```bash
+   install -d -o 10001 -g 10001 "$DESTINO"
+   rsync -a --ignore-existing "$ORIGEN"/ "$DESTINO"/
+   chown -R 10001:10001 "$DESTINO"
+   ```
+
+6. **Verificar integridad.** El manifiesto debe pasar completo; si falla, no
+   cambies la configuración de producción:
+
+   ```bash
+   (cd "$DESTINO" && sha256sum -c --quiet "$WORK/origen.sha256")
+   ```
+
+7. **Comprobar URLs reales.** Usa archivos que ya estén referenciados en la
+   base; no inventes nombres:
+
+   ```bash
+   curl -fsS -o /dev/null -w '%{http_code}\n' \
+     "https://griid.online/static/uploads/<archivo-real>"
+   ```
+
+   Repite para un avatar, una imagen del feed, una historia y un clip.
+
+8. **Cambiar la configuración y arrancar.** Solo después de 1–7, configura
+   `LIKES999_UPLOADS_DIR=/data/uploads` en el compose real no versionado y
+   recrea el backend en la ventana autorizada. Comprueba `/health` y las URLs
+   del paso 7.
+
+9. **Conservar el origen.** No borres `$ORIGEN` hasta que el servicio y las
+   URLs lleven un periodo de observación funcionando. Para revertir, restaura
+   la variable y el compose anteriores, vuelve a arrancar y conserva el origen;
+   la base de datos no se modifica durante esta migración.
+
+La copia de seguridad de SQLite y la de uploads son **independientes**: una
+restauración completa exige restaurar ambas y verificar que las URLs de la base
+apuntan a archivos presentes en el directorio restaurado.
 
 ---
 

@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><base href="/v2/"/><link href="/v2/assets/stitch/stitch.css" rel="stylesheet"/><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#131315;color:#e5e1e4;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#131315;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style></head><body class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen" data-stitch-page="space-create-selector"><main class="flex flex-col relative w-full bg-surface min-h-screen"><div class="flex flex-col w-full relative px-margin pb-space-lg select-none">
+<!-- Backdrop Glow Decorativo -->
+<div class="absolute -top-12 left-1/2 -translate-x-1/2 w-72 h-36 bg-gradient-to-b from-primary/10 via-secondary-container/10 to-transparent blur-3xl pointer-events-none rounded-full"></div>
+<!-- Header Sheet con Drag Handle y Cancelar -->
+<div class="flex flex-col items-center pt-space-xs pb-space-md w-full relative z-10">
+<!-- Barra Táctil Drag Indicator -->
+<div class="w-12 h-1.5 rounded-full bg-surface-bright/80 mb-space-md transition-colors hover:bg-primary/50 cursor-grab active:cursor-grabbing"></div>
+<div class="flex items-center justify-between w-full">
+<div class="flex items-center gap-space-sm">
+<div class="w-9 h-9 rounded-xl bg-surface-container-high flex items-center justify-center text-primary shadow-sm shadow-primary/20">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">add_circle</span>
+</div>
+<div>
+<span class="font-label-sm text-label-sm text-tertiary uppercase tracking-widest block">Centro de Creación</span>
+<h2 class="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">¿Qué quieres crear?</h2>
+</div>
+</div>
+<button aria-label="Volver" class="w-9 h-9 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-variant transition-colors group" data-back="1">
+<span class="material-symbols-outlined text-[20px] group-hover:rotate-90 transition-transform">close</span>
+</button>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant w-full mt-space-xs">
+      Elige el tipo de espacio según tus objetivos: convivencia social relajada o dominio competitivo en Free Fire.
+    </p>
+</div>
+<!-- Selector de Tarjetas Principales -->
+<div class="flex flex-col gap-space-md w-full mt-space-xs relative z-10">
+<!-- OPCIÓN 1: CREAR GRUPO (Comunidad Social Gamer) -->
+<div class="group relative flex flex-col rounded-xl bg-surface-container-low p-space-md shadow-lg shadow-black/40 transition-all duration-300 hover:shadow-[0_0_24px_rgba(87,27,193,0.35)] cursor-pointer overflow-hidden" id="card-group">
+<!-- Glow ambiental interactivo -->
+<div class="absolute -right-16 -top-16 w-44 h-44 rounded-full bg-secondary-container/20 blur-2xl pointer-events-none group-hover:scale-125 transition-transform duration-500"></div>
+<div class="absolute -left-12 -bottom-12 w-32 h-32 rounded-full bg-tertiary-container/15 blur-2xl pointer-events-none"></div>
+<!-- Cabecera de la tarjeta: Badge + Indicador visual -->
+<div class="flex items-center justify-between w-full relative z-10 mb-space-sm">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-highest text-secondary font-label-sm text-label-sm uppercase tracking-wider shadow-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse"></span>
+          Comunidad Social
+        </span>
+<div class="flex items-center gap-1 text-on-surface-variant font-label-sm text-label-sm bg-surface-container-highest/60 px-2 py-0.5 rounded-full">
+<svg class="inline-block align-middle text-tertiary" style="width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 3.5 2.5 14.5 0 18"/><path d="M12 3c-2.5 3.5-2.5 14.5 0 18"/></svg>
+<span>Abierto / Privado</span>
+</div>
+</div>
+<!-- Contenido Principal & Iconografía Futurista -->
+<div class="flex items-start gap-space-md relative z-10">
+<!-- Icono Heráldico Social Púrpura / Cian -->
+<div class="relative shrink-0 w-16 h-16 rounded-2xl bg-gradient-to-tr from-secondary-container via-surface-container-high to-tertiary-container/30 flex items-center justify-center shadow-md shadow-secondary-container/40 group-hover:scale-105 transition-transform">
+<div class="absolute inset-0 rounded-2xl bg-surface-container/30 backdrop-blur-[1px]"></div>
+<span class="material-symbols-outlined text-tertiary text-[32px] relative z-10" style="font-variation-settings: 'FILL' 1;">forum</span>
+<span class="material-symbols-outlined text-secondary absolute -bottom-1 -right-1 text-[20px] z-10 bg-surface-container-lowest rounded-full p-0.5">diversity_3</span>
+</div>
+<div class="flex flex-col min-w-0 flex-1">
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-bold tracking-wide group-hover:text-tertiary transition-colors">
+            CREAR GRUPO
+          </h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1 leading-relaxed">
+            Espacio abierto para debatir, compartir clips, guías y contenido sin exigencias competitivas.
+          </p>
+</div>
+</div>
+<!-- Mini Tags de temáticas -->
+<div class="flex items-center flex-wrap gap-1.5 mt-space-sm relative z-10">
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm">Memes &amp; Clips</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm">Noticias GRIID</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm">Setups &amp; Hud</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm">+ Libre</span>
+</div>
+<!-- Botón de Acción Estilo Táctico Púrpura Eléctrico -->
+<div class="mt-space-md pt-space-xs relative z-10">
+<button class="w-full flex items-center justify-between px-space-md py-2.5 rounded-xl bg-gradient-to-r from-secondary-container to-surface-container-high text-on-surface font-label-lg text-label-lg group-hover:from-secondary-container group-hover:to-secondary-container/80 transition-all shadow-md" data-path="crear-grupo" type="button">
+<span class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-tertiary">tune</span>
+            Configurar Grupo
+          </span>
+<span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- OPCIÓN 2: CREAR CLAN (Free Fire Competitivo) -->
+<div class="group relative flex flex-col rounded-xl bg-surface-container-low p-space-md shadow-lg shadow-black/40 transition-all duration-300 hover:shadow-[0_0_28px_rgba(245,158,11,0.3)] cursor-pointer overflow-hidden" id="card-clan">
+<!-- Glow dorado reflectante -->
+<div class="absolute -right-16 -top-16 w-48 h-48 rounded-full bg-primary-container/20 blur-2xl pointer-events-none group-hover:scale-125 transition-transform duration-500"></div>
+<div class="absolute left-1/4 -bottom-10 w-40 h-28 bg-primary/10 blur-xl pointer-events-none"></div>
+<!-- Cabecera de la tarjeta: Badge + Indicador de Estatus -->
+<div class="flex items-center justify-between w-full relative z-10 mb-space-sm">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-container/20 text-primary-fixed font-label-sm text-label-sm uppercase tracking-wider shadow-sm">
+<span class="material-symbols-outlined text-[14px] text-primary" style="font-variation-settings: 'FILL' 1;">military_tech</span>
+          Free Fire Competitivo
+        </span>
+<div class="flex items-center gap-1 text-primary-fixed font-label-sm text-label-sm bg-surface-container-highest/80 px-2 py-0.5 rounded-full">
+<span class="material-symbols-outlined text-[14px] text-primary">verified</span>
+<span>TAG Oficial</span>
+</div>
+</div>
+<!-- Contenido Principal & Iconografía Dorado Táctico -->
+<div class="flex items-start gap-space-md relative z-10">
+<!-- Emblema de Escudo con Corona y Espadas Doradas -->
+<div class="relative shrink-0 w-16 h-16 rounded-2xl bg-gradient-to-br from-primary via-primary-container to-surface-container-high flex items-center justify-center shadow-lg shadow-primary/20 group-hover:scale-105 transition-transform">
+<div class="absolute inset-0 rounded-2xl bg-surface-container-lowest/40 backdrop-blur-[1px]"></div>
+<span class="material-symbols-outlined text-primary text-[34px] relative z-10" style="font-variation-settings: 'FILL' 1;">shield</span>
+<span class="material-symbols-outlined text-on-primary-fixed absolute top-2 text-[15px] z-20 font-bold">crown</span>
+<span class="material-symbols-outlined text-primary-fixed absolute bottom-2.5 text-[14px] z-20">swords</span>
+</div>
+<div class="flex flex-col min-w-0 flex-1">
+<h3 class="font-headline-sm text-headline-sm text-primary font-bold tracking-wide group-hover:text-primary-fixed transition-colors flex items-center gap-1.5">
+            CREAR CLAN
+            <span class="material-symbols-outlined text-[18px] text-primary" style="font-variation-settings: 'FILL' 1;">local_fire_department</span>
+</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1 leading-relaxed">
+            Escuadra oficial con TAG único, sala de operaciones táctica, roster por rangos y agenda de scrims.
+          </p>
+</div>
+</div>
+<!-- Mini Tags de Características Competitivas -->
+<div class="flex items-center flex-wrap gap-1.5 mt-space-sm relative z-10">
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-primary-fixed-dim font-label-sm text-label-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px]">analytics</span> K/D Mínimo
+        </span>
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-primary-fixed-dim font-label-sm text-label-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px]">event_repeat</span> Scrims 4v4
+        </span>
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-primary-fixed-dim font-label-sm text-label-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px]">leaderboard</span> Roster Tier
+        </span>
+</div>
+<!-- Botón de Acción Oro Metálico Gamer -->
+<div class="mt-space-md pt-space-xs relative z-10">
+<button class="w-full flex items-center justify-between px-space-md py-2.5 rounded-xl bg-gradient-to-r from-primary via-primary-container to-primary-fixed text-on-primary font-label-lg text-label-lg font-bold shadow-lg shadow-primary-container/30 group-hover:shadow-[0_0_18px_rgba(245,158,11,0.5)] transition-all" data-path="crear-clan" type="button">
+<span class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-on-primary font-bold">flag</span>
+            Fundar Clan
+          </span>
+<span class="material-symbols-outlined text-[20px] text-on-primary group-hover:translate-x-1 transition-transform font-bold">arrow_forward</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Micro-interacción: Quick Selector de Plantillas / Atajos Populares -->
+<div class="w-full bg-surface-container-low rounded-xl p-space-md mt-space-md flex flex-col gap-space-xs relative z-10">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px] text-tertiary">bolt</span>
+        Plantillas Rápidas
+      </span>
+<span class="font-label-sm text-label-sm text-primary">Autoconfigurar</span>
+</div>
+<div class="grid grid-cols-2 gap-2 mt-1">
+<button class="flex items-center gap-2 p-2 rounded-lg bg-surface-container-high text-left hover:bg-surface-container-highest transition-colors group">
+<div class="w-7 h-7 rounded-md bg-secondary-container/30 flex items-center justify-center text-tertiary">
+<span class="material-symbols-outlined text-[16px]">headset_mic</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-sm text-label-sm text-on-surface truncate">Voz &amp; Dúo Chill</span>
+<span class="font-body-sm text-[10px] text-on-surface-variant leading-none">Para Grupo</span>
+</div>
+</button>
+<button class="flex items-center gap-2 p-2 rounded-lg bg-surface-container-high text-left hover:bg-surface-container-highest transition-colors group" data-path="crear-clan">
+<div class="w-7 h-7 rounded-md bg-primary-container/30 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[16px]">trophy</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-sm text-label-sm text-on-surface truncate">Escuadra Élite</span>
+<span class="font-body-sm text-[10px] text-on-surface-variant leading-none">Para Clan</span>
+</div>
+</button>
+</div>
+</div>
+<!-- Pie de Página Informativo sobre Límites de Capacidad GRIID -->
+<div class="flex flex-col items-center gap-1.5 mt-space-md text-center px-space-xs relative z-10">
+<div class="flex items-center gap-1.5 text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[16px] text-primary">workspace_premium</span>
+<span>Plan Actual: <strong class="text-on-surface font-bold">GRIID Starter (Gratis)</strong></span>
+</div>
+<p class="font-body-sm text-[11px] text-on-surface-variant/80 leading-normal max-w-xs">
+      Permite 1 Clan activo (hasta 25 miembros) y 3 Grupos comunitarios. Mejora a <span class="text-primary hover:underline cursor-pointer font-bold">GRIID Pro</span> para scrims automatizados e insignias verificadas.
+    </p>
+<!-- Indicador de barra de capacidad -->
+<div class="w-full max-w-xs bg-surface-container-highest h-1.5 rounded-full overflow-hidden mt-1 flex">
+<div class="bg-primary h-full w-1/3 rounded-full"></div>
+<div class="bg-secondary h-full w-1/4 rounded-full ml-0.5"></div>
+</div>
+<div class="flex justify-between w-full max-w-xs font-label-sm text-[10px] text-on-surface-variant px-0.5">
+<span>1/3 Grupos usados</span>
+<span>0/1 Clan fundado</span>
+</div>
+</div>
+</div>
+</main><script src="/v2/assets/stitch/bridge.js"></script></body></html>

@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><base href="/v2/"/><link href="/v2/assets/stitch/stitch.css" rel="stylesheet"/><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/>
+
+
+
+
+
+
+<style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#131315;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head><body class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen antialiased selection:bg-primary-container selection:text-on-primary" data-stitch-page="torneo-detalle"><main class="flex-1 flex flex-col relative w-full bg-surface min-h-screen"><div class="flex flex-col w-full text-on-surface">
+<!-- Barra de Navegación de Torneo -->
+<div class="px-gutter py-space-sm flex items-center justify-between bg-surface-container-low/80 backdrop-blur-md sticky top-0 z-30">
+<button aria-label="Volver atrás" class="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface hover:text-primary transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">arrow_back</span>
+</button>
+<div class="flex flex-col items-center">
+<span class="font-label-sm text-label-sm uppercase tracking-widest text-primary">Circuito Profesional</span>
+<span class="font-headline-sm text-headline-sm text-on-surface">Torneo Oficial FF</span>
+</div>
+<button aria-label="Compartir torneo" class="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface hover:text-primary transition-colors active:scale-95" id="share-btn" type="button">
+<span class="material-symbols-outlined text-[20px]">share</span>
+</button>
+</div>
+<!-- Hero Cinemático Copa Booyah -->
+<div class="relative w-full overflow-hidden bg-surface-container-lowest">
+<div class="relative h-64 sm:h-72 w-full overflow-hidden">
+<img alt="Copa Booyah Latam Trofeo Dorado oficial en Pochinok" class="w-full h-full object-cover object-center" src="/v2/assets/stitch/original/c3bc70d5876bd13bead7.jpg"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface via-surface/60 to-transparent"></div>
+<div class="absolute inset-0 bg-gradient-to-r from-surface-container-lowest/70 via-transparent to-surface-container-lowest/40"></div>
+<!-- Badges Superpuestos -->
+<div class="absolute top-3 left-gutter right-gutter flex items-center justify-between gap-space-xs">
+<div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-lowest/80 backdrop-blur-md">
+<span class="w-2 h-2 rounded-full bg-tertiary shadow-[0_0_8px_#54ddfc] animate-pulse"></span>
+<span class="font-label-sm text-label-sm text-tertiary uppercase tracking-wider">Inscripciones Abiertas</span>
+</div>
+<div class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-secondary-container/80 backdrop-blur-md text-on-secondary-container">
+<span class="material-symbols-outlined text-[14px]">sports_esports</span>
+<span class="font-label-sm text-label-sm uppercase tracking-wider">Modo 4v4 Clásico</span>
+</div>
+</div>
+<!-- Resplandor Dorado de Trofeo -->
+<div class="absolute -bottom-10 left-1/2 -translate-x-1/2 w-48 h-24 bg-primary/20 blur-2xl rounded-full pointer-events-none"></div>
+</div>
+<!-- Título y Bolsa de Premios -->
+<div class="px-gutter relative -mt-10 flex flex-col gap-space-xs pb-space-sm">
+<div class="inline-flex items-center gap-2 self-start px-2 py-0.5 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px] text-primary">emoji_events</span>
+        TEMPORADA CLASIFICATORIA 2025
+      </div>
+<h1 class="font-headline-xl-mobile text-headline-xl-mobile text-on-surface tracking-tight leading-tight">
+        Copa Booyah Latam 2025: Batalla por Pochinok
+      </h1>
+<div class="flex items-baseline gap-2 mt-1">
+<span class="font-label-md text-label-md uppercase text-on-surface-variant">Bolsa Garantizada:</span>
+<span class="font-headline-lg text-headline-lg text-primary font-bold tracking-tight drop-shadow-[0_0_12px_rgba(245,158,11,0.4)]">
+          $10,000 USD
+        </span>
+</div>
+</div>
+</div>
+<!-- Countdown Táctico Interactivo -->
+<div class="px-gutter my-space-sm">
+<div class="p-space-md rounded-xl bg-surface-container-low shadow-[0_0_20px_-5px_rgba(245,158,11,0.15)] flex flex-col gap-space-xs relative overflow-hidden">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5 text-primary">
+<span class="material-symbols-outlined text-[18px]">timer</span>
+<span class="font-label-sm text-label-sm uppercase tracking-wider">Cierre de Sala &amp; Draft</span>
+</div>
+<span class="font-label-sm text-label-sm text-tertiary bg-tertiary-container/30 text-tertiary px-2 py-0.5 rounded-full">Fase 1 / Clasificatorias</span>
+</div>
+<div class="grid grid-cols-4 gap-space-xs text-center mt-1">
+<div class="p-2 rounded-lg bg-surface-container flex flex-col items-center">
+<span class="font-headline-md text-headline-md text-primary font-bold" id="timer-days">03</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Días</span>
+</div>
+<div class="p-2 rounded-lg bg-surface-container flex flex-col items-center">
+<span class="font-headline-md text-headline-md text-primary font-bold" id="timer-hours">14</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Horas</span>
+</div>
+<div class="p-2 rounded-lg bg-surface-container flex flex-col items-center">
+<span class="font-headline-md text-headline-md text-primary font-bold" id="timer-minutes">28</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Min</span>
+</div>
+<div class="p-2 rounded-lg bg-surface-container flex flex-col items-center">
+<span class="font-headline-md text-headline-md text-tertiary font-bold" id="timer-seconds">42</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Seg</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Navegación por Pestañas del Torneo -->
+<div class="px-gutter pt-space-xs">
+<div class="flex items-center gap-space-xs overflow-x-auto no-scrollbar pb-1">
+<button class="tab-trigger flex items-center gap-1.5 px-4 py-2 rounded-full font-label-md text-label-md bg-primary-container text-on-primary whitespace-nowrap shadow-[0_0_12px_rgba(245,158,11,0.3)] transition-all" data-tab="info" type="button">
+<span class="material-symbols-outlined text-[16px]">info</span>
+        Información
+      </button>
+<button class="tab-trigger flex items-center gap-1.5 px-4 py-2 rounded-full font-label-md text-label-md bg-surface-container-high text-on-surface-variant hover:text-on-surface whitespace-nowrap transition-all" data-tab="brackets" type="button">
+<span class="material-symbols-outlined text-[16px]">account_tree</span>
+        Llaves &amp; Brackets
+      </button>
+<button class="tab-trigger flex items-center gap-1.5 px-4 py-2 rounded-full font-label-md text-label-md bg-surface-container-high text-on-surface-variant hover:text-on-surface whitespace-nowrap transition-all" data-tab="rules" type="button">
+<span class="material-symbols-outlined text-[16px]">gavel</span>
+        Reglamento &amp; Fair Play
+      </button>
+<button class="tab-trigger flex items-center gap-1.5 px-4 py-2 rounded-full font-label-md text-label-md bg-surface-container-high text-on-surface-variant hover:text-on-surface whitespace-nowrap transition-all" data-tab="squads" type="button">
+<span class="material-symbols-outlined text-[16px]">groups</span>
+        Escuadras (94/128)
+      </button>
+</div>
+</div>
+<!-- VISTAS DE PESTAÑAS -->
+<!-- Tab 1: INFORMACIÓN -->
+<div class="tab-panel flex flex-col gap-space-md px-gutter pt-space-md" id="tab-content-info">
+<!-- Progreso de Cupos Disponibles -->
+<div class="p-space-md rounded-xl bg-surface-container flex flex-col gap-space-xs">
+<div class="flex justify-between items-center">
+<span class="font-label-md text-label-md text-on-surface">Capacidad de Equipos</span>
+<span class="font-label-md text-label-md text-primary font-bold">94 / 128 Escuadras</span>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container-highest overflow-hidden">
+<div class="h-full bg-gradient-to-r from-primary-container to-primary rounded-full" style="width: 73.4%;"></div>
+</div>
+<div class="flex items-center justify-between text-on-surface-variant">
+<span class="font-body-sm text-body-sm">34 cupos restantes</span>
+<span class="font-body-sm text-body-sm text-tertiary">Llenado rápido: 73%</span>
+</div>
+</div>
+<!-- Ficha Técnica Táctica -->
+<div class="flex flex-col gap-space-xs">
+<h2 class="font-headline-sm text-headline-sm text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-tertiary">tune</span>
+        Ficha Técnica Oficial
+      </h2>
+<div class="grid grid-cols-2 gap-space-xs">
+<div class="p-space-sm rounded-lg bg-surface-container flex flex-col gap-1">
+<div class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px] text-primary">groups</span>
+<span class="font-label-sm text-label-sm uppercase">Modalidad</span>
+</div>
+<span class="font-body-md text-body-md text-on-surface font-semibold">4v4 Battle Royale</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Bermuda Clasificatorio</span>
+</div>
+<div class="p-space-sm rounded-lg bg-surface-container flex flex-col gap-1">
+<div class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px] text-tertiary">public</span>
+<span class="font-label-sm text-label-sm uppercase">Servidor Oficial</span>
+</div>
+<span class="font-body-md text-body-md text-on-surface font-semibold">LATAM Norte &amp; Sur</span>
+<span class="font-body-sm text-body-sm text-tertiary">Tickrate 60 FPS Estable</span>
+</div>
+<div class="p-space-sm rounded-lg bg-surface-container flex flex-col gap-1">
+<div class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px] text-primary">toll</span>
+<span class="font-label-sm text-label-sm uppercase">Cuota de Entrada</span>
+</div>
+<span class="font-body-md text-body-md text-primary font-semibold">100 Créditos</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">O Pase Élite Free</span>
+</div>
+<div class="p-space-sm rounded-lg bg-surface-container flex flex-col gap-1">
+<div class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px] text-tertiary">security</span>
+<span class="font-label-sm text-label-sm uppercase">Anticheat Activo</span>
+</div>
+<span class="font-body-md text-body-md text-on-surface font-semibold">Warden v3.1</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Verificación Biométrica</span>
+</div>
+</div>
+</div>
+<!-- Tabla de Distribución de Premios -->
+<div class="flex flex-col gap-space-xs">
+<div class="flex items-center justify-between">
+<h2 class="font-headline-sm text-headline-sm text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-primary">workspace_premium</span>
+          Premios en Efectivo ($10,000 USD)
+        </h2>
+<span class="font-label-sm text-label-sm text-primary uppercase">Pool Certificado</span>
+</div>
+<div class="flex flex-col gap-space-xs">
+<!-- 1er Lugar -->
+<div class="p-space-md rounded-xl bg-surface-container-high flex items-center justify-between relative overflow-hidden shadow-[0_0_16px_-4px_rgba(245,158,11,0.25)]">
+<div class="flex items-center gap-space-sm">
+<div class="w-12 h-12 rounded-xl bg-gradient-to-br from-primary-container via-primary to-surface-bright flex items-center justify-center text-on-primary font-bold shadow-md">
+<span class="material-symbols-outlined text-[24px]">military_tech</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-primary uppercase tracking-wide">1er Lugar • Campeón Booyah</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold">$6,000 USD</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Trofeo Físico Dorado + Medalla Élite Perfil</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-[28px] text-primary">trophy</span>
+</div>
+<!-- 2do Lugar -->
+<div class="p-space-sm rounded-lg bg-surface-container flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center text-on-surface font-bold">
+<span class="font-headline-sm text-headline-sm">2º</span>
+</div>
+<div class="flex flex-col">
+<span class="font-body-md text-body-md text-on-surface font-semibold">$2,500 USD</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Subcampeón + Pase Élite Anual para Escuadra</span>
+</div>
+</div>
+<span class="font-label-md text-label-md text-secondary">25% Pool</span>
+</div>
+<!-- 3er Lugar -->
+<div class="p-space-sm rounded-lg bg-surface-container flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center text-on-surface font-bold">
+<span class="font-headline-sm text-headline-sm">3º</span>
+</div>
+<div class="flex flex-col">
+<span class="font-body-md text-body-md text-on-surface font-semibold">$1,500 USD</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Tercer Puesto Clasificatorio</span>
+</div>
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant">15% Pool</span>
+</div>
+</div>
+</div>
+<!-- Mapa Táctico Pochinok -->
+<div class="flex flex-col gap-space-xs mt-1">
+<div class="flex justify-between items-center">
+<h2 class="font-headline-sm text-headline-sm text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-tertiary">map</span>
+          Zona Neutral: Pochinok, Bermuda
+        </h2>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Caída Forzada</span>
+</div>
+<div class="w-full h-40 rounded-xl bg-surface-container-high bg-cover bg-center relative overflow-hidden flex items-end p-3" data-alt="Tactical satellite overview of Pochinok village in Free Fire Bermuda with marked drop zones, airdrop smoke beacons and glowing strategic tactical grid in neon amber and cyan" data-location="Pochinok, Bermuda Island" style="background-image: url('/v2/assets/stitch/original/235ef0b2cc49.png')">
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest via-surface-container-lowest/40 to-transparent"></div>
+<div class="relative z-10 flex items-center justify-between w-full">
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-full bg-error animate-ping"></span>
+<span class="font-label-md text-label-md text-on-surface font-semibold">Zona Segura Inicial (Radio 800m)</span>
+</div>
+<span class="font-label-sm text-label-sm text-tertiary px-2 py-0.5 rounded bg-surface-container-lowest/80">Tickrate 60Hz</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Tab 2: LLAVES & BRACKETS -->
+<div class="tab-panel hidden flex-col gap-space-md px-gutter pt-space-md" id="tab-content-brackets">
+<div class="p-space-md rounded-xl bg-surface-container flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Árbol Eliminatorio Directo</h3>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Bo3 en Cuartos y Semis • Bo5 en Gran Final</span>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm">En Vivo</span>
+</div>
+<!-- Mini Bracket Tree Representación Mobile -->
+<div class="flex flex-col gap-3 mt-2">
+<!-- Semifinal 1 -->
+<div class="p-3 rounded-lg bg-surface-container-high flex flex-col gap-2">
+<span class="font-label-sm text-label-sm text-primary uppercase">Semifinal A • 18:00 GMT-5</span>
+<div class="flex justify-between items-center bg-surface-container-lowest p-2 rounded">
+<div class="flex items-center gap-2">
+<img class="w-6 h-6 rounded-full object-cover" data-alt="Logo escuadra gaming Furia Nocturna Free Fire con pantera morada agresiva y luces de neon" src="/v2/assets/stitch/original/16aefb32605e.jpg"/>
+<span class="font-body-md text-body-md text-on-surface font-semibold">Furia Nocturna</span>
+</div>
+<span class="font-label-md text-label-md text-tertiary font-bold">2</span>
+</div>
+<div class="flex justify-between items-center bg-surface-container-lowest/60 p-2 rounded">
+<div class="flex items-center gap-2">
+<img class="w-6 h-6 rounded-full object-cover" data-alt="Escudo de clan esports Phoenix Stars con ave fenix dorada y llamas rojas estilo competitivo" src="/v2/assets/stitch/original/2aa16adf6696.jpg"/>
+<span class="font-body-md text-body-md text-on-surface-variant">Phoenix LATAM</span>
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant">1</span>
+</div>
+</div>
+<!-- Semifinal 2 -->
+<div class="p-3 rounded-lg bg-surface-container-high flex flex-col gap-2">
+<span class="font-label-sm text-label-sm text-primary uppercase">Semifinal B • 19:30 GMT-5</span>
+<div class="flex justify-between items-center bg-surface-container-lowest p-2 rounded">
+<div class="flex items-center gap-2">
+<img class="w-6 h-6 rounded-full object-cover" data-alt="Emblema de clan gaming Los Reyes del Sur con corona de espinas dorada y relampagos azules" src="/v2/assets/stitch/original/74913bdbe477.jpg"/>
+<span class="font-body-md text-body-md text-on-surface font-semibold">Reyes del Sur</span>
+</div>
+<span class="font-label-md text-label-md text-tertiary font-bold">2</span>
+</div>
+<div class="flex justify-between items-center bg-surface-container-lowest/60 p-2 rounded">
+<div class="flex items-center gap-2">
+<img class="w-6 h-6 rounded-full object-cover" data-alt="Logo clan gaming Cyber Ghost con calavera holografica cian y tipografia militar de combate" src="/v2/assets/stitch/original/6a736a9226ad.jpg"/>
+<span class="font-body-md text-body-md text-on-surface-variant">Cyber Ghost</span>
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant">0</span>
+</div>
+</div>
+<!-- Gran Final Proyectada -->
+<div class="p-4 rounded-xl bg-gradient-to-br from-surface-container-highest via-surface-container to-surface-container-lowest shadow-[0_0_16px_rgba(245,158,11,0.2)] flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-primary font-bold uppercase flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[18px]">trophy</span>
+              Gran Final Pochinok (Bo5)
+            </span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Domingo 21:00</span>
+</div>
+<div class="flex items-center justify-between p-2.5 rounded-lg bg-surface-container-lowest">
+<span class="font-body-md text-body-md text-on-surface font-bold">Furia Nocturna</span>
+<span class="font-label-sm text-label-sm text-primary px-2 py-0.5 rounded bg-surface-container-high">VS</span>
+<span class="font-body-md text-body-md text-on-surface font-bold">Reyes del Sur</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Tab 3: REGLAMENTO -->
+<div class="tab-panel hidden flex-col gap-space-sm px-gutter pt-space-md" id="tab-content-rules">
+<div class="p-space-md rounded-xl bg-surface-container flex flex-col gap-space-sm">
+<div class="flex items-center gap-2 text-primary">
+<span class="material-symbols-outlined text-[22px]">policy</span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Reglas Clave &amp; Código de Conducta</h3>
+</div>
+<ul class="flex flex-col gap-space-xs font-body-sm text-body-sm text-on-surface-variant">
+<li class="flex items-start gap-2 p-2 rounded bg-surface-container-high text-on-surface">
+<span class="material-symbols-outlined text-primary text-[18px] shrink-0">check_circle</span>
+<span><strong>Anticheat Obligatorio:</strong> Warden v3.1 activo antes de ingresar a la sala oficial de Free Fire. Emuladores no autorizados causan descalificación inmediata.</span>
+</li>
+<li class="flex items-start gap-2 p-2 rounded bg-surface-container-high text-on-surface">
+<span class="material-symbols-outlined text-primary text-[18px] shrink-0">check_circle</span>
+<span><strong>Límite de Retraso:</strong> Tolerancia de 5 minutos tras la apertura de sala. Sin suplente registrado se juega en desventaja numérica (3v4).</span>
+</li>
+<li class="flex items-start gap-2 p-2 rounded bg-surface-container-high text-on-surface">
+<span class="material-symbols-outlined text-primary text-[18px] shrink-0">check_circle</span>
+<span><strong>Dispositivos Permitidos:</strong> Smartphones iOS / Android nativos. Prohibido el uso de gatillos mecánicos externos con macros programadas.</span>
+</li>
+<li class="flex items-start gap-2 p-2 rounded bg-surface-container-high text-on-surface">
+<span class="material-symbols-outlined text-tertiary text-[18px] shrink-0">verified_user</span>
+<span><strong>Fair Play:</strong> Grabación de pantalla con audio interno obligatoria para el capitán de cada escuadra durante cada set.</span>
+</li>
+</ul>
+</div>
+</div>
+<!-- Tab 4: ESCUADRAS INSCRITAS -->
+<div class="tab-panel hidden flex-col gap-space-sm px-gutter pt-space-md" id="tab-content-squads">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface">Equipos Confirmados (94)</span>
+<span class="font-label-sm text-label-sm text-primary">Orden por ELO</span>
+</div>
+<!-- Lista de Escuadras -->
+<div class="flex flex-col gap-space-xs">
+<div class="p-3 rounded-lg bg-surface-container flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="font-label-md text-label-md text-primary font-bold">#01</span>
+<img class="w-10 h-10 rounded-full object-cover" data-alt="Avatar de escuadra gamer con mascara samurai cibernetica y cuernos neon rojos" src="/v2/assets/stitch/original/a07de153e043.jpg"/>
+<div class="flex flex-col">
+<span class="font-body-md text-body-md text-on-surface font-bold">Nova Syndicate</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Capitán: Nova_Ares (Nvl. 78)</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm text-tertiary bg-tertiary-container/20 px-2 py-1 rounded">2,840 MMR</span>
+</div>
+<div class="p-3 rounded-lg bg-surface-container flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="font-label-md text-label-md text-on-surface font-bold">#02</span>
+<img class="w-10 h-10 rounded-full object-cover" data-alt="Escudo de clan con serpiente cobra venenosa en verde fosforescente y fondo oscuro gamer" src="/v2/assets/stitch/original/693ee6c89591.jpg"/>
+<div class="flex flex-col">
+<span class="font-body-md text-body-md text-on-surface font-bold">Viper Squad Latam</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Capitán: Viper_Rex (Nvl. 74)</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm text-tertiary bg-tertiary-container/20 px-2 py-1 rounded">2,790 MMR</span>
+</div>
+<div class="p-3 rounded-lg bg-surface-container flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="font-label-md text-label-md text-on-surface font-bold">#03</span>
+<img class="w-10 h-10 rounded-full object-cover" data-alt="Insignia esport de lobo artico con ojos celestes destellando particulas de hielo y fuego azul" src="/v2/assets/stitch/original/f2d76a2859d1.jpg"/>
+<div class="flex flex-col">
+<span class="font-body-md text-body-md text-on-surface font-bold">Arctic Wolves</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Capitán: Wolfy99 (Nvl. 71)</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm text-tertiary bg-tertiary-container/20 px-2 py-1 rounded">2,650 MMR</span>
+</div>
+</div>
+</div>
+<!-- Separador para scroll cómodo -->
+<div class="h-28 w-full"></div>
+<!-- Sticky CTA Dock de Inscripción -->
+<div class="fixed bottom-16 left-0 right-0 z-40 px-gutter py-space-sm bg-surface-container-lowest/90 backdrop-blur-xl shadow-[0_-8px_24px_rgba(0,0,0,0.6)]">
+<div class="max-w-md mx-auto flex items-center gap-space-sm">
+<button class="flex-1 py-3 px-3 rounded-lg bg-surface-container-high hover:bg-surface-bright text-on-surface font-label-md text-label-md flex items-center justify-center gap-1.5 transition-colors active:scale-95" id="btn-view-rivals" type="button">
+<span class="material-symbols-outlined text-[18px] text-tertiary">visibility</span>
+        Ver Rivales
+      </button>
+<button class="flex-[2] py-3 px-4 rounded-lg bg-gradient-to-r from-primary-container via-primary to-primary-container text-on-primary font-label-lg text-label-lg uppercase tracking-wide flex items-center justify-center gap-2 shadow-[0_0_16px_rgba(245,158,11,0.4)] hover:brightness-110 active:scale-95 transition-all" id="btn-register" type="button">
+<span class="material-symbols-outlined text-[20px]">how_to_reg</span>
+<span>Inscribir Escuadra</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-lowest text-primary text-[11px] font-bold">100 C</span>
+</button>
+</div>
+</div>
+<!-- Modal / Toast de Confirmación Lúdica -->
+<div class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden transition-all duration-300" id="toast-register">
+<div class="px-4 py-3 rounded-xl bg-surface-container-highest shadow-[0_0_24px_rgba(245,158,11,0.5)] flex items-center gap-3">
+<span class="material-symbols-outlined text-primary text-[24px]">verified</span>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface font-bold">¡Escuadra Registrada!</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Slot #95 asignado. Revisa tu buzón de sala.</span>
+</div>
+</div>
+</div>
+</div>
+<script>
+  (function() {
+    // Manejador de Tabs
+    const tabTriggers = document.querySelectorAll('.tab-trigger');
+    const tabPanels = {
+      info: document.getElementById('tab-content-info'),
+      brackets: document.getElementById('tab-content-brackets'),
+      rules: document.getElementById('tab-content-rules'),
+      squads: document.getElementById('tab-content-squads')
+    };
+
+    tabTriggers.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-tab');
+
+        // Reset estilos de botones
+        tabTriggers.forEach(t => {
+          t.className = 'tab-trigger flex items-center gap-1.5 px-4 py-2 rounded-full font-label-md text-label-md bg-surface-container-high text-on-surface-variant hover:text-on-surface whitespace-nowrap transition-all';
+        });
+
+        // Activar botón actual
+        btn.className = 'tab-trigger flex items-center gap-1.5 px-4 py-2 rounded-full font-label-md text-label-md bg-primary-container text-on-primary whitespace-nowrap shadow-[0_0_12px_rgba(245,158,11,0.3)] transition-all';
+
+        // Alternar vistas
+        Object.keys(tabPanels).forEach(key => {
+          if (tabPanels[key]) {
+            if (key === target) {
+              tabPanels[key].classList.remove('hidden');
+              tabPanels[key].classList.add('flex');
+            } else {
+              tabPanels[key].classList.add('hidden');
+              tabPanels[key].classList.remove('flex');
+            }
+          }
+        });
+      });
+    });
+
+    // Botón de Compartir y Acción Rápida
+    const shareBtn = document.getElementById('share-btn');
+    if (shareBtn) {
+      shareBtn.addEventListener('click', () => {
+        if (navigator.share) {
+          navigator.share({
+            title: 'Copa Booyah Latam 2025 en GRIID',
+            text: '¡Participa con tu escuadra en el torneo por $10,000 USD en Pochinok!',
+            url: window.location.href,
+          }).catch(() => {});
+        } else {
+          showToast('Enlace de torneo copiado al portapapeles');
+        }
+      });
+    }
+
+    // Botón de Ver Rivales (cambia al tab squads)
+    const rivalsBtn = document.getElementById('btn-view-rivals');
+    if (rivalsBtn) {
+      rivalsBtn.addEventListener('click', () => {
+        const squadTab = document.querySelector('[data-tab="squads"]');
+        if (squadTab) squadTab.click();
+      });
+    }
+
+    // Botón Inscribir
+    const regBtn = document.getElementById('btn-register');
+    const toast = document.getElementById('toast-register');
+    
+    function showToast(customMsg) {
+      if (!toast) return;
+      if (customMsg) {
+        const msgEl = toast.querySelector('.font-body-sm');
+        if (msgEl) msgEl.textContent = customMsg;
+      }
+      toast.classList.remove('hidden');
+      setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 3500);
+    }
+
+    if (regBtn) {
+      regBtn.addEventListener('click', () => {
+        showToast();
+      });
+    }
+
+    // Micro-animación de contador de segundos
+    const secEl = document.getElementById('timer-seconds');
+    if (secEl) {
+      let sec = 42;
+      setInterval(() => {
+        sec = sec > 0 ? sec - 1 : 59;
+        secEl.textContent = sec < 10 ? '0' + sec : sec;
+      }, 1000);
+    }
+  })();
+</script></main><script src="/v2/assets/stitch/bridge.js"></script></body></html>

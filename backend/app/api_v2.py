@@ -1,0 +1,4641 @@
+"""GRIID 2.0 API (``/api/v2``).
+
+A thin, additive BFF over the existing SQLite schema. It does not duplicate the
+old HTML routes: it reuses ``accounts``, ``social_feed``, ``social_graph``,
+``missions``, ``credits``, ``plans`` and ``notifications`` and exposes JSON for
+the new React application served at ``/v2``.
+
+Security posture
+----------------
+* Same-origin only. The account cookie is HttpOnly and SameSite=Lax.
+* Every mutation requires ``X-CSRF-Token`` derived from the signed session.
+* Admin routes use a separate signed cookie issued by ``POST /admin/login``.
+* Writes are rate-limited per IP. Destructive/economy operations additionally
+  use database uniqueness constraints and ``BEGIN IMMEDIATE`` where needed.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import re
+import secrets
+from dataclasses import dataclass
+from typing import Iterator
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, func, or_, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from . import accounts, credits, missions, mod_ops, moderation, notifications as notifications_mod, password_reset
+from . import history as history_mod
+from . import operators
+from . import plans, ranks, reseller, social_feed, social_graph, uploads
+from .config import settings
+from .seed import OFFICIAL_EMAIL
+from .db import (
+    AdminOperator,
+    ApiClient,
+    AppNotification,
+    ChatMessage,
+    CommunitySpace,
+    ContentReport,
+    Conversation,
+    ConversationParticipant,
+    CreditLedger,
+    Follow,
+    LikeRequest,
+    PlatformAudit,
+    PostComment,
+    PostLike,
+    PostSave,
+    PostShare,
+    RewardItem,
+    RewardRedemption,
+    SocialPost,
+    SpaceApplication,
+    SpaceMember,
+    SpaceMessage,
+    SpacePost,
+    Story,
+    StoryView,
+    SupportMessage,
+    SupportTicket,
+    Tournament,
+    TournamentParticipant,
+    User,
+    begin_immediate,
+    get_session,
+)
+from .rate_limiter import check_ip
+from .security import hash_password, verify_password
+from .sessions import (
+    SESSION_COOKIE,
+    create_session,
+    csrf_token,
+    revoke_session,
+    verify_csrf,
+    verify_session,
+)
+
+ACCOUNT_COOKIE = "likes999_user"
+UPLOADS_DIR = uploads.UPLOADS_DIR
+STORY_TTL = dt.timedelta(hours=24)
+TOURNAMENT_STATUSES = {"draft", "open", "closed", "live", "finished", "cancelled"}
+TICKET_STATUSES = {"open", "pending", "resolved", "closed"}
+REPORT_STATUSES = {"open", "resolved", "dismissed"}
+
+
+def _utcnow() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def _aware(value: dt.datetime | None) -> dt.datetime | None:
+    if value is None:
+        return None
+    return value if value.tzinfo else value.replace(tzinfo=dt.timezone.utc)
+
+
+def _iso(value: dt.datetime | None) -> str | None:
+    moment = _aware(value)
+    return moment.isoformat() if moment else None
+
+
+def _client_ip(request: Request) -> str:
+    return getattr(getattr(request, "client", None), "host", "") or "unknown"
+
+
+def _limit(request: Request, bucket: str, amount: int) -> None:
+    allowed, retry = check_ip(f"v2:{bucket}:{_client_ip(request)}", amount)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Demasiadas solicitudes. Reintenta en {retry} segundos.",
+            headers={"Retry-After": str(retry)},
+        )
+
+
+def _error(code: str, message: str, status: int = 400) -> HTTPException:
+    return HTTPException(status_code=status, detail={"code": code, "message": message})
+
+
+def _valid_upload_url(value: str) -> bool:
+    """Acepta solo una URL plana servida por ``/static/uploads``.
+
+    No se confia en el cliente: el nombre debe existir en el directorio de
+    subidas y no puede contener separadores ni ``..``.
+    """
+    if not value.startswith("/static/uploads/"):
+        return False
+    name = value.rsplit("/", 1)[-1]
+    if not name or name in {".", ".."} or "/" in name or "\\" in name:
+        return False
+    return (UPLOADS_DIR / name).is_file()
+
+
+def _clean_text(raw: object, *, limit: int, label: str = "El texto") -> str:
+    text = " ".join(str(raw or "").split()).strip()
+    if not text:
+        raise _error("vacio", f"{label} no puede estar vacio.", 422)
+    if len(text) > limit:
+        raise _error("largo", f"{label} no puede pasar de {limit} caracteres.", 422)
+    blocked = moderation.enforce(text)
+    if blocked is not None:
+        raise _error(blocked, moderation.BLOCK_MESSAGES[blocked], 422)
+    return text
+
+
+def _public_user(user: User) -> dict:
+    return {
+        "id": int(user.id),
+        "display_name": accounts.display_name_for(user),
+        "handle": (user.email or "").split("@")[0],
+        "avatar": user.avatar or "",
+        "cover": user.cover or "",
+        "frame": user.frame or "",
+        "bio": user.bio or "",
+        "country": user.country or "",
+        "play_style": user.play_style or "",
+        "main_mode": user.main_mode or "",
+        "squad": user.squad or "",
+        "game_uid": user.game_uid or "",
+        "is_verified": bool(user.is_verified),
+        "is_moderator": bool(user.is_moderator),
+        "is_private": bool(user.is_private),
+        "followers_count": int(user.followers_count or 0),
+        "following_count": int(user.following_count or 0),
+        "likes_received_count": int(user.likes_received_count or 0),
+        "created_at": _iso(user.created_at),
+    }
+
+
+def _self_user(user: User) -> dict:
+    data = _public_user(user)
+    data.update(
+        {
+            "email": user.email or "",
+            "credits_balance": int(user.credits_balance or 0),
+            "first_name": user.first_name or "",
+            "last_name": user.last_name or "",
+            "muted_until": _iso(user.muted_until),
+            "mute_reason": user.mute_reason or "",
+        }
+    )
+    return data
+
+
+def _actor_card(session: Session, user_id: int | None) -> dict:
+    if not user_id:
+        return {"id": 0, "display_name": "GRIID", "avatar": "", "is_verified": True}
+    user = session.get(User, int(user_id))
+    if user is None:
+        return {"id": 0, "display_name": "Cuenta retirada", "avatar": "", "is_verified": False}
+    return {
+        "id": int(user.id),
+        "display_name": accounts.display_name_for(user),
+        "avatar": user.avatar or "",
+        "frame": user.frame or "",
+        "is_verified": bool(user.is_verified),
+    }
+
+
+def _notify(
+    session: Session,
+    *,
+    user_id: int,
+    kind: str,
+    title: str,
+    body: str = "",
+    link: str = "",
+    actor_id: int | None = None,
+    dedupe_key: str = "",
+) -> None:
+    """Create a central notification, idempotently when a key is supplied."""
+    if int(user_id) <= 0:
+        return
+    key = dedupe_key or f"{kind}:{secrets.token_hex(10)}"
+    exists = session.execute(
+        select(AppNotification.id).where(
+            AppNotification.user_id == int(user_id),
+            AppNotification.dedupe_key == key,
+        )
+    ).scalar_one_or_none()
+    if exists is not None:
+        return
+    session.add(
+        AppNotification(
+            user_id=int(user_id),
+            kind=kind[:32],
+            title=title[:120],
+            body=body[:280],
+            link=link[:255],
+            actor_id=actor_id,
+            dedupe_key=key[:120],
+        )
+    )
+
+
+def _audit(
+    session: Session,
+    *,
+    actor_id: int | None,
+    action: str,
+    target_type: str = "",
+    target_id: int | None = None,
+    detail: str = "",
+    operator_id: int | None = None,
+) -> None:
+    session.add(
+        PlatformAudit(
+            actor_id=actor_id,
+            operator_id=operator_id,
+            action=action[:48],
+            target_type=target_type[:24],
+            target_id=target_id,
+            detail=detail[:500],
+        )
+    )
+
+
+def _set_account_cookie(response: Response, user: User) -> str:
+    token = create_session(
+        accounts.subject_for(user),
+        ttl_seconds=settings.account_session_ttl_seconds,
+    )
+    response.set_cookie(
+        ACCOUNT_COOKIE,
+        token,
+        max_age=settings.account_session_ttl_seconds,
+        httponly=True,
+        samesite="lax",
+        secure=settings.session_cookie_secure,
+        path="/",
+    )
+    return token
+
+
+def _set_admin_cookie(
+    response: Response, username: str, *, subject: str | None = None
+) -> str:
+    token = create_session(
+        subject or username, ttl_seconds=settings.session_ttl_seconds
+    )
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=settings.session_ttl_seconds,
+        httponly=True,
+        samesite="lax",
+        secure=settings.session_cookie_secure,
+        path="/",
+    )
+    return token
+
+
+@dataclass
+class Auth:
+    user: User
+    token: str
+
+
+@dataclass
+class AdminAuth:
+    username: str
+    token: str
+    operator_id: int | None = None
+    role: str = operators.ROLE_OWNER
+    display_name: str = ""
+    must_change_password: bool = False
+
+
+# The operator must be able to inspect the session, change the password and
+# log out while the mandatory password change is still pending. Everything
+# else is blocked centrally so a new endpoint cannot accidentally bypass it.
+_ADMIN_PASSWORD_CHANGE_ALLOWED = frozenset(
+    {
+        "/api/v2/admin/session",
+        "/api/v2/admin/password",
+        "/api/v2/admin/logout",
+    }
+)
+# Password and logout are self-service operations available to every active
+# role. All other CSRF-protected admin routes require a write role.
+_ADMIN_SELF_SERVICE = frozenset(
+    {"/api/v2/admin/password", "/api/v2/admin/logout"}
+)
+
+
+def _admin_from_token(session: Session, token: str) -> AdminAuth | None:
+    subject = verify_session(token)
+    if not subject:
+        return None
+    if subject.startswith(operators.SUBJECT_PREFIX):
+        operator = operators.get_by_subject(session, subject)
+        if operator is None:
+            return None
+        return AdminAuth(
+            username=operator.username,
+            token=token,
+            operator_id=int(operator.id),
+            role=operator.role,
+            display_name=operator.display_name or operator.username,
+            must_change_password=bool(operator.must_change_password),
+        )
+    # Compatibility with an environment-configured bootstrap administrator.
+    # New owner/editor accounts use the operator table above.
+    if subject == settings.admin_username:
+        return AdminAuth(
+            username=subject,
+            token=token,
+            operator_id=None,
+            role=operators.ROLE_OWNER,
+            display_name=subject,
+        )
+    return None
+
+
+def optional_user(request: Request, session: Session = Depends(get_session)) -> Auth | None:
+    token = request.cookies.get(ACCOUNT_COOKIE) or ""
+    subject = verify_session(token)
+    user_id = accounts.user_id_from_subject(subject)
+    if user_id is None:
+        return None
+    user = accounts.get_user(session, user_id)
+    return Auth(user=user, token=token) if user is not None else None
+
+
+def auth_required(request: Request, session: Session = Depends(get_session)) -> Auth:
+    auth = optional_user(request, session)
+    if auth is None:
+        raise _error("sin_sesion", "Inicia sesion para continuar.", 401)
+    return auth
+
+
+def csrf_required(request: Request, auth: Auth = Depends(auth_required)) -> Auth:
+    presented = request.headers.get("X-CSRF-Token", "")
+    if not verify_csrf(auth.token, presented):
+        raise _error("csrf", "Token CSRF invalido o ausente.", 403)
+    return auth
+
+
+def admin_required(
+    request: Request, session: Session = Depends(get_session)
+) -> AdminAuth:
+    token = request.cookies.get(SESSION_COOKIE) or ""
+    auth = _admin_from_token(session, token)
+    if auth is None:
+        raise _error("admin_sin_sesion", "Sesion de administracion requerida.", 401)
+    if (
+        auth.must_change_password
+        and request.url.path not in _ADMIN_PASSWORD_CHANGE_ALLOWED
+    ):
+        raise _error(
+            "cambio_password_requerido",
+            "Debes cambiar la contraseña inicial antes de usar esta función.",
+            403,
+        )
+    return auth
+
+
+def require_owner(auth: AdminAuth = Depends(admin_required)) -> AdminAuth:
+    if auth.role != operators.ROLE_OWNER:
+        raise _error("permiso_denegado", "Solo un owner puede realizar esta accion.", 403)
+    return auth
+
+
+def require_publisher(auth: AdminAuth = Depends(admin_required)) -> AdminAuth:
+    if auth.role not in operators.PUBLISH_ROLES:
+        raise _error("permiso_denegado", "Este operador no puede publicar contenido oficial.", 403)
+    return auth
+
+
+def admin_csrf(request: Request, auth: AdminAuth = Depends(admin_required)) -> AdminAuth:
+    presented = request.headers.get("X-CSRF-Token", "")
+    if not verify_csrf(auth.token, presented):
+        raise _error("csrf", "Token CSRF invalido o ausente.", 403)
+    if (
+        request.url.path not in _ADMIN_SELF_SERVICE
+        and auth.role not in operators.WRITE_ROLES
+    ):
+        raise _error(
+            "permiso_denegado",
+            "Este rol de operador no puede modificar datos administrativos.",
+            403,
+        )
+    return auth
+
+
+# --------------------------------------------------------------------------- #
+# Schemas
+# --------------------------------------------------------------------------- #
+class RegisterIn(BaseModel):
+    email: str
+    password: str
+    first_name: str = ""
+    last_name: str = ""
+    display_name: str = ""
+
+
+class LoginIn(BaseModel):
+    email: str
+    password: str
+
+
+class PasswordResetRequestIn(BaseModel):
+    email: str = Field(max_length=320)
+
+
+class PasswordResetVerifyIn(BaseModel):
+    email: str = Field(max_length=320)
+    code: str = Field(max_length=16)
+
+
+class PasswordResetConfirmIn(BaseModel):
+    token: str = Field(max_length=128)
+    new_password: str = Field(max_length=256)
+
+
+class AdminLoginIn(BaseModel):
+    username: str
+    password: str
+
+
+class AdminPasswordIn(BaseModel):
+    current_password: str
+    new_password: str
+
+
+class OperatorCreateIn(BaseModel):
+    username: str = Field(min_length=3, max_length=64)
+    email: str = ""
+    password: str = Field(min_length=16, max_length=256)
+    display_name: str = ""
+    role: str = operators.ROLE_EDITOR
+    must_change_password: bool = True
+
+
+class OperatorUpdateIn(BaseModel):
+    role: str | None = None
+    active: bool | None = None
+    display_name: str | None = None
+
+
+class OperatorPasswordIn(BaseModel):
+    new_password: str = Field(min_length=16, max_length=256)
+
+
+class PostIn(BaseModel):
+    body: str = ""
+    game_uid: str = ""
+    region: str = ""
+    media_url: str = ""
+    clip_url: str = ""
+    clip_poster_url: str = ""
+    clip_seconds: int = 0
+    allow_feed_publish: bool = True
+
+
+class ReactionIn(BaseModel):
+    kind: str = "like"
+
+
+class CommentIn(BaseModel):
+    body: str
+
+
+class StoryIn(BaseModel):
+    body: str = ""
+    media_url: str = ""
+
+
+class MessageIn(BaseModel):
+    body: str
+
+
+class ConversationIn(BaseModel):
+    user_id: int
+
+
+class ReportIn(BaseModel):
+    target_type: str
+    target_id: int
+    reason: str = "otro"
+    details: str = ""
+
+
+class RedeemIn(BaseModel):
+    idempotency_key: str = Field(min_length=8, max_length=80)
+
+
+class TournamentIn(BaseModel):
+    slug: str
+    name: str
+    description: str = ""
+    mode: str = "squad"
+    max_participants: int = 16
+    starts_at: str = ""
+    status: str = "draft"
+
+
+class TournamentUpdate(BaseModel):
+    name: str | None = None
+    description: str | None = None
+    mode: str | None = None
+    max_participants: int | None = None
+    starts_at: str | None = None
+    status: str | None = None
+
+
+class TicketIn(BaseModel):
+    subject: str
+    category: str = "general"
+    priority: str = "normal"
+    body: str
+
+
+class TicketMessageIn(BaseModel):
+    body: str
+
+
+class TicketStatusIn(BaseModel):
+    status: str
+
+
+class ModerateIn(BaseModel):
+    action: str
+    hours: int = 0
+    reason: str = ""
+
+
+class ResolveReportIn(BaseModel):
+    status: str = "resolved"
+    resolution: str = ""
+
+
+class RewardIn(BaseModel):
+    key: str
+    name: str
+    description: str = ""
+    cost_credits: int = 0
+    kind: str = "badge"
+    payload: str = ""
+    stock: int = -1
+    active: bool = True
+
+
+class ResellerKeyIn(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+
+
+class ResellerLicenseIn(BaseModel):
+    user_id: int
+    plan_code: str
+    days: int = Field(default=365, ge=1, le=3650)
+
+
+router = APIRouter(prefix="/api/v2", tags=["griid2"])
+
+
+# --------------------------------------------------------------------------- #
+# Serializers
+# --------------------------------------------------------------------------- #
+def _post_card(session: Session, post: SocialPost | dict, viewer: User | None) -> dict:
+    if isinstance(post, dict):
+        data = dict(post)
+        post_id = int(data["id"])
+        user_id = int(data.get("user_id") or 0)
+    else:
+        data = post.to_dict()
+        post_id = int(post.id)
+        user_id = int(post.user_id)
+    author = session.get(User, user_id)
+    data["author"] = data.get("author") or (
+        _public_user(author) if author else _actor_card(session, None)
+    )
+    data["likes"] = social_graph.like_count(session, post_id)
+    data["comments_count"] = social_graph.count_comments(session, post_id)
+    data["my_reaction"] = (
+        social_graph.my_reaction(session, post_id=post_id, user_id=viewer.id)
+        if viewer
+        else ""
+    )
+    data["saved"] = bool(
+        viewer
+        and session.execute(
+            select(PostSave.id).where(
+                PostSave.post_id == post_id, PostSave.user_id == viewer.id
+            )
+        ).scalar_one_or_none()
+    )
+    data["comments_preview"] = social_graph.comments_for(session, post_id, limit=3)
+    data["reactions"] = social_graph.reaction_breakdown(session, post_id)
+    return data
+
+
+def _feed_cards(session: Session, viewer: User | None, *, limit: int = 30) -> list[dict]:
+    return [
+        _post_card(session, post, viewer)
+        for post in social_feed.feed(session, limit=limit)
+    ]
+
+
+def _story_card(session: Session, story: Story, viewer: User | None) -> dict:
+    author = session.get(User, story.user_id)
+    viewed = bool(
+        viewer
+        and session.execute(
+            select(StoryView.story_id).where(
+                StoryView.story_id == story.id, StoryView.user_id == viewer.id
+            )
+        ).scalar_one_or_none()
+    )
+    return {
+        "id": int(story.id),
+        "body": story.body or "",
+        "media_url": story.media_url or "",
+        "created_at": _iso(story.created_at),
+        "expires_at": _iso(story.expires_at),
+        "viewed": viewed,
+        "author": _public_user(author) if author else _actor_card(session, None),
+    }
+
+
+def _active_stories(session: Session, viewer: User | None, *, limit: int = 40) -> list[dict]:
+    now = _utcnow()
+    rows = session.execute(
+        select(Story)
+        .where(
+            Story.deleted_at.is_(None),
+            Story.expires_at > now,
+        )
+        .order_by(Story.created_at.desc())
+        .limit(max(1, min(int(limit), 100)))
+    ).scalars()
+    return [_story_card(session, story, viewer) for story in rows]
+
+
+def _conversation_card(session: Session, conv: Conversation, viewer_id: int) -> dict:
+    participants = session.execute(
+        select(ConversationParticipant).where(
+            ConversationParticipant.conversation_id == conv.id
+        )
+    ).scalars().all()
+    other_id = next((p.user_id for p in participants if p.user_id != viewer_id), 0)
+    other = session.get(User, other_id) if other_id else None
+    me = next((p for p in participants if p.user_id == viewer_id), None)
+    last = session.execute(
+        select(ChatMessage)
+        .where(ChatMessage.conversation_id == conv.id, ChatMessage.deleted_at.is_(None))
+        .order_by(ChatMessage.id.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    since = _aware(me.last_read_at) if me else None
+    unread = 0
+    if since is not None:
+        unread = int(
+            session.execute(
+                select(func.count())
+                .select_from(ChatMessage)
+                .where(
+                    ChatMessage.conversation_id == conv.id,
+                    ChatMessage.deleted_at.is_(None),
+                    ChatMessage.sender_id != viewer_id,
+                    ChatMessage.created_at > since,
+                )
+            ).scalar_one()
+        )
+    else:
+        unread = int(
+            session.execute(
+                select(func.count())
+                .select_from(ChatMessage)
+                .where(
+                    ChatMessage.conversation_id == conv.id,
+                    ChatMessage.deleted_at.is_(None),
+                    ChatMessage.sender_id != viewer_id,
+                )
+            ).scalar_one()
+        )
+    return {
+        "id": int(conv.id),
+        "other": _public_user(other) if other else _actor_card(session, None),
+        "last_message": (
+            {
+                "id": int(last.id),
+                "body": last.body or "",
+                "sender_id": int(last.sender_id),
+                "created_at": _iso(last.created_at),
+            }
+            if last
+            else None
+        ),
+        "unread": unread,
+        "updated_at": _iso(conv.updated_at),
+    }
+
+
+def _ticket_card(session: Session, ticket: SupportTicket, *, detail: bool = False) -> dict:
+    author = session.get(User, ticket.user_id)
+    data = {
+        "id": int(ticket.id),
+        "subject": ticket.subject or "",
+        "category": ticket.category or "general",
+        "priority": ticket.priority or "normal",
+        "status": ticket.status or "open",
+        "created_at": _iso(ticket.created_at),
+        "updated_at": _iso(ticket.updated_at),
+        "author": _public_user(author) if author else _actor_card(session, None),
+    }
+    if detail:
+        data["messages"] = [
+            {
+                "id": int(msg.id),
+                "body": msg.body or "",
+                "is_staff": bool(msg.is_staff),
+                "author": _actor_card(session, msg.author_id),
+                "created_at": _iso(msg.created_at),
+            }
+            for msg in session.execute(
+                select(SupportMessage)
+                .where(SupportMessage.ticket_id == ticket.id)
+                .order_by(SupportMessage.created_at.asc(), SupportMessage.id.asc())
+            ).scalars()
+        ]
+    return data
+
+
+def _tournament_card(session: Session, tournament: Tournament, viewer: User | None) -> dict:
+    count = int(
+        session.execute(
+            select(func.count())
+            .select_from(TournamentParticipant)
+            .where(
+                TournamentParticipant.tournament_id == tournament.id,
+                TournamentParticipant.status != "cancelled",
+            )
+        ).scalar_one()
+    )
+    mine = bool(
+        viewer
+        and session.execute(
+            select(TournamentParticipant.id).where(
+                TournamentParticipant.tournament_id == tournament.id,
+                TournamentParticipant.user_id == viewer.id,
+                TournamentParticipant.status != "cancelled",
+            )
+        ).scalar_one_or_none()
+    )
+    return {
+        "id": int(tournament.id),
+        "slug": tournament.slug or "",
+        "name": tournament.name or "",
+        "description": tournament.description or "",
+        "mode": tournament.mode or "squad",
+        "max_participants": int(tournament.max_participants or 0),
+        "participants": count,
+        "starts_at": _iso(tournament.starts_at),
+        "status": tournament.status or "draft",
+        "registered": mine,
+        "created_at": _iso(tournament.created_at),
+    }
+
+
+def _reward_card(item: RewardItem) -> dict:
+    return {
+        "id": int(item.id),
+        "key": item.key or "",
+        "name": item.name or "",
+        "description": item.description or "",
+        "cost_credits": int(item.cost_credits or 0),
+        "kind": item.kind or "badge",
+        "payload": item.payload or "",
+        "stock": int(item.stock if item.stock is not None else -1),
+        "active": bool(item.active),
+    }
+
+
+def _ensure_reward_catalog(session: Session) -> None:
+    """Create the default catalog once. It is product configuration, not user data."""
+    if session.execute(select(RewardItem.id).limit(1)).scalar_one_or_none() is not None:
+        return
+    defaults = (
+        RewardItem(
+            key="marco-alpha",
+            name="Marco Alpha",
+            description="Marco de perfil exclusivo de la temporada Alpha.",
+            cost_credits=250,
+            kind="frame",
+            payload="v2-gold",
+            stock=-1,
+        ),
+        RewardItem(
+            key="marco-leyenda",
+            name="Marco Leyenda",
+            description="Marco dorado para perfiles con historia.",
+            cost_credits=500,
+            kind="frame",
+            payload="v2-legend",
+            stock=-1,
+        ),
+        RewardItem(
+            key="insignia-fundador",
+            name="Insignia Fundador",
+            description="Distintivo de la primera generacion de GRIID 2.0.",
+            cost_credits=400,
+            kind="badge",
+            payload="founder",
+            stock=100,
+        ),
+        RewardItem(
+            key="tema-noir",
+            name="Tema Noir",
+            description="Tema oscuro desbloqueable para la interfaz.",
+            cost_credits=300,
+            kind="theme",
+            payload="noir",
+            stock=-1,
+        ),
+    )
+    session.add_all(defaults)
+    session.commit()
+
+
+# --------------------------------------------------------------------------- #
+# Session and auth
+# --------------------------------------------------------------------------- #
+@router.get("/session")
+def session_state(
+    request: Request, session: Session = Depends(get_session)
+) -> dict:
+    auth = optional_user(request, session)
+    if auth is None:
+        return {"authenticated": False, "user": None, "csrf": "", "unread": 0, "unread_messages": 0}
+    unread = notifications_mod.unread_count(session, auth.user.id) + int(
+        session.execute(
+            select(func.count())
+            .select_from(AppNotification)
+            .where(
+                AppNotification.user_id == auth.user.id,
+                AppNotification.read_at.is_(None),
+            )
+        ).scalar_one()
+    )
+    unread_messages = int(
+        session.execute(
+            select(func.count())
+            .select_from(ChatMessage)
+            .join(
+                ConversationParticipant,
+                ConversationParticipant.conversation_id == ChatMessage.conversation_id,
+            )
+            .where(
+                ConversationParticipant.user_id == auth.user.id,
+                ChatMessage.sender_id != auth.user.id,
+                ChatMessage.deleted_at.is_(None),
+                or_(
+                    ConversationParticipant.last_read_at.is_(None),
+                    ChatMessage.created_at > ConversationParticipant.last_read_at,
+                ),
+            )
+        ).scalar_one()
+    )
+    return {
+        "authenticated": True,
+        "user": _self_user(auth.user),
+        "csrf": csrf_token(auth.token),
+        "unread": unread,
+        "unread_messages": unread_messages,
+    }
+
+
+
+@router.get("/account/options")
+def account_options(auth: Auth = Depends(auth_required)) -> dict:
+    from . import profile_page as pp
+
+    return {
+        "avatars": [{"key": item.key, "label": item.label} for item in pp.AVATARS],
+        "frames": [{"key": item.key, "label": item.label} for item in pp.FRAMES],
+        "covers": [{"key": item.key, "label": item.label} for item in pp.COVERS],
+        "countries": [{"key": key, "label": label} for key, label in pp.COUNTRIES],
+        "play_styles": [{"key": key, "label": label} for key, label in pp.PLAY_STYLES],
+        "main_modes": [{"key": key, "label": label} for key, label in pp.MAIN_MODES],
+    }
+
+
+@router.patch("/account")
+def update_account(
+    payload: AccountUpdate,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    from . import profile_page as pp
+
+    user = auth.user
+    if payload.display_name is not None:
+        nick = accounts.normalise_name(payload.display_name, field="apodo", label="El nombre publico")
+        taken = session.execute(
+            select(User.id).where(User.display_name == nick, User.id != user.id)
+        ).scalar_one_or_none()
+        if taken is not None:
+            raise _error("apodo_ocupado", "Ese nombre publico ya esta en uso.", 409)
+        user.display_name = nick
+    if payload.bio is not None:
+        accounts.set_bio(session, user, payload.bio)
+    if payload.country is not None or payload.play_style is not None or payload.main_mode is not None or payload.squad is not None or payload.game_uid is not None:
+        try:
+            accounts.set_player_card(
+                session,
+                user,
+                country=payload.country if payload.country is not None else user.country,
+                play_style=payload.play_style if payload.play_style is not None else user.play_style,
+                main_mode=payload.main_mode if payload.main_mode is not None else user.main_mode,
+                squad=payload.squad if payload.squad is not None else user.squad,
+                game_uid=payload.game_uid if payload.game_uid is not None else user.game_uid,
+            )
+        except accounts.AccountError as exc:
+            session.rollback()
+            raise _error(exc.code, exc.message, exc.status_code) from exc
+    if payload.is_private is not None:
+        accounts.set_private(session, user, payload.is_private)
+    if payload.avatar is not None:
+        if not pp.is_valid_avatar(payload.avatar):
+            raise _error("avatar_invalido", "Ese avatar no esta en el catalogo.", 422)
+        user.avatar = payload.avatar
+    if payload.cover is not None:
+        if not pp.is_valid_cover(payload.cover):
+            raise _error("portada_invalida", "Esa portada no esta en el catalogo.", 422)
+        user.cover = payload.cover
+    if payload.avatar_url is not None:
+        value = payload.avatar_url.strip()
+        if value and not _valid_upload_url(value):
+            raise _error("avatar_invalido", "La imagen de perfil no es una subida valida.", 422)
+        user.avatar = value
+    if payload.cover_url is not None:
+        value = payload.cover_url.strip()
+        if value and not _valid_upload_url(value):
+            raise _error("portada_invalida", "La portada no es una subida valida.", 422)
+        user.cover = value
+    if payload.frame is not None:
+        if payload.frame and not pp.is_valid_frame(payload.frame):
+            raise _error("marco_invalido", "Ese marco no esta en el catalogo.", 422)
+        user.frame = payload.frame
+    _audit(session, actor_id=user.id, action="account.update", target_type="user", target_id=user.id)
+    session.commit()
+    return {"ok": True, "user": _self_user(user)}
+
+
+@router.post("/account/password")
+def change_password(
+    payload: PasswordChange,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    if not verify_password(payload.current_password, auth.user.password_hash):
+        raise _error("clave_actual", "La contrasena actual no coincide.", 403)
+    if len(payload.new_password) < accounts.MIN_PASSWORD_LENGTH:
+        raise _error("clave_corta", f"La contrasena debe tener al menos {accounts.MIN_PASSWORD_LENGTH} caracteres.", 422)
+    auth.user.password_hash = hash_password(payload.new_password)
+    _audit(session, actor_id=auth.user.id, action="account.password", target_type="user", target_id=auth.user.id)
+    session.commit()
+    return {"ok": True}
+
+
+@router.post("/auth/register", status_code=201)
+def register(
+    payload: RegisterIn,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "register", 5)
+    try:
+        user, bonus = accounts.register(
+            session,
+            email=payload.email,
+            password=payload.password,
+            first_name=payload.first_name,
+            last_name=payload.last_name,
+            display_name=payload.display_name,
+            welcome=True,
+        )
+        _audit(session, actor_id=user.id, action="account.register", target_type="user", target_id=user.id)
+        session.commit()
+    except accounts.AccountError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, exc.status_code) from exc
+    token = _set_account_cookie(response, user)
+    return {"ok": True, "user": _self_user(user), "csrf": csrf_token(token), "bonus": bonus}
+
+
+@router.post("/auth/password-reset/request", status_code=202)
+def password_reset_request(
+    payload: PasswordResetRequestIn,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+) -> dict:
+    """Solicita un código. La respuesta es genérica para no enumerar cuentas."""
+    response.headers["Cache-Control"] = "no-store"
+    _limit(request, "password_reset_request", 5)
+    try:
+        result = password_reset.request_reset(session, email=payload.email)
+    except password_reset.ResetUnavailable as exc:
+        raise _error(exc.code, exc.message, exc.status_code) from exc
+    except password_reset.ResetError as exc:
+        raise _error(exc.code, exc.message, exc.status_code) from exc
+    if result.user_id and result.sent:
+        _audit(
+            session,
+            actor_id=result.user_id,
+            action="account.password_reset_request",
+            target_type="user",
+            target_id=result.user_id,
+        )
+        session.commit()
+    return {
+        "ok": True,
+        "message": result.message,
+        "expires_in": result.expires_in,
+        "resend_after": result.resend_after,
+    }
+
+
+@router.post("/auth/password-reset/verify")
+def password_reset_verify(
+    payload: PasswordResetVerifyIn,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    _limit(request, "password_reset_verify", 10)
+    try:
+        result = password_reset.verify_code(
+            session, email=payload.email, code=payload.code
+        )
+    except password_reset.ResetError as exc:
+        raise _error(exc.code, exc.message, exc.status_code) from exc
+    _audit(
+        session,
+        actor_id=result.user_id,
+        action="account.password_reset_verify",
+        target_type="user",
+        target_id=result.user_id,
+    )
+    session.commit()
+    return {"ok": True, "token": result.token, "expires_in": result.expires_in}
+
+
+@router.post("/auth/password-reset/confirm")
+def password_reset_confirm(
+    payload: PasswordResetConfirmIn,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    _limit(request, "password_reset_confirm", 10)
+    try:
+        result = password_reset.confirm_reset(
+            session, token=payload.token, new_password=payload.new_password
+        )
+    except password_reset.ResetError as exc:
+        raise _error(exc.code, exc.message, exc.status_code) from exc
+    _audit(
+        session,
+        actor_id=result.user_id,
+        action="account.password_reset_complete",
+        target_type="user",
+        target_id=result.user_id,
+    )
+    session.commit()
+    return {"ok": True}
+
+
+@router.post("/auth/login")
+def login(
+    payload: LoginIn,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "login", 10)
+    user = accounts.authenticate(session, email=payload.email, password=payload.password)
+    if user is None:
+        session.rollback()
+        raise _error("credenciales", "Email o contrasena incorrectos.", 401)
+    session.commit()
+    token = _set_account_cookie(response, user)
+    return {"ok": True, "user": _self_user(user), "csrf": csrf_token(token)}
+
+
+@router.post("/auth/logout")
+def logout(
+    request: Request,
+    response: Response,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    revoke_session(auth.token)
+    _audit(session, actor_id=auth.user.id, action="account.logout", target_type="user", target_id=auth.user.id)
+    session.commit()
+    response.delete_cookie(ACCOUNT_COOKIE, path="/")
+    return {"ok": True}
+
+
+@router.post("/admin/login")
+def admin_login(
+    payload: AdminLoginIn,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "admin_login", 5)
+    operator = operators.authenticate(session, payload.username, payload.password)
+    if operator is not None:
+        token = _set_admin_cookie(
+            response, operator.username, subject=operators.subject_for(operator)
+        )
+        _audit(
+            session,
+            actor_id=None,
+            operator_id=int(operator.id),
+            action="admin.login",
+            target_type="admin",
+            target_id=int(operator.id),
+        )
+        session.commit()
+        return {
+            "ok": True,
+            "csrf": csrf_token(token),
+            "username": operator.username,
+            "role": operator.role,
+            "display_name": operator.display_name,
+            "operator_id": int(operator.id),
+            "must_change_password": bool(operator.must_change_password),
+        }
+
+    # Compatibility path for an environment-configured bootstrap administrator.
+    expected = settings.admin_username
+    stored = settings.admin_password_hash or settings.admin_password
+    if payload.username != expected or not verify_password(payload.password, stored):
+        session.rollback()
+        raise _error("credenciales", "Credenciales de administracion invalidas.", 401)
+    token = _set_admin_cookie(response, payload.username)
+    _audit(session, actor_id=None, action="admin.login", target_type="admin")
+    session.commit()
+    return {
+        "ok": True,
+        "csrf": csrf_token(token),
+        "username": payload.username,
+        "role": operators.ROLE_OWNER,
+    }
+
+
+@router.post("/admin/logout")
+def admin_logout(
+    response: Response,
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    revoke_session(auth.token)
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=auth.operator_id,
+        action="admin.logout",
+        target_type="admin",
+        target_id=auth.operator_id,
+    )
+    session.commit()
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    return {"ok": True}
+
+
+@router.get("/admin/session")
+def admin_session(auth: AdminAuth = Depends(admin_required)) -> dict:
+    return {
+        "authenticated": True,
+        "csrf": csrf_token(auth.token),
+        "username": auth.username,
+        "display_name": auth.display_name,
+        "role": auth.role,
+        "operator_id": auth.operator_id,
+        "must_change_password": auth.must_change_password,
+    }
+
+
+@router.post("/admin/password")
+def admin_change_password(
+    payload: AdminPasswordIn,
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    if auth.operator_id is None:
+        raise _error(
+            "operador_requerido",
+            "El cambio de contraseña requiere una cuenta de operador.",
+            400,
+        )
+    operator = session.get(AdminOperator, auth.operator_id)
+    if operator is None or not operator.active:
+        raise _error("operador_inactivo", "La cuenta no está activa.", 403)
+    if not verify_password(payload.current_password, operator.password_hash or ""):
+        raise _error("clave_actual", "La contraseña actual no coincide.", 403)
+    try:
+        operators.change_password(
+            session, operator=operator, new_password=payload.new_password
+        )
+    except operators.OperatorError as exc:
+        raise _error(exc.code, exc.message, 422) from exc
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=int(operator.id),
+        action="admin.password",
+        target_type="operator",
+        target_id=int(operator.id),
+    )
+    session.commit()
+    return {"ok": True}
+
+
+def _operator_payload(operator: AdminOperator) -> dict:
+    return operator.to_dict()
+
+
+@router.get("/admin/operators")
+def admin_list_operators(
+    auth: AdminAuth = Depends(require_owner),
+    session: Session = Depends(get_session),
+) -> dict:
+    return {"items": [_operator_payload(item) for item in operators.list_operators(session)]}
+
+
+@router.post("/admin/operators", status_code=201)
+def admin_create_operator(
+    payload: OperatorCreateIn,
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    if auth.role != operators.ROLE_OWNER:
+        raise _error("permiso_denegado", "Solo un owner puede crear operadores.", 403)
+    try:
+        operator = operators.create_operator(
+            session,
+            username=payload.username,
+            email=payload.email,
+            password=payload.password,
+            role=payload.role,
+            display_name=payload.display_name,
+            created_by_operator_id=auth.operator_id,
+            must_change_password=payload.must_change_password,
+        )
+    except operators.OperatorError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, 422) from exc
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=auth.operator_id,
+        action="admin.operator.create",
+        target_type="operator",
+        target_id=int(operator.id),
+        detail=f"username={operator.username} role={operator.role}",
+    )
+    session.commit()
+    return {"ok": True, "operator": _operator_payload(operator)}
+
+
+@router.patch("/admin/operators/{operator_id}")
+def admin_update_operator(
+    operator_id: int,
+    payload: OperatorUpdateIn,
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    if auth.role != operators.ROLE_OWNER:
+        raise _error("permiso_denegado", "Solo un owner puede modificar operadores.", 403)
+    operator = session.get(AdminOperator, int(operator_id))
+    if operator is None:
+        raise _error("operador_inexistente", "Ese operador no existe.", 404)
+    try:
+        operators.update_operator(
+            session,
+            operator=operator,
+            role=payload.role,
+            active=payload.active,
+            display_name=payload.display_name,
+        )
+    except operators.OperatorError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, 422) from exc
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=auth.operator_id,
+        action="admin.operator.update",
+        target_type="operator",
+        target_id=int(operator.id),
+        detail=f"role={operator.role} active={operator.active}",
+    )
+    session.commit()
+    return {"ok": True, "operator": _operator_payload(operator)}
+
+
+@router.post("/admin/operators/{operator_id}/password")
+def admin_reset_operator_password(
+    operator_id: int,
+    payload: OperatorPasswordIn,
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    if auth.role != operators.ROLE_OWNER:
+        raise _error("permiso_denegado", "Solo un owner puede cambiar contraseñas.", 403)
+    operator = session.get(AdminOperator, int(operator_id))
+    if operator is None:
+        raise _error("operador_inexistente", "Ese operador no existe.", 404)
+    try:
+        operators.change_password(
+            session, operator=operator, new_password=payload.new_password
+        )
+    except operators.OperatorError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, 422) from exc
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=auth.operator_id,
+        action="admin.operator.password",
+        target_type="operator",
+        target_id=int(operator.id),
+    )
+    session.commit()
+    return {"ok": True, "operator": _operator_payload(operator)}
+
+
+@router.post("/admin/official/publish", status_code=201)
+def admin_publish_official(
+    payload: PostIn,
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Publish as the GRIID brand account with an explicit operator audit trail.
+
+    The operator never becomes the public author. The server resolves the
+    official ``users`` row and records ``auth.operator_id`` in the audit ledger.
+    """
+    if auth.role not in operators.PUBLISH_ROLES:
+        raise _error("permiso_denegado", "Este operador no puede publicar como GRIID Oficial.", 403)
+    official = session.execute(
+        select(User).where(User.email == OFFICIAL_EMAIL)
+    ).scalar_one_or_none()
+    if official is None:
+        raise _error("cuenta_oficial_ausente", "La cuenta oficial no existe.", 500)
+    try:
+        post = social_feed.publish(
+            session,
+            user=official,
+            body=payload.body,
+            game_uid=payload.game_uid,
+            region=payload.region,
+            media_url=payload.media_url,
+            clip_url=payload.clip_url,
+            clip_poster_url=payload.clip_poster_url,
+            clip_seconds=payload.clip_seconds,
+            allow_feed_publish=payload.allow_feed_publish,
+            is_official=True,
+            commit=False,
+        )
+    except social_feed.SocialError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, 422) from exc
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=auth.operator_id,
+        action="admin.official.publish",
+        target_type="post",
+        target_id=int(post.id),
+        detail=f"official_user={official.id}",
+    )
+    session.commit()
+    return {"ok": True, "post": _post_card(session, post, None)}
+
+
+class RewardUpdate(BaseModel):
+    name: str | None = None
+    description: str | None = None
+    cost_credits: int | None = None
+    kind: str | None = None
+    payload: str | None = None
+    stock: int | None = None
+    active: bool | None = None
+
+
+class UidIn(BaseModel):
+    uid: str
+    region: str = ""
+
+
+
+class AccountUpdate(BaseModel):
+    display_name: str | None = None
+    bio: str | None = None
+    country: str | None = None
+    play_style: str | None = None
+    main_mode: str | None = None
+    squad: str | None = None
+    game_uid: str | None = None
+    is_private: bool | None = None
+    avatar: str | None = None
+    cover: str | None = None
+    avatar_url: str | None = None
+    cover_url: str | None = None
+    frame: str | None = None
+
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str
+
+
+def _notification_list(session: Session, user: User) -> list[dict]:
+    items: list[dict] = []
+    for index, row in enumerate(notifications_mod.collect(session, user.id)):
+        at = _iso(row.get("at"))
+        items.append(
+            {
+                "id": f"social-{index}-{at or ''}",
+                "kind": row.get("kind") or "social",
+                "title": (row.get("actor") or {}).get("display_name") or "GRIID",
+                "body": row.get("text") or "",
+                "link": row.get("href") or "/v2/comunidad",
+                "actor": row.get("actor"),
+                "created_at": at,
+                "read": bool(row.get("seen")),
+                "source": "social",
+            }
+        )
+    rows = session.execute(
+        select(AppNotification)
+        .where(AppNotification.user_id == user.id)
+        .order_by(AppNotification.created_at.desc(), AppNotification.id.desc())
+        .limit(60)
+    ).scalars()
+    for row in rows:
+        items.append(
+            {
+                "id": f"app-{row.id}",
+                "kind": row.kind or "sistema",
+                "title": row.title or "GRIID",
+                "body": row.body or "",
+                "link": row.link or "",
+                "actor": _actor_card(session, row.actor_id),
+                "created_at": _iso(row.created_at),
+                "read": row.read_at is not None,
+                "source": "app",
+            }
+        )
+    items.sort(key=lambda item: item.get("created_at") or "", reverse=True)
+    return items[:80]
+
+
+@router.get("/home")
+def home(
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    auth = optional_user(request, session)
+    viewer = auth.user if auth else None
+    wallet = None
+    mission_data = None
+    notices: list[dict] = []
+    if viewer is not None:
+        wallet = {
+            "balance": int(viewer.credits_balance or 0),
+            "followers": int(viewer.followers_count or 0),
+            "following": int(viewer.following_count or 0),
+        }
+        mission_data = missions.snapshot(session, viewer.id)
+        notices = _notification_list(session, viewer)
+    return {
+        "viewer": _self_user(viewer) if viewer else None,
+        "feed": _feed_cards(session, viewer, limit=20),
+        "stories": _active_stories(session, viewer),
+        "wallet": wallet,
+        "missions": mission_data,
+        "notifications": notices,
+    }
+
+
+@router.get("/feed")
+def feed(
+    request: Request,
+    limit: int = Query(30, ge=1, le=60),
+    scope: str = Query("all", pattern="^(all|official|videos|following)$"),
+    session: Session = Depends(get_session),
+) -> dict:
+    auth = optional_user(request, session)
+    viewer = auth.user if auth else None
+    if scope == "videos":
+        items = [
+            _post_card(session, post, viewer)
+            for post in social_feed.feed(session, limit=limit, videos_only=True)
+        ]
+    else:
+        items = _feed_cards(session, viewer, limit=limit)
+    if scope == "official":
+        items = [item for item in items if bool((item.get("author") or {}).get("is_verified"))]
+    elif scope == "following":
+        if viewer is None:
+            raise _error("sin_sesion", "Inicia sesion para ver el contenido que sigues.", 401)
+        followed = {int(row["id"]) for row in social_graph.following_of(session, viewer.id, limit=200)}
+        items = [item for item in items if int(item.get("user_id") or 0) in followed]
+    return {"items": items, "scope": scope}
+
+
+@router.get("/posts/{post_id}")
+def post_detail(
+    post_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    auth = optional_user(request, session)
+    post = session.get(SocialPost, int(post_id))
+    if post is None or post.deleted_at is not None:
+        raise _error("no_encontrada", "Esa publicacion no existe.", 404)
+    return {"post": _post_card(session, post, auth.user if auth else None)}
+
+
+@router.post("/posts", status_code=201)
+def create_post(
+    payload: PostIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "post", 20)
+    try:
+        post = social_feed.publish(
+            session,
+            user=auth.user,
+            body=payload.body,
+            game_uid=payload.game_uid,
+            region=payload.region,
+            allow_feed_publish=payload.allow_feed_publish,
+            media_url=payload.media_url,
+            clip_url=payload.clip_url,
+            clip_poster_url=payload.clip_poster_url,
+            clip_seconds=payload.clip_seconds,
+        )
+        followers = session.execute(
+            select(Follow.follower_id).where(Follow.followee_id == auth.user.id)
+        ).scalars().all()
+        for follower_id in followers:
+            _notify(
+                session,
+                user_id=int(follower_id),
+                kind="publicacion",
+                title=accounts.display_name_for(auth.user),
+                body="publico algo nuevo en GRIID.",
+                link=f"/v2/u/{auth.user.id}",
+                actor_id=auth.user.id,
+                dedupe_key=f"post:{post.id}:{follower_id}",
+            )
+        _audit(session, actor_id=auth.user.id, action="post.create", target_type="post", target_id=post.id)
+        session.commit()
+    except social_feed.SocialError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, 422) from exc
+    return {"ok": True, "post": _post_card(session, post, auth.user)}
+
+
+@router.delete("/posts/{post_id}")
+def delete_post(
+    post_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    if not social_feed.delete_post(session, user=auth.user, post_id=post_id):
+        raise _error("no_permitido", "No puedes borrar esa publicacion.", 404)
+    _audit(session, actor_id=auth.user.id, action="post.delete", target_type="post", target_id=post_id)
+    session.commit()
+    return {"ok": True}
+
+
+@router.post("/posts/{post_id}/reaction")
+def react(
+    post_id: int,
+    payload: ReactionIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    try:
+        state = social_graph.toggle_like(
+            session, user=auth.user, post_id=post_id, kind=payload.kind
+        )
+        post = session.get(SocialPost, int(post_id))
+        if post is not None and post.user_id != auth.user.id:
+            _notify(
+                session,
+                user_id=post.user_id,
+                kind="reaccion",
+                title=accounts.display_name_for(auth.user),
+                body="reacciono a tu publicacion.",
+                link=f"/v2/posts/{post.id}",
+                actor_id=auth.user.id,
+                dedupe_key=f"react:{post.id}:{auth.user.id}:{payload.kind}",
+            )
+        _audit(session, actor_id=auth.user.id, action="post.react", target_type="post", target_id=post_id, detail=payload.kind)
+        session.commit()
+    except social_graph.SocialGraphError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, 422) from exc
+    return {"ok": True, "state": state}
+
+
+@router.post("/posts/{post_id}/save")
+def save_post(
+    post_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    try:
+        state = social_graph.toggle_save(session, user=auth.user, post_id=post_id)
+    except social_graph.SocialGraphError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, 422) from exc
+    return {"ok": True, "state": state}
+
+
+@router.post("/posts/{post_id}/share")
+def share_post(
+    post_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    post = session.get(SocialPost, int(post_id))
+    if post is None or post.deleted_at is not None:
+        raise _error("no_encontrada", "Esa publicacion no existe.", 404)
+    session.add(PostShare(post_id=post.id, user_id=auth.user.id, created_at=_utcnow()))
+    _audit(session, actor_id=auth.user.id, action="post.share", target_type="post", target_id=post.id)
+    session.commit()
+    return {"ok": True}
+
+
+@router.get("/posts/{post_id}/comments")
+def comments(post_id: int, session: Session = Depends(get_session)) -> dict:
+    post = session.get(SocialPost, int(post_id))
+    if post is None or post.deleted_at is not None:
+        raise _error("no_encontrada", "Esa publicacion no existe.", 404)
+    return {"items": social_graph.comments_for(session, post.id, limit=100)}
+
+
+@router.post("/posts/{post_id}/comments", status_code=201)
+def create_comment(
+    post_id: int,
+    payload: CommentIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    try:
+        comment = social_graph.add_comment(
+            session, user=auth.user, post_id=post_id, body=payload.body
+        )
+        post = session.get(SocialPost, int(post_id))
+        if post is not None and post.user_id != auth.user.id:
+            _notify(
+                session,
+                user_id=post.user_id,
+                kind="comentario",
+                title=accounts.display_name_for(auth.user),
+                body="comento tu publicacion.",
+                link=f"/v2/posts/{post.id}",
+                actor_id=auth.user.id,
+                dedupe_key=f"comment:{comment.id}",
+            )
+        _audit(session, actor_id=auth.user.id, action="comment.create", target_type="post", target_id=post_id)
+        session.commit()
+    except social_graph.SocialGraphError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, 422) from exc
+    return {"ok": True, "comment": comment.id}
+
+
+@router.delete("/comments/{comment_id}")
+def delete_comment(
+    comment_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    if not social_graph.delete_comment(session, user=auth.user, comment_id=comment_id):
+        raise _error("no_permitido", "No puedes borrar ese comentario.", 404)
+    _audit(session, actor_id=auth.user.id, action="comment.delete", target_type="comment", target_id=comment_id)
+    session.commit()
+    return {"ok": True}
+
+
+# --------------------------------------------------------------------------- #
+# Stories and uploads
+# --------------------------------------------------------------------------- #
+@router.get("/stories")
+def stories(request: Request, session: Session = Depends(get_session)) -> dict:
+    auth = optional_user(request, session)
+    return {"items": _active_stories(session, auth.user if auth else None)}
+
+
+@router.post("/stories", status_code=201)
+def create_story(
+    payload: StoryIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "story", 10)
+    body = " ".join(str(payload.body or "").split()).strip()
+    media = str(payload.media_url or "").strip()
+    if not body and not media:
+        raise _error("vacia", "La historia necesita texto o una imagen.", 422)
+    if body:
+        body = _clean_text(body, limit=280, label="La historia")
+    if media and not (media.startswith("/static/uploads/") and ".." not in media):
+        raise _error("media_invalida", "La imagen debe ser un archivo subido a GRIID.", 422)
+    story = Story(
+        user_id=auth.user.id,
+        body=body,
+        media_url=media,
+        created_at=_utcnow(),
+        expires_at=_utcnow() + STORY_TTL,
+    )
+    session.add(story)
+    _audit(session, actor_id=auth.user.id, action="story.create", target_type="story")
+    session.commit()
+    return {"ok": True, "story": _story_card(session, story, auth.user)}
+
+
+@router.post("/stories/{story_id}/view")
+def view_story(
+    story_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    story = session.get(Story, int(story_id))
+    if story is None or story.deleted_at is not None or _aware(story.expires_at) <= _utcnow():
+        raise _error("no_encontrada", "La historia ya no esta disponible.", 404)
+    existing = session.get(StoryView, (story.id, auth.user.id))
+    if existing is None:
+        session.add(StoryView(story_id=story.id, user_id=auth.user.id, viewed_at=_utcnow()))
+        session.commit()
+    return {"ok": True}
+
+
+@router.delete("/stories/{story_id}")
+def delete_story(
+    story_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    story = session.get(Story, int(story_id))
+    if story is None:
+        raise _error("no_encontrada", "La historia no existe.", 404)
+    if story.user_id != auth.user.id and not auth.user.is_moderator:
+        raise _error("no_permitido", "No puedes borrar esa historia.", 403)
+    story.deleted_at = _utcnow()
+    _audit(session, actor_id=auth.user.id, action="story.delete", target_type="story", target_id=story.id)
+    session.commit()
+    return {"ok": True}
+
+
+@router.post("/uploads/image")
+async def upload_image(
+    request: Request,
+    file: UploadFile = File(...),
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "upload", 20)
+    data = await file.read()
+    try:
+        url = uploads.store_image(data, raw_name=file.filename or "", upload_dir=UPLOADS_DIR)
+    except uploads.StorageError:
+        raise _error("almacenamiento", "No se pudo guardar el archivo.", 503)
+    except uploads.UploadError as exc:
+        raise _error(exc.code, exc.message, 422) from exc
+    return {"ok": True, "url": url}
+
+
+@router.post("/uploads/video")
+async def upload_video(
+    request: Request,
+    file: UploadFile = File(...),
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "upload", 10)
+    data = await file.read()
+    try:
+        url = uploads.store_video(data, raw_name=file.filename or "", upload_dir=UPLOADS_DIR)
+    except uploads.StorageError:
+        raise _error("almacenamiento", "No se pudo guardar el archivo.", 503)
+    except uploads.UploadError as exc:
+        raise _error(exc.code, exc.message, 422) from exc
+    return {"ok": True, "url": url}
+
+
+# --------------------------------------------------------------------------- #
+# Profiles, directory and search
+# --------------------------------------------------------------------------- #
+@router.get("/profiles/{user_id}")
+def profile(
+    user_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    auth = optional_user(request, session)
+    viewer = auth.user if auth else None
+    person = session.get(User, int(user_id))
+    if person is None:
+        raise _error("no_encontrada", "Ese perfil no existe.", 404)
+    is_owner = bool(viewer and viewer.id == person.id)
+    following = bool(
+        viewer
+        and viewer.id != person.id
+        and social_graph.is_following(session, follower_id=viewer.id, followee_id=person.id)
+    )
+    restricted = bool(person.is_private and not is_owner and not following)
+    data = {
+        "profile": _public_user(person),
+        "is_owner": is_owner,
+        "is_following": following,
+        "restricted": restricted,
+        "posts": [] if restricted else [
+            _post_card(session, post, viewer)
+            for post in social_feed.posts_for_user(session, person.id, limit=20)
+        ],
+        "stories": [] if restricted else [
+            _story_card(session, story, viewer)
+            for story in session.execute(
+                select(Story).where(
+                    Story.user_id == person.id,
+                    Story.deleted_at.is_(None),
+                    Story.expires_at > _utcnow(),
+                ).order_by(Story.created_at.desc()).limit(20)
+            ).scalars()
+        ],
+        "stats": social_feed.counts_for_user(session, person.id),
+        "activity": ranks.activity_for_user(session, person.id),
+    }
+    if restricted:
+        data["profile"] = {
+            "id": int(person.id),
+            "display_name": accounts.display_name_for(person),
+            "avatar": person.avatar or "",
+            "frame": person.frame or "",
+            "is_private": True,
+        }
+    return data
+
+
+@router.post("/profiles/{user_id}/follow")
+def follow(
+    user_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    try:
+        created = social_graph.follow(session, follower=auth.user, followee_id=user_id)
+        if created:
+            _notify(
+                session,
+                user_id=user_id,
+                kind="seguidor",
+                title=accounts.display_name_for(auth.user),
+                body="empezo a seguirte.",
+                link=f"/v2/u/{auth.user.id}",
+                actor_id=auth.user.id,
+                dedupe_key=f"follow:{auth.user.id}:{user_id}",
+            )
+            _audit(session, actor_id=auth.user.id, action="follow.create", target_type="user", target_id=user_id)
+            session.commit()
+    except social_graph.SocialGraphError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, 422) from exc
+    return {"ok": True, "following": True}
+
+
+@router.delete("/profiles/{user_id}/follow")
+def unfollow(
+    user_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    changed = social_graph.unfollow(session, follower=auth.user, followee_id=user_id)
+    if changed:
+        _audit(session, actor_id=auth.user.id, action="follow.delete", target_type="user", target_id=user_id)
+        session.commit()
+    return {"ok": True, "following": False}
+
+
+@router.get("/profiles/{user_id}/followers")
+def profile_followers(
+    user_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    auth = optional_user(request, session)
+    viewer = auth.user if auth else None
+    person = session.get(User, int(user_id))
+    if person is None:
+        raise _error("no_encontrada", "Ese perfil no existe.", 404)
+    is_owner = bool(viewer and viewer.id == person.id)
+    following = bool(
+        viewer
+        and viewer.id != person.id
+        and social_graph.is_following(session, follower_id=viewer.id, followee_id=person.id)
+    )
+    if person.is_private and not is_owner and not following:
+        raise _error("perfil_privado", "Ese perfil es privado.", 403)
+    return {"items": social_graph.followers_of(session, person.id, limit=100)}
+
+
+@router.get("/profiles/{user_id}/following")
+def profile_following(
+    user_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    auth = optional_user(request, session)
+    viewer = auth.user if auth else None
+    person = session.get(User, int(user_id))
+    if person is None:
+        raise _error("no_encontrada", "Ese perfil no existe.", 404)
+    is_owner = bool(viewer and viewer.id == person.id)
+    following = bool(
+        viewer
+        and viewer.id != person.id
+        and social_graph.is_following(session, follower_id=viewer.id, followee_id=person.id)
+    )
+    if person.is_private and not is_owner and not following:
+        raise _error("perfil_privado", "Ese perfil es privado.", 403)
+    return {"items": social_graph.following_of(session, person.id, limit=100)}
+
+
+@router.get("/leaderboard")
+def leaderboard(
+    metric: str = Query("activity", pattern="^(activity|followers|likes)$"),
+    limit: int = Query(50, ge=1, le=100),
+    session: Session = Depends(get_session),
+) -> dict:
+    users = session.execute(select(User).limit(300)).scalars().all()
+    rows = []
+    for user in users:
+        activity = ranks.activity_for_user(session, user.id)
+        score = ranks.activity_score(**activity)
+        rows.append(
+            {
+                "user": _public_user(user),
+                "score": score,
+                "activity": activity,
+                "followers": int(user.followers_count or 0),
+                "likes": int(user.likes_received_count or 0),
+            }
+        )
+    key = {"activity": "score", "followers": "followers", "likes": "likes"}[metric]
+    rows.sort(key=lambda row: (-int(row[key]), row["user"]["id"]))
+    return {"metric": metric, "items": rows[:limit]}
+
+
+@router.get("/directory")
+def directory(
+    q: str = Query("", max_length=80),
+    verified: bool = False,
+    limit: int = Query(40, ge=1, le=100),
+    session: Session = Depends(get_session),
+) -> dict:
+    stmt = select(User).where(User.is_private.is_(False))
+    if q.strip():
+        term = f"%{q.strip()}%"
+        stmt = stmt.where(
+            or_(
+                User.display_name.ilike(term),
+                User.first_name.ilike(term),
+                User.squad.ilike(term),
+                User.email.ilike(term),
+            )
+        )
+    if verified:
+        stmt = stmt.where(User.is_verified.is_(True))
+    users = session.execute(
+        stmt.order_by(User.followers_count.desc(), User.id.asc()).limit(limit)
+    ).scalars().all()
+    return {"items": [_public_user(user) for user in users]}
+
+
+@router.get("/search")
+def search(
+    q: str = Query("", max_length=80),
+    limit: int = Query(20, ge=1, le=50),
+    session: Session = Depends(get_session),
+) -> dict:
+    term = q.strip()
+    if len(term) < 2:
+        return {"users": [], "posts": [], "rewards": []}
+    like = f"%{term}%"
+    users = session.execute(
+        select(User)
+        .where(
+            User.is_private.is_(False),
+            or_(User.display_name.ilike(like), User.first_name.ilike(like), User.squad.ilike(like)),
+        )
+        .order_by(User.followers_count.desc())
+        .limit(limit)
+    ).scalars().all()
+    posts = session.execute(
+        select(SocialPost)
+        .where(
+            SocialPost.deleted_at.is_(None),
+            SocialPost.allow_feed_publish.is_(True),
+            SocialPost.body.ilike(like),
+        )
+        .order_by(SocialPost.created_at.desc())
+        .limit(limit)
+    ).scalars().all()
+    _ensure_reward_catalog(session)
+    rewards = session.execute(
+        select(RewardItem).where(
+            RewardItem.active.is_(True),
+            or_(RewardItem.name.ilike(like), RewardItem.description.ilike(like)),
+        ).limit(limit)
+    ).scalars().all()
+    return {
+        "users": [_public_user(user) for user in users],
+        "posts": [_post_card(session, post, None) for post in posts],
+        "rewards": [_reward_card(item) for item in rewards],
+    }
+
+
+# --------------------------------------------------------------------------- #
+# Notifications
+# --------------------------------------------------------------------------- #
+@router.get("/notifications")
+def notifications(
+    auth: Auth = Depends(auth_required), session: Session = Depends(get_session)
+) -> dict:
+    items = _notification_list(session, auth.user)
+    return {"items": items, "unread": sum(1 for item in items if not item["read"])}
+
+
+@router.post("/notifications/seen")
+def notifications_seen(
+    auth: Auth = Depends(csrf_required), session: Session = Depends(get_session)
+) -> dict:
+    notifications_mod.mark_seen(session, auth.user.id)
+    for row in session.execute(
+        select(AppNotification).where(
+            AppNotification.user_id == auth.user.id,
+            AppNotification.read_at.is_(None),
+        )
+    ).scalars():
+        row.read_at = _utcnow()
+    session.commit()
+    return {"ok": True}
+
+
+# --------------------------------------------------------------------------- #
+# Missions, wallet, plans and rewards
+# --------------------------------------------------------------------------- #
+@router.get("/missions")
+def mission_state(
+    auth: Auth = Depends(auth_required), session: Session = Depends(get_session)
+) -> dict:
+    return {
+        "snapshot": missions.snapshot(session, auth.user.id),
+        "balance": int(auth.user.credits_balance or 0),
+    }
+
+
+@router.post("/missions/{mission_key}/claim")
+def claim_mission(
+    mission_key: str,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    try:
+        amount = missions.claim(session, auth.user.id, mission_key)
+        _notify(
+            session,
+            user_id=auth.user.id,
+            kind="mision",
+            title="Mision cobrada",
+            body=f"Ganaste {amount} creditos.",
+            link="/v2/misiones",
+            dedupe_key=f"mission:{mission_key}:{_utcnow().date()}",
+        )
+        _audit(session, actor_id=auth.user.id, action="mission.claim", target_type="mission", detail=mission_key)
+        session.commit()
+    except missions.MissionError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, exc.status_code) from exc
+    session.refresh(auth.user)
+    return {"ok": True, "credits": amount, "balance": int(auth.user.credits_balance or 0)}
+
+
+@router.get("/wallet")
+def wallet(
+    auth: Auth = Depends(auth_required), session: Session = Depends(get_session)
+) -> dict:
+    ledger = session.execute(
+        select(CreditLedger)
+        .where(CreditLedger.user_id == auth.user.id)
+        .order_by(CreditLedger.id.desc())
+        .limit(40)
+    ).scalars()
+    return {
+        "balance": int(auth.user.credits_balance or 0),
+        "ledger": [
+            {
+                "id": int(row.id),
+                "reason": row.reason or "",
+                "amount": int(row.amount or 0),
+                "balance_after": int(row.balance_after or 0),
+                "reference": row.reference or "",
+                "created_at": _iso(row.created_at),
+            }
+            for row in ledger
+        ],
+    }
+
+
+@router.get("/plans")
+def plan_list() -> dict:
+    return {
+        "items": [plan.to_dict() for plan in plans.PLANS],
+        "checkout_enabled": plans.checkout_enabled(),
+        "payment_mode": plans.payment_mode(),
+        "provider_authorized": plans.provider_authorized(),
+    }
+
+
+@router.post("/plans/{code}/checkout")
+def plan_checkout(code: str, auth: Auth = Depends(csrf_required)) -> dict:
+    plan = plans.get_plan(code)
+    if plan is None:
+        raise _error("plan_desconocido", "Ese plan no existe.", 404)
+    if not plans.checkout_enabled():
+        raise _error(
+            "pagos_desactivados",
+            "Los pagos no estan activos: falta configurar una pasarela y un proveedor de entrega autorizado.",
+            409,
+        )
+    url = plans.checkout_url(code)
+    if not url:
+        raise _error("pasarela_sin_url", "La pasarela no devolvio una URL de cobro.", 503)
+    return {"ok": True, "url": url}
+
+
+# --------------------------------------------------------------------------- #
+# API Reventa (M115): licencia, claves, pedidos y consumo reales
+# --------------------------------------------------------------------------- #
+def _reseller_clients(session: Session, user_id: int) -> list[ApiClient]:
+    return list(
+        session.execute(
+            select(ApiClient)
+            .where(ApiClient.owner_user_id == int(user_id))
+            .order_by(ApiClient.id.asc())
+        ).scalars()
+    )
+
+
+def _reseller_primary(clients: list[ApiClient]) -> ApiClient | None:
+    for client in clients:
+        if client.active and client.revoked_at is None and client.license_status == "active":
+            return client
+    return clients[-1] if clients else None
+
+
+def _reseller_actor_condition(clients: list[ApiClient]):
+    """Pedidos del titular aunque haya rotado el nombre de la clave.
+
+    ``LikeRequest.actor`` guarda el nombre del cliente en el momento del
+    pedido, y ese nombre cambia al emitir una nueva clave. El prefijo estable
+    por ``owner_user_id`` conserva el historial anterior.
+    """
+    names = {client.name for client in clients if client.name}
+    patterns: list[str] = []
+    for client in clients:
+        if client.owner_user_id:
+            names.add(f"reseller-user-{client.owner_user_id}")
+            patterns.append(f"reseller-{client.owner_user_id}-%")
+    clauses = []
+    if names:
+        clauses.append(LikeRequest.actor.in_(names))
+    clauses.extend(LikeRequest.actor.like(pattern) for pattern in patterns)
+    return or_(*clauses) if clauses else None
+
+
+def _mask_uid(uid: str) -> str:
+    value = str(uid or "")
+    return f"UID ••••{value[-4:]}" if value else "UID no declarado"
+
+
+def _reseller_order_rows(
+    session: Session,
+    clients: list[ApiClient],
+    *,
+    q: str = "",
+    status: str = "",
+    limit: int = 100,
+) -> list[dict]:
+    from .domain import public_status_for
+
+    actor_condition = _reseller_actor_condition(clients)
+    if actor_condition is None:
+        return []
+    rows = list(
+        session.execute(
+            select(LikeRequest)
+            .where(actor_condition)
+            .order_by(LikeRequest.created_at.desc(), LikeRequest.id.desc())
+            .limit(max(1, min(int(limit), 200)))
+        ).scalars()
+    )
+    query = str(q or "").strip().lower()
+    wanted = str(status or "").strip().lower()
+    out: list[dict] = []
+    for row in rows:
+        public = public_status_for(row.status).value
+        if query and query not in str(row.id).lower() and query not in str(row.uid).lower():
+            continue
+        if wanted and public != wanted:
+            continue
+        out.append(
+            {
+                "id": int(row.id),
+                "reference": f"#ORD-{int(row.id):06d}",
+                "service": "Likes Free Fire",
+                "uid": _mask_uid(row.uid),
+                "region": row.region or "",
+                "created_at": _iso(row.created_at),
+                "amount": int(row.requested_amount or 0),
+                "status": public,
+                "status_text": history_mod.status_label(public),
+                "tone": history_mod.status_tone(public),
+                "confirmed": bool(row.is_confirmed),
+                "simulated": str(row.provenance or "").lower() in {"sample", "sandbox"},
+                "error_code": row.error_code or "",
+                "response": row.error_message or "",
+            }
+        )
+    return out
+
+
+def _reseller_stats(
+    session: Session, clients: list[ApiClient], *, days: int = 7
+) -> dict:
+    from .licenses import license_view
+
+    actor_condition = _reseller_actor_condition(clients)
+    now = _utcnow()
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    rows = []
+    if actor_condition is not None:
+        earliest = start - dt.timedelta(days=max(0, min(int(days), 30)) - 1)
+        rows = list(
+            session.execute(
+                select(LikeRequest)
+                .where(
+                    actor_condition,
+                    LikeRequest.created_at >= earliest,
+                )
+                .order_by(LikeRequest.created_at.asc())
+            ).scalars()
+        )
+    hours = [
+        {"hour": hour, "label": f"{hour:02d}:00", "orders": 0, "amount": 0}
+        for hour in range(24)
+    ]
+    daily: dict[str, dict] = {}
+    for row in rows:
+        moment = _aware(row.created_at)
+        if moment is None:
+            continue
+        key = moment.date().isoformat()
+        bucket = daily.setdefault(key, {"date": key, "orders": 0, "amount": 0})
+        bucket["orders"] += 1
+        bucket["amount"] += int(row.requested_amount or 0)
+        if moment.date() == now.date():
+            hours[moment.hour]["orders"] += 1
+            hours[moment.hour]["amount"] += int(row.requested_amount or 0)
+
+    primary = _reseller_primary(clients)
+    view = license_view(primary).to_dict() if primary else None
+    return {
+        "generated_at": now.isoformat(),
+        "hours": hours,
+        "daily": [daily[key] for key in sorted(daily)],
+        "orders_total": len(rows),
+        "orders_today": sum(1 for row in rows if _aware(row.created_at) and _aware(row.created_at).date() == now.date()),
+        "quota_reserved_today": int((view or {}).get("reserved_today", 0)),
+        "remaining_today": int((view or {}).get("remaining_today", 0)),
+        "daily_limit": int((view or {}).get("daily_limit", 0)),
+        "empty": not rows,
+    }
+
+
+def _reseller_payload(session: Session, auth: Auth) -> dict:
+    clients = _reseller_clients(session, auth.user.id)
+    primary = _reseller_primary(clients)
+    license_data = reseller.license_payload(primary) if primary else None
+    plans_data = [
+        {
+            **plan.to_dict(),
+            "current": bool(primary and primary.plan_tier == plan.code),
+            "checkout_enabled": False,
+            "checkout_note": "La contratacion mayorista aun no tiene pasarela habilitada.",
+        }
+        for plan in reseller.RESELLER_PLANS
+    ]
+    return {
+        "license": license_data,
+        "keys": [reseller.license_payload(client) for client in clients],
+        "plans": plans_data,
+        "orders": _reseller_order_rows(session, clients, limit=50),
+        "stats": _reseller_stats(session, clients),
+        "payment_enabled": False,
+        "contract_note": "Solicita la activacion a soporte. No se simula ningun cobro ni activacion.",
+    }
+
+
+@router.get("/reseller")
+def reseller_portal(
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    return _reseller_payload(session, auth)
+
+
+@router.get("/reseller/orders")
+def reseller_orders(
+    q: str = Query(""),
+    status: str = Query(""),
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    clients = _reseller_clients(session, auth.user.id)
+    return {"items": _reseller_order_rows(session, clients, q=q, status=status)}
+
+
+@router.get("/reseller/stats")
+def reseller_stats(
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    return _reseller_stats(session, _reseller_clients(session, auth.user.id))
+
+
+@router.post("/reseller/keys")
+def reseller_key_create(
+    payload: ResellerKeyIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    clients = _reseller_clients(session, auth.user.id)
+    primary = _reseller_primary(clients)
+    if primary is None:
+        raise _error(
+            "sin_licencia",
+            "No tienes una licencia mayorista. Solicita la activacion a soporte.",
+            409,
+        )
+    rotated = primary.key_issued_at is not None
+    try:
+        full_key, license_data = reseller.issue_key_for_license(
+            session, primary, name=payload.name
+        )
+    except reseller.ResellerError as exc:
+        raise _error(exc.code, exc.message, exc.status_code) from exc
+    return {
+        "ok": True,
+        "api_key": full_key,
+        "rotated": rotated,
+        "license": license_data,
+    }
+
+
+@router.post("/reseller/keys/{license_id}/revoke")
+def reseller_key_revoke(
+    license_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    client = session.get(ApiClient, int(license_id))
+    if client is None or client.owner_user_id != auth.user.id:
+        raise _error("no_existe", "Esa clave no pertenece a tu cuenta.", 404)
+    return {"ok": True, "license": reseller.revoke_key_for_license(session, client)}
+
+
+@router.post("/admin/reseller/license")
+def admin_reseller_license(
+    payload: ResellerLicenseIn,
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    try:
+        license_data = reseller.assign_license_to_user(
+            session,
+            user_id=payload.user_id,
+            plan_code=payload.plan_code,
+            days=payload.days,
+        )
+    except reseller.ResellerError as exc:
+        raise _error(exc.code, exc.message, exc.status_code) from exc
+    return {"ok": True, "license": license_data}
+
+
+@router.get("/history")
+def account_history(
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    requests = history_mod.for_user(session, auth.user, limit=50)
+    for row in requests:
+        row["uid"] = _mask_uid(row.get("uid", ""))
+    ledger_rows = list(
+        session.execute(
+            select(CreditLedger)
+            .where(CreditLedger.user_id == auth.user.id)
+            .order_by(CreditLedger.id.desc())
+            .limit(50)
+        ).scalars()
+    )
+    counts = social_feed.counts_for_user(session, int(auth.user.id))
+    return {
+        "balance": int(auth.user.credits_balance or 0),
+        "requests": requests,
+        "ledger": [
+            {
+                "id": int(row.id),
+                "reason": row.reason or "",
+                "amount": int(row.amount or 0),
+                "balance_after": int(row.balance_after or 0),
+                "reference": _mask_uid(row.reference or ""),
+                "created_at": _iso(row.created_at),
+            }
+            for row in ledger_rows
+        ],
+        "stats": {
+            **counts,
+            "credits": int(auth.user.credits_balance or 0),
+            "movements": len(ledger_rows),
+            "requests": len(requests),
+        },
+    }
+
+
+@router.get("/rewards")
+def reward_list(
+    request: Request, session: Session = Depends(get_session)
+) -> dict:
+    _ensure_reward_catalog(session)
+    auth = optional_user(request, session)
+    items = session.execute(
+        select(RewardItem).where(RewardItem.active.is_(True)).order_by(RewardItem.cost_credits.asc())
+    ).scalars().all()
+    redemptions = []
+    if auth:
+        redemptions = [
+            {
+                "id": int(row.id),
+                "item_id": int(row.item_id),
+                "cost_credits": int(row.cost_credits or 0),
+                "status": row.status or "",
+                "created_at": _iso(row.created_at),
+            }
+            for row in session.execute(
+                select(RewardRedemption)
+                .where(RewardRedemption.user_id == auth.user.id)
+                .order_by(RewardRedemption.id.desc())
+                .limit(30)
+            ).scalars()
+        ]
+    return {
+        "items": [_reward_card(item) for item in items],
+        "redemptions": redemptions,
+        "balance": int(auth.user.credits_balance or 0) if auth else None,
+    }
+
+
+@router.post("/rewards/{item_id}/redeem")
+def redeem(
+    item_id: int,
+    payload: RedeemIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "redeem", 10)
+    begin_immediate(session)
+    try:
+        user = session.get(User, auth.user.id)
+        item = session.get(RewardItem, int(item_id))
+        if user is None or item is None or not item.active:
+            session.rollback()
+            raise _error("no_disponible", "Esa recompensa no esta disponible.", 404)
+        existing = session.execute(
+            select(RewardRedemption).where(
+                RewardRedemption.user_id == user.id,
+                RewardRedemption.idempotency_key == payload.idempotency_key,
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            session.rollback()
+            return {
+                "ok": True,
+                "already_processed": True,
+                "redemption_id": existing.id,
+                "balance": int(user.credits_balance or 0),
+            }
+        cost = int(item.cost_credits or 0)
+        if int(user.credits_balance or 0) < cost:
+            session.rollback()
+            raise _error("saldo_insuficiente", "No tienes creditos suficientes.", 409)
+        if int(item.stock) == 0:
+            session.rollback()
+            raise _error("agotado", "Esa recompensa esta agotada.", 409)
+        user.credits_balance = int(user.credits_balance or 0) - cost
+        if int(item.stock) > 0:
+            item.stock = int(item.stock) - 1
+        redemption = RewardRedemption(
+            user_id=user.id,
+            item_id=item.id,
+            cost_credits=cost,
+            status="completed",
+            idempotency_key=payload.idempotency_key,
+            created_at=_utcnow(),
+            fulfilled_at=_utcnow(),
+        )
+        session.add(redemption)
+        session.add(
+            CreditLedger(
+                user_id=user.id,
+                reason="reward_redemption",
+                amount=-cost,
+                balance_after=int(user.credits_balance or 0),
+                reference=item.key[:64],
+            )
+        )
+        if item.kind == "frame" and item.payload:
+            from .profile_page import is_selectable_frame
+
+            if is_selectable_frame(item.payload):
+                user.frame = item.payload
+        _notify(
+            session,
+            user_id=user.id,
+            kind="recompensa",
+            title="Recompensa canjeada",
+            body=f"Canjeaste {item.name}.",
+            link="/v2/recompensas",
+            dedupe_key=f"redeem:{redemption.idempotency_key}",
+        )
+        _audit(session, actor_id=user.id, action="reward.redeem", target_type="reward", target_id=item.id, detail=item.key)
+        session.flush()
+        session.commit()
+    except HTTPException:
+        raise
+    except IntegrityError:
+        session.rollback()
+        raise _error("duplicado", "Ese canje ya fue procesado.", 409)
+    except Exception:
+        session.rollback()
+        raise
+    return {
+        "ok": True,
+        "redemption_id": redemption.id,
+        "balance": int(user.credits_balance or 0),
+        "item": _reward_card(item),
+    }
+
+
+class TournamentRegisterIn(BaseModel):
+    team_name: str = ""
+
+
+# --------------------------------------------------------------------------- #
+# Direct messages
+# --------------------------------------------------------------------------- #
+def _conversation_for_user(
+    session: Session, conversation_id: int, user_id: int
+) -> Conversation:
+    participant = session.get(ConversationParticipant, (int(conversation_id), int(user_id)))
+    conversation = session.get(Conversation, int(conversation_id))
+    if participant is None or conversation is None:
+        raise _error("no_encontrada", "Esa conversacion no existe.", 404)
+    return conversation
+
+
+@router.get("/conversations")
+def conversations(
+    q: str = Query("", max_length=60),
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    ids = session.execute(
+        select(ConversationParticipant.conversation_id).where(
+            ConversationParticipant.user_id == auth.user.id
+        )
+    ).scalars().all()
+    rows = session.execute(
+        select(Conversation)
+        .where(Conversation.id.in_(list(ids)) if ids else Conversation.id == -1)
+        .order_by(Conversation.updated_at.desc())
+        .limit(60)
+    ).scalars().all()
+    items = [_conversation_card(session, row, auth.user.id) for row in rows]
+    term = q.strip().lower()
+    if term:
+        items = [
+            item
+            for item in items
+            if term in str(item["other"].get("display_name", "")).lower()
+            or term in str(item["other"].get("handle", "")).lower()
+            or term in str(item["last_message"]["body"] if item["last_message"] else "").lower()
+        ]
+    return {"items": items}
+
+
+@router.post("/conversations", status_code=201)
+def start_conversation(
+    payload: ConversationIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    if int(payload.user_id) == int(auth.user.id):
+        raise _error("a_ti_mismo", "No puedes abrir un chat contigo mismo.", 422)
+    other = session.get(User, int(payload.user_id))
+    if other is None:
+        raise _error("no_existe", "Esa cuenta no existe.", 404)
+    key = ":".join(str(x) for x in sorted((int(auth.user.id), int(other.id))))
+    conv = session.execute(
+        select(Conversation).where(Conversation.direct_key == key)
+    ).scalar_one_or_none()
+    if conv is None:
+        conv = Conversation(direct_key=key, created_at=_utcnow(), updated_at=_utcnow())
+        session.add(conv)
+        session.flush()
+        session.add_all(
+            [
+                ConversationParticipant(conversation_id=conv.id, user_id=auth.user.id),
+                ConversationParticipant(conversation_id=conv.id, user_id=other.id),
+            ]
+        )
+        _audit(session, actor_id=auth.user.id, action="chat.create", target_type="conversation", target_id=conv.id)
+        session.commit()
+    return {"ok": True, "conversation": _conversation_card(session, conv, auth.user.id)}
+
+
+@router.get("/conversations/{conversation_id}/messages")
+def conversation_messages(
+    conversation_id: int,
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    conv = _conversation_for_user(session, conversation_id, auth.user.id)
+    other_participant = session.execute(
+        select(ConversationParticipant).where(
+            ConversationParticipant.conversation_id == conv.id,
+            ConversationParticipant.user_id != auth.user.id,
+        )
+    ).scalar_one_or_none()
+    other_read_at = _aware(other_participant.last_read_at) if other_participant else None
+    rows = session.execute(
+        select(ChatMessage)
+        .where(
+            ChatMessage.conversation_id == conv.id,
+            ChatMessage.deleted_at.is_(None),
+        )
+        .order_by(ChatMessage.created_at.asc(), ChatMessage.id.asc())
+        .limit(200)
+    ).scalars().all()
+    return {
+        "conversation": _conversation_card(session, conv, auth.user.id),
+        "items": [
+            {
+                "id": int(row.id),
+                "body": row.body or "",
+                "sender_id": int(row.sender_id),
+                "mine": int(row.sender_id) == int(auth.user.id),
+                "read": bool(other_read_at and _aware(row.created_at) <= other_read_at),
+                "created_at": _iso(row.created_at),
+            }
+            for row in rows
+        ],
+    }
+
+
+@router.post("/conversations/{conversation_id}/messages", status_code=201)
+def send_message(
+    conversation_id: int,
+    payload: MessageIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "message", 40)
+    conv = _conversation_for_user(session, conversation_id, auth.user.id)
+    body = _clean_text(payload.body, limit=2000, label="El mensaje")
+    message = ChatMessage(
+        conversation_id=conv.id,
+        sender_id=auth.user.id,
+        body=body,
+        created_at=_utcnow(),
+    )
+    session.add(message)
+    conv.updated_at = _utcnow()
+    other = session.execute(
+        select(ConversationParticipant.user_id).where(
+            ConversationParticipant.conversation_id == conv.id,
+            ConversationParticipant.user_id != auth.user.id,
+        )
+    ).scalar_one_or_none()
+    if other:
+        _notify(
+            session,
+            user_id=int(other),
+            kind="mensaje",
+            title=accounts.display_name_for(auth.user),
+            body=body[:140],
+            link=f"/v2/chat/{conv.id}",
+            actor_id=auth.user.id,
+            dedupe_key=f"message:{message.id if message.id else secrets.token_hex(8)}",
+        )
+    _audit(session, actor_id=auth.user.id, action="chat.message", target_type="conversation", target_id=conv.id)
+    session.commit()
+    return {
+        "ok": True,
+        "message": {
+            "id": message.id,
+            "body": message.body,
+            "sender_id": auth.user.id,
+            "mine": True,
+            "read": False,
+            "created_at": _iso(message.created_at),
+        },
+    }
+
+
+@router.post("/conversations/{conversation_id}/read")
+def read_conversation(
+    conversation_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    conv = _conversation_for_user(session, conversation_id, auth.user.id)
+    participant = session.get(ConversationParticipant, (conv.id, auth.user.id))
+    if participant is not None:
+        participant.last_read_at = _utcnow()
+        session.commit()
+    return {"ok": True}
+
+
+@router.get("/users/search")
+def user_search(
+    q: str = Query("", max_length=60),
+    session: Session = Depends(get_session),
+) -> dict:
+    term = q.strip()
+    if len(term) < 2:
+        return {"items": []}
+    like = f"%{term}%"
+    users = session.execute(
+        select(User)
+        .where(
+            User.is_private.is_(False),
+            or_(User.display_name.ilike(like), User.first_name.ilike(like), User.email.ilike(like)),
+        )
+        .order_by(User.followers_count.desc())
+        .limit(20)
+    ).scalars().all()
+    return {"items": [_public_user(user) for user in users]}
+
+
+# --------------------------------------------------------------------------- #
+# Grupos sociales y clanes competitivos
+# --------------------------------------------------------------------------- #
+SPACE_KINDS = {"group", "clan"}
+SPACE_VISIBILITY = {"public", "private"}
+SPACE_JOIN_MODES = {"open", "request", "invite"}
+GROUP_ROLES = {"owner", "moderator", "member"}
+CLAN_ROLES = {"leader", "officer", "member", "recruit"}
+SPACE_ROLE_LABELS = {
+    "owner": "Propietario",
+    "leader": "Líder",
+    "moderator": "Moderador",
+    "officer": "Oficial",
+    "member": "Miembro",
+    "recruit": "Recluta",
+}
+SPACE_DEFAULT_ASSETS = {
+    "group": (
+        "/v2/assets/stitch/spaces/group-banner.jpg",
+        "/v2/assets/stitch/spaces/group-emblem.jpg",
+    ),
+    "clan": (
+        "/v2/assets/stitch/spaces/clan-banner.jpg",
+        "/v2/assets/stitch/spaces/clan-emblem.jpg",
+    ),
+}
+
+
+class SpaceCreateIn(BaseModel):
+    kind: str = "group"
+    name: str
+    description: str = ""
+    tag: str = ""
+    category: str = "comunidad"
+    visibility: str = "public"
+    join_mode: str = ""
+    region: str = ""
+    min_kd: float = 0
+    schedule: str = ""
+    rules: str = ""
+    member_limit: int = 150
+
+
+class SpaceUpdateIn(BaseModel):
+    name: str | None = None
+    description: str | None = None
+    tag: str | None = None
+    category: str | None = None
+    visibility: str | None = None
+    join_mode: str | None = None
+    region: str | None = None
+    min_kd: float | None = None
+    schedule: str | None = None
+    rules: str | None = None
+    member_limit: int | None = None
+
+
+class SpacePostIn(BaseModel):
+    body: str
+    media_url: str = ""
+
+
+class SpaceMessageIn(BaseModel):
+    body: str
+
+
+class SpaceApplicationIn(BaseModel):
+    user_id: int | None = None
+    direction: str = "request"
+    message: str = ""
+
+
+class SpaceResolveIn(BaseModel):
+    status: str
+    role: str = ""
+
+
+class SpaceRoleIn(BaseModel):
+    role: str
+
+
+def _space_owner_role(kind: str) -> str:
+    return "leader" if kind == "clan" else "owner"
+
+
+def _space_default_join_mode(kind: str) -> str:
+    return "request" if kind == "clan" else "open"
+
+
+def _space_path(space: CommunitySpace) -> str:
+    prefix = "clanes" if space.kind == "clan" else "grupos"
+    return f"/v2/{prefix}/{int(space.id)}"
+
+
+def _slugify_space(name: str, kind: str) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:60] or kind
+    return f"{base}-{secrets.token_hex(3)}"
+
+
+def _space_member(session: Session, space_id: int, user_id: int | None) -> SpaceMember | None:
+    if not user_id:
+        return None
+    return session.execute(
+        select(SpaceMember).where(
+            SpaceMember.space_id == int(space_id),
+            SpaceMember.user_id == int(user_id),
+        )
+    ).scalar_one_or_none()
+
+
+def _space_pending_application(
+    session: Session, space_id: int, user_id: int | None
+) -> SpaceApplication | None:
+    if not user_id:
+        return None
+    return session.execute(
+        select(SpaceApplication)
+        .where(
+            SpaceApplication.space_id == int(space_id),
+            SpaceApplication.user_id == int(user_id),
+            SpaceApplication.status == "pending",
+        )
+        .order_by(SpaceApplication.created_at.desc())
+    ).scalars().first()
+
+
+def _space_role(space: CommunitySpace, member: SpaceMember | None) -> str:
+    if member is not None:
+        return member.role or ""
+    return ""
+
+
+def _space_can_manage(space: CommunitySpace, role: str) -> bool:
+    if space.kind == "clan":
+        return role in {"leader", "officer"}
+    return role in {"owner", "moderator"}
+
+
+def _space_can_admin(space: CommunitySpace, role: str) -> bool:
+    return role == _space_owner_role(space.kind)
+
+
+def _space_member_count(session: Session, space_id: int) -> int:
+    return int(
+        session.execute(
+            select(func.count())
+            .select_from(SpaceMember)
+            .where(SpaceMember.space_id == int(space_id))
+        ).scalar_one()
+    )
+
+
+def _space_post_payload(session: Session, row: SpacePost) -> dict:
+    return {
+        "id": int(row.id),
+        "body": row.body or "",
+        "media_url": row.media_url or "",
+        "created_at": _iso(row.created_at),
+        "author": _actor_card(session, row.user_id),
+    }
+
+
+def _space_message_payload(session: Session, row: SpaceMessage, viewer_id: int | None) -> dict:
+    return {
+        "id": int(row.id),
+        "body": row.body or "",
+        "sender_id": int(row.user_id),
+        "mine": bool(viewer_id and int(row.user_id) == int(viewer_id)),
+        "created_at": _iso(row.created_at),
+        "sender": _actor_card(session, row.user_id),
+    }
+
+
+def _space_member_payload(session: Session, row: SpaceMember) -> dict:
+    user = session.get(User, int(row.user_id))
+    return {
+        "user": _public_user(user) if user is not None else _actor_card(session, row.user_id),
+        "role": row.role or "member",
+        "role_label": SPACE_ROLE_LABELS.get(row.role or "member", row.role or "Miembro"),
+        "joined_at": _iso(row.joined_at),
+    }
+
+
+def _space_application_payload(session: Session, row: SpaceApplication) -> dict:
+    user = session.get(User, int(row.user_id))
+    return {
+        "id": int(row.id),
+        "direction": row.direction,
+        "status": row.status,
+        "message": row.message or "",
+        "created_at": _iso(row.created_at),
+        "user": _public_user(user) if user is not None else _actor_card(session, row.user_id),
+    }
+
+
+def _space_payload(
+    session: Session,
+    space: CommunitySpace,
+    viewer_id: int | None = None,
+    *,
+    detail: bool = False,
+) -> dict:
+    member = _space_member(session, int(space.id), viewer_id)
+    application = _space_pending_application(session, int(space.id), viewer_id)
+    role = _space_role(space, member)
+    if member is not None:
+        membership_status = "active"
+    elif application is not None:
+        membership_status = "pending" if application.direction == "request" else "invited"
+    else:
+        membership_status = "none"
+    owner = session.get(User, int(space.owner_id))
+    data = {
+        "id": int(space.id),
+        "kind": space.kind,
+        "kind_label": "Clan" if space.kind == "clan" else "Grupo",
+        "slug": space.slug,
+        "name": space.name,
+        "tag": space.tag or "",
+        "description": space.description or "",
+        "category": space.category or "",
+        "visibility": space.visibility,
+        "join_mode": space.join_mode,
+        "region": space.region or "",
+        "min_kd": float(space.min_kd or 0),
+        "schedule": space.schedule or "",
+        "rules": space.rules or "",
+        "emblem": space.emblem or SPACE_DEFAULT_ASSETS[space.kind][1],
+        "banner": space.banner or SPACE_DEFAULT_ASSETS[space.kind][0],
+        "member_limit": int(space.member_limit or 150),
+        "member_count": _space_member_count(session, int(space.id)),
+        "post_count": int(
+            session.execute(
+                select(func.count())
+                .select_from(SpacePost)
+                .where(SpacePost.space_id == int(space.id), SpacePost.deleted_at.is_(None))
+            ).scalar_one()
+        ),
+        "online_count": 0,
+        "owner": _actor_card(session, space.owner_id),
+        "owner_id": int(space.owner_id),
+        "my_role": role,
+        "my_role_label": SPACE_ROLE_LABELS.get(role, ""),
+        "membership_status": membership_status,
+        "can_manage": _space_can_manage(space, role),
+        "can_admin": _space_can_admin(space, role),
+        "is_member": member is not None,
+        "created_at": _iso(space.created_at),
+    }
+    if owner is not None:
+        data["owner"]["display_name"] = accounts.display_name_for(owner)
+    if detail:
+        member_rows = session.execute(
+            select(SpaceMember)
+            .where(SpaceMember.space_id == int(space.id))
+            .order_by(SpaceMember.joined_at.asc(), SpaceMember.id.asc())
+            .limit(120)
+        ).scalars().all()
+        post_rows = session.execute(
+            select(SpacePost)
+            .where(SpacePost.space_id == int(space.id), SpacePost.deleted_at.is_(None))
+            .order_by(SpacePost.created_at.desc(), SpacePost.id.desc())
+            .limit(30)
+        ).scalars().all()
+        message_rows = session.execute(
+            select(SpaceMessage)
+            .where(SpaceMessage.space_id == int(space.id), SpaceMessage.deleted_at.is_(None))
+            .order_by(SpaceMessage.created_at.asc(), SpaceMessage.id.asc())
+            .limit(80)
+        ).scalars().all()
+        data["members"] = [_space_member_payload(session, row) for row in member_rows]
+        data["posts"] = [_space_post_payload(session, row) for row in post_rows]
+        data["messages"] = [
+            _space_message_payload(session, row, viewer_id) for row in message_rows
+        ]
+        if _space_can_manage(space, role):
+            applications = session.execute(
+                select(SpaceApplication)
+                .where(
+                    SpaceApplication.space_id == int(space.id),
+                    SpaceApplication.status == "pending",
+                )
+                .order_by(SpaceApplication.created_at.asc())
+                .limit(60)
+            ).scalars().all()
+            data["applications"] = [
+                _space_application_payload(session, row) for row in applications
+            ]
+        else:
+            data["applications"] = []
+    return data
+
+
+def _space_or_404(session: Session, space_id: int) -> CommunitySpace:
+    space = session.get(CommunitySpace, int(space_id))
+    if space is None or space.archived_at is not None:
+        raise _error("no_encontrado", "Ese grupo o clan no existe.", 404)
+    return space
+
+
+def _space_view(session: Session, space: CommunitySpace, viewer_id: int | None) -> None:
+    if space.visibility != "private" or _space_member(session, int(space.id), viewer_id) is not None:
+        return
+    pending = _space_pending_application(session, int(space.id), viewer_id)
+    if pending is None or pending.direction != "invite":
+        raise _error("privado", "Este espacio es privado. Solicita acceso para verlo.", 403)
+
+
+def _space_member_required(session: Session, space: CommunitySpace, viewer_id: int | None) -> SpaceMember:
+    member = _space_member(session, int(space.id), viewer_id)
+    if member is None:
+        raise _error("sin_membresia", "Únete al espacio para continuar.", 403)
+    return member
+
+
+def _space_manager_required(session: Session, space: CommunitySpace, viewer_id: int | None) -> SpaceMember:
+    member = _space_member_required(session, space, viewer_id)
+    if not _space_can_manage(space, member.role):
+        raise _error("sin_permiso", "Solo la administración puede hacer esto.", 403)
+    return member
+
+
+def _space_owner_required(session: Session, space: CommunitySpace, viewer_id: int | None) -> SpaceMember:
+    member = _space_member_required(session, space, viewer_id)
+    if not _space_can_admin(space, member.role):
+        raise _error("sin_permiso", "Solo la propiedad del espacio puede hacer esto.", 403)
+    return member
+
+
+def _validate_space_role(kind: str, role: str, *, allow_owner: bool = False) -> str:
+    allowed = CLAN_ROLES if kind == "clan" else GROUP_ROLES
+    if role not in allowed:
+        raise _error("rol_invalido", "Ese rol no pertenece a este tipo de espacio.", 422)
+    if not allow_owner and role == _space_owner_role(kind):
+        raise _error("rol_reservado", "El rol de propiedad no se puede asignar desde aquí.", 422)
+    return role
+
+
+@router.get("/spaces")
+def list_spaces(
+    kind: str = Query("", max_length=8),
+    q: str = Query("", max_length=60),
+    category: str = Query("", max_length=32),
+    limit: int = Query(40, ge=1, le=100),
+    auth: Auth | None = Depends(optional_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    viewer_id = auth.user.id if auth else None
+    conditions = [CommunitySpace.archived_at.is_(None)]
+    if kind:
+        if kind not in SPACE_KINDS:
+            raise _error("tipo_invalido", "El tipo debe ser group o clan.", 422)
+        conditions.append(CommunitySpace.kind == kind)
+    if category:
+        conditions.append(CommunitySpace.category == category)
+    if q.strip():
+        like = f"%{q.strip()}%"
+        conditions.append(
+            or_(
+                CommunitySpace.name.ilike(like),
+                CommunitySpace.tag.ilike(like),
+                CommunitySpace.description.ilike(like),
+                CommunitySpace.region.ilike(like),
+            )
+        )
+    rows = session.execute(
+        select(CommunitySpace)
+        .where(*conditions)
+        .order_by(CommunitySpace.created_at.desc(), CommunitySpace.id.desc())
+        .limit(limit)
+    ).scalars().all()
+    return {"items": [_space_payload(session, row, viewer_id) for row in rows]}
+
+
+@router.get("/spaces/invitations")
+def space_invitations(
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    rows = session.execute(
+        select(SpaceApplication)
+        .where(
+            SpaceApplication.user_id == auth.user.id,
+            SpaceApplication.direction == "invite",
+            SpaceApplication.status == "pending",
+        )
+        .order_by(SpaceApplication.created_at.desc())
+        .limit(50)
+    ).scalars().all()
+    items = []
+    for row in rows:
+        space = session.get(CommunitySpace, int(row.space_id))
+        if space is not None:
+            items.append(
+                {
+                    "application": _space_application_payload(session, row),
+                    "space": _space_payload(session, space, auth.user.id),
+                }
+            )
+    return {"items": items}
+
+
+@router.post("/spaces", status_code=201)
+def create_space(
+    payload: SpaceCreateIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "space-create", 10)
+    kind = (payload.kind or "group").strip().lower()
+    if kind not in SPACE_KINDS:
+        raise _error("tipo_invalido", "El tipo debe ser group o clan.", 422)
+    name = _clean_text(payload.name, limit=80, label="El nombre")
+    if len(name) < 3:
+        raise _error("nombre_corto", "El nombre debe tener al menos 3 caracteres.", 422)
+    description = _clean_text(payload.description, limit=600, label="La descripción") if payload.description.strip() else ""
+    tag = (payload.tag or "").strip().upper()
+    if kind == "clan" and not tag:
+        raise _error("tag_requerido", "El clan necesita un TAG oficial.", 422)
+    if tag and (len(tag) > 8 or not re.fullmatch(r"[A-Z0-9]+", tag)):
+        raise _error("tag_invalido", "El TAG solo admite letras y números, máximo 8.", 422)
+    if kind == "clan" and tag:
+        taken = session.execute(
+            select(CommunitySpace.id).where(CommunitySpace.kind == "clan", CommunitySpace.tag == tag)
+        ).scalar_one_or_none()
+        if taken is not None:
+            raise _error("tag_ocupado", "Ese TAG de clan ya está en uso.", 409)
+    visibility = (payload.visibility or "public").strip().lower()
+    if visibility not in SPACE_VISIBILITY:
+        raise _error("privacidad_invalida", "La privacidad debe ser public o private.", 422)
+    join_mode = (payload.join_mode or _space_default_join_mode(kind)).strip().lower()
+    if join_mode not in SPACE_JOIN_MODES:
+        raise _error("ingreso_invalido", "El modo de ingreso no es válido.", 422)
+    member_limit = int(payload.member_limit or (80 if kind == "clan" else 150))
+    if member_limit < 2 or member_limit > 500:
+        raise _error("limite_invalido", "El límite debe estar entre 2 y 500 miembros.", 422)
+    category = (payload.category or "comunidad").strip().lower()[:32]
+    space = CommunitySpace(
+        kind=kind,
+        slug=_slugify_space(name, kind),
+        name=name,
+        tag=tag,
+        description=description,
+        category=category,
+        visibility=visibility,
+        join_mode=join_mode,
+        region=(payload.region or "").strip()[:32],
+        min_kd=max(0.0, float(payload.min_kd or 0)),
+        schedule=(payload.schedule or "").strip()[:120],
+        rules=(payload.rules or "").strip()[:2000],
+        emblem=SPACE_DEFAULT_ASSETS[kind][1],
+        banner=SPACE_DEFAULT_ASSETS[kind][0],
+        member_limit=member_limit,
+        owner_id=auth.user.id,
+        created_at=_utcnow(),
+        updated_at=_utcnow(),
+    )
+    session.add(space)
+    session.flush()
+    session.add(
+        SpaceMember(
+            space_id=space.id,
+            user_id=auth.user.id,
+            role=_space_owner_role(kind),
+            joined_at=_utcnow(),
+            last_read_at=_utcnow(),
+        )
+    )
+    _audit(
+        session,
+        actor_id=auth.user.id,
+        action="space.create",
+        target_type=kind,
+        target_id=space.id,
+        detail=name,
+    )
+    session.commit()
+    return {"space": _space_payload(session, space, auth.user.id, detail=True)}
+
+
+@router.get("/spaces/{space_id}")
+def get_space(
+    space_id: int,
+    auth: Auth | None = Depends(optional_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    viewer_id = auth.user.id if auth else None
+    space = _space_or_404(session, space_id)
+    _space_view(session, space, viewer_id)
+    return {"space": _space_payload(session, space, viewer_id, detail=True)}
+
+
+@router.patch("/spaces/{space_id}")
+def update_space(
+    space_id: int,
+    payload: SpaceUpdateIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    _space_manager_required(session, space, auth.user.id)
+    if payload.name is not None:
+        name = _clean_text(payload.name, limit=80, label="El nombre")
+        if len(name) < 3:
+            raise _error("nombre_corto", "El nombre debe tener al menos 3 caracteres.", 422)
+        space.name = name
+    if payload.description is not None:
+        space.description = _clean_text(payload.description, limit=600, label="La descripción") if payload.description.strip() else ""
+    if payload.tag is not None:
+        tag = payload.tag.strip().upper()
+        if tag and (len(tag) > 8 or not re.fullmatch(r"[A-Z0-9]+", tag)):
+            raise _error("tag_invalido", "El TAG solo admite letras y números, máximo 8.", 422)
+        if space.kind == "clan" and tag:
+            taken = session.execute(
+                select(CommunitySpace.id).where(
+                    CommunitySpace.kind == "clan",
+                    CommunitySpace.tag == tag,
+                    CommunitySpace.id != space.id,
+                )
+            ).scalar_one_or_none()
+            if taken is not None:
+                raise _error("tag_ocupado", "Ese TAG de clan ya está en uso.", 409)
+        space.tag = tag
+    if payload.category is not None:
+        space.category = (payload.category or "comunidad").strip().lower()[:32]
+    if payload.visibility is not None:
+        if payload.visibility not in SPACE_VISIBILITY:
+            raise _error("privacidad_invalida", "La privacidad no es válida.", 422)
+        space.visibility = payload.visibility
+    if payload.join_mode is not None:
+        if payload.join_mode not in SPACE_JOIN_MODES:
+            raise _error("ingreso_invalido", "El modo de ingreso no es válido.", 422)
+        space.join_mode = payload.join_mode
+    if payload.region is not None:
+        space.region = payload.region.strip()[:32]
+    if payload.min_kd is not None:
+        space.min_kd = max(0.0, float(payload.min_kd))
+    if payload.schedule is not None:
+        space.schedule = payload.schedule.strip()[:120]
+    if payload.rules is not None:
+        space.rules = payload.rules.strip()[:2000]
+    if payload.member_limit is not None:
+        limit = int(payload.member_limit)
+        if limit < _space_member_count(session, int(space.id)) or limit > 500:
+            raise _error("limite_invalido", "El límite no puede ser menor que los miembros actuales.", 422)
+        space.member_limit = limit
+    space.updated_at = _utcnow()
+    _audit(session, actor_id=auth.user.id, action="space.update", target_type=space.kind, target_id=space.id)
+    session.commit()
+    return {"space": _space_payload(session, space, auth.user.id, detail=True)}
+
+
+@router.delete("/spaces/{space_id}")
+def delete_space(
+    space_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    _space_owner_required(session, space, auth.user.id)
+    for model in (SpaceMessage, SpacePost, SpaceApplication, SpaceMember):
+        session.execute(delete(model).where(model.space_id == space.id))
+    _audit(
+        session,
+        actor_id=auth.user.id,
+        action="space.delete",
+        target_type=space.kind,
+        target_id=space.id,
+        detail=space.name,
+    )
+    session.delete(space)
+    session.commit()
+    return {"ok": True}
+
+
+@router.post("/spaces/{space_id}/join")
+def join_space(
+    space_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    member = _space_member(session, int(space.id), auth.user.id)
+    if member is not None:
+        return {"status": "active", "space": _space_payload(session, space, auth.user.id, detail=True)}
+    if _space_member_count(session, int(space.id)) >= int(space.member_limit or 150):
+        raise _error("lleno", "Este espacio ya alcanzó su límite de miembros.", 409)
+    pending = _space_pending_application(session, int(space.id), auth.user.id)
+    if pending is not None and pending.direction == "invite":
+        role = "recruit" if space.kind == "clan" else "member"
+        session.add(
+            SpaceMember(
+                space_id=space.id,
+                user_id=auth.user.id,
+                role=role,
+                joined_at=_utcnow(),
+                last_read_at=_utcnow(),
+            )
+        )
+        pending.status = "accepted"
+        pending.resolved_by_id = auth.user.id
+        pending.resolved_at = _utcnow()
+        _notify(
+            session,
+            user_id=int(space.owner_id),
+            kind="espacio",
+            title=f"Invitación aceptada en {space.name}",
+            body=accounts.display_name_for(auth.user),
+            link=_space_path(space),
+            actor_id=auth.user.id,
+        )
+        _audit(session, actor_id=auth.user.id, action="space.invite_accept", target_type=space.kind, target_id=space.id)
+        session.commit()
+        return {"status": "active", "space": _space_payload(session, space, auth.user.id, detail=True)}
+    if space.join_mode == "invite":
+        raise _error("solo_invitacion", "Este espacio solo acepta invitaciones.", 403)
+    if space.join_mode == "open":
+        role = "recruit" if space.kind == "clan" else "member"
+        session.add(
+            SpaceMember(
+                space_id=space.id,
+                user_id=auth.user.id,
+                role=role,
+                joined_at=_utcnow(),
+                last_read_at=_utcnow(),
+            )
+        )
+        _notify(
+            session,
+            user_id=int(space.owner_id),
+            kind="espacio",
+            title=f"Nuevo miembro en {space.name}",
+            body=accounts.display_name_for(auth.user),
+            link=_space_path(space),
+            actor_id=auth.user.id,
+        )
+        _audit(session, actor_id=auth.user.id, action="space.join", target_type=space.kind, target_id=space.id)
+        session.commit()
+        return {"status": "active", "space": _space_payload(session, space, auth.user.id, detail=True)}
+    existing = _space_pending_application(session, int(space.id), auth.user.id)
+    if existing is None:
+        session.add(
+            SpaceApplication(
+                space_id=space.id,
+                user_id=auth.user.id,
+                direction="request",
+                status="pending",
+                message="",
+                created_by_id=auth.user.id,
+                created_at=_utcnow(),
+            )
+        )
+        _notify(
+            session,
+            user_id=int(space.owner_id),
+            kind="espacio",
+            title=f"Solicitud para {space.name}",
+            body=accounts.display_name_for(auth.user),
+            link=_space_path(space),
+            actor_id=auth.user.id,
+        )
+        _audit(session, actor_id=auth.user.id, action="space.request", target_type=space.kind, target_id=space.id)
+        session.commit()
+    return {"status": "pending", "space": _space_payload(session, space, auth.user.id, detail=True)}
+
+
+@router.post("/spaces/{space_id}/leave")
+def leave_space(
+    space_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    member = _space_member_required(session, space, auth.user.id)
+    if _space_can_admin(space, member.role):
+        raise _error("propietario", "La propiedad no puede abandonar el espacio sin transferirlo.", 409)
+    session.delete(member)
+    _audit(session, actor_id=auth.user.id, action="space.leave", target_type=space.kind, target_id=space.id)
+    session.commit()
+    return {"status": "none", "space": _space_payload(session, space, auth.user.id, detail=True)}
+
+
+@router.get("/spaces/{space_id}/members")
+def space_members(
+    space_id: int,
+    auth: Auth | None = Depends(optional_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    viewer_id = auth.user.id if auth else None
+    space = _space_or_404(session, space_id)
+    _space_view(session, space, viewer_id)
+    rows = session.execute(
+        select(SpaceMember)
+        .where(SpaceMember.space_id == int(space.id))
+        .order_by(SpaceMember.joined_at.asc(), SpaceMember.id.asc())
+        .limit(200)
+    ).scalars().all()
+    return {"items": [_space_member_payload(session, row) for row in rows]}
+
+
+@router.patch("/spaces/{space_id}/members/{user_id}")
+def update_space_member(
+    space_id: int,
+    user_id: int,
+    payload: SpaceRoleIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    _space_owner_required(session, space, auth.user.id)
+    if int(user_id) == int(space.owner_id):
+        raise _error("propietario", "No puedes cambiar el rol de la propiedad.", 422)
+    member = _space_member(session, int(space.id), user_id)
+    if member is None:
+        raise _error("no_miembro", "Ese usuario no pertenece al espacio.", 404)
+    member.role = _validate_space_role(space.kind, payload.role)
+    _audit(session, actor_id=auth.user.id, action="space.role", target_type=space.kind, target_id=space.id, detail=f"{user_id}:{member.role}")
+    session.commit()
+    return {"member": _space_member_payload(session, member)}
+
+
+@router.delete("/spaces/{space_id}/members/{user_id}")
+def remove_space_member(
+    space_id: int,
+    user_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    _space_manager_required(session, space, auth.user.id)
+    if int(user_id) == int(space.owner_id):
+        raise _error("propietario", "No puedes expulsar a la propiedad.", 422)
+    member = _space_member(session, int(space.id), user_id)
+    if member is None:
+        raise _error("no_miembro", "Ese usuario no pertenece al espacio.", 404)
+    session.delete(member)
+    _audit(session, actor_id=auth.user.id, action="space.kick", target_type=space.kind, target_id=space.id, detail=str(user_id))
+    session.commit()
+    return {"ok": True}
+
+
+@router.get("/spaces/{space_id}/applications")
+def list_space_applications(
+    space_id: int,
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    _space_manager_required(session, space, auth.user.id)
+    rows = session.execute(
+        select(SpaceApplication)
+        .where(
+            SpaceApplication.space_id == int(space.id),
+            SpaceApplication.status == "pending",
+        )
+        .order_by(SpaceApplication.created_at.asc())
+        .limit(100)
+    ).scalars().all()
+    return {"items": [_space_application_payload(session, row) for row in rows]}
+
+
+@router.post("/spaces/{space_id}/applications", status_code=201)
+def create_space_application(
+    space_id: int,
+    payload: SpaceApplicationIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    direction = (payload.direction or "request").strip().lower()
+    if direction not in {"request", "invite"}:
+        raise _error("direccion_invalida", "La dirección debe ser request o invite.", 422)
+    if direction == "request":
+        target_id = int(auth.user.id)
+        if space.join_mode != "request":
+            raise _error("sin_solicitud", "Este espacio no usa solicitudes de ingreso.", 409)
+    else:
+        _space_manager_required(session, space, auth.user.id)
+        target_id = int(payload.user_id or 0)
+        if target_id <= 0:
+            raise _error("usuario_requerido", "Indica el usuario a invitar.", 422)
+    if _space_member(session, int(space.id), target_id) is not None:
+        raise _error("ya_miembro", "Ese usuario ya pertenece al espacio.", 409)
+    existing = _space_pending_application(session, int(space.id), target_id)
+    if existing is not None:
+        return {"application": _space_application_payload(session, existing), "already_pending": True}
+    application = SpaceApplication(
+        space_id=space.id,
+        user_id=target_id,
+        direction=direction,
+        status="pending",
+        message=(payload.message or "").strip()[:280],
+        created_by_id=auth.user.id,
+        created_at=_utcnow(),
+    )
+    session.add(application)
+    session.flush()
+    if direction == "request":
+        _notify(
+            session,
+            user_id=int(space.owner_id),
+            kind="espacio",
+            title=f"Solicitud para {space.name}",
+            body=accounts.display_name_for(auth.user),
+            link=_space_path(space),
+            actor_id=auth.user.id,
+        )
+    else:
+        _notify(
+            session,
+            user_id=target_id,
+            kind="espacio",
+            title=f"Invitación a {space.name}",
+            body=f"{accounts.display_name_for(auth.user)} te invitó.",
+            link=_space_path(space),
+            actor_id=auth.user.id,
+        )
+    _audit(session, actor_id=auth.user.id, action=f"space.{direction}", target_type=space.kind, target_id=space.id, detail=str(target_id))
+    session.commit()
+    return {"application": _space_application_payload(session, application)}
+
+
+@router.post("/spaces/{space_id}/applications/{application_id}/resolve")
+def resolve_space_application(
+    space_id: int,
+    application_id: int,
+    payload: SpaceResolveIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    _space_manager_required(session, space, auth.user.id)
+    status = (payload.status or "").strip().lower()
+    if status not in {"accepted", "rejected"}:
+        raise _error("estado_invalido", "La resolución debe ser accepted o rejected.", 422)
+    application = session.get(SpaceApplication, int(application_id))
+    if application is None or int(application.space_id) != int(space.id):
+        raise _error("no_encontrada", "Esa solicitud no existe.", 404)
+    if application.status != "pending":
+        raise _error("resuelta", "Esa solicitud ya fue resuelta.", 409)
+    application.status = status
+    application.resolved_by_id = auth.user.id
+    application.resolved_at = _utcnow()
+    if status == "accepted":
+        if _space_member_count(session, int(space.id)) >= int(space.member_limit or 150):
+            raise _error("lleno", "El espacio ya está lleno.", 409)
+        if _space_member(session, int(space.id), application.user_id) is None:
+            role = payload.role or "member"
+            _validate_space_role(space.kind, role)
+            session.add(
+                SpaceMember(
+                    space_id=space.id,
+                    user_id=application.user_id,
+                    role=role,
+                    joined_at=_utcnow(),
+                    invited_by_id=auth.user.id if application.direction == "invite" else None,
+                    last_read_at=_utcnow(),
+                )
+            )
+        _notify(
+            session,
+            user_id=int(application.user_id),
+            kind="espacio",
+            title=f"Acceso aprobado a {space.name}",
+            body="Ya puedes entrar al chat y ver la comunidad.",
+            link=_space_path(space),
+            actor_id=auth.user.id,
+        )
+    else:
+        _notify(
+            session,
+            user_id=int(application.user_id),
+            kind="espacio",
+            title=f"Solicitud rechazada en {space.name}",
+            body="La administración revisó tu solicitud.",
+            link=_space_path(space),
+            actor_id=auth.user.id,
+        )
+    _audit(session, actor_id=auth.user.id, action=f"space.application.{status}", target_type=space.kind, target_id=space.id, detail=str(application.user_id))
+    session.commit()
+    return {"application": _space_application_payload(session, application), "space": _space_payload(session, space, auth.user.id, detail=True)}
+
+
+@router.get("/spaces/{space_id}/posts")
+def space_posts(
+    space_id: int,
+    auth: Auth | None = Depends(optional_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    viewer_id = auth.user.id if auth else None
+    space = _space_or_404(session, space_id)
+    _space_view(session, space, viewer_id)
+    rows = session.execute(
+        select(SpacePost)
+        .where(SpacePost.space_id == int(space.id), SpacePost.deleted_at.is_(None))
+        .order_by(SpacePost.created_at.desc(), SpacePost.id.desc())
+        .limit(60)
+    ).scalars().all()
+    return {"items": [_space_post_payload(session, row) for row in rows]}
+
+
+@router.post("/spaces/{space_id}/posts", status_code=201)
+def create_space_post(
+    space_id: int,
+    payload: SpacePostIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "space-post", 30)
+    space = _space_or_404(session, space_id)
+    _space_member_required(session, space, auth.user.id)
+    body = _clean_text(payload.body, limit=2000, label="La publicación")
+    post = SpacePost(
+        space_id=space.id,
+        user_id=auth.user.id,
+        body=body,
+        media_url=(payload.media_url or "").strip()[:255],
+        created_at=_utcnow(),
+    )
+    session.add(post)
+    _audit(session, actor_id=auth.user.id, action="space.post", target_type=space.kind, target_id=space.id)
+    session.commit()
+    return {"post": _space_post_payload(session, post)}
+
+
+@router.get("/spaces/{space_id}/messages")
+def space_messages(
+    space_id: int,
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    member = _space_member_required(session, space, auth.user.id)
+    rows = session.execute(
+        select(SpaceMessage)
+        .where(SpaceMessage.space_id == int(space.id), SpaceMessage.deleted_at.is_(None))
+        .order_by(SpaceMessage.created_at.asc(), SpaceMessage.id.asc())
+        .limit(200)
+    ).scalars().all()
+    member.last_read_at = _utcnow()
+    session.commit()
+    return {
+        "space": _space_payload(session, space, auth.user.id, detail=False),
+        "items": [_space_message_payload(session, row, auth.user.id) for row in rows],
+    }
+
+
+@router.post("/spaces/{space_id}/messages", status_code=201)
+def send_space_message(
+    space_id: int,
+    payload: SpaceMessageIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "space-message", 60)
+    space = _space_or_404(session, space_id)
+    member = _space_member_required(session, space, auth.user.id)
+    body = _clean_text(payload.body, limit=2000, label="El mensaje")
+    message = SpaceMessage(
+        space_id=space.id,
+        user_id=auth.user.id,
+        body=body,
+        created_at=_utcnow(),
+    )
+    session.add(message)
+    member.last_read_at = _utcnow()
+    _audit(session, actor_id=auth.user.id, action="space.message", target_type=space.kind, target_id=space.id)
+    session.commit()
+    return {"message": _space_message_payload(session, message, auth.user.id)}
+
+
+@router.post("/spaces/{space_id}/read")
+def read_space(
+    space_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    space = _space_or_404(session, space_id)
+    member = _space_member_required(session, space, auth.user.id)
+    member.last_read_at = _utcnow()
+    session.commit()
+    return {"ok": True}
+
+# --------------------------------------------------------------------------- #
+# Tournaments
+# --------------------------------------------------------------------------- #
+@router.get("/tournaments")
+def tournaments(
+    request: Request, session: Session = Depends(get_session)
+) -> dict:
+    auth = optional_user(request, session)
+    viewer = auth.user if auth else None
+    rows = session.execute(
+        select(Tournament)
+        .where(Tournament.status != "draft")
+        .order_by(Tournament.starts_at.asc().nulls_last(), Tournament.id.desc())
+        .limit(50)
+    ).scalars().all()
+    return {"items": [_tournament_card(session, row, viewer) for row in rows]}
+
+
+@router.post("/tournaments/{tournament_id}/register")
+def register_tournament(
+    tournament_id: int,
+    payload: TournamentRegisterIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    tournament = session.get(Tournament, int(tournament_id))
+    if tournament is None or tournament.status != "open":
+        raise _error("no_abierto", "El torneo no esta abierto para inscripcion.", 409)
+    count = int(
+        session.execute(
+            select(func.count())
+            .select_from(TournamentParticipant)
+            .where(
+                TournamentParticipant.tournament_id == tournament.id,
+                TournamentParticipant.status != "cancelled",
+            )
+        ).scalar_one()
+    )
+    if count >= int(tournament.max_participants or 0):
+        raise _error("lleno", "El torneo ya esta completo.", 409)
+    existing = session.execute(
+        select(TournamentParticipant).where(
+            TournamentParticipant.tournament_id == tournament.id,
+            TournamentParticipant.user_id == auth.user.id,
+        )
+    ).scalar_one_or_none()
+    if existing is not None and existing.status != "cancelled":
+        raise _error("ya_inscrito", "Ya estas inscrito en este torneo.", 409)
+    if existing is None:
+        existing = TournamentParticipant(
+            tournament_id=tournament.id,
+            user_id=auth.user.id,
+            team_name=" ".join(str(payload.team_name or "").split())[:60],
+            status="registered",
+            created_at=_utcnow(),
+        )
+        session.add(existing)
+    else:
+        existing.status = "registered"
+        existing.team_name = " ".join(str(payload.team_name or "").split())[:60]
+    _notify(
+        session,
+        user_id=auth.user.id,
+        kind="torneo",
+        title="Inscripcion confirmada",
+        body=f"Quedaste inscrito en {tournament.name}.",
+        link="/v2/torneos",
+        dedupe_key=f"tournament:{tournament.id}:{auth.user.id}",
+    )
+    _audit(session, actor_id=auth.user.id, action="tournament.register", target_type="tournament", target_id=tournament.id)
+    session.commit()
+    return {"ok": True, "tournament": _tournament_card(session, tournament, auth.user)}
+
+
+@router.delete("/tournaments/{tournament_id}/register")
+def unregister_tournament(
+    tournament_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    row = session.execute(
+        select(TournamentParticipant).where(
+            TournamentParticipant.tournament_id == int(tournament_id),
+            TournamentParticipant.user_id == auth.user.id,
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        raise _error("no_inscrito", "No estas inscrito.", 404)
+    row.status = "cancelled"
+    _audit(session, actor_id=auth.user.id, action="tournament.unregister", target_type="tournament", target_id=tournament_id)
+    session.commit()
+    return {"ok": True}
+
+
+# --------------------------------------------------------------------------- #
+# Support tickets
+# --------------------------------------------------------------------------- #
+@router.get("/support/tickets")
+def my_tickets(
+    auth: Auth = Depends(auth_required), session: Session = Depends(get_session)
+) -> dict:
+    rows = session.execute(
+        select(SupportTicket)
+        .where(SupportTicket.user_id == auth.user.id)
+        .order_by(SupportTicket.updated_at.desc())
+        .limit(50)
+    ).scalars().all()
+    return {"items": [_ticket_card(session, row) for row in rows]}
+
+
+@router.post("/support/tickets", status_code=201)
+def create_ticket(
+    payload: TicketIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "ticket", 5)
+    subject = _clean_text(payload.subject, limit=120, label="El asunto")
+    body = _clean_text(payload.body, limit=2000, label="El mensaje")
+    ticket = SupportTicket(
+        user_id=auth.user.id,
+        subject=subject,
+        category=(payload.category or "general")[:32],
+        priority=(payload.priority or "normal")[:16],
+        status="open",
+        created_at=_utcnow(),
+        updated_at=_utcnow(),
+    )
+    session.add(ticket)
+    session.flush()
+    session.add(
+        SupportMessage(
+            ticket_id=ticket.id,
+            author_id=auth.user.id,
+            body=body,
+            is_staff=False,
+            created_at=_utcnow(),
+        )
+    )
+    _notify(
+        session,
+        user_id=auth.user.id,
+        kind="soporte",
+        title="Ticket recibido",
+        body=f"Recibimos tu solicitud #{ticket.id}.",
+        link="/v2/soporte",
+        dedupe_key=f"ticket-open:{ticket.id}",
+    )
+    _audit(session, actor_id=auth.user.id, action="support.create", target_type="ticket", target_id=ticket.id)
+    session.commit()
+    return {"ok": True, "ticket": _ticket_card(session, ticket, detail=True)}
+
+
+@router.get("/support/tickets/{ticket_id}")
+def ticket_detail(
+    ticket_id: int,
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    ticket = session.get(SupportTicket, int(ticket_id))
+    if ticket is None or ticket.user_id != auth.user.id:
+        raise _error("no_encontrada", "Ese ticket no existe.", 404)
+    return {"ticket": _ticket_card(session, ticket, detail=True)}
+
+
+@router.post("/support/tickets/{ticket_id}/messages", status_code=201)
+def ticket_message(
+    ticket_id: int,
+    payload: TicketMessageIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    ticket = session.get(SupportTicket, int(ticket_id))
+    if ticket is None or ticket.user_id != auth.user.id:
+        raise _error("no_encontrada", "Ese ticket no existe.", 404)
+    if ticket.status == "closed":
+        raise _error("cerrado", "El ticket esta cerrado.", 409)
+    body = _clean_text(payload.body, limit=2000, label="El mensaje")
+    session.add(
+        SupportMessage(
+            ticket_id=ticket.id,
+            author_id=auth.user.id,
+            body=body,
+            is_staff=False,
+            created_at=_utcnow(),
+        )
+    )
+    ticket.status = "open"
+    ticket.updated_at = _utcnow()
+    session.commit()
+    return {"ok": True, "ticket": _ticket_card(session, ticket, detail=True)}
+
+
+@router.get("/support/status")
+def support_status(session: Session = Depends(get_session)) -> dict:
+    open_tickets = int(
+        session.execute(
+            select(func.count())
+            .select_from(SupportTicket)
+            .where(SupportTicket.status.in_(("open", "pending")))
+        ).scalar_one()
+    )
+    return {
+        "status": "ok",
+        "open_tickets": open_tickets,
+        "channels": [
+            {"key": "tickets", "label": "Tickets", "available": True},
+            {"key": "faq", "label": "Preguntas frecuentes", "available": True},
+            {"key": "chat", "label": "Chat en vivo", "available": False, "reason": "Requiere un proveedor de mensajeria externo."},
+        ],
+    }
+
+
+# --------------------------------------------------------------------------- #
+# Tools, services and reports
+# --------------------------------------------------------------------------- #
+@router.get("/tools")
+def tools() -> dict:
+    return {
+        "items": [
+            {
+                "key": "uid",
+                "name": "Consultar UID",
+                "description": "Consulta el perfil publico de Free Fire con la fuente configurada.",
+                "available": True,
+                "mode": "server",
+            },
+            {
+                "key": "nick",
+                "name": "Generador de nicks",
+                "description": "Combina nombre, estilo y sufijo; se ejecuta en el navegador.",
+                "available": True,
+                "mode": "client",
+            },
+            {
+                "key": "latency",
+                "name": "Latencia del servidor",
+                "description": "Mide el tiempo de respuesta de GRIID, no el ping del juego.",
+                "available": True,
+                "mode": "server",
+            },
+            {
+                "key": "cache",
+                "name": "Limpiar cache local",
+                "description": "Borra datos temporales de la SPA en este navegador.",
+                "available": True,
+                "mode": "client",
+            },
+        ]
+    }
+
+
+@router.post("/tools/uid")
+def uid_lookup(
+    payload: UidIn,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "uid", 20)
+    from .galaxy import get_galaxy_service
+    from .validation import ValidationError, normalize_uid
+
+    try:
+        uid = normalize_uid(payload.uid)
+    except ValidationError as exc:
+        raise _error("uid_invalido", exc.message, 422) from exc
+    service = get_galaxy_service()
+    try:
+        fetch, cache_info = service.fetch_profile(
+            uid, str(payload.region or "").strip().upper()
+        )
+    except Exception as exc:
+        raise _error("fuente_error", f"La fuente no respondio: {type(exc).__name__}.", 503) from exc
+    return {
+        "uid": uid,
+        "source": service.source.describe(),
+        "cache": cache_info,
+        "fetch": fetch.to_dict(),
+    }
+
+
+@router.get("/tools/ping")
+def tools_ping() -> dict:
+    now = _utcnow()
+    return {"ok": True, "server_time": now.isoformat(), "timezone": "UTC"}
+
+
+@router.get("/services")
+def services() -> dict:
+    return {
+        "items": [
+            {
+                "key": "portal",
+                "name": "Portal de servicios",
+                "description": "Solicitudes, consultas y retiros del portal publico.",
+                "href": "/portal",
+                "status": "available",
+            },
+            {
+                "key": "vendedores",
+                "name": "Vendedores verificados",
+                "description": "Acceso profesional para revendedores con clave propia.",
+                "href": "/vendedores",
+                "status": "available",
+            },
+            {
+                "key": "torneos",
+                "name": "Torneos",
+                "description": "Inscripciones y gestion de torneos desde GRIID 2.0.",
+                "href": "/v2/torneos",
+                "status": "available",
+            },
+            {
+                "key": "soporte",
+                "name": "Soporte",
+                "description": "Tickets con seguimiento y respuesta administrativa.",
+                "href": "/v2/soporte",
+                "status": "available",
+            },
+            {
+                "key": "herramientas",
+                "name": "Herramientas del jugador",
+                "description": "Consulta UID, generador de nicks y utilidades locales.",
+                "href": "/v2/herramientas",
+                "status": "available",
+            },
+        ]
+    }
+
+
+@router.post("/reports", status_code=201)
+def create_report(
+    payload: ReportIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    target_type = str(payload.target_type or "").strip().lower()
+    if target_type not in {"post", "user", "message", "story"}:
+        raise _error("tipo_invalido", "Tipo de reporte no soportado.", 422)
+    details = " ".join(str(payload.details or "").split())[:500]
+    report = ContentReport(
+        reporter_id=auth.user.id,
+        target_type=target_type,
+        target_id=int(payload.target_id),
+        reason=str(payload.reason or "otro")[:40],
+        details=details,
+        status="open",
+        created_at=_utcnow(),
+    )
+    session.add(report)
+    _audit(session, actor_id=auth.user.id, action="report.create", target_type=target_type, target_id=report.target_id)
+    session.commit()
+    return {"ok": True, "report_id": report.id}
+
+
+# --------------------------------------------------------------------------- #
+# Administration
+# --------------------------------------------------------------------------- #
+def _parse_dt(raw: str | None) -> dt.datetime | None:
+    if not raw:
+        return None
+    try:
+        value = dt.datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise _error("fecha_invalida", "La fecha no tiene formato ISO.", 422) from exc
+    return value if value.tzinfo else value.replace(tzinfo=dt.timezone.utc)
+
+
+def _count(session: Session, model) -> int:
+    return int(session.execute(select(func.count()).select_from(model)).scalar_one())
+
+
+@router.get("/admin/metrics")
+def admin_metrics(
+    auth: AdminAuth = Depends(admin_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    credits_total = int(
+        session.execute(select(func.coalesce(func.sum(User.credits_balance), 0))).scalar_one()
+    )
+    return {
+        "users": _count(session, User),
+        "posts": _count(session, SocialPost),
+        "comments": _count(session, PostComment),
+        "stories": _count(session, Story),
+        "conversations": _count(session, Conversation),
+        "messages": _count(session, ChatMessage),
+        "tournaments": _count(session, Tournament),
+        "tickets": _count(session, SupportTicket),
+        "open_tickets": int(
+            session.execute(
+                select(func.count())
+                .select_from(SupportTicket)
+                .where(SupportTicket.status.in_(("open", "pending")))
+            ).scalar_one()
+        ),
+        "rewards": _count(session, RewardItem),
+        "redemptions": _count(session, RewardRedemption),
+        "reports": _count(session, ContentReport),
+        "open_reports": int(
+            session.execute(
+                select(func.count())
+                .select_from(ContentReport)
+                .where(ContentReport.status == "open")
+            ).scalar_one()
+        ),
+        "credits_total": credits_total,
+        "payments": plans.payment_mode(),
+        "checkout_enabled": plans.checkout_enabled(),
+    }
+
+
+@router.get("/admin/users")
+def admin_users(
+    q: str = Query("", max_length=80),
+    limit: int = Query(100, ge=1, le=300),
+    auth: AdminAuth = Depends(admin_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    stmt = select(User)
+    if q.strip():
+        like = f"%{q.strip()}%"
+        stmt = stmt.where(
+            or_(User.email.ilike(like), User.display_name.ilike(like), User.squad.ilike(like))
+        )
+    rows = session.execute(stmt.order_by(User.id.desc()).limit(limit)).scalars().all()
+    return {
+        "items": [
+            {
+                **_self_user(row),
+                "is_moderator": bool(row.is_moderator),
+                "muted_until": _iso(row.muted_until),
+            }
+            for row in rows
+        ]
+    }
+
+
+@router.post("/admin/users/{user_id}/moderate")
+def admin_moderate_user(
+    user_id: int,
+    payload: ModerateIn,
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    target = session.get(User, int(user_id))
+    if target is None:
+        raise _error("no_existe", "Esa cuenta no existe.", 404)
+    action = str(payload.action or "").strip().lower()
+    reason = " ".join(str(payload.reason or "").split())[:200]
+    if action == "mute":
+        if int(payload.hours) <= 0:
+            raise _error("duracion", "Indica una duracion positiva.", 422)
+        target.muted_until = _utcnow() + dt.timedelta(hours=int(payload.hours))
+        target.mute_reason = reason or "Sin motivo declarado"
+    elif action == "unmute":
+        target.muted_until = None
+        target.mute_reason = ""
+    elif action == "verify":
+        target.is_verified = True
+    elif action == "unverify":
+        target.is_verified = False
+    elif action == "moderator":
+        target.is_moderator = True
+    elif action == "unmoderator":
+        target.is_moderator = False
+    else:
+        raise _error("accion_invalida", "Accion de moderacion no soportada.", 422)
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=auth.operator_id,
+        action=f"admin.user.{action}",
+        target_type="user",
+        target_id=target.id,
+        detail=reason,
+    )
+    _notify(
+        session,
+        user_id=target.id,
+        kind="moderacion",
+        title="Actualizacion de tu cuenta",
+        body=f"Moderacion aplico: {action}.",
+        link="/v2/cuenta",
+        dedupe_key=f"mod:{target.id}:{action}:{int(_utcnow().timestamp())}",
+    )
+    session.commit()
+    return {"ok": True, "user": _self_user(target)}
+
+
+@router.get("/admin/reports")
+def admin_reports(
+    status: str = Query("", max_length=16),
+    auth: AdminAuth = Depends(admin_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    stmt = select(ContentReport)
+    if status:
+        stmt = stmt.where(ContentReport.status == status)
+    rows = session.execute(
+        stmt.order_by(ContentReport.created_at.desc()).limit(200)
+    ).scalars().all()
+    return {
+        "items": [
+            {
+                "id": int(row.id),
+                "target_type": row.target_type,
+                "target_id": int(row.target_id),
+                "reason": row.reason,
+                "details": row.details or "",
+                "status": row.status,
+                "created_at": _iso(row.created_at),
+                "reporter": _actor_card(session, row.reporter_id),
+                "resolution": row.resolution or "",
+            }
+            for row in rows
+        ]
+    }
+
+
+@router.post("/admin/reports/{report_id}/resolve")
+def admin_resolve_report(
+    report_id: int,
+    payload: ResolveReportIn,
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    report = session.get(ContentReport, int(report_id))
+    if report is None:
+        raise _error("no_existe", "Ese reporte no existe.", 404)
+    status = str(payload.status or "resolved").lower()
+    if status not in REPORT_STATUSES:
+        raise _error("estado_invalido", "Estado de reporte no soportado.", 422)
+    report.status = status
+    report.resolution = " ".join(str(payload.resolution or "").split())[:280]
+    report.resolved_at = _utcnow()
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=auth.operator_id,
+        action="admin.report.resolve",
+        target_type="report",
+        target_id=report.id,
+        detail=report.resolution,
+    )
+    session.commit()
+    return {"ok": True}
+
+
+@router.get("/admin/rewards")
+def admin_rewards(
+    auth: AdminAuth = Depends(admin_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _ensure_reward_catalog(session)
+    rows = session.execute(select(RewardItem).order_by(RewardItem.id.asc())).scalars().all()
+    return {"items": [_reward_card(row) for row in rows]}
+
+
+@router.post("/admin/rewards", status_code=201)
+def admin_create_reward(
+    payload: RewardIn,
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    key = "".join(ch for ch in str(payload.key or "").lower() if ch.isalnum() or ch in "-_")[:48]
+    if not key:
+        raise _error("clave_invalida", "La clave es obligatoria.", 422)
+    if session.execute(select(RewardItem.id).where(RewardItem.key == key)).scalar_one_or_none() is not None:
+        raise _error("duplicada", "Ya existe una recompensa con esa clave.", 409)
+    item = RewardItem(
+        key=key,
+        name=_clean_text(payload.name, limit=80, label="El nombre"),
+        description=" ".join(str(payload.description or "").split())[:280],
+        cost_credits=max(0, int(payload.cost_credits)),
+        kind=str(payload.kind or "badge")[:24],
+        payload=str(payload.payload or "")[:120],
+        stock=int(payload.stock),
+        active=bool(payload.active),
+    )
+    session.add(item)
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=auth.operator_id,
+        action="admin.reward.create",
+        target_type="reward",
+        detail=key,
+    )
+    session.commit()
+    return {"ok": True, "item": _reward_card(item)}
+
+
+@router.patch("/admin/rewards/{item_id}")
+def admin_update_reward(
+    item_id: int,
+    payload: RewardUpdate,
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    item = session.get(RewardItem, int(item_id))
+    if item is None:
+        raise _error("no_existe", "Esa recompensa no existe.", 404)
+    for field in ("name", "description", "kind", "payload", "active", "cost_credits", "stock"):
+        value = getattr(payload, field)
+        if value is not None:
+            setattr(item, field, value)
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=auth.operator_id,
+        action="admin.reward.update",
+        target_type="reward",
+        target_id=item.id,
+    )
+    session.commit()
+    return {"ok": True, "item": _reward_card(item)}
+
+
+@router.get("/admin/tournaments")
+def admin_tournaments(
+    auth: AdminAuth = Depends(admin_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    rows = session.execute(
+        select(Tournament).order_by(Tournament.id.desc()).limit(100)
+    ).scalars().all()
+    return {"items": [_tournament_card(session, row, None) for row in rows]}
+
+
+@router.post("/admin/tournaments", status_code=201)
+def admin_create_tournament(
+    payload: TournamentIn,
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    slug = "".join(
+        ch for ch in str(payload.slug or "").lower() if ch.isalnum() or ch == "-"
+    )[:64]
+    if not slug:
+        raise _error("slug_invalido", "El slug es obligatorio.", 422)
+    if payload.status not in TOURNAMENT_STATUSES:
+        raise _error("estado_invalido", "Estado de torneo no soportado.", 422)
+    if session.execute(
+        select(Tournament.id).where(Tournament.slug == slug)
+    ).scalar_one_or_none() is not None:
+        raise _error("duplicado", "Ya existe un torneo con ese slug.", 409)
+    tournament = Tournament(
+        slug=slug,
+        name=_clean_text(payload.name, limit=120, label="El nombre"),
+        description=" ".join(str(payload.description or "").split())[:1000],
+        mode=str(payload.mode or "squad")[:32],
+        max_participants=max(1, int(payload.max_participants)),
+        starts_at=_parse_dt(payload.starts_at),
+        status=payload.status,
+        created_by_id=None,
+        created_at=_utcnow(),
+    )
+    session.add(tournament)
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=auth.operator_id,
+        action="admin.tournament.create",
+        target_type="tournament",
+        detail=slug,
+    )
+    session.commit()
+    return {"ok": True, "tournament": _tournament_card(session, tournament, None)}
+
+
+@router.patch("/admin/tournaments/{tournament_id}")
+def admin_update_tournament(
+    tournament_id: int,
+    payload: TournamentUpdate,
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    tournament = session.get(Tournament, int(tournament_id))
+    if tournament is None:
+        raise _error("no_existe", "Ese torneo no existe.", 404)
+    if payload.name is not None:
+        tournament.name = _clean_text(payload.name, limit=120, label="El nombre")
+    if payload.description is not None:
+        tournament.description = " ".join(payload.description.split())[:1000]
+    if payload.mode is not None:
+        tournament.mode = payload.mode[:32]
+    if payload.max_participants is not None:
+        tournament.max_participants = max(1, int(payload.max_participants))
+    if payload.starts_at is not None:
+        tournament.starts_at = _parse_dt(payload.starts_at)
+    if payload.status is not None:
+        if payload.status not in TOURNAMENT_STATUSES:
+            raise _error("estado_invalido", "Estado de torneo no soportado.", 422)
+        tournament.status = payload.status
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=auth.operator_id,
+        action="admin.tournament.update",
+        target_type="tournament",
+        target_id=tournament.id,
+    )
+    session.commit()
+    return {"ok": True, "tournament": _tournament_card(session, tournament, None)}
+
+
+@router.get("/admin/tickets")
+def admin_tickets(
+    status: str = Query("", max_length=16),
+    auth: AdminAuth = Depends(admin_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    stmt = select(SupportTicket)
+    if status:
+        stmt = stmt.where(SupportTicket.status == status)
+    rows = session.execute(
+        stmt.order_by(SupportTicket.updated_at.desc()).limit(100)
+    ).scalars().all()
+    return {"items": [_ticket_card(session, row) for row in rows]}
+
+
+@router.get("/admin/tickets/{ticket_id}")
+def admin_ticket_detail(
+    ticket_id: int,
+    auth: AdminAuth = Depends(admin_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    ticket = session.get(SupportTicket, int(ticket_id))
+    if ticket is None:
+        raise _error("no_existe", "Ese ticket no existe.", 404)
+    return {"ticket": _ticket_card(session, ticket, detail=True)}
+
+
+@router.post("/admin/tickets/{ticket_id}/reply", status_code=201)
+def admin_ticket_reply(
+    ticket_id: int,
+    payload: TicketMessageIn,
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    ticket = session.get(SupportTicket, int(ticket_id))
+    if ticket is None:
+        raise _error("no_existe", "Ese ticket no existe.", 404)
+    body = _clean_text(payload.body, limit=2000, label="La respuesta")
+    session.add(
+        SupportMessage(
+            ticket_id=ticket.id,
+            author_id=None,
+            body=body,
+            is_staff=True,
+            created_at=_utcnow(),
+        )
+    )
+    ticket.status = "pending"
+    ticket.updated_at = _utcnow()
+    _notify(
+        session,
+        user_id=ticket.user_id,
+        kind="soporte",
+        title="Respuesta de soporte",
+        body=f"Tu ticket #{ticket.id} tiene una respuesta.",
+        link="/v2/soporte",
+        dedupe_key=f"ticket-reply:{ticket.id}:{int(_utcnow().timestamp())}",
+    )
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=auth.operator_id,
+        action="admin.ticket.reply",
+        target_type="ticket",
+        target_id=ticket.id,
+    )
+    session.commit()
+    return {"ok": True, "ticket": _ticket_card(session, ticket, detail=True)}
+
+
+@router.patch("/admin/tickets/{ticket_id}")
+def admin_ticket_status(
+    ticket_id: int,
+    payload: TicketStatusIn,
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    ticket = session.get(SupportTicket, int(ticket_id))
+    if ticket is None:
+        raise _error("no_existe", "Ese ticket no existe.", 404)
+    status = str(payload.status or "").lower()
+    if status not in TICKET_STATUSES:
+        raise _error("estado_invalido", "Estado de ticket no soportado.", 422)
+    ticket.status = status
+    ticket.updated_at = _utcnow()
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=auth.operator_id,
+        action="admin.ticket.status",
+        target_type="ticket",
+        target_id=ticket.id,
+        detail=status,
+    )
+    session.commit()
+    return {"ok": True}
+
+
+@router.get("/admin/audit")
+def admin_audit(
+    auth: AdminAuth = Depends(admin_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    rows = session.execute(
+        select(PlatformAudit).order_by(PlatformAudit.id.desc()).limit(200)
+    ).scalars().all()
+    return {
+        "items": [
+            {
+                "id": int(row.id),
+                "actor_id": row.actor_id,
+                "operator_id": row.operator_id,
+                "action": row.action,
+                "target_type": row.target_type,
+                "target_id": row.target_id,
+                "detail": row.detail,
+                "created_at": _iso(row.created_at),
+            }
+            for row in rows
+        ]
+    }
+
+

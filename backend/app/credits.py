@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import uuid
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -38,8 +39,9 @@ from . import clips
 from . import sessions
 from .config import settings
 from .db import AdClaim, CreditLedger, SessionLocal, User, begin_immediate
-from .domain import RequestSource
-from .service import submit_request
+from .domain import RequestSource, RequestStatus
+from .operation_state import transition_request
+from .service import BillingRejected, submit_request
 
 #: Etiqueta que marca un payload como token de anuncio. El nombre evita la
 #: palabra "token" a proposito: es un rotulo de formato, no un secreto, y no
@@ -266,6 +268,130 @@ def can_send(user: User, *, now: dt.datetime | None = None) -> tuple[bool, str, 
     return True, "", 0
 
 
+class _CreditCharge:
+    """Charge one web send inside the operation's transaction.
+
+    The callback is invoked by :func:`app.service.submit_request` after the
+    request row exists but before the transaction commits. Revalidating here
+    (under ``BEGIN IMMEDIATE``) closes the pre-check/charge race.
+    """
+
+    def __init__(self, user: User, *, cost: int, moment: dt.datetime) -> None:
+        self.user = user
+        self.cost = cost
+        self.moment = moment
+        self.charged = False
+        self.operation_id = ""
+        self.previous_balance = int(user.credits_balance or 0)
+        self.previous_last_send = user.last_send_at
+        self.previous_sends = int(user.sends_today or 0)
+        self.previous_day = user.send_day or ""
+
+    def __call__(self, session: Session, request) -> None:
+        remaining = cooldown_remaining(self.user, now=self.moment)
+        if int(self.user.credits_balance or 0) < self.cost:
+            raise BillingRejected(
+                "creditos_insuficientes",
+                f"Necesitas {self.cost} creditos para un envio.",
+                402,
+            )
+        if remaining > 0:
+            raise BillingRejected(
+                "cooldown_activo",
+                f"Debes esperar {remaining} segundos antes del proximo envio.",
+                429,
+            )
+        if not clips.has_pass(self.user, now=self.moment) and sends_used_today(
+            self.user, now=self.moment
+        ) >= int(settings.max_sends_per_day):
+            raise BillingRejected(
+                "limite_diario",
+                f"Has alcanzado el limite de {int(settings.max_sends_per_day)} envios hoy.",
+                429,
+            )
+
+        self.operation_id = f"op-{request.id}"
+        self.user.credits_balance = int(self.user.credits_balance or 0) - self.cost
+        self.user.last_send_at = self.moment
+        self.user.sends_today = sends_used_today(self.user, now=self.moment) + 1
+        self.user.send_day = _today(self.moment)
+        _ledger(
+            session,
+            self.user,
+            reason="free_send",
+            amount=-self.cost,
+            reference=self.operation_id,
+        )
+        self.charged = True
+
+
+def _result_for_request(
+    user: User,
+    request,
+    *,
+    cost: int,
+    likes: int,
+    replayed: bool = False,
+) -> dict:
+    """Honest view of a persisted operation for the account page."""
+    status = str(getattr(request, "status", "") or "")
+    confirmed = bool(getattr(request, "is_confirmed", False))
+    observed = getattr(request, "likes_added", None)
+    return {
+        "accepted": status not in {RequestStatus.RECHAZADO.value, RequestStatus.CANCELADO.value},
+        "uid": getattr(request, "uid", ""),
+        "region": getattr(request, "region", "") or "",
+        "likes": likes,
+        "cost": cost,
+        "credits_balance": int(user.credits_balance or 0),
+        "cooldown_seconds": int(settings.send_cooldown_seconds),
+        "sends_today": int(user.sends_today or 0),
+        "max_sends_per_day": int(settings.max_sends_per_day),
+        "operation_id": f"op-{getattr(request, 'id', '')}",
+        "status": status,
+        "simulated": status == RequestStatus.SIMULADO.value,
+        "confirmed": confirmed,
+        "delivered_likes": int(observed or 0) if confirmed else 0,
+        "observed_likes": int(observed or 0) if observed is not None else None,
+        "uncertain": status == RequestStatus.INCIERTO.value,
+        "replayed": replayed,
+    }
+
+
+def _refund_definite_failure(
+    session: Session,
+    user: User,
+    request,
+    charge: _CreditCharge,
+) -> None:
+    """Compensate a clean, definite failure with an immutable ledger reversal."""
+    begin_immediate(session)
+    try:
+        user.credits_balance = int(user.credits_balance or 0) + charge.cost
+        user.last_send_at = charge.previous_last_send
+        user.sends_today = charge.previous_sends
+        user.send_day = charge.previous_day
+        _ledger(
+            session,
+            user,
+            reason="free_send_reversal",
+            amount=charge.cost,
+            reference=charge.operation_id,
+        )
+        transition_request(
+            session,
+            request,
+            RequestStatus.REEMBOLSADO,
+            "Reembolso automatico: el proveedor confirmo un fallo definitivo.",
+            enforce=True,
+        )
+        session.flush()
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+
+
 def send_likes(
     session: Session,
     user: User,
@@ -273,28 +399,19 @@ def send_likes(
     uid: object,
     region: object,
     now: dt.datetime | None = None,
+    idempotency_key: str = "",
 ) -> dict:
-    """Ejecuta un envio gratuito: cobra 50 creditos y entrega 80 likes.
+    """Execute one free send: charge 50 credits and request 80 likes.
 
-    Orden de los pasos, todo dentro de una sola seccion critica:
-
-    1. Rechazar si falta saldo, si el cooldown sigue activo o si se agoto el
-       tope diario.
-    2. Descontar los creditos y avanzar el contador (aun sin confirmar).
-    3. Ejecutar el pipeline real (:func:`submit_request`), que aplica sus
-       propios limites y la puerta de despacho.
-    4. Si el pipeline **no** acepta, compensar: devolver los creditos y
-       restaurar el contador y el cooldown.
-
-    La compensacion es lo que hace que el cobro sea honesto: el usuario solo
-    paga por un envio que quedo registrado.
+    The charge and the ``LikeRequest`` row commit together. The provider call
+    happens afterwards; only a *definite* provider failure is refunded.
+    An uncertain outcome is never refunded automatically because it may have
+    been delivered.
     """
     moment = now or _utcnow()
     cost = max(0, int(settings.send_cost_credits))
     likes = max(0, int(settings.send_likes))
 
-    # El pre-chequeo es barato y da el mensaje preciso; la garantia real es la
-    # comprobacion repetida bajo el bloqueo, mas abajo.
     allowed, reason, remaining = can_send(user, now=moment)
     if not allowed:
         if reason == "creditos_insuficientes":
@@ -315,53 +432,9 @@ def send_likes(
             429,
         )
 
-    begin_immediate(session)
-    try:
-        # Bajo el bloqueo de escritura: revalidar, no confiar en el pre-chequeo.
-        fresh_remaining = cooldown_remaining(user, now=moment)
-        if int(user.credits_balance or 0) < cost:
-            session.rollback()
-            raise CreditError(
-                "creditos_insuficientes",
-                f"Necesitas {cost} creditos para un envio.",
-                402,
-            )
-        if fresh_remaining > 0:
-            session.rollback()
-            raise CreditError(
-                "cooldown_activo",
-                f"Debes esperar {fresh_remaining} segundos antes del proximo envio.",
-                429,
-            )
-        if not clips.has_pass(user, now=moment) and sends_used_today(
-            user, now=moment
-        ) >= int(settings.max_sends_per_day):
-            session.rollback()
-            raise CreditError(
-                "limite_diario",
-                f"Has alcanzado el limite de {int(settings.max_sends_per_day)} envios hoy.",
-                429,
-            )
-
-        # Reserva optimista: se escribe ahora y se compensa si el envio falla.
-        previous_balance = int(user.credits_balance or 0)
-        previous_last_send = user.last_send_at
-        previous_sends = int(user.sends_today or 0)
-        previous_day = user.send_day or ""
-
-        user.credits_balance = previous_balance - cost
-        user.last_send_at = moment
-        user.sends_today = sends_used_today(user, now=moment) + 1
-        user.send_day = _today(moment)
-        _ledger(session, user, reason="free_send", amount=-cost, reference=str(uid)[:64])
-        session.flush()
-        session.commit()
-    except CreditError:
-        raise
-    except Exception:
-        session.rollback()
-        raise
-
+    key = str(idempotency_key or "").strip()[:40]
+    operation_key = f"web:{user.id}:{key}" if key else f"web:{user.id}:{moment.timestamp()}:{uuid.uuid4().hex[:12]}"
+    charge = _CreditCharge(user, cost=cost, moment=moment)
     result = submit_request(
         session,
         uid=uid,
@@ -369,49 +442,39 @@ def send_likes(
         amount=likes,
         source=RequestSource.PUBLIC_PORTAL,
         actor=f"user:{user.id}",
+        idempotency_key=operation_key,
         uid_cooldown_seconds=settings.target_cooldown_seconds,
-        # El usuario solo tiene que dar su UID: la region es opcional y, si no
-        # la declara, se guarda como "no declarada" en vez de adivinarla.
         region_optional=True,
+        billing=charge,
     )
 
+    if result.rejection_code == "idempotencia_duplicada":
+        return _result_for_request(
+            user,
+            result.request,
+            cost=cost,
+            likes=likes,
+            replayed=True,
+        )
+
     if not result.accepted:
-        # Compensar: el usuario no debe pagar por un envio no aceptado.
-        begin_immediate(session)
-        try:
-            user.credits_balance = previous_balance
-            user.last_send_at = previous_last_send
-            user.sends_today = previous_sends
-            user.send_day = previous_day
-            _ledger(
-                session,
-                user,
-                reason="free_send_reversal",
-                amount=cost,
-                reference=str(uid)[:64],
-            )
-            session.flush()
-            session.commit()
-        except Exception:
-            session.rollback()
-            raise
         raise CreditError(
             result.rejection_code or "envio_rechazado",
             result.rejection_message or "El envio no fue aceptado.",
             429,
         )
 
-    return {
-        "accepted": True,
-        "uid": result.request.uid if result.request else str(uid),
-        "region": (result.request.region if result.request else str(region)) or "",
-        "likes": likes,
-        "cost": cost,
-        "credits_balance": int(user.credits_balance or 0),
-        "cooldown_seconds": int(settings.send_cooldown_seconds),
-        "sends_today": int(user.sends_today or 0),
-        "max_sends_per_day": int(settings.max_sends_per_day),
-    }
+    request = result.request
+    status = str(getattr(request, "status", "") or "")
+    if status == RequestStatus.FALLIDO.value and not result.uncertain:
+        _refund_definite_failure(session, user, request, charge)
+        raise CreditError(
+            "envio_fallido",
+            "El proveedor confirmo un fallo definitivo; los creditos fueron reembolsados.",
+            502,
+        )
+
+    return _result_for_request(user, request, cost=cost, likes=likes)
 
 
 __all__ = [

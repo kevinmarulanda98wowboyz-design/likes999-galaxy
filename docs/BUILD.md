@@ -36,6 +36,7 @@ Copia `.env.example` a `.env` (ignorado por git) y rellena los valores. Ver
 |---|---|---|
 | `LIKES999_ENV` | `dev` | `dev` o `production`. En `production` se exige configuración segura |
 | `LIKES999_DATABASE_URL` | `sqlite:///./likes999.db` | DSN de SQLAlchemy |
+| `LIKES999_UPLOADS_DIR` | vacío | Directorio físico de media; vacío usa `backend/app/static/uploads`; en VPS `/data/uploads` con UID/GID `10001`. |
 | `LIKES999_ALLOWED_REGIONS` | `BR,SAC,US,NA` | Allowlist de regiones |
 | `LIKES999_PROVIDER` | `simulated` | Adaptador activo |
 | `LIKES999_DRY_RUN` | `true` | Fuerza modo simulación |

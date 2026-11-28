@@ -89,6 +89,13 @@ class Settings:
         )
     )
 
+    #: Directorio fisico de los archivos subidos por usuarios. Vacio conserva
+    #: ``backend/app/static/uploads`` (desarrollo); en el VPS se configura con
+    #: ``/data/uploads``, dentro del volumen persistente que ya monta la app.
+    uploads_dir: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_UPLOADS_DIR", "").strip()
+    )
+
     #: Secret pepper used to HMAC-hash API keys before storage. Mandatory in
     #: production: without it a database leak would expose keys directly.
     api_key_pepper: str = field(
@@ -379,7 +386,8 @@ class Settings:
     session_cookie_secure: bool = field(
         default_factory=lambda: _env_bool(
             "LIKES999_SESSION_COOKIE_SECURE",
-            os.environ.get("LIKES999_ENV", "dev").strip().lower() != "dev",
+            os.environ.get("LIKES999_ENV", "dev").strip().lower()
+            not in ("dev", "development", "local"),
         )
     )
 
@@ -403,6 +411,72 @@ class Settings:
     hsts_include_subdomains: bool = field(
         default_factory=lambda: _env_bool("LIKES999_HSTS_INCLUDE_SUBDOMAINS", False)
     )
+
+    # ------------------------------------------------------------------ #
+    # Recuperación de contraseña por correo
+    # ------------------------------------------------------------------ #
+    #: Proveedor transaccional. ``smtp`` es la unica integracion implementada;
+    #: vacio desactiva la recuperacion y la API responde 503 (fail-closed).
+    #: No se inventa un proveedor ni se simula un envio.
+    email_provider: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_EMAIL_PROVIDER", "").strip().lower()
+    )
+    email_from: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_EMAIL_FROM", "").strip()
+    )
+    smtp_host: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_SMTP_HOST", "").strip()
+    )
+    smtp_port: int = field(
+        default_factory=lambda: _env_int("LIKES999_SMTP_PORT", 587)
+    )
+    smtp_username: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_SMTP_USERNAME", "").strip()
+    )
+    smtp_password: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_SMTP_PASSWORD", "")
+    )
+    #: ``starttls`` (587), ``ssl`` (465) o ``none``. En produccion solo se
+    #: aceptan los dos primeros para no enviar credenciales en claro.
+    smtp_security: str = field(
+        default_factory=lambda: os.environ.get(
+            "LIKES999_SMTP_SECURITY", "starttls"
+        ).strip().lower()
+    )
+    smtp_timeout_seconds: float = field(
+        default_factory=lambda: _env_float("LIKES999_SMTP_TIMEOUT", 10.0)
+    )
+
+    #: Pepper para HMAC del codigo de seis digitos. Si falta se usa el secreto
+    #: de sesion (obligatorio en produccion), nunca se guarda el codigo en claro.
+    password_reset_pepper: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_PASSWORD_RESET_PEPPER", "")
+    )
+    password_reset_code_ttl_seconds: int = field(
+        default_factory=lambda: _env_int("LIKES999_PASSWORD_RESET_CODE_TTL", 600)
+    )
+    password_reset_token_ttl_seconds: int = field(
+        default_factory=lambda: _env_int("LIKES999_PASSWORD_RESET_TOKEN_TTL", 900)
+    )
+    password_reset_max_attempts: int = field(
+        default_factory=lambda: _env_int("LIKES999_PASSWORD_RESET_MAX_ATTEMPTS", 5)
+    )
+    password_reset_request_cooldown_seconds: int = field(
+        default_factory=lambda: _env_int("LIKES999_PASSWORD_RESET_COOLDOWN", 60)
+    )
+    password_reset_requests_per_hour: int = field(
+        default_factory=lambda: _env_int("LIKES999_PASSWORD_RESET_REQUESTS_PER_HOUR", 5)
+    )
+    password_reset_retention_days: int = field(
+        default_factory=lambda: _env_int("LIKES999_PASSWORD_RESET_RETENTION_DAYS", 7)
+    )
+
+    @property
+    def email_configured(self) -> bool:
+        """True solo si hay un transporte real completo y usable."""
+        if self.email_provider != "smtp":
+            return False
+        return bool(self.email_from and self.smtp_host and 0 < self.smtp_port < 65536)
 
     # ------------------------------------------------------------------ #
     # Public portal (unauthenticated, per-IP limited)
@@ -457,6 +531,31 @@ class Settings:
     #: Carpeta de los almacenes de la cola y del cooldown (tasks.db, cooldowns.db).
     state_home: str = field(
         default_factory=lambda: os.environ.get("LIKES999_STATE_HOME", "")
+    )
+
+    # --- Worker durable de la cola mayorista ----------------------------- #
+    #: Off by default: a deployment must explicitly start the worker. Even then
+    #: the provider gate and ``LIKES999_DRY_RUN`` keep real dispatch closed.
+    worker_enabled: bool = field(
+        default_factory=lambda: _env_bool("LIKES999_WORKER_ENABLED", False)
+    )
+    worker_id: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_WORKER_ID", "").strip()[:64]
+    )
+    worker_poll_seconds: float = field(
+        default_factory=lambda: max(0.2, _env_float("LIKES999_WORKER_POLL_SECONDS", 2.0))
+    )
+    worker_lease_seconds: int = field(
+        default_factory=lambda: max(5, _env_int("LIKES999_WORKER_LEASE_SECONDS", 300))
+    )
+    worker_max_attempts: int = field(
+        default_factory=lambda: max(1, _env_int("LIKES999_WORKER_MAX_ATTEMPTS", 3))
+    )
+    worker_backoff_seconds: int = field(
+        default_factory=lambda: max(0, _env_int("LIKES999_WORKER_BACKOFF_SECONDS", 30))
+    )
+    worker_batch_size: int = field(
+        default_factory=lambda: max(1, _env_int("LIKES999_WORKER_BATCH_SIZE", 10))
     )
 
     #: Cooldown por UID, en segundos. 24 h por defecto.
@@ -897,6 +996,34 @@ class Settings:
                     "cuando el panel se sirve por HTTPS."
                 )
 
+        # La recuperacion por correo es opcional, pero si se declara un
+        # proveedor debe estar completo. Un proveedor a medias no puede
+        # "parecer" configurado y fallar en cada solicitud.
+        if self.email_provider not in ("", "smtp"):
+            problems.append(
+                "LIKES999_EMAIL_PROVIDER solo admite 'smtp' (o vacio para "
+                "desactivar la recuperacion por correo)."
+            )
+        elif self.email_provider == "smtp":
+            if not self.email_from:
+                problems.append("LIKES999_EMAIL_FROM es obligatorio con LIKES999_EMAIL_PROVIDER=smtp.")
+            if not self.smtp_host:
+                problems.append("LIKES999_SMTP_HOST es obligatorio con LIKES999_EMAIL_PROVIDER=smtp.")
+            if not (0 < self.smtp_port < 65536):
+                problems.append("LIKES999_SMTP_PORT debe estar entre 1 y 65535.")
+            if bool(self.smtp_username) != bool(self.smtp_password):
+                problems.append(
+                    "LIKES999_SMTP_USERNAME y LIKES999_SMTP_PASSWORD deben "
+                    "definirse juntos o dejarse ambos vacios."
+                )
+            if self.smtp_security not in ("starttls", "ssl", "none"):
+                problems.append("LIKES999_SMTP_SECURITY solo admite starttls, ssl o none.")
+            if self.is_production and self.smtp_security == "none":
+                problems.append(
+                    "LIKES999_SMTP_SECURITY=none no se permite en produccion: "
+                    "las credenciales SMTP no pueden viajar sin TLS."
+                )
+
         # Applies in any environment: the persistence backend must be one we
         # actually implement. Selecting postgres without an implementation must
         # fail loudly here, never fall back to SQLite silently.
@@ -906,6 +1033,14 @@ class Settings:
                 "hoy solo se admite 'sqlite'. El adaptador de PostgreSQL existe como "
                 "hueco explicito y no se activa hasta tener implementacion y pruebas "
                 "propias; no se cambia de base de datos en silencio."
+            )
+
+        # A worker must never turn a simulation into a confirmed delivery.
+        if self.worker_enabled and self.active_provider == "simulated" and not self.dry_run:
+            problems.append(
+                "LIKES999_WORKER_ENABLED=true con LIKES999_PROVIDER=simulated exige "
+                "LIKES999_DRY_RUN=true: un worker no puede presentar una simulacion "
+                "como entrega confirmada."
             )
 
         # Applies in any environment: an enabled real provider must be complete.

@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><base href="/v2/"/><link href="/v2/assets/stitch/stitch.css" rel="stylesheet"/><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/>
+<style>@layer base{html,body{width:100%;margin:0;padding:0;min-height:100vh;}body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface font-body-md text-on-surface antialiased flex flex-col min-h-screen selection:bg-primary-container selection:text-on-primary-container" data-stitch-page="soporte-arbitraje"><main class="flex-1 flex flex-col relative w-full bg-surface"><div class="flex flex-col w-full">
+<!-- Interactive State Scripts and Support Hub logic -->
+<script>
+    function toggleEmergencyModal(show) {
+      const modal = document.getElementById('emergency-modal');
+      if (modal) {
+        modal.classList.toggle('hidden', !show);
+        modal.classList.toggle('flex', show);
+      }
+    }
+
+    function switchFilter(el, category) {
+      document.querySelectorAll('.filter-chip').forEach(c => {
+        c.classList.remove('bg-primary-container', 'text-on-primary-container', 'shadow-[0_0_12px_rgba(245,158,11,0.4)]');
+        c.classList.add('bg-surface-container-high', 'text-on-surface-variant');
+      });
+      el.classList.add('bg-primary-container', 'text-on-primary-container', 'shadow-[0_0_12px_rgba(245,158,11,0.4)]');
+      el.classList.remove('bg-surface-container-high', 'text-on-surface-variant');
+    }
+  </script>
+<!-- Sub-Header Status Bar -->
+<div class="px-gutter py-space-sm bg-surface-container-low flex items-center justify-between shadow-md">
+<div class="flex items-center gap-space-xs min-w-0">
+<button aria-label="Volver" class="w-9 h-9 rounded-full bg-surface-container-high text-on-surface flex items-center justify-center hover:bg-surface-bright transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-xl">arrow_back</span>
+</button>
+<div class="flex flex-col min-w-0">
+<h1 class="font-headline-sm text-headline-sm text-on-surface uppercase tracking-wide truncate">Soporte &amp; Arbitraje</h1>
+<span class="font-label-sm text-label-sm text-on-surface-variant truncate">Centro Táctico de Resolución</span>
+</div>
+</div>
+<div class="flex items-center gap-1.5 px-space-xs py-1 rounded-full bg-surface-container-highest shadow-inner shrink-0">
+<span class="relative flex h-2 w-2">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-tertiary opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2 w-2 bg-tertiary"></span>
+</span>
+<span class="font-label-sm text-label-sm text-tertiary uppercase tracking-wider pr-1">Jueces 24/7</span>
+</div>
+</div>
+<div class="px-gutter pt-space-md space-y-space-md pb-6">
+<!-- Emergency Esports Priority Banner -->
+<div class="relative overflow-hidden rounded-xl bg-gradient-to-r from-surface-container-low via-surface-container to-surface-container-high p-4 shadow-xl">
+<div class="absolute -right-6 -bottom-6 w-32 h-32 bg-primary-container/15 rounded-full blur-2xl pointer-events-none"></div>
+<div class="absolute -left-6 -top-6 w-28 h-28 bg-error-container/20 rounded-full blur-2xl pointer-events-none"></div>
+<div class="flex items-start gap-3 relative z-10">
+<div class="w-10 h-10 rounded-lg bg-surface-container-lowest text-primary flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(245,158,11,0.25)]">
+<span class="material-symbols-outlined text-2xl text-primary" style="font-variation-settings: 'FILL' 1;">crisis_alert</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-2">
+<span class="px-1.5 py-0.5 rounded bg-error/20 text-error font-label-sm text-label-sm tracking-wider uppercase">Prioridad 1</span>
+<span class="text-on-surface-variant font-body-sm text-body-sm">Torneos Activos</span>
+</div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface mt-1 leading-snug">¿Problemas en Sala de Torneo Activa?</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Inválidos por slot, escuadra incompleta o retraso en clave de sala.</p>
+</div>
+</div>
+<button class="mt-3.5 w-full py-2.5 px-4 rounded-lg bg-gradient-to-r from-amber-500 via-primary-container to-amber-600 text-on-primary-container font-headline-sm text-headline-sm tracking-wide flex items-center justify-center gap-2 shadow-[0_0_18px_rgba(245,158,11,0.45)] active:scale-[0.98] transition-transform" onclick="toggleEmergencyModal(true)" type="button">
+<span class="material-symbols-outlined text-xl">gavel</span>
+<span>Reportar Incidente de Sala</span>
+</button>
+</div>
+<!-- Live Ticket Section -->
+<div class="space-y-space-xs">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-headline-sm uppercase tracking-wide text-on-surface">Ticket en Curso</span>
+<span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm font-bold">1 Activo</span>
+</div>
+<button class="font-label-md text-label-md text-primary flex items-center gap-0.5 hover:underline" type="button">
+          Historial
+          <span class="material-symbols-outlined text-sm">chevron_right</span>
+</button>
+</div>
+<!-- Ticket Card with Glow & Chat Snippet -->
+<div class="rounded-xl bg-surface-container p-4 shadow-xl space-y-3.5 relative overflow-hidden">
+<div class="flex items-start justify-between gap-2">
+<div class="min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-label-md text-label-md text-primary tracking-wider">#TK-8492</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-tertiary/15 text-tertiary font-label-sm text-label-sm font-bold tracking-wide">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse"></span>
+                EN REVISIÓN POR JUEZ
+              </span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface mt-1 truncate">Disputa de Slot / Restricción M1887</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Sala 9842105 • Torneo Copa Booyah Pro Series</p>
+</div>
+<div class="flex flex-col items-end shrink-0">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Tiempo estimado</span>
+<span class="font-label-md text-label-md text-tertiary font-bold">~4 min</span>
+</div>
+</div>
+<!-- Assigned Official Identity -->
+<div class="flex items-center gap-2.5 p-2 rounded-lg bg-surface-container-low shadow-inner">
+<div class="relative">
+<img class="w-9 h-9 rounded-full object-cover" data-alt="Cyberpunk military esports tournament referee avatar with neon cyan headset and gold shield insignia on shoulder badge dark studio lighting" src="/v2/assets/stitch/original/837ee23f0385.jpg"/>
+<span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-tertiary"></span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-label-md text-label-md text-on-surface font-semibold truncate">Marshal_Kruger</span>
+<span class="material-symbols-outlined text-primary text-sm" style="font-variation-settings: 'FILL' 1;">verified</span>
+</div>
+<p class="font-label-sm text-label-sm text-on-surface-variant truncate">Juez Oficial GRIID Nivel III • Free Fire Latam</p>
+</div>
+<button aria-label="Información de árbitro" class="w-8 h-8 rounded-full bg-surface-container-high text-on-surface flex items-center justify-center hover:text-primary transition-colors" type="button">
+<span class="material-symbols-outlined text-base">info</span>
+</button>
+</div>
+<!-- Chat Stream Preview Box -->
+<div class="space-y-2 p-3 rounded-lg bg-surface-container-lowest shadow-inner font-body-sm text-body-sm">
+<!-- Official Message -->
+<div class="flex flex-col items-start gap-1 max-w-[90%]">
+<span class="font-label-sm text-label-sm text-tertiary font-bold">Árbitro Oficial GRIID</span>
+<div class="p-2.5 rounded-lg rounded-tl-none bg-surface-container-high text-on-surface shadow-sm">
+              Capitán Kevin, recibimos la captura del slot #4. Estamos verificando los UIDs de la escuadra rival en Garena API.
+            </div>
+<span class="font-label-sm text-label-sm text-on-surface-variant self-end text-[10px]">19:42</span>
+</div>
+<!-- User Message -->
+<div class="flex flex-col items-end gap-1 max-w-[90%] ml-auto">
+<span class="font-label-sm text-label-sm text-primary font-bold">Tú (Kevin999)</span>
+<div class="p-2.5 rounded-lg rounded-tr-none bg-primary/20 text-on-surface shadow-sm">
+              Adjunté el video POV con la marca de tiempo 01:14 donde se observa el uso del arma bloqueada.
+            </div>
+<span class="font-label-sm text-label-sm text-on-surface-variant self-end text-[10px]">19:44</span>
+</div>
+</div>
+<!-- Action CTA -->
+<button class="w-full py-2.5 px-3 rounded-lg bg-surface-container-highest hover:bg-surface-bright text-on-surface font-label-md text-label-md flex items-center justify-center gap-1.5 transition-colors active:scale-[0.99]" type="button">
+<span class="material-symbols-outlined text-lg text-tertiary">chat</span>
+<span>Abrir Chat con el Árbitro en Pantalla Completa</span>
+<span class="material-symbols-outlined text-base text-primary">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- Category Chips Filter -->
+<div class="space-y-space-xs pt-1">
+<h2 class="font-headline-sm text-headline-sm uppercase tracking-wide text-on-surface">Canales de Asistencia</h2>
+<div class="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+<button class="filter-chip px-3 py-1.5 rounded-full font-label-sm text-label-sm shrink-0 uppercase tracking-wider bg-primary-container text-on-primary-container shadow-[0_0_12px_rgba(245,158,11,0.4)]" onclick="switchFilter(this, 'all')" type="button">
+          Todos los Temas
+        </button>
+<button class="filter-chip px-3 py-1.5 rounded-full font-label-sm text-label-sm shrink-0 uppercase tracking-wider bg-surface-container-high text-on-surface-variant hover:text-on-surface" onclick="switchFilter(this, 'anticheat')" type="button">
+          Seguridad &amp; Hacks
+        </button>
+<button class="filter-chip px-3 py-1.5 rounded-full font-label-sm text-label-sm shrink-0 uppercase tracking-wider bg-surface-container-high text-on-surface-variant hover:text-on-surface" onclick="switchFilter(this, 'wallet')" type="button">
+          Cobros &amp; Premios
+        </button>
+<button class="filter-chip px-3 py-1.5 rounded-full font-label-sm text-label-sm shrink-0 uppercase tracking-wider bg-surface-container-high text-on-surface-variant hover:text-on-surface" onclick="switchFilter(this, 'roster')" type="button">
+          Clanes &amp; Cupos
+        </button>
+</div>
+</div>
+<!-- Tactical Help Categories Grid -->
+<div class="grid grid-cols-2 gap-3">
+<!-- 1. Anti-Cheat / Hacks -->
+<div class="p-3.5 rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors flex flex-col justify-between shadow-lg group cursor-pointer relative overflow-hidden">
+<div class="space-y-2">
+<div class="w-10 h-10 rounded-lg bg-surface-container-lowest text-error flex items-center justify-center shadow-inner">
+<span class="material-symbols-outlined text-2xl group-hover:scale-110 transition-transform">shield</span>
+</div>
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface leading-tight">Reporte Anti-Cheat</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1 line-clamp-2">Envía UID rival y video POV de anomalías con auto-aim.</p>
+</div>
+</div>
+<div class="mt-3 pt-2 flex items-center justify-between text-error font-label-sm text-label-sm">
+<span>Abrir Ticket</span>
+<span class="material-symbols-outlined text-base">arrow_forward</span>
+</div>
+</div>
+<!-- 2. Wallet & Prizes -->
+<div class="p-3.5 rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors flex flex-col justify-between shadow-lg group cursor-pointer relative overflow-hidden">
+<div class="space-y-2">
+<div class="w-10 h-10 rounded-lg bg-surface-container-lowest text-primary flex items-center justify-center shadow-inner">
+<span class="material-symbols-outlined text-2xl group-hover:scale-110 transition-transform">account_balance_wallet</span>
+</div>
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface leading-tight">Billetera &amp; Premios</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1 line-clamp-2">Pagos de scrims retenidos, retiros y canjes de créditos GRIID.</p>
+</div>
+</div>
+<div class="mt-3 pt-2 flex items-center justify-between text-primary font-label-sm text-label-sm">
+<span>Consultar</span>
+<span class="material-symbols-outlined text-base">arrow_forward</span>
+</div>
+</div>
+<!-- 3. Clan & Rosters -->
+<div class="p-3.5 rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors flex flex-col justify-between shadow-lg group cursor-pointer relative overflow-hidden">
+<div class="space-y-2">
+<div class="w-10 h-10 rounded-lg bg-surface-container-lowest text-tertiary flex items-center justify-center shadow-inner">
+<span class="material-symbols-outlined text-2xl group-hover:scale-110 transition-transform">emoji_events</span>
+</div>
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface leading-tight">Clanes &amp; Roster</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1 line-clamp-2">Cambio de suplentes de última hora y verificación de tags.</p>
+</div>
+</div>
+<div class="mt-3 pt-2 flex items-center justify-between text-tertiary font-label-sm text-label-sm">
+<span>Validar Slot</span>
+<span class="material-symbols-outlined text-base">arrow_forward</span>
+</div>
+</div>
+<!-- 4. Account & UID Sync -->
+<div class="p-3.5 rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors flex flex-col justify-between shadow-lg group cursor-pointer relative overflow-hidden">
+<div class="space-y-2">
+<div class="w-10 h-10 rounded-lg bg-surface-container-lowest text-secondary flex items-center justify-center shadow-inner">
+<span class="material-symbols-outlined text-2xl group-hover:scale-110 transition-transform">badge</span>
+</div>
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface leading-tight">UID &amp; Vinculación</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1 line-clamp-2">Sincronización con Garena ID, región y cambio de nick.</p>
+</div>
+</div>
+<div class="mt-3 pt-2 flex items-center justify-between text-secondary font-label-sm text-label-sm">
+<span>Vincular</span>
+<span class="material-symbols-outlined text-base">arrow_forward</span>
+</div>
+</div>
+</div>
+<!-- Direct External Tactical Channels -->
+<div class="space-y-space-xs pt-2">
+<h2 class="font-headline-sm text-headline-sm uppercase tracking-wide text-on-surface">Contacto Directo</h2>
+<div class="space-y-2.5">
+<!-- Discord Community Server -->
+<a class="flex items-center justify-between p-3.5 rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors shadow-md" href="#">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-10 h-10 rounded-lg bg-[#5865F2]/20 text-[#5865F2] flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-2xl">forum</span>
+</div>
+<div class="min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-headline-sm text-on-surface">Servidor Oficial de Discord</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-tertiary font-label-sm text-label-sm font-semibold">54K Online</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Salas de voz para capitanes, anuncios y avisos en vivo</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant">open_in_new</span>
+</a>
+<!-- VIP Elite WhatsApp Support -->
+<a class="flex items-center justify-between p-3.5 rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors shadow-md" href="#">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-10 h-10 rounded-lg bg-primary/20 text-primary flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(245,158,11,0.2)]">
+<span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">workspace_premium</span>
+</div>
+<div class="min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-headline-sm text-on-surface">WhatsApp VIP GRIID</span>
+<span class="px-1.5 py-0.5 rounded bg-primary-container text-on-primary-container font-label-sm text-label-sm font-bold">&lt; 3 min</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Línea dedicada exclusiva para suscripciones Elite y Clanes Pro</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-primary">arrow_forward</span>
+</a>
+</div>
+</div>
+<!-- Fair-Play Policy Legal Footnote -->
+<div class="rounded-lg bg-surface-container-lowest p-3 flex items-start gap-2.5 shadow-inner">
+<span class="material-symbols-outlined text-on-surface-variant text-lg shrink-0 mt-0.5">policy</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+        Todos los arbitrajes y resoluciones de sala quedan grabados y firmados criptográficamente bajo el <span class="text-primary font-semibold">Reglamento Oficial Fair-Play v4.2</span> de GRIID Esports. Cualquier agresión verbal hacia los jueces conlleva sanción de cuenta por 30 días.
+      </p>
+</div>
+</div>
+<!-- Emergency Report Interactive Bottom Sheet / Modal -->
+<div class="fixed inset-0 z-50 hidden bg-surface-container-lowest/80 backdrop-blur-md items-end justify-center p-0 transition-opacity" id="emergency-modal">
+<div class="w-full max-w-lg bg-surface-container rounded-t-2xl p-5 shadow-2xl space-y-4 max-h-[751px] overflow-y-auto">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-2.5 h-2.5 rounded-full bg-error animate-ping"></div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface uppercase tracking-wider">Reportar Incidente de Sala</h3>
+</div>
+<button class="w-8 h-8 rounded-full bg-surface-container-high text-on-surface flex items-center justify-center hover:bg-surface-bright" onclick="toggleEmergencyModal(false)" type="button">
+<span class="material-symbols-outlined text-lg">close</span>
+</button>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+        Este reporte conecta de inmediato con el árbitro supervisor asignado a tu sala de torneo actual.
+      </p>
+<form class="space-y-3" onsubmit="event.preventDefault(); toggleEmergencyModal(false);">
+<div>
+<label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">ID de Sala / ID de Torneo</label>
+<input class="w-full px-3 py-2.5 rounded-lg bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:outline-none focus:ring-1 focus:ring-primary shadow-inner" type="text" value="9842105 - Copa Booyah"/>
+</div>
+<div>
+<label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Tipo de Incidencia Crítica</label>
+<select class="w-full px-3 py-2.5 rounded-lg bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:outline-none focus:ring-1 focus:ring-primary shadow-inner">
+<option>Slot invadido por escuadra no inscrita</option>
+<option>Uso de arma o personaje prohibido (Regla #6)</option>
+<option>Caída masiva de servidor de sala Free Fire</option>
+<option>Sospecha fundamentada de software de terceros</option>
+</select>
+</div>
+<div>
+<label class="block font-label-sm text-label-sm uppercase text-on-surface-variant mb-1">Descripción Breve &amp; Ronda</label>
+<textarea class="w-full px-3 py-2 rounded-lg bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:outline-none focus:ring-1 focus:ring-primary shadow-inner" placeholder="Ej: Ronda 2, escuadra slot 7 usando M1887 prohibida por reglas del torneo." rows="2"></textarea>
+</div>
+<div class="pt-2 flex gap-2">
+<button class="flex-1 py-2.5 rounded-lg bg-surface-container-high text-on-surface font-label-md text-label-md" onclick="toggleEmergencyModal(false)" type="button">
+            Cancelar
+          </button>
+<button class="flex-1 py-2.5 rounded-lg bg-gradient-to-r from-amber-500 to-amber-600 text-on-primary-container font-headline-sm text-headline-sm tracking-wide shadow-[0_0_16px_rgba(245,158,11,0.4)]" type="submit">
+            Emitir Alerta
+          </button>
+</div>
+</form>
+</div>
+</div>
+</div></main><script src="/v2/assets/stitch/bridge.js"></script></body></html>

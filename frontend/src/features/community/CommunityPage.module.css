@@ -1,0 +1,459 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--griid-space-sm);
+  padding-bottom: var(--griid-space-sm);
+}
+
+.pageHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--griid-space-sm);
+}
+
+.title {
+  margin: 0;
+  color: var(--griid-on-surface);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-headline-sm);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: var(--griid-lh-headline-sm);
+}
+
+.headActions {
+  display: flex;
+  align-items: center;
+  gap: var(--griid-space-xs);
+}
+
+.iconButton {
+  display: inline-grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 0;
+  border-radius: var(--griid-radius-pill);
+  background: var(--griid-surface-container);
+  color: var(--griid-on-surface-variant);
+  cursor: pointer;
+}
+
+.iconButton:hover,
+.iconButtonActive {
+  color: var(--griid-primary);
+  background: var(--griid-surface-high);
+}
+
+.iconButton:focus-visible {
+  outline: 2px solid var(--griid-primary);
+  outline-offset: 2px;
+}
+
+.tabs,
+.filterBar {
+  display: flex;
+  gap: var(--griid-space-sm);
+  overflow-x: auto;
+  padding: 1px 0;
+  scrollbar-width: none;
+}
+
+.tabs::-webkit-scrollbar,
+.filterBar::-webkit-scrollbar {
+  display: none;
+}
+
+.filterBar {
+  padding: var(--griid-space-xs) 0;
+  border-top: var(--griid-border-subtle);
+  border-bottom: var(--griid-border-subtle);
+}
+
+.composer {
+  display: flex;
+  align-items: center;
+  gap: var(--griid-space-sm);
+  padding: var(--griid-space-sm);
+  border: var(--griid-border-subtle);
+  border-radius: var(--griid-radius);
+  background: var(--griid-surface-container);
+  box-shadow: var(--griid-shadow-card);
+}
+
+.composerInput {
+  display: flex;
+  min-width: 0;
+  min-height: 38px;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--griid-space-xs);
+  padding: 0 var(--griid-space-md);
+  border-radius: var(--griid-radius-sm);
+  background: var(--griid-surface-high);
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-sm);
+  line-height: var(--griid-lh-body-sm);
+}
+
+.composerInput:hover {
+  background: var(--griid-surface-highest);
+  color: var(--griid-on-surface);
+}
+
+.composerInput :global(.material-symbols-outlined) {
+  color: var(--griid-primary);
+}
+
+.composerMedia {
+  display: inline-grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: var(--griid-radius-sm);
+  background: var(--griid-surface-high);
+  color: var(--griid-on-surface-variant);
+}
+
+.composerMedia:hover {
+  color: var(--griid-primary);
+  background: var(--griid-surface-highest);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--griid-space-md);
+  padding-top: var(--griid-space-xs);
+}
+
+.postList,
+.userList,
+.clanList,
+.searchResults,
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--griid-space-md);
+}
+
+.postList {
+  gap: 0;
+  margin-inline: calc(-1 * var(--griid-margin));
+  border-top: 1px solid var(--griid-divider);
+  background: var(--griid-surface);
+}
+
+.skeletonComposer {
+  display: flex;
+  align-items: center;
+  gap: var(--griid-space-sm);
+  padding: var(--griid-space-sm);
+  border-radius: var(--griid-radius);
+  background: var(--griid-surface-container);
+}
+
+.skeletonPost {
+  display: flex;
+  flex-direction: column;
+  gap: var(--griid-space-sm);
+  padding: var(--griid-space-md);
+  border-radius: var(--griid-radius);
+  background: var(--griid-surface-container);
+}
+
+.skeletonHead {
+  display: flex;
+  align-items: center;
+  gap: var(--griid-space-sm);
+}
+
+.skeletonCopy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.userRow {
+  padding: 0;
+  overflow: hidden;
+}
+
+.userLink {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--griid-space-sm);
+  padding: var(--griid-space-sm) var(--griid-space-md);
+}
+
+.userCopy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.userName {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  color: var(--griid-on-surface);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-lg);
+  font-weight: 700;
+  line-height: var(--griid-lh-label-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.verifiedIcon {
+  flex: 0 0 auto;
+  color: var(--griid-primary);
+}
+
+.userMeta {
+  overflow: hidden;
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-sm);
+  line-height: var(--griid-lh-body-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowChevron {
+  flex: 0 0 auto;
+  color: var(--griid-text-muted);
+}
+
+.clanCard {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--griid-space-sm);
+  padding: var(--griid-space-sm) var(--griid-space-md);
+  border: var(--griid-border-subtle);
+  border-radius: var(--griid-radius);
+  background: var(--griid-surface-container);
+  transition: background-color 150ms ease;
+}
+
+.clanCard:hover {
+  background: var(--griid-surface-high);
+}
+
+.clanEmblem {
+  display: inline-grid;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: var(--griid-radius-sm);
+  background: rgba(245, 158, 11, 0.14);
+  color: var(--griid-primary);
+}
+
+.clanCopy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.clanMeta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--griid-space-xs);
+  overflow: hidden;
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-sm);
+  line-height: var(--griid-lh-label-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clanCopy strong {
+  overflow: hidden;
+  color: var(--griid-on-surface);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-body-md);
+  font-weight: 700;
+  line-height: var(--griid-lh-body-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clanBody {
+  overflow: hidden;
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-xs);
+  line-height: var(--griid-lh-body-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.emptyLink {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--griid-space-xs);
+  padding: 0 var(--griid-space-md);
+  border-radius: var(--griid-radius-pill);
+  background: var(--griid-primary);
+  color: var(--griid-on-primary);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-md);
+  font-weight: 700;
+}
+
+@media (max-width: 420px) {
+  .composer {
+    gap: var(--griid-space-xs);
+    padding: var(--griid-space-xs);
+  }
+
+  .composerInput {
+    padding: 0 var(--griid-space-sm);
+  }
+}
+
+.hub {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--griid-space-xs);
+}
+
+.hubCard {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--griid-space-xs);
+  padding: var(--griid-space-sm);
+  border: var(--griid-border-subtle);
+  border-radius: var(--griid-radius-sm);
+  background: var(--griid-surface-container);
+  color: var(--griid-on-surface);
+}
+
+.hubCard:hover {
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.hubIcon {
+  display: inline-grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: var(--griid-radius-sm);
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--griid-primary);
+}
+
+.hubCopy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.hubCopy strong {
+  color: var(--griid-on-surface);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-body-sm);
+  font-weight: 700;
+  line-height: var(--griid-lh-body-sm);
+}
+
+.hubCopy small {
+  overflow: hidden;
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-label-xs);
+  line-height: var(--griid-lh-label-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* GRIID 2.0 — comunidad continua, sin tarjetas flotantes. */
+.hub {
+  gap: 0;
+  border-top: 1px solid var(--griid-divider);
+  border-bottom: 1px solid var(--griid-divider);
+}
+
+.hubCard {
+  flex-direction: row;
+  align-items: center;
+  padding: var(--griid-space-sm) var(--griid-space-xs);
+  border: 0;
+  border-right: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+}
+
+.hubCard:last-child {
+  border-right: 0;
+}
+
+.hubCard:hover {
+  border-color: var(--griid-divider);
+  background: var(--griid-state-hover);
+}
+
+.hubIcon {
+  width: 32px;
+  height: 32px;
+}
+
+.hubCopy small {
+  display: none;
+}
+
+.composer {
+  padding: var(--griid-space-sm) 0;
+  border: 0;
+  border-top: 1px solid var(--griid-divider);
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.userRow,
+.clanCard {
+  padding: 0;
+  border: 0 !important;
+  border-bottom: 1px solid var(--griid-divider) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.clanCard {
+  padding: var(--griid-space-md) 0;
+}
+
+.userLink {
+  padding: var(--griid-space-md) 0;
+}
+
+.userList,
+.clanList,
+.searchResults {
+  gap: 0;
+}
+

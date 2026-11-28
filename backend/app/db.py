@@ -13,13 +13,16 @@ import logging
 from typing import Iterator
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
     String,
     Text,
+    UniqueConstraint,
     create_engine,
     event,
     text,
@@ -242,6 +245,20 @@ class ApiClient(Base):
         DateTime(timezone=True), nullable=True
     )
 
+    # --- Portal API Reventa (M115) --------------------------------------- #
+    #: Cuenta web propietaria de esta licencia mayorista. ``NULL`` para las
+    #: claves administrativas o de API creadas antes de existir el portal.
+    owner_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True, index=True
+    )
+    #: Instante en que el titular recibio una clave visible. ``NULL`` en una
+    #: licencia aprovisionada pero aun sin clave emitida al usuario. La clave
+    #: en claro nunca se guarda; este campo solo distingue "sin emitir" de
+    #: "emitida y solo conocida por su titular".
+    key_issued_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
     # Integrity for freshly created databases. Existing databases keep working
     # (``create_all`` never alters a table) and are enforced in
     # ``app.licenses`` instead; that gap is documented, not hidden.
@@ -271,6 +288,8 @@ class ApiClient(Base):
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
             "last_used_at": self.last_used_at.isoformat() if self.last_used_at else None,
             "revoked_at": self.revoked_at.isoformat() if self.revoked_at else None,
+            "owner_user_id": self.owner_user_id,
+            "key_issued_at": self.key_issued_at.isoformat() if self.key_issued_at else None,
         }
 
 
@@ -317,7 +336,7 @@ class User(Base):
     #: Clave del avatar elegido (ver ``app.profile_page.AVATARS``). Vacio = el
     #: primero de la coleccion. Es una clave, no una ruta: no se guarda ningun
     #: fichero subido ni dato de imagen, solo el nombre de un dibujo del tema.
-    avatar: Mapped[str] = mapped_column(String(32), default="")
+    avatar: Mapped[str] = mapped_column(String(255), default="")
     #: Identidad declarada en el alta. ``display_name`` es el nombre publico que
     #: el jugador quiere que se vea; si lo deja vacio se usa el de pila. No son
     #: credenciales ni se usan para autenticar: solo para saludar y firmar.
@@ -330,7 +349,7 @@ class User(Base):
     #: Clave de la portada elegida (ver ``app.profile_page.COVERS``). Vacio = la
     #: primera del catalogo. Igual que ``avatar``: es una clave del tema, no una
     #: imagen subida, asi que no se guarda ningun fichero del usuario.
-    cover: Mapped[str] = mapped_column(String(32), default="")
+    cover: Mapped[str] = mapped_column(String(255), default="")
     #: Ficha de jugador que el usuario rellena a mano: pais, estilo, modo,
     #: escuadra y UID declarado. Son datos de presentacion, nunca la consulta
     #: real a la fuente. Vacio = el campo no se muestra en el perfil.
@@ -464,6 +483,58 @@ class User(Base):
             "following_count": int(self.following_count or 0),
             "likes_received_count": int(self.likes_received_count or 0),
         }
+
+
+class PasswordResetChallenge(Base):
+    """Solicitud de recuperación de contraseña por correo.
+
+    Nunca guarda el código ni el token en claro:
+
+    * ``code_hash`` es HMAC-SHA256(pepper, ``public_id:code``). Un volcado de
+      SQLite sin el pepper no permite probar los 10^6 códigos offline.
+    * ``token_hash`` es SHA-256 del token de alta entropía emitido tras verificar
+      el código; se consume una sola vez.
+
+    ``consumed_at`` invalida tanto un código reemplazado como un token ya usado.
+    La tabla se limpia por retención en ``app.password_reset``.
+    """
+
+    __tablename__ = "password_reset_challenges"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    #: Identificador aleatorio que entra en el HMAC; no se envía al cliente.
+    public_id: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    code_hash: Mapped[str] = mapped_column(String(64))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=5)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    verified_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    token_hash: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, index=True
+    )
+    token_expires_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    consumed_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    last_sent_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    send_count: Mapped[int] = mapped_column(Integer, default=0)
+
+    __table_args__ = (
+        CheckConstraint("attempts >= 0", name="ck_password_reset_attempts_non_negative"),
+        CheckConstraint("send_count >= 0", name="ck_password_reset_sends_non_negative"),
+    )
 
 
 class SocialPost(Base):
@@ -1290,6 +1361,502 @@ class ModerationAction(Base):
         }
 
 
+# --------------------------------------------------------------------------- #
+# GRIID 2.0 — módulos sociales, economía, torneos, soporte y administración
+# --------------------------------------------------------------------------- #
+# Estas tablas son aditivas: no alteran ninguna tabla existente. La migración
+# ``griid2_platform`` las crea en bases ya desplegadas; ``create_all`` las crea
+# en bases nuevas (tests y desarrollo).
+
+
+class Story(Base):
+    """Historia efímera de una cuenta. Expira a las 24 horas."""
+
+    __tablename__ = "stories"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    body: Mapped[str] = mapped_column(String(280), default="")
+    media_url: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), index=True)
+    deleted_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class StoryView(Base):
+    """Una visita a una historia. La pareja (historia, cuenta) es única."""
+
+    __tablename__ = "story_views"
+
+    story_id: Mapped[int] = mapped_column(ForeignKey("stories.id"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    viewed_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+
+class Conversation(Base):
+    """Conversación directa entre dos cuentas."""
+
+    __tablename__ = "conversations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    direct_key: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, index=True
+    )
+
+
+class ConversationParticipant(Base):
+    """Participantes de una conversación y su última lectura."""
+
+    __tablename__ = "conversation_participants"
+
+    conversation_id: Mapped[int] = mapped_column(
+        ForeignKey("conversations.id"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    last_read_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class ChatMessage(Base):
+    """Mensaje de una conversación. Se marca como borrado, no se destruye."""
+
+    __tablename__ = "chat_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    conversation_id: Mapped[int] = mapped_column(
+        ForeignKey("conversations.id"), index=True
+    )
+    sender_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    body: Mapped[str] = mapped_column(String(2000), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    deleted_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class RewardItem(Base):
+    """Artículo canjeable del inventario. ``stock`` -1 significa ilimitado."""
+
+    __tablename__ = "reward_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(48), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    description: Mapped[str] = mapped_column(String(280), default="")
+    cost_credits: Mapped[int] = mapped_column(Integer, default=0)
+    kind: Mapped[str] = mapped_column(String(24), default="badge")
+    payload: Mapped[str] = mapped_column(String(120), default="")
+    stock: Mapped[int] = mapped_column(Integer, default=-1)
+    active: Mapped[bool] = mapped_column(default=True, index=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+
+class RewardRedemption(Base):
+    """Canje idempotente: una clave por usuario no puede pagar dos veces."""
+
+    __tablename__ = "reward_redemptions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("reward_items.id"), index=True)
+    cost_credits: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(16), default="completed")
+    idempotency_key: Mapped[str] = mapped_column(String(80), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    fulfilled_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    __table_args__ = (
+        Index(
+            "uq_reward_redemptions_user_key",
+            "user_id",
+            "idempotency_key",
+            unique=True,
+        ),
+    )
+
+
+class Tournament(Base):
+    """Torneo gestionable desde el panel. No simula resultados."""
+
+    __tablename__ = "tournaments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    slug: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(String(1000), default="")
+    mode: Mapped[str] = mapped_column(String(32), default="squad")
+    max_participants: Mapped[int] = mapped_column(Integer, default=16)
+    starts_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    status: Mapped[str] = mapped_column(String(16), default="draft", index=True)
+    created_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+
+class TournamentParticipant(Base):
+    """Inscripción única de una cuenta a un torneo."""
+
+    __tablename__ = "tournament_participants"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tournament_id: Mapped[int] = mapped_column(
+        ForeignKey("tournaments.id"), index=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    team_name: Mapped[str] = mapped_column(String(60), default="")
+    status: Mapped[str] = mapped_column(String(16), default="registered")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+    __table_args__ = (
+        Index(
+            "uq_tournament_participants_pair",
+            "tournament_id",
+            "user_id",
+            unique=True,
+        ),
+    )
+
+
+class SupportTicket(Base):
+    """Ticket de soporte con estado y prioridad."""
+
+    __tablename__ = "support_tickets"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    subject: Mapped[str] = mapped_column(String(120))
+    category: Mapped[str] = mapped_column(String(32), default="general")
+    priority: Mapped[str] = mapped_column(String(16), default="normal")
+    status: Mapped[str] = mapped_column(String(16), default="open", index=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
+    )
+
+
+class SupportMessage(Base):
+    """Mensaje de un ticket; ``is_staff`` distingue respuesta administrativa."""
+
+    __tablename__ = "support_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("support_tickets.id"), index=True)
+    author_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True, index=True
+    )
+    body: Mapped[str] = mapped_column(String(2000), default="")
+    is_staff: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+
+
+class AppNotification(Base):
+    """Notificación centralizada para eventos nuevos y avisos del sistema."""
+
+    __tablename__ = "app_notifications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(32), default="sistema", index=True)
+    title: Mapped[str] = mapped_column(String(120), default="")
+    body: Mapped[str] = mapped_column(String(280), default="")
+    link: Mapped[str] = mapped_column(String(255), default="")
+    actor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True, index=True
+    )
+    dedupe_key: Mapped[str] = mapped_column(String(120), default="")
+    read_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+
+    __table_args__ = (
+        Index("uq_app_notifications_dedupe", "user_id", "dedupe_key", unique=True),
+    )
+
+
+class ContentReport(Base):
+    """Reporte de contenido o cuenta para la cola de moderación."""
+
+    __tablename__ = "content_reports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    reporter_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    target_type: Mapped[str] = mapped_column(String(16), index=True)
+    target_id: Mapped[int] = mapped_column(Integer, index=True)
+    reason: Mapped[str] = mapped_column(String(40), default="otro")
+    details: Mapped[str] = mapped_column(String(500), default="")
+    status: Mapped[str] = mapped_column(String(16), default="open", index=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    resolved_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    resolution: Mapped[str] = mapped_column(String(280), default="")
+    resolved_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class CommunitySpace(Base):
+    """Grupo social o clan competitivo de GRIID 2.0.
+
+    ``kind`` separa las dos identidades del producto sin duplicar tablas:
+    ``group`` usa roles owner/moderator/member y ``clan`` usa
+    leader/officer/member/recruit. Los campos de reclutamiento solo tienen
+    sentido en clanes, pero se guardan en la misma fila para que el perfil y el
+    chat compartan permisos y consultas.
+    """
+
+    __tablename__ = "community_spaces"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(8), index=True)
+    slug: Mapped[str] = mapped_column(String(80), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(80), index=True)
+    tag: Mapped[str] = mapped_column(String(8), default="")
+    description: Mapped[str] = mapped_column(String(600), default="")
+    category: Mapped[str] = mapped_column(String(32), default="comunidad", index=True)
+    visibility: Mapped[str] = mapped_column(String(12), default="public")
+    join_mode: Mapped[str] = mapped_column(String(12), default="open")
+    region: Mapped[str] = mapped_column(String(32), default="")
+    min_kd: Mapped[float] = mapped_column(Float, default=0.0)
+    schedule: Mapped[str] = mapped_column(String(120), default="")
+    rules: Mapped[str] = mapped_column(Text, default="")
+    emblem: Mapped[str] = mapped_column(String(255), default="")
+    banner: Mapped[str] = mapped_column(String(255), default="")
+    member_limit: Mapped[int] = mapped_column(Integer, default=150)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
+    )
+    archived_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    __table_args__ = (
+        Index("ix_community_spaces_kind_name", "kind", "name"),
+        CheckConstraint("member_limit > 0", name="ck_community_spaces_member_limit"),
+    )
+
+
+class SpaceMember(Base):
+    """Membresía activa de un usuario en un grupo o clan."""
+
+    __tablename__ = "space_members"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    space_id: Mapped[int] = mapped_column(
+        ForeignKey("community_spaces.id"), index=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    role: Mapped[str] = mapped_column(String(16), default="member", index=True)
+    joined_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    invited_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    last_read_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    __table_args__ = (
+        UniqueConstraint("space_id", "user_id", name="uq_space_members_space_user"),
+    )
+
+
+class SpaceApplication(Base):
+    """Solicitud de ingreso o invitación pendiente.
+
+    ``direction`` distingue ``request`` (la crea el jugador) de ``invite`` (la
+    crea un administrador). Ambas comparten la misma bandeja de resolución para
+    no duplicar estados ni notificaciones.
+    """
+
+    __tablename__ = "space_applications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    space_id: Mapped[int] = mapped_column(
+        ForeignKey("community_spaces.id"), index=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    direction: Mapped[str] = mapped_column(String(8), default="request", index=True)
+    status: Mapped[str] = mapped_column(String(12), default="pending", index=True)
+    message: Mapped[str] = mapped_column(String(280), default="")
+    created_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    resolved_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    resolved_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    __table_args__ = (
+        Index(
+            "ix_space_applications_pending",
+            "space_id",
+            "status",
+            "direction",
+        ),
+    )
+
+
+class SpacePost(Base):
+    """Publicación dentro de un grupo o clan."""
+
+    __tablename__ = "space_posts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    space_id: Mapped[int] = mapped_column(
+        ForeignKey("community_spaces.id"), index=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    body: Mapped[str] = mapped_column(String(2000), default="")
+    media_url: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    deleted_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class SpaceMessage(Base):
+    """Mensaje del chat interno de un grupo o clan."""
+
+    __tablename__ = "space_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    space_id: Mapped[int] = mapped_column(
+        ForeignKey("community_spaces.id"), index=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    body: Mapped[str] = mapped_column(String(2000), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    deleted_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class AdminOperator(Base):
+    """Cuenta humana con acceso al panel administrativo de GRIID.
+
+    Es deliberadamente independiente de ``User``: la cuenta oficial de la
+    marca y las cuentas de jugadores no se usan como sesiones de administración.
+    El hash de la contraseña se genera con :mod:`app.security`; nunca se guarda
+    el texto plano. ``role`` limita las operaciones que el operador puede hacer.
+    """
+
+    __tablename__ = "admin_operators"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    #: Identificador de acceso. Puede ser un correo real o, si no hay buzón
+    #: configurado, un identificador administrativo explícitamente no funcional.
+    email: Mapped[str] = mapped_column(String(255), default="", index=True)
+    display_name: Mapped[str] = mapped_column(String(120), default="")
+    password_hash: Mapped[str] = mapped_column(String(255), default="")
+    role: Mapped[str] = mapped_column(String(16), default="viewer", index=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+    last_login_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    password_changed_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    #: Id del operador que creó esta cuenta. Entero sin FK para que el alta de
+    #: la primera cuenta no dependa de una fila que todavía no existe.
+    created_by_operator_id: Mapped[int | None] = mapped_column(
+        Integer, nullable=True
+    )
+
+    def to_dict(self) -> dict:
+        return {
+            "id": int(self.id),
+            "username": self.username,
+            "email": self.email or "",
+            "display_name": self.display_name or "",
+            "role": self.role,
+            "active": bool(self.active),
+            "must_change_password": bool(self.must_change_password),
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "last_login_at": self.last_login_at.isoformat() if self.last_login_at else None,
+            "password_changed_at": self.password_changed_at.isoformat()
+            if self.password_changed_at
+            else None,
+        }
+
+
+class PlatformAudit(Base):
+    """Libro de operaciones importantes de GRIID 2.0."""
+
+    __tablename__ = "platform_audit"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    actor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True, index=True
+    )
+    #: Operador humano que ejecutó una acción administrativa. ``actor_id`` se
+    #: conserva para las acciones de usuarios; este campo evita confundir una
+    #: cuenta pública con una cuenta de administración.
+    operator_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    action: Mapped[str] = mapped_column(String(48), index=True)
+    target_type: Mapped[str] = mapped_column(String(24), default="")
+    target_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    detail: Mapped[str] = mapped_column(String(500), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+
+
+
 def _build_engine(database_url: str):
     """Create an engine, hardening SQLite against concurrent writers.
 
@@ -1436,17 +2003,18 @@ def _apply_lightweight_migrations() -> None:
     _migrate_post_likes_columns()
     _migrate_post_engagement_tables()
     _migrate_moderation_tables()
+    _migrate_password_reset_table()
 
 
 #: Columnas que el perfil (M88) anade a ``users``. Mismo contrato que las de
 #: ``api_clients``: solo se anaden si faltan, nunca se reescribe una fila.
 _USER_PROFILE_COLUMNS: dict[str, str] = {
-    "avatar": "VARCHAR(32) DEFAULT ''",
+    "avatar": "VARCHAR(255) DEFAULT ''",
     "first_name": "VARCHAR(60) DEFAULT ''",
     "last_name": "VARCHAR(60) DEFAULT ''",
     "display_name": "VARCHAR(60) DEFAULT ''",
     "bio": "VARCHAR(280) DEFAULT ''",
-    "cover": "VARCHAR(32) DEFAULT ''",
+    "cover": "VARCHAR(255) DEFAULT ''",
     "country": "VARCHAR(2) DEFAULT ''",
     "play_style": "VARCHAR(16) DEFAULT ''",
     "main_mode": "VARCHAR(12) DEFAULT ''",
@@ -1611,6 +2179,9 @@ _API_CLIENT_LICENSE_COLUMNS: dict[str, str] = {
     "quota_day": "VARCHAR(10) DEFAULT ''",
     "expires_at": "DATETIME",
     "updated_at": "DATETIME",
+    # M115: licencia mayorista ligada a una cuenta web y marca de emision.
+    "owner_user_id": "INTEGER",
+    "key_issued_at": "DATETIME",
 }
 
 
@@ -1651,6 +2222,23 @@ def _migrate_moderation_tables() -> None:
         logger.info("Migracion M105: creada tabla %s", ModerationAction.__table__.name)
 
 
+def _migrate_password_reset_table() -> None:
+    """Crea ``password_reset_challenges`` en una base ya existente.
+
+    ``create_all`` no añade tablas nuevas a un esquema viejo. Idempotente y no
+    destructivo: solo crea la tabla si falta, nunca toca datos de usuarios.
+    """
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    if PasswordResetChallenge.__tablename__ not in set(inspector.get_table_names()):
+        PasswordResetChallenge.__table__.create(bind=_engine, checkfirst=True)
+        logger.info(
+            "Migracion password-reset: creada tabla %s",
+            PasswordResetChallenge.__tablename__,
+        )
+
+
 def _migrate_api_clients_license_columns() -> None:
     """Add the M65 license columns to an existing ``api_clients`` table.
 
@@ -1675,6 +2263,13 @@ def _migrate_api_clients_license_columns() -> None:
             with _engine.begin() as conn:
                 conn.execute(text(f"ALTER TABLE api_clients ADD COLUMN {column} {ddl}"))
             logger.info("Migracion M65: anadida columna api_clients.%s", column)
+    with _engine.begin() as conn:
+        conn.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_api_clients_owner_user_id "
+                "ON api_clients (owner_user_id)"
+            )
+        )
 
 
 def _ensure_idempotency_unique_index() -> None:

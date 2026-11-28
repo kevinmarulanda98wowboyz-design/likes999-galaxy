@@ -25,6 +25,7 @@ Decisiones de seguridad
 from __future__ import annotations
 
 import datetime as dt
+import logging
 import re
 
 from sqlalchemy import select
@@ -35,6 +36,8 @@ from .config import settings
 from .db import CreditLedger, User
 from .security import hash_password, verify_password
 from . import moderation
+
+logger = logging.getLogger(__name__)
 
 #: Longitud maxima de un email almacenado.
 MAX_EMAIL_LENGTH = 255
@@ -174,6 +177,7 @@ def register(
     first_name: object = "",
     last_name: object = "",
     display_name: object = "",
+    welcome: bool = False,
 ) -> tuple[User, int]:
     """Crea una cuenta y acredita el bono. Devuelve ``(user, bonus_otorgado)``.
 
@@ -212,6 +216,17 @@ def register(
 
     bonus = grant_welcome_bonus(session, user)
     session.flush()
+
+    if welcome:
+        from .onboarding import ensure_new_account_welcome
+
+        # La bienvenida no puede tumbar el alta. El savepoint deja intacta la
+        # cuenta y el bono si el contenido inicial falla.
+        try:
+            with session.begin_nested():
+                ensure_new_account_welcome(session, user)
+        except Exception:
+            logger.exception("No se pudo sembrar la bienvenida de la cuenta %s", user.id)
     return user, bonus
 
 

@@ -63,6 +63,7 @@ APP_MODULES = [
     "app/providers/clan_method.py",
     "app/providers/simulated.py",
     "app/providers/template.py",
+    "app/operation_state.py",
     "app/public_portal.py",
     "app/ratelimit.py",
     "app/seed.py",

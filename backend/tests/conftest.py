@@ -9,12 +9,40 @@ authentication path rather than bypassing it.
 
 from __future__ import annotations
 
+import atexit
 import os
+import shutil
 import sys
 import tempfile
 from pathlib import Path
 
 import pytest
+
+# La ruta de uploads se fija antes de importar app.config/app.uploads. Asi una
+# prueba no puede escribir en el directorio de desarrollo ni en produccion,
+# aunque el operador tenga LIKES999_UPLOADS_DIR exportado en su shell.
+# El marcador evita crear una segunda raiz si ``conftest`` se importa tambien
+# como modulo suelto desde una prueba historica.
+_TEST_ROOT_MARKER = "LIKES999_TEST_UPLOADS_ROOT"
+_existing_root = os.environ.get(_TEST_ROOT_MARKER)
+if _existing_root and Path(_existing_root).is_dir():
+    _TEST_UPLOADS_ROOT = Path(_existing_root)
+else:
+    _TEST_UPLOADS_ROOT = Path(tempfile.mkdtemp(prefix="likes999-test-uploads-"))
+    os.environ[_TEST_ROOT_MARKER] = str(_TEST_UPLOADS_ROOT)
+os.environ["LIKES999_UPLOADS_DIR"] = str(_TEST_UPLOADS_ROOT / "uploads")
+
+
+def _cleanup_test_uploads() -> None:
+    shutil.rmtree(_TEST_UPLOADS_ROOT, ignore_errors=True)
+
+
+atexit.register(_cleanup_test_uploads)
+
+
+def pytest_sessionfinish(session, exitstatus) -> None:
+    _cleanup_test_uploads()
+
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -81,6 +109,7 @@ def _restore_settings():
         "max_requests_per_ip_per_hour",
         "max_requests_global_per_hour",
         "allowed_regions",
+        "uploads_dir",
         "api_key_pepper",
         "bootstrap_api_key",
         "admin_username",
@@ -115,6 +144,21 @@ def _restore_settings():
         "whatsapp_verify_token",
         "whatsapp_app_secret",
         "whatsapp_idempotency_window_seconds",
+        "email_provider",
+        "email_from",
+        "smtp_host",
+        "smtp_port",
+        "smtp_username",
+        "smtp_password",
+        "smtp_security",
+        "smtp_timeout_seconds",
+        "password_reset_pepper",
+        "password_reset_code_ttl_seconds",
+        "password_reset_token_ttl_seconds",
+        "password_reset_max_attempts",
+        "password_reset_request_cooldown_seconds",
+        "password_reset_requests_per_hour",
+        "password_reset_retention_days",
     ]
     snapshot = {k: getattr(settings, k) for k in keys}
     # Every test runs with a known pepper and dev environment unless it says
@@ -128,6 +172,23 @@ def _restore_settings():
     # A stable session secret keeps signed cookies reproducible in tests.
     _set("session_secret", "test-session-secret-not-a-real-secret-0123456789")
     _set("session_cookie_secure", False)
+    # Transporte de correo simulado solo en pruebas: la suite captura el código
+    # mediante una función de entrega inyectada; nunca hay SMTP real ni red.
+    _set("email_provider", "")
+    _set("email_from", "GRIID <no-reply@example.com>")
+    _set("smtp_host", "127.0.0.1")
+    _set("smtp_port", 2525)
+    _set("smtp_username", "")
+    _set("smtp_password", "")
+    _set("smtp_security", "starttls")
+    _set("smtp_timeout_seconds", 2.0)
+    _set("password_reset_pepper", "test-reset-pepper-not-a-real-secret")
+    _set("password_reset_code_ttl_seconds", 600)
+    _set("password_reset_token_ttl_seconds", 900)
+    _set("password_reset_max_attempts", 5)
+    _set("password_reset_request_cooldown_seconds", 0)
+    _set("password_reset_requests_per_hour", 100)
+    _set("password_reset_retention_days", 7)
     providers_module.reset_registry_for_tests()
     # Clear only the in-process fallbacks here. The shared tables are cleared by
     # the ``temp_db`` fixture, after the engine points at a throwaway database,

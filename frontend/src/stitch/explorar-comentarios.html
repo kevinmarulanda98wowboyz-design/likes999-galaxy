@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><base href="/v2/"/><link href="/v2/assets/stitch/stitch.css" rel="stylesheet"/><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/>
+
+<style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#131315;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen antialiased selection:bg-primary-container selection:text-on-primary" data-stitch-page="explorar-comentarios"><main class="flex-1 flex flex-col relative w-full bg-surface min-h-screen"><div class="flex flex-col w-full relative overflow-hidden select-none">
+<!-- Dynamic Gameplay Background Layer with Ambient Blur -->
+<div class="relative w-full h-[340px] overflow-hidden">
+<img class="w-full h-full object-cover scale-105 filter blur-[2px] brightness-[0.68]" data-alt="Epic competitive Free Fire battle scene in a tactical combat village ruins. Airdrop falling with vibrant red and yellow smoke in golden sunset lighting. Pro esports squad in tactical armor aiming assault rifles and sniper rifles over broken concrete walls. Ultra high fidelity, 4k cinematic lighting, moody shadows with cyan and gold rim highlights." src="/v2/assets/stitch/original/4caff51b6d7f.jpg"/>
+<div class="absolute inset-0 bg-gradient-to-b from-surface/30 via-surface/60 to-surface"></div>
+<!-- Video HUD Overlays on Background (Paused/Sheet Context) -->
+<div class="absolute top-4 left-4 right-4 flex items-center justify-between pointer-events-none">
+<div class="flex items-center gap-2 bg-surface-container-lowest/80 backdrop-blur-md px-3 py-1.5 rounded-full shadow-lg">
+<span class="w-2 h-2 rounded-full bg-error animate-pulse"></span>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-primary">GRIID CLIPS</span>
+<span class="text-on-surface-variant font-label-sm text-label-sm">• 4v4 Bermuda Rush</span>
+</div>
+<div class="flex items-center gap-1.5 bg-surface-container-lowest/80 backdrop-blur-md px-2.5 py-1 rounded-full text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-tertiary">graphic_eq</span>
+<span class="font-label-sm text-label-sm">Sonido original</span>
+</div>
+</div>
+<!-- Quick Floating Engagement Pills over Video Preview -->
+<div class="absolute right-3 bottom-8 flex flex-col items-center gap-3 pointer-events-none opacity-40">
+<div class="w-10 h-10 rounded-full bg-surface-container-high/90 flex items-center justify-center text-on-surface">
+<span class="material-symbols-outlined text-[20px]">favorite</span>
+</div>
+<div class="w-10 h-10 rounded-full bg-surface-container-high/90 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[20px]">chat_bubble</span>
+</div>
+<div class="w-10 h-10 rounded-full bg-surface-container-high/90 flex items-center justify-center text-on-surface">
+<span class="material-symbols-outlined text-[20px]">share</span>
+</div>
+</div>
+</div>
+<!-- Bottom Sheet: Apex Esports Dark Comments Drawer -->
+<div class="relative w-full bg-surface-container-low rounded-t-[28px] shadow-[0_-12px_40px_rgba(0,0,0,0.85)] z-20 -mt-16 flex flex-col">
+<!-- Drawer Drag Indicator Handle -->
+<div class="w-full flex items-center justify-center pt-3 pb-1.5 cursor-grab active:cursor-grabbing">
+<div class="w-12 h-1.5 rounded-full bg-surface-bright"></div>
+</div>
+<!-- Sheet Header -->
+<div class="px-gutter pt-1 pb-3 flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="flex items-baseline gap-1.5">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Comentarios</h2>
+<span class="font-label-md text-label-md text-primary font-bold">1,248</span>
+</div>
+<span class="w-1 h-1 rounded-full bg-surface-bright"></span>
+<!-- Filter Tabs / Pills -->
+<div class="flex items-center bg-surface-container-highest p-0.5 rounded-full">
+<button class="px-2.5 py-1 rounded-full bg-primary-container text-on-primary-container font-label-sm text-label-sm font-bold shadow-sm transition-all" id="filter-top">Relevantes</button>
+<button class="px-2.5 py-1 rounded-full text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm transition-all" id="filter-new">Recientes</button>
+</div>
+</div>
+<button aria-label="Cerrar comentarios" class="w-8 h-8 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface-variant hover:text-on-surface active:scale-95 transition-transform">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+<!-- Interactive Comments Stream -->
+<div class="flex flex-col px-gutter divide-y-0 space-y-4 pb-24 max-h-[580px] overflow-y-auto">
+<!-- COMMENT 1: PINNED BY CREATOR -->
+<article class="flex flex-col gap-2.5 bg-surface-container/60 p-3 rounded-2xl">
+<!-- Pinned Metatag -->
+<div class="flex items-center gap-1.5 text-primary">
+<span class="material-symbols-outlined text-[14px]">push_pin</span>
+<span class="font-label-sm text-label-sm uppercase tracking-wide">Fijado por @zeta_elite_99</span>
+</div>
+<div class="flex items-start gap-3">
+<!-- Creator Avatar with Hex/Glow Frame -->
+<div class="relative shrink-0">
+<div class="w-10 h-10 rounded-full p-[2px] bg-gradient-to-tr from-primary-container via-primary to-surface-bright shadow-[0_0_12px_rgba(245,158,11,0.35)]">
+<img class="w-full h-full rounded-full object-cover" data-alt="Close up gamer portrait of zeta_elite_99, a competitive Free Fire streamer with headphones, tactical black and gold jersey, smiling in neon purple and gold illuminated gaming studio setup, ultra-clean pro esports avatar." src="/v2/assets/stitch/original/86a01623e7a3.jpg"/>
+</div>
+<!-- Status Badge Crown -->
+<span class="absolute -bottom-1 -right-1 bg-surface-container-lowest text-primary rounded-full p-0.5 shadow-md">
+<span class="material-symbols-outlined text-[12px] block font-bold">verified</span>
+</span>
+</div>
+<!-- Comment Body & Actions -->
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="font-headline-sm text-label-lg text-on-surface">zeta_elite_99</span>
+<span class="px-1.5 py-0.5 rounded bg-primary-container/20 text-primary font-label-sm text-label-sm font-bold">CREADOR</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-secondary font-label-sm text-label-sm">LVL 78</span>
+<span class="text-on-surface-variant font-body-sm text-body-sm ml-auto">Hace 2h</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface mt-1 leading-snug">
+              ¡Gracias por el tremendo apoyo escuadra! Dejen en los comentarios qué arma quieren ver en el próximo 4v4 clasificatorio 🔥🎯
+            </p>
+<div class="flex items-center gap-4 mt-2.5">
+<button class="flex items-center gap-1 text-primary active:scale-125 transition-transform">
+<span class="material-symbols-outlined text-[16px] text-primary" style="font-variation-settings: 'FILL' 1;">favorite</span>
+<span class="font-label-sm text-label-sm font-bold">342</span>
+</button>
+<button class="font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface font-semibold">
+                Responder
+              </button>
+<div class="flex items-center gap-1 bg-surface-container-highest px-2 py-0.5 rounded-full text-primary font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[12px]">military_tech</span>
+<span>MVP</span>
+</div>
+</div>
+</div>
+</div>
+<!-- NESTED REPLIES SUBTHREAD -->
+<div class="pl-8 relative flex flex-col gap-3 pt-2">
+<!-- Glow Accent Thread Line -->
+<div class="absolute left-4 top-0 bottom-4 w-0.5 bg-gradient-to-b from-primary/60 via-tertiary/40 to-surface-bright rounded-full"></div>
+<!-- Nested Reply A -->
+<div class="flex items-start gap-2.5 relative">
+<div class="w-7 h-7 rounded-full p-[1px] bg-secondary-container shrink-0">
+<img class="w-full h-full rounded-full object-cover" data-alt="Competitive female esports player Valkyrie_FF wearing futuristic neon purple visor and sleek black hoodie in gaming environment, intense focus Free Fire player profile." src="/v2/assets/stitch/original/f34f7466dade.jpg"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-label-md text-label-md text-on-surface font-bold">Valkyrie_FF</span>
+<span class="px-1.5 py-0.2 rounded bg-secondary-container text-on-secondary-container font-label-sm text-label-sm">CAPITANA</span>
+<span class="text-on-surface-variant font-body-sm text-body-sm ml-auto">1h</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+                Ese tiro con la MP40 a través del humo amarillo fue una locura total bro 💀🔥
+              </p>
+<div class="flex items-center gap-3 mt-1.5">
+<button class="flex items-center gap-1 text-on-surface-variant hover:text-primary">
+<span class="material-symbols-outlined text-[14px]">favorite</span>
+<span class="font-label-sm text-label-sm">89</span>
+</button>
+<button class="font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface">Responder</button>
+</div>
+</div>
+</div>
+<!-- Nested Reply B -->
+<div class="flex items-start gap-2.5 relative">
+<div class="w-7 h-7 rounded-full p-[1px] bg-tertiary shrink-0">
+<img class="w-full h-full rounded-full object-cover" data-alt="Stylized portrait of esports sniper DarkFF wearing tactical mask and high tech esports jacket, blue and gold gaming ambient lights, intense gamer expression." src="/v2/assets/stitch/original/60c6c2d74b68.jpg"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-label-md text-label-md text-on-surface font-bold">DarkFF</span>
+<span class="px-1.5 py-0.2 rounded bg-tertiary-container/30 text-tertiary font-label-sm text-label-sm">TOP 50</span>
+<span class="text-on-surface-variant font-body-sm text-body-sm ml-auto">45m</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+                ¡M4A1 con chip nivel 3 sin duda! Queremos ver si aguanta contra la AWM en larga distancia 🎯
+              </p>
+<div class="flex items-center gap-3 mt-1.5">
+<button class="flex items-center gap-1 text-on-surface-variant hover:text-primary">
+<span class="material-symbols-outlined text-[14px]">favorite</span>
+<span class="font-label-sm text-label-sm">45</span>
+</button>
+<button class="font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface">Responder</button>
+</div>
+</div>
+</div>
+<!-- Collapse Replies Button -->
+<button class="flex items-center gap-1.5 text-tertiary hover:text-tertiary-fixed font-label-sm text-label-sm pt-1 w-fit">
+<span class="material-symbols-outlined text-[14px]">keyboard_arrow_up</span>
+<span>Ocultar respuestas (2)</span>
+</button>
+</div>
+</article>
+<!-- COMMENT 2: CLAN RECRUITMENT -->
+<article class="flex items-start gap-3 bg-surface-container-high/40 p-3 rounded-2xl">
+<div class="w-9 h-9 rounded-full bg-surface-bright shrink-0 overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="Aggressive cyber ninja gamer avatar with glowing amber ocular cyberware and dark tactical military streetwear, Free Fire guild warrior persona." src="/v2/assets/stitch/original/429f2eaf5cdc.jpg"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="font-headline-sm text-label-lg text-on-surface">KevGamer_09</span>
+<span class="px-1.5 py-0.5 rounded bg-primary-container text-on-primary-container font-label-sm text-label-sm font-bold">HEROICO ★★★</span>
+<span class="text-on-surface-variant font-body-sm text-body-sm ml-auto">4h</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface mt-1 leading-snug">
+            ¿Alguien para jugar salas clasificatorias hoy en la noche? Busco dúo con micro activo y buen rush 🌟🎮
+          </p>
+<div class="flex items-center gap-4 mt-2">
+<button class="flex items-center gap-1 text-on-surface-variant hover:text-primary active:scale-125 transition-transform">
+<span class="material-symbols-outlined text-[16px]">favorite</span>
+<span class="font-label-sm text-label-sm">78</span>
+</button>
+<button class="font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface font-semibold">
+              Responder
+            </button>
+<!-- Badge tag -->
+<span class="text-on-surface-variant font-label-sm text-label-sm bg-surface-container-highest px-2 py-0.5 rounded-full">Clan HYDRA</span>
+</div>
+<!-- Expand Thread Action -->
+<button class="flex items-center gap-1.5 text-primary hover:text-primary-fixed-dim font-label-sm text-label-sm font-bold mt-2.5">
+<span class="w-4 h-0.5 bg-primary/40 rounded-full"></span>
+<span>Ver 12 respuestas más</span>
+<span class="material-symbols-outlined text-[14px]">expand_more</span>
+</button>
+</div>
+</article>
+<!-- COMMENT 3: SENSITIVITY QUESTION -->
+<article class="flex items-start gap-3 bg-surface-container-high/40 p-3 rounded-2xl">
+<div class="w-9 h-9 rounded-full bg-surface-bright shrink-0 overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="Digital illustration of a high tech ghillie suit sniper with camouflage face paint and golden goggles, Free Fire mobile pro esports layout." src="/v2/assets/stitch/original/ff0fa1c4202b.jpg"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="font-headline-sm text-label-lg text-on-surface">BermudaSniper</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-tertiary font-label-sm text-label-sm">GRAN MAESTRO</span>
+<span class="text-on-surface-variant font-body-sm text-body-sm ml-auto">5h</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface mt-1 leading-snug">
+            ¿La sensibilidad que usaste para ese clip de mira holográfica es la que tienes fijada en el perfil del clan o la subiste en DPI?
+          </p>
+<div class="flex items-center gap-4 mt-2">
+<button class="flex items-center gap-1 text-on-surface-variant hover:text-primary active:scale-125 transition-transform">
+<span class="material-symbols-outlined text-[16px]">favorite</span>
+<span class="font-label-sm text-label-sm">24</span>
+</button>
+<button class="font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface font-semibold">
+              Responder
+            </button>
+</div>
+</div>
+</article>
+</div>
+<!-- Ergonomic Bottom Comment Input Dock -->
+<div class="sticky bottom-0 w-full bg-surface-container-lowest/95 backdrop-blur-xl p-3 shadow-[0_-4px_24px_rgba(0,0,0,0.6)]">
+<!-- Quick Reactions Bar -->
+<div class="flex items-center gap-2 pb-2 px-1 overflow-x-auto">
+<span class="font-label-sm text-label-sm text-on-surface-variant shrink-0">Reaccionar:</span>
+<button class="px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface text-body-sm hover:scale-110 active:scale-95 transition-transform">🔥 Fuego</button>
+<button class="px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface text-body-sm hover:scale-110 active:scale-95 transition-transform">💀 Insano</button>
+<button class="px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface text-body-sm hover:scale-110 active:scale-95 transition-transform">🎯 Headshot</button>
+<button class="px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface text-body-sm hover:scale-110 active:scale-95 transition-transform">👑 Pro</button>
+</div>
+<!-- Main Input Field Container -->
+<div class="flex items-center gap-2">
+<!-- Logged User Mini Avatar with Status Ring -->
+<div class="relative shrink-0">
+<div class="w-9 h-9 rounded-full p-[1.5px] bg-gradient-to-tr from-primary-container to-primary">
+<img alt="Usuario Kevin999" class="w-full h-full rounded-full object-cover" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/>
+</div>
+<span class="absolute bottom-0 right-0 w-2.5 h-2.5 bg-primary rounded-full border-2 border-surface-container-lowest"></span>
+</div>
+<!-- Input Box -->
+<div class="flex-1 flex items-center bg-surface-container-high rounded-full px-3.5 py-1.5 focus-within:ring-1 focus-within:ring-primary transition-all">
+<input class="bg-transparent border-none text-on-surface placeholder:text-on-surface-variant font-body-md text-body-md w-full focus:outline-none" placeholder="Añade un comentario para @zeta_elite_99..." type="text"/>
+<div class="flex items-center gap-1.5 text-on-surface-variant ml-1">
+<button aria-label="Mencionar usuario" class="hover:text-primary transition-colors flex items-center">
+<span class="material-symbols-outlined text-[18px]">alternate_email</span>
+</button>
+<button aria-label="Insertar sticker" class="hover:text-primary transition-colors flex items-center">
+<span class="material-symbols-outlined text-[18px]">sentiment_satisfied</span>
+</button>
+</div>
+</div>
+<!-- Gold Tactical Send Button -->
+<button aria-label="Publicar comentario" class="w-10 h-10 rounded-full bg-gradient-to-br from-primary-container via-[#fbbf24] to-primary text-surface-container-lowest flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(245,158,11,0.45)] hover:scale-105 active:scale-95 transition-transform">
+<span class="material-symbols-outlined text-[20px] font-bold">send</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<script>
+  // Simple micro-interaction for filter tabs
+  const topBtn = document.getElementById('filter-top');
+  const newBtn = document.getElementById('filter-new');
+
+  if (topBtn && newBtn) {
+    topBtn.addEventListener('click', () => {
+      topBtn.className = 'px-2.5 py-1 rounded-full bg-primary-container text-on-primary-container font-label-sm text-label-sm font-bold shadow-sm transition-all';
+      newBtn.className = 'px-2.5 py-1 rounded-full text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm transition-all';
+    });
+    newBtn.addEventListener('click', () => {
+      newBtn.className = 'px-2.5 py-1 rounded-full bg-primary-container text-on-primary-container font-label-sm text-label-sm font-bold shadow-sm transition-all';
+      topBtn.className = 'px-2.5 py-1 rounded-full text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm transition-all';
+    });
+  }
+</script></main><script src="/v2/assets/stitch/bridge.js"></script></body></html>

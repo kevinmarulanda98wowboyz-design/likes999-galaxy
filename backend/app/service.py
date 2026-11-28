@@ -20,6 +20,7 @@ import datetime as dt
 import json
 import threading
 from dataclasses import dataclass
+from typing import Callable
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -35,6 +36,7 @@ from .domain import (
 )
 from .event_trace import EventKind, EventTracer, Provenance
 from .evidence import DispatchEvidence, evidence_from_dispatch
+from .operation_state import transition_request
 from .providers import ProviderError, dispatch_allowed, get_provider
 from .providers.base import LikeProvider
 from .providers.gateway import ErrorClass, can_confirm, classify_error
@@ -46,6 +48,21 @@ from .validation import (
     normalize_uid,
     redact,
 )
+
+
+class BillingRejected(Exception):
+    """A financial rule refused the operation before it was persisted.
+
+    It is defined here (not in ``credits``) so the central pipeline can abort
+    the same transaction without importing the credits module, which imports
+    this one.
+    """
+
+    def __init__(self, code: str, message: str, status_code: int = 402) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.status_code = status_code
 
 
 @dataclass
@@ -61,6 +78,14 @@ class SubmitResult:
     #: The typed evidence behind the dispatch, if any. Its *kind* decides
     #: whether the result could ever be confirmed.
     evidence: DispatchEvidence | None = None
+    #: Safe to retry because the provider error is known to have had no effect.
+    retryable: bool = False
+    #: The external outcome is unknown; never retry automatically.
+    uncertain: bool = False
+    #: True only when the provider was deliberately simulated.
+    simulated: bool = False
+    #: True only when independent evidence confirms the delivery.
+    confirmed: bool = False
 
 
 def _provenance_for(provider: LikeProvider, dry_run: bool) -> Provenance:
@@ -134,17 +159,12 @@ def _add_event(session: Session, req: LikeRequest, to_status: str, detail: str =
 
 
 def _transition(session: Session, req: LikeRequest, status: RequestStatus, detail: str = "") -> None:
-    previous = req.status
-    req.status = status.value
-    req.updated_at = _utcnow()
-    session.add(
-        AuditEvent(
-            request_id=req.id,
-            from_status=previous,
-            to_status=status.value,
-            detail=detail,
-        )
-    )
+    """Append the historical compact transition.
+
+    The synchronous path deliberately keeps its exact old trail. The worker
+    uses the guarded transitions in :mod:`app.operation_state` instead.
+    """
+    transition_request(session, req, status, detail, enforce=False)
 
 
 def _failure_status(error_code: str, http_status: int | None = None) -> RequestStatus:
@@ -185,12 +205,17 @@ def _check_limits(
     #: so counting only "successful" states would let a client retry forever.
     accepted_states = [
         RequestStatus.SOLICITADO.value,
+        RequestStatus.PROCESANDO.value,
+        RequestStatus.DESPACHANDO.value,
         RequestStatus.ENVIADO.value,
+        RequestStatus.ESPERANDO_VERIFICACION.value,
         RequestStatus.CONFIRMADO.value,
         RequestStatus.NO_CONFIRMADO.value,
         RequestStatus.SIMULADO.value,
         RequestStatus.FALLIDO.value,
         RequestStatus.INCIERTO.value,
+        RequestStatus.CANCELADO.value,
+        RequestStatus.REEMBOLSADO.value,
     ]
 
     # Strict per-UID cooldown (public route): UID-only, so changing the region
@@ -324,6 +349,7 @@ def submit_request(
     idempotency_key: str = "",
     uid_cooldown_seconds: int | None = None,
     region_optional: bool = False,
+    billing: Callable[[Session, LikeRequest], None] | None = None,
 ) -> SubmitResult:
     """Run the full pipeline for one like request.
 
@@ -336,6 +362,13 @@ def submit_request(
     call. ``None`` (the default) means "no extra cooldown beyond the configured
     dedup window", which keeps the direct API path unchanged. The public route
     passes the configured 24 h value explicitly.
+
+    ``billing`` runs inside the same ``BEGIN IMMEDIATE`` transaction, after the
+    request row is flushed and before it is committed. It is how the web flow
+    deducts credits atomically with the operation: if the callback raises
+    :class:`BillingRejected`, the operation is rolled back and nothing is
+    charged. API and portal callers pass ``None`` because their commercial
+    model is license/quota based, not account credits.
     """
 
     dry_run = settings.dry_run if force_dry_run is None else force_dry_run
@@ -503,11 +536,23 @@ def submit_request(
             _add_event(
                 session, req, RequestStatus.SOLICITADO.value, "Solicitud validada y aceptada."
             )
+            # Billing runs before the commit: the charge and the operation row
+            # are one atomic unit. A rejected charge rolls back the row too.
+            if billing is not None:
+                billing(session, req)
             # Commit *inside* the lock. A flush alone is invisible to another
             # connection, so the next caller would still read the old counts and
             # admit a duplicate. Committing here makes the row visible to the
             # dedup/limit queries that the following caller runs under the lock.
             session.commit()
+        except BillingRejected as exc:
+            session.rollback()
+            return SubmitResult(
+                request=req,
+                accepted=False,
+                rejection_code=exc.code,
+                rejection_message=exc.message,
+            )
         except IntegrityError:
             # The partial unique index is the authority, not the process lock.
             # This fires when another process (which the lock cannot see) won
@@ -529,43 +574,200 @@ def submit_request(
                 ),
             )
 
-    # 4. Read counter before (best effort).
+    return execute_request(
+        session,
+        req,
+        provider=provider,
+        dry_run=dry_run,
+        tracer=tracer,
+    )
+
+
+def execute_request(
+    session: Session,
+    req: LikeRequest,
+    *,
+    provider: LikeProvider | None = None,
+    dry_run: bool | None = None,
+    track_phases: bool = False,
+    tracer: EventTracer | None = None,
+) -> SubmitResult:
+    """Execute an already-admitted operation.
+
+    This is the single dispatch/verification pipeline shared by the synchronous
+    web flow and the durable worker. It never creates a second ``LikeRequest``:
+    the worker already admitted one in its own transaction.
+
+    ``track_phases`` makes the intermediate states durable before and during the
+    provider call. That is what lets a restart distinguish "never dispatched"
+    from "the process died while dispatching" and therefore decide safely
+    whether a retry is allowed.
+    """
+    if provider is None:
+        try:
+            provider = get_provider(req.provider or settings.active_provider)
+        except ProviderError as exc:
+            req.status = RequestStatus.FALLIDO.value
+            req.error_code = "proveedor_no_configurado"
+            req.error_message = str(exc)
+            session.commit()
+            return SubmitResult(
+                request=req,
+                accepted=True,
+                rejection_code="proveedor_no_configurado",
+                rejection_message=str(exc),
+            )
+
+    dry_run = settings.dry_run if dry_run is None else dry_run
+    idem = str(req.idempotency_key or "").strip()[:64]
+    operation_id = idem or f"op-{req.id}"
+    tracer = tracer or EventTracer(correlation_id=operation_id)
+    prov = _provenance_for(provider, dry_run)
+    evidence: DispatchEvidence | None = None
+    retryable = False
+    uncertain = False
+
+    def _finish(
+        request: LikeRequest,
+        *,
+        accepted: bool,
+        code: str = "",
+        message: str = "",
+    ) -> SubmitResult:
+        return SubmitResult(
+            request=request,
+            accepted=accepted,
+            rejection_code=code,
+            rejection_message=message,
+            trace=tuple(tracer.to_list()),
+            provenance=prov.value,
+            evidence=evidence,
+            retryable=retryable,
+            uncertain=uncertain,
+            simulated=request.status == RequestStatus.SIMULADO.value,
+            confirmed=request.is_confirmed,
+        )
+
+    terminal = {
+        RequestStatus.CONFIRMADO.value,
+        RequestStatus.SIMULADO.value,
+        RequestStatus.RECHAZADO.value,
+        RequestStatus.CANCELADO.value,
+        RequestStatus.REEMBOLSADO.value,
+    }
+    if req.status in terminal:
+        return _finish(req, accepted=True)
+    if req.status == RequestStatus.INCIERTO.value:
+        uncertain = True
+        return _finish(req, accepted=True)
+    if req.status in {
+        RequestStatus.ENVIADO.value,
+        RequestStatus.ESPERANDO_VERIFICACION.value,
+        RequestStatus.NO_CONFIRMADO.value,
+    }:
+        # It may already have reached the provider. Verification or manual
+        # reconciliation is required; re-dispatching would risk a duplicate.
+        return _finish(req, accepted=True)
+    if req.status not in {
+        RequestStatus.SOLICITADO.value,
+        RequestStatus.PROCESANDO.value,
+        RequestStatus.DESPACHANDO.value,
+    }:
+        return _finish(
+            req,
+            accepted=False,
+            code="estado_no_ejecutable",
+            message=f"El estado {req.status!r} no admite despacho.",
+        )
+
+    norm_uid = req.uid
+    norm_region = req.region
+    norm_amount = int(req.requested_amount or 0)
+
+    if track_phases and req.status == RequestStatus.SOLICITADO.value:
+        _transition(
+            session,
+            req,
+            RequestStatus.PROCESANDO,
+            "Operacion reclamada por el worker.",
+        )
+        session.commit()
+
+    if not dry_run:
+        allowed, reason = dispatch_allowed(provider)
+        if not allowed:
+            _transition(
+                session,
+                req,
+                RequestStatus.FALLIDO,
+                f"Proveedor no autorizado: {reason}",
+            )
+            req.error_code = "proveedor_no_autorizado"
+            req.error_message = reason
+            session.commit()
+            return _finish(
+                req,
+                accepted=True,
+                code="proveedor_no_autorizado",
+                message=reason,
+            )
+
     before = None
     if provider.supports_reading and not dry_run:
         try:
             before = provider.read_counter(norm_uid, norm_region).likes
         except ProviderError as exc:
-            _add_event(session, req, RequestStatus.SOLICITADO.value, f"Lectura previa fallo: {exc.code}")
+            _add_event(session, req, req.status, f"Lectura previa fallo: {exc.code}")
             tracer.record(
-                EventKind.ERROR, provenance=prov, result=exc.code,
-                detail="Lectura previa del contador fallo.", labels={"region": norm_region},
+                EventKind.ERROR,
+                provenance=prov,
+                result=exc.code,
+                detail="Lectura previa del contador fallo.",
+                labels={"region": norm_region},
             )
     req.likes_before = before
     tracer.record(
-        EventKind.COUNTER_READ, provenance=prov, to_state=RequestStatus.SOLICITADO.value,
+        EventKind.COUNTER_READ,
+        provenance=prov,
+        to_state=req.status,
         result="ok" if before is not None else "sin_lectura",
         detail="Lectura del contador antes del envio.",
         labels={"region": norm_region, "likes": str(before) if before is not None else ""},
     )
 
-    # 5. Dispatch. The operation id is derived from the idempotency key when
-    #    one was supplied, so a repeated request that slips past the DB check
-    #    still maps to the *same* provider operation instead of a new one.
-    operation_id = idem or ""
+    if track_phases and req.status == RequestStatus.PROCESANDO.value:
+        _transition(
+            session,
+            req,
+            RequestStatus.DESPACHANDO,
+            "Llamada al proveedor en curso.",
+        )
+        session.commit()
+
     try:
         result = provider.request_likes(
-            norm_uid, norm_region, norm_amount, dry_run=dry_run, operation_id=operation_id
+            norm_uid,
+            norm_region,
+            norm_amount,
+            dry_run=dry_run,
+            operation_id=operation_id,
         )
     except ProviderError as exc:
         req.provider_outcome = ProviderOutcome.ERROR.value
         req.error_code = exc.code
         req.error_message = exc.message
         req.latency_ms = None
+        error_class = classify_error(exc.code)
+        retryable = error_class is ErrorClass.TRANSITORIO_SEGURO
+        uncertain = error_class is ErrorClass.INCIERTO
         status = _failure_status(exc.code)
         _transition(session, req, status, f"Proveedor: {exc.code}")
         session.commit()
         tracer.record(
-            EventKind.DISPATCH, provenance=prov, to_state=status.value, result=exc.code,
+            EventKind.DISPATCH,
+            provenance=prov,
+            to_state=status.value,
+            result=exc.code,
             detail="El proveedor fallo antes de aceptar la operacion.",
             labels={"region": norm_region},
         )
@@ -580,9 +782,6 @@ def submit_request(
     req.reported_likes = result.reported_likes
     req.response_excerpt = json.dumps(redact(result.raw_response), ensure_ascii=False)[:2000]
 
-    # Build the evidence from what the provider *actually returned*. An
-    # acceptance with no identifier is not verifiable execution evidence: it
-    # yields NO_EVIDENCE, never a fabricated reference.
     evidence = evidence_from_dispatch(
         provider_request_id=result.provider_request_id,
         uid=norm_uid,
@@ -591,14 +790,11 @@ def submit_request(
         accepted=result.outcome is ProviderOutcome.ACEPTADO,
         received_at=_utcnow(),
     )
-    # D51-3: the dispatch event must name the state the operation *actually*
-    # reached. In dry-run the outcome is SIMULADO and nothing left the process,
-    # so recording ``to_state=enviado`` ("sent") would contradict the very
-    # invariant this trace exists to protect: a simulated run is never shown as
-    # a real dispatch. The state and the note follow the real outcome.
     dispatch_state, dispatch_detail = _dispatch_trace_for(result.outcome)
     tracer.record(
-        EventKind.DISPATCH, provenance=prov, to_state=dispatch_state,
+        EventKind.DISPATCH,
+        provenance=prov,
+        to_state=dispatch_state,
         result=result.outcome.value,
         detail=dispatch_detail,
         labels={
@@ -611,59 +807,80 @@ def submit_request(
     req.provenance = prov.value
 
     if result.outcome == ProviderOutcome.SIMULADO:
-        _transition(session, req, RequestStatus.SIMULADO, "Modo simulacion: no se envio nada.")
+        _transition(
+            session,
+            req,
+            RequestStatus.SIMULADO,
+            "Modo simulacion: no se envio nada.",
+        )
         session.commit()
         return _finish(req, accepted=True)
 
     if result.outcome is ProviderOutcome.RECHAZADO:
-        # A rejection means the provider refused the operation outright: nothing
-        # was dispatched, so it is a *confirmed* failure, never "uncertain".
-        _transition(session, req, RequestStatus.FALLIDO, f"Proveedor: {result.error_code}")
+        error_class = classify_error(result.error_code or "", result.http_status)
+        retryable = error_class is ErrorClass.TRANSITORIO_SEGURO
+        uncertain = error_class is ErrorClass.INCIERTO
+        _transition(
+            session,
+            req,
+            RequestStatus.FALLIDO,
+            f"Proveedor: {result.error_code}",
+        )
         session.commit()
         return _finish(req, accepted=True)
 
     if result.outcome is ProviderOutcome.ERROR:
+        error_class = classify_error(result.error_code or "", result.http_status)
+        retryable = error_class is ErrorClass.TRANSITORIO_SEGURO
+        uncertain = error_class is ErrorClass.INCIERTO
         status = _failure_status(result.error_code or "", result.http_status)
         _transition(session, req, status, f"Proveedor: {result.error_code}")
         session.commit()
         return _finish(req, accepted=True)
 
-    # 6. Accepted -> dispatched. Read counter after.
-    _transition(session, req, RequestStatus.ENVIADO, "El proveedor acepto la operacion.")
+    _transition(
+        session,
+        req,
+        RequestStatus.ENVIADO,
+        "El proveedor acepto la operacion.",
+    )
+    if track_phases:
+        _transition(
+            session,
+            req,
+            RequestStatus.ESPERANDO_VERIFICACION,
+            "Esperando lectura independiente del contador.",
+        )
+        session.commit()
 
     after = None
     if provider.supports_reading and not dry_run:
         try:
             after = provider.read_counter(norm_uid, norm_region).likes
         except ProviderError as exc:
-            _add_event(session, req, RequestStatus.ENVIADO.value, f"Lectura posterior fallo: {exc.code}")
+            _add_event(session, req, req.status, f"Lectura posterior fallo: {exc.code}")
             tracer.record(
-                EventKind.ERROR, provenance=prov, result=exc.code,
+                EventKind.ERROR,
+                provenance=prov,
+                result=exc.code,
                 detail="Lectura posterior del contador fallo.",
             )
     req.likes_after = after
     tracer.record(
-        EventKind.COUNTER_READ, provenance=prov, from_state=RequestStatus.ENVIADO.value,
+        EventKind.COUNTER_READ,
+        provenance=prov,
+        from_state=RequestStatus.ENVIADO.value,
         result="ok" if after is not None else "sin_lectura",
         detail="Lectura del contador despues del envio.",
         labels={"region": norm_region, "likes": str(after) if after is not None else ""},
     )
 
-    # 7. Decide from evidence only.
-    #
-    # The counter reading above comes from `provider.read_counter`, i.e. the
-    # same adapter that just dispatched. That is a self-report unless the
-    # provider declares INDEPENDENT_VERIFICATION. The gateway decides whether
-    # the reading may be treated as independent; when it may not, the delta is
-    # recorded but the request cannot be confirmed.
-    #
-    # A *confirmation* additionally requires provider-produced evidence tied to
-    # this operation (M51). Without it -- no identifier, or only a caller claim
-    # -- the movement is recorded as a change observed, never attributed.
     confirmation = can_confirm(provider.declared_capabilities())
-    evidence_ok, evidence_reason = evidence.validate(
-        uid=norm_uid, region=norm_region, now=_utcnow()
-    ) if evidence is not None else (False, "No hay evidencia del proveedor.")
+    evidence_ok, evidence_reason = (
+        evidence.validate(uid=norm_uid, region=norm_region, now=_utcnow())
+        if evidence is not None
+        else (False, "No hay evidencia del proveedor.")
+    )
 
     if before is None or after is None:
         req.verification_outcome = VerificationOutcome.NO_VERIFICABLE.value
@@ -685,7 +902,6 @@ def submit_request(
             "independiente.",
         )
     elif after > before and not evidence_ok:
-        # The increase is real but not attributable: report it, do not claim it.
         req.likes_added = after - before
         req.verification_outcome = VerificationOutcome.NO_INDEPENDIENTE.value
         _transition(
@@ -715,7 +931,9 @@ def submit_request(
         )
 
     tracer.record(
-        EventKind.VERIFICATION, provenance=prov, to_state=req.status,
+        EventKind.VERIFICATION,
+        provenance=prov,
+        to_state=req.status,
         result=req.verification_outcome or "sin_clasificar",
         detail="Clasificacion final a partir de la evidencia medida.",
         labels={

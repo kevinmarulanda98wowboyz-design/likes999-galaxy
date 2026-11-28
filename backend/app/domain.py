@@ -28,8 +28,15 @@ class RequestStatus(str, Enum):
     SIMULADO = "simulado"
     #: Validated and accepted into the queue, not yet dispatched.
     SOLICITADO = "solicitado"
+    #: The worker took the operation and is preparing the dispatch.
+    PROCESANDO = "procesando"
+    #: The worker is performing the provider call. If the process dies here the
+    #: outcome is unknown and the operation is never auto-retried.
+    DESPACHANDO = "despachando"
     #: Dispatched; the provider acknowledged receipt of the operation.
     ENVIADO = "enviado"
+    #: The provider accepted it and we are measuring the counter afterwards.
+    ESPERANDO_VERIFICACION = "esperando_verificacion"
     #: Likes were independently verified to have been added (before < after).
     CONFIRMADO = "confirmado"
     #: The provider reported success but no independent evidence exists.
@@ -43,6 +50,10 @@ class RequestStatus(str, Enum):
     INCIERTO = "incierto"
     #: Rejected by our own validation, limits or deduplication rules.
     RECHAZADO = "rechazado"
+    #: Cancelled before any dispatch. It never becomes a delivery.
+    CANCELADO = "cancelado"
+    #: A failed charge was compensated with an explicit ledger reversal.
+    REEMBOLSADO = "reembolsado"
 
 
 #: Statuses that represent a proven, evidence-backed outcome.
@@ -53,11 +64,16 @@ UNPROVEN_STATUSES = frozenset(
     {
         RequestStatus.SIMULADO,
         RequestStatus.SOLICITADO,
+        RequestStatus.PROCESANDO,
+        RequestStatus.DESPACHANDO,
         RequestStatus.ENVIADO,
+        RequestStatus.ESPERANDO_VERIFICACION,
         RequestStatus.NO_CONFIRMADO,
         RequestStatus.FALLIDO,
         RequestStatus.INCIERTO,
         RequestStatus.RECHAZADO,
+        RequestStatus.CANCELADO,
+        RequestStatus.REEMBOLSADO,
     }
 )
 
@@ -92,18 +108,27 @@ class PublicStatus(str, Enum):
     RECHAZADA = "rechazada"
     #: The operation failed.
     ERROR = "error"
+    #: Cancelled before dispatch.
+    CANCELADA = "cancelada"
+    #: A charge was compensated; no delivery happened.
+    REEMBOLSADA = "reembolsada"
 
 
 #: Internal status -> public status. Total by construction.
 _PUBLIC_BY_INTERNAL: dict[str, PublicStatus] = {
     RequestStatus.SIMULADO.value: PublicStatus.NO_DISPONIBLE,
     RequestStatus.SOLICITADO.value: PublicStatus.EN_COLA,
+    RequestStatus.PROCESANDO.value: PublicStatus.EN_COLA,
+    RequestStatus.DESPACHANDO.value: PublicStatus.EN_COLA,
     RequestStatus.ENVIADO.value: PublicStatus.ENVIADA_PROVEEDOR,
+    RequestStatus.ESPERANDO_VERIFICACION.value: PublicStatus.ENVIADA_PROVEEDOR,
     RequestStatus.CONFIRMADO.value: PublicStatus.CONFIRMADA,
     RequestStatus.NO_CONFIRMADO.value: PublicStatus.ENVIADA_PROVEEDOR,
     RequestStatus.FALLIDO.value: PublicStatus.ERROR,
     RequestStatus.INCIERTO.value: PublicStatus.INCIERTA,
     RequestStatus.RECHAZADO.value: PublicStatus.RECHAZADA,
+    RequestStatus.CANCELADO.value: PublicStatus.CANCELADA,
+    RequestStatus.REEMBOLSADO.value: PublicStatus.REEMBOLSADA,
 }
 
 

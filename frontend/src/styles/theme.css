@@ -1,0 +1,360 @@
+/* Light theme bridge for the legacy app.css tokens and shared chrome. */
+:root[data-theme="light"] {
+  --bg: #f0f2f5;
+  --bg-soft: #ffffff;
+  --panel: #ffffff;
+  --panel-2: #f0f2f5;
+  --panel-3: #e4e6eb;
+  --line: #e4e6eb;
+  --line-strong: #ced0d4;
+  --text: #1c1e21;
+  --muted: #65676b;
+  --muted-2: #8a8d91;
+  --accent: #b45309;
+  --accent-soft: rgba(180, 83, 9, 0.1);
+  --accent-2: #0e7490;
+  --gold: #b45309;
+  --gold-soft: rgba(180, 83, 9, 0.1);
+  --danger: #b91c1c;
+  --success: #15803d;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+html[data-theme="light"] {
+  background: var(--griid-surface);
+}
+
+:root[data-theme="light"] body {
+  background:
+    radial-gradient(900px 520px at 18% -10%, rgba(245, 158, 11, 0.08), transparent 62%),
+    radial-gradient(760px 480px at 92% 8%, rgba(14, 116, 144, 0.04), transparent 60%),
+    #f0f2f5;
+  color: var(--griid-on-surface);
+}
+
+:root[data-theme="light"] body::before {
+  opacity: 0.18;
+  background-image:
+    linear-gradient(rgba(28, 30, 33, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(28, 30, 33, 0.035) 1px, transparent 1px);
+}
+
+:root[data-theme="light"] ::selection {
+  background: rgba(245, 158, 11, 0.35);
+}
+
+/* Legacy shell and chrome */
+:root[data-theme="light"] .sidebar,
+:root[data-theme="light"] .topbar,
+:root[data-theme="light"] .bottom-nav,
+:root[data-theme="light"] .app-header {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: var(--griid-chrome-border);
+}
+
+:root[data-theme="light"] .topbar {
+  border-bottom-color: #e4e6eb;
+}
+
+:root[data-theme="light"] .nav-item {
+  color: #65676b;
+}
+
+:root[data-theme="light"] .nav-item:hover {
+  background: rgba(0, 0, 0, 0.045);
+  color: #1c1e21;
+}
+
+:root[data-theme="light"] .nav-item.active {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.18), rgba(245, 158, 11, 0.04));
+  color: #1c1e21;
+}
+
+:root[data-theme="light"] .card,
+:root[data-theme="light"] .tile,
+:root[data-theme="light"] .empty-state,
+:root[data-theme="light"] .modal {
+  background: #ffffff;
+  border-color: #e4e6eb;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+:root[data-theme="light"] .card-soft,
+:root[data-theme="light"] .tabs,
+:root[data-theme="light"] .auth-switch {
+  background: #f0f2f5;
+  border-color: #e4e6eb;
+}
+
+:root[data-theme="light"] .tabs button.active,
+:root[data-theme="light"] .auth-switch button.active {
+  background: #ffffff;
+  color: #b45309;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+:root[data-theme="light"] .btn-secondary,
+:root[data-theme="light"] .icon-btn {
+  background: #f0f2f5;
+  border-color: #e4e6eb;
+  color: #1c1e21;
+}
+
+:root[data-theme="light"] .btn-secondary:hover,
+:root[data-theme="light"] .icon-btn:hover {
+  background: #e4e6eb;
+}
+
+:root[data-theme="light"] .btn-ghost {
+  color: #65676b;
+}
+
+:root[data-theme="light"] .field-label {
+  color: #4b4f56;
+}
+
+:root[data-theme="light"] .field label {
+  color: #65676b;
+}
+
+:root[data-theme="light"] .mini-label {
+  color: #b45309;
+}
+
+:root[data-theme="light"] .btn-ghost:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: #1c1e21;
+}
+
+:root[data-theme="light"] .input,
+:root[data-theme="light"] .top-search {
+  background: #f0f2f5;
+  border-color: #e4e6eb;
+  color: #1c1e21;
+}
+
+:root[data-theme="light"] .input::placeholder,
+:root[data-theme="light"] .top-search input::placeholder {
+  color: #8a8d91;
+}
+
+:root[data-theme="light"] .toast {
+  background: #ffffff;
+  border-color: #e4e6eb;
+  color: #1c1e21;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.14);
+}
+
+:root[data-theme="light"] .modal-backdrop {
+  background: rgba(28, 30, 33, 0.42);
+}
+
+:root[data-theme="light"] .empty-state {
+  background: #f7f8fa;
+}
+
+:root[data-theme="light"] .error-box {
+  background: #fee2e2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+:root[data-theme="light"] .auth-page {
+  background: #f0f2f5;
+  color: #1c1e21;
+}
+
+:root[data-theme="light"] .auth-art {
+  background:
+    radial-gradient(700px 400px at 20% 30%, rgba(245, 158, 11, 0.16), transparent 65%),
+    radial-gradient(500px 300px at 80% 80%, rgba(14, 116, 144, 0.08), transparent 70%),
+    #ffffff;
+  color: #1c1e21;
+}
+
+:root[data-theme="light"] .auth-art h1,
+:root[data-theme="light"] .auth-card h2 {
+  color: #1c1e21;
+}
+
+:root[data-theme="light"] .auth-art > p,
+:root[data-theme="light"] .auth-points {
+  color: #65676b;
+}
+
+:root[data-theme="light"] .auth-card {
+  background: #ffffff;
+  border-color: #e4e6eb;
+}
+
+:root[data-theme="light"] .auth-tabs {
+  background: #f0f2f5;
+  border-color: #e4e6eb;
+}
+
+:root[data-theme="light"] .auth-tabs button {
+  color: #65676b;
+}
+
+:root[data-theme="light"] .auth-tabs button.active {
+  background: #ffffff;
+  color: #b45309;
+}
+
+:root[data-theme="light"] .auth-legal {
+  color: #8a8d91;
+}
+
+:root[data-theme="light"] .mini-menu {
+  background: #ffffff;
+  border-color: #e4e6eb;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+}
+
+:root[data-theme="light"] .mini-menu button:hover {
+  background: #f0f2f5;
+}
+
+:root[data-theme="light"] .tournament-hero {
+  background:
+    radial-gradient(500px 200px at 85% 40%, rgba(245, 158, 11, 0.14), transparent 70%),
+    linear-gradient(110deg, #fff7ed, #ffffff);
+  border-color: #fde68a;
+}
+
+:root[data-theme="light"] .podium-card.place-1 {
+  background:
+    radial-gradient(300px 130px at 50% 0, rgba(232, 196, 124, 0.18), transparent 70%),
+    linear-gradient(180deg, #fffbeb, #ffffff);
+  border-color: #fde68a;
+}
+
+:root[data-theme="light"] .text-link,
+:root[data-theme="light"] .badge-accent,
+:root[data-theme="light"] .empty-icon,
+:root[data-theme="light"] .reward-icon,
+:root[data-theme="light"] .notification-icon,
+:root[data-theme="light"] .tool-icon,
+:root[data-theme="light"] .mission-icon,
+:root[data-theme="light"] .ticket-icon,
+:root[data-theme="light"] .auth-gate-icon {
+  color: #b45309;
+}
+
+:root[data-theme="light"] .text-link:hover,
+:root[data-theme="light"] .post-name:hover {
+  color: #92400e;
+}
+
+:root[data-theme="light"] .badge-accent {
+  background: #fef3c7;
+}
+
+:root[data-theme="light"] .btn-danger {
+  background: #fee2e2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+:root[data-theme="light"] .status-pill.off {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+:root[data-theme="light"] .post-actions button:hover,
+:root[data-theme="light"] .post-actions button.active {
+  color: #be123c;
+  background: rgba(190, 18, 60, 0.06);
+}
+
+:root[data-theme="light"] .mobile-nav-item.active {
+  color: #b45309;
+  background: #fef3c7;
+}
+
+:root[data-theme="light"] .hero {
+  background: linear-gradient(135deg, #fff7ed, #ffffff);
+  border-color: #e4e6eb;
+}
+
+:root[data-theme="light"] .hero::after {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.1));
+}
+
+:root[data-theme="light"] .cover:after {
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.92));
+}
+
+:root[data-theme="light"] .profile-identity .avatar {
+  border-color: #ffffff;
+}
+
+:root[data-theme="light"] .list-row,
+:root[data-theme="light"] .menu-row,
+:root[data-theme="light"] .kv,
+:root[data-theme="light"] .admin-row {
+  border-bottom-color: #e4e6eb;
+}
+
+:root[data-theme="light"] .spinner {
+  border-color: #d8dadf;
+  border-top-color: #b45309;
+}
+
+:root[data-theme="light"] .skeleton {
+  background: linear-gradient(90deg, #f0f2f5, #e4e6eb, #f0f2f5);
+}
+
+/* Smooth theme change without animating the first paint. */
+html[data-theme] body,
+html[data-theme] .shell,
+html[data-theme] .header,
+html[data-theme] .main,
+html[data-theme] .nav {
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] body,
+  html[data-theme] .shell,
+  html[data-theme] .header,
+  html[data-theme] .main,
+  html[data-theme] .nav {
+    transition: none;
+  }
+}
+
+/* GRIID 2.0 — superficies legacy continuas dentro del shell nuevo. */
+.main .card,
+.main .tile {
+  border: 0;
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.main .card-pad {
+  padding: var(--griid-space-md) 0;
+}
+
+.main .tabs {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--griid-divider);
+  border-radius: 0;
+  background: transparent;
+}
+
+.main .tabs button {
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+}
+
+.main .tabs button.active {
+  border-bottom-color: var(--griid-primary);
+  background: transparent;
+  color: var(--griid-primary);
+  box-shadow: none;
+}

@@ -168,3 +168,20 @@ class TestMissingSecretsStillRefuseToStart:
         assert proc.returncode != 0
         assert "LIKES999_API_KEY_PEPPER" in combined, combined[-600:]
         assert "Configuracion insegura" in combined, combined[-600:]
+
+
+class TestSessionCookieDefaults:
+    @pytest.mark.parametrize("environment", ["dev", "development", "local"])
+    def test_development_spellings_keep_http_working(self, environment, monkeypatch):
+        monkeypatch.setenv("LIKES999_ENV", environment)
+        monkeypatch.delenv("LIKES999_SESSION_COOKIE_SECURE", raising=False)
+        from app.config import Settings
+
+        assert Settings().session_cookie_secure is False
+
+    def test_production_still_marks_the_cookie_secure(self, monkeypatch):
+        monkeypatch.setenv("LIKES999_ENV", "production")
+        monkeypatch.delenv("LIKES999_SESSION_COOKIE_SECURE", raising=False)
+        from app.config import Settings
+
+        assert Settings().session_cookie_secure is True

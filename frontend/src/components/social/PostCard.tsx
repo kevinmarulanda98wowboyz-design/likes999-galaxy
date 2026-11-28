@@ -1,0 +1,401 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { api, avatarFor, postMediaFor, relative, type Post, type ReactionCount } from "../../lib/api";
+import { useSession } from "../../lib/session";
+import { useToast } from "../../lib/toast";
+import { useSocial } from "../../features/social/SocialProvider";
+import { PostMenuSheet, PostShareSheet } from "../../features/social/PostActionSheets";
+import { GriidAvatar } from "../../design-system/components/ui/GriidAvatar";
+import { Avatar } from "../brand/Avatar";
+import { Icon } from "../foundation/Icon";
+import { GRIID_REACTIONS, reactionFor } from "./reactions";
+import styles from "./PostCard.module.css";
+
+function formatCount(value: number): string {
+  if (value >= 1000) {
+    const compact = value / 1000;
+    return `${compact >= 10 ? Math.round(compact) : compact.toFixed(1).replace(".", ",")}K`;
+  }
+  return String(value || 0);
+}
+
+function timeLabel(value: string): string {
+  const text = relative(value);
+  return text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}` : "";
+}
+
+function durationLabel(seconds?: number): string {
+  if (!seconds || seconds < 1) return "";
+  const minutes = Math.floor(seconds / 60);
+  return `${String(minutes).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function authorContext(post: Post): string {
+  const squad = post.author.squad?.trim();
+  if (squad) return squad;
+  const mode = post.author.main_mode?.trim();
+  if (mode) return mode;
+  return post.author.handle ? `@${post.author.handle}` : "Miembro GRIID";
+}
+
+export function PostCard({
+  post,
+  onChange,
+  onDeleted,
+  variant = "default",
+  priority = false
+}: {
+  post: Post;
+  onChange?: (post: Post) => void;
+  onDeleted?: (id: number) => void;
+  variant?: "default" | "home";
+  priority?: boolean;
+}) {
+  const { user } = useSession();
+  const { push } = useToast();
+  const navigate = useNavigate();
+  const { openComments, openMedia } = useSocial();
+  const [busy, setBusy] = useState<"react" | "save" | "">("");
+  const [mediaFailed, setMediaFailed] = useState(false);
+  const [mediaLoaded, setMediaLoaded] = useState(false);
+  const [reaction, setReaction] = useState(post.my_reaction || "");
+  const [likes, setLikes] = useState(post.likes || 0);
+  const [breakdown, setBreakdown] = useState<ReactionCount[]>(post.reactions || []);
+  const [commentsCount, setCommentsCount] = useState(post.comments_count || 0);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [deleted, setDeleted] = useState(false);
+  const mediaRef = useRef<HTMLImageElement>(null);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  const pressTimer = useRef<number | null>(null);
+  const longPressed = useRef(false);
+
+  const update = (patch: Partial<Post>) => onChange?.({ ...post, ...patch });
+  const detailPath = `/p/${post.id}`;
+  const media = postMediaFor(post.clip_poster_url || post.media_url);
+  const isHome = variant === "home";
+  const selected = reactionFor(reaction);
+
+  useEffect(() => {
+    setMediaLoaded(false);
+    setMediaFailed(false);
+    const image = mediaRef.current;
+    if (image?.complete) {
+      if (image.naturalWidth > 0) setMediaLoaded(true);
+      else setMediaFailed(true);
+    }
+  }, [media]);
+
+  useEffect(() => {
+    setReaction(post.my_reaction || "");
+    setLikes(post.likes || 0);
+    setBreakdown(post.reactions || []);
+  }, [post.my_reaction, post.likes, post.reactions]);
+
+  useEffect(() => {
+    setCommentsCount(post.comments_count || 0);
+  }, [post.comments_count]);
+
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const closePicker = (event: PointerEvent) => {
+      if (!pickerRef.current?.contains(event.target as Node)) setPickerOpen(false);
+    };
+    document.addEventListener("pointerdown", closePicker);
+    return () => document.removeEventListener("pointerdown", closePicker);
+  }, [pickerOpen]);
+
+  useEffect(() => () => {
+    if (pressTimer.current) window.clearTimeout(pressTimer.current);
+  }, []);
+
+  const clipDuration = durationLabel(post.clip_seconds);
+
+  const requireSession = () => {
+    if (user) return true;
+    push("Inicia sesión para usar esta acción.", "info");
+    navigate(`/entrar?next=${encodeURIComponent(detailPath)}`);
+    return false;
+  };
+
+  const applyReaction = async (kind?: string) => {
+    if (!requireSession() || busy) return;
+    const current = reaction;
+    const target = kind === undefined ? (current ? "" : "like") : current === kind ? "" : kind;
+    const previous = { reaction, likes, breakdown };
+    setPickerOpen(false);
+    setReaction(target);
+    setLikes(Math.max(0, likes + (target ? (current ? 0 : 1) : -1)));
+    setBusy("react");
+    try {
+      const data = await api.react(post.id, target);
+      const next = data.state;
+      setReaction(next.reaction || "");
+      setLikes(next.likes || 0);
+      setBreakdown(next.breakdown || []);
+      update({ my_reaction: next.reaction || "", likes: next.likes || 0, reactions: next.breakdown || [] });
+    } catch (reason) {
+      setReaction(previous.reaction);
+      setLikes(previous.likes);
+      setBreakdown(previous.breakdown);
+      push(reason instanceof Error ? reason.message : "No se pudo reaccionar.", "error");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const startPress = () => {
+    longPressed.current = false;
+    if (pressTimer.current) window.clearTimeout(pressTimer.current);
+    pressTimer.current = window.setTimeout(() => {
+      longPressed.current = true;
+      setPickerOpen(true);
+    }, 450);
+  };
+
+  const stopPress = () => {
+    if (pressTimer.current) {
+      window.clearTimeout(pressTimer.current);
+      pressTimer.current = null;
+    }
+  };
+
+  const clickReaction = () => {
+    if (longPressed.current) {
+      longPressed.current = false;
+      return;
+    }
+    void applyReaction();
+  };
+
+  const save = async () => {
+    if (!requireSession() || busy) return;
+    setBusy("save");
+    try {
+      await api.savePost(post.id);
+      update({ saved: !post.saved });
+      push(post.saved ? "Publicación quitada de guardados." : "Publicación guardada.", "success");
+    } catch (reason) {
+      push(reason instanceof Error ? reason.message : "No se pudo guardar.", "error");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const openCommentSheet = () => {
+    openComments({ ...post, comments_count: commentsCount }, (next) => {
+      setCommentsCount(next.comments_count || 0);
+      update({ comments_count: next.comments_count });
+    });
+  };
+
+  if (deleted) return null;
+
+  return (
+    <article
+      className={`${styles.card} ${isHome ? styles.homeCard : ""}`.trim()}
+      data-post-id={post.id}
+      data-testid="post-card"
+      data-variant={variant}
+    >
+      <header className={`${styles.head} ${isHome ? styles.homeHead : ""}`.trim()}>
+        <Link to={`/u/${post.author.id}`} className={styles.authorLink} aria-label={`Perfil de ${post.author.display_name}`}>
+          {isHome ? (
+            <GriidAvatar
+              src={avatarFor(post.author)}
+              alt={`Avatar de ${post.author.display_name}`}
+              size={40}
+              ring={post.author.is_verified ? "gold" : "muted"}
+            />
+          ) : (
+            <Avatar user={post.author} size={40} ring="gold" />
+          )}
+          <span className={styles.identity}>
+            <span className={styles.nameRow}>
+              <span className={styles.name}>{post.author.display_name}</span>
+              {post.author.is_verified ? <Icon name="verified" size={16} filled className={styles.verified} /> : null}
+            </span>
+            <span className={`${styles.meta} ${isHome ? styles.homeMeta : ""}`.trim()}>
+              <span>{timeLabel(post.created_at)}</span>
+              {isHome ? (
+                <>
+                  <span className={styles.metaDot} aria-hidden="true">•</span>
+                  <span className={styles.authorContext}>{authorContext(post)}</span>
+                </>
+              ) : post.author.handle ? (
+                <>
+                  <span className={styles.metaDot} aria-hidden="true">•</span>
+                  <span>@{post.author.handle}</span>
+                </>
+              ) : null}
+            </span>
+          </span>
+        </Link>
+        <button
+          type="button"
+          className={styles.more}
+          aria-label="Opciones de la publicación"
+          aria-haspopup="dialog"
+          onClick={() => setMenuOpen(true)}
+        >
+          <Icon name="more_vert" size={20} />
+        </button>
+      </header>
+
+      {post.body ? <p className={styles.body}>{post.body}</p> : null}
+
+      {post.clip_url ? (
+        <div className={`${styles.mediaLink} ${isHome ? styles.homeMediaLink : ""}`.trim()}>
+          <video
+            className={styles.media}
+            src={post.clip_url}
+            poster={post.clip_poster_url || undefined}
+            controls
+            playsInline
+            preload="metadata"
+          />
+          <button
+            type="button"
+            className={styles.mediaExpand}
+            onClick={() => openMedia([{ type: "video", src: post.clip_url || "", poster: post.clip_poster_url }])}
+            aria-label="Ver vídeo en pantalla completa"
+          >
+            <Icon name="fullscreen" size={18} />
+          </button>
+          {isHome ? (
+            <span className={styles.mediaBadges} aria-hidden="true">
+              <span className={styles.mediaBadge}>
+                <Icon name="videocam" size={14} filled />
+                {clipDuration || "Clip"}
+              </span>
+              <span className={styles.mediaMode}>{post.author.main_mode || "Clip GRIID"}</span>
+            </span>
+          ) : null}
+        </div>
+      ) : media && !mediaFailed ? (
+        <button
+          type="button"
+          className={`${styles.mediaLink} ${isHome ? styles.homeMediaLink : ""}`.trim()}
+          aria-label="Ampliar imagen de la publicación"
+          onClick={() => openMedia([{ type: "image", src: media, alt: `Imagen de ${post.author.display_name}` }])}
+        >
+          <img
+            ref={mediaRef}
+            className={`${styles.media} ${mediaLoaded ? styles.mediaLoaded : styles.mediaLoading}`.trim()}
+            src={media}
+            alt=""
+            loading={priority ? "eager" : "lazy"}
+            decoding="async"
+            onLoad={() => setMediaLoaded(true)}
+            onError={() => setMediaFailed(true)}
+          />
+          {!mediaLoaded ? (
+            <span className={styles.mediaPlaceholder} aria-hidden="true">
+              <Icon name="image" size={28} />
+              <span>Cargando imagen</span>
+            </span>
+          ) : null}
+        </button>
+      ) : mediaFailed ? (
+        <div className={styles.mediaFallback} role="img" aria-label="Imagen no disponible">
+          <Icon name="image_not_supported" size={30} />
+          <span>Imagen no disponible</span>
+        </div>
+      ) : null}
+
+      {breakdown.length ? (
+        <div className={styles.reactionSummary} aria-label="Resumen de reacciones">
+          {breakdown.filter((item) => item.count > 0).map((item) => (
+            <span key={item.key} title={`${item.label}: ${item.count}`}>
+              <span aria-hidden="true">{item.emoji}</span>
+              {formatCount(item.count)}
+            </span>
+          ))}
+          {commentsCount ? <span className={styles.summaryComments}>{formatCount(commentsCount)} comentarios</span> : null}
+        </div>
+      ) : null}
+
+      <footer className={styles.actions}>
+        <div className={`${styles.actionGroup} ${styles.reactionGroup}`.trim()}>
+          {pickerOpen ? (
+            <div className={styles.reactionPicker} ref={pickerRef} role="menu" aria-label="Elegir reacción">
+              {GRIID_REACTIONS.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="menuitem"
+                  className={styles.reactionChoice}
+                  title={item.label}
+                  aria-label={item.label}
+                  onClick={() => void applyReaction(item.key)}
+                >
+                  <span aria-hidden="true">{item.emoji}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <button
+            type="button"
+            className={`${styles.action} ${reaction ? styles.liked : ""}`.trim()}
+            onClick={clickReaction}
+            onPointerDown={startPress}
+            onPointerUp={stopPress}
+            onPointerLeave={stopPress}
+            onPointerCancel={stopPress}
+            onBlur={stopPress}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              setPickerOpen(true);
+            }}
+            disabled={busy === "react"}
+            aria-label={selected ? `Reacción: ${selected.label}` : "Me gusta"}
+            aria-pressed={Boolean(reaction)}
+            title="Toca para Me gusta; mantén pulsado para elegir reacción"
+          >
+            {selected ? <span className={styles.selectedEmoji} aria-hidden="true">{selected.emoji}</span> : <Icon name="favorite" size={20} />}
+            <span>{formatCount(likes)}</span>
+          </button>
+          <button type="button" className={styles.action} onClick={openCommentSheet} aria-label="Ver comentarios">
+            <Icon name="chat_bubble" size={20} />
+            <span>{formatCount(commentsCount)}</span>
+          </button>
+        </div>
+        <div className={styles.actionGroup}>
+          <button
+            type="button"
+            className={`${styles.iconButton} ${post.saved ? styles.saved : ""}`.trim()}
+            onClick={() => void save()}
+            disabled={busy === "save"}
+            aria-label={post.saved ? "Quitar de guardados" : "Guardar publicación"}
+            aria-pressed={post.saved}
+          >
+            <Icon name="bookmark" size={20} filled={post.saved} />
+          </button>
+          <button
+            type="button"
+            className={styles.iconButton}
+            onClick={() => setShareOpen(true)}
+            aria-label="Compartir publicación"
+            aria-haspopup="dialog"
+          >
+            <Icon name="share" size={20} />
+          </button>
+        </div>
+      </footer>
+
+      <PostShareSheet post={post} open={shareOpen} onClose={() => setShareOpen(false)} />
+      <PostMenuSheet
+        post={post}
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        onPostChange={(patch) => update(patch)}
+        onDeleted={(id) => {
+          setDeleted(true);
+          onDeleted?.(id);
+        }}
+        onShare={() => setShareOpen(true)}
+      />
+    </article>
+  );
+}

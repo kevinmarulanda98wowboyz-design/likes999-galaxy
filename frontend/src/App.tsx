@@ -1,0 +1,179 @@
+import { useEffect, type ReactNode } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { StitchFrame } from "./components/StitchFrame";
+import { GriidAppShell, activeFromPath } from "./design-system";
+import { AppProviders } from "./app/providers/AppProviders";
+import { AppErrorBoundary } from "./app/errors/AppErrorBoundary";
+import { RequireAuth } from "./app/guards/RouteGuards";
+import { AdminPage } from "./features/admin/AdminPage";
+import { HomePage } from "./features/home/HomePage";
+import { ExplorePage } from "./features/explore/ExplorePage";
+import { CommunityPage } from "./features/community/CommunityPage";
+import { ProfilePage, ProfileConnectionsPage } from "./features/profile/ProfilePage";
+import { EditProfilePage } from "./features/profile/EditProfilePage";
+import { SettingsPage } from "./features/settings/SettingsPage";
+import { ServicesHubPage } from "./features/services/ServicesHubPage";
+import { MessagesPage, SpaceChatPage } from "./features/messages/MessagesPage";
+import { SpacesDirectoryPage } from "./features/spaces/SpacesDirectoryPage";
+import { SpaceDetailPage } from "./features/spaces/SpaceDetailPage";
+import { SpaceAdminPage } from "./features/spaces/SpaceAdminPage";
+import { CreateSpacePage } from "./features/spaces/CreateSpacePage";
+import { TournamentsDirectoryPage } from "./features/tournaments/TournamentsDirectoryPage";
+import { TournamentDetailPage } from "./features/tournaments/TournamentDetailPage";
+import { TournamentRegisterPage } from "./features/tournaments/TournamentRegisterPage";
+import { TournamentLobbyPage } from "./features/tournaments/TournamentLobbyPage";
+import { NotFoundPage } from "./features/not-found/NotFoundPage";
+import { AuthPage, NewPasswordScreen, PasswordResetSuccessScreen, VerifyCodeScreen } from "./pages/Auth";
+import { CreatePage } from "./griid/pages/Create";
+import { PostDetailPage } from "./griid/pages/PostDetail";
+import { DesignSystemShowcase } from "./features/design-system/ShowcasePage";
+import { useSession } from "./lib/session";
+import "./styles/app.css";
+
+function Shell({ children }: { children: ReactNode }) {
+  const location = useLocation();
+  return <GriidAppShell active={activeFromPath(location.pathname)}>{children}</GriidAppShell>;
+}
+
+function ScrollToTop() {
+  const location = useLocation();
+  useEffect(() => { window.scrollTo({ top: 0, behavior: "smooth" }); }, [location.pathname]);
+  return null;
+}
+
+function RedirectWithSearch({ to }: { to: string }) {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: to, search }} replace />;
+}
+
+function RedirectPostAlias() {
+  const { id } = useParams();
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: `/p/${id ?? ""}`, search }} replace />;
+}
+
+function ProfileAlias() {
+  const { user } = useSession();
+  return <Navigate to={user ? `/u/${user.id}` : "/entrar"} replace />;
+}
+
+export default function App() {
+  return (
+    <BrowserRouter basename="/v2">
+      <AppProviders>
+        <AppErrorBoundary>
+          <ScrollToTop />
+          <Routes>
+            <Route path="entrar" element={<AuthPage />} />
+            <Route path="registro" element={<AuthPage />} />
+            <Route path="recuperar" element={<AuthPage />} />
+            <Route path="recuperar/verificar" element={<VerifyCodeScreen />} />
+            <Route path="recuperar/nueva" element={<NewPasswordScreen />} />
+            <Route path="recuperar/completado" element={<PasswordResetSuccessScreen />} />
+            <Route path="login-tactico" element={<RedirectWithSearch to="/entrar" />} />
+
+            <Route index element={<HomePage />} />
+            <Route path="comunidad" element={<CommunityPage />} />
+            <Route path="comunidad/personas" element={<RedirectWithSearch to="/directorio" />} />
+            <Route path="explorar" element={<ExplorePage />} />
+            <Route path="explorar/buscar" element={<ExplorePage />} />
+            <Route path="explorar/publicaciones" element={<ExplorePage initialFilter="publicaciones" />} />
+            <Route path="explorar/videos" element={<ExplorePage initialFilter="videos" />} />
+            <Route path="explorar/videos/:id/comentarios" element={<StitchFrame page="explorar-comentarios" />} />
+            <Route path="perfiles" element={<RedirectWithSearch to="/directorio" />} />
+            <Route path="u/:id" element={<ProfilePage />} />
+            <Route path="u/:id/conexiones" element={<ProfileConnectionsPage />} />
+            <Route path="u/:id/trofeos" element={<StitchFrame page="perfil-trofeos" />} />
+            <Route path="directorio" element={<StitchFrame page="directorio" />} />
+            <Route path="directorio/ranking" element={<StitchFrame page="directorio-ranking" />} />
+            <Route path="perfil/potenciador" element={<StitchFrame page="perfil-potenciador" />} />
+            <Route path="perfil/referidos" element={<StitchFrame page="perfil-referidos" />} />
+            <Route path="perfil/referidos/:id" element={<StitchFrame page="detalle-referido" />} />
+
+            <Route path="recompensas" element={<StitchFrame page="recompensas" />} />
+            <Route path="recompensas/catalogo" element={<StitchFrame page="recompensas-catalogo" />} />
+            <Route path="misiones" element={<StitchFrame page="misiones" />} />
+            <Route path="planes" element={<RedirectWithSearch to="/planes/vip" />} />
+            <Route path="planes/vip" element={<ServicesHubPage initialTab="vip" />} />
+            <Route path="planes/elite/checkout" element={<StitchFrame page="checkout-elite" />} />
+            <Route path="planes/elite/confirmacion" element={<StitchFrame page="pago-vip" />} />
+            <Route path="wallet" element={<RequireAuth><StitchFrame page="billetera" /></RequireAuth>} />
+            <Route path="billetera" element={<Navigate to="/wallet" replace />} />
+            <Route path="wallet/retiro" element={<RequireAuth><StitchFrame page="retiro-fondos" /></RequireAuth>} />
+            <Route path="historial" element={<RequireAuth><StitchFrame page="historial" /></RequireAuth>} />
+            <Route path="notificaciones" element={<RequireAuth><StitchFrame page="notificaciones" /></RequireAuth>} />
+            <Route path="notificaciones/centro" element={<RedirectWithSearch to="/notificaciones" />} />
+            <Route path="novedades" element={<StitchFrame page="novedades" />} />
+            <Route path="herramientas" element={<StitchFrame page="herramientas" />} />
+            <Route path="herramientas/uid" element={<StitchFrame page="verificador-uid" />} />
+            <Route path="herramientas/nick" element={<StitchFrame page="generador-nicks" />} />
+            <Route path="servicios" element={<ServicesHubPage />} />
+            <Route path="servicios/likes" element={<ServicesHubPage initialTab="likes" />} />
+            <Route path="servicios/reapi" element={<ServicesHubPage initialTab="reapi" />} />
+            <Route path="servicios/marketplace" element={<StitchFrame page="servicios-marketplace" />} />
+            <Route path="soporte" element={<StitchFrame page="soporte" />} />
+            <Route path="soporte/arbitraje" element={<StitchFrame page="soporte-arbitraje" />} />
+            <Route path="seguridad" element={<RedirectWithSearch to="/ajustes/seguridad" />} />
+            <Route path="cuenta" element={<RequireAuth><StitchFrame page="cuenta" /></RequireAuth>} />
+            <Route path="cuenta/editar" element={<RequireAuth><EditProfilePage /></RequireAuth>} />
+            <Route path="cuenta/entrar" element={<Navigate to="/entrar" replace />} />
+            <Route path="cuenta/registro" element={<Navigate to="/registro" replace />} />
+            <Route path="ajustes" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+            <Route path="ajustes/cuenta" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+            <Route path="ajustes/privacidad" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+            <Route path="ajustes/notificaciones" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+            <Route path="ajustes/apariencia" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+            <Route path="ajustes/seguridad" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+            <Route path="ajustes/seguridad/contrasena" element={<RequireAuth><NewPasswordScreen /></RequireAuth>} />
+            <Route path="ajustes/seguridad/contrasena/cambiada" element={<PasswordResetSuccessScreen />} />
+            <Route path="ajustes/servicios" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+
+            <Route path="chat" element={<RequireAuth><MessagesPage /></RequireAuth>} />
+            <Route path="chat/:id" element={<RequireAuth><MessagesPage /></RequireAuth>} />
+            <Route path="grupos" element={<SpacesDirectoryPage kind="group" />} />
+            <Route path="clanes" element={<SpacesDirectoryPage kind="clan" />} />
+            <Route path="comunidad/grupos" element={<Navigate to="/grupos" replace />} />
+            <Route path="crear/espacio" element={<RequireAuth><StitchFrame page="space-create-selector" /></RequireAuth>} />
+            <Route path="crear/contenido" element={<Navigate to="/crear" replace />} />
+            <Route path="crear/exito" element={<Navigate to="/comunidad" replace />} />
+            <Route path="publicar" element={<Navigate to="/crear" replace />} />
+            <Route path="grupos/crear" element={<RequireAuth><CreateSpacePage kind="group" /></RequireAuth>} />
+            <Route path="clanes/crear" element={<RequireAuth><CreateSpacePage kind="clan" /></RequireAuth>} />
+            <Route path="grupos/:id" element={<SpaceDetailPage kind="group" />} />
+            <Route path="clanes/:id" element={<SpaceDetailPage kind="clan" />} />
+            <Route path="grupos/:id/configuracion" element={<RequireAuth><SpaceAdminPage /></RequireAuth>} />
+            <Route path="clanes/:id/configuracion" element={<RequireAuth><SpaceAdminPage /></RequireAuth>} />
+            <Route path="grupos/:id/chat" element={<RequireAuth><SpaceChatPage /></RequireAuth>} />
+            <Route path="clanes/:id/chat" element={<RequireAuth><SpaceChatPage /></RequireAuth>} />
+            <Route path="grupos/:id/panel" element={<RequireAuth><SpaceAdminPage /></RequireAuth>} />
+            <Route path="clanes/:id/panel" element={<RequireAuth><SpaceAdminPage /></RequireAuth>} />
+
+            <Route path="torneos" element={<TournamentsDirectoryPage />} />
+            <Route path="torneos/:slug" element={<TournamentDetailPage />} />
+            <Route path="torneos/:slug/inscripcion" element={<RequireAuth><TournamentRegisterPage /></RequireAuth>} />
+            <Route path="torneos/:slug/lobby" element={<RequireAuth><TournamentLobbyPage /></RequireAuth>} />
+
+            <Route path="api-reventa" element={<RequireAuth><StitchFrame page="api-reventa" /></RequireAuth>} />
+            <Route path="vendedores" element={<Navigate to="/api-reventa" replace />} />
+            <Route path="responsive" element={<StitchFrame page="responsive" />} />
+            <Route path="design-system" element={<DesignSystemShowcase />} />
+
+            <Route path="admin" element={<AdminPage />} />
+            <Route path="admin/*" element={<Navigate to="/admin" replace />} />
+            <Route path="crear" element={<Shell><RequireAuth><CreatePage /></RequireAuth></Shell>} />
+            <Route path="p/:id" element={<Shell><PostDetailPage /></Shell>} />
+            <Route path="posts/:id" element={<RedirectPostAlias />} />
+            <Route path="perfil" element={<ProfileAlias />} />
+            <Route path="monedas" element={<RedirectWithSearch to="/wallet" />} />
+            <Route path="cuenta/feed" element={<RedirectWithSearch to="/comunidad" />} />
+            <Route path="cuenta/perfil" element={<RedirectWithSearch to="/cuenta" />} />
+            <Route path="buscar" element={<RedirectWithSearch to="/explorar/buscar" />} />
+            <Route path="videos" element={<RedirectWithSearch to="/explorar/videos" />} />
+            <Route path="publicaciones" element={<RedirectWithSearch to="/explorar/publicaciones" />} />
+            <Route path="*" element={<Shell><NotFoundPage /></Shell>} />
+          </Routes>
+        </AppErrorBoundary>
+      </AppProviders>
+    </BrowserRouter>
+  );
+}

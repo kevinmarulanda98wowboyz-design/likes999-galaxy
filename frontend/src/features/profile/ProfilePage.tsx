@@ -1,0 +1,541 @@
+import { useState, type ReactNode } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { api, avatarFor, coverFor, relative, type Post, type User } from "../../lib/api";
+import { useSession } from "../../lib/session";
+import { useToast } from "../../lib/toast";
+import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
+import { Icon } from "../../components/foundation/Icon";
+import { PostCard } from "../../components/social/PostCard";
+import {
+  GriidAppShell,
+  GriidAvatar,
+  GriidCard,
+  GriidSkeleton,
+  GriidTabs
+} from "../../design-system";
+import styles from "./ProfilePage.module.css";
+
+type ProfileTab = "posts" | "ficha" | "connections";
+
+const COUNTRIES: Record<string, string> = {
+  CO: "Colombia",
+  VE: "Venezuela",
+  PE: "Perú",
+  EC: "Ecuador",
+  CL: "Chile",
+  AR: "Argentina",
+  BO: "Bolivia",
+  PY: "Paraguay",
+  UY: "Uruguay",
+  BR: "Brasil",
+  MX: "México",
+  GT: "Guatemala",
+  HN: "Honduras",
+  SV: "El Salvador",
+  NI: "Nicaragua",
+  CR: "Costa Rica",
+  PA: "Panamá",
+  DO: "República Dominicana",
+  CU: "Cuba",
+  PR: "Puerto Rico",
+  US: "Estados Unidos",
+  ES: "España"
+};
+
+const STYLES: Record<string, string> = {
+  rusher: "Rusher",
+  sniper: "Francotirador",
+  support: "Soporte",
+  strategist: "Estratega",
+  tank: "Tanque",
+  explorer: "Explorador",
+  allround: "Todoterreno"
+};
+
+const MODES: Record<string, string> = {
+  br: "Battle Royale",
+  cs: "Duelo de Escuadras",
+  both: "Ambos",
+  other: "Otros modos"
+};
+
+function errorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  if (message === "HTTP 404") return "Ese perfil no existe o ya no está disponible.";
+  if (!message || /failed to fetch|networkerror|load failed/i.test(message)) {
+    return "No se pudo conectar con el servidor. Revisa tu conexión y vuelve a intentarlo.";
+  }
+  if (/^HTTP \d{3}$/.test(message)) {
+    return "El servidor no está disponible en este momento. Vuelve a intentarlo.";
+  }
+  return message;
+}
+
+function compact(value: number | undefined): string {
+  return new Intl.NumberFormat("es-CO", { notation: "compact", maximumFractionDigits: 1 }).format(value || 0);
+}
+
+function countryLabel(value?: string): string {
+  return value ? COUNTRIES[value] || value : "";
+}
+
+function ProfileSkeleton() {
+  return (
+    <div className={styles.skeleton} aria-busy="true" aria-label="Cargando perfil">
+      <GriidSkeleton width="100%" height={176} />
+      <div className={styles.skeletonIdentity}>
+        <GriidSkeleton width={104} height={104} circle />
+        <GriidSkeleton width="38%" height={20} />
+        <GriidSkeleton width="24%" height={12} />
+      </div>
+      <GriidSkeleton width="100%" height={76} />
+      <GriidSkeleton width="100%" height={44} />
+    </div>
+  );
+}
+
+function Stat({ value, label, accent = false, to }: { value: string; label: string; accent?: boolean; to?: string }) {
+  const body = (
+    <>
+      <strong className={accent ? styles.statAccent : undefined}>{value}</strong>
+      <span>{label}</span>
+    </>
+  );
+  return to ? <Link to={to} className={styles.stat}>{body}</Link> : <div className={styles.stat}>{body}</div>;
+}
+
+function ProfileContextBar({
+  title,
+  subtitle,
+  verified = false,
+  onBack,
+  children
+}: {
+  title: string;
+  subtitle: string;
+  verified?: boolean;
+  onBack: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={styles.subbar}>
+      <button type="button" className={styles.iconButton} onClick={onBack} aria-label="Volver">
+        <Icon name="arrow_back" size={20} />
+      </button>
+      <div className={styles.subbarTitle}>
+        <strong>
+          {title}
+          {verified ? <Icon name="verified" size={15} filled className={styles.verified} /> : null}
+        </strong>
+        <span>{subtitle}</span>
+      </div>
+      <div className={styles.subbarActions}>{children}</div>
+    </div>
+  );
+}
+
+export function ProfilePage() {
+  const { id } = useParams();
+  const userId = Number(id);
+  const navigate = useNavigate();
+  const { user } = useSession();
+  const { push } = useToast();
+  const [tab, setTab] = useState<ProfileTab>("posts");
+  const [busy, setBusy] = useState("");
+  const [followingOverride, setFollowingOverride] = useState<boolean | null>(null);
+  const [followersDelta, setFollowersDelta] = useState(0);
+  const [postOverrides, setPostOverrides] = useState<Record<number, Post>>({});
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const query = useQuery({
+    queryKey: ["profile", userId],
+    queryFn: () => api.profile(userId),
+    enabled: Number.isFinite(userId),
+    staleTime: 20_000,
+    retry: 1
+  });
+
+  if (!Number.isFinite(userId)) {
+    return (
+      <GriidAppShell showHeader={false} bare>
+        <div className={styles.page}>
+          <ProfileContextBar title="Perfil" subtitle="GRIID" onBack={() => navigate(-1)} />
+          <div className={styles.profileState}>
+            <ErrorState message="El identificador del perfil no es válido." />
+          </div>
+        </div>
+      </GriidAppShell>
+    );
+  }
+
+  if (query.isLoading) {
+    return (
+      <GriidAppShell showHeader={false} bare>
+        <div className={styles.page}>
+          <ProfileContextBar title="Perfil" subtitle="Cargando..." onBack={() => navigate(-1)} />
+          <div className={styles.profileState}><ProfileSkeleton /></div>
+        </div>
+      </GriidAppShell>
+    );
+  }
+
+  if (query.isError || !query.data) {
+    return (
+      <GriidAppShell showHeader={false} bare>
+        <div className={styles.page}>
+          <ProfileContextBar title="Perfil" subtitle="GRIID" onBack={() => navigate(-1)} />
+          <div className={styles.profileState}>
+            <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
+          </div>
+        </div>
+      </GriidAppShell>
+    );
+  }
+
+  const data = query.data;
+  const person = data.profile;
+  const isOwner = data.is_owner;
+  const isFollowing = followingOverride ?? data.is_following;
+  const stats = data.stats || {};
+  const followers = Math.max(0, (stats.followers ?? person.followers_count ?? 0) + followersDelta);
+  const posts = data.posts.map((post) => postOverrides[post.id] ?? post);
+  const place = countryLabel(person.country);
+  const style = person.play_style ? STYLES[person.play_style] || person.play_style : "";
+  const mode = person.main_mode ? MODES[person.main_mode] || person.main_mode : "";
+  const profileUrl = `${window.location.origin}/v2/u/${userId}`;
+
+  const share = async () => {
+    try {
+      if (navigator.share) await navigator.share({ title: person.display_name, url: profileUrl });
+      else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(profileUrl);
+        push("Enlace del perfil copiado.", "success");
+      } else {
+        push("No se pudo compartir en este navegador.", "info");
+      }
+    } catch (reason) {
+      if (reason instanceof DOMException && reason.name === "AbortError") return;
+      push("No se pudo compartir el perfil.", "error");
+    }
+  };
+
+  const toggleFollow = async () => {
+    if (!user) {
+      navigate(`/entrar?next=${encodeURIComponent(`/u/${userId}`)}`);
+      return;
+    }
+    setBusy("follow");
+    try {
+      if (isFollowing) {
+        await api.unfollow(userId);
+        setFollowingOverride(false);
+        setFollowersDelta((current) => current - 1);
+        push("Dejaste de seguir este perfil.", "success");
+      } else {
+        await api.follow(userId);
+        setFollowingOverride(true);
+        setFollowersDelta((current) => current + 1);
+        push("Ahora sigues este perfil.", "success");
+      }
+    } catch (reason) {
+      push(reason instanceof Error ? reason.message : "No se pudo actualizar el seguimiento.", "error");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const message = async () => {
+    if (!user) {
+      navigate(`/entrar?next=${encodeURIComponent(`/u/${userId}`)}`);
+      return;
+    }
+    setBusy("message");
+    try {
+      const result = await api.startConversation(userId);
+      navigate(`/chat/${result.conversation.id}`);
+    } catch (reason) {
+      push(reason instanceof Error ? reason.message : "No se pudo abrir el chat.", "error");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const report = async () => {
+    if (!user) {
+      navigate(`/entrar?next=${encodeURIComponent(`/u/${userId}`)}`);
+      return;
+    }
+    setBusy("report");
+    try {
+      await api.report({ target_type: "user", target_id: userId, reason: "perfil" });
+      push("Reporte enviado al equipo de GRIID.", "success");
+      setMenuOpen(false);
+    } catch (reason) {
+      push(reason instanceof Error ? reason.message : "No se pudo enviar el reporte.", "error");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  return (
+    <GriidAppShell showHeader={false} bare>
+      <div className={styles.page} data-testid="profile-page">
+        <ProfileContextBar
+          title={person.display_name}
+          subtitle={person.is_private ? "Perfil privado" : isOwner ? "Mi perfil" : "Perfil GRIID"}
+          verified={person.is_verified}
+          onBack={() => navigate(-1)}
+        >
+          <button type="button" className={styles.iconButton} onClick={() => void share()} aria-label="Compartir perfil">
+            <Icon name="share" size={19} />
+          </button>
+          <div className={styles.menuWrap}>
+            <button
+              type="button"
+              className={styles.iconButton}
+              aria-label="Más opciones del perfil"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((current) => !current)}
+            >
+              <Icon name="more_vert" size={20} />
+            </button>
+            {menuOpen ? (
+              <div className={styles.menu} role="menu">
+                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); void share(); }}>
+                  <Icon name="content_copy" size={17} />Copiar enlace
+                </button>
+                {isOwner ? (
+                  <Link role="menuitem" to="/cuenta/editar" onClick={() => setMenuOpen(false)}>
+                    <Icon name="edit" size={17} />Editar perfil
+                  </Link>
+                ) : (
+                  <button type="button" role="menuitem" onClick={() => void report()} disabled={busy === "report"}>
+                    <Icon name="flag" size={17} />Reportar perfil
+                  </button>
+                )}
+              </div>
+            ) : null}
+          </div>
+        </ProfileContextBar>
+
+        <div className={styles.cover}>
+          <img src={coverFor(person)} alt="" className={styles.coverImage} />
+          <div className={styles.coverScrim} />
+          {person.squad ? (
+            <span className={styles.clanPill}>
+              <span className={styles.liveDot} />
+              {person.squad}
+            </span>
+          ) : null}
+        </div>
+
+        <div className={styles.identity}>
+          <div className={styles.avatarWrap}>
+            <GriidAvatar src={avatarFor(person)} alt={`Avatar de ${person.display_name}`} size={104} ring={person.is_verified ? "gold" : "muted"} />
+          </div>
+          <h1 className={styles.name}>
+            {person.display_name}
+            {person.is_verified ? <Icon name="verified" size={20} filled className={styles.verified} /> : null}
+          </h1>
+          <span className={styles.handle}>{person.handle ? `@${person.handle}` : `Jugador #${person.id}`}</span>
+          {person.bio ? <p className={styles.bio}>{person.bio}</p> : <p className={styles.bioMuted}>Este jugador todavía no escribió una biografía.</p>}
+          <div className={styles.pills}>
+            {place ? <span className={styles.pill}><Icon name="public" size={14} />{place}</span> : null}
+            {style ? <span className={styles.pill}><Icon name="swords" size={14} />{style}</span> : null}
+            {mode ? <span className={styles.pill}><Icon name="sports_esports" size={14} />{mode}</span> : null}
+            {person.is_private ? <span className={styles.pill}><Icon name="lock" size={14} />Privado</span> : null}
+          </div>
+        </div>
+
+        <div className={styles.stats}>
+          <Stat value={compact(stats.posts ?? posts.length)} label="Publicaciones" to={undefined} />
+          <span className={styles.divider} />
+          <Stat value={compact(followers)} label="Seguidores" accent to={`/u/${userId}/conexiones?tab=followers`} />
+          <span className={styles.divider} />
+          <Stat value={compact(stats.following ?? person.following_count)} label="Siguiendo" to={`/u/${userId}/conexiones?tab=following`} />
+        </div>
+
+        <div className={styles.actions}>
+          {isOwner ? (
+            <>
+              <Link to="/cuenta/editar" className={styles.primaryAction}>
+                <Icon name="edit" size={19} />Editar perfil
+              </Link>
+              <Link to="/ajustes" className={styles.secondaryAction} aria-label="Ajustes de cuenta">
+                <Icon name="settings" size={19} />
+              </Link>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className={`${styles.primaryAction} ${isFollowing ? styles.followingAction : ""}`.trim()}
+                onClick={() => void toggleFollow()}
+                disabled={busy === "follow"}
+                aria-pressed={isFollowing}
+              >
+                <Icon name={isFollowing ? "person_remove" : "person_add"} size={19} />
+                {busy === "follow" ? "Guardando..." : isFollowing ? "Siguiendo" : "Seguir"}
+              </button>
+              <button type="button" className={styles.secondaryAction} onClick={() => void message()} disabled={busy === "message"} aria-label="Enviar mensaje">
+                <Icon name="chat" size={19} />
+              </button>
+            </>
+          )}
+        </div>
+
+        {isOwner ? (
+          <div className={styles.connectionLinks}>
+            <Link to="/perfil/potenciador" className={styles.connectionLink}>
+              <GriidCard className={styles.connectionCard}>
+                <span className={styles.connectionIcon}><Icon name="rocket_launch" size={22} /></span>
+                <span><strong>Potenciar cuenta</strong><small>Acelerador de rango y sincronización competitiva</small></span>
+                <Icon name="chevron_right" size={18} />
+              </GriidCard>
+            </Link>
+          </div>
+        ) : null}
+
+        <div className={styles.profileBody}>
+          <GriidTabs
+            value={tab}
+            onChange={(value) => setTab(value as ProfileTab)}
+            ariaLabel="Contenido del perfil"
+            className={styles.profileTabs}
+            items={[
+              { id: "posts", label: "Publicaciones" },
+              { id: "ficha", label: "Ficha" },
+              { id: "connections", label: "Conexiones" }
+            ]}
+          />
+
+        {data.restricted ? (
+          <EmptyState
+            icon="lock"
+            title="Perfil privado"
+            body="Esta cuenta decide quién puede ver sus publicaciones y su ficha. Puedes seguirla para recibir su contenido cuando lo autorice."
+          />
+        ) : tab === "posts" ? (
+          posts.length ? (
+            <div className={styles.postList}>
+              {posts.map((post) => (
+                <PostCard
+                  key={post.id}
+                  post={post}
+                  onChange={(next) => setPostOverrides((current) => ({ ...current, [next.id]: next }))}
+                />
+              ))}
+            </div>
+          ) : (
+            <EmptyState icon="dynamic_feed" title="Sin publicaciones" body="Esta cuenta todavía no ha publicado contenido." />
+          )
+        ) : tab === "ficha" ? (
+          <GriidCard className={styles.infoCard}>
+            <div className={styles.infoRow}><span>País</span><strong>{place || "No indicado"}</strong></div>
+            <div className={styles.infoRow}><span>Estilo de juego</span><strong>{style || "No indicado"}</strong></div>
+            <div className={styles.infoRow}><span>Modo principal</span><strong>{mode || "No indicado"}</strong></div>
+            <div className={styles.infoRow}><span>Escuadra</span><strong>{person.squad || "Sin escuadra"}</strong></div>
+            <div className={styles.infoRow}><span>UID Free Fire</span><strong>{person.game_uid || "No vinculado"}</strong></div>
+            <div className={styles.infoRow}><span>Me gusta recibidos</span><strong>{compact(stats.likes)}</strong></div>
+            <div className={styles.infoRow}><span>Miembro desde</span><strong>{person.created_at ? relative(person.created_at) : "—"}</strong></div>
+          </GriidCard>
+        ) : (
+          <div className={styles.connectionLinks}>
+            <Link to={`/u/${userId}/conexiones?tab=followers`} className={styles.connectionLink}>
+              <GriidCard className={styles.connectionCard}>
+                <span className={styles.connectionIcon}><Icon name="group" size={22} /></span>
+                <span><strong>{compact(followers)} seguidores</strong><small>Cuentas que siguen a {person.display_name}</small></span>
+                <Icon name="chevron_right" size={18} />
+              </GriidCard>
+            </Link>
+            <Link to={`/u/${userId}/conexiones?tab=following`} className={styles.connectionLink}>
+              <GriidCard className={styles.connectionCard}>
+                <span className={styles.connectionIcon}><Icon name="person_add" size={22} /></span>
+                <span><strong>{compact(stats.following ?? person.following_count)} siguiendo</strong><small>Cuentas que sigue {person.display_name}</small></span>
+                <Icon name="chevron_right" size={18} />
+              </GriidCard>
+            </Link>
+          </div>
+        )}
+        </div>
+      </div>
+    </GriidAppShell>
+  );
+}
+
+function ConnectionRow({ person }: { person: Partial<User> }) {
+  return (
+    <GriidCard className={styles.connectionRow}>
+      <Link to={`/u/${person.id}`} className={styles.connectionUser}>
+        <GriidAvatar src={avatarFor(person)} alt="" size={44} ring={person.is_verified ? "gold" : "muted"} />
+        <span className={styles.connectionCopy}>
+          <strong>{person.display_name}{person.is_verified ? <Icon name="verified" size={14} filled className={styles.verified} /> : null}</strong>
+          <small>{person.handle ? `@${person.handle}` : `Jugador #${person.id}`} · {compact(person.followers_count)} seguidores</small>
+        </span>
+        <Icon name="chevron_right" size={18} className={styles.mutedIcon} />
+      </Link>
+    </GriidCard>
+  );
+}
+
+export function ProfileConnectionsPage() {
+  const { id } = useParams();
+  const userId = Number(id);
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "following" ? "following" : "followers";
+  const query = useQuery({
+    queryKey: ["profile", userId, "connections", tab],
+    queryFn: () => tab === "followers" ? api.followers(userId) : api.following(userId),
+    enabled: Number.isFinite(userId),
+    staleTime: 20_000,
+    retry: 1
+  });
+  const owner = useQuery({
+    queryKey: ["profile", userId],
+    queryFn: () => api.profile(userId),
+    enabled: Number.isFinite(userId),
+    staleTime: 60_000,
+    retry: 0
+  });
+
+  return (
+    <GriidAppShell showHeader={false}>
+      <div className={styles.page} data-testid="profile-connections-page">
+        <div className={styles.subbar}>
+          <Link to={`/u/${userId}`} className={styles.iconButton} aria-label="Volver al perfil">
+            <Icon name="arrow_back" size={20} />
+          </Link>
+          <div className={styles.subbarTitle}>
+            <strong>{tab === "followers" ? "Seguidores" : "Siguiendo"}</strong>
+            <span>{owner.data?.profile.display_name ?? `Perfil #${userId}`}</span>
+          </div>
+          <span className={styles.subbarSpacer} />
+        </div>
+        <GriidTabs
+          value={tab}
+          onChange={(value) => setParams({ tab: value })}
+          ariaLabel="Conexiones del perfil"
+          items={[{ id: "followers", label: "Seguidores" }, { id: "following", label: "Siguiendo" }]}
+        />
+        {query.isLoading ? (
+          <div className={styles.connectionList}>
+            {[0, 1, 2].map((item) => <GriidSkeleton key={item} width="100%" height={70} />)}
+          </div>
+        ) : query.isError ? (
+          <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
+        ) : query.data?.items.length ? (
+          <div className={styles.connectionList}>
+            {query.data.items.map((person) => <ConnectionRow key={person.id} person={person} />)}
+          </div>
+        ) : (
+          <EmptyState
+            icon="group"
+            title={tab === "followers" ? "Sin seguidores" : "Sin cuentas seguidas"}
+            body="Las relaciones aparecerán cuando existan en la base real."
+          />
+        )}
+      </div>
+    </GriidAppShell>
+  );
+}

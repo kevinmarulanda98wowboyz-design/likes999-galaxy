@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><base href="/v2/"/><link href="/v2/assets/stitch/stitch.css" rel="stylesheet"/><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/>
+<style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style></head><body class="bg-surface font-body-md text-body-md text-on-surface antialiased" data-stitch-page="admin-dashboard"><aside class="fixed left-0 top-0 h-full w-72 bg-surface-container-lowest z-50 flex flex-col shadow-[0_1px_8px_rgba(0,0,0,0.4)]"><div class="h-16 px-space-lg flex items-center justify-between bg-surface-container-lowest"><div class="flex items-center gap-space-sm"><img alt="GRIID Logo" class="h-8 w-auto object-contain shrink-0" src="/v2/assets/stitch/original/24599ac3baba.jpg"/><div class="flex flex-col"><span class="font-headline-sm text-headline-sm text-primary uppercase tracking-tight">GRIID</span><span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Master Suite</span></div></div><div class="h-2 w-2 rounded-full bg-primary-container"></div></div><div class="flex-1 overflow-y-auto px-space-sm py-space-md"><nav class="space-y-space-md" data-active-classes="bg-surface-container-high text-primary font-bold shadow-[0_0_12px_-2px_rgba(245,158,11,0.2)]"><div class="space-y-space-xs"><p class="px-space-md py-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline">1. RESUMEN</p><a aria-current="page" class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg transition-all bg-surface-container-high text-primary font-bold shadow-[0_0_12px_-2px_rgba(245,158,11,0.2)]" data-path="dashboard-general" href="#"><span class="material-symbols-outlined text-[18px]">grid_view</span><span class="font-label-md text-label-md">Dashboard General</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="metricas-en-vivo" href="#"><span class="material-symbols-outlined text-[18px]">monitoring</span><span class="font-label-md text-label-md">Métricas en Vivo</span></a></div><div class="space-y-space-xs"><p class="px-space-md py-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline">2. SISTEMA &amp; APPS</p><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="catalogo-de-aplicaciones" href="#"><span class="material-symbols-outlined text-[18px]">apps</span><span class="font-label-md text-label-md">Catálogo Apps</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="configuracion-global" href="#"><span class="material-symbols-outlined text-[18px]">tune</span><span class="font-label-md text-label-md">Configuración Global</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="api-reseller" href="#"><span class="material-symbols-outlined text-[18px]">webhook</span><span class="font-label-md text-label-md">API Reseller</span></a></div><div class="space-y-space-xs"><p class="px-space-md py-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline">3. COMUNIDAD &amp; SOCIAL</p><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="usuarios-y-uids" href="#"><span class="material-symbols-outlined text-[18px]">badge</span><span class="font-label-md text-label-md">Usuarios &amp; UIDs</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="moderacion-y-reportes" href="#"><span class="material-symbols-outlined text-[18px]">gavel</span><span class="font-label-md text-label-md">Moderación &amp; Reportes</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="clanes-y-grupos" href="#"><span class="material-symbols-outlined text-[18px]">shield</span><span class="font-label-md text-label-md">Clanes &amp; Grupos</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="contenido-oficial" href="#"><span class="material-symbols-outlined text-[18px]">campaign</span><span class="font-label-md text-label-md">Contenido Oficial</span></a></div><div class="space-y-space-xs"><p class="px-space-md py-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline">4. ECONOMÍA</p><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="planes-vip" href="#"><span class="material-symbols-outlined text-[18px]">workspace_premium</span><span class="font-label-md text-label-md">Planes VIP</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="billetera-gamer-y-retiros" href="#"><span class="material-symbols-outlined text-[18px]">account_balance_wallet</span><span class="font-label-md text-label-md">Billetera &amp; Retiros</span></a></div><div class="space-y-space-xs"><p class="px-space-md py-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline">5. COMPETITIVO</p><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="torneos-y-scrims" href="#"><span class="material-symbols-outlined text-[18px]">emoji_events</span><span class="font-label-md text-label-md">Torneos &amp; Scrims</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="recompensas-y-misiones" href="#"><span class="material-symbols-outlined text-[18px]">military_tech</span><span class="font-label-md text-label-md">Recompensas &amp; Misiones</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="herramientas-ff" href="#"><span class="material-symbols-outlined text-[18px]">sports_esports</span><span class="font-label-md text-label-md">Herramientas FF</span></a></div><div class="space-y-space-xs"><p class="px-space-md py-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline">6. CONTROL &amp; ACCESOS</p><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="roles-y-permisos" href="#"><span class="material-symbols-outlined text-[18px]">lock_person</span><span class="font-label-md text-label-md">Roles &amp; Permisos</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="auditoria-y-logs" href="#"><span class="material-symbols-outlined text-[18px]">manage_history</span><span class="font-label-md text-label-md">Auditoría &amp; Logs</span></a><a class="flex items-center gap-space-sm px-space-md py-space-xs rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="soporte-y-tickets" href="#"><span class="material-symbols-outlined text-[18px]">support_agent</span><span class="font-label-md text-label-md">Soporte &amp; Tickets</span></a></div></nav></div><div class="p-space-md bg-surface-container-low"><div class="flex items-center justify-between rounded-lg bg-surface-container p-space-xs px-space-sm"><div class="flex items-center gap-space-xs"><span class="material-symbols-outlined text-primary text-[16px]">security</span><span class="font-label-sm text-label-sm text-on-surface-variant">Nivel 4 Auth</span></div><span class="font-label-sm text-label-sm text-tertiary-fixed-dim">Activo</span></div></div></aside><div class="pl-72"><header class="fixed top-0 left-72 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-xl z-40 px-space-lg flex items-center justify-between shadow-[0_1px_8px_rgba(0,0,0,0.3)]"><div class="flex items-center gap-space-md flex-1 max-w-xl"><div class="relative w-full"><span class="material-symbols-outlined absolute left-space-sm top-1/2 -translate-y-1/2 text-outline text-[20px]">search</span><input class="w-full bg-surface-container-low text-on-surface placeholder-outline font-body-sm text-body-sm rounded-lg pl-9 pr-space-md py-space-xs border-0 focus:outline-none focus:ring-1 focus:ring-primary-container transition-all" placeholder="Buscar usuario, UID, módulo, reporte o transacción..." type="text"/></div></div><div class="flex items-center gap-space-md"><div class="hidden xl:flex items-center gap-space-xs bg-surface-container-low px-space-md py-space-xs rounded-full"><span class="h-2 w-2 rounded-full bg-tertiary animate-pulse"></span><span class="font-label-sm text-label-sm text-on-surface-variant">Servidor SA: 18ms • v2.4.9 Online • Modo Seguro 256-Bit</span></div><div class="flex items-center gap-space-xs bg-surface-container-low px-space-sm py-space-xs rounded-lg"><span class="material-symbols-outlined text-outline text-[18px]">dns</span><span class="font-label-sm text-label-sm text-on-surface">SA-BRAZIL-01</span><span class="material-symbols-outlined text-outline text-[16px]">expand_more</span></div><button class="relative p-space-xs rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-1 right-1 h-4 min-w-[1rem] px-1 rounded-full bg-primary-container text-on-primary-fixed font-label-sm text-label-sm flex items-center justify-center font-bold">4</span></button><div class="h-6 w-px bg-surface-variant"></div><div class="flex items-center gap-space-sm pl-space-xs"><div class="relative"><img alt="Profile" class="w-8 h-8 rounded-full object-cover" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/><span class="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-surface-container-lowest"></span></div><div class="hidden md:flex flex-col text-left"><span class="font-label-md text-label-md text-on-surface leading-tight">Kevin999</span><span class="font-label-sm text-label-sm text-primary leading-tight">Super Admin / Master</span></div><span class="material-symbols-outlined text-outline text-[16px]">expand_more</span></div></div></header><main class="w-full pt-16 bg-surface min-h-screen"><div class="flex flex-col w-full">
+<!-- Internal Header & Executive Operations Bar -->
+<div class="px-space-lg py-space-lg bg-surface-container-lowest shadow-sm">
+<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-space-md">
+<div class="flex flex-col space-y-space-xs">
+<div class="flex items-center gap-space-sm">
+<span class="px-space-xs py-0.5 rounded bg-primary-container/20 text-primary font-label-sm text-label-sm tracking-wider uppercase">GRIID OS 2.4</span>
+<span class="flex items-center gap-1 font-label-sm text-label-sm text-tertiary">
+<span class="h-1.5 w-1.5 rounded-full bg-tertiary animate-ping"></span>
+            Telemetry Stream Live
+          </span>
+</div>
+<h1 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">Centro de Comando &amp; Control Global</h1>
+<p class="font-body-md text-body-md text-on-surface-variant max-w-3xl">Supervisión integral de aplicaciones, operaciones de juego, transacciones y seguridad de GRIID Esports Ecosystem.</p>
+</div>
+<!-- Quick Action Controls & Filters -->
+<div class="flex flex-wrap items-center gap-space-sm">
+<!-- Time Range Selector -->
+<div class="flex items-center bg-surface-container-low p-1 rounded-lg">
+<button class="px-space-sm py-1 rounded font-label-md text-label-md bg-surface-container-high text-primary shadow-sm transition-all" id="btn-24h" onclick="setTimeFilter(this)">Últimas 24h</button>
+<button class="px-space-sm py-1 rounded font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-all" id="btn-7d" onclick="setTimeFilter(this)">Últimos 7 días</button>
+<button class="px-space-sm py-1 rounded font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-all" id="btn-month" onclick="setTimeFilter(this)">Este Mes</button>
+</div>
+<!-- Export Action -->
+<button class="flex items-center gap-space-xs bg-surface-container px-space-md py-space-xs rounded-lg text-on-surface hover:bg-surface-container-high transition-all shadow-sm">
+<span class="material-symbols-outlined text-[18px] text-primary">download</span>
+<span class="font-label-md text-label-md">Exportar Informe Ejecutivo</span>
+</button>
+<!-- Emergency Maintenance Trigger -->
+<button class="flex items-center gap-space-xs bg-surface-container-low px-space-md py-space-xs rounded-lg text-on-surface-variant hover:text-error transition-all" id="maintenance-toggle" onclick="toggleMaintenance()">
+<span class="material-symbols-outlined text-[18px] text-outline" id="maint-icon">power_settings_new</span>
+<span class="font-label-md text-label-md" id="maint-text">Modo Mantenimiento Emergencia</span>
+<span class="h-2 w-2 rounded-full bg-surface-variant ml-1" id="maint-indicator"></span>
+</button>
+</div>
+</div>
+</div>
+<!-- Main Viewport Body -->
+<div class="p-space-lg space-y-space-lg">
+<!-- Row 1: KPI Metrics Cards (4 Columns) -->
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-space-md">
+<!-- Card 1: Registered Users -->
+<div class="bg-surface-container-low p-space-md rounded-xl flex flex-col justify-between shadow-sm relative overflow-hidden group hover:bg-surface-container transition-all">
+<div class="absolute -right-6 -bottom-6 w-24 h-24 bg-primary/5 rounded-full blur-xl group-hover:bg-primary/10 transition-all pointer-events-none"></div>
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Usuarios Registrados</span>
+<div class="flex items-baseline gap-space-xs mt-1">
+<span class="font-headline-xl text-headline-xl text-on-surface">42,580</span>
+<span class="font-label-sm text-label-sm text-tertiary-fixed-dim flex items-center">
+<span class="material-symbols-outlined text-[14px]">arrow_upward</span>14.2%
+              </span>
+</div>
+</div>
+<div class="p-space-xs rounded-lg bg-surface-container text-primary">
+<span class="material-symbols-outlined text-[20px]">group</span>
+</div>
+</div>
+<!-- Inline SVG Sparkline -->
+<div class="my-space-sm h-10 w-full">
+<svg class="w-full h-full text-primary" fill="none" viewbox="0 0 160 36">
+<path d="M0 30L20 28L40 32L60 18L80 22L100 12L120 15L140 6L160 8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+<path d="M0 30L20 28L40 32L60 18L80 22L100 12L120 15L140 6L160 8V36H0Z" fill="currentColor" fill-opacity="0.08"></path>
+</svg>
+</div>
+<div class="flex items-center justify-between pt-space-xs">
+<span class="px-space-xs py-0.5 rounded-full bg-surface-container-highest text-primary-fixed-dim font-label-sm text-label-sm flex items-center gap-1">
+<span class="h-1.5 w-1.5 rounded-full bg-primary-container"></span>
+            3,410 Activos Ahora
+          </span>
+<span class="font-label-sm text-label-sm text-outline">LATAM Server SA</span>
+</div>
+</div>
+<!-- Card 2: Transactional Volume -->
+<div class="bg-surface-container-low p-space-md rounded-xl flex flex-col justify-between shadow-sm relative overflow-hidden group hover:bg-surface-container transition-all">
+<div class="absolute -right-6 -bottom-6 w-24 h-24 bg-primary-container/10 rounded-full blur-xl group-hover:bg-primary-container/20 transition-all pointer-events-none"></div>
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Volumen Transaccional (24h)</span>
+<div class="flex items-baseline gap-space-xs mt-1">
+<span class="font-headline-xl text-headline-xl text-primary">$18,420</span>
+<span class="font-label-md text-label-md text-on-surface-variant font-bold">USD</span>
+</div>
+</div>
+<div class="p-space-xs rounded-lg bg-surface-container text-primary-container">
+<span class="material-symbols-outlined text-[20px]">payments</span>
+</div>
+</div>
+<!-- Breakdown Progress Rings Simulation -->
+<div class="my-space-sm space-y-1">
+<div class="flex justify-between font-label-sm text-label-sm text-on-surface-variant">
+<span>VIP ($9.8k)</span>
+<span>Escrow ($6.2k)</span>
+<span>Reseller ($2.4k)</span>
+</div>
+<div class="w-full h-1.5 rounded-full bg-surface-container flex overflow-hidden">
+<div class="bg-primary h-full w-[53%]"></div>
+<div class="bg-tertiary-container h-full w-[34%]"></div>
+<div class="bg-secondary h-full w-[13%]"></div>
+</div>
+</div>
+<div class="flex items-center justify-between pt-space-xs">
+<span class="font-label-sm text-label-sm text-tertiary flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">verified</span>
+            100% fondos auditados
+          </span>
+<span class="font-label-sm text-label-sm text-outline">0 incidencias</span>
+</div>
+</div>
+<!-- Card 3: Active Scrims & Lobbies -->
+<div class="bg-surface-container-low p-space-md rounded-xl flex flex-col justify-between shadow-sm relative overflow-hidden group hover:bg-surface-container transition-all">
+<div class="absolute -right-6 -bottom-6 w-24 h-24 bg-tertiary/10 rounded-full blur-xl group-hover:bg-tertiary/20 transition-all pointer-events-none"></div>
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Salas &amp; Torneos Activos</span>
+<div class="flex items-baseline gap-space-xs mt-1">
+<span class="font-headline-xl text-headline-xl text-on-surface">128</span>
+<span class="font-label-md text-label-md text-tertiary">Salas FF</span>
+</div>
+</div>
+<div class="p-space-xs rounded-lg bg-surface-container text-tertiary">
+<span class="material-symbols-outlined text-[20px]">sports_esports</span>
+</div>
+</div>
+<!-- In-Progress Sub-Metrics Bar Chart -->
+<div class="my-space-sm flex items-end gap-1.5 h-10 w-full pt-2">
+<div class="flex-1 bg-surface-container-high rounded-t h-[40%]"></div>
+<div class="flex-1 bg-surface-container-high rounded-t h-[65%]"></div>
+<div class="flex-1 bg-surface-container-high rounded-t h-[50%]"></div>
+<div class="flex-1 bg-tertiary/60 rounded-t h-[85%]"></div>
+<div class="flex-1 bg-tertiary rounded-t h-[100%]"></div>
+<div class="flex-1 bg-tertiary/80 rounded-t h-[90%]"></div>
+<div class="flex-1 bg-surface-container-high rounded-t h-[70%]"></div>
+<div class="flex-1 bg-surface-container-high rounded-t h-[60%]"></div>
+</div>
+<div class="flex items-center justify-between pt-space-xs">
+<span class="font-label-sm text-label-sm text-on-surface-variant truncate">Copa Booyah &amp; Scrims Nocturnas</span>
+<span class="font-label-sm text-label-sm text-primary font-bold">22ms Latencia</span>
+</div>
+</div>
+<!-- Card 4: Security & Pending Reports -->
+<div class="bg-surface-container-low p-space-md rounded-xl flex flex-col justify-between shadow-sm relative overflow-hidden group hover:bg-surface-container transition-all">
+<div class="absolute -right-6 -bottom-6 w-24 h-24 bg-primary-container/15 rounded-full blur-xl group-hover:bg-primary-container/25 transition-all pointer-events-none"></div>
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Alertas &amp; Reportes</span>
+<div class="flex items-baseline gap-space-xs mt-1">
+<span class="font-headline-xl text-headline-xl text-primary-container">12</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Casos Abiertos</span>
+</div>
+</div>
+<div class="p-space-xs rounded-lg bg-surface-container text-primary-container animate-pulse">
+<span class="material-symbols-outlined text-[20px]">warning</span>
+</div>
+</div>
+<!-- Split Indicators -->
+<div class="my-space-sm flex items-center gap-space-sm">
+<div class="flex-1 bg-surface-container p-space-xs rounded flex flex-col">
+<span class="font-label-sm text-label-sm text-outline">Script/Macro</span>
+<span class="font-headline-sm text-headline-sm text-on-surface">8 UIDs</span>
+</div>
+<div class="flex-1 bg-surface-container p-space-xs rounded flex flex-col">
+<span class="font-label-sm text-label-sm text-outline">Disputa Escrow</span>
+<span class="font-headline-sm text-headline-sm text-on-surface">4 Casos</span>
+</div>
+</div>
+<div class="flex items-center justify-between pt-space-xs">
+<span class="px-space-xs py-0.5 rounded bg-primary-container text-on-primary-fixed font-label-sm text-label-sm font-bold uppercase tracking-wider">Acción Requerida</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant hover:text-primary cursor-pointer flex items-center">
+            Revisar Todo <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</span>
+</div>
+</div>
+</div>
+<!-- Row 2: Operational Health of Microservices & APIs -->
+<div class="space-y-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-primary text-[20px]">hub</span>
+<h2 class="font-headline-md text-headline-md text-on-surface">Estado Operativo de Microservicios</h2>
+</div>
+<span class="font-label-sm text-label-sm text-outline uppercase tracking-wider">Healthcheck en tiempo real • Latencia SA-East</span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-space-md">
+<!-- Service 1 -->
+<div class="bg-surface-container-low p-space-md rounded-xl hover:bg-surface-container transition-all flex flex-col justify-between space-y-space-md">
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-space-sm">
+<div class="h-9 w-9 rounded-lg bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[20px]">sync</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface leading-snug">Garena FF LATAM Sync</span>
+<span class="font-label-sm text-label-sm text-tertiary flex items-center gap-1">
+<span class="h-1.5 w-1.5 rounded-full bg-tertiary"></span>Operativo
+                </span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm text-outline">18ms</span>
+</div>
+<div class="flex items-center justify-between text-on-surface-variant font-body-sm text-body-sm pt-space-xs">
+<span>Disponibilidad SLA</span>
+<span class="font-label-sm text-label-sm text-on-surface font-bold">99.98%</span>
+</div>
+</div>
+<!-- Service 2 -->
+<div class="bg-surface-container-low p-space-md rounded-xl hover:bg-surface-container transition-all flex flex-col justify-between space-y-space-md">
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-space-sm">
+<div class="h-9 w-9 rounded-lg bg-surface-container flex items-center justify-center text-primary-container">
+<span class="material-symbols-outlined text-[20px]">account_balance</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface leading-snug">Escrow &amp; Pasarelas Pago</span>
+<span class="font-label-sm text-label-sm text-tertiary flex items-center gap-1">
+<span class="h-1.5 w-1.5 rounded-full bg-tertiary"></span>Operativo
+                </span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm text-outline">SPEI / Binance</span>
+</div>
+<div class="flex items-center justify-between text-on-surface-variant font-body-sm text-body-sm pt-space-xs">
+<span>Fraudes Retenidos</span>
+<span class="font-label-sm text-label-sm text-tertiary-fixed font-bold">0 Casos</span>
+</div>
+</div>
+<!-- Service 3 -->
+<div class="bg-surface-container-low p-space-md rounded-xl hover:bg-surface-container transition-all flex flex-col justify-between space-y-space-md">
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-space-sm">
+<div class="h-9 w-9 rounded-lg bg-surface-container flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined text-[20px]">security</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface leading-snug">Anti-Cheat Warden v3.1</span>
+<span class="font-label-sm text-label-sm text-primary flex items-center gap-1">
+<span class="h-1.5 w-1.5 rounded-full bg-primary animate-pulse"></span>Activo &amp; Escaneando
+                </span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm text-outline">Telemetry</span>
+</div>
+<div class="flex items-center justify-between text-on-surface-variant font-body-sm text-body-sm pt-space-xs">
+<span>Auto-Bans (24h)</span>
+<span class="font-label-sm text-label-sm text-on-surface font-bold">24 Sanciones</span>
+</div>
+</div>
+<!-- Service 4 -->
+<div class="bg-surface-container-low p-space-md rounded-xl hover:bg-surface-container transition-all flex flex-col justify-between space-y-space-md">
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-space-sm">
+<div class="h-9 w-9 rounded-lg bg-surface-container flex items-center justify-center text-tertiary">
+<span class="material-symbols-outlined text-[20px]">mark_chat_unread</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface leading-snug">WebSockets &amp; Notificaciones</span>
+<span class="font-label-sm text-label-sm text-tertiary flex items-center gap-1">
+<span class="h-1.5 w-1.5 rounded-full bg-tertiary"></span>Operativo
+                </span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm text-outline">WS-Cluster</span>
+</div>
+<div class="flex items-center justify-between text-on-surface-variant font-body-sm text-body-sm pt-space-xs">
+<span>Pérdida de Paquetes</span>
+<span class="font-label-sm text-label-sm text-tertiary font-bold">0.00%</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Row 3: Split Section (Recent Transactions / Audit Log & Quick Administration Actions) -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg">
+<!-- Left Column (8 cols): Recent Operations Feed -->
+<div class="lg:col-span-8 bg-surface-container-low rounded-xl p-space-md space-y-space-md shadow-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<div class="h-8 w-8 rounded-lg bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[18px]">receipt_long</span>
+</div>
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Operaciones &amp; Auditoría Reciente</h3>
+<p class="font-body-sm text-body-sm text-outline">Flujo continuo de transacciones, inscripciones y eventos críticos.</p>
+</div>
+</div>
+<button class="font-label-sm text-label-sm text-primary hover:underline flex items-center gap-1">
+            Ver Registro Completo <span class="material-symbols-outlined text-[14px]">open_in_new</span>
+</button>
+</div>
+<!-- Table Container -->
+<div class="w-full overflow-x-auto">
+<table class="w-full text-left font-body-sm text-body-sm">
+<thead class="bg-surface-container text-outline font-label-sm text-label-sm uppercase tracking-wider">
+<tr>
+<th class="py-2.5 px-space-sm rounded-l-lg">Timestamp</th>
+<th class="py-2.5 px-space-sm">Usuario / Registro</th>
+<th class="py-2.5 px-space-sm">Módulo</th>
+<th class="py-2.5 px-space-sm">Detalle de Acción</th>
+<th class="py-2.5 px-space-sm text-right rounded-r-lg">Estado</th>
+</tr>
+</thead>
+<tbody class="divide-y-0">
+<!-- Row 1 -->
+<tr class="hover:bg-surface-container/60 transition-colors">
+<td class="py-3 px-space-sm font-label-sm text-label-sm text-outline whitespace-nowrap">Hace 2 min</td>
+<td class="py-3 px-space-sm whitespace-nowrap">
+<div class="flex items-center gap-space-xs">
+<span class="font-label-md text-label-md text-on-surface">UID #88472910</span>
+<span class="text-on-surface-variant font-body-sm text-body-sm">(@Matador_FF)</span>
+</div>
+</td>
+<td class="py-3 px-space-sm whitespace-nowrap">
+<span class="px-space-xs py-0.5 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm">Clan Management</span>
+</td>
+<td class="py-3 px-space-sm text-on-surface truncate max-w-xs">Aprobado en Roster Scrims Nocturnas (Squad Alfa)</td>
+<td class="py-3 px-space-sm text-right whitespace-nowrap">
+<span class="px-space-xs py-0.5 rounded-full bg-tertiary-container/20 text-tertiary font-label-sm text-label-sm font-bold">Exitoso</span>
+</td>
+</tr>
+<!-- Row 2 -->
+<tr class="hover:bg-surface-container/60 transition-colors">
+<td class="py-3 px-space-sm font-label-sm text-label-sm text-outline whitespace-nowrap">Hace 8 min</td>
+<td class="py-3 px-space-sm whitespace-nowrap">
+<div class="flex items-center gap-space-xs">
+<span class="font-label-md text-label-md text-on-surface">Retiro #W-8901</span>
+<span class="text-on-surface-variant font-body-sm text-body-sm">(UID #10938221)</span>
+</div>
+</td>
+<td class="py-3 px-space-sm whitespace-nowrap">
+<span class="px-space-xs py-0.5 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm">Billetera Gamer</span>
+</td>
+<td class="py-3 px-space-sm text-on-surface truncate max-w-xs">$100.00 USD vía SPEI Nequi Colombia</td>
+<td class="py-3 px-space-sm text-right whitespace-nowrap">
+<span class="px-space-xs py-0.5 rounded-full bg-tertiary-container/20 text-tertiary font-label-sm text-label-sm font-bold">Liquidado</span>
+</td>
+</tr>
+<!-- Row 3 -->
+<tr class="hover:bg-surface-container/60 transition-colors">
+<td class="py-3 px-space-sm font-label-sm text-label-sm text-outline whitespace-nowrap">Hace 14 min</td>
+<td class="py-3 px-space-sm whitespace-nowrap">
+<div class="flex items-center gap-space-xs">
+<span class="font-label-md text-label-md text-primary">UID #55910283</span>
+<span class="text-on-surface-variant font-body-sm text-body-sm">(@GarenaKing)</span>
+</div>
+</td>
+<td class="py-3 px-space-sm whitespace-nowrap">
+<span class="px-space-xs py-0.5 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm">Seguridad &amp; 2FA</span>
+</td>
+<td class="py-3 px-space-sm text-primary-container truncate max-w-xs">Alerta de Cambio de IP inusual (Bogotá -&gt; Lima)</td>
+<td class="py-3 px-space-sm text-right whitespace-nowrap">
+<span class="px-space-xs py-0.5 rounded-full bg-primary-container/20 text-primary-container font-label-sm text-label-sm font-bold">En Revisión</span>
+</td>
+</tr>
+<!-- Row 4 -->
+<tr class="hover:bg-surface-container/60 transition-colors">
+<td class="py-3 px-space-sm font-label-sm text-label-sm text-outline whitespace-nowrap">Hace 22 min</td>
+<td class="py-3 px-space-sm whitespace-nowrap">
+<div class="flex items-center gap-space-xs">
+<span class="font-label-md text-label-md text-on-surface">Plan Elite VIP</span>
+<span class="text-on-surface-variant font-body-sm text-body-sm">(UID #44921008)</span>
+</div>
+</td>
+<td class="py-3 px-space-sm whitespace-nowrap">
+<span class="px-space-xs py-0.5 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm">Checkout VIP</span>
+</td>
+<td class="py-3 px-space-sm text-on-surface truncate max-w-xs">Suscripción renovada por 3 meses (Stripe Checkout)</td>
+<td class="py-3 px-space-sm text-right whitespace-nowrap">
+<span class="px-space-xs py-0.5 rounded-full bg-primary/20 text-primary font-label-sm text-label-sm font-bold">Activo</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Tactical Banner inside Left Column -->
+<div class="p-space-sm bg-surface-container rounded-lg flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-primary text-[20px]">shield</span>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface">Motor de Detección de Macros Heurístico</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Escaneando 1,420 salas de tiro simultáneas en modo baja latencia.</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm text-tertiary">100% Protegido</span>
+</div>
+</div>
+<!-- Right Column (4 cols): Quick Administrator Actions & Server Controls -->
+<div class="lg:col-span-4 space-y-space-md">
+<div class="bg-surface-container-low rounded-xl p-space-md space-y-space-md shadow-sm">
+<div class="flex items-center gap-space-sm">
+<div class="h-8 w-8 rounded-lg bg-surface-container flex items-center justify-center text-primary-container">
+<span class="material-symbols-outlined text-[18px]">bolt</span>
+</div>
+<div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Acciones Rápidas del Master</h3>
+<p class="font-body-sm text-body-sm text-outline">Comandos directos de alto impacto.</p>
+</div>
+</div>
+<div class="space-y-space-xs">
+<!-- Action 1: Broadcast Notice -->
+<button class="w-full flex items-center justify-between p-space-sm rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface transition-all group">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[20px] text-primary">campaign</span>
+<div class="flex flex-col text-left">
+<span class="font-label-md text-label-md text-on-surface group-hover:text-primary transition-colors">Emitir Comunicado Global</span>
+<span class="font-body-sm text-body-sm text-outline">Push general a 42k usuarios</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-[16px] text-outline group-hover:translate-x-1 transition-transform">arrow_forward_ios</span>
+</button>
+<!-- Action 2: Freeze Suspicious Transactions -->
+<button class="w-full flex items-center justify-between p-space-sm rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface transition-all group">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[20px] text-primary-container">lock_clock</span>
+<div class="flex flex-col text-left">
+<span class="font-label-md text-label-md text-on-surface group-hover:text-primary-container transition-colors">Congelar Retiros Sospechosos</span>
+<span class="font-body-sm text-body-sm text-outline">Bloquear cola SPEI/Binance</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-[16px] text-outline group-hover:translate-x-1 transition-transform">arrow_forward_ios</span>
+</button>
+<!-- Action 3: Inspect UID in Live View -->
+<button class="w-full flex items-center justify-between p-space-sm rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface transition-all group">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[20px] text-tertiary">search_check</span>
+<div class="flex flex-col text-left">
+<span class="font-label-md text-label-md text-on-surface group-hover:text-tertiary transition-colors">Inspeccionar UID en Vivo</span>
+<span class="font-body-sm text-body-sm text-outline">Revisar estadísticas de tiro a la cabeza</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-[16px] text-outline group-hover:translate-x-1 transition-transform">arrow_forward_ios</span>
+</button>
+<!-- Action 4: Audit Security Logs -->
+<button class="w-full flex items-center justify-between p-space-sm rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface transition-all group">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[20px] text-secondary">manage_history</span>
+<div class="flex flex-col text-left">
+<span class="font-label-md text-label-md text-on-surface group-hover:text-secondary transition-colors">Auditar Registros de Seguridad</span>
+<span class="font-body-sm text-body-sm text-outline">Traza de conexiones sospechosas</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-[16px] text-outline group-hover:translate-x-1 transition-transform">arrow_forward_ios</span>
+</button>
+<!-- Action 5: Flush Cache -->
+<button class="w-full flex items-center justify-between p-space-sm rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface transition-all group" onclick="flushCache(this)">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[20px] text-outline" id="cache-icon">cleaning_services</span>
+<div class="flex flex-col text-left">
+<span class="font-label-md text-label-md text-on-surface group-hover:text-on-surface transition-colors" id="cache-title">Vaciar Caché de Servidores</span>
+<span class="font-body-sm text-body-sm text-outline" id="cache-subtitle">Redis / Edge CDN LATAM</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-[16px] text-outline group-hover:translate-x-1 transition-transform">arrow_forward_ios</span>
+</button>
+</div>
+</div>
+<!-- Featured Esports Tournament Summary Card -->
+<div class="bg-surface-container-low rounded-xl p-space-md space-y-space-sm shadow-sm relative overflow-hidden">
+<div class="flex items-center justify-between">
+<span class="px-space-xs py-0.5 rounded bg-primary-container text-on-primary-fixed font-label-sm text-label-sm font-bold">TORNEO MAYOR</span>
+<span class="font-label-sm text-label-sm text-tertiary">En Progreso • Ronda 4/6</span>
+</div>
+<h4 class="font-headline-sm text-headline-sm text-on-surface">Copa Booyah Masters Season 9</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Premio acumulado de $5,000 USD administrado mediante contrato inteligente Escrow GRIID.</p>
+<div class="flex items-center justify-between pt-space-xs text-outline font-label-sm text-label-sm">
+<span>48 Clanes Participando</span>
+<span class="text-primary font-bold">Transmisión Oficial Activa</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<script>
+  function setTimeFilter(element) {
+    const buttons = ['btn-24h', 'btn-7d', 'btn-month'];
+    buttons.forEach(id => {
+      const btn = document.getElementById(id);
+      if (btn) {
+        btn.classList.remove('bg-surface-container-high', 'text-primary', 'shadow-sm');
+        btn.classList.add('text-on-surface-variant');
+      }
+    });
+    element.classList.remove('text-on-surface-variant');
+    element.classList.add('bg-surface-container-high', 'text-primary', 'shadow-sm');
+  }
+
+  let maintenanceActive = false;
+  function toggleMaintenance() {
+    maintenanceActive = !maintenanceActive;
+    const indicator = document.getElementById('maint-indicator');
+    const text = document.getElementById('maint-text');
+    const icon = document.getElementById('maint-icon');
+
+    if (maintenanceActive) {
+      indicator.className = 'h-2 w-2 rounded-full bg-error ml-1 animate-ping';
+      text.textContent = 'MANTENIMIENTO ACTIVO';
+      text.className = 'font-label-md text-label-md text-error font-bold';
+      icon.className = 'material-symbols-outlined text-[18px] text-error';
+    } else {
+      indicator.className = 'h-2 w-2 rounded-full bg-surface-variant ml-1';
+      text.textContent = 'Modo Mantenimiento Emergencia';
+      text.className = 'font-label-md text-label-md text-on-surface-variant';
+      icon.className = 'material-symbols-outlined text-[18px] text-outline';
+    }
+  }
+
+  function flushCache(btn) {
+    const icon = document.getElementById('cache-icon');
+    const title = document.getElementById('cache-title');
+    const subtitle = document.getElementById('cache-subtitle');
+
+    icon.classList.add('animate-spin', 'text-primary');
+    title.textContent = 'Purgando Clúster Redis...';
+    subtitle.textContent = 'Operación en proceso (3 nodos)';
+
+    setTimeout(() => {
+      icon.classList.remove('animate-spin');
+      icon.textContent = 'check_circle';
+      icon.classList.add('text-tertiary');
+      title.textContent = 'Caché Vaciada con Éxito';
+      subtitle.textContent = '0ms retraso acumulado';
+
+      setTimeout(() => {
+        icon.textContent = 'cleaning_services';
+        icon.className = 'material-symbols-outlined text-[20px] text-outline';
+        title.textContent = 'Vaciar Caché de Servidores';
+        subtitle.textContent = 'Redis / Edge CDN LATAM';
+      }, 3000);
+    }, 1200);
+  }
+</script></main></div><script src="/v2/assets/stitch/bridge.js"></script></body></html>

@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><base href="/v2/"/><link href="/v2/assets/stitch/stitch.css" rel="stylesheet"/><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/>
+<style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#131315;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style></head><body class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen antialiased selection:bg-primary-container selection:text-on-primary" data-stitch-page="explorar-videos"><main class="flex-1 flex flex-col relative w-full bg-surface min-h-screen"><div class="flex flex-col w-full relative select-none overflow-hidden touch-none" style="height: calc(100vh - 4rem - 4rem);">
+<!-- Background Vertical Video Canvas -->
+<div class="absolute inset-0 z-0">
+<div class="w-full h-full bg-cover bg-center transition-transform duration-700 ease-out transform scale-100" data-alt="Cinematic tactical Free Fire high-stakes esports squad gameplay in Pochinok Bermuda map at golden sunset. Hyper-realistic third-person shooter perspective with glowing purple and amber combat effects, smoke grenades, bullet sparks, high-intensity tournament stadium backdrop with holographic arena displays in dark graphite and neon gold tones." style="background-image: url('/v2/assets/stitch/original/6c2f1f866819.jpg')">
+</div>
+<!-- Tactical Gradient Overlay Scrims for text legibility and gaming aesthetic -->
+<div class="absolute inset-0 bg-gradient-to-t from-surface via-surface/40 to-surface/80"></div>
+<div class="absolute inset-0 bg-gradient-to-r from-surface/50 via-transparent to-surface/40 pointer-events-none"></div>
+<div class="absolute top-0 inset-x-0 h-24 bg-gradient-to-b from-surface-container-lowest/80 to-transparent pointer-events-none"></div>
+</div>
+<!-- Top In-Feed Filter Bar -->
+<header class="relative z-20 flex flex-col items-center w-full pt-2 px-space-md gap-2">
+<!-- Main Segment Toggle (Videos / Publicaciones) -->
+<div class="flex items-center p-1 rounded-full bg-surface-container-lowest/80 backdrop-blur-md shadow-lg">
+<button class="px-4 py-1.5 rounded-full bg-gradient-to-r from-primary-container via-[#fbbf24] to-primary text-surface-container-lowest font-headline-sm text-headline-sm shadow-[0_0_12px_rgba(245,158,11,0.4)] transition-all">
+        Videos
+      </button>
+<button class="px-4 py-1.5 rounded-full text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-colors">
+        Publicaciones
+      </button>
+</div>
+<!-- Sub-Pills (Para ti / Siguiendo) -->
+<div class="flex items-center gap-space-md">
+<button class="relative font-label-lg text-label-lg text-primary drop-shadow-[0_0_8px_rgba(255,193,116,0.6)] flex items-center gap-1 group">
+<span>Para ti</span>
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+</button>
+<span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+<button class="font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface transition-colors">
+        Siguiendo
+      </button>
+<span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+<button class="flex items-center gap-1 font-label-lg text-label-lg text-on-surface-variant hover:text-tertiary transition-colors">
+<span class="material-symbols-outlined text-[16px] text-tertiary">military_tech</span>
+<span>Torneos</span>
+</button>
+</div>
+</header>
+<!-- Live Match Banner Pill -->
+<div class="relative z-10 px-space-md mt-2 flex justify-start">
+<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-high/70 backdrop-blur-md shadow-sm">
+<span class="w-2 h-2 rounded-full bg-primary-container animate-ping"></span>
+<span class="font-label-sm text-label-sm text-primary uppercase tracking-wider">Final de Temporada • Bermuda</span>
+</div>
+</div>
+<!-- Center Stage Interactive Tap Area (Double Tap to Heart Effect) -->
+<div class="flex-1 relative z-10 cursor-pointer flex items-center justify-center" id="videoTapArea">
+<!-- Ephemeral Heart Container (Appears on double tap) -->
+<div class="pointer-events-none opacity-0 scale-50 transform transition-all duration-300 ease-out flex items-center justify-center" id="burstHeart">
+<span class="material-symbols-outlined text-[80px] text-primary drop-shadow-[0_0_24px_rgba(245,158,11,0.8)]" style="font-variation-settings: 'FILL' 1;">favorite</span>
+</div>
+</div>
+<!-- Bottom Interactive Section: Creator Metadata & Right Ergonomic Action Stack -->
+<div class="relative z-20 w-full px-space-md pb-3 flex items-end justify-between gap-3">
+<!-- Left Zone: Creator Information & Track Details -->
+<div class="flex-1 min-w-0 flex flex-col gap-2">
+<!-- Creator Identity & Pro Badge -->
+<div class="flex items-center gap-2 flex-wrap">
+<div class="flex items-center gap-1.5">
+<span class="font-headline-sm text-headline-sm text-on-surface tracking-wide drop-shadow-md">@zeta_elite_99</span>
+<span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-primary text-surface-container-lowest">
+<span class="material-symbols-outlined text-[12px] font-bold">verified</span>
+</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-secondary-container/80 text-secondary text-label-sm font-label-sm uppercase tracking-wider backdrop-blur-sm">
+          Gran Maestro
+        </span>
+</div>
+<!-- Description Text with High Contrast & Readability -->
+<p class="font-body-md text-body-md text-on-surface leading-snug drop-shadow-md line-clamp-2">
+        4v4 Clutch legendario en Pochinok 🔥 ¡Subiendo a Gran Maestro en sala de torneo oficial!
+      </p>
+<!-- Tactical Gamer Hashtags -->
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-label-md text-label-md text-primary drop-shadow-sm font-semibold">#FreeFire</span>
+<span class="font-label-md text-label-md text-tertiary drop-shadow-sm font-semibold">#Booyah</span>
+<span class="font-label-md text-label-md text-primary-fixed-dim drop-shadow-sm font-semibold">#Esports</span>
+<span class="font-label-md text-label-md text-secondary drop-shadow-sm font-semibold">#GRIID</span>
+</div>
+<!-- Audio Track Marquee / Equalizer Pill -->
+<div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container-lowest/80 backdrop-blur-md max-w-[270px]">
+<span class="material-symbols-outlined text-primary text-[18px] animate-bounce">music_note</span>
+<div class="overflow-hidden whitespace-nowrap text-ellipsis flex-1">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Sonido original - ZETA FF • Bermuda Night Beats</span>
+</div>
+<div class="flex items-end gap-0.5 h-3">
+<span class="w-0.5 h-3 bg-primary rounded-full animate-pulse"></span>
+<span class="w-0.5 h-1.5 bg-primary rounded-full"></span>
+<span class="w-0.5 h-2.5 bg-primary rounded-full animate-pulse"></span>
+</div>
+</div>
+</div>
+<!-- Right Zone: Vertical Action Rail (Ergonomic Thumb Reach) -->
+<div class="flex flex-col items-center gap-3.5 flex-shrink-0">
+<!-- Creator Avatar with Follow (+) Quick Badge -->
+<div class="relative flex flex-col items-center group">
+<div class="w-12 h-12 rounded-full p-[2px] bg-gradient-to-tr from-primary-container via-primary to-surface-bright shadow-[0_0_12px_rgba(245,158,11,0.35)]">
+<img alt="Avatar de ZETA_99" class="w-full h-full rounded-full object-cover" src="/v2/assets/stitch/original/4f267c58958f.jpg"/>
+</div>
+<button class="absolute -bottom-1.5 w-5 h-5 rounded-full bg-gradient-to-tr from-primary-container to-primary flex items-center justify-center text-surface-container-lowest shadow-[0_0_8px_rgba(245,158,11,0.6)] active:scale-90 transition-transform" id="followBtn">
+<span class="material-symbols-outlined text-[14px] font-bold">add</span>
+</button>
+</div>
+<!-- Like / Heart Button -->
+<div class="flex flex-col items-center">
+<button class="w-11 h-11 rounded-full bg-surface-container-lowest/70 backdrop-blur-md flex items-center justify-center text-on-surface hover:text-primary transition-all active:scale-90 shadow-md" id="likeBtn">
+<span class="material-symbols-outlined text-[26px]" id="likeIcon">favorite</span>
+</button>
+<span class="font-label-sm text-label-sm text-on-surface mt-1 drop-shadow font-bold" id="likeCounter">84.2K</span>
+</div>
+<!-- Comment Drawer Trigger -->
+<div class="flex flex-col items-center">
+<button class="w-11 h-11 rounded-full bg-surface-container-lowest/70 backdrop-blur-md flex items-center justify-center text-on-surface hover:text-tertiary transition-all active:scale-90 shadow-md" id="commentBtn">
+<span class="material-symbols-outlined text-[24px]">chat_bubble</span>
+</button>
+<span class="font-label-sm text-label-sm text-on-surface mt-1 drop-shadow font-bold">1,248</span>
+</div>
+<!-- Share Action -->
+<div class="flex flex-col items-center">
+<button class="w-11 h-11 rounded-full bg-surface-container-lowest/70 backdrop-blur-md flex items-center justify-center text-on-surface hover:text-primary transition-all active:scale-90 shadow-md" id="shareBtn">
+<span class="material-symbols-outlined text-[24px]">share</span>
+</button>
+<span class="font-label-sm text-label-sm text-on-surface mt-1 drop-shadow font-bold">3.5K</span>
+</div>
+<!-- Spinning Vinyl Disc & Audio Visualizer Toggle -->
+<button aria-label="Control de audio" class="relative mt-1 flex items-center justify-center w-11 h-11 rounded-full bg-surface-container-lowest/90 backdrop-blur-md p-1 shadow-[0_0_10px_rgba(0,0,0,0.5)] active:scale-95 transition-transform" id="audioToggleBtn">
+<div class="w-full h-full rounded-full bg-surface-container-high flex items-center justify-center overflow-hidden animate-[spin_6s_linear_infinite]">
+<img alt="Audio track album art" class="w-5 h-5 rounded-full object-cover" src="/v2/assets/stitch/original/f34f7466dade.jpg"/>
+</div>
+<span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-surface-bright flex items-center justify-center text-primary shadow-sm" id="muteStatusBadge">
+<span class="material-symbols-outlined text-[10px]">volume_up</span>
+</span>
+</button>
+</div>
+</div>
+<!-- Video Progress Bar -->
+<div class="relative z-30 w-full px-space-md mb-1">
+<div class="w-full h-1 bg-surface-container-highest/60 rounded-full overflow-hidden backdrop-blur-sm">
+<div class="h-full bg-gradient-to-r from-primary-container to-primary rounded-full w-[42%] transition-all duration-300" id="videoProgressBar"></div>
+</div>
+</div>
+<!-- Tactical Comment Bottom Drawer Modal (Hidden by Default) -->
+<div class="absolute inset-x-0 bottom-0 z-40 bg-surface-container-low/95 backdrop-blur-2xl rounded-t-2xl shadow-2xl transition-transform duration-300 transform translate-y-full flex flex-col max-h-[68%]" id="commentDrawer">
+<!-- Drawer Handle -->
+<div class="w-full pt-3 pb-2 flex items-center justify-center cursor-pointer" id="closeDrawerHandle">
+<div class="w-10 h-1 bg-outline-variant/60 rounded-full"></div>
+</div>
+<!-- Drawer Header -->
+<div class="flex items-center justify-between px-space-md pb-3 border-b-0">
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-headline-sm text-on-surface">Comentarios</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high text-label-sm text-on-surface-variant font-bold">1,248</span>
+</div>
+<button class="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-on-surface" id="closeDrawerBtn">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+<!-- Comments List Area -->
+<div class="flex-1 overflow-y-auto px-space-md py-2 flex flex-col gap-3.5 divide-y-0">
+<!-- Comment 1 -->
+<div class="flex items-start gap-3">
+<img alt="Valkyrie FF avatar" class="w-8 h-8 rounded-full object-cover flex-shrink-0 p-0.5 bg-gradient-to-tr from-secondary to-primary" src="/v2/assets/stitch/original/f34f7466dade.jpg"/>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-label-md text-label-md text-primary font-bold">Valkyrie_FF</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">hace 12m</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface mt-0.5">Ese último headshot con la AWM en la torre fue criminal 🔥 gg!</p>
+<div class="flex items-center gap-3 mt-1.5 text-on-surface-variant">
+<button class="flex items-center gap-1 hover:text-primary transition-colors text-label-sm font-label-sm">
+<span class="material-symbols-outlined text-[14px]">favorite</span>
+<span>342</span>
+</button>
+<button class="hover:text-on-surface text-label-sm font-label-sm">Responder</button>
+</div>
+</div>
+</div>
+<!-- Comment 2 -->
+<div class="flex items-start gap-3">
+<div class="w-8 h-8 rounded-full bg-surface-container-highest flex items-center justify-center flex-shrink-0 text-primary font-bold text-label-sm">
+          KD
+        </div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-label-md text-label-md text-on-surface font-bold">Kev_Diamond</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">hace 35m</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface mt-0.5">¿Qué sensibilidad usas en el giroscopio para esa mira?</p>
+<div class="flex items-center gap-3 mt-1.5 text-on-surface-variant">
+<button class="flex items-center gap-1 hover:text-primary transition-colors text-label-sm font-label-sm">
+<span class="material-symbols-outlined text-[14px]">favorite</span>
+<span>89</span>
+</button>
+<button class="hover:text-on-surface text-label-sm font-label-sm">Responder</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Quick Comment Input Field -->
+<div class="p-space-md bg-surface-container-lowest/90 backdrop-blur-md flex items-center gap-2">
+<div class="flex-1 flex items-center bg-surface-container rounded-full px-3.5 py-2">
+<input class="bg-transparent border-0 outline-none text-on-surface placeholder-on-surface-variant text-body-sm font-body-sm w-full" placeholder="Escribe un mensaje de apoyo táctico..." type="text"/>
+<button class="text-primary hover:text-primary-fixed ml-1">
+<span class="material-symbols-outlined text-[18px]">sentiment_satisfied</span>
+</button>
+</div>
+<button class="w-9 h-9 rounded-full bg-primary-container text-surface-container-lowest flex items-center justify-center shadow-md active:scale-95 transition-transform">
+<span class="material-symbols-outlined text-[18px] font-bold">send</span>
+</button>
+</div>
+</div>
+</div>
+<script>
+  (function initTacticalReels() {
+    const likeBtn = document.getElementById('likeBtn');
+    const likeIcon = document.getElementById('likeIcon');
+    const likeCounter = document.getElementById('likeCounter');
+    const tapArea = document.getElementById('videoTapArea');
+    const burstHeart = document.getElementById('burstHeart');
+    const followBtn = document.getElementById('followBtn');
+    const commentBtn = document.getElementById('commentBtn');
+    const commentDrawer = document.getElementById('commentDrawer');
+    const closeDrawerBtn = document.getElementById('closeDrawerBtn');
+    const closeDrawerHandle = document.getElementById('closeDrawerHandle');
+    const audioToggleBtn = document.getElementById('audioToggleBtn');
+    const muteStatusBadge = document.getElementById('muteStatusBadge');
+    const progressBar = document.getElementById('videoProgressBar');
+
+    let isLiked = false;
+    let isFollowed = false;
+    let isMuted = false;
+    let lastTap = 0;
+
+    // Like Action Handler
+    function toggleLike() {
+      isLiked = !isLiked;
+      if (isLiked) {
+        likeIcon.style.fontVariationSettings = "'FILL' 1";
+        likeBtn.classList.add('text-primary');
+        likeBtn.classList.add('shadow-[0_0_14px_rgba(245,158,11,0.5)]');
+        likeCounter.textContent = '84.3K';
+      } else {
+        likeIcon.style.fontVariationSettings = "'FILL' 0";
+        likeBtn.classList.remove('text-primary');
+        likeBtn.classList.remove('shadow-[0_0_14px_rgba(245,158,11,0.5)]');
+        likeCounter.textContent = '84.2K';
+      }
+    }
+
+    likeBtn?.addEventListener('click', toggleLike);
+
+    // Double Tap to Like on Video Canvas
+    tapArea?.addEventListener('click', (e) => {
+      const now = Date.now();
+      const DOUBLE_TAP_THRESHOLD = 300;
+      if (now - lastTap < DOUBLE_TAP_THRESHOLD) {
+        if (!isLiked) toggleLike();
+        if (burstHeart) {
+          burstHeart.classList.remove('opacity-0', 'scale-50');
+          burstHeart.classList.add('opacity-100', 'scale-125');
+          setTimeout(() => {
+            burstHeart.classList.remove('opacity-100', 'scale-125');
+            burstHeart.classList.add('opacity-0', 'scale-50');
+          }, 600);
+        }
+      }
+      lastTap = now;
+    });
+
+    // Follow Creator Micro-interaction
+    followBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      isFollowed = !isFollowed;
+      if (isFollowed) {
+        followBtn.innerHTML = '<span class="material-symbols-outlined text-[13px] font-bold">check</span>';
+        followBtn.classList.remove('bg-gradient-to-tr', 'from-primary-container', 'to-primary');
+        followBtn.classList.add('bg-surface-bright', 'text-primary');
+      } else {
+        followBtn.innerHTML = '<span class="material-symbols-outlined text-[14px] font-bold">add</span>';
+        followBtn.classList.add('bg-gradient-to-tr', 'from-primary-container', 'to-primary');
+        followBtn.classList.remove('bg-surface-bright', 'text-primary');
+      }
+    });
+
+    // Comment Drawer Open/Close
+    function openComments() {
+      commentDrawer?.classList.remove('translate-y-full');
+    }
+    function closeComments() {
+      commentDrawer?.classList.add('translate-y-full');
+    }
+
+    commentBtn?.addEventListener('click', openComments);
+    closeDrawerBtn?.addEventListener('click', closeComments);
+    closeDrawerHandle?.addEventListener('click', closeComments);
+
+    // Audio Mute/Unmute State
+    audioToggleBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      isMuted = !isMuted;
+      if (isMuted) {
+        muteStatusBadge.innerHTML = '<span class="material-symbols-outlined text-[10px]">volume_off</span>';
+        muteStatusBadge.classList.add('text-error');
+      } else {
+        muteStatusBadge.innerHTML = '<span class="material-symbols-outlined text-[10px]">volume_up</span>';
+        muteStatusBadge.classList.remove('text-error');
+      }
+    });
+
+    // Subtle Simulated Video Progress Loop
+    let progress = 42;
+    setInterval(() => {
+      progress = (progress + 1.2) % 100;
+      if (progressBar) {
+        progressBar.style.width = progress + '%';
+      }
+    }, 600);
+  })();
+</script></main><script src="/v2/assets/stitch/bridge.js"></script></body></html>

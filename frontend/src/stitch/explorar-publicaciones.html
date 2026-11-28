@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><base href="/v2/"/><link href="/v2/assets/stitch/stitch.css" rel="stylesheet"/><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/>
+<style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#131315;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style></head><body class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen antialiased selection:bg-primary-container selection:text-on-primary" data-stitch-page="explorar-publicaciones"><main class="flex-1 flex flex-col relative w-full bg-surface min-h-screen"><div class="flex flex-col w-full">
+<!-- Sub-Tabs Navigation (Sticky Header Level) -->
+<div class="px-gutter pt-space-xs pb-space-sm bg-surface/95 backdrop-blur-md sticky top-16 z-40 flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<!-- Main Category Tabs -->
+<div class="flex items-center p-1 rounded-full bg-surface-container-lowest">
+<a class="px-space-md py-1.5 rounded-full font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-all flex items-center gap-1.5" href="#">
+<span class="material-symbols-outlined text-[18px]">play_circle</span>
+          Videos
+        </a>
+<a class="px-space-md py-1.5 rounded-full font-label-md text-label-md bg-gradient-to-r from-primary-container via-[#fbbf24] to-primary text-surface-container-lowest font-bold shadow-[0_0_14px_rgba(245,158,11,0.4)] flex items-center gap-1.5" href="#">
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">newspaper</span>
+          Publicaciones
+        </a>
+</div>
+<!-- Feed / Grid View Switcher -->
+<div class="flex items-center bg-surface-container-low p-1 rounded-lg">
+<button aria-label="Vista Feed" class="w-8 h-8 rounded flex items-center justify-center text-primary bg-surface-container-highest transition-colors shadow-sm" id="btn-view-feed">
+<span class="material-symbols-outlined text-[20px]">view_agenda</span>
+</button>
+<button aria-label="Vista Cuadrícula" class="w-8 h-8 rounded flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors" id="btn-view-grid">
+<span class="material-symbols-outlined text-[20px]">grid_view</span>
+</button>
+</div>
+</div>
+<!-- Feed Filters: Para ti / Siguiendo -->
+<div class="flex items-center justify-between pt-0.5">
+<div class="flex items-center gap-space-xs">
+<button class="px-3 py-1 rounded-full bg-surface-container-high text-primary font-label-sm text-label-sm shadow-[0_0_8px_rgba(245,158,11,0.2)] flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+          Para ti
+        </button>
+<button class="px-3 py-1 rounded-full bg-transparent hover:bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm transition-colors">
+          Siguiendo
+        </button>
+<button class="px-3 py-1 rounded-full bg-transparent hover:bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm transition-colors flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">local_fire_department</span>
+          Torneos
+        </button>
+</div>
+<!-- Quick Search / Tag Filter Icon -->
+<button class="w-7 h-7 rounded-full bg-surface-container-low flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-[16px]">tune</span>
+</button>
+</div>
+</div>
+<!-- Content Container (Feed View Default) -->
+<div class="px-gutter pt-space-xs pb-6 flex flex-col gap-space-md" id="posts-feed-container">
+<!-- Card 1: DarkFF Tactical Strategy -->
+<article class="bg-surface-container-low rounded-xl overflow-hidden shadow-lg shadow-black/40 relative">
+<!-- Ambient Top Subtle Glow Accent -->
+<div class="h-0.5 w-full bg-gradient-to-r from-transparent via-primary/50 to-transparent"></div>
+<!-- Card Header -->
+<div class="p-3.5 flex items-center justify-between">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="relative flex-shrink-0">
+<div class="p-0.5 rounded-full bg-gradient-to-tr from-primary-container via-primary to-secondary-container">
+<img alt="Avatar DarkFF" class="w-10 h-10 rounded-full object-cover" src="/v2/assets/stitch/original/60c6c2d74b68.jpg"/>
+</div>
+<!-- Clan Mini Badge -->
+<span class="absolute -bottom-1 -right-1 px-1 py-0.2 rounded bg-surface-container-lowest text-primary text-[8px] font-headline-sm uppercase tracking-tighter shadow-sm">ZETA</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-headline-sm text-headline-sm text-on-surface truncate">DarkFF</span>
+<span class="text-primary text-[14px] leading-none" title="Verificado Élite">👑</span>
+<span class="px-1.5 py-0.5 rounded-full bg-surface-container-highest text-secondary text-[9px] font-label-sm font-semibold tracking-wider">TOP 50</span>
+</div>
+<div class="flex items-center gap-1.5 text-on-surface-variant font-body-sm text-body-sm">
+<span class="text-on-surface-variant/80">@DarkFF</span>
+<span class="text-on-surface-variant/40">•</span>
+<span>Hace 15 min</span>
+</div>
+</div>
+</div>
+<!-- Action / Options -->
+<button class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors">
+<span class="material-symbols-outlined text-[20px]">more_vert</span>
+</button>
+</div>
+<!-- Content Text -->
+<div class="px-3.5 pb-3">
+<p class="font-body-md text-body-md text-on-surface leading-relaxed">
+          Nueva estrategia táctica para aguantar zona en Clock Tower 🎯 ¿Qué arma llevan ustedes de secundaria? Dejen su recomendación para el próximo scrim de la liga.
+        </p>
+<div class="flex flex-wrap gap-1.5 mt-2">
+<span class="px-2 py-0.5 rounded bg-surface-container text-tertiary font-label-sm text-label-sm">#FreeFireTactics</span>
+<span class="px-2 py-0.5 rounded bg-surface-container text-primary font-label-sm text-label-sm">#ClockTowerMeta</span>
+</div>
+</div>
+<!-- Media Banner -->
+<div class="relative w-full aspect-[16/9] bg-surface-container-lowest overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="Tactical map analysis of Free Fire Bermuda showing glowing cyan holographic strategic routes, weapon loadouts MP40 and AWM, futuristic esports tactical briefing screen with high-tech cyan and purple cyber interface in dark ambient battle room." src="/v2/assets/stitch/original/38558708c448.jpg"/>
+<!-- Live Badge Overlay -->
+<div class="absolute top-2.5 left-2.5 flex items-center gap-1.5 px-2 py-1 rounded-md bg-surface-container-lowest/80 backdrop-blur-md">
+<span class="material-symbols-outlined text-tertiary text-[14px]">insights</span>
+<span class="font-label-sm text-label-sm text-tertiary tracking-wider uppercase">Mapa Táctico</span>
+</div>
+<div class="absolute bottom-2.5 right-2.5 px-2 py-1 rounded bg-surface-container-lowest/85 backdrop-blur-sm text-on-surface-variant font-label-sm text-label-sm">
+          HQ 1080p
+        </div>
+</div>
+<!-- Engagement Action Bar -->
+<div class="px-3 py-2.5 bg-surface-container flex items-center justify-between">
+<div class="flex items-center gap-3">
+<!-- Like Button (Active / Golden Glow) -->
+<button class="flex items-center gap-1.5 text-primary hover:scale-105 active:scale-95 transition-all">
+<span class="material-symbols-outlined text-[22px] drop-shadow-[0_0_8px_rgba(245,158,11,0.6)]" style="font-variation-settings: 'FILL' 1;">favorite</span>
+<span class="font-label-md text-label-md font-bold">3.4K</span>
+</button>
+<!-- Comment Button -->
+<button class="flex items-center gap-1.5 text-on-surface-variant hover:text-tertiary hover:scale-105 active:scale-95 transition-all">
+<span class="material-symbols-outlined text-[22px]">mode_comment</span>
+<span class="font-label-md text-label-md">342</span>
+</button>
+<!-- Share Button -->
+<button class="flex items-center gap-1.5 text-on-surface-variant hover:text-secondary hover:scale-105 active:scale-95 transition-all">
+<span class="material-symbols-outlined text-[22px]">rocket_launch</span>
+<span class="font-label-md text-label-md">120</span>
+</button>
+</div>
+<!-- Bookmark / Save Button (Active) -->
+<button aria-label="Guardado" class="w-8 h-8 rounded-full flex items-center justify-center text-primary-container hover:scale-110 active:scale-95 transition-transform">
+<span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' 1;">bookmark</span>
+</button>
+</div>
+</article>
+<!-- Card 2: Valkyrie FF Esports Announcement -->
+<article class="bg-surface-container-low rounded-xl overflow-hidden shadow-lg shadow-black/40 relative">
+<!-- Subtle Purple Energy Accent -->
+<div class="h-0.5 w-full bg-gradient-to-r from-transparent via-secondary/50 to-transparent"></div>
+<!-- Card Header -->
+<div class="p-3.5 flex items-center justify-between">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="relative flex-shrink-0">
+<div class="p-0.5 rounded-full bg-gradient-to-tr from-secondary via-primary to-tertiary">
+<img alt="Avatar Valkyrie FF" class="w-10 h-10 rounded-full object-cover" src="/v2/assets/stitch/original/f34f7466dade.jpg"/>
+</div>
+<!-- Star Verified Badge -->
+<div class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-secondary-container flex items-center justify-center shadow-sm">
+<span class="material-symbols-outlined text-[10px] text-on-secondary" style="font-variation-settings: 'FILL' 1;">verified</span>
+</div>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-headline-sm text-headline-sm text-on-surface truncate">Valkyrie Pro</span>
+<span class="text-primary text-[13px] leading-none">⭐</span>
+<span class="px-1.5 py-0.2 rounded bg-secondary-container/60 text-secondary text-[9px] font-label-sm font-semibold tracking-wider">CAPITANA</span>
+</div>
+<div class="flex items-center gap-1.5 text-on-surface-variant font-body-sm text-body-sm">
+<span class="text-on-surface-variant/80">@Valkyrie_FF</span>
+<span class="text-on-surface-variant/40">•</span>
+<span>Hace 1 hora</span>
+</div>
+</div>
+</div>
+<button class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors">
+<span class="material-symbols-outlined text-[20px]">more_vert</span>
+</button>
+</div>
+<!-- Content Text -->
+<div class="px-3.5 pb-3">
+<p class="font-body-md text-body-md text-on-surface leading-relaxed">
+          Confirmada la inscripción de nuestra escuadra femenina para la Copa Booyah de este fin de semana. ¡Vamos por el primer lugar y ese pase a la Gran Final Regional! 🏆🔥
+        </p>
+<div class="flex flex-wrap gap-1.5 mt-2">
+<span class="px-2 py-0.5 rounded bg-surface-container text-secondary font-label-sm text-label-sm">#CopaBooyah</span>
+<span class="px-2 py-0.5 rounded bg-surface-container text-primary-fixed-dim font-label-sm text-label-sm">#ValkyriesEsports</span>
+</div>
+</div>
+<!-- Media: Multi-image / Squad Action Showcase with Indicator -->
+<div class="relative w-full aspect-[16/9] bg-surface-container-lowest overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="Two dynamic Free Fire esports characters in futuristic black and gold armor firing weapons back to back amidst neon battlefield explosions, electric purple lightning aura, dramatic cinematic night atmosphere with battle rubble and glowing smoke." src="/v2/assets/stitch/original/c28ad24221b2.jpg"/>
+<!-- Multi-image indicator badge -->
+<div class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-surface-container-lowest/80 backdrop-blur-md flex items-center gap-1 text-on-surface">
+<span class="material-symbols-outlined text-[13px] text-primary">filter_none</span>
+<span class="font-label-sm text-label-sm font-bold">1/3</span>
+</div>
+<!-- Squad Roster Overlay Strip -->
+<div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-surface-container-lowest via-surface-container-lowest/70 to-transparent p-2.5 flex items-center justify-between">
+<div class="flex items-center gap-1 text-on-surface">
+<span class="material-symbols-outlined text-primary text-[16px]">military_tech</span>
+<span class="font-label-sm text-label-sm text-primary tracking-wide uppercase">Roster Oficial Registrado</span>
+</div>
+<span class="text-tertiary font-label-sm text-label-sm flex items-center gap-0.5">
+            Ver escuadra
+            <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</span>
+</div>
+</div>
+<!-- Engagement Action Bar -->
+<div class="px-3 py-2.5 bg-surface-container flex items-center justify-between">
+<div class="flex items-center gap-3">
+<!-- Like Button -->
+<button class="flex items-center gap-1.5 text-on-surface-variant hover:text-primary hover:scale-105 active:scale-95 transition-all">
+<span class="material-symbols-outlined text-[22px]">favorite</span>
+<span class="font-label-md text-label-md">1.8K</span>
+</button>
+<!-- Comment Button -->
+<button class="flex items-center gap-1.5 text-on-surface-variant hover:text-tertiary hover:scale-105 active:scale-95 transition-all">
+<span class="material-symbols-outlined text-[22px]">mode_comment</span>
+<span class="font-label-md text-label-md">189</span>
+</button>
+<!-- Share Button -->
+<button class="flex items-center gap-1.5 text-on-surface-variant hover:text-secondary hover:scale-105 active:scale-95 transition-all">
+<span class="material-symbols-outlined text-[22px]">rocket_launch</span>
+<span class="font-label-md text-label-md">64</span>
+</button>
+</div>
+<!-- Bookmark / Save Button -->
+<button aria-label="Guardar" class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-[22px]">bookmark_border</span>
+</button>
+</div>
+</article>
+<!-- Card 3: Clan Recruitment / Quick Community Callout -->
+<article class="bg-surface-container-low rounded-xl p-3.5 shadow-md flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-12 h-12 rounded-lg bg-surface-container-highest flex items-center justify-center text-primary-container shadow-inner">
+<span class="material-symbols-outlined text-[28px]" style="font-variation-settings: 'FILL' 1;">shield</span>
+</div>
+<div>
+<h4 class="font-headline-sm text-headline-sm text-on-surface">Reclutamiento Clan ZETA</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Cupos abiertos para tirador y soporte • KD &gt; 3.5</p>
+</div>
+</div>
+<button class="px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-primary hover:text-on-primary text-primary font-label-md text-label-md transition-colors whitespace-nowrap">
+        Postular
+      </button>
+</article>
+</div>
+<!-- Content Container (Grid View Alternate - Hidden by Default, Toggled via JS) -->
+<div class="hidden px-gutter pt-space-xs pb-6 grid grid-cols-2 gap-space-sm" id="posts-grid-container">
+<!-- Grid Item 1 -->
+<div class="relative aspect-square rounded-xl overflow-hidden bg-surface-container-low group cursor-pointer shadow-md">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Tactical map analysis of Free Fire Bermuda showing glowing cyan holographic strategic routes, weapon loadouts MP40 and AWM, futuristic esports tactical briefing screen with high-tech cyan and purple cyber interface in dark ambient battle room." src="/v2/assets/stitch/original/298b6ae95f3d.jpg"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest/90 via-transparent to-transparent flex flex-col justify-end p-2.5">
+<div class="flex items-center gap-1 mb-1">
+<img alt="DarkFF" class="w-4 h-4 rounded-full object-cover" src="/v2/assets/stitch/original/60c6c2d74b68.jpg"/>
+<span class="font-label-sm text-label-sm text-on-surface truncate">DarkFF</span>
+</div>
+<div class="flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm">
+<span class="flex items-center gap-1 text-primary"><span class="material-symbols-outlined text-[13px]">favorite</span> 3.4K</span>
+<span class="flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">mode_comment</span> 342</span>
+</div>
+</div>
+<span class="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-surface-container-lowest/80 text-[10px] font-label-sm text-primary">Táctico</span>
+</div>
+<!-- Grid Item 2 -->
+<div class="relative aspect-square rounded-xl overflow-hidden bg-surface-container-low group cursor-pointer shadow-md">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Two dynamic Free Fire esports characters in futuristic black and gold armor firing weapons back to back amidst neon battlefield explosions, electric purple lightning aura, dramatic cinematic night atmosphere with battle rubble and glowing smoke." src="/v2/assets/stitch/original/b1a24b0982c3.jpg"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest/90 via-transparent to-transparent flex flex-col justify-end p-2.5">
+<div class="flex items-center gap-1 mb-1">
+<img alt="Valkyrie FF" class="w-4 h-4 rounded-full object-cover" src="/v2/assets/stitch/original/f34f7466dade.jpg"/>
+<span class="font-label-sm text-label-sm text-on-surface truncate">Valkyrie Pro</span>
+</div>
+<div class="flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm">
+<span class="flex items-center gap-1 text-primary"><span class="material-symbols-outlined text-[13px]">favorite</span> 1.8K</span>
+<span class="flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">mode_comment</span> 189</span>
+</div>
+</div>
+<span class="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-surface-container-lowest/80 text-[10px] font-label-sm text-secondary">1/3</span>
+</div>
+<!-- Grid Item 3 -->
+<div class="relative aspect-square rounded-xl overflow-hidden bg-surface-container-low group cursor-pointer shadow-md">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Golden competitive esports trophy with glowing neon aura, engraved with Free Fire Booyah victory crest on a sleek futuristic cyber podium in dark auditorium." src="/v2/assets/stitch/original/1a3b59eb393a.jpg"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest/90 via-transparent to-transparent flex flex-col justify-end p-2.5">
+<div class="flex items-center gap-1 mb-1">
+<div class="w-4 h-4 rounded-full bg-primary-container flex items-center justify-center text-[9px] font-bold text-surface-container-lowest">G</div>
+<span class="font-label-sm text-label-sm text-on-surface truncate">GRIID Copa</span>
+</div>
+<div class="flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm">
+<span class="flex items-center gap-1 text-primary"><span class="material-symbols-outlined text-[13px]">favorite</span> 5.2K</span>
+<span class="flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">mode_comment</span> 820</span>
+</div>
+</div>
+<span class="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-surface-container-lowest/80 text-[10px] font-label-sm text-tertiary">Oficial</span>
+</div>
+<!-- Grid Item 4 -->
+<div class="relative aspect-square rounded-xl overflow-hidden bg-surface-container-low group cursor-pointer shadow-md">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Close up of customized Free Fire diamond weapon skin glowing with golden embers and cyan digital runic traces resting on metallic armory display." src="/v2/assets/stitch/original/35536142da20.jpg"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest/90 via-transparent to-transparent flex flex-col justify-end p-2.5">
+<div class="flex items-center gap-1 mb-1">
+<img alt="DarkFF" class="w-4 h-4 rounded-full object-cover" src="/v2/assets/stitch/original/60c6c2d74b68.jpg"/>
+<span class="font-label-sm text-label-sm text-on-surface truncate">DarkFF</span>
+</div>
+<div class="flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm">
+<span class="flex items-center gap-1 text-primary"><span class="material-symbols-outlined text-[13px]">favorite</span> 940</span>
+<span class="flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">mode_comment</span> 96</span>
+</div>
+</div>
+<span class="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-surface-container-lowest/80 text-[10px] font-label-sm text-on-surface-variant">Armería</span>
+</div>
+</div>
+<!-- Micro-interaction script to toggle Feed vs Grid view -->
+<script>
+    (function() {
+      const btnFeed = document.getElementById('btn-view-feed');
+      const btnGrid = document.getElementById('btn-view-grid');
+      const feedView = document.getElementById('posts-feed-container');
+      const gridView = document.getElementById('posts-grid-container');
+
+      if (!btnFeed || !btnGrid || !feedView || !gridView) return;
+
+      btnFeed.addEventListener('click', () => {
+        feedView.classList.remove('hidden');
+        gridView.classList.add('hidden');
+        btnFeed.classList.add('bg-surface-container-highest', 'text-primary');
+        btnFeed.classList.remove('text-on-surface-variant');
+        btnGrid.classList.remove('bg-surface-container-highest', 'text-primary');
+        btnGrid.classList.add('text-on-surface-variant');
+      });
+
+      btnGrid.addEventListener('click', () => {
+        gridView.classList.remove('hidden');
+        feedView.classList.add('hidden');
+        btnGrid.classList.add('bg-surface-container-highest', 'text-primary');
+        btnGrid.classList.remove('text-on-surface-variant');
+        btnFeed.classList.remove('bg-surface-container-highest', 'text-primary');
+        btnFeed.classList.add('text-on-surface-variant');
+      });
+    })();
+  </script>
+</div></main><script src="/v2/assets/stitch/bridge.js"></script></body></html>

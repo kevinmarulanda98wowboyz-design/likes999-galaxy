@@ -299,6 +299,27 @@ class TestLikes:
             sg.toggle_like(session, user=ana, post_id=999999)
         assert exc.value.code == "no_encontrada"
 
+    def test_post_card_exposes_the_real_reaction_breakdown(self, session):
+        """El cliente puede pintar el resumen sin inventar contadores."""
+        from app.api_v2 import _post_card
+
+        ana = _user(session, "ana@x.com", "Ana")
+        beto = _user(session, "beto@x.com", "Beto")
+        post = self._post(session, beto)
+        sg.toggle_like(session, user=ana, post_id=post.id, kind="love")
+
+        card = _post_card(session, post, ana)
+        assert card["my_reaction"] == "love"
+        assert card["reactions"] == [
+            {
+                "key": "love",
+                "label": "Me encanta",
+                "emoji": "\u2764\ufe0f",
+                "tone": "#ff6b8b",
+                "count": 1,
+            }
+        ]
+
     def test_social_counts_batches_many_posts(self, session):
         ana = _user(session, "ana@x.com", "Ana")
         beto = _user(session, "beto@x.com", "Beto")

@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><base href="/v2/"/><link href="/v2/assets/stitch/stitch.css" rel="stylesheet"/><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/>
+<style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#131315;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface text-on-surface flex flex-col min-h-screen" data-stitch-page="admin-apps-movil"><main class="flex flex-col relative w-full bg-surface min-h-screen"><div class="flex flex-col w-full px-space-md py-space-sm gap-space-md">
+<!-- Status Bar Dashboard Counters -->
+<section class="grid grid-cols-3 gap-space-xs">
+<div class="bg-surface-container-high rounded-xl p-space-sm flex flex-col items-center justify-center text-center shadow-md">
+<div class="flex items-center gap-1 mb-0.5">
+<span class="w-2 h-2 rounded-full bg-primary-container animate-pulse"></span>
+<span class="font-headline-sm text-headline-sm text-primary-container">18</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Online</span>
+</div>
+<div class="bg-surface-container-high rounded-xl p-space-sm flex flex-col items-center justify-center text-center shadow-md">
+<div class="flex items-center gap-1 mb-0.5">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<span class="font-headline-sm text-headline-sm text-tertiary">02</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Mantención</span>
+</div>
+<div class="bg-surface-container-high rounded-xl p-space-sm flex flex-col items-center justify-center text-center shadow-md">
+<div class="flex items-center gap-1 mb-0.5">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="font-headline-sm text-headline-sm text-secondary">01</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Canary/Beta</span>
+</div>
+</section>
+<!-- Horizontal Filter Chips -->
+<section class="flex items-center gap-space-xs overflow-x-auto no-scrollbar py-0.5">
+<button class="filter-chip px-space-md py-space-xs rounded-full bg-primary-container text-on-primary-container font-label-md text-label-md whitespace-nowrap shadow-sm transition-all" data-filter="all" type="button">
+      Todos (21)
+    </button>
+<button class="filter-chip px-space-md py-space-xs rounded-full bg-surface-container-high text-on-surface-variant font-label-md text-label-md whitespace-nowrap transition-all" data-filter="social" type="button">
+      Social &amp; Feed
+    </button>
+<button class="filter-chip px-space-md py-space-xs rounded-full bg-surface-container-high text-on-surface-variant font-label-md text-label-md whitespace-nowrap transition-all" data-filter="torneos" type="button">
+      Torneos FF
+    </button>
+<button class="filter-chip px-space-md py-space-xs rounded-full bg-surface-container-high text-on-surface-variant font-label-md text-label-md whitespace-nowrap transition-all" data-filter="economia" type="button">
+      Economía &amp; Wallet
+    </button>
+<button class="filter-chip px-space-md py-space-xs rounded-full bg-surface-container-high text-on-surface-variant font-label-md text-label-md whitespace-nowrap transition-all" data-filter="herramientas" type="button">
+      Herramientas
+    </button>
+</section>
+<!-- Module Cards List -->
+<section class="flex flex-col gap-space-sm" id="modules-list">
+<!-- Card 1: Explorar & Feed Social -->
+<article class="module-card bg-surface-container-high rounded-xl p-space-md shadow-md flex flex-col gap-space-sm" data-category="social">
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[24px]">dynamic_feed</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-space-xs">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Explorar &amp; Feed Social</h2>
+<span class="font-label-sm text-label-sm px-1.5 py-0.5 rounded bg-surface-container text-primary-fixed font-mono">v2.4.2</span>
+</div>
+<div class="flex items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined text-[14px] text-tertiary">visibility</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">142k views hoy</span>
+</div>
+</div>
+</div>
+<span class="flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-container/20 text-primary-container font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container animate-pulse"></span> ACTIVO
+        </span>
+</div>
+<div class="grid grid-cols-1 gap-space-xs pt-space-xs bg-surface-container-low rounded-lg p-space-sm">
+<label class="flex items-center justify-between cursor-pointer py-1">
+<span class="font-label-md text-label-md text-on-surface">Reproductor Videos</span>
+<input checked="" class="touch-toggle sr-only" type="checkbox"/>
+<div class="w-11 h-6 bg-primary-container rounded-full relative transition-colors toggle-track shadow-inner flex items-center">
+<div class="w-5 h-5 bg-on-primary-container rounded-full absolute right-0.5 transition-transform toggle-thumb shadow-md"></div>
+</div>
+</label>
+<label class="flex items-center justify-between cursor-pointer py-1">
+<span class="font-label-md text-label-md text-on-surface">Comentarios en Vivo</span>
+<input checked="" class="touch-toggle sr-only" type="checkbox"/>
+<div class="w-11 h-6 bg-primary-container rounded-full relative transition-colors toggle-track shadow-inner flex items-center">
+<div class="w-5 h-5 bg-on-primary-container rounded-full absolute right-0.5 transition-transform toggle-thumb shadow-md"></div>
+</div>
+</label>
+<label class="flex items-center justify-between cursor-pointer py-1">
+<span class="font-label-md text-label-md text-on-surface">Filtro Toxicidad IA</span>
+<input checked="" class="touch-toggle sr-only" type="checkbox"/>
+<div class="w-11 h-6 bg-primary-container rounded-full relative transition-colors toggle-track shadow-inner flex items-center">
+<div class="w-5 h-5 bg-on-primary-container rounded-full absolute right-0.5 transition-transform toggle-thumb shadow-md"></div>
+</div>
+</label>
+</div>
+</article>
+<!-- Card 2: Torneos & Scrims (Bermuda) -->
+<article class="module-card bg-surface-container-high rounded-xl p-space-md shadow-md flex flex-col gap-space-sm" data-category="torneos">
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center text-primary-container">
+<span class="material-symbols-outlined text-[24px]">military_tech</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-space-xs">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Torneos &amp; Scrims (Bermuda)</h2>
+<span class="font-label-sm text-label-sm px-1.5 py-0.5 rounded bg-surface-container text-primary-fixed font-mono">v2.4.9</span>
+</div>
+<div class="flex items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined text-[14px] text-primary-container">groups</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">48 escuadras activas</span>
+</div>
+</div>
+</div>
+<span class="flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-container/40 text-secondary font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span> CANARY
+        </span>
+</div>
+<div class="grid grid-cols-1 gap-space-xs pt-space-xs bg-surface-container-low rounded-lg p-space-sm">
+<label class="flex items-center justify-between cursor-pointer py-1">
+<span class="font-label-md text-label-md text-on-surface">Generador Salas ID/Pass</span>
+<input checked="" class="touch-toggle sr-only" type="checkbox"/>
+<div class="w-11 h-6 bg-primary-container rounded-full relative transition-colors toggle-track shadow-inner flex items-center">
+<div class="w-5 h-5 bg-on-primary-container rounded-full absolute right-0.5 transition-transform toggle-thumb shadow-md"></div>
+</div>
+</label>
+<label class="flex items-center justify-between cursor-pointer py-1">
+<span class="font-label-md text-label-md text-on-surface">Árbitros Automáticos</span>
+<input checked="" class="touch-toggle sr-only" type="checkbox"/>
+<div class="w-11 h-6 bg-primary-container rounded-full relative transition-colors toggle-track shadow-inner flex items-center">
+<div class="w-5 h-5 bg-on-primary-container rounded-full absolute right-0.5 transition-transform toggle-thumb shadow-md"></div>
+</div>
+</label>
+<label class="flex items-center justify-between cursor-pointer py-1">
+<span class="font-label-md text-label-md text-on-surface">Actualizador Brackets</span>
+<input class="touch-toggle sr-only" type="checkbox"/>
+<div class="w-11 h-6 bg-surface-container-highest rounded-full relative transition-colors toggle-track shadow-inner flex items-center">
+<div class="w-5 h-5 bg-on-surface-variant rounded-full absolute left-0.5 transition-transform toggle-thumb shadow-md"></div>
+</div>
+</label>
+</div>
+</article>
+<!-- Card 3: Billetera Gamer & Escrow -->
+<article class="module-card bg-surface-container-high rounded-xl p-space-md shadow-md flex flex-col gap-space-sm" data-category="economia">
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center text-tertiary">
+<span class="material-symbols-outlined text-[24px]">account_balance_wallet</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-space-xs">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Billetera Gamer &amp; Escrow</h2>
+<span class="font-label-sm text-label-sm px-1.5 py-0.5 rounded bg-surface-container text-primary-fixed font-mono">v2.3.8</span>
+</div>
+<div class="flex items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined text-[14px] text-tertiary-container">lock</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant font-mono">$125,480 USD custodiados</span>
+</div>
+</div>
+</div>
+<span class="flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-container/20 text-primary-container font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container animate-pulse"></span> ACTIVO
+        </span>
+</div>
+<div class="grid grid-cols-1 gap-space-xs pt-space-xs bg-surface-container-low rounded-lg p-space-sm">
+<label class="flex items-center justify-between cursor-pointer py-1">
+<span class="font-label-md text-label-md text-on-surface">Retiros SPEI / Nequi</span>
+<input checked="" class="touch-toggle sr-only" type="checkbox"/>
+<div class="w-11 h-6 bg-primary-container rounded-full relative transition-colors toggle-track shadow-inner flex items-center">
+<div class="w-5 h-5 bg-on-primary-container rounded-full absolute right-0.5 transition-transform toggle-thumb shadow-md"></div>
+</div>
+</label>
+<label class="flex items-center justify-between cursor-pointer py-1">
+<span class="font-label-md text-label-md text-on-surface">Pasarela Cripto USDT</span>
+<input checked="" class="touch-toggle sr-only" type="checkbox"/>
+<div class="w-11 h-6 bg-primary-container rounded-full relative transition-colors toggle-track shadow-inner flex items-center">
+<div class="w-5 h-5 bg-on-primary-container rounded-full absolute right-0.5 transition-transform toggle-thumb shadow-md"></div>
+</div>
+</label>
+<label class="flex items-center justify-between cursor-pointer py-1">
+<span class="font-label-md text-label-md text-on-surface">Radar Antifraude ML</span>
+<input checked="" class="touch-toggle sr-only" type="checkbox"/>
+<div class="w-11 h-6 bg-primary-container rounded-full relative transition-colors toggle-track shadow-inner flex items-center">
+<div class="w-5 h-5 bg-on-primary-container rounded-full absolute right-0.5 transition-transform toggle-thumb shadow-md"></div>
+</div>
+</label>
+</div>
+</article>
+<!-- Card 4: API Reseller B2B -->
+<article class="module-card bg-surface-container-high rounded-xl p-space-md shadow-md flex flex-col gap-space-sm" data-category="economia">
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined text-[24px]">hub</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-space-xs">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">API Reseller B2B</h2>
+<span class="font-label-sm text-label-sm px-1.5 py-0.5 rounded bg-surface-container text-primary-fixed font-mono">v2.1.0</span>
+</div>
+<div class="flex items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined text-[14px] text-secondary">handshake</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">18 clientes activos</span>
+</div>
+</div>
+</div>
+<span class="flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-container/20 text-primary-container font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container animate-pulse"></span> ACTIVO
+        </span>
+</div>
+<div class="grid grid-cols-1 gap-space-xs pt-space-xs bg-surface-container-low rounded-lg p-space-sm">
+<label class="flex items-center justify-between cursor-pointer py-1">
+<span class="font-label-md text-label-md text-on-surface">Emisión de Llaves API</span>
+<input checked="" class="touch-toggle sr-only" type="checkbox"/>
+<div class="w-11 h-6 bg-primary-container rounded-full relative transition-colors toggle-track shadow-inner flex items-center">
+<div class="w-5 h-5 bg-on-primary-container rounded-full absolute right-0.5 transition-transform toggle-thumb shadow-md"></div>
+</div>
+</label>
+<label class="flex items-center justify-between cursor-pointer py-1">
+<span class="font-label-md text-label-md text-on-surface">Límites de Consumo / Rate</span>
+<input checked="" class="touch-toggle sr-only" type="checkbox"/>
+<div class="w-11 h-6 bg-primary-container rounded-full relative transition-colors toggle-track shadow-inner flex items-center">
+<div class="w-5 h-5 bg-on-primary-container rounded-full absolute right-0.5 transition-transform toggle-thumb shadow-md"></div>
+</div>
+</label>
+</div>
+</article>
+<!-- Card 5: Herramientas Free Fire -->
+<article class="module-card bg-surface-container-high rounded-xl p-space-md shadow-md flex flex-col gap-space-sm" data-category="herramientas">
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center text-primary-container">
+<span class="material-symbols-outlined text-[24px]">build</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-space-xs">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Herramientas Free Fire</h2>
+<span class="font-label-sm text-label-sm px-1.5 py-0.5 rounded bg-surface-container text-primary-fixed font-mono">v2.0.4</span>
+</div>
+<div class="flex items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined text-[14px] text-tertiary">query_stats</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">12.8k consultas</span>
+</div>
+</div>
+</div>
+<span class="flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm">
+          PAUSADO
+        </span>
+</div>
+<div class="grid grid-cols-1 gap-space-xs pt-space-xs bg-surface-container-low rounded-lg p-space-sm">
+<label class="flex items-center justify-between cursor-pointer py-1">
+<span class="font-label-md text-label-md text-on-surface">Scraping UID / Estadísticas</span>
+<input checked="" class="touch-toggle sr-only" type="checkbox"/>
+<div class="w-11 h-6 bg-primary-container rounded-full relative transition-colors toggle-track shadow-inner flex items-center">
+<div class="w-5 h-5 bg-on-primary-container rounded-full absolute right-0.5 transition-transform toggle-thumb shadow-md"></div>
+</div>
+</label>
+<label class="flex items-center justify-between cursor-pointer py-1">
+<span class="font-label-md text-label-md text-on-surface">Optimizador DPI Sensibilidad</span>
+<input class="touch-toggle sr-only" type="checkbox"/>
+<div class="w-11 h-6 bg-surface-container-highest rounded-full relative transition-colors toggle-track shadow-inner flex items-center">
+<div class="w-5 h-5 bg-on-surface-variant rounded-full absolute left-0.5 transition-transform toggle-thumb shadow-md"></div>
+</div>
+</label>
+<label class="flex items-center justify-between cursor-pointer py-1">
+<span class="font-label-md text-label-md text-on-surface">Generador Nicks Invisibles</span>
+<input checked="" class="touch-toggle sr-only" type="checkbox"/>
+<div class="w-11 h-6 bg-primary-container rounded-full relative transition-colors toggle-track shadow-inner flex items-center">
+<div class="w-5 h-5 bg-on-primary-container rounded-full absolute right-0.5 transition-transform toggle-thumb shadow-md"></div>
+</div>
+</label>
+</div>
+</article>
+<!-- Card 6: Clanes & Grupos LRP -->
+<article class="module-card bg-surface-container-high rounded-xl p-space-md shadow-md flex flex-col gap-space-sm" data-category="social">
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-space-sm">
+<div class="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center text-tertiary">
+<span class="material-symbols-outlined text-[24px]">shield</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-space-xs">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Clanes &amp; Grupos LRP</h2>
+<span class="font-label-sm text-label-sm px-1.5 py-0.5 rounded bg-surface-container text-primary-fixed font-mono">v2.2.0</span>
+</div>
+<div class="flex items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined text-[14px] text-tertiary">verified</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">1,240 clanes</span>
+</div>
+</div>
+</div>
+<span class="flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-container/20 text-primary-container font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container animate-pulse"></span> ACTIVO
+        </span>
+</div>
+<div class="grid grid-cols-1 gap-space-xs pt-space-xs bg-surface-container-low rounded-lg p-space-sm">
+<label class="flex items-center justify-between cursor-pointer py-1">
+<span class="font-label-md text-label-md text-on-surface">Insignias Oficiales de Clan</span>
+<input checked="" class="touch-toggle sr-only" type="checkbox"/>
+<div class="w-11 h-6 bg-primary-container rounded-full relative transition-colors toggle-track shadow-inner flex items-center">
+<div class="w-5 h-5 bg-on-primary-container rounded-full absolute right-0.5 transition-transform toggle-thumb shadow-md"></div>
+</div>
+</label>
+<label class="flex items-center justify-between cursor-pointer py-1">
+<span class="font-label-md text-label-md text-on-surface">Roster Automático Scrims</span>
+<input checked="" class="touch-toggle sr-only" type="checkbox"/>
+<div class="w-11 h-6 bg-primary-container rounded-full relative transition-colors toggle-track shadow-inner flex items-center">
+<div class="w-5 h-5 bg-on-primary-container rounded-full absolute right-0.5 transition-transform toggle-thumb shadow-md"></div>
+</div>
+</label>
+<label class="flex items-center justify-between cursor-pointer py-1">
+<span class="font-label-md text-label-md text-on-surface">Chat Seguro Antilink</span>
+<input checked="" class="touch-toggle sr-only" type="checkbox"/>
+<div class="w-11 h-6 bg-primary-container rounded-full relative transition-colors toggle-track shadow-inner flex items-center">
+<div class="w-5 h-5 bg-on-primary-container rounded-full absolute right-0.5 transition-transform toggle-thumb shadow-md"></div>
+</div>
+</label>
+</div>
+</article>
+</section>
+<!-- Mobile Emergency Controls -->
+<section class="bg-surface-container-high rounded-xl p-space-md shadow-lg flex flex-col gap-space-md">
+<div class="flex items-center gap-space-sm">
+<div class="w-8 h-8 rounded-lg bg-error-container text-error flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">warning</span>
+</div>
+<div class="flex flex-col">
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Controles de Emergencia</h3>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Acciones críticas globales de suite</span>
+</div>
+</div>
+<!-- Killswitch Row -->
+<div class="bg-surface-container-low rounded-lg p-space-sm flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex flex-col">
+<span class="font-label-lg text-label-lg text-error">Killswitch Móvil</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Modo mantenimiento forzado para todos los usuarios</span>
+</div>
+<label class="relative inline-flex items-center cursor-pointer">
+<input class="sr-only" id="killswitch-toggle" type="checkbox"/>
+<div class="w-12 h-7 bg-surface-container-highest rounded-full transition-colors flex items-center shadow-inner" id="killswitch-track">
+<div class="w-6 h-6 bg-on-surface-variant rounded-full absolute left-0.5 transition-transform shadow-md" id="killswitch-thumb"></div>
+</div>
+</label>
+</div>
+<!-- Maintenance Message Dropdown -->
+<div class="flex flex-col gap-1">
+<label class="font-label-sm text-label-sm text-on-surface-variant uppercase" for="maint-msg">Mensaje al Usuario</label>
+<div class="relative">
+<select class="w-full bg-surface-container-highest text-on-surface font-body-md text-body-md rounded-lg px-space-sm py-2 pr-8 appearance-none focus:outline-none focus:ring-1 focus:ring-primary-container" id="maint-msg">
+<option value="upd">Actualización Programada Servidores Latam (45 min)</option>
+<option value="hotfix">Hotfix Crítico Parche Anticheat Garena</option>
+<option value="ddos">Mitigación de Incidencias Técnicas &amp; Latencia</option>
+<option value="bank">Mantenimiento de Pasarelas Bancarias y Retiros</option>
+</select>
+<span class="material-symbols-outlined absolute right-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none text-[20px]">expand_more</span>
+</div>
+</div>
+</div>
+<!-- Rollback 1-Click Button -->
+<div class="bg-surface-container-low rounded-lg p-space-sm flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex flex-col">
+<span class="font-label-lg text-label-lg text-primary">Rollback Inmediato</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Regresar cluster a snapshot v2.4.8-STABLE</span>
+</div>
+<span class="font-label-sm text-label-sm px-2 py-0.5 bg-surface-container-high rounded text-primary-fixed font-mono">1-CLICK</span>
+</div>
+<button class="w-full bg-gradient-to-r from-primary-container to-primary text-on-primary-container font-label-lg text-label-lg py-3 rounded-lg flex items-center justify-center gap-space-xs shadow-md active:scale-[0.98] transition-all" id="btn-rollback" type="button">
+<span class="material-symbols-outlined text-[20px]">history</span>
+<span>Ejecutar Rollback a v2.4.8-STABLE</span>
+</button>
+<!-- Feedback Banner -->
+<div class="hidden bg-surface-container-highest rounded-lg p-space-sm flex items-center gap-space-xs text-tertiary" id="rollback-alert">
+<span class="material-symbols-outlined text-[18px]">verified</span>
+<span class="font-body-sm text-body-sm">Rollback iniciado con éxito. Verificando nodos...</span>
+</div>
+</div>
+</section>
+</div>
+<script>
+  // Filter Chips Functionality
+  const filterChips = document.querySelectorAll('.filter-chip');
+  const moduleCards = document.querySelectorAll('.module-card');
+
+  filterChips.forEach(chip => {
+    chip.addEventListener('click', () => {
+      filterChips.forEach(c => {
+        c.classList.remove('bg-primary-container', 'text-on-primary-container');
+        c.classList.add('bg-surface-container-high', 'text-on-surface-variant');
+      });
+      chip.classList.add('bg-primary-container', 'text-on-primary-container');
+      chip.classList.remove('bg-surface-container-high', 'text-on-surface-variant');
+
+      const filter = chip.getAttribute('data-filter');
+      moduleCards.forEach(card => {
+        if (filter === 'all' || card.getAttribute('data-category') === filter) {
+          card.classList.remove('hidden');
+        } else {
+          card.classList.add('hidden');
+        }
+      });
+    });
+  });
+
+  // Touch Toggle Switch Micro-interaction
+  const toggles = document.querySelectorAll('.touch-toggle');
+  toggles.forEach(toggle => {
+    toggle.addEventListener('change', (e) => {
+      const track = toggle.nextElementSibling;
+      const thumb = track.firstElementChild;
+      if (toggle.checked) {
+        track.classList.remove('bg-surface-container-highest');
+        track.classList.add('bg-primary-container');
+        thumb.classList.remove('left-0.5', 'bg-on-surface-variant');
+        thumb.classList.add('right-0.5', 'bg-on-primary-container');
+      } else {
+        track.classList.remove('bg-primary-container');
+        track.classList.add('bg-surface-container-highest');
+        thumb.classList.remove('right-0.5', 'bg-on-primary-container');
+        thumb.classList.add('left-0.5', 'bg-on-surface-variant');
+      }
+    });
+  });
+
+  // Emergency Killswitch
+  const killswitch = document.getElementById('killswitch-toggle');
+  const killTrack = document.getElementById('killswitch-track');
+  const killThumb = document.getElementById('killswitch-thumb');
+
+  killswitch.addEventListener('change', () => {
+    if (killswitch.checked) {
+      killTrack.classList.remove('bg-surface-container-highest');
+      killTrack.classList.add('bg-error');
+      killThumb.classList.remove('left-0.5', 'bg-on-surface-variant');
+      killThumb.classList.add('right-0.5', 'bg-on-error');
+    } else {
+      killTrack.classList.remove('bg-error');
+      killTrack.classList.add('bg-surface-container-highest');
+      killThumb.classList.remove('right-0.5', 'bg-on-error');
+      killThumb.classList.add('left-0.5', 'bg-on-surface-variant');
+    }
+  });
+
+  // Rollback Action
+  const btnRollback = document.getElementById('btn-rollback');
+  const rollbackAlert = document.getElementById('rollback-alert');
+
+  btnRollback.addEventListener('click', () => {
+    btnRollback.disabled = true;
+    btnRollback.classList.add('opacity-70');
+    btnRollback.innerHTML = '<span class="material-symbols-outlined text-[20px] animate-spin">refresh</span><span>Procesando Reversión...</span>';
+    setTimeout(() => {
+      rollbackAlert.classList.remove('hidden');
+      btnRollback.innerHTML = '<span class="material-symbols-outlined text-[20px]">check_circle</span><span>Revertido con Éxito</span>';
+    }, 1200);
+  });
+</script></main><script src="/v2/assets/stitch/bridge.js"></script></body></html>

@@ -1,0 +1,252 @@
+<!DOCTYPE html><html class="dark" lang="es"><head><base href="/v2/"/><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/><meta name="shell-type" content="mobile_tab"/><link rel="stylesheet" href="/v2/assets/stitch/stitch.css"/><title>space-chat</title></head><body class="bg-surface-container-lowest text-on-surface flex flex-col min-h-screen selection:bg-primary-container selection:text-on-primary-container" data-stitch-page="space-chat"><main class="flex flex-col relative w-full bg-surface-container-lowest flex-1"><div class="flex flex-col w-full text-on-surface">
+<!-- Context Header Sub-bar (In-Page Chat Toolbar) -->
+<div class="sticky top-0 z-30 flex items-center justify-between px-space-md py-space-sm bg-surface-container-lowest/90 backdrop-blur-md shadow-md">
+<div class="flex items-center gap-space-sm min-w-0">
+<button aria-label="Volver al perfil del grupo" class="w-10 h-10 flex items-center justify-center rounded-xl bg-surface-container-low text-on-surface-variant hover:text-primary active:scale-95 transition-all shrink-0" data-back="1" type="button">
+<span class="material-symbols-outlined text-[20px]">arrow_back</span>
+</button>
+<div class="relative shrink-0">
+<div class="w-11 h-11 rounded-full p-0.5 bg-gradient-to-tr from-primary-container via-secondary to-tertiary shadow-sm">
+<div class="w-full h-full rounded-full bg-surface-container-high flex items-center justify-center overflow-hidden">
+<span class="material-symbols-outlined text-primary text-[22px]">tune</span>
+</div>
+</div>
+<span class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-surface-container-lowest animate-pulse"></span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<h2 class="font-headline-sm text-headline-sm text-on-surface truncate">Configs &amp; Sensi</h2>
+<span class="px-1.5 py-0.2 rounded bg-secondary-container/30 text-on-secondary-container font-label-sm text-[10px] uppercase tracking-wider">Social</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">128 gamers activos</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-space-xs shrink-0">
+<button aria-label="Llamada de voz grupal" class="w-10 h-10 flex items-center justify-center rounded-xl bg-surface-container-low text-on-surface-variant hover:text-tertiary hover:bg-surface-container active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[20px]">headset_mic</span>
+</button>
+<button aria-label="Información del grupo" class="w-10 h-10 flex items-center justify-center rounded-xl bg-surface-container-low text-on-surface-variant hover:text-primary hover:bg-surface-container active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[20px]">info</span>
+</button>
+</div>
+</div>
+<!-- Pinned Message Banner -->
+<div class="px-margin pt-space-xs" id="pinned-banner">
+<div class="relative flex items-start gap-space-sm p-space-sm rounded-xl bg-gradient-to-r from-secondary-container/40 via-surface-container to-surface-container-high shadow-lg">
+<div class="w-8 h-8 rounded-lg bg-secondary-container/60 flex items-center justify-center shrink-0 text-secondary">
+<span class="material-symbols-outlined text-[18px]">push_pin</span>
+</div>
+<div class="flex-1 min-w-0 pr-space-md">
+<div class="flex items-center gap-1.5 mb-0.5">
+<span class="font-label-sm text-label-sm text-primary uppercase tracking-wider">Mensaje fijado por Moderador</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-2 leading-relaxed">
+          Prohibido pedir créditos GRIID o pasar enlaces con acortadores. Solo configs limpias y HUDs probados.
+        </p>
+</div>
+<button aria-label="Ocultar mensaje fijado" class="text-on-surface-variant hover:text-on-surface p-1 rounded-lg hover:bg-surface-variant/40 shrink-0" onclick="document.getElementById('pinned-banner').style.display='none'" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+</div>
+<!-- Messages Timeline Flow -->
+<div class="flex flex-col gap-space-md px-margin py-space-md pb-36">
+<!-- Timeline Date Stamp -->
+<div class="flex items-center justify-center my-space-xs">
+<span class="px-space-sm py-0.5 rounded-full bg-surface-container-low text-on-surface-variant font-label-sm text-[10px] tracking-widest uppercase">
+        Hoy • Bermuda V4.8
+      </span>
+</div>
+<!-- Message 1: Camila_FF -->
+<div class="flex items-start gap-space-sm max-w-[92%]">
+<div class="relative shrink-0">
+<div class="w-9 h-9 rounded-full bg-surface-container-high p-0.5 bg-gradient-to-b from-tertiary to-secondary">
+<div class="w-full h-full rounded-full bg-surface-container-lowest flex items-center justify-center overflow-hidden">
+<span class="material-symbols-outlined text-secondary text-[20px]">face_6</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col min-w-0 flex-1">
+<div class="flex items-center gap-1.5 mb-1">
+<span class="font-label-md text-label-md text-on-surface font-bold">Camila_FF</span>
+<span class="px-1.5 py-0.2 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-[10px]">Miembro</span>
+<span class="font-body-sm text-[11px] text-on-surface-variant ml-auto">18:14</span>
+</div>
+<div class="p-space-sm rounded-2xl rounded-tl-sm bg-surface-container shadow-md">
+<p class="font-body-md text-body-md text-on-surface leading-relaxed">
+            Alguien tiene la sensi actualizada para el nuevo parche de Bermuda? El botón de disparo se me resbala con la MP40. 🎯⚡
+          </p>
+</div>
+</div>
+</div>
+<!-- Message 2: DPI_King (Quoting Camila_FF) -->
+<div class="flex items-start gap-space-sm max-w-[92%]">
+<div class="relative shrink-0">
+<div class="w-9 h-9 rounded-full bg-surface-container-high p-0.5 bg-gradient-to-tr from-secondary via-secondary-container to-tertiary shadow-[0_0_10px_rgba(87,27,193,0.35)]">
+<div class="w-full h-full rounded-full bg-surface-container-lowest flex items-center justify-center overflow-hidden">
+<span class="material-symbols-outlined text-tertiary text-[20px]">military_tech</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col min-w-0 flex-1">
+<div class="flex items-center gap-1.5 mb-1">
+<span class="font-label-md text-label-md text-tertiary font-bold">DPI_King</span>
+<span class="px-1.5 py-0.2 rounded bg-secondary-container text-on-secondary-container font-label-sm text-[10px] flex items-center gap-0.5 shadow-sm">
+<span class="material-symbols-outlined text-[12px]">verified</span>
+            Mod
+          </span>
+<span class="font-body-sm text-[11px] text-on-surface-variant ml-auto">18:16</span>
+</div>
+<div class="p-space-sm rounded-2xl rounded-tl-sm bg-surface-container-high shadow-lg">
+<!-- Quoted Block -->
+<div class="mb-2 p-2 rounded-xl bg-surface-container-lowest/70 border-l-2 border-l-tertiary">
+<div class="flex items-center gap-1 mb-0.5">
+<span class="material-symbols-outlined text-tertiary text-[12px]">reply</span>
+<span class="font-label-sm text-label-sm text-tertiary">Camila_FF</span>
+</div>
+<p class="font-body-sm text-[12px] text-on-surface-variant line-clamp-1 italic">
+              "Alguien tiene la sensi actualizada para el nuevo parche de Bermuda?..."
+            </p>
+</div>
+<p class="font-body-md text-body-md text-on-surface leading-relaxed">
+            Bájale la general a <span class="font-bold text-primary">92</span> y sube el tamaño de botón a <span class="font-bold text-tertiary">54%</span>, a mí me funcionó perfecto para levantar mira en distancias medias.
+          </p>
+<div class="mt-2.5 flex items-center gap-2 pt-2 border-t border-surface-container">
+<div class="flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-container text-on-surface font-label-sm text-[11px]">
+<span class="material-symbols-outlined text-primary text-[14px]">tune</span>
+              General: 92
+            </div>
+<div class="flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-container text-on-surface font-label-sm text-[11px]">
+<span class="material-symbols-outlined text-tertiary text-[14px]">touch_app</span>
+              Botón: 54%
+            </div>
+</div>
+</div>
+</div>
+</div>
+<!-- Message 3: Kevin999 (You - Golden Outgoing Bubble) -->
+<div class="flex flex-col items-end self-end max-w-[88%]">
+<div class="flex items-center gap-1.5 mb-1 pr-1">
+<span class="font-body-sm text-[11px] text-on-surface-variant">18:20</span>
+<span class="font-label-md text-label-md text-primary font-bold">Kevin999</span>
+<span class="px-1.5 py-0.2 rounded bg-primary-container/20 text-primary font-label-sm text-[10px]">Tú</span>
+</div>
+<div class="p-space-sm rounded-2xl rounded-tr-sm bg-gradient-to-br from-surface-container-high via-surface-container to-surface-container-low shadow-[0_4px_16px_rgba(245,158,11,0.12)]">
+<p class="font-body-md text-body-md text-on-surface leading-relaxed">
+          Confirmo la de DPI_King, la probé recién en entrenamiento y saqué puro rojo con la Thompson. 💥🔥
+        </p>
+<div class="flex items-center justify-end gap-1 mt-1 text-primary">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">done_all</span>
+</div>
+</div>
+</div>
+<!-- Message 4: ZETA_99 (With Custom HUD Screenshot and Reactions) -->
+<div class="flex items-start gap-space-sm max-w-[94%]">
+<div class="relative shrink-0">
+<div class="w-9 h-9 rounded-full bg-surface-container-high p-0.5 bg-gradient-to-tr from-primary to-tertiary">
+<div class="w-full h-full rounded-full bg-surface-container-lowest flex items-center justify-center overflow-hidden">
+<span class="material-symbols-outlined text-primary text-[20px]">sports_esports</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col min-w-0 flex-1">
+<div class="flex items-center gap-1.5 mb-1">
+<span class="font-label-md text-label-md text-on-surface font-bold">ZETA_99</span>
+<span class="px-1.5 py-0.2 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-[10px]">Competidor</span>
+<span class="font-body-sm text-[11px] text-on-surface-variant ml-auto">18:22</span>
+</div>
+<div class="rounded-2xl rounded-tl-sm bg-surface-container overflow-hidden shadow-lg">
+<!-- Image Attachment -->
+<div class="relative w-full h-44 bg-surface-container-lowest overflow-hidden group cursor-pointer">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="A tactical battle royale game mobile custom HUD screen showing multi-finger layout controls, transparent fire buttons, weapon slots, radar, and crosshair on an action-packed dusk landscape. Free Fire esports inspired aesthetic with neon amber and cyan UI highlights, clean minimal gaming screenshot overlay." src="/v2/assets/stitch/avatar-3.png"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest via-transparent to-transparent"></div>
+<div class="absolute bottom-2 left-2 right-2 flex items-center justify-between text-on-surface">
+<div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-surface-container-lowest/80 backdrop-blur-md">
+<span class="material-symbols-outlined text-tertiary text-[14px]">attachment</span>
+<span class="font-label-sm text-[11px] truncate max-w-[150px]">HUD_Competitivo_4dedos.jpg</span>
+</div>
+<span class="px-2 py-0.5 rounded bg-primary-container text-on-primary font-label-sm text-[10px] uppercase font-bold">
+                4 Dedos
+              </span>
+</div>
+</div>
+<div class="p-space-sm">
+<p class="font-body-sm text-body-sm text-on-surface">
+              Aquí les comparto mi mapeo rápido para no tapar visión al saltar y disparar al mismo tiempo. Prueben la posición de pared gloo!
+            </p>
+</div>
+</div>
+<!-- Emoji Reaction Row -->
+<div class="flex items-center gap-1.5 mt-2 flex-wrap">
+<button class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high hover:bg-surface-container-highest transition-colors active:scale-95 shadow-sm" type="button">
+<span class="text-xs">🔥</span>
+<span class="font-label-sm text-[11px] text-primary font-bold">12</span>
+</button>
+<button class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high hover:bg-surface-container-highest transition-colors active:scale-95 shadow-sm" type="button">
+<span class="text-xs">👏</span>
+<span class="font-label-sm text-[11px] text-tertiary font-bold">5</span>
+</button>
+<button class="flex items-center justify-center w-7 h-7 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[14px]">add_reaction</span>
+</button>
+</div>
+</div>
+</div>
+<!-- System Event Notification -->
+<div class="flex items-center justify-center my-space-xs">
+<div class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-low/80 text-on-surface-variant shadow-sm">
+<span class="material-symbols-outlined text-tertiary text-[14px]">person_add</span>
+<span class="font-body-sm text-[11px]">
+<strong class="font-label-sm text-on-surface">Gamer_77</strong> se ha unido al chat del grupo.
+        </span>
+</div>
+</div>
+</div>
+<!-- Bottom Interactive Composer Dock -->
+<div class="fixed bottom-20 left-0 right-0 z-40 bg-surface-container-lowest/95 backdrop-blur-xl shadow-[0_-6px_24px_rgba(0,0,0,0.6)]">
+<!-- Quick Filter Chips Scroller -->
+<div class="flex items-center gap-2 px-margin py-2 overflow-x-auto no-scrollbar">
+<span class="font-label-sm text-[11px] text-on-surface-variant uppercase tracking-wider shrink-0 flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px] text-primary">tag</span> Atajos:
+      </span>
+<button class="px-3 py-1 rounded-full bg-surface-container text-primary hover:bg-primary-container/20 font-label-sm text-label-sm transition-all whitespace-nowrap active:scale-95" type="button">
+        #Sensibilidad
+      </button>
+<button class="px-3 py-1 rounded-full bg-surface-container text-tertiary hover:bg-tertiary/20 font-label-sm text-label-sm transition-all whitespace-nowrap active:scale-95" type="button">
+        HUD
+      </button>
+<button class="px-3 py-1 rounded-full bg-surface-container text-on-secondary-container hover:bg-secondary-container/30 font-label-sm text-label-sm transition-all whitespace-nowrap active:scale-95" type="button">
+        DPI
+      </button>
+<button class="px-3 py-1 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm transition-all whitespace-nowrap active:scale-95" type="button">
+        Clips
+      </button>
+</div>
+<!-- Actual Input Controls Bar -->
+<div class="flex items-center gap-space-xs px-margin pb-3 pt-1">
+<!-- Attachment Quick Trigger -->
+<button aria-label="Adjuntar archivo o imagen" class="w-11 h-11 rounded-xl bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container-high transition-all active:scale-95 shrink-0" type="button">
+<span class="material-symbols-outlined text-[22px]">add</span>
+</button>
+<!-- Message Field -->
+<div class="flex-1 flex items-center gap-2 px-space-sm h-11 rounded-xl bg-surface-container-high focus-within:ring-1 focus-within:ring-primary transition-all">
+<input class="w-full bg-transparent border-0 outline-none font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant/60" id="chat-input-field" placeholder="Escribe un mensaje en la comunidad..." type="text"/>
+<button aria-label="Insertar emoji" class="text-on-surface-variant hover:text-primary transition-colors shrink-0" type="button">
+<span class="material-symbols-outlined text-[20px]">sentiment_satisfied</span>
+</button>
+</div>
+<!-- Voice Note Button -->
+<button aria-label="Grabar mensaje de voz" class="w-11 h-11 rounded-xl bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-tertiary hover:bg-surface-container-high transition-all active:scale-95 shrink-0" type="button">
+<span class="material-symbols-outlined text-[20px]">mic</span>
+</button>
+<!-- Send Button (Gradient violet/cyan) -->
+<button aria-label="Enviar mensaje" class="w-11 h-11 rounded-xl bg-gradient-to-tr from-secondary-container via-secondary to-tertiary flex items-center justify-center text-on-surface shadow-[0_0_12px_rgba(84,221,252,0.35)] active:scale-90 hover:brightness-110 transition-all shrink-0" id="send-message-btn" type="button">
+<span class="material-symbols-outlined text-[20px] font-bold">send</span>
+</button>
+</div>
+</div>
+
+</div><section class="px-margin py-3 flex flex-col gap-2"><h2 class="font-headline-sm text-headline-sm font-bold" data-space-text="name">Chat</h2><div class="flex flex-col gap-2" id="space-chat-stream"></div></section></main></body><script src="/v2/assets/stitch/bridge.js"></script></html>

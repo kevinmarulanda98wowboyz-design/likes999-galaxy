@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><base href="/v2/"/><link rel="stylesheet" href="/v2/assets/stitch/stitch.css"/><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/>
+
+<style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#131315;color:#e5e1e4;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body data-stitch-page="explorar" class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen"><main class="flex flex-col relative w-full bg-surface min-h-screen"><div class="flex flex-col w-full text-on-surface">
+<!-- Header interno de vista Explorar -->
+<section class="px-margin pt-space-xs pb-space-sm flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<h1 class="font-headline-lg text-headline-lg font-bold tracking-tight text-on-surface">Explorar</h1>
+</div>
+<button aria-label="Opciones de exploración" class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-primary active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[20px]">more_vert</span>
+</button>
+</section>
+<!-- Buscador Gamer Prominente -->
+<section class="px-margin mb-space-md">
+<div class="relative flex items-center w-full">
+<div class="absolute left-3.5 flex items-center pointer-events-none text-primary">
+<span class="material-symbols-outlined text-[22px]">search</span>
+</div>
+<input class="w-full h-12 pl-11 pr-11 bg-surface-container rounded-xl text-on-surface placeholder:text-outline text-body-md font-body-md shadow-inner shadow-black/40 focus:outline-none focus:bg-surface-container-high focus:shadow-[0_0_16px_rgba(245,158,11,0.25)] transition-all" id="griid-search-input" placeholder="Buscar en GRIID..." type="search"/>
+<button aria-label="Filtros avanzados" class="absolute right-2.5 w-8 h-8 rounded-lg bg-surface-container-high flex items-center justify-center text-on-surface-variant hover:text-primary active:scale-90 transition-transform" id="search-filter-btn" type="button">
+<span class="material-symbols-outlined text-[18px]">tune</span>
+</button>
+</div>
+</section>
+<!-- Chips / Píldoras de filtrado horizontal -->
+<section class="mb-space-lg">
+<div class="flex items-center gap-space-xs overflow-x-auto px-margin no-scrollbar py-0.5" id="category-chips">
+<!-- Todos (Activo: Fondo dorado) -->
+<button class="filter-pill shrink-0 px-4 py-2 rounded-full font-label-md text-label-md bg-gradient-to-r from-primary-container to-primary text-on-primary-container font-bold shadow-[0_0_14px_rgba(245,158,11,0.35)] transition-all active:scale-95" data-filter="todos" type="button">
+        Todos
+      </button>
+<!-- Juegos -->
+<button class="filter-pill shrink-0 px-4 py-2 rounded-full font-label-md text-label-md bg-surface-container hover:bg-surface-container-high text-on-surface-variant font-medium transition-all active:scale-95" data-filter="juegos" type="button">
+        Juegos
+      </button>
+<!-- Eventos -->
+<button class="filter-pill shrink-0 px-4 py-2 rounded-full font-label-md text-label-md bg-surface-container hover:bg-surface-container-high text-on-surface-variant font-medium transition-all active:scale-95" data-filter="eventos" type="button">
+        Eventos
+      </button>
+<!-- Noticias -->
+<button class="filter-pill shrink-0 px-4 py-2 rounded-full font-label-md text-label-md bg-surface-container hover:bg-surface-container-high text-on-surface-variant font-medium transition-all active:scale-95" data-filter="noticias" type="button">
+        Noticias
+      </button>
+<!-- Creadores -->
+<button class="filter-pill shrink-0 px-4 py-2 rounded-full font-label-md text-label-md bg-surface-container hover:bg-surface-container-high text-on-surface-variant font-medium transition-all active:scale-95" data-filter="creadores" type="button">
+        Creadores
+      </button>
+<!-- Clanes -->
+<button class="filter-pill shrink-0 px-4 py-2 rounded-full font-label-md text-label-md bg-surface-container hover:bg-surface-container-high text-on-surface-variant font-medium transition-all active:scale-95" data-filter="clanes" type="button">
+        Clanes
+      </button>
+</div>
+</section>
+<!-- Grid de 4 tarjetas destacadas del boceto #3 -->
+<section class="px-margin mb-space-lg">
+<div class="grid grid-cols-2 gap-3.5">
+<!-- 1. Eventos (Gradiente Violeta Neón) -->
+<div class="group relative overflow-hidden rounded-xl bg-gradient-to-br from-[#260e4b] via-[#1a0f35] to-[#120a24] p-4 flex flex-col justify-between aspect-square shadow-lg shadow-[#571bc1]/20 cursor-pointer active:scale-95 transition-all hover:shadow-[#571bc1]/40" role="button" tabindex="0">
+<!-- Glow ambiental superior -->
+<div class="absolute -top-10 -right-10 w-24 h-24 rounded-full bg-secondary-container/50 blur-xl pointer-events-none group-hover:scale-125 transition-transform duration-500"></div>
+<div class="w-11 h-11 rounded-lg bg-secondary-container/40 flex items-center justify-center text-secondary shadow-[0_0_12px_rgba(208,188,255,0.3)]">
+<span class="material-symbols-outlined text-[26px]">celebration</span>
+</div>
+<div class="relative z-10 flex flex-col">
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold tracking-tight">Eventos</span>
+<span class="font-label-sm text-label-sm text-secondary-fixed-dim uppercase tracking-wider mt-0.5">En vivo &amp; Salas</span>
+</div>
+</div>
+<!-- 2. Torneos (Gradiente Esmeralda Neón) -->
+<div class="group relative overflow-hidden rounded-xl bg-gradient-to-br from-[#063327] via-[#09221b] to-[#081813] p-4 flex flex-col justify-between aspect-square shadow-lg shadow-emerald-950/40 cursor-pointer active:scale-95 transition-all hover:shadow-emerald-500/20" role="button" tabindex="0">
+<!-- Glow ambiental superior -->
+<div class="absolute -top-10 -right-10 w-24 h-24 rounded-full bg-emerald-500/30 blur-xl pointer-events-none group-hover:scale-125 transition-transform duration-500"></div>
+<div class="w-11 h-11 rounded-lg bg-emerald-500/20 flex items-center justify-center text-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.3)]">
+<span class="material-symbols-outlined text-[26px]">emoji_events</span>
+</div>
+<div class="relative z-10 flex flex-col">
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold tracking-tight">Torneos</span>
+<span class="font-label-sm text-label-sm text-emerald-400 uppercase tracking-wider mt-0.5">Premios &amp; Copas</span>
+</div>
+</div>
+<!-- 3. Noticias (Gradiente Ámbar/Dorado) -->
+<div class="group relative overflow-hidden rounded-xl bg-gradient-to-br from-[#3b2304] via-[#241705] to-[#170e03] p-4 flex flex-col justify-between aspect-square shadow-lg shadow-amber-950/40 cursor-pointer active:scale-95 transition-all hover:shadow-primary-container/20" role="button" tabindex="0">
+<!-- Glow ambiental superior -->
+<div class="absolute -top-10 -right-10 w-24 h-24 rounded-full bg-primary-container/30 blur-xl pointer-events-none group-hover:scale-125 transition-transform duration-500"></div>
+<div class="w-11 h-11 rounded-lg bg-primary-container/20 flex items-center justify-center text-primary shadow-[0_0_12px_rgba(245,158,11,0.35)]">
+<span class="material-symbols-outlined text-[26px]">campaign</span>
+</div>
+<div class="relative z-10 flex flex-col">
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold tracking-tight">Noticias</span>
+<span class="font-label-sm text-label-sm text-primary-fixed-dim uppercase tracking-wider mt-0.5">Parches &amp; Meta</span>
+</div>
+</div>
+<!-- 4. Creadores (Gradiente Azul Cian / Streamers) -->
+<div class="group relative overflow-hidden rounded-xl bg-gradient-to-br from-[#083042] via-[#071f2d] to-[#04121a] p-4 flex flex-col justify-between aspect-square shadow-lg shadow-cyan-950/40 cursor-pointer active:scale-95 transition-all hover:shadow-tertiary-container/30" role="button" tabindex="0">
+<!-- Glow ambiental superior -->
+<div class="absolute -top-10 -right-10 w-24 h-24 rounded-full bg-tertiary/25 blur-xl pointer-events-none group-hover:scale-125 transition-transform duration-500"></div>
+<div class="w-11 h-11 rounded-lg bg-tertiary/20 flex items-center justify-center text-tertiary shadow-[0_0_12px_rgba(84,221,252,0.35)]">
+<span class="material-symbols-outlined text-[26px]">sports_esports</span>
+</div>
+<div class="relative z-10 flex flex-col">
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold tracking-tight">Creadores</span>
+<span class="font-label-sm text-label-sm text-tertiary-fixed uppercase tracking-wider mt-0.5">Clips &amp; Directos</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Sección Recomendados (exacto al boceto #3) -->
+<section class="px-margin mb-space-lg flex flex-col">
+<!-- Título de sección con Ver Todos -->
+<div class="flex items-center justify-between mb-space-sm">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-primary text-[20px]">stars</span>
+<h2 class="font-headline-sm text-headline-sm font-bold text-on-surface">Recomendados</h2>
+</div>
+<a class="font-label-md text-label-md text-primary hover:text-primary-fixed transition-colors flex items-center gap-0.5" href="#">
+        Ver todos
+        <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</a>
+</div>
+<!-- Banner horizontal de torneo con Trofeo Dorado 3D -->
+<div class="relative overflow-hidden rounded-xl bg-surface-container p-4 shadow-lg shadow-black/60 flex items-center gap-3.5 group cursor-pointer active:scale-[0.98] transition-all hover:bg-surface-container-high">
+<!-- Glow interior dorado suave -->
+<div class="absolute -left-12 -top-12 w-32 h-32 bg-primary-container/20 rounded-full blur-2xl pointer-events-none"></div>
+<!-- Icono / Trofeo destacado -->
+<div class="relative shrink-0 w-16 h-16 rounded-xl bg-gradient-to-tr from-[#3b2304] to-surface-container flex items-center justify-center shadow-[0_0_16px_rgba(245,158,11,0.3)]">
+<span class="material-symbols-outlined text-[38px] text-primary" style="font-variation-settings: 'FILL' 1;">
+          trophy
+        </span>
+<!-- Chispita gamer -->
+<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-primary-fixed animate-ping"></span>
+</div>
+<!-- Textos principales y meta -->
+<div class="flex flex-col min-w-0 flex-1">
+<div class="flex items-center gap-1.5 mb-0.5">
+<span class="px-2 py-0.5 rounded-full bg-primary-container/20 text-primary font-label-sm text-label-sm uppercase tracking-wider font-bold">
+            Oficial GRIID
+          </span>
+<span class="font-label-sm text-label-sm text-tertiary font-semibold flex items-center gap-0.5">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span> 128 Cupos
+          </span>
+</div>
+<h3 class="font-headline-sm text-headline-sm font-bold text-on-surface truncate group-hover:text-primary transition-colors">
+          Torneo Free Fire
+        </h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">
+          Regístrate ahora • Premio 10,000 Créditos GRIID
+        </p>
+</div>
+<!-- Flecha acción rápida -->
+<div class="shrink-0 w-9 h-9 rounded-full bg-surface-container-highest flex items-center justify-center text-on-surface group-hover:bg-primary group-hover:text-on-primary transition-all">
+<span class="material-symbols-outlined text-[18px]">chevron_right</span>
+</div>
+</div>
+<!-- Segundo Banner Recomendado: Comunidad GRIID / Showmatch Especial -->
+<div class="relative overflow-hidden rounded-xl bg-gradient-to-r from-[#170a2a] via-[#121218] to-surface-container p-4 shadow-lg shadow-black/60 flex items-center gap-3.5 group cursor-pointer active:scale-[0.98] transition-all mt-3">
+<!-- Glow lateral magenta -->
+<div class="absolute -right-8 -bottom-8 w-28 h-28 bg-[#8B5CF6]/20 rounded-full blur-2xl pointer-events-none"></div>
+<!-- Miniatura / Avatar clan evento -->
+<div class="relative shrink-0 w-16 h-16 rounded-xl bg-surface-container-low flex items-center justify-center overflow-hidden">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Free Fire cybernetic esports player mascot with purple and amber glowing armor, dark futuristic battle royale theme, highly detailed digital gaming illustration" src="/v2/assets/stitch/original/ebdf925e462733a2e633.jpg"/>
+<div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
+<span class="absolute bottom-1 font-label-sm text-label-sm text-secondary font-bold">GRIID</span>
+</div>
+<!-- Textos de Showmatch -->
+<div class="flex flex-col min-w-0 flex-1">
+<div class="flex items-center gap-1.5 mb-0.5">
+<span class="px-2 py-0.5 rounded-full bg-secondary-container/40 text-secondary font-label-sm text-label-sm uppercase tracking-wider font-bold">
+            Comunidad
+          </span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Hoy 20:00</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm font-bold text-on-surface truncate group-hover:text-secondary transition-colors">
+          Showmatch de Creadores
+        </h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">
+          4v4 Duelo de Escuadras VIP
+        </p>
+</div>
+<div class="shrink-0 w-9 h-9 rounded-full bg-surface-container-highest flex items-center justify-center text-on-surface group-hover:bg-secondary group-hover:text-on-secondary transition-all">
+<span class="material-symbols-outlined text-[18px]">play_arrow</span>
+</div>
+</div>
+</section>
+<!-- Clanes & Creadores en Tendencia (Micro-exploración) -->
+<section class="px-margin mb-space-xl">
+<div class="flex items-center justify-between mb-space-sm">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-tertiary text-[20px]">local_fire_department</span>
+<h2 class="font-headline-sm text-headline-sm font-bold text-on-surface">En Tendencia</h2>
+</div>
+<span class="font-label-sm text-label-sm text-outline uppercase tracking-wider">Top Región</span>
+</div>
+<div class="grid grid-cols-3 gap-2.5">
+<!-- Creador 1 -->
+<div class="flex flex-col items-center p-3 rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors cursor-pointer group text-center">
+<div class="relative w-14 h-14 mb-2">
+<img class="w-full h-full rounded-full object-cover shadow-[0_0_10px_rgba(245,158,11,0.25)]" data-alt="Free Fire top ranked streamer profile avatar with neon purple face mask and golden headphones, esports gamer portrait" src="/v2/assets/stitch/original/6fb8cac16094520e6873.jpg"/>
+<div class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-primary flex items-center justify-center text-on-primary">
+<span class="material-symbols-outlined text-[12px] font-bold">verified</span>
+</div>
+</div>
+<span class="font-label-md text-label-md font-bold text-on-surface truncate w-full group-hover:text-primary transition-colors">ZETA_99</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant text-[11px] truncate w-full">8.7M Pts</span>
+</div>
+<!-- Creador 2 -->
+<div class="flex flex-col items-center p-3 rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors cursor-pointer group text-center">
+<div class="relative w-14 h-14 mb-2">
+<img class="w-full h-full rounded-full object-cover shadow-[0_0_10px_rgba(84,221,252,0.25)]" data-alt="Futuristic competitive gaming squad logo badge with glowing cyan dragon crest, esports team branding" src="/v2/assets/stitch/original/9dc335c431dd40bd492c.jpg"/>
+<div class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-tertiary flex items-center justify-center text-on-tertiary">
+<span class="material-symbols-outlined text-[12px] font-bold">military_tech</span>
+</div>
+</div>
+<span class="font-label-md text-label-md font-bold text-on-surface truncate w-full group-hover:text-tertiary transition-colors">TeamElite</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant text-[11px] truncate w-full">6.8M Pts</span>
+</div>
+<!-- Creador 3 -->
+<div class="flex flex-col items-center p-3 rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors cursor-pointer group text-center">
+<div class="relative w-14 h-14 mb-2">
+<img class="w-full h-full rounded-full object-cover shadow-[0_0_10px_rgba(208,188,255,0.25)]" data-alt="Anime style Free Fire sniper player with glowing white hair, amber goggles and tactical cape, dark moody background" src="/v2/assets/stitch/original/841e5b054f0af715c10b.jpg"/>
+<div class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-secondary flex items-center justify-center text-on-secondary">
+<span class="material-symbols-outlined text-[12px] font-bold">bolt</span>
+</div>
+</div>
+<span class="font-label-md text-label-md font-bold text-on-surface truncate w-full group-hover:text-secondary transition-colors">DarkFF</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant text-[11px] truncate w-full">6.1M Pts</span>
+</div>
+</div>
+</section>
+</div>
+</main><script src="/v2/assets/stitch/bridge.js"></script></body></html>

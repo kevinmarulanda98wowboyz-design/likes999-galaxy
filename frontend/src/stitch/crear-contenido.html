@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><base href="/v2/"/><link href="/v2/assets/stitch/stitch.css" rel="stylesheet"/><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/>
+
+
+<style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#131315;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen antialiased selection:bg-primary-container selection:text-on-primary" data-stitch-page="crear-contenido"><main class="flex-1 flex flex-col relative w-full bg-surface min-h-screen"><div class="flex flex-col w-full">
+<!-- Sub-Header / Action Bar -->
+<div class="sticky top-16 z-30 flex items-center justify-between px-gutter py-space-sm bg-surface-container-lowest/90 backdrop-blur-md">
+<div class="flex items-center gap-space-sm">
+<button aria-label="Cancelar creación" class="w-9 h-9 flex items-center justify-center rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+<div class="flex items-center gap-2">
+<h1 class="font-headline-sm text-headline-sm text-on-surface font-semibold tracking-wide">Crear Contenido</h1>
+<span class="px-2 py-0.5 rounded-full bg-primary-container/20 text-primary font-label-sm text-label-sm uppercase tracking-wider font-bold">NUEVO</span>
+</div>
+</div>
+<button class="px-4 py-1.5 rounded-lg bg-gradient-to-r from-primary-container via-[#fbbf24] to-primary text-on-primary font-label-md text-label-md uppercase tracking-wider shadow-[0_0_12px_rgba(245,158,11,0.35)] active:scale-95 transition-transform flex items-center gap-1.5 font-bold" id="headerPublishBtn" type="button">
+<span class="material-symbols-outlined text-[16px]">bolt</span>
+      Publicar
+    </button>
+</div>
+<div class="px-gutter flex flex-col gap-space-lg pb-10 pt-space-xs">
+<!-- Format Selector Tabs -->
+<div class="p-1 rounded-xl bg-surface-container-lowest flex items-center justify-between gap-1">
+<button class="flex-1 py-2 px-1 rounded-lg bg-surface-container-high text-primary font-label-md text-label-md flex items-center justify-center gap-1.5 shadow-sm transition-all" type="button">
+<span class="material-symbols-outlined text-[18px] text-primary" style="font-variation-settings: 'FILL' 1;">movie</span>
+<span class="truncate">Video Inmersivo</span>
+</button>
+<button class="flex-1 py-2 px-1 rounded-lg text-on-surface-variant hover:text-on-surface font-label-md text-label-md flex items-center justify-center gap-1.5 transition-all" type="button">
+<span class="material-symbols-outlined text-[18px]">photo_library</span>
+<span class="truncate">Post Imagen</span>
+</button>
+<button class="flex-1 py-2 px-1 rounded-lg text-on-surface-variant hover:text-on-surface font-label-md text-label-md flex items-center justify-center gap-1.5 transition-all" type="button">
+<span class="material-symbols-outlined text-[18px]">electric_bolt</span>
+<span class="truncate">Clip Rápido</span>
+</button>
+</div>
+<!-- Multimedia Dropzone & In-Game Capture Preview -->
+<div class="flex flex-col gap-space-sm">
+<div class="relative w-full rounded-2xl bg-surface-container-lowest overflow-hidden shadow-lg group">
+<!-- Interactive Video Canvas Area -->
+<div class="relative w-full aspect-[16/10] bg-surface-container-high flex flex-col items-center justify-center p-space-md text-center overflow-hidden">
+<div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-primary-container/15 via-transparent to-surface-container-lowest"></div>
+<!-- Video thumbnail background simulation with subtle tactical scanlines -->
+<img class="absolute inset-0 w-full h-full object-cover opacity-35" data-alt="High adrenaline Free Fire battle royale sniper duel shot at Pochinok clocktower, cinematic neon cyan lighting, sparks flying and golden victory banner on ultra-detailed 4k tactical gaming HUD" src="/v2/assets/stitch/original/6dd5c0ce8bf2.jpg"/>
+<div class="relative z-10 flex flex-col items-center gap-space-sm">
+<div class="w-14 h-14 rounded-full bg-gradient-to-tr from-primary-container to-primary flex items-center justify-center text-on-primary shadow-[0_0_20px_rgba(245,158,11,0.45)] group-active:scale-95 transition-transform cursor-pointer">
+<span class="material-symbols-outlined text-[28px]" style="font-variation-settings: 'FILL' 1;">video_call</span>
+</div>
+<div>
+<p class="font-headline-sm text-headline-sm text-on-surface font-bold tracking-tight">Cargar Clip o Grabar Partida</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">MP4, MOV (1080p, 60 FPS, máx. 180s)</p>
+</div>
+</div>
+<!-- Quick Badges overlay -->
+<div class="absolute top-3 left-3 flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-lowest/80 backdrop-blur-md text-tertiary font-label-sm text-label-sm font-semibold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span> 60 FPS HDR
+            </span>
+<span class="px-2 py-0.5 rounded bg-surface-container-lowest/80 backdrop-blur-md text-primary font-label-sm text-label-sm font-semibold">
+              FREE FIRE 2.0
+            </span>
+</div>
+<!-- Custom Thumbnail Picker Trigger -->
+<button class="absolute bottom-3 right-3 px-2.5 py-1.5 rounded-lg bg-surface-container-lowest/85 backdrop-blur-md text-on-surface hover:text-primary font-label-sm text-label-sm flex items-center gap-1.5 shadow-md active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[15px] text-primary">aspect_ratio</span>
+<span>Elegir portada (0:48)</span>
+</button>
+</div>
+<!-- Recent Gallery Roll Horizontal Strips -->
+<div class="p-space-sm bg-surface-container-low flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant font-bold flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">history</span>
+              Carrete Gamer Reciente
+            </span>
+<button class="font-label-sm text-label-sm text-primary hover:underline font-bold" type="button">Ver todo</button>
+</div>
+<div class="flex items-center gap-2.5 overflow-x-auto pb-1 scrollbar-none">
+<!-- Thumbnail 1 (Selected) -->
+<div class="relative flex-shrink-0 w-20 h-20 rounded-xl overflow-hidden shadow-sm cursor-pointer">
+<img class="w-full h-full object-cover" data-alt="Free fire character in full neon gold cyber armor performing an emote in Bermuda airfield with smoke and championship stage lights" src="/v2/assets/stitch/original/ad7e5e93f73d.jpg"/>
+<div class="absolute inset-0 bg-primary/20 flex items-center justify-center">
+<span class="material-symbols-outlined text-primary text-[22px] drop-shadow-[0_0_6px_#f59e0b]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<span class="absolute bottom-1 right-1 px-1 py-0.2 rounded bg-surface-container-lowest/80 text-[9px] font-bold text-on-surface font-label-sm">0:58</span>
+</div>
+<!-- Thumbnail 2 -->
+<div class="relative flex-shrink-0 w-20 h-20 rounded-xl overflow-hidden bg-surface-container-high opacity-80 hover:opacity-100 transition-opacity cursor-pointer">
+<img class="w-full h-full object-cover" data-alt="First person competitive Free Fire squad rush inside factory zone with glowing tactical crosshair and explosive grenade effect" src="/v2/assets/stitch/original/e1c0c6375e5f.jpg"/>
+<span class="absolute bottom-1 right-1 px-1 py-0.2 rounded bg-surface-container-lowest/80 text-[9px] font-bold text-on-surface font-label-sm">1:24</span>
+</div>
+<!-- Thumbnail 3 -->
+<div class="relative flex-shrink-0 w-20 h-20 rounded-xl overflow-hidden bg-surface-container-high opacity-80 hover:opacity-100 transition-opacity cursor-pointer">
+<img class="w-full h-full object-cover" data-alt="Victory Booyah golden trophy screen on mobile display with fireworks and gamer score celebration badge" src="/v2/assets/stitch/original/228337e4dfe0.jpg"/>
+<span class="absolute bottom-1 right-1 px-1 py-0.2 rounded bg-surface-container-lowest/80 text-[9px] font-bold text-on-surface font-label-sm">0:15</span>
+</div>
+<!-- Thumbnail 4 -->
+<div class="relative flex-shrink-0 w-20 h-20 rounded-xl overflow-hidden bg-surface-container-high opacity-80 hover:opacity-100 transition-opacity cursor-pointer">
+<img class="w-full h-full object-cover" data-alt="Close up of pro esports smartphone screen showing multi-kill headshot feed in red and gold accents" src="/v2/assets/stitch/original/f0ed062af447.jpg"/>
+<span class="absolute bottom-1 right-1 px-1 py-0.2 rounded bg-surface-container-lowest/80 text-[9px] font-bold text-on-surface font-label-sm">2:10</span>
+</div>
+<!-- Custom Browse Button -->
+<button class="flex-shrink-0 w-20 h-20 rounded-xl bg-surface-container flex flex-col items-center justify-center gap-1 text-on-surface-variant hover:text-primary transition-colors" type="button">
+<span class="material-symbols-outlined text-[22px]">add_photo_alternate</span>
+<span class="font-label-sm text-[10px]">Subir otro</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Description & Copywriting Studio -->
+<div class="flex flex-col gap-space-sm p-space-md rounded-2xl bg-surface-container-low shadow-sm">
+<div class="flex items-start gap-3">
+<!-- Kevin999 Avatar Profile Token -->
+<div class="relative flex-shrink-0">
+<div class="w-11 h-11 rounded-full overflow-hidden shadow-[0_0_12px_rgba(245,158,11,0.25)] bg-surface-container-highest">
+<img alt="Kevin999 Pro Gamer Avatar" class="w-full h-full object-cover" src="/v2/assets/stitch/original/0ad60c3c7a48c1298434.jpg"/>
+</div>
+<span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-primary-container text-surface-container-lowest flex items-center justify-center text-[10px] font-bold">
+<span class="material-symbols-outlined text-[11px]" style="font-variation-settings: 'FILL' 1;">verified</span>
+</span>
+</div>
+<!-- Editable Area -->
+<div class="flex-1 flex flex-col">
+<div class="flex items-center justify-between mb-1">
+<span class="font-headline-sm text-body-md font-bold text-on-surface">KEVIN999</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-mono">134/500</span>
+</div>
+<textarea class="w-full bg-transparent text-on-surface placeholder:text-on-surface-variant/60 font-body-md text-body-md focus:outline-none resize-none leading-relaxed" placeholder="Escribe una descripción épica para tu escuadra... usa # y menciones @" rows="3">Clutch 1v4 legendario en la final de Pochinok 🔥 ¡Subiendo directo a Gran Maestro con el clan! Dejen su Booyah si quieren la config de sensibilidad 🎯</textarea>
+</div>
+</div>
+<!-- Suggested Hashtags Interactive Carousel -->
+<div class="flex flex-col gap-1.5 pt-2">
+<span class="font-label-sm text-label-sm text-on-surface-variant font-semibold flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px] text-primary">local_fire_department</span>
+          Hashtags en Tendencia Free Fire
+        </span>
+<div class="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+<button class="px-2.5 py-1 rounded-full bg-primary-container/15 text-primary hover:bg-primary-container/25 text-label-sm font-label-sm font-bold flex-shrink-0 transition-colors" type="button">
+            #Booyah
+          </button>
+<button class="px-2.5 py-1 rounded-full bg-primary-container/15 text-primary hover:bg-primary-container/25 text-label-sm font-label-sm font-bold flex-shrink-0 transition-colors" type="button">
+            #GranMaestro
+          </button>
+<button class="px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant hover:text-on-surface text-label-sm font-label-sm font-semibold flex-shrink-0 transition-colors" type="button">
+            #FreeFireClips
+          </button>
+<button class="px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant hover:text-on-surface text-label-sm font-label-sm font-semibold flex-shrink-0 transition-colors" type="button">
+            #4v4Pochinok
+          </button>
+<button class="px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant hover:text-on-surface text-label-sm font-label-sm font-semibold flex-shrink-0 transition-colors" type="button">
+            #Headshot
+          </button>
+<button class="px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant hover:text-on-surface text-label-sm font-label-sm font-semibold flex-shrink-0 transition-colors" type="button">
+            #ClanZETA
+          </button>
+</div>
+</div>
+</div>
+<!-- Tactical Settings & Metadata Panels -->
+<div class="flex flex-col gap-2">
+<h2 class="font-label-md text-label-md uppercase tracking-wider text-on-surface-variant font-bold px-1">
+        Metadatos de la Partida &amp; Clan
+      </h2>
+<!-- Add Audio/Sound Slot -->
+<div class="p-space-md rounded-2xl bg-surface-container-low flex items-center justify-between shadow-sm cursor-pointer active:scale-[0.99] transition-all">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-10 h-10 rounded-xl bg-secondary-container/40 flex items-center justify-center text-secondary flex-shrink-0 shadow-[0_0_12px_rgba(139,92,246,0.3)]">
+<span class="material-symbols-outlined text-[22px]">music_note</span>
+</div>
+<div class="min-w-0 flex flex-col">
+<span class="font-headline-sm text-body-md font-semibold text-on-surface truncate">Bermuda Night Beats — ZETA FF</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Sonido Oficial GRIID • 18.4K clips creados</span>
+</div>
+</div>
+<div class="flex items-center gap-1 text-primary pl-2 flex-shrink-0">
+<span class="font-label-sm text-label-sm font-bold">Cambiar</span>
+<span class="material-symbols-outlined text-[18px]">chevron_right</span>
+</div>
+</div>
+<!-- Tag Squad Members -->
+<div class="p-space-md rounded-2xl bg-surface-container-low flex items-center justify-between shadow-sm cursor-pointer active:scale-[0.99] transition-all">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-10 h-10 rounded-xl bg-surface-container-high flex items-center justify-center text-primary flex-shrink-0">
+<span class="material-symbols-outlined text-[22px]">person_add</span>
+</div>
+<div class="min-w-0 flex flex-col">
+<span class="font-headline-sm text-body-md font-semibold text-on-surface">Etiquetar Jugadores / Squad</span>
+<div class="flex items-center gap-1.5 mt-0.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-highest text-primary font-label-sm text-label-sm font-bold">@zeta_elite_99</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-highest text-primary font-label-sm text-label-sm font-bold">@DarkFF</span>
+</div>
+</div>
+</div>
+<button class="w-8 h-8 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface hover:text-primary transition-colors flex-shrink-0" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+</div>
+<!-- Link to Clan -->
+<div class="p-space-md rounded-2xl bg-surface-container-low flex items-center justify-between shadow-sm cursor-pointer active:scale-[0.99] transition-all">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-10 h-10 rounded-xl bg-primary-container/20 flex items-center justify-center text-primary flex-shrink-0">
+<span class="material-symbols-outlined text-[22px]">shield</span>
+</div>
+<div class="min-w-0 flex flex-col">
+<span class="font-headline-sm text-body-md font-semibold text-on-surface">Vincular a Clan Oficial</span>
+<span class="font-body-sm text-body-sm text-primary font-bold">Los Reyes de Pochinok [LRP] • Rango GRIID</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">unfold_more</span>
+</div>
+<!-- Privacy & Audience Setting -->
+<div class="p-space-md rounded-2xl bg-surface-container-low flex items-center justify-between shadow-sm">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-10 h-10 rounded-xl bg-surface-container-high flex items-center justify-center text-tertiary flex-shrink-0">
+<span class="material-symbols-outlined text-[22px]">public</span>
+</div>
+<div class="min-w-0 flex flex-col">
+<span class="font-headline-sm text-body-md font-semibold text-on-surface">Audiencia y Alcance</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Público — Toda la comunidad GRIID &amp; Explorar</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">chevron_right</span>
+</div>
+<!-- Tactical Community Switches -->
+<div class="p-space-md rounded-2xl bg-surface-container-low flex flex-col gap-3 shadow-sm mt-1">
+<!-- Switch 1: Comments -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">mode_comment</span>
+<span class="font-body-md text-body-md text-on-surface font-medium">Permitir comentarios de fans</span>
+</div>
+<button aria-checked="true" class="w-11 h-6 rounded-full bg-primary-container relative p-0.5 transition-colors focus:outline-none" role="switch" type="button">
+<div class="w-5 h-5 rounded-full bg-surface-container-lowest translate-x-5 transition-transform shadow-sm"></div>
+</button>
+</div>
+<!-- Switch 2: Duets / Remakes -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">splitscreen</span>
+<span class="font-body-md text-body-md text-on-surface font-medium">Permitir duetos, clips y remezclas</span>
+</div>
+<button aria-checked="true" class="w-11 h-6 rounded-full bg-primary-container relative p-0.5 transition-colors focus:outline-none" role="switch" type="button">
+<div class="w-5 h-5 rounded-full bg-surface-container-lowest translate-x-5 transition-transform shadow-sm"></div>
+</button>
+</div>
+</div>
+</div>
+<!-- Publishing Action Center -->
+<div class="flex flex-col gap-space-sm pt-space-xs">
+<!-- Full-Width High-Voltage Gold Button -->
+<button class="w-full py-4 rounded-xl bg-gradient-to-r from-primary-container via-[#fbbf24] to-primary text-on-primary font-headline-sm text-headline-sm font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_24px_rgba(245,158,11,0.4)] active:scale-[0.98] transition-all" type="button">
+<span class="material-symbols-outlined text-[22px] font-bold">rocket_launch</span>
+        Publicar en Explorar
+      </button>
+<!-- Save Draft Button -->
+<button class="w-full py-3 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-lg text-label-lg flex items-center justify-center gap-2 transition-colors active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[18px]">bookmark</span>
+        Guardar como Borrador
+      </button>
+<p class="font-body-sm text-body-sm text-center text-on-surface-variant/70 px-4">
+        Al subir este contenido certificas que cumples con el Código de Conducta Competitivo de GRIID Esports y las políticas de la comunidad.
+      </p>
+</div>
+</div>
+</div>
+<script>
+  // Dynamic switch interaction feedback
+  document.querySelectorAll('[role="switch"]').forEach(toggle => {
+    toggle.addEventListener('click', () => {
+      const isChecked = toggle.getAttribute('aria-checked') === 'true';
+      toggle.setAttribute('aria-checked', !isChecked);
+      const knob = toggle.querySelector('div');
+      if (!isChecked) {
+        toggle.classList.remove('bg-surface-container-highest');
+        toggle.classList.add('bg-primary-container');
+        knob.classList.add('translate-x-5');
+        knob.classList.remove('translate-x-0');
+      } else {
+        toggle.classList.remove('bg-primary-container');
+        toggle.classList.add('bg-surface-container-highest');
+        knob.classList.remove('translate-x-5');
+        knob.classList.add('translate-x-0');
+      }
+    });
+  });
+
+  // Hashtag auto-insertion into textarea
+  const textarea = document.querySelector('textarea');
+  document.querySelectorAll('button[class*="rounded-full"]').forEach(tagBtn => {
+    if (tagBtn.textContent.trim().startsWith('#')) {
+      tagBtn.addEventListener('click', () => {
+        const tag = tagBtn.textContent.trim();
+        if (textarea && !textarea.value.includes(tag)) {
+          textarea.value = textarea.value + ' ' + tag;
+          textarea.focus();
+        }
+      });
+    }
+  });
+</script></main><script src="/v2/assets/stitch/bridge.js"></script></body></html>

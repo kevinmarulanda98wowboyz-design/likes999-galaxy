@@ -103,7 +103,12 @@ def test_handler_can_override_a_default_header():
     async def _call_next(_request):
         return Response("ok", headers={"X-Frame-Options": "SAMEORIGIN"})
 
-    resp = asyncio.run(main._security_headers(object(), _call_next))
+    class _Request:
+        class url:
+            scheme = "http"
+            path = "/"
+
+    resp = asyncio.run(main._security_headers(_Request(), _call_next))
     assert resp.headers["X-Frame-Options"] == "SAMEORIGIN"
     # A header the handler did *not* set still gets the hardened default.
     assert resp.headers["X-Content-Type-Options"] == "nosniff"

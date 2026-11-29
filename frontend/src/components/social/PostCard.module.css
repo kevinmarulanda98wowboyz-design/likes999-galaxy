@@ -227,8 +227,9 @@
   opacity: 0.6;
 }
 
-.liked {
-  color: var(--griid-error);
+.action.liked,
+.action.liked:hover {
+  color: var(--griid-like);
 }
 
 .saved {

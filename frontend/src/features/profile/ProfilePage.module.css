@@ -169,7 +169,7 @@
 }
 
 .profilePanel .identity {
-  margin-top: -58px;
+  margin-top: -52px;
 }
 
 .profilePanel .stats {
@@ -187,6 +187,12 @@
 
 .profilePanel .connectionLinks {
   margin: var(--griid-space-sm) var(--griid-margin) 0;
+}
+
+.profileStories {
+  margin: var(--griid-space-sm) var(--griid-margin) 0;
+  padding-top: var(--griid-space-sm);
+  border-top: var(--griid-border-subtle);
 }
 
 .profileTabsWrap {
@@ -233,7 +239,7 @@
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  margin-top: -58px;
+  margin-top: -52px;
   padding: 0 var(--griid-space-sm) var(--griid-space-sm);
   text-align: center;
 }
@@ -1013,5 +1019,20 @@
 @media (min-width: 760px) {
   .editSection {
     padding: var(--griid-space-xl) 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .cover {
+    aspect-ratio: 2 / 1;
+  }
+
+  .profilePanel {
+    margin-top: -20px;
+  }
+
+  .profilePanel .identity,
+  .identity {
+    margin-top: -44px;
   }
 }

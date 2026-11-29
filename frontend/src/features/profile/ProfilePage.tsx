@@ -1,12 +1,13 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { api, avatarFor, coverFor, relative, type Post, type User } from "../../lib/api";
+import { api, avatarFor, coverFor, relative, type Post, type Story, type User } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { PostCard } from "../../components/social/PostCard";
+import { StoryRail } from "../../components/social/StoryRail";
 import {
   GriidAppShell,
   GriidAvatar,
@@ -76,6 +77,22 @@ function compact(value: number | undefined): string {
   return new Intl.NumberFormat("es-CO", { notation: "compact", maximumFractionDigits: 1 }).format(value || 0);
 }
 
+function useProfileAvatarSize(): number {
+  const [size, setSize] = useState(() =>
+    typeof window !== "undefined" && window.matchMedia("(max-width: 640px)").matches ? 96 : 104
+  );
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 640px)");
+    const update = () => setSize(media.matches ? 96 : 104);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  return size;
+}
+
 function countryLabel(value?: string): string {
   return value ? COUNTRIES[value] || value : "";
 }
@@ -140,16 +157,19 @@ export function ProfilePage() {
   const userId = Number(id);
   const navigate = useNavigate();
   const { user } = useSession();
+  const viewerId = user?.id ?? "guest";
   const { push } = useToast();
   const [tab, setTab] = useState<ProfileTab>("posts");
   const [busy, setBusy] = useState("");
   const [followingOverride, setFollowingOverride] = useState<boolean | null>(null);
   const [followersDelta, setFollowersDelta] = useState(0);
   const [postOverrides, setPostOverrides] = useState<Record<number, Post>>({});
+  const [storyOverrides, setStoryOverrides] = useState<Record<number, Story>>({});
   const [menuOpen, setMenuOpen] = useState(false);
+  const avatarSize = useProfileAvatarSize();
 
   const query = useQuery({
-    queryKey: ["profile", userId],
+    queryKey: ["profile", viewerId, userId],
     queryFn: () => api.profile(userId),
     enabled: Number.isFinite(userId),
     staleTime: 20_000,
@@ -200,6 +220,7 @@ export function ProfilePage() {
   const stats = data.stats || {};
   const followers = Math.max(0, (stats.followers ?? person.followers_count ?? 0) + followersDelta);
   const posts = data.posts.map((post) => postOverrides[post.id] ?? post);
+  const stories = (data.stories ?? []).map((story) => storyOverrides[story.id] ?? story);
   const place = countryLabel(person.country);
   const style = person.play_style ? STYLES[person.play_style] || person.play_style : "";
   const mode = person.main_mode ? MODES[person.main_mode] || person.main_mode : "";
@@ -319,7 +340,7 @@ export function ProfilePage() {
           </div>
         </ProfileContextBar>
 
-        <div className={styles.cover}>
+        <div className={styles.cover} data-testid="profile-cover">
           <img src={coverFor(person)} alt="" className={styles.coverImage} />
           <div className={styles.coverScrim} />
           {person.squad ? (
@@ -332,8 +353,8 @@ export function ProfilePage() {
 
         <section className={styles.profilePanel} aria-label="Información del perfil">
           <div className={styles.identity}>
-            <div className={styles.avatarWrap}>
-              <GriidAvatar src={avatarFor(person)} alt={`Avatar de ${person.display_name}`} size={104} ring={person.is_verified ? "gold" : "muted"} />
+            <div className={styles.avatarWrap} data-testid="profile-avatar">
+              <GriidAvatar src={avatarFor(person)} alt={`Avatar de ${person.display_name}`} size={avatarSize} ring={person.is_verified ? "gold" : "muted"} />
             </div>
             <h1 className={styles.name}>
               {person.display_name}
@@ -395,6 +416,17 @@ export function ProfilePage() {
                   <Icon name="chevron_right" size={18} />
                 </GriidCard>
               </Link>
+            </div>
+          ) : null}
+
+          {!data.restricted && (stories.length > 0 || isOwner) ? (
+            <div className={styles.profileStories} data-testid="profile-stories">
+              <StoryRail
+                title="Historias"
+                stories={stories}
+                onCreate={isOwner ? () => navigate("/crear/publicacion?tab=historia") : undefined}
+                onViewed={(story) => setStoryOverrides((current) => ({ ...current, [story.id]: story }))}
+              />
             </div>
           ) : null}
 
@@ -487,17 +519,19 @@ function ConnectionRow({ person }: { person: Partial<User> }) {
 export function ProfileConnectionsPage() {
   const { id } = useParams();
   const userId = Number(id);
+  const { user } = useSession();
+  const viewerId = user?.id ?? "guest";
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") === "following" ? "following" : "followers";
   const query = useQuery({
-    queryKey: ["profile", userId, "connections", tab],
+    queryKey: ["profile", viewerId, userId, "connections", tab],
     queryFn: () => tab === "followers" ? api.followers(userId) : api.following(userId),
     enabled: Number.isFinite(userId),
     staleTime: 20_000,
     retry: 1
   });
   const owner = useQuery({
-    queryKey: ["profile", userId],
+    queryKey: ["profile", viewerId, userId],
     queryFn: () => api.profile(userId),
     enabled: Number.isFinite(userId),
     staleTime: 60_000,

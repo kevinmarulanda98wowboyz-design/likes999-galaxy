@@ -11,6 +11,7 @@ import { uniqueById } from "../src/lib/collections.ts";
 import { nextNavVisibility } from "../src/design-system/components/navigation/smartNav.ts";
 import { buildThreads, commentPage } from "../src/features/social/commentThreads.ts";
 import { groupStories } from "../src/components/social/storyGroups.ts";
+import { isStoryViewerInteractiveTarget } from "../src/components/social/storyViewerKeys.ts";
 
 const like = { key: "like", label: "Me gusta", emoji: "old", tone: "#2D8CFF", count: 1 };
 const love = { key: "love", label: "Me encanta", emoji: "old", tone: "#F2536D", count: 2 };
@@ -222,4 +223,10 @@ test("stories grouping keeps one bubble per author and handles empty input", () 
   assert.equal(groups[0].stories.length, 2);
   assert.equal(groups[0].preview, "");
   assert.deepEqual(groupStories([]), []);
+});
+
+test("story viewer leaves Space to focused controls", () => {
+  assert.equal(isStoryViewerInteractiveTarget({ closest: () => ({}) }), true);
+  assert.equal(isStoryViewerInteractiveTarget({ closest: () => null }), false);
+  assert.equal(isStoryViewerInteractiveTarget(null), false);
 });

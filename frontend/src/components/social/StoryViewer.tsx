@@ -12,6 +12,7 @@ import { useSession } from "../../lib/session";
 import { GriidAvatar } from "../../design-system";
 import { Icon } from "../foundation/Icon";
 import styles from "./StoryViewer.module.css";
+import { isStoryViewerInteractiveTarget } from "./storyViewerKeys";
 
 const STORY_DURATION = 6000;
 
@@ -120,6 +121,7 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
         event.preventDefault();
         goNext();
       } else if (event.key === " ") {
+        if (isStoryViewerInteractiveTarget(event.target)) return;
         event.preventDefault();
         setPaused((value) => !value);
       } else if (event.key === "Tab") {

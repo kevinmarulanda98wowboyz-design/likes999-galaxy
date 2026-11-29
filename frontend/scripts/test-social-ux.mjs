@@ -5,10 +5,8 @@ import {
   applyServerReaction,
   normalizeBreakdown,
   optimisticReaction,
-  reactionViewFromPost,
-  summaryBreakdown
+  reactionViewFromPost
 } from "../src/components/social/reactionState.ts";
-import { FACEBOOK_REACTIONS, reactionFor } from "../src/components/social/reactions.ts";
 import { uniqueById } from "../src/lib/collections.ts";
 import { nextNavVisibility } from "../src/design-system/components/navigation/smartNav.ts";
 import { buildThreads, commentPage } from "../src/features/social/commentThreads.ts";
@@ -58,23 +56,14 @@ test("server reconciliation replaces the optimistic view and deduplicates the br
   assert.deepEqual(next.breakdown.map((item) => [item.key, item.count]), [["love", 2], ["like", 2]]);
 });
 
-test("the action bar owns the selected reaction; summary does not repeat it", () => {
-  const view = { reaction: "like", likes: 3, breakdown: [like, love] };
-  assert.deepEqual(summaryBreakdown(view).map((item) => item.key), ["love"]);
-});
-
-test("catalog exposes the requested reactions and keeps legacy keys resolvable", () => {
-  assert.deepEqual(FACEBOOK_REACTIONS.map((item) => item.label), [
-    "Me gusta",
-    "Me encanta",
-    "Me importa",
-    "Me divierte",
-    "Me asombra",
-    "Me entristece",
-    "Me enfada"
-  ]);
-  assert.equal(reactionFor("care")?.tone, "#F7B267");
-  assert.equal(reactionFor("fire")?.legacy, true);
+test("legacy reactions remain compatible and count as a liked post", () => {
+  const view = reactionViewFromPost({ my_reaction: "love", likes: 4, reactions: [love] });
+  assert.equal(Boolean(view.reaction), true);
+  assert.equal(view.likes, 4);
+  const removed = optimisticReaction(view, "");
+  assert.equal(Boolean(removed.reaction), false);
+  assert.equal(removed.likes, 3);
+  assert.deepEqual(removed.breakdown.map((item) => [item.key, item.count]), [["love", 1]]);
 });
 
 test("feed/comment collections drop duplicate server ids", () => {

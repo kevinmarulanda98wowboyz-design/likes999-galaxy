@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent as ReactPointerEvent
+} from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, avatarFor, postMediaFor, relative, type Post } from "../../lib/api";
 import { useSession } from "../../lib/session";
@@ -8,14 +14,10 @@ import { PostMenuSheet, PostShareSheet } from "../../features/social/PostActionS
 import { GriidAvatar } from "../../design-system/components/ui/GriidAvatar";
 import { Avatar } from "../brand/Avatar";
 import { Icon } from "../foundation/Icon";
-import { FACEBOOK_REACTIONS, reactionFor } from "./reactions";
-import { ReactionIcon } from "./ReactionIcon";
-import { playReactionSound, primeReactionAudio } from "./reactionSound";
 import {
   applyServerReaction,
   optimisticReaction,
-  reactionViewFromPost,
-  summaryBreakdown
+  reactionViewFromPost
 } from "./reactionState";
 import styles from "./PostCard.module.css";
 
@@ -46,11 +48,32 @@ function authorContext(post: Post): string {
   return post.author.handle ? `@${post.author.handle}` : "Miembro GRIID";
 }
 
-function reactionStyle(tone: string, ink = "#FFFFFF"): CSSProperties {
-  return {
-    "--reaction-tone": tone,
-    "--reaction-ink": ink
-  } as CSSProperties;
+function HeartIcon({
+  size = 20,
+  filled = false,
+  className
+}: {
+  size?: number;
+  filled?: boolean;
+  className?: string;
+}) {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78Z" />
+    </svg>
+  );
 }
 
 export function PostCard({
@@ -76,23 +99,24 @@ export function PostCard({
   const [reactionView, setReactionView] = useState(() => reactionViewFromPost(post));
   const { reaction, likes } = reactionView;
   const [commentsCount, setCommentsCount] = useState(post.comments_count || 0);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [heartBurst, setHeartBurst] = useState(0);
   const [shareOpen, setShareOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleted, setDeleted] = useState(false);
   const mediaRef = useRef<HTMLImageElement>(null);
-  const pickerRef = useRef<HTMLDivElement>(null);
-  const pickerOpenRef = useRef(false);
-  const pressTimer = useRef<number | null>(null);
-  const longPressed = useRef(false);
+  const mediaClickTimer = useRef<number | null>(null);
+  const burstTimer = useRef<number | null>(null);
+  const lastBodyTap = useRef(0);
+  const lastMediaTap = useRef(0);
+  const ignoreMediaClick = useRef(false);
+  const suppressDoubleClick = useRef(false);
   const reactionInFlight = useRef(false);
 
   const update = (patch: Partial<Post>) => onChange?.({ ...post, ...patch });
   const detailPath = `/p/${post.id}`;
   const media = postMediaFor(post.clip_poster_url || post.media_url);
   const isHome = variant === "home";
-  const selected = reactionFor(reaction);
-  const summary = summaryBreakdown(reactionView);
+  const liked = Boolean(reaction);
 
   useEffect(() => {
     setMediaLoaded(false);
@@ -112,19 +136,9 @@ export function PostCard({
     setCommentsCount(post.comments_count || 0);
   }, [post.comments_count]);
 
-  useEffect(() => {
-    if (!pickerOpen) return;
-    const closePicker = (event: PointerEvent) => {
-      if (pickerRef.current?.contains(event.target as Node)) return;
-      pickerOpenRef.current = false;
-      setPickerOpen(false);
-    };
-    document.addEventListener("pointerdown", closePicker);
-    return () => document.removeEventListener("pointerdown", closePicker);
-  }, [pickerOpen]);
-
   useEffect(() => () => {
-    if (pressTimer.current) window.clearTimeout(pressTimer.current);
+    if (mediaClickTimer.current) window.clearTimeout(mediaClickTimer.current);
+    if (burstTimer.current) window.clearTimeout(burstTimer.current);
   }, []);
 
   const clipDuration = durationLabel(post.clip_seconds);
@@ -136,15 +150,10 @@ export function PostCard({
     return false;
   };
 
-  const applyReaction = async (kind?: string) => {
+  const applyLike = async (target: "like" | "") => {
     if (!requireSession() || reactionInFlight.current) return;
-    const current = reactionView.reaction;
-    const target = kind === undefined ? (current ? "" : "like") : current === kind ? "" : kind;
     const previous = reactionView;
-    playReactionSound(target ? "select" : "remove");
-    pickerOpenRef.current = false;
-    setPickerOpen(false);
-    setReactionView(optimisticReaction(previous, target, reactionFor(target)));
+    setReactionView(optimisticReaction(previous, target));
     reactionInFlight.current = true;
     setBusy("react");
     try {
@@ -165,36 +174,98 @@ export function PostCard({
     }
   };
 
-  const openPicker = () => {
-    if (pickerOpenRef.current) return;
-    pickerOpenRef.current = true;
-    setPickerOpen(true);
-    playReactionSound("open");
+  const showHeartBurst = () => {
+    setHeartBurst((current) => current + 1);
+    if (burstTimer.current) window.clearTimeout(burstTimer.current);
+    burstTimer.current = window.setTimeout(() => {
+      setHeartBurst(0);
+      burstTimer.current = null;
+    }, 700);
   };
 
-  const startPress = () => {
-    longPressed.current = false;
-    primeReactionAudio();
-    if (pressTimer.current) window.clearTimeout(pressTimer.current);
-    pressTimer.current = window.setTimeout(() => {
-      longPressed.current = true;
-      openPicker();
-    }, 450);
+  const activateFromDoubleTap = () => {
+    showHeartBurst();
+    if (!reaction) void applyLike("like");
   };
 
-  const stopPress = () => {
-    if (pressTimer.current) {
-      window.clearTimeout(pressTimer.current);
-      pressTimer.current = null;
+  const activateFromTouchDoubleTap = () => {
+    suppressDoubleClick.current = true;
+    window.setTimeout(() => {
+      suppressDoubleClick.current = false;
+    }, 500);
+    activateFromDoubleTap();
+  };
+
+  const handleDoubleTap = (event: MouseEvent<HTMLElement>) => {
+    if (suppressDoubleClick.current) return;
+    const target = event.target as Element | null;
+    if (target?.closest("button, a, video, input, textarea, select")) return;
+    activateFromDoubleTap();
+  };
+
+  const handleArticlePointerUp = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.pointerType !== "touch") return;
+    const target = event.target as Element | null;
+    if (target?.closest("button, a, video, input, textarea, select")) return;
+    const now = Date.now();
+    if (now - lastBodyTap.current < 300) {
+      lastBodyTap.current = 0;
+      activateFromTouchDoubleTap();
+    } else {
+      lastBodyTap.current = now;
     }
   };
 
-  const clickReaction = () => {
-    if (longPressed.current) {
-      longPressed.current = false;
+  const handleMediaPointerUp = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.pointerType !== "touch") return;
+    const now = Date.now();
+    if (now - lastMediaTap.current < 300) {
+      lastMediaTap.current = 0;
+      if (mediaClickTimer.current) {
+        window.clearTimeout(mediaClickTimer.current);
+        mediaClickTimer.current = null;
+      }
+      ignoreMediaClick.current = true;
+      window.setTimeout(() => {
+        ignoreMediaClick.current = false;
+      }, 500);
+      activateFromTouchDoubleTap();
+    } else {
+      lastMediaTap.current = now;
+    }
+  };
+
+  const handleVideoPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "touch") return;
+    const target = event.target as Element | null;
+    if (target?.closest("button, a, input, textarea, select")) return;
+    const now = Date.now();
+    if (now - lastBodyTap.current < 300) {
+      lastBodyTap.current = 0;
+      activateFromTouchDoubleTap();
+    } else {
+      lastBodyTap.current = now;
+    }
+  };
+
+  const handleImageClick = () => {
+    if (ignoreMediaClick.current) {
+      ignoreMediaClick.current = false;
       return;
     }
-    void applyReaction();
+    if (mediaClickTimer.current) {
+      window.clearTimeout(mediaClickTimer.current);
+      mediaClickTimer.current = null;
+      return;
+    }
+    mediaClickTimer.current = window.setTimeout(() => {
+      mediaClickTimer.current = null;
+      openMedia([{ type: "image", src: media || "", alt: `Imagen de ${post.author.display_name}` }]);
+    }, 220);
+  };
+
+  const toggleLike = () => {
+    void applyLike(reaction ? "" : "like");
   };
 
   const save = async () => {
@@ -226,6 +297,8 @@ export function PostCard({
       data-post-id={post.id}
       data-testid="post-card"
       data-variant={variant}
+      onDoubleClick={handleDoubleTap}
+      onPointerUp={handleArticlePointerUp}
     >
       <header className={`${styles.head} ${isHome ? styles.homeHead : ""}`.trim()}>
         <Link to={`/u/${post.author.id}`} className={styles.authorLink} aria-label={`Perfil de ${post.author.display_name}`}>
@@ -274,7 +347,16 @@ export function PostCard({
       {post.body ? <p className={styles.body}>{post.body}</p> : null}
 
       {post.clip_url ? (
-        <div className={`${styles.mediaLink} ${isHome ? styles.homeMediaLink : ""}`.trim()}>
+        <div
+          className={`${styles.mediaLink} ${isHome ? styles.homeMediaLink : ""}`.trim()}
+          onDoubleClick={(event) => {
+            if (suppressDoubleClick.current) return;
+            event.preventDefault();
+            event.stopPropagation();
+            activateFromDoubleTap();
+          }}
+          onPointerUp={handleVideoPointerUp}
+        >
           <video
             className={styles.media}
             src={post.clip_url}
@@ -306,7 +388,14 @@ export function PostCard({
           type="button"
           className={`${styles.mediaLink} ${isHome ? styles.homeMediaLink : ""}`.trim()}
           aria-label="Ampliar imagen de la publicación"
-          onClick={() => openMedia([{ type: "image", src: media, alt: `Imagen de ${post.author.display_name}` }])}
+          onClick={handleImageClick}
+          onPointerUp={handleMediaPointerUp}
+          onDoubleClick={(event) => {
+            if (suppressDoubleClick.current) return;
+            event.preventDefault();
+            event.stopPropagation();
+            activateFromDoubleTap();
+          }}
         >
           <img
             ref={mediaRef}
@@ -332,73 +421,28 @@ export function PostCard({
         </div>
       ) : null}
 
-      {summary.length || commentsCount ? (
-        <div className={styles.reactionSummary} aria-label="Resumen de otras reacciones">
-          {summary.map((item) => (
-            <span key={item.key} title={`${item.label}: ${item.count}`}>
-              <ReactionIcon name={item.key} size={14} />
-              {formatCount(item.count)}
-            </span>
-          ))}
-          {commentsCount ? <span className={styles.summaryComments}>{formatCount(commentsCount)} comentarios</span> : null}
-        </div>
+      {heartBurst ? (
+        <span key={heartBurst} className={styles.heartBurst} aria-hidden="true">
+          <HeartIcon size={96} filled />
+        </span>
       ) : null}
 
       <footer className={styles.actions}>
-        <div className={`${styles.actionGroup} ${styles.reactionGroup}`.trim()}>
-          {pickerOpen ? (
-            <div
-              className={styles.reactionPicker}
-              ref={pickerRef}
-              role="menu"
-              aria-label="Elegir reacción"
-            >
-              {FACEBOOK_REACTIONS.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  role="menuitem"
-                  className={`${styles.reactionChoice} ${reaction === item.key ? styles.reactionChoiceActive : ""}`.trim()}
-                  style={reactionStyle(item.tone, item.ink)}
-                  title={item.label}
-                  aria-label={item.label}
-                  data-reaction={item.key}
-                  onClick={() => void applyReaction(item.key)}
-                >
-                  <ReactionIcon name={item.key} size={27} className={styles.reactionGlyph} />
-                </button>
-              ))}
-            </div>
-          ) : null}
+        <div className={styles.actionGroup}>
           <button
             type="button"
-            className={`${styles.action} ${styles.reactionAction} ${selected ? styles.liked : ""}`.trim()}
-            style={selected ? reactionStyle(selected.tone, selected.ink) : undefined}
-            onClick={clickReaction}
-            onPointerDown={startPress}
-            onPointerUp={stopPress}
-            onPointerLeave={stopPress}
-            onPointerCancel={stopPress}
-            onBlur={stopPress}
-            onContextMenu={(event) => {
-              event.preventDefault();
-              openPicker();
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowUp") {
-                event.preventDefault();
-                openPicker();
-              }
-            }}
+            className={`${styles.action} ${styles.reactionAction} ${liked ? styles.liked : ""}`.trim()}
+            onClick={toggleLike}
             disabled={busy === "react"}
-            aria-label={selected ? `Reacción: ${selected.label}` : "Me gusta"}
-            aria-pressed={Boolean(reaction)}
-            aria-haspopup="menu"
-            aria-expanded={pickerOpen}
-            title="Toca para reaccionar; mantén pulsado para elegir otra reacción"
+            aria-label="Me gusta"
+            aria-pressed={liked}
+            title={liked ? "Quitar Me gusta" : "Me gusta"}
+            data-testid="like-button"
           >
-            <ReactionIcon name={selected?.key ?? "like"} size={20} className={styles.reactionGlyph} />
-            <span className={styles.actionLabel}>{selected?.label ?? "Me gusta"}</span>
+            <span className={styles.heartShell}>
+              <HeartIcon size={21} filled={liked} className={styles.reactionGlyph} />
+            </span>
+            <span className={styles.actionLabel}>Me gusta</span>
             <span className={styles.reactionCount}>{formatCount(likes)}</span>
           </button>
           <button type="button" className={styles.action} onClick={openCommentSheet} aria-label="Ver comentarios">

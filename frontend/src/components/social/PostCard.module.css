@@ -1,4 +1,5 @@
 .card {
+  position: relative;
   display: flex;
   width: 100%;
   flex-direction: column;
@@ -227,19 +228,14 @@
 }
 
 .reactionAction {
-  --reaction-tone: var(--griid-reaction-blue);
-  --reaction-ink: var(--griid-on-reaction);
-  position: relative;
   min-height: 38px;
   gap: 6px;
-  padding: 0 7px 0 4px;
+  padding: 0 7px 0 3px;
   background: transparent;
   color: var(--griid-on-surface-variant);
-  isolation: isolate;
   transition:
     background-color 160ms ease,
     color 160ms ease,
-    box-shadow 180ms ease,
     transform 160ms cubic-bezier(0.22, 0.8, 0.24, 1);
 }
 
@@ -249,47 +245,45 @@
 }
 
 .reactionAction:active {
-  transform: translateY(1px) scale(0.985);
+  transform: translateY(1px) scale(0.97);
 }
 
 .reactionAction.liked {
-  background:
-    linear-gradient(
-      155deg,
-      color-mix(in srgb, var(--reaction-tone) 74%, white) 0%,
-      var(--reaction-tone) 48%,
-      color-mix(in srgb, var(--reaction-tone) 78%, black) 100%
-    );
-  color: var(--reaction-ink);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.42),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.18),
-    0 3px 0 color-mix(in srgb, var(--reaction-tone) 58%, black),
-    0 6px 12px color-mix(in srgb, var(--reaction-tone) 22%, transparent);
+  background: transparent;
+  color: var(--griid-error);
 }
 
 .reactionAction.liked:hover {
-  color: var(--reaction-ink);
-  filter: none;
+  background: color-mix(in srgb, var(--griid-error) 10%, transparent);
+  color: var(--griid-error);
   transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.48),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.16),
-    0 5px 0 color-mix(in srgb, var(--reaction-tone) 58%, black),
-    0 10px 18px color-mix(in srgb, var(--reaction-tone) 28%, transparent);
 }
 
-.reactionAction.liked:active {
-  transform: translateY(2px) scale(0.985);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.38),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.16),
-    0 1px 0 color-mix(in srgb, var(--reaction-tone) 56%, black);
+.heartShell {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  transition:
+    background 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms cubic-bezier(0.22, 0.8, 0.24, 1);
 }
 
-.reactionAction.liked .actionLabel,
-.reactionAction.liked .reactionCount {
-  color: var(--reaction-ink);
+.reactionAction.liked .heartShell {
+  background:
+    radial-gradient(
+      circle at 34% 24%,
+      color-mix(in srgb, var(--griid-error) 28%, white) 0%,
+      color-mix(in srgb, var(--griid-error) 12%, transparent) 42%,
+      transparent 72%
+    );
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--griid-error) 22%, transparent),
+    0 6px 16px color-mix(in srgb, var(--griid-error) 22%, transparent);
+  transform: translateY(-1px);
 }
 
 .reactionGlyph {
@@ -298,13 +292,16 @@
   transition: transform 170ms cubic-bezier(0.22, 0.8, 0.24, 1), filter 170ms ease;
 }
 
-.reactionAction:hover .reactionGlyph,
-.reactionAction.liked .reactionGlyph {
-  transform: translateY(-1px) scale(1.06);
+.reactionAction:hover .reactionGlyph {
+  transform: translateY(-1px) scale(1.04);
 }
 
 .reactionAction.liked .reactionGlyph {
-  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.28));
+  filter:
+    drop-shadow(0 1px 0 rgba(255, 255, 255, 0.22))
+    drop-shadow(0 3px 5px color-mix(in srgb, var(--griid-error) 42%, transparent));
+  animation: heartActivate 460ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
+  transform: translateY(-1px) scale(1.04);
 }
 
 .actionLabel {
@@ -461,199 +458,43 @@
   cursor: pointer;
 }
 
-.reactionSummary {
-  display: flex;
-  align-items: center;
-  gap: var(--griid-space-sm);
-  padding: 0 14px var(--griid-space-xs);
-  color: var(--griid-on-surface-variant);
-  font-family: var(--griid-font-body);
-  font-size: var(--griid-fs-label-xs);
-  line-height: var(--griid-lh-label-xs);
-}
-
-.reactionSummary > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-
-.summaryComments {
-  margin-left: auto;
-  color: var(--griid-text-muted);
-}
-
-.reactionGroup {
-  position: relative;
-}
-
-.reactionPicker {
+.heartBurst {
   position: absolute;
-  bottom: calc(100% + 12px);
-  left: 0;
-  z-index: 6;
-  display: flex;
-  width: max-content;
-  max-width: calc(100vw - 24px);
-  align-items: center;
-  justify-content: center;
-  gap: clamp(3px, 0.95vw, 7px);
-  padding: clamp(8px, 2.2vw, 12px) clamp(9px, 2.8vw, 14px);
-  border: 1px solid color-mix(in srgb, var(--griid-outline-variant) 62%, transparent);
-  border-radius: var(--griid-radius-pill);
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--griid-surface-high) 92%, white) 0%,
-      var(--griid-surface-high) 48%,
-      color-mix(in srgb, var(--griid-surface-high) 86%, black) 100%
-    );
-  box-shadow:
-    0 18px 38px rgba(0, 0, 0, 0.38),
-    0 4px 10px rgba(0, 0, 0, 0.18),
-    inset 0 2px 3px rgba(255, 255, 255, 0.16),
-    inset 0 -3px 6px rgba(0, 0, 0, 0.4);
-  transform-origin: left bottom;
-  animation: reactionPop 170ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
-}
-
-.reactionChoice {
-  --reaction-tone: var(--griid-reaction-blue);
-  position: relative;
-  display: inline-grid;
-  width: clamp(32px, 10.2vw, 43px);
-  height: clamp(32px, 10.2vw, 43px);
-  flex: 0 0 auto;
+  top: 50%;
+  left: 50%;
+  z-index: 4;
+  display: grid;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--griid-outline-variant) 68%, transparent);
-  border-radius: 50%;
-  background:
-    radial-gradient(100% 80% at 30% 0%, rgba(255, 255, 255, 0.32) 0%, transparent 58%),
-    linear-gradient(
-      145deg,
-      color-mix(in srgb, var(--reaction-tone) 17%, var(--griid-surface-high)) 0%,
-      var(--griid-surface-high) 58%,
-      color-mix(in srgb, var(--griid-surface-high) 78%, black) 100%
-    );
-  box-shadow:
-    0 5px 8px rgba(0, 0, 0, 0.4),
-    inset 0 2px 3px rgba(255, 255, 255, 0.28),
-    inset 0 -3px 4px rgba(0, 0, 0, 0.36);
-  cursor: pointer;
-  transform: translateY(0);
-  transition:
-    transform 150ms cubic-bezier(0.22, 0.8, 0.24, 1),
-    box-shadow 150ms ease,
-    border-color 150ms ease,
-    background 150ms ease;
-}
-
-.reactionChoice::before {
-  position: absolute;
-  top: 13%;
-  left: 18%;
-  width: 44%;
-  height: 27%;
-  border-radius: 50%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.48), transparent);
-  content: "";
-  filter: blur(2px);
-  opacity: 0.85;
+  color: var(--griid-error);
+  filter: drop-shadow(0 6px 16px color-mix(in srgb, var(--griid-error) 34%, transparent));
   pointer-events: none;
+  animation: heartBurst 640ms cubic-bezier(0.18, 0.8, 0.24, 1) both;
 }
 
-.reactionChoice::after {
-  position: absolute;
-  inset: -4px;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  content: "";
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 150ms ease;
+@keyframes heartActivate {
+  0% { transform: scale(0.55) rotate(-8deg); }
+  38% { transform: translateY(-2px) scale(1.28) rotate(5deg); }
+  65% { transform: translateY(0) scale(0.94) rotate(-2deg); }
+  82% { transform: translateY(-1px) scale(1.08); }
+  100% { transform: translateY(-1px) scale(1.04); }
 }
 
-.reactionChoice:hover,
-.reactionChoice:focus-visible {
-  background:
-    radial-gradient(100% 80% at 30% 0%, rgba(255, 255, 255, 0.4) 0%, transparent 58%),
-    linear-gradient(
-      145deg,
-      color-mix(in srgb, var(--reaction-tone) 26%, var(--griid-surface-high)) 0%,
-      var(--griid-surface-high) 58%
-    );
-  outline: none;
-  transform: translateY(-7px) scale(1.12);
-  box-shadow:
-    0 12px 15px rgba(0, 0, 0, 0.48),
-    inset 0 2px 3px rgba(255, 255, 255, 0.34),
-    inset 0 -3px 4px rgba(0, 0, 0, 0.32);
-}
-
-.reactionChoice:active {
-  transform: translateY(1px) scale(0.9);
-  box-shadow:
-    0 2px 5px rgba(0, 0, 0, 0.38),
-    inset 0 1px 2px rgba(255, 255, 255, 0.24),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.4);
-}
-
-.reactionChoiceActive {
-  border-color: color-mix(in srgb, var(--griid-primary) 58%, white);
-  background:
-    radial-gradient(100% 80% at 30% 0%, rgba(255, 255, 255, 0.48) 0%, transparent 58%),
-    linear-gradient(
-      145deg,
-      color-mix(in srgb, var(--griid-primary) 68%, white) 0%,
-      var(--griid-primary) 58%,
-      color-mix(in srgb, var(--griid-primary) 72%, black) 100%
-    );
-  box-shadow:
-    0 8px 18px rgba(0, 0, 0, 0.38),
-    inset 0 2px 4px rgba(255, 255, 255, 0.5),
-    inset 0 -3px 5px rgba(0, 0, 0, 0.24);
-  transform: translateY(-4px) scale(1.08);
-  animation: reactionBounce 320ms cubic-bezier(0.2, 0.8, 0.25, 1);
-}
-
-.reactionChoiceActive::after {
-  border-color: color-mix(in srgb, var(--griid-primary) 72%, transparent);
-  opacity: 0.7;
-}
-
-.reactionChoice .reactionGlyph {
-  position: relative;
-  z-index: 1;
-  transform: translateY(1px);
-  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25));
-  transition: transform 150ms cubic-bezier(0.22, 0.8, 0.24, 1);
-}
-
-.reactionChoice:hover .reactionGlyph,
-.reactionChoiceActive .reactionGlyph {
-  transform: translateY(0) scale(1.06);
-}
-
-@keyframes reactionPop {
-  from { opacity: 0; transform: translateY(7px) scale(0.94); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes reactionBounce {
-  0% { transform: scale(0.65); }
-  60% { transform: translateY(-4px) scale(1.22); }
-  100% { transform: translateY(-4px) scale(1.08); }
+@keyframes heartBurst {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.35) rotate(-12deg); }
+  18% { opacity: 1; }
+  38% { transform: translate(-50%, -58%) scale(1.15) rotate(3deg); }
+  70% { opacity: 0.95; transform: translate(-50%, -68%) scale(1) rotate(-2deg); }
+  100% { opacity: 0; transform: translate(-50%, -88%) scale(1.32); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reactionPicker,
-  .reactionChoice,
   .reactionGlyph {
     animation: none;
     transition: none;
   }
 
-  .reactionChoiceActive {
-    transform: translateY(-4px) scale(1.08);
+  .heartBurst {
+    animation: none;
+    opacity: 0;
   }
 }

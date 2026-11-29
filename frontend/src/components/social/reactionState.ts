@@ -91,11 +91,3 @@ export function applyServerReaction(view: ReactionView, server: ServerReactionSt
     breakdown
   };
 }
-
-/**
- * The action bar owns the selected reaction. The summary only needs the other
- * kinds, otherwise the same emoji/count is painted twice after the first tap.
- */
-export function summaryBreakdown(view: ReactionView): ReactionCount[] {
-  return view.breakdown.filter((item) => item.key !== view.reaction);
-}

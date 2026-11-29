@@ -96,6 +96,23 @@ class Settings:
         default_factory=lambda: os.environ.get("LIKES999_UPLOADS_DIR", "").strip()
     )
 
+    #: Directorio privado para media de historias. Si esta vacio se deriva como
+    #: hermano de ``uploads_dir`` (nunca dentro del arbol publico). En produccion
+    #: debe apuntar a una ruta persistente fuera de ``/static/uploads``.
+    story_uploads_dir: str = field(
+        default_factory=lambda: os.environ.get(
+            "LIKES999_STORY_UPLOADS_DIR", ""
+        ).strip()
+    )
+
+    #: Secreto opcional para firmar claves de media de historias. Si no existe,
+    #: se usa ``session_secret`` (obligatorio en produccion).
+    story_media_secret: str = field(
+        default_factory=lambda: os.environ.get(
+            "LIKES999_STORY_MEDIA_SECRET", ""
+        ).strip()
+    )
+
     #: Secret pepper used to HMAC-hash API keys before storage. Mandatory in
     #: production: without it a database leak would expose keys directly.
     api_key_pepper: str = field(

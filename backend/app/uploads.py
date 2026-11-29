@@ -13,6 +13,8 @@ Dos decisiones que no son negociables:
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import logging
 import os
 import re
@@ -25,6 +27,10 @@ logger = logging.getLogger(__name__)
 
 #: Prefijo publico estable. Cambiar el directorio fisico no cambia las URLs.
 PUBLIC_UPLOADS_URL = "/static/uploads"
+
+#: Las historias usan una clave interna, nunca una URL publica. La clave se
+#: firma con HMAC y se resuelve contra el directorio privado en el endpoint.
+STORY_MEDIA_PREFIX = "story-media:"
 
 #: Directorio historico de desarrollo, servido desde el propio arbol.
 DEFAULT_UPLOADS_DIR = Path(__file__).resolve().parent / "static" / "uploads"
@@ -49,6 +55,7 @@ _SIGNATURES: tuple[tuple[bytes, str], ...] = (
 )
 
 _SAFE_STEM = re.compile(r"[^a-z0-9]+")
+_SAFE_FILENAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,120}")
 
 #: Firma de contenedor de video -> extension. Solo se aceptan los formatos que
 #: cualquier movil graba y que un ``<video>`` reproduce sin transcodificar.
@@ -145,12 +152,139 @@ def ensure_uploads_dir() -> Path:
 UPLOADS_DIR = _uploads_path(settings.uploads_dir)
 
 
-def _save(data: bytes, *, filename: str, upload_dir: Path) -> str:
-    """Escribe el archivo y devuelve la URL publica invariante.
+def _story_uploads_path(raw: str | None, public_dir: Path) -> Path:
+    value = (raw or "").strip()
+    if not value:
+        return (public_dir.parent / "story-uploads").resolve()
+    path = Path(value)
+    if not path.is_absolute():
+        raise UploadConfigError(
+            "LIKES999_STORY_UPLOADS_DIR debe ser una ruta absoluta."
+        )
+    path = path.resolve()
+    try:
+        path.relative_to(public_dir.resolve())
+    except ValueError:
+        return path
+    raise UploadConfigError(
+        "LIKES999_STORY_UPLOADS_DIR no puede estar dentro de "
+        "LIKES999_UPLOADS_DIR: el directorio publico no debe servir historias."
+    )
 
-    Un fallo de disco se registra como error operativo y se convierte en
-    :class:`StorageError`; no se confunde con una validacion del archivo.
-    """
+
+def ensure_story_uploads_dir() -> Path:
+    """Crea y valida el directorio privado de historias."""
+    path = STORY_UPLOADS_DIR
+    if not path.is_absolute():
+        raise UploadConfigError(
+            "LIKES999_STORY_UPLOADS_DIR debe ser una ruta absoluta."
+        )
+    try:
+        path.relative_to(UPLOADS_DIR.resolve())
+    except ValueError:
+        prepared = _prepare_uploads_dir(path)
+        try:
+            os.chmod(prepared, 0o700)
+        except OSError as exc:
+            raise UploadConfigError(
+                f"No se pudo restringir el directorio privado {prepared}: {exc}"
+            ) from exc
+        return prepared
+    raise UploadConfigError(
+        "El directorio privado de historias no puede estar dentro del publico."
+    )
+
+
+#: Directorio privado, deliberadamente fuera del arbol servido por
+#: ``/static/uploads``. No se monta en ninguna ruta HTTP: solo lo sirve el
+#: endpoint autenticado de historias.
+STORY_UPLOADS_DIR = _story_uploads_path(settings.story_uploads_dir, UPLOADS_DIR)
+
+
+def _story_media_secret() -> bytes:
+    return (
+        settings.story_media_secret
+        or settings.session_secret
+        or settings.api_key_pepper
+        or "griid-story-media-dev"
+    ).encode("utf-8")
+
+
+def _safe_media_filename(name: str) -> bool:
+    return bool(name) and bool(_SAFE_FILENAME.fullmatch(name)) and name not in {".", ".."}
+
+
+def safe_media_filename(name: str) -> bool:
+    """Valida un nombre plano de media sin permitir rutas ni separadores."""
+    return _safe_media_filename(name)
+
+
+def story_media_signature(user_id: int, filename: str) -> str:
+    message = f"{int(user_id)}:{filename}".encode("utf-8")
+    return hmac.new(_story_media_secret(), message, hashlib.sha256).hexdigest()[:32]
+
+
+def story_media_key(user_id: int, filename: str) -> str:
+    if not _safe_media_filename(filename):
+        raise ValueError("Nombre de media no valido.")
+    return (
+        f"{STORY_MEDIA_PREFIX}{int(user_id)}:{filename}:"
+        f"{story_media_signature(int(user_id), filename)}"
+    )
+
+
+def parse_story_media_key(value: str, *, owner_id: int | None = None) -> str | None:
+    """Devuelve el nombre firmado o ``None`` si la clave no es valida."""
+    if not value.startswith(STORY_MEDIA_PREFIX):
+        return None
+    parts = value[len(STORY_MEDIA_PREFIX):].split(":")
+    if len(parts) != 3:
+        return None
+    raw_owner, filename, signature = parts
+    if not raw_owner.isdigit() or not _safe_media_filename(filename):
+        return None
+    key_owner = int(raw_owner)
+    if owner_id is not None and key_owner != int(owner_id):
+        return None
+    expected = story_media_signature(key_owner, filename)
+    if not hmac.compare_digest(signature, expected):
+        return None
+    return filename
+
+
+def _safe_child(base: Path, filename: str) -> Path | None:
+    if not _safe_media_filename(filename):
+        return None
+    try:
+        root = base.resolve()
+        target = (root / filename).resolve()
+        target.relative_to(root)
+    except (OSError, ValueError):
+        return None
+    return target
+
+
+def story_media_path(
+    media: str,
+    *,
+    owner_id: int | None = None,
+    public_dir: Path | None = None,
+    private_dir: Path | None = None,
+) -> Path | None:
+    """Resuelve una clave privada o una URL publica legacy a un archivo real."""
+    public_root = public_dir or UPLOADS_DIR
+    private_root = private_dir or STORY_UPLOADS_DIR
+    if media.startswith(STORY_MEDIA_PREFIX):
+        filename = parse_story_media_key(media, owner_id=owner_id)
+        return _safe_child(private_root, filename) if filename else None
+    if media.startswith(f"{PUBLIC_UPLOADS_URL}/"):
+        filename = media.rsplit("/", 1)[-1]
+        return _safe_child(public_root, filename)
+    return None
+
+
+def _write(data: bytes, *, filename: str, upload_dir: Path) -> None:
+    """Escribe el archivo; convierte fallos de disco en ``StorageError``."""
     target = upload_dir / filename
     try:
         upload_dir.mkdir(parents=True, exist_ok=True)
@@ -167,6 +301,11 @@ def _save(data: bytes, *, filename: str, upload_dir: Path) -> str:
             getattr(exc, "errno", None),
         )
         raise StorageError() from exc
+
+
+def _save(data: bytes, *, filename: str, upload_dir: Path) -> str:
+    """Escribe el archivo y devuelve la URL publica invariante."""
+    _write(data, filename=filename, upload_dir=upload_dir)
     return f"{PUBLIC_UPLOADS_URL}/{filename}"
 
 
@@ -216,12 +355,7 @@ def safe_stem(raw_name: str) -> str:
     return stem[:32] or "media"
 
 
-def store_image(data: bytes, *, raw_name: str, upload_dir: Path) -> str:
-    """Guarda ``data`` si es una imagen valida y devuelve su URL publica.
-
-    Lanza :class:`UploadError` con un codigo estable para errores de validacion
-    y :class:`StorageError` si falla la escritura en disco.
-    """
+def _store_image_file(data: bytes, *, raw_name: str, upload_dir: Path) -> str:
     if not data:
         raise UploadError("vacio", "El archivo llego vacio.")
 
@@ -239,7 +373,31 @@ def store_image(data: bytes, *, raw_name: str, upload_dir: Path) -> str:
         )
 
     filename = f"{safe_stem(raw_name)}-{secrets.token_hex(8)}.{kind}"
-    return _save(data, filename=filename, upload_dir=upload_dir)
+    _write(data, filename=filename, upload_dir=upload_dir)
+    return filename
+
+
+def store_image(data: bytes, *, raw_name: str, upload_dir: Path) -> str:
+    """Guarda una imagen publica y devuelve su URL invariante."""
+    filename = _store_image_file(data, raw_name=raw_name, upload_dir=upload_dir)
+    return f"{PUBLIC_UPLOADS_URL}/{filename}"
+
+
+def store_story_image(
+    data: bytes, *, raw_name: str, owner_id: int, upload_dir: Path | None = None
+) -> str:
+    """Guarda una imagen en el namespace privado y devuelve una clave firmada."""
+    target_dir = upload_dir or STORY_UPLOADS_DIR
+    filename = _store_image_file(data, raw_name=raw_name, upload_dir=target_dir)
+    try:
+        os.chmod(target_dir / filename, 0o600)
+    except OSError as exc:
+        try:
+            (target_dir / filename).unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise StorageError() from exc
+    return story_media_key(owner_id, filename)
 
 
 def store_video(data: bytes, *, raw_name: str, upload_dir: Path) -> str:

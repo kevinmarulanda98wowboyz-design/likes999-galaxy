@@ -110,6 +110,8 @@ def _restore_settings():
         "max_requests_global_per_hour",
         "allowed_regions",
         "uploads_dir",
+        "story_uploads_dir",
+        "story_media_secret",
         "api_key_pepper",
         "bootstrap_api_key",
         "admin_username",

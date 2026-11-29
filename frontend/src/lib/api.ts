@@ -455,6 +455,14 @@ export const api = {
     form.append("file", file);
     return apiRequest<{ url: string }>("/uploads/image", { method: "POST", body: form });
   },
+  uploadStoryImage: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return apiRequest<{ media_key: string }>("/uploads/story-image", {
+      method: "POST",
+      body: form
+    });
+  },
   uploadVideo: (file: File) => {
     const form = new FormData();
     form.append("file", file);

@@ -248,6 +248,7 @@ def _startup() -> None:
 
     try:
         uploads.ensure_uploads_dir()
+        uploads.ensure_story_uploads_dir()
     except uploads.UploadConfigError as exc:
         logger.error("Configuracion de uploads invalida: %s", exc)
         raise RuntimeError("Configuracion de uploads invalida.") from exc

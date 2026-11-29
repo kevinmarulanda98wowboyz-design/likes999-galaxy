@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from typing import Iterator
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -81,6 +82,8 @@ from .sessions import (
 
 ACCOUNT_COOKIE = "likes999_user"
 UPLOADS_DIR = uploads.UPLOADS_DIR
+STORY_UPLOADS_DIR = uploads.STORY_UPLOADS_DIR
+STORY_MEDIA_URL = "/api/v2/stories/{story_id}/media"
 STORY_TTL = dt.timedelta(hours=24)
 TOURNAMENT_STATUSES = {"draft", "open", "closed", "live", "finished", "cancelled"}
 TICKET_STATUSES = {"open", "pending", "resolved", "closed"}
@@ -132,6 +135,14 @@ def _valid_upload_url(value: str) -> bool:
     if not name or name in {".", ".."} or "/" in name or "\\" in name:
         return False
     return (UPLOADS_DIR / name).is_file()
+
+
+def _valid_story_media(value: str, *, owner_id: int) -> bool:
+    filename = uploads.parse_story_media_key(value, owner_id=owner_id)
+    if filename is None:
+        return False
+    path = uploads.story_media_path(value, owner_id=owner_id)
+    return bool(path and path.is_file())
 
 
 def _clean_text(raw: object, *, limit: int, label: str = "El texto") -> str:
@@ -650,10 +661,15 @@ def _story_card(session: Session, story: Story, viewer: User | None) -> dict:
             )
         ).scalar_one_or_none()
     )
+    media = str(story.media_url or "")
+    if media.startswith(uploads.STORY_MEDIA_PREFIX) or media.startswith(
+        f"{uploads.PUBLIC_UPLOADS_URL}/"
+    ):
+        media = STORY_MEDIA_URL.format(story_id=int(story.id))
     return {
         "id": int(story.id),
         "body": story.body or "",
-        "media_url": story.media_url or "",
+        "media_url": media,
         "created_at": _iso(story.created_at),
         "expires_at": _iso(story.expires_at),
         "viewed": viewed,
@@ -1787,8 +1803,12 @@ def create_story(
         raise _error("vacia", "La historia necesita texto o una imagen.", 422)
     if body:
         body = _clean_text(body, limit=280, label="La historia")
-    if media and not (media.startswith("/static/uploads/") and ".." not in media):
-        raise _error("media_invalida", "La imagen debe ser un archivo subido a GRIID.", 422)
+    if media and not _valid_story_media(media, owner_id=auth.user.id):
+        raise _error(
+            "media_invalida",
+            "La imagen debe ser una subida privada de historia de esta cuenta.",
+            422,
+        )
     story = Story(
         user_id=auth.user.id,
         body=body,
@@ -1818,6 +1838,36 @@ def view_story(
         session.add(StoryView(story_id=story.id, user_id=auth.user.id, viewed_at=_utcnow()))
         session.commit()
     return {"ok": True}
+
+
+@router.get("/stories/{story_id}/media")
+def story_media(
+    story_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> FileResponse:
+    story = session.get(Story, int(story_id))
+    if (
+        story is None
+        or story.deleted_at is not None
+        or _aware(story.expires_at) <= _utcnow()
+    ):
+        raise _error("no_encontrada", "La historia ya no esta disponible.", 404)
+    auth = optional_user(request, session)
+    viewer = auth.user if auth else None
+    if not _can_view_story(session, story, viewer):
+        raise _error("no_encontrada", "La historia ya no esta disponible.", 404)
+    media = str(story.media_url or "")
+    path = uploads.story_media_path(media, owner_id=story.user_id)
+    if not media or path is None or not path.is_file():
+        raise _error("no_encontrada", "La historia ya no esta disponible.", 404)
+    return FileResponse(
+        path,
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.delete("/stories/{story_id}")
@@ -1855,6 +1905,29 @@ async def upload_image(
     except uploads.UploadError as exc:
         raise _error(exc.code, exc.message, 422) from exc
     return {"ok": True, "url": url}
+
+
+@router.post("/uploads/story-image")
+async def upload_story_image(
+    request: Request,
+    file: UploadFile = File(...),
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "upload", 20)
+    data = await file.read()
+    try:
+        media_key = uploads.store_story_image(
+            data,
+            raw_name=file.filename or "",
+            owner_id=auth.user.id,
+            upload_dir=STORY_UPLOADS_DIR,
+        )
+    except uploads.StorageError:
+        raise _error("almacenamiento", "No se pudo guardar el archivo.", 503)
+    except uploads.UploadError as exc:
+        raise _error(exc.code, exc.message, 422) from exc
+    return {"ok": True, "media_key": media_key}
 
 
 @router.post("/uploads/video")

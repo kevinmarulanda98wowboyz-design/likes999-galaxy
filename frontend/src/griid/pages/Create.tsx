@@ -128,7 +128,7 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
       const finalBody = extras.join("\n").slice(0, mode === "story" ? 280 : 500);
       if (mode === "story") {
         let media_url = "";
-        if (file) media_url = (await api.uploadImage(file)).url;
+        if (file) media_url = (await api.uploadStoryImage(file)).media_key;
         await api.createStory({ body: finalBody, media_url });
         push("Historia publicada.", "success");
         navigate("/");

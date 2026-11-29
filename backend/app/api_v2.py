@@ -661,14 +661,40 @@ def _story_card(session: Session, story: Story, viewer: User | None) -> dict:
     }
 
 
+def _can_view_story(session: Session, story: Story, viewer: User | None) -> bool:
+    author = session.get(User, story.user_id)
+    if author is None:
+        return False
+    if not author.is_private:
+        return True
+    if viewer is None:
+        return False
+    if author.id == viewer.id:
+        return True
+    return social_graph.is_following(
+        session, follower_id=viewer.id, followee_id=author.id
+    )
+
+
 def _active_stories(session: Session, viewer: User | None, *, limit: int = 40) -> list[dict]:
     now = _utcnow()
+    conditions = [Story.deleted_at.is_(None), Story.expires_at > now]
+    if viewer is None:
+        conditions.append(User.is_private.is_(False))
+    else:
+        conditions.append(
+            or_(
+                User.is_private.is_(False),
+                User.id == viewer.id,
+                User.id.in_(
+                    select(Follow.followee_id).where(Follow.follower_id == viewer.id)
+                ),
+            )
+        )
     rows = session.execute(
         select(Story)
-        .where(
-            Story.deleted_at.is_(None),
-            Story.expires_at > now,
-        )
+        .join(User, User.id == Story.user_id)
+        .where(*conditions)
         .order_by(Story.created_at.desc())
         .limit(max(1, min(int(limit), 100)))
     ).scalars()
@@ -1785,6 +1811,8 @@ def view_story(
     story = session.get(Story, int(story_id))
     if story is None or story.deleted_at is not None or _aware(story.expires_at) <= _utcnow():
         raise _error("no_encontrada", "La historia ya no esta disponible.", 404)
+    if not _can_view_story(session, story, auth.user):
+        raise _error("no_encontrada", "La historia ya no esta disponible.", 404)
     existing = session.get(StoryView, (story.id, auth.user.id))
     if existing is None:
         session.add(StoryView(story_id=story.id, user_id=auth.user.id, viewed_at=_utcnow()))
@@ -1802,6 +1830,8 @@ def delete_story(
     if story is None:
         raise _error("no_encontrada", "La historia no existe.", 404)
     if story.user_id != auth.user.id and not auth.user.is_moderator:
+        if not _can_view_story(session, story, auth.user):
+            raise _error("no_encontrada", "La historia no existe.", 404)
         raise _error("no_permitido", "No puedes borrar esa historia.", 403)
     story.deleted_at = _utcnow()
     _audit(session, actor_id=auth.user.id, action="story.delete", target_type="story", target_id=story.id)

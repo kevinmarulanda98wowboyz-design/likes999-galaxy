@@ -6,9 +6,12 @@ account/session/CSRF paths. They do not mock services.
 
 from __future__ import annotations
 
+import datetime as dt
+
 from fastapi.testclient import TestClient
 import pytest
 
+from app.db import Story
 from app.main import app
 
 
@@ -623,3 +626,140 @@ def test_clan_tag_is_unique_and_owner_can_delete_space(client):
     deleted = client.delete(f"/api/v2/spaces/{group_id}", headers=_headers(owner["csrf"]))
     assert deleted.status_code == 200, deleted.text
     assert client.get(f"/api/v2/spaces/{group_id}").status_code == 404
+
+
+def test_private_stories_are_only_visible_to_owner_and_followers(client):
+    author = _register(client, "private-story@example.com", "Privado")
+    _register(client, "private-viewer@example.com", "Visitante")
+    author_id = author["user"]["id"]
+
+    client.cookies.clear()
+    author = client.post(
+        "/api/v2/auth/login",
+        json={"email": "private-story@example.com", "password": "clave-segura-123"},
+    ).json()
+    private = client.patch(
+        "/api/v2/account",
+        json={"is_private": True},
+        headers=_headers(author["csrf"]),
+    )
+    assert private.status_code == 200, private.text
+
+    story = client.post(
+        "/api/v2/stories",
+        json={"body": "Historia solo para seguidores"},
+        headers=_headers(author["csrf"]),
+    )
+    assert story.status_code == 201, story.text
+    story_id = story.json()["story"]["id"]
+
+    own_view = client.post(
+        f"/api/v2/stories/{story_id}/view",
+        headers=_headers(author["csrf"]),
+    )
+    assert own_view.status_code == 200, own_view.text
+
+    own = client.get("/api/v2/stories").json()["items"]
+    assert any(item["body"] == "Historia solo para seguidores" for item in own)
+    own_profile = client.get(f"/api/v2/profiles/{author_id}").json()
+    assert own_profile["restricted"] is False
+    assert any(item["body"] == "Historia solo para seguidores" for item in own_profile["stories"])
+
+    client.cookies.clear()
+    guest = client.get("/api/v2/stories").json()["items"]
+    assert all(item["body"] != "Historia solo para seguidores" for item in guest)
+    guest_profile = client.get(f"/api/v2/profiles/{author_id}").json()
+    assert guest_profile["restricted"] is True
+    assert guest_profile["stories"] == []
+
+    viewer = client.post(
+        "/api/v2/auth/login",
+        json={"email": "private-viewer@example.com", "password": "clave-segura-123"},
+    ).json()
+    outsider = client.get("/api/v2/stories").json()["items"]
+    assert all(item["body"] != "Historia solo para seguidores" for item in outsider)
+    outsider_profile = client.get(f"/api/v2/profiles/{author_id}").json()
+    assert outsider_profile["restricted"] is True
+    assert outsider_profile["stories"] == []
+    outsider_view = client.post(
+        f"/api/v2/stories/{story_id}/view",
+        headers=_headers(viewer["csrf"]),
+    )
+    assert outsider_view.status_code == 404, outsider_view.text
+    outsider_delete = client.delete(
+        f"/api/v2/stories/{story_id}",
+        headers=_headers(viewer["csrf"]),
+    )
+    assert outsider_delete.status_code == 404, outsider_delete.text
+
+    followed = client.post(
+        f"/api/v2/profiles/{author_id}/follow",
+        headers=_headers(viewer["csrf"]),
+    )
+    assert followed.status_code == 200, followed.text
+    follower = client.get("/api/v2/stories").json()["items"]
+    assert any(item["body"] == "Historia solo para seguidores" for item in follower)
+    follower_profile = client.get(f"/api/v2/profiles/{author_id}").json()
+    assert follower_profile["restricted"] is False
+    assert any(item["body"] == "Historia solo para seguidores" for item in follower_profile["stories"])
+    follower_view = client.post(
+        f"/api/v2/stories/{story_id}/view",
+        headers=_headers(viewer["csrf"]),
+    )
+    assert follower_view.status_code == 200, follower_view.text
+    follower_delete = client.delete(
+        f"/api/v2/stories/{story_id}",
+        headers=_headers(viewer["csrf"]),
+    )
+    assert follower_delete.status_code == 403, follower_delete.text
+
+
+def test_expired_stories_are_not_active_or_viewable(client, session):
+    author = _register(client, "expired-story@example.com", "Expirado")
+    story = client.post(
+        "/api/v2/stories",
+        json={"body": "Historia que expira"},
+        headers=_headers(author["csrf"]),
+    )
+    assert story.status_code == 201, story.text
+    story_id = story.json()["story"]["id"]
+
+    row = session.get(Story, story_id)
+    assert row is not None
+    row.expires_at = dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=1)
+    session.commit()
+
+    active = client.get("/api/v2/stories").json()["items"]
+    assert all(item["id"] != story_id for item in active)
+    viewed = client.post(
+        f"/api/v2/stories/{story_id}/view",
+        headers=_headers(author["csrf"]),
+    )
+    assert viewed.status_code == 404, viewed.text
+
+
+def test_public_profile_stories_are_visible_to_guests_and_other_users(client):
+    author = _register(client, "public-story@example.com", "Publico")
+    story = client.post(
+        "/api/v2/stories",
+        json={"body": "Historia publica"},
+        headers=_headers(author["csrf"]),
+    )
+    assert story.status_code == 201, story.text
+    story_id = story.json()["story"]["id"]
+
+    client.cookies.clear()
+    guest_profile = client.get(f"/api/v2/profiles/{author['user']['id']}").json()
+    assert guest_profile["restricted"] is False
+    assert any(item["id"] == story_id for item in guest_profile["stories"])
+    assert any(item["id"] == story_id for item in client.get("/api/v2/stories").json()["items"])
+
+    viewer = _register(client, "public-viewer@example.com", "Lector")
+    viewer_profile = client.get(f"/api/v2/profiles/{author['user']['id']}").json()
+    assert viewer_profile["restricted"] is False
+    assert any(item["id"] == story_id for item in viewer_profile["stories"])
+    viewed = client.post(
+        f"/api/v2/stories/{story_id}/view",
+        headers=_headers(viewer["csrf"]),
+    )
+    assert viewed.status_code == 200, viewed.text

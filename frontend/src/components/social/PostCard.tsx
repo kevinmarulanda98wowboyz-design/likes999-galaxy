@@ -48,34 +48,6 @@ function authorContext(post: Post): string {
   return post.author.handle ? `@${post.author.handle}` : "Miembro GRIID";
 }
 
-function HeartIcon({
-  size = 20,
-  filled = false,
-  className
-}: {
-  size?: number;
-  filled?: boolean;
-  className?: string;
-}) {
-  return (
-    <svg
-      className={className}
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill={filled ? "currentColor" : "none"}
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78Z" />
-    </svg>
-  );
-}
-
 export function PostCard({
   post,
   onChange,
@@ -423,7 +395,7 @@ export function PostCard({
 
       {heartBurst ? (
         <span key={heartBurst} className={styles.heartBurst} aria-hidden="true">
-          <HeartIcon size={96} filled />
+          <Icon name="favorite" size={96} filled />
         </span>
       ) : null}
 
@@ -431,19 +403,15 @@ export function PostCard({
         <div className={styles.actionGroup}>
           <button
             type="button"
-            className={`${styles.action} ${styles.reactionAction} ${liked ? styles.liked : ""}`.trim()}
+            className={`${styles.action} ${liked ? styles.liked : ""}`.trim()}
             onClick={toggleLike}
             disabled={busy === "react"}
-            aria-label="Me gusta"
+            aria-label={liked ? "Quitar me gusta" : "Me gusta"}
             aria-pressed={liked}
-            title={liked ? "Quitar Me gusta" : "Me gusta"}
             data-testid="like-button"
           >
-            <span className={styles.heartShell}>
-              <HeartIcon size={21} filled={liked} className={styles.reactionGlyph} />
-            </span>
-            <span className={styles.actionLabel}>Me gusta</span>
-            <span className={styles.reactionCount}>{formatCount(likes)}</span>
+            <Icon name="favorite" size={20} filled={liked} />
+            <span>{formatCount(likes)}</span>
           </button>
           <button type="button" className={styles.action} onClick={openCommentSheet} aria-label="Ver comentarios">
             <Icon name="chat_bubble" size={20} />

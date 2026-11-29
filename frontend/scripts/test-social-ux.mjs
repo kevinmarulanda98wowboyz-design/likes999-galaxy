@@ -10,6 +10,7 @@ import {
 import { uniqueById } from "../src/lib/collections.ts";
 import { nextNavVisibility } from "../src/design-system/components/navigation/smartNav.ts";
 import { buildThreads, commentPage } from "../src/features/social/commentThreads.ts";
+import { groupStories } from "../src/components/social/storyGroups.ts";
 
 const like = { key: "like", label: "Me gusta", emoji: "old", tone: "#2D8CFF", count: 1 };
 const love = { key: "love", label: "Me encanta", emoji: "old", tone: "#F2536D", count: 2 };
@@ -167,3 +168,58 @@ function renderedCommentIds({ threads, orphanReplies }) {
     ...orphanReplies.map((item) => item.id)
   ];
 }
+
+function storyAuthor(id, name) {
+  return {
+    id,
+    display_name: name,
+    handle: name.toLowerCase(),
+    avatar: "",
+    is_verified: false,
+    followers_count: 0,
+    following_count: 0,
+    likes_received_count: 0
+  };
+}
+
+function story(id, author, createdAt, viewed = false, mediaUrl = "") {
+  return {
+    id,
+    body: `Historia ${id}`,
+    media_url: mediaUrl,
+    created_at: createdAt,
+    expires_at: "2026-11-30T00:00:00Z",
+    viewed,
+    author
+  };
+}
+
+test("stories group by author with newest first and real media preview", () => {
+  const ana = storyAuthor(1, "Ana");
+  const luis = storyAuthor(2, "Luis");
+  const groups = groupStories([
+    story(1, ana, "2026-11-29T10:00:00Z", false, "/static/uploads/a.jpg"),
+    story(2, luis, "2026-11-29T12:00:00Z", true, "/static/uploads/l.jpg"),
+    story(3, ana, "2026-11-29T14:00:00Z", true, "/static/uploads/a2.jpg")
+  ]);
+
+  assert.deepEqual(groups.map((group) => group.author.id), [1, 2]);
+  assert.deepEqual(groups[0].stories.map((item) => item.id), [3, 1]);
+  assert.equal(groups[0].preview, "/static/uploads/a2.jpg");
+  assert.equal(groups[0].viewed, false);
+  assert.equal(groups[0].unviewed, 1);
+  assert.equal(groups[1].viewed, true);
+  assert.equal(groups[1].unviewed, 0);
+});
+
+test("stories grouping keeps one bubble per author and handles empty input", () => {
+  const ana = storyAuthor(7, "Nova");
+  const groups = groupStories([
+    story(10, ana, "2026-11-29T09:00:00Z"),
+    story(11, ana, "2026-11-29T09:30:00Z")
+  ]);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].stories.length, 2);
+  assert.equal(groups[0].preview, "");
+  assert.deepEqual(groupStories([]), []);
+});

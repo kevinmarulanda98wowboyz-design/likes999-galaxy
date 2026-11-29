@@ -1,0 +1,260 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type TouchEvent as ReactTouchEvent
+} from "react";
+import { createPortal } from "react-dom";
+import { api, avatarFor, relative, type Story } from "../../lib/api";
+import { useSession } from "../../lib/session";
+import { GriidAvatar } from "../../design-system";
+import { Icon } from "../foundation/Icon";
+import styles from "./StoryViewer.module.css";
+
+const STORY_DURATION = 6000;
+
+type StoryViewerProps = {
+  stories: Story[];
+  initialStoryId?: number;
+  onClose: () => void;
+  onViewed?: (story: Story) => void;
+};
+
+export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: StoryViewerProps) {
+  const { user } = useSession();
+  const initialIndex = Math.max(0, stories.findIndex((story) => story.id === initialStoryId));
+  const [index, setIndex] = useState(initialIndex);
+  const [progress, setProgress] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const viewedRef = useRef(new Set<number>());
+  const closeRef = useRef(onClose);
+  const totalRef = useRef(stories.length);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const viewerRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
+  closeRef.current = onClose;
+  totalRef.current = stories.length;
+
+  const goPrevious = useCallback(() => {
+    setPaused(false);
+    setIndex((current) => Math.max(0, current - 1));
+    setProgress(0);
+  }, []);
+
+  const goNext = useCallback(() => {
+    setPaused(false);
+    setIndex((current) => {
+      if (current >= totalRef.current - 1) {
+        closeRef.current();
+        return current;
+      }
+      return current + 1;
+    });
+    setProgress(0);
+  }, []);
+
+  const current = stories[index];
+
+  useEffect(() => {
+    setIndex((currentIndex) => Math.min(currentIndex, Math.max(0, stories.length - 1)));
+  }, [stories.length]);
+
+  useEffect(() => {
+    if (!current || !user || current.viewed || viewedRef.current.has(current.id)) return;
+    viewedRef.current.add(current.id);
+    void api.viewStory(current.id)
+      .then(() => onViewed?.({ ...current, viewed: true }))
+      .catch(() => undefined);
+  }, [current, onViewed, user]);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduceMotion(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (!current || paused || reduceMotion) return;
+    const startedAt = performance.now() - progress * STORY_DURATION;
+    let frame = 0;
+    const tick = (now: number) => {
+      const next = Math.min(1, (now - startedAt) / STORY_DURATION);
+      setProgress(next);
+      if (next >= 1) {
+        goNext();
+        return;
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [current, goNext, paused, reduceMotion]);
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeButtonRef.current?.focus({ preventScroll: true });
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      previousFocusRef.current?.focus?.({ preventScroll: true });
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeRef.current();
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        goPrevious();
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        goNext();
+      } else if (event.key === " ") {
+        event.preventDefault();
+        setPaused((value) => !value);
+      } else if (event.key === "Tab") {
+        const focusable = Array.from(
+          viewerRef.current?.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+          ) ?? []
+        );
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (!first || !last) return;
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [goNext, goPrevious]);
+
+  if (!current) return null;
+
+  const pauseOnPress = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if ((event.target as Element | null)?.closest("button, a")) return;
+    setPaused(true);
+  };
+
+  const resumeOnRelease = () => setPaused(false);
+
+  const onTouchStart = (event: ReactTouchEvent<HTMLDivElement>) => {
+    if ((event.target as Element | null)?.closest("button, a")) return;
+    const touch = event.touches[0];
+    touchStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
+  };
+
+  const onTouchEnd = (event: ReactTouchEvent<HTMLDivElement>) => {
+    const start = touchStart.current;
+    touchStart.current = null;
+    const touch = event.changedTouches[0];
+    if (!start || !touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) {
+      if (dx < 0) goNext();
+      else goPrevious();
+    } else if (dy > 80 && Math.abs(dy) > Math.abs(dx)) {
+      onClose();
+    }
+  };
+
+  return createPortal(
+    <div
+      className={styles.scrim}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Historia de ${current.author.display_name}`}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={viewerRef}
+        className={styles.viewer}
+        data-testid="story-viewer"
+        onPointerDown={pauseOnPress}
+        onPointerUp={resumeOnRelease}
+        onPointerLeave={resumeOnRelease}
+        onPointerCancel={resumeOnRelease}
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+      >
+        <div className={styles.progress} aria-hidden="true" data-testid="story-progress">
+          {stories.map((story, storyIndex) => (
+            <span key={story.id} className={styles.progressTrack}>
+              <span
+                className={styles.progressValue}
+                data-testid="story-progress-value"
+                style={{ width: `${storyIndex < index ? 100 : storyIndex === index ? progress * 100 : 0}%` }}
+              />
+            </span>
+          ))}
+        </div>
+
+        <header className={styles.head}>
+          <GriidAvatar
+            src={avatarFor(current.author)}
+            alt={`Avatar de ${current.author.display_name}`}
+            size={40}
+            ring={current.author.is_verified ? "gold" : "muted"}
+          />
+          <div className={styles.identity}>
+            <strong>{current.author.display_name}</strong>
+            <span>{relative(current.created_at)}</span>
+          </div>
+          <span className={styles.counter} aria-label={`Historia ${index + 1} de ${stories.length}`}>{index + 1} / {stories.length}</span>
+          {paused ? <span className={styles.paused}>Pausa</span> : null}
+          <button ref={closeButtonRef} type="button" className={styles.close} onClick={onClose} aria-label="Cerrar historia">
+            <Icon name="close" size={21} />
+          </button>
+        </header>
+
+        <div className={styles.stage}>
+          {current.media_url ? (
+            <img className={styles.media} src={current.media_url} alt="" />
+          ) : (
+            <p className={styles.textStory}>{current.body || "Historia de GRIID"}</p>
+          )}
+          <div className={styles.stageShade} aria-hidden="true" />
+          {current.body && current.media_url ? <p className={styles.caption}>{current.body}</p> : null}
+        </div>
+
+        <button
+          type="button"
+          className={`${styles.nav} ${styles.previous}`}
+          onClick={goPrevious}
+          disabled={index === 0}
+          aria-label="Historia anterior"
+        >
+          <Icon name="chevron_left" size={26} />
+        </button>
+        <button
+          type="button"
+          className={`${styles.nav} ${styles.next}`}
+          onClick={goNext}
+          disabled={index === stories.length - 1}
+          aria-label="Historia siguiente"
+        >
+          <Icon name="chevron_right" size={26} />
+        </button>
+      </div>
+    </div>,
+    document.body
+  );
+}

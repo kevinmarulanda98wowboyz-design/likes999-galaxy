@@ -12,6 +12,7 @@ import { CommunityPage } from "./features/community/CommunityPage";
 import { CreateChooserPage } from "./features/create/CreateChooserPage";
 import { ProfilePage, ProfileConnectionsPage } from "./features/profile/ProfilePage";
 import { EditProfilePage } from "./features/profile/EditProfilePage";
+import { StoriesPage } from "./features/stories/StoriesPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { ServicesHubPage } from "./features/services/ServicesHubPage";
 import { MessagesPage, SpaceChatPage } from "./features/messages/MessagesPage";
@@ -101,6 +102,7 @@ export default function App() {
             <Route index element={<HomePage />} />
             <Route path="comunidad" element={<CommunityPage />} />
             <Route path="comunidad/personas" element={<RedirectWithSearch to="/directorio" />} />
+            <Route path="historias" element={<StoriesPage />} />
             <Route path="explorar" element={<VideoExplorePage />} />
             <Route path="explorar/buscar" element={<VideoExplorePage />} />
             <Route path="explorar/publicaciones" element={<Navigate to="/explorar" replace />} />

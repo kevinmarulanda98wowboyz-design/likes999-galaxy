@@ -1,55 +1,51 @@
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, avatarFor, relative, type Story } from "../../lib/api";
+import { avatarFor, type Story } from "../../lib/api";
 import { useSession } from "../../lib/session";
-import { Avatar } from "../brand/Avatar";
 import { Icon } from "../foundation/Icon";
+import { StoryViewer } from "./StoryViewer";
+import { groupStories, type StoryGroup } from "./storyGroups";
 import styles from "./StoryRail.module.css";
 
 const RINGS = [styles.ringGold, styles.ringViolet, styles.ringCyan] as const;
 
+type OpenGroup = {
+  group: StoryGroup;
+  initialId: number;
+};
+
 export function StoryRail({
   stories,
   onCreate,
-  onViewed
+  onViewed,
+  title = "Historias de Escuadra"
 }: {
   stories: Story[];
   onCreate?: () => void;
   onViewed?: (story: Story) => void;
+  title?: string;
 }) {
   const { user } = useSession();
-  const [open, setOpen] = useState<Story | null>(null);
+  const viewerId = user?.id;
+  const titleId = useId();
+  const [openGroup, setOpenGroup] = useState<OpenGroup | null>(null);
+  const groups = groupStories(stories);
 
   useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+    setOpenGroup(null);
+  }, [viewerId]);
 
-  const view = (story: Story) => {
-    setOpen(story);
-    if (!story.viewed) {
-      void api.viewStory(story.id)
-        .then(() => onViewed?.({ ...story, viewed: true }))
-        .catch(() => undefined);
-    }
+  const open = (group: StoryGroup) => {
+    const initial = group.stories.find((story) => !story.viewed) ?? group.stories[0];
+    if (!initial) return;
+    setOpenGroup({ group, initialId: initial.id });
   };
 
-  const storyImage = (story: Story) => avatarFor(story.author);
-
   return (
-    <section className={styles.wrap} aria-labelledby="griid-stories-title">
+    <section className={styles.wrap} aria-labelledby={titleId} data-testid="story-rail">
       <div className={styles.headingRow}>
-        <h2 id="griid-stories-title" className={styles.heading}>
-          Historias de Escuadra
-        </h2>
-        <Link to="/comunidad" className={styles.allLink}>
-          Ver todas
-        </Link>
+        <h2 id={titleId} className={styles.heading}>{title}</h2>
+        <Link to="/historias" className={styles.allLink}>Ver todas</Link>
       </div>
 
       <div className={styles.track} aria-label="Historias activas">
@@ -67,29 +63,37 @@ export function StoryRail({
           </button>
         ) : null}
 
-        {stories.map((story, index) => (
+        {groups.map((group, index) => (
           <button
-            key={story.id}
+            key={group.key}
             type="button"
             className={styles.item}
-            onClick={() => view(story)}
-            aria-label={`Abrir historia de ${story.author.display_name}`}
+            data-testid={`story-group-${group.author.id}`}
+            onClick={() => open(group)}
+            aria-label={`Abrir ${group.stories.length === 1 ? "la historia" : `las ${group.stories.length} historias`} de ${group.author.display_name}`}
           >
-            <span className={`${styles.ring} ${story.viewed ? styles.ringViewed : RINGS[index % RINGS.length]}`.trim()}>
+            <span className={`${styles.ring} ${group.viewed ? styles.ringViewed : RINGS[index % RINGS.length]}`.trim()}>
               <span className={styles.imageWrap}>
-                <img className={styles.image} src={storyImage(story)} alt="" />
+                <img
+                  className={styles.image}
+                  src={group.preview || avatarFor(group.author)}
+                  alt=""
+                />
               </span>
-              {!story.viewed ? (
+              {group.unviewed > 0 ? (
                 <span className={styles.addBadge} aria-hidden="true">
                   <Icon name="local_fire_department" size={12} />
                 </span>
               ) : null}
+              {group.stories.length > 1 ? (
+                <span className={styles.countBadge} aria-hidden="true">{group.stories.length}</span>
+              ) : null}
             </span>
-            <span className={`${styles.name} ${story.viewed ? styles.mutedName : ""}`.trim()}>{story.author.display_name}</span>
+            <span className={`${styles.name} ${group.viewed ? styles.mutedName : ""}`.trim()}>{group.author.display_name}</span>
           </button>
         ))}
 
-        {!stories.length ? (
+        {!groups.length ? (
           <div className={styles.empty}>
             <span className={styles.emptyStrong}>Sé el primero en publicar</span>
             <span className={styles.emptyText}>Comparte una jugada real con la comunidad.</span>
@@ -97,41 +101,14 @@ export function StoryRail({
         ) : null}
       </div>
 
-      {open
-        ? createPortal(
-            <div
-              className={styles.viewerScrim}
-              role="dialog"
-              aria-modal="true"
-              aria-label={`Historia de ${open.author.display_name}`}
-              onMouseDown={(event) => {
-                if (event.target === event.currentTarget) setOpen(null);
-              }}
-            >
-              <div className={styles.viewer}>
-                <div className={styles.viewerHead}>
-                  <Avatar user={open.author} size={40} ring="gold" />
-                  <div className={styles.viewerIdentity}>
-                    <p className={styles.viewerName}>{open.author.display_name}</p>
-                    <p className={styles.viewerTime}>{relative(open.created_at)}</p>
-                  </div>
-                  <button type="button" className={styles.close} onClick={() => setOpen(null)} aria-label="Cerrar historia">
-                    <Icon name="close" size={20} />
-                  </button>
-                </div>
-                <div className={styles.viewerMedia}>
-                  {open.media_url ? (
-                    <img className={styles.viewerImage} src={open.media_url} alt="" />
-                  ) : (
-                    <div className={styles.viewerText}>{open.body || "Historia de GRIID"}</div>
-                  )}
-                </div>
-                {open.body && open.media_url ? <p className={styles.viewerBody}>{open.body}</p> : null}
-              </div>
-            </div>,
-            document.body
-          )
-        : null}
+      {openGroup ? (
+        <StoryViewer
+          stories={openGroup.group.stories}
+          initialStoryId={openGroup.initialId}
+          onClose={() => setOpenGroup(null)}
+          onViewed={onViewed}
+        />
+      ) : null}
     </section>
   );
 }

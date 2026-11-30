@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sqlite3
 import sys
 from pathlib import Path
 
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -20,8 +22,74 @@ from app import db, story_media_migration, uploads  # noqa: E402
 from app.db import Story, User  # noqa: E402
 
 
+#: Tables the preflight reads. A valid database must contain all of them.
+REQUIRED_TABLES = frozenset({"users", "stories", "social_posts", "space_posts"})
+
+
 def _digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def sqlite_path(database_url: str) -> Path:
+    """Resolve a SQLite DSN to its file path without touching the database."""
+    if not database_url.startswith("sqlite://"):
+        raise ValueError("database_not_sqlite")
+    path = database_url[len("sqlite:///"):]
+    if database_url.startswith("sqlite:////"):
+        path = "/" + database_url[len("sqlite:////"):]
+    return Path(path).resolve()
+
+
+def inspect_database(path: Path) -> dict:
+    """Inspect schema and integrity using a read-only SQLite connection."""
+    result = {
+        "database_backend": "sqlite",
+        "database_path": str(path),
+        "required_tables": sorted(REQUIRED_TABLES),
+    }
+    if not path.is_file():
+        return {
+            **result,
+            "status": "blocked",
+            "reason": "schema_missing",
+            "missing_tables": sorted(REQUIRED_TABLES),
+        }
+    try:
+        connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            row = connection.execute("PRAGMA integrity_check").fetchone()
+            integrity = row[0] if row else "sin resultado"
+            if integrity != "ok":
+                return {
+                    **result,
+                    "status": "blocked",
+                    "reason": "database_corrupt",
+                    "integrity_check": integrity,
+                }
+            tables = {
+                str(row[0])
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                )
+            }
+        finally:
+            connection.close()
+    except (sqlite3.DatabaseError, OSError) as exc:
+        return {
+            **result,
+            "status": "blocked",
+            "reason": "database_corrupt",
+            "detail": str(exc),
+        }
+    missing = sorted(REQUIRED_TABLES - tables)
+    if missing:
+        return {
+            **result,
+            "status": "blocked",
+            "reason": "schema_incomplete" if tables else "schema_missing",
+            "missing_tables": missing,
+        }
+    return {**result, "status": "schema_ok", "tables": sorted(tables)}
 
 
 def _public_name(media: str) -> str | None:
@@ -31,45 +99,39 @@ def _public_name(media: str) -> str | None:
     return name if uploads.safe_media_filename(name) else None
 
 
-def main() -> int:
-    if db._engine.url.get_backend_name() != "sqlite":
-        print(json.dumps({"status": "blocked", "reason": "database_not_sqlite"}))
-        return 2
-
-    public_dir = Path(uploads.UPLOADS_DIR)
-    private_dir = Path(uploads.STORY_UPLOADS_DIR)
-    with db.SessionLocal() as session:
-        private_rows = session.execute(
-            select(Story)
-            .join(User, User.id == Story.user_id)
-            .where(
-                User.is_private.is_(True),
-                Story.media_url.like(f"{uploads.PUBLIC_UPLOADS_URL}/%"),
-            )
-        ).scalars().all()
-        public_rows = session.execute(
-            select(Story)
-            .join(User, User.id == Story.user_id)
-            .where(
-                User.is_private.is_(False),
-                Story.media_url.like(f"{uploads.PUBLIC_UPLOADS_URL}/%"),
-            )
-        ).scalars().all()
-        all_legacy = session.execute(
-            select(Story)
-            .outerjoin(User, User.id == Story.user_id)
-            .where(Story.media_url.like(f"{uploads.PUBLIC_UPLOADS_URL}/%"))
-        ).scalars().all()
-        private_key_rows = session.execute(
-            select(Story)
-            .join(User, User.id == Story.user_id)
-            .where(
-                User.is_private.is_(True),
-                Story.media_url.like(f"{uploads.STORY_MEDIA_PREFIX}%"),
-            )
-        ).scalars().all()
-        refs = story_media_migration.media_references(session)
-        user_ids = {int(row) for row in session.execute(select(User.id)).scalars()}
+def build_report(session, *, public_dir: Path, private_dir: Path) -> dict:
+    """Build the read-only report for a session whose schema is already valid."""
+    private_rows = session.execute(
+        select(Story)
+        .join(User, User.id == Story.user_id)
+        .where(
+            User.is_private.is_(True),
+            Story.media_url.like(f"{uploads.PUBLIC_UPLOADS_URL}/%"),
+        )
+    ).scalars().all()
+    public_rows = session.execute(
+        select(Story)
+        .join(User, User.id == Story.user_id)
+        .where(
+            User.is_private.is_(False),
+            Story.media_url.like(f"{uploads.PUBLIC_UPLOADS_URL}/%"),
+        )
+    ).scalars().all()
+    all_legacy = session.execute(
+        select(Story)
+        .outerjoin(User, User.id == Story.user_id)
+        .where(Story.media_url.like(f"{uploads.PUBLIC_UPLOADS_URL}/%"))
+    ).scalars().all()
+    private_key_rows = session.execute(
+        select(Story)
+        .join(User, User.id == Story.user_id)
+        .where(
+            User.is_private.is_(True),
+            Story.media_url.like(f"{uploads.STORY_MEDIA_PREFIX}%"),
+        )
+    ).scalars().all()
+    refs = story_media_migration.media_references(session)
+    user_ids = {int(row) for row in session.execute(select(User.id)).scalars()}
 
     private_ids = {int(row.id) for row in private_rows}
     private_names = set()
@@ -167,8 +229,60 @@ def main() -> int:
         "phase1_blockers": phase1_blockers,
         "purge_blockers": purge_blockers,
     }
+    return report
+
+
+def main() -> int:
+    if db._engine.url.get_backend_name() != "sqlite":
+        print(json.dumps({"status": "blocked", "reason": "database_not_sqlite"}))
+        return 2
+
+    database = db._engine.url.database
+    if not database or database == ":memory:":
+        print(
+            json.dumps(
+                {
+                    "status": "blocked",
+                    "reason": "schema_missing",
+                    "missing_tables": sorted(REQUIRED_TABLES),
+                },
+                sort_keys=True,
+                indent=2,
+            )
+        )
+        return 2
+
+    path = Path(database).resolve()
+    schema = inspect_database(path)
+    if schema["status"] != "schema_ok":
+        print(json.dumps(schema, sort_keys=True, indent=2))
+        return 2
+
+    public_dir = Path(uploads.UPLOADS_DIR)
+    private_dir = Path(uploads.STORY_UPLOADS_DIR)
+    try:
+        with db.SessionLocal() as session:
+            report = build_report(
+                session, public_dir=public_dir, private_dir=private_dir
+            )
+    except (SQLAlchemyError, sqlite3.DatabaseError) as exc:
+        print(
+            json.dumps(
+                {
+                    "status": "blocked",
+                    "reason": "database_corrupt",
+                    "detail": str(exc),
+                },
+                sort_keys=True,
+                indent=2,
+            )
+        )
+        return 2
+
+    report["database_path"] = str(path)
+    report["schema_status"] = "schema_ok"
     print(json.dumps(report, sort_keys=True, indent=2))
-    return 0 if phase1_blockers == 0 else 2
+    return 0 if report["phase1_blockers"] == 0 else 2
 
 
 if __name__ == "__main__":

@@ -145,13 +145,20 @@ def migrate_story_media(
     backup_dir: Path,
     apply: bool = False,
     purge_public: bool = False,
-    private_only: bool = False,
+    private_only: bool = True,
+    include_public: bool = False,
 ) -> MigrationReport:
     """Copia/actualiza historias legacy y opcionalmente purga el original publico.
 
-    ``private_only`` limita ambas fases a autores con ``User.is_private``.
-    ``purge_public`` nunca borra un archivo compartido con otro registro.
+    Por defecto solo se migran autores privados. Migrar historias publicas exige
+    ``include_public=True`` de forma explicita; ``private_only=False`` por si
+    solo no basta. ``purge_public`` nunca borra un archivo compartido con otro
+    registro y nunca se activa automaticamente.
     """
+    if include_public:
+        private_only = False
+    elif not private_only:
+        raise ValueError("private_only=False requiere include_public=True")
     public_dir = public_dir.resolve()
     private_dir = private_dir.resolve()
     backup_dir = backup_dir.resolve()

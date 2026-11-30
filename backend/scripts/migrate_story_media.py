@@ -99,6 +99,7 @@ def main(argv: list[str] | None = None) -> int:
             apply=args.apply,
             purge_public=args.purge_public,
             private_only=not args.include_public,
+            include_public=args.include_public,
         )
 
     print(

@@ -308,6 +308,7 @@ def test_story_media_migration_copy_purge_and_idempotence(client, session, tmp_p
         private_dir=uploads.STORY_UPLOADS_DIR,
         backup_dir=backup_dir,
         apply=True,
+        include_public=True,
     )
     assert report.errors == []
     assert report.copied == 1
@@ -328,6 +329,7 @@ def test_story_media_migration_copy_purge_and_idempotence(client, session, tmp_p
         private_dir=uploads.STORY_UPLOADS_DIR,
         backup_dir=backup_dir,
         apply=True,
+        include_public=True,
     )
     assert second.copied == 0
     assert second.updated == 0
@@ -339,6 +341,7 @@ def test_story_media_migration_copy_purge_and_idempotence(client, session, tmp_p
         private_dir=uploads.STORY_UPLOADS_DIR,
         backup_dir=backup_dir,
         apply=True,
+        include_public=True,
         purge_public=True,
     )
     assert purged.errors == []
@@ -354,6 +357,7 @@ def test_story_media_migration_copy_purge_and_idempotence(client, session, tmp_p
         private_dir=uploads.STORY_UPLOADS_DIR,
         backup_dir=backup_dir,
         apply=True,
+        include_public=True,
         purge_public=True,
     )
     assert again.purged == 0
@@ -378,6 +382,7 @@ def test_migration_keeps_original_when_file_is_missing(client, session, tmp_path
         private_dir=uploads.STORY_UPLOADS_DIR,
         backup_dir=tmp_path / "backup",
         apply=True,
+        include_public=True,
         purge_public=True,
     )
     assert report.errors

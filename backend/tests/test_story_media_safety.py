@@ -106,6 +106,55 @@ def test_private_only_migration_leaves_public_story_and_file_untouched(client, s
     assert (uploads.STORY_UPLOADS_DIR / private_file).is_file()
 
 
+def test_default_is_private_only_and_public_requires_explicit_flag(client, session, tmp_path):
+    public_author = _register(client, "safety-default-public@example.com")
+    private_author = _private(client, "safety-default-private@example.com")
+    public_file = f"safety-default-public-{uuid.uuid4().hex}.png"
+    private_file = f"safety-default-private-{uuid.uuid4().hex}.png"
+    _write_public(public_file)
+    _write_public(private_file)
+    public_story = _legacy_story(client, session, public_author, public_file)
+    private_story = _legacy_story(client, session, private_author, private_file)
+    backup = tmp_path / "backup"
+
+    default = story_media_migration.migrate_story_media(
+        session,
+        public_dir=uploads.UPLOADS_DIR,
+        private_dir=uploads.STORY_UPLOADS_DIR,
+        backup_dir=backup,
+        apply=True,
+    )
+    assert default.errors == []
+    assert default.updated == 1
+    assert public_story.media_url == f"{uploads.PUBLIC_UPLOADS_URL}/{public_file}"
+    assert private_story.media_url.startswith(uploads.STORY_MEDIA_PREFIX)
+
+    with pytest.raises(ValueError, match="include_public=True"):
+        story_media_migration.migrate_story_media(
+            session,
+            public_dir=uploads.UPLOADS_DIR,
+            private_dir=uploads.STORY_UPLOADS_DIR,
+            backup_dir=backup,
+            private_only=False,
+        )
+
+    public_file_2 = f"safety-default-public-2-{uuid.uuid4().hex}.png"
+    _write_public(public_file_2)
+    public_story_2 = _legacy_story(client, session, public_author, public_file_2)
+    explicit = story_media_migration.migrate_story_media(
+        session,
+        public_dir=uploads.UPLOADS_DIR,
+        private_dir=uploads.STORY_UPLOADS_DIR,
+        backup_dir=backup,
+        apply=True,
+        include_public=True,
+    )
+    assert explicit.errors == []
+    assert explicit.updated == 2
+    assert public_story.media_url.startswith(uploads.STORY_MEDIA_PREFIX)
+    assert public_story_2.media_url.startswith(uploads.STORY_MEDIA_PREFIX)
+
+
 def test_shared_public_post_blocks_purge(client, session):
     private_author = _private(client, "safety-shared-private@example.com")
     public_author = _register(client, "safety-shared-public@example.com")

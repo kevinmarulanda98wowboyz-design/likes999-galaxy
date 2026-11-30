@@ -69,14 +69,17 @@ def main(argv: list[str] | None = None) -> int:
         help="Segunda fase: elimina el original publico tras verificar la copia.",
     )
     parser.add_argument(
+        "--include-public",
+        action="store_true",
+        help="Incluye historias publicas; por defecto solo se migran autores privados.",
+    )
+    parser.add_argument(
         "--backup-dir",
         type=Path,
         help="Directorio de backups; obligatorio con --apply.",
     )
     args = parser.parse_args(argv)
 
-    if args.purge_public and not args.apply:
-        parser.error("--purge-public requiere --apply")
     if args.apply and args.backup_dir is None:
         parser.error("--apply requiere --backup-dir")
 
@@ -95,6 +98,7 @@ def main(argv: list[str] | None = None) -> int:
             backup_dir=backup_dir or Path("."),
             apply=args.apply,
             purge_public=args.purge_public,
+            private_only=not args.include_public,
         )
 
     print(
@@ -104,6 +108,8 @@ def main(argv: list[str] | None = None) -> int:
         f"updated={report.updated}",
         f"purged={report.purged}",
         f"skipped={report.skipped}",
+        f"shared={report.shared}",
+        f"hash_verified={report.hash_verified}",
         f"errors={len(report.errors)}",
     )
     for item in report.items:

@@ -28,6 +28,7 @@ import { TournamentLobbyPage } from "./features/tournaments/TournamentLobbyPage"
 import { NotFoundPage } from "./features/not-found/NotFoundPage";
 import { AuthPage, NewPasswordScreen, PasswordResetSuccessScreen, VerifyCodeScreen } from "./pages/Auth";
 import { CreatePage } from "./griid/pages/Create";
+import { RightsPage } from "./griid/pages/Rights";
 import { PostDetailPage } from "./griid/pages/PostDetail";
 import { DesignSystemShowcase } from "./features/design-system/ShowcasePage";
 import { useSession } from "./lib/session";
@@ -140,6 +141,7 @@ export default function App() {
             <Route path="servicios/likes" element={<ServicesHubPage initialTab="likes" />} />
             <Route path="servicios/reapi" element={<ServicesHubPage initialTab="reapi" />} />
             <Route path="servicios/marketplace" element={<StitchFrame page="servicios-marketplace" />} />
+            <Route path="derechos" element={<RightsPage />} />
             <Route path="soporte" element={<StitchFrame page="soporte" />} />
             <Route path="soporte/arbitraje" element={<StitchFrame page="soporte-arbitraje" />} />
             <Route path="seguridad" element={<RedirectWithSearch to="/ajustes/seguridad" />} />

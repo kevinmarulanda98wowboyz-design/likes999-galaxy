@@ -11,7 +11,9 @@
     "test:ux": "node --experimental-strip-types --test scripts/test-social-ux.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "test:video": "node --experimental-strip-types --test scripts/test-video-ux.mjs",
-    "test:story": "node --experimental-strip-types --test scripts/test-story-studio.mjs"
+    "test:story": "node --experimental-strip-types --test scripts/test-story-studio.mjs",
+    "test:music": "node --experimental-strip-types --test scripts/test-music-policy.mjs",
+    "test:rights": "node --experimental-strip-types --test scripts/test-video-rights.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",

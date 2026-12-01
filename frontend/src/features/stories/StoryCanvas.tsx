@@ -9,6 +9,8 @@ export type StoryCanvasProps = {
   poster?: string;
   body?: string;
   musicLabel?: string;
+  /** Linea de credito exacta cuando la licencia la exige. */
+  musicCredit?: string;
   /** El visor reproduce solo la historia activa. */
   active?: boolean;
   /** El visor avanza cuando el video termina. */
@@ -30,6 +32,7 @@ export function StoryCanvas({
   poster,
   body,
   musicLabel,
+  musicCredit,
   active = true,
   onEnded,
   className
@@ -72,6 +75,12 @@ export function StoryCanvas({
         )}
       </div>
       <div className={styles.shade} aria-hidden="true" />
+      {musicCredit ? (
+        <p className={styles.credit} data-testid="story-music-credit">
+          {musicCredit}
+        </p>
+      ) : null}
+
       {musicLabel ? (
         <div className={styles.musicTag} data-testid="story-music-tag">
           <span className={styles.musicIcon} aria-hidden="true">♪</span>

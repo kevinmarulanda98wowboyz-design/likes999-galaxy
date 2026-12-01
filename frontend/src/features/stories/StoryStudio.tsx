@@ -68,6 +68,8 @@ export function StoryStudio() {
   const [music, setMusic] = useState<StoryMusicSelection | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState("");
+  //: M123: el video propio exige declaracion de derechos; la musica es opcional.
+  const [rights, setRights] = useState(false);
 
   const musicStatus = useQuery({
     queryKey: ["music", "status"],
@@ -139,6 +141,8 @@ export function StoryStudio() {
       await api.createStory({
         body: body.trim(),
         media_url: uploaded.media_key,
+        media_kind: picked.kind === "video" ? "video" : "image",
+        rights_declared: picked.kind === "video" ? rights : false,
         music: music
           ? {
               track_id: music.track_id,
@@ -173,8 +177,8 @@ export function StoryStudio() {
         publishing,
         musicConfigured,
         music
-      }),
-    [music, musicConfigured, picked, publishing]
+      }) && (picked?.kind !== "video" || rights),
+    [music, musicConfigured, picked, publishing, rights]
   );
 
   if (!user) return null;
@@ -271,6 +275,20 @@ export function StoryStudio() {
               />
             </div>
           </div>
+
+          {picked.kind === "video" ? (
+            <label className={styles.rightsRow} data-testid="story-rights-declaration">
+              <input
+                type="checkbox"
+                checked={rights}
+                onChange={(event) => setRights(event.target.checked)}
+              />
+              <span>
+                Declaro que tengo autorización para usar este video y su audio o música. La
+                biblioteca de GRIID es opcional y no se sustituye tu audio original.
+              </span>
+            </label>
+          ) : null}
 
           {music ? (
             <div className={styles.musicChip}>

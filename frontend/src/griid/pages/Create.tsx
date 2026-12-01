@@ -79,6 +79,8 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
   const [music, setMusic] = useState<MusicSelection | null>(null);
   const [musicOpen, setMusicOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  //: M123: sin esta declaracion no se publica un video.
+  const [rights, setRights] = useState(false);
   const [published, setPublished] = useState<Post | null>(null);
   const galleryInput = useRef<HTMLInputElement | null>(null);
   const clipInput = useRef<HTMLInputElement | null>(null);
@@ -132,7 +134,8 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
 
       if (mode === "clip") {
         if (!clip) throw new Error("Selecciona un video para publicar.");
-        if (clip.size > 25 * 1024 * 1024) throw new Error("El clip supera los 25 MB permitidos.");
+        if (clip.size > 60 * 1024 * 1024) throw new Error("El clip supera los 60 MB permitidos.");
+        if (!rights) throw new Error("Declara que tienes autorizacion para usar el video y su musica.");
         const clip_url = (await api.uploadVideo(clip)).url;
         const clip_poster_url = poster ? (await api.uploadImage(poster)).url : "";
         const created = await api.post({
@@ -140,7 +143,8 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
           clip_url,
           clip_poster_url,
           allow_feed_publish: audience === "public",
-          music: musicPayload
+          music: musicPayload,
+          rights_declared: true
         });
         push("Video publicado en Explorar.", "success");
         setPublished(created.post);
@@ -171,6 +175,7 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
   };
 
   const publishLabel = mode === "clip" ? "Publicar video" : mode === "story" ? "Publicar historia" : "Publicar";
+  const blockedByRights = isVideo && Boolean(clip) && !rights;
 
   if (published) {
     return (
@@ -351,7 +356,7 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
                     <div className={styles.dropCopy}>
                       <span className={styles.dropIcon}><Icon name="video_call" size={30} filled /></span>
                       <strong>Elegir video del dispositivo</strong>
-                      <small>MP4 o WebM · máximo 25 MB · vertical 9:16 recomendado</small>
+                      <small>MP4 o WebM · hasta 60 s · 60 MB · vertical 9:16 recomendado</small>
                     </div>
                   )}
                 </div>
@@ -488,6 +493,19 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
               ) : null}
             </div>
 
+            {isVideo ? (
+              <label className={styles.optionRow} data-testid="rights-declaration">
+                <span>
+                  <input
+                    type="checkbox"
+                    checked={rights}
+                    onChange={(event) => setRights(event.target.checked)}
+                  />{" "}
+                  Declaro que tengo autorización para usar este video y su audio o música.
+                </span>
+              </label>
+            ) : null}
+
             {music && !isVideo ? (
               <p className={styles.hint}>
                 Una foto estática no contiene audio. La pista queda registrada como música asociada a la publicación,
@@ -497,7 +515,7 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
 
             <div className={styles.stepNav}>
               <button type="button" className={styles.ghost} onClick={() => setStep(2)}>Atrás</button>
-              <button type="button" className={styles.primary} disabled={busy} onClick={publish} data-testid="publish-button">
+              <button type="button" className={styles.primary} disabled={busy || blockedByRights} onClick={publish} data-testid="publish-button">
                 {busy ? "Publicando..." : publishLabel}
               </button>
             </div>

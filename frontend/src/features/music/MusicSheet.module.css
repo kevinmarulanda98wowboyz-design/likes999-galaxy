@@ -322,3 +322,18 @@
   color: rgba(255, 255, 255, 0.62);
   font: 600 11px/1.2 var(--font-body, system-ui, sans-serif);
 }
+
+.license {
+  color: rgba(230, 193, 105, 0.85);
+  font-size: 11px;
+}
+
+.credit {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(230, 193, 105, 0.08);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 11px;
+  line-height: 1.4;
+}

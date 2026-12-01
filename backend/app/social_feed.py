@@ -194,7 +194,7 @@ def publish(
             PostMusic(
                 post_id=post.id,
                 user_id=user.id,
-                provider="epidemic_sound",
+                provider=verified.get("provider") or "epidemic_sound",
                 track_id=verified["track_id"],
                 title=verified["title"],
                 artists=verified["artists"],
@@ -202,6 +202,18 @@ def publish(
                 end_seconds=verified["end_seconds"],
                 license_status=verified["license_status"],
                 usage_scope=verified["usage_scope"],
+                license_id=verified.get("license_id") or "",
+                license_name=verified.get("license_name") or "",
+                license_url=verified.get("license_url") or "",
+                terms_commercial=verified.get("terms_commercial"),
+                terms_credit=verified.get("terms_credit") or "",
+                terms_share_alike=verified.get("terms_share_alike"),
+                attribution=verified.get("attribution") or "",
+                credit_line=verified.get("credit_line") or "",
+                source_page=verified.get("source_page") or "",
+                page_url=verified.get("page_url") or "",
+                preview_url=verified.get("preview_url") or "",
+                original_url=verified.get("original_url") or "",
             )
         )
 
@@ -372,6 +384,9 @@ def feed(
             # pero sigue en la base (y en el panel de moderacion) para poder
             # rendir cuentas. ``include_archived`` es para esa vista interna.
             stmt = stmt.where(SocialPost.archived_at.is_(None))
+        # M123: una publicacion restringida tras una reclamacion deja de
+        # difundirse; el autor la sigue viendo en su panel.
+        stmt = stmt.where(SocialPost.restricted.is_(False))
     if official_only:
         stmt = stmt.join(User, User.id == SocialPost.user_id).where(
             User.is_verified.is_(True)

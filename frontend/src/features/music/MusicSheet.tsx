@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, type MusicTrack } from "../../lib/api";
+import { api, type MusicFilters, type MusicTrack } from "../../lib/api";
 import { Icon } from "../../components/foundation/Icon";
 import {
   clampSegment,
@@ -7,6 +7,7 @@ import {
   STORY_DEFAULT_FRAGMENT_SECONDS,
   STORY_MAX_FRAGMENT_SECONDS
 } from "../stories/storyMath";
+import { creditText, licenseBadge, playbackHint, providerLabel } from "./musicPolicy";
 import styles from "./MusicSheet.module.css";
 
 export type MusicSelection = {
@@ -20,20 +21,23 @@ export type MusicSelection = {
   preview_available: boolean;
 };
 
-const FILTERS = [
-  "gaming",
-  "phonk",
-  "edm",
-  "electronic",
-  "hip-hop",
-  "trap",
-  "epic",
-  "cinematic",
-  "instrumental",
-  "latin",
-  "brazilian",
-  "colombian",
-  "ambient"
+//: Categorias de GRIID sobre los ids reales de Uncommon Ear. Son sugerencias de
+//: busqueda: el catalogo disponible lo decide el proveedor, no esta lista.
+const CATEGORIES = [
+  { id: "gaming", label: "Gaming", q: "gaming" },
+  { id: "phonk", label: "Phonk", q: "phonk" },
+  { id: "dark-phonk", label: "Dark Phonk", q: "dark phonk" },
+  { id: "trap", label: "Trap", q: "trap" },
+  { id: "hip-hop", label: "Hip-Hop", q: "hip-hop", genre: "hip-hop" },
+  { id: "electronic", label: "Electronic", q: "electronic", genre: "electronic" },
+  { id: "synthwave", label: "Synthwave", q: "synthwave", genre: "synthwave" },
+  { id: "epic", label: "Epic", q: "epic", mood: "epic" },
+  { id: "intense", label: "Intense", q: "intense", mood: "intense" },
+  { id: "chiptune", label: "Chiptune", q: "chiptune", genre: "chiptune" },
+  { id: "rock", label: "Rock / Metal", q: "rock", genre: "rock" },
+  { id: "ambient", label: "Ambient", q: "ambient", genre: "ambient" },
+  { id: "stories", label: "Para Stories", q: "story", mood: "calm" },
+  { id: "recuerdos", label: "Fotos y recuerdos", q: "memories", mood: "warm" }
 ];
 
 export function MusicSheet({
@@ -50,6 +54,12 @@ export function MusicSheet({
 }) {
   const [term, setTerm] = useState("");
   const [genre, setGenre] = useState("");
+  const [mood, setMood] = useState("");
+  const [category, setCategory] = useState("");
+  const [filters, setFilters] = useState<MusicFilters | null>(null);
+  const [provider, setProvider] = useState("");
+  const [cursor, setCursor] = useState("");
+  const [filteredOut, setFilteredOut] = useState(0);
   const [tracks, setTracks] = useState<MusicTrack[]>([]);
   const [status, setStatus] = useState<"idle" | "loading" | "error" | "empty" | "ready">("idle");
   const [message, setMessage] = useState("");
@@ -64,6 +74,25 @@ export function MusicSheet({
 
   const duration = picked?.duration_seconds ?? null;
   const total = duration && duration > 0 ? duration : Math.max(maxSeconds, end);
+
+  useEffect(() => {
+    let cancelled = false;
+    void api
+      .musicStatus()
+      .then((status) => {
+        if (!cancelled) setProvider(status.provider);
+      })
+      .catch(() => undefined);
+    void api
+      .musicFilters()
+      .then((data) => {
+        if (!cancelled) setFilters(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     dialogRef.current?.focus();
@@ -85,9 +114,12 @@ export function MusicSheet({
     const timer = window.setTimeout(async () => {
       setStatus("loading");
       try {
-        const data = await api.musicSearch(query, genre);
+        const data = await api.musicSearch(query, genre, 20, { mood });
         if (cancelled) return;
         setTracks(data.tracks);
+        setCursor(data.cursor);
+        setFilteredOut(data.filtered_out);
+        setProvider(data.provider);
         setStatus(data.tracks.length ? "ready" : "empty");
         setMessage("");
       } catch (reason) {
@@ -101,7 +133,7 @@ export function MusicSheet({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [term, genre]);
+  }, [term, genre, mood]);
 
   // El fragmento se corta al tope del formato; el servidor lo vuelve a cortar.
   useEffect(() => {
@@ -207,7 +239,7 @@ export function MusicSheet({
       >
         <header className={styles.head}>
           <div>
-            <span className={styles.eyebrow}>Epidemic Sound</span>
+            <span className={styles.eyebrow}>{providerLabel(provider)}</span>
             <h2>Agregar música</h2>
           </div>
           <button type="button" className={styles.iconButton} onClick={onClose} aria-label="Cerrar biblioteca">
@@ -226,25 +258,56 @@ export function MusicSheet({
           />
         </label>
 
-        <div className={styles.filters} role="group" aria-label="Filtros de género">
+        <div className={styles.filters} role="group" aria-label="Categorías musicales">
           <button
             type="button"
-            className={`${styles.chip} ${genre === "" ? styles.chipActive : ""}`.trim()}
-            onClick={() => setGenre("")}
+            className={`${styles.chip} ${!category ? styles.chipActive : ""}`.trim()}
+            onClick={() => {
+              setCategory("");
+              setGenre("");
+              setMood("");
+              setTerm("");
+            }}
           >
             Todo
           </button>
-          {FILTERS.map((item) => (
+          {CATEGORIES.map((item) => (
             <button
-              key={item}
+              key={item.id}
               type="button"
-              className={`${styles.chip} ${genre === item ? styles.chipActive : ""}`.trim()}
-              onClick={() => setGenre(item)}
+              className={`${styles.chip} ${category === item.id ? styles.chipActive : ""}`.trim()}
+              onClick={() => {
+                setCategory(item.id);
+                setGenre(item.genre || "");
+                setMood(item.mood || "");
+                setTerm(item.q);
+              }}
             >
-              {item}
+              {item.label}
             </button>
           ))}
         </div>
+
+        {filters && filters.source === "provider" && filters.genre.length ? (
+          <div className={styles.filters} role="group" aria-label="Géneros del catálogo">
+            {filters.genre.slice(0, 10).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`${styles.chip} ${genre === item.id ? styles.chipActive : ""}`.trim()}
+                onClick={() => {
+                  setCategory("");
+                  setMood("");
+                  setGenre(genre === item.id ? "" : item.id);
+                  setTerm(item.label);
+                }}
+              >
+                {item.label}
+                {item.track_count !== null ? ` · ${item.track_count}` : ""}
+              </button>
+            ))}
+          </div>
+        ) : null}
 
         <div className={styles.results} aria-live="polite">
           {status === "idle" ? <p className={styles.hint}>Escribe un término para consultar el catálogo licenciado.</p> : null}
@@ -267,13 +330,37 @@ export function MusicSheet({
                     <small>{track.artists.join(", ") || "Artista no indicado"}</small>
                     <small className={styles.trackMeta}>
                       {formatSeconds(track.duration_seconds)} · {track.genres.slice(0, 2).join(" · ") || "sin género"}
-                      {track.is_preview_only ? " · previsualización" : ""}
                     </small>
+                    <small className={`${styles.trackMeta} ${styles.license}`}>{licenseBadge(track).label}</small>
                   </span>
                   <Icon name={picked?.id === track.id ? "check_circle" : "chevron_right"} size={20} filled={picked?.id === track.id} />
                 </button>
               ))
             : null}
+          {status === "ready" && filteredOut > 0 ? (
+            <p className={styles.hint} data-testid="music-filtered">
+              {filteredOut} pista{filteredOut === 1 ? "" : "s"} oculta{filteredOut === 1 ? "" : "s"} por licencia.
+            </p>
+          ) : null}
+          {status === "ready" && cursor ? (
+            <button
+              type="button"
+              className={styles.ghost}
+              data-testid="music-more"
+              onClick={async () => {
+                try {
+                  const data = await api.musicSearch(term.trim(), genre, 20, { mood, cursor });
+                  setTracks((current) => [...current, ...data.tracks]);
+                  setCursor(data.cursor);
+                  setFilteredOut((current) => current + data.filtered_out);
+                } catch (reason) {
+                  setMessage(reason instanceof Error ? reason.message : "No se pudo cargar más.");
+                }
+              }}
+            >
+              Cargar más resultados
+            </button>
+          ) : null}
         </div>
 
         {picked ? (
@@ -282,9 +369,15 @@ export function MusicSheet({
               <div>
                 <strong>{picked.title}</strong>
                 <small>{picked.artists.join(", ")}</small>
+                <small className={styles.license}>{licenseBadge(picked).label}</small>
               </div>
               <span className={styles.badge}>Se verifica al publicar</span>
             </div>
+            {creditText(picked) ? (
+              <p className={styles.credit} data-testid="music-credit">
+                Crédito obligatorio: {creditText(picked)}
+              </p>
+            ) : null}
 
             {picked.preview_available && picked.preview_url ? (
               <div className={styles.previewRow}>
@@ -297,6 +390,7 @@ export function MusicSheet({
                   <Icon name={playing ? "pause" : "play_arrow"} size={18} />
                   {playing ? "Detener" : "Escuchar fragmento"}
                 </button>
+                <small className={styles.previewHint}>{playbackHint(picked)} </small>
                 <small className={styles.previewHint}>
                   {formatSeconds(start)} – {formatSeconds(end)}
                 </small>

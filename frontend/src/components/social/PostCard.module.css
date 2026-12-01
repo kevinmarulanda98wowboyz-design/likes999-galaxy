@@ -528,3 +528,10 @@
   color: rgba(232, 229, 221, 0.55);
   font-size: 0.68rem;
 }
+
+.creditNote {
+  margin: 2px 16px 8px;
+  color: rgba(230, 193, 105, 0.8);
+  font-size: 11px;
+  line-height: 1.4;
+}

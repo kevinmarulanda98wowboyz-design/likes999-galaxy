@@ -41,6 +41,7 @@ def test_videos_scope_keeps_clips_older_than_the_feed_limit(client, session):
             "clip_url": "/static/uploads/clip-viejo.mp4",
             "clip_poster_url": "/static/uploads/clip-viejo.jpg",
             "allow_feed_publish": True,
+            "rights_declared": True,
         },
         headers=headers,
     )

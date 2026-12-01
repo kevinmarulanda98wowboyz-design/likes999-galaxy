@@ -73,6 +73,10 @@ export type PostMedia = {
 
 export type PostMusic = {
   provider: string;
+  license_name?: string;
+  license_url?: string;
+  credit_line?: string;
+  credit_required?: boolean;
   track_id: string;
   title: string;
   artists: string;
@@ -82,19 +86,50 @@ export type PostMusic = {
   usage_scope: string;
 };
 
+export type MusicLicense = {
+  id: string;
+  name: string;
+  url: string;
+  status: string;
+};
+
 export type MusicTrack = {
   id: string;
   title: string;
   artists: string[];
   genres: string[];
   moods: string[];
+  uses?: string[];
+  category?: string;
   bpm: number | null;
   duration_seconds: number | null;
   image_url: string;
   preview_url: string;
   preview_available: boolean;
+  original_url?: string;
+  original_available?: boolean;
   is_preview_only: boolean;
   source: string;
+  provider?: string;
+  allowed?: boolean;
+  rejection_reason?: string;
+  credit_required?: boolean;
+  license?: MusicLicense;
+  terms?: { commercial: boolean | null; credit: string; share_alike: boolean | null };
+  attribution?: string;
+  credit_line?: string;
+  source_page?: string;
+  page_url?: string;
+};
+
+export type MusicFilters = {
+  provider: string;
+  source: "provider" | "hints";
+  genre: Array<{ id: string; label: string; track_count: number | null }>;
+  mood: Array<{ id: string; label: string; track_count: number | null }>;
+  use: Array<{ id: string; label: string; track_count: number | null }>;
+  energy: Array<{ id: string; label: string; track_count: number | null }>;
+  tone: Array<{ id: string; label: string; track_count: number | null }>;
 };
 
 export type Comment = {
@@ -112,6 +147,14 @@ export type StoryMusic = {
   end_seconds: number;
   license_status: string;
   usage_scope: string;
+  provider?: string;
+  license_id?: string;
+  license_name?: string;
+  license_url?: string;
+  credit_required?: boolean;
+  credit_line?: string;
+  attribution?: string;
+  page_url?: string;
 };
 
 export type Story = {
@@ -489,12 +532,69 @@ export const api = {
   home: () => apiRequest<{ viewer: User | null; feed: Post[]; stories: Story[]; wallet: { balance: number; followers: number; following: number } | null; missions: MissionSnapshot | null; notifications: Notification[] }>("/home"),
   feed: (limit = 30, scope: "all" | "official" | "videos" | "following" = "all") => apiRequest<{ items: Post[]; scope?: string }>(`/feed?limit=${limit}&scope=${scope}`),
   getPost: (id: number) => apiRequest<{ post: Post }>(`/posts/${id}`),
-  musicStatus: () => apiRequest<{ configured: boolean; provider: string; preview_playback: string; genres_hint: string[] }>("/music/status"),
-  musicSearch: (q: string, genre = "", limit = 20) =>
-    apiRequest<{ query: string; tracks: MusicTrack[]; preview_playback: boolean }>(
-      `/music/search?q=${encodeURIComponent(q)}&genre=${encodeURIComponent(genre)}&limit=${limit}`
+  musicStatus: () =>
+    apiRequest<{
+      configured: boolean;
+      provider: string;
+      preview_playback: string;
+      genres_hint: string[];
+      license_policy: {
+        commercial_only: boolean;
+        allow_share_alike: boolean;
+        verified_only: boolean;
+        allowed_licenses: string[];
+        credit_required: string[];
+      };
+      rate_limit: { per_minute: number; per_day: number } | null;
+    }>("/music/status"),
+  musicSearch: (
+    q: string,
+    genre = "",
+    limit = 20,
+    extra: { mood?: string; energy?: string; tone?: string; use?: string; cursor?: string } = {}
+  ) => {
+    const params = new URLSearchParams({ q, genre, limit: String(limit) });
+    for (const [name, value] of Object.entries(extra)) {
+      if (value) params.set(name, value);
+    }
+    return apiRequest<{
+      query: string;
+      provider: string;
+      tracks: MusicTrack[];
+      cursor: string;
+      more: boolean;
+      total: number | null;
+      filtered_out: number;
+      preview_playback: boolean;
+    }>(`/music/search?${params.toString()}`);
+  },
+  musicFilters: () => apiRequest<MusicFilters>("/music/filters"),
+  musicTrack: (id: string) =>
+    apiRequest<{ track: MusicTrack }>(`/music/tracks/${encodeURIComponent(id)}`),
+  musicSimilar: (id: string, limit = 20, cursor = "") =>
+    apiRequest<{ tracks: MusicTrack[]; cursor: string; more: boolean; filtered_out: number }>(
+      `/music/tracks/${encodeURIComponent(id)}/similar?limit=${limit}&cursor=${encodeURIComponent(cursor)}`
     ),
   musicGenres: () => apiRequest<{ genres: Array<{ id: string; name: string; image_url: string }> }>("/music/genres"),
+  copyrightPolicy: () =>
+    apiRequest<{
+      statement: string;
+      statement_version: string;
+      max_clip_seconds: number;
+      library_optional: boolean;
+      original_audio_preserved: boolean;
+      automatic_blocking: boolean;
+      claims_actions: string[];
+      notes: string[];
+    }>("/copyright/policy"),
+  fileCopyrightClaim: (body: {
+    target_type: "post" | "story";
+    target_id: number;
+    claimant_name: string;
+    claimant_contact: string;
+    reason: string;
+    good_faith: boolean;
+  }) => apiRequest<{ ok: boolean; claim: { id: number; status: string } }>("/copyright/claims", json(body)),
   post: (body: Record<string, unknown>) => apiRequest<{ post: Post }>("/posts", json(body)),
   deletePost: (id: number) => apiRequest<{ ok: boolean }>(`/posts/${id}`, { method: "DELETE" }),
   react: (id: number, kind: string) => apiRequest<{ ok: boolean; state: ReactionState }>(`/posts/${id}/reaction`, json({ kind })),
@@ -507,6 +607,8 @@ export const api = {
   createStory: (body: {
     body: string;
     media_url?: string;
+    media_kind?: "image" | "video";
+    rights_declared?: boolean;
     music?: {
       track_id: string;
       title?: string;

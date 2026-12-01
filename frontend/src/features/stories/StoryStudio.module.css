@@ -257,3 +257,20 @@
     display: none;
   }
 }
+
+.rightsRow {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 16px 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.rightsRow input {
+  margin-top: 2px;
+}

@@ -252,6 +252,7 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
                 active={!paused}
                 onEnded={goNext}
                 musicLabel={musicLabel}
+                musicCredit={current?.music?.credit_line || ""}
                 body={current.body}
               />
             </div>

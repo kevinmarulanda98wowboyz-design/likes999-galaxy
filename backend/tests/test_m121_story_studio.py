@@ -81,9 +81,18 @@ def test_upload_rejects_something_that_is_not_media(client):
 def test_video_story_is_served_with_its_type_and_range(client, session):
     author = _register(client, "historia-video@example.com")
     key = _upload(client, MP4, "clip.mp4", author["csrf"]).json()["media_key"]
-    created = client.post(
+    # M123: un video exige declaracion de derechos; sin ella no se publica.
+    undeclared = client.post(
         "/api/v2/stories",
         json={"media_url": key},
+        headers={"X-CSRF-Token": author["csrf"]},
+    )
+    assert undeclared.status_code == 422
+    assert undeclared.json()["detail"]["code"] == "derechos_no_declarados"
+
+    created = client.post(
+        "/api/v2/stories",
+        json={"media_url": key, "media_kind": "video", "rights_declared": True},
         headers={"X-CSRF-Token": author["csrf"]},
     )
     assert created.status_code == 201, created.text

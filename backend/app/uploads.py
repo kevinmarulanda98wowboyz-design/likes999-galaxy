@@ -42,7 +42,15 @@ MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 #: Tamano maximo para un clip de video. Mas holgado que la imagen, pero acotado:
 #: 30 segundos de un movil rondan los 10-25 MB, y el disco de Render Free es
 #: efimero y compartido.
-MAX_VIDEO_BYTES = 25 * 1024 * 1024
+def _env_int(name: str, default: int) -> int:
+    try:
+        value = int(os.environ.get(name, ""))
+    except (TypeError, ValueError):
+        return default
+    return value if value > 0 else default
+
+
+MAX_VIDEO_BYTES = _env_int("LIKES999_MAX_VIDEO_MB", 60) * 1024 * 1024
 
 #: Firma (magic bytes) -> extension canonica. Es la unica fuente de verdad del
 #: tipo: el ``Content-Type`` y la extension que manda el cliente se ignoran.

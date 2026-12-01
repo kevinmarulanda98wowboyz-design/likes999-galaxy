@@ -544,6 +544,8 @@ class PostIn(BaseModel):
     clip_poster_url: str = ""
     clip_seconds: int = 0
     allow_feed_publish: bool = True
+    #: M123: el autor declara tener autorizacion para el video y su musica.
+    rights_declared: bool = False
 
 
 class ReactionIn(BaseModel):
@@ -557,7 +559,9 @@ class CommentIn(BaseModel):
 class StoryIn(BaseModel):
     body: str = ""
     media_url: str = ""
+    media_kind: str = "image"
     music: dict | None = None
+    rights_declared: bool = False
 
 
 class MessageIn(BaseModel):
@@ -711,6 +715,27 @@ def _post_media(session: Session, post_id: int, fallback: str) -> list[dict]:
     return items
 
 
+LEGAL_FIELDS = (
+    "license_id",
+    "license_name",
+    "license_url",
+    "terms_commercial",
+    "terms_credit",
+    "terms_share_alike",
+    "attribution",
+    "credit_line",
+    "source_page",
+    "page_url",
+    "preview_url",
+    "original_url",
+)
+
+
+def _legal_fields(row: object) -> dict:
+    """Datos de licencia y atribucion tal como se guardaron (nunca recalculados)."""
+    return {name: getattr(row, name, None) for name in LEGAL_FIELDS}
+
+
 def _post_music(session: Session, post_id: int) -> dict | None:
     row = session.execute(
         select(PostMusic).where(PostMusic.post_id == post_id)
@@ -726,6 +751,7 @@ def _post_music(session: Session, post_id: int) -> dict | None:
         "end_seconds": int(row.end_seconds or 0),
         "license_status": row.license_status,
         "usage_scope": row.usage_scope,
+        **_legal_fields(row),
     }
 
 
@@ -766,6 +792,7 @@ def _story_card(session: Session, story: Story, viewer: User | None) -> dict:
                 "end_seconds": music.end_seconds,
                 "license_status": music.license_status,
                 "usage_scope": music.usage_scope,
+                **_legal_fields(music),
             }
             if music
             else None
@@ -1531,6 +1558,17 @@ def admin_publish_official(
     """
     if auth.role not in operators.PUBLISH_ROLES:
         raise _error("permiso_denegado", "Este operador no puede publicar como GRIID Oficial.", 403)
+    from . import video_rights
+
+    try:
+        video_rights.ensure_declared(
+            declared=payload.rights_declared, clip_url=payload.clip_url
+        )
+        video_rights.ensure_length(
+            clip_url=payload.clip_url or "", clip_seconds=payload.clip_seconds
+        )
+    except video_rights.RightsError as exc:
+        raise _error(exc.code, exc.message, exc.status) from None
     official = session.execute(
         select(User).where(User.email == OFFICIAL_EMAIL)
     ).scalar_one_or_none()
@@ -1722,6 +1760,17 @@ def create_post(
     session: Session = Depends(get_session),
 ) -> dict:
     _limit(request, "post", 20)
+    from . import video_rights
+
+    try:
+        video_rights.ensure_declared(
+            declared=payload.rights_declared, clip_url=payload.clip_url
+        )
+        video_rights.ensure_length(
+            clip_url=payload.clip_url or "", clip_seconds=payload.clip_seconds
+        )
+    except video_rights.RightsError as exc:
+        raise _error(exc.code, exc.message, exc.status) from None
     try:
         post = social_feed.publish(
             session,
@@ -1750,6 +1799,11 @@ def create_post(
                 link=f"/v2/u/{auth.user.id}",
                 actor_id=auth.user.id,
                 dedupe_key=f"post:{post.id}:{follower_id}",
+            )
+        if video_rights.requires_declaration(clip_url=payload.clip_url):
+            post.rights_declared_at = _utcnow()
+            video_rights.record_declaration(
+                session, user_id=auth.user.id, target_type="post", target_id=post.id
             )
         _audit(session, actor_id=auth.user.id, action="post.create", target_type="post", target_id=post.id)
         session.commit()
@@ -1922,6 +1976,14 @@ def create_story(
             uploads.story_media_path(media, owner_id=auth.user.id)
         )
         media_kind = kind or "image"
+    from . import video_rights
+
+    try:
+        video_rights.ensure_declared(
+            declared=payload.rights_declared, media_kind=media_kind
+        )
+    except video_rights.RightsError as exc:
+        raise _error(exc.code, exc.message, exc.status) from None
     story = Story(
         user_id=auth.user.id,
         body=body,
@@ -1937,7 +1999,7 @@ def create_story(
             StoryMusic(
                 story_id=story.id,
                 user_id=auth.user.id,
-                provider="epidemic_sound",
+                provider=verified_music.get("provider") or "epidemic_sound",
                 track_id=verified_music["track_id"],
                 title=verified_music["title"],
                 artists=verified_music["artists"],
@@ -1945,7 +2007,24 @@ def create_story(
                 end_seconds=verified_music["end_seconds"],
                 license_status=verified_music["license_status"],
                 usage_scope=verified_music["usage_scope"],
+                license_id=verified_music.get("license_id") or "",
+                license_name=verified_music.get("license_name") or "",
+                license_url=verified_music.get("license_url") or "",
+                terms_commercial=verified_music.get("terms_commercial"),
+                terms_credit=verified_music.get("terms_credit") or "",
+                terms_share_alike=verified_music.get("terms_share_alike"),
+                attribution=verified_music.get("attribution") or "",
+                credit_line=verified_music.get("credit_line") or "",
+                source_page=verified_music.get("source_page") or "",
+                page_url=verified_music.get("page_url") or "",
+                preview_url=verified_music.get("preview_url") or "",
+                original_url=verified_music.get("original_url") or "",
             )
+        )
+    if video_rights.requires_declaration(media_kind=media_kind):
+        story.rights_declared_at = _utcnow()
+        video_rights.record_declaration(
+            session, user_id=auth.user.id, target_type="story", target_id=story.id
         )
     _audit(session, actor_id=auth.user.id, action="story.create", target_type="story")
     session.commit()
@@ -4919,21 +4998,60 @@ def music_status() -> dict:
     return music_service.status()
 
 
+def _music_error(exc: object) -> HTTPException:
+    """Traduce errores del proveedor a respuestas estables, sin filtrar secretos."""
+    from .music import service as music_service
+
+    if isinstance(exc, music_service.MusicNotConfigured):
+        return _error(
+            "musica_no_configurada",
+            "La biblioteca musical no esta configurada en este despliegue.",
+            503,
+        )
+    if isinstance(exc, music_service.MusicUnauthorized):
+        return _error(
+            "musica_no_autorizada",
+            "El proveedor musical rechazo la credencial configurada.",
+            502,
+        )
+    if isinstance(exc, music_service.MusicRateLimited):
+        retry_after = getattr(exc, "retry_after", None)
+        seconds = int(max(1, retry_after)) if isinstance(retry_after, (int, float)) else 30
+        error = _error(
+            "musica_limite",
+            f"El proveedor musical limito las solicitudes. Reintenta en {seconds} s.",
+            429,
+        )
+        error.headers = {"Retry-After": str(seconds)}
+        return error
+    if isinstance(exc, music_service.MusicNotFound):
+        return _error("no_encontrada", "La pista no existe en el catalogo.", 404)
+    return _error(
+        "musica_no_disponible",
+        "No se pudo consultar la biblioteca musical.",
+        502,
+    )
+
+
 @router.get("/music/search")
 def music_search(
     request: Request,
     q: str = Query("", max_length=80),
     genre: str = Query("", max_length=40),
+    mood: str = Query("", max_length=40),
+    energy: str = Query("", max_length=40),
+    tone: str = Query("", max_length=40),
+    use: str = Query("", max_length=40),
+    cursor: str = Query("", max_length=20),
     limit: int = Query(20, ge=1, le=30),
     session: Session = Depends(get_session),
 ) -> dict:
-    """Busca pistas en el catalogo del proveedor.
+    """Busca pistas en el catalogo del proveedor, ya filtradas por licencia.
 
     La credencial vive en el backend: el navegador solo ve metadatos. Si la
     integracion no esta configurada, responde 503 con un codigo claro en vez de
     inventar resultados.
     """
-    from .music import epidemic
     from .music import service as music_service
 
     auth = optional_user(request, session)
@@ -4941,36 +5059,89 @@ def music_search(
         raise _error("sin_sesion", "Inicia sesion para usar la biblioteca musical.", 401)
     _limit(request, "music", 60)
     try:
-        tracks = music_service.search(q, limit=limit, genre=genre)
-    except epidemic.MusicNotConfigured:
-        raise _error(
-            "musica_no_configurada",
-            "La biblioteca musical no esta configurada en este despliegue.",
-            503,
-        ) from None
-    except epidemic.MusicUnauthorized:
-        raise _error(
-            "musica_no_autorizada",
-            "El proveedor musical rechazo la credencial configurada.",
-            502,
-        ) from None
-    except epidemic.MusicRateLimited:
-        raise _error(
-            "musica_limite",
-            "El proveedor musical limito las solicitudes. Intenta en unos segundos.",
-            429,
-        ) from None
-    except epidemic.MusicError:
-        raise _error(
-            "musica_no_disponible",
-            "No se pudo consultar la biblioteca musical.",
-            502,
-        ) from None
+        page = music_service.search_page(
+            q,
+            limit=limit,
+            cursor=cursor,
+            genre=genre,
+            mood=mood,
+            energy=energy,
+            tone=tone,
+            use=use,
+        )
+    except music_service.MusicError as exc:
+        raise _music_error(exc) from None
     return {
         "query": q,
-        "tracks": tracks,
-        "preview_playback": any(track.get("preview_available") for track in tracks),
+        "provider": page["provider"],
+        "tracks": page["tracks"],
+        "cursor": page["cursor"],
+        "more": page["more"],
+        "total": page["total"],
+        "filtered_out": page["filtered_out"],
+        "preview_playback": any(track.get("preview_available") for track in page["tracks"]),
     }
+
+
+@router.get("/music/filters")
+def music_filters(
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    """Categorias y facetas reales del catalogo (no una lista inventada)."""
+    from .music import service as music_service
+
+    auth = optional_user(request, session)
+    if auth is None:
+        raise _error("sin_sesion", "Inicia sesion para usar la biblioteca musical.", 401)
+    _limit(request, "music", 60)
+    try:
+        return music_service.filters()
+    except music_service.MusicError as exc:
+        raise _music_error(exc) from None
+
+
+@router.get("/music/tracks/{track_id}")
+def music_track(
+    track_id: str,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    """Detalle de una pista con su licencia y atribucion."""
+    from .music import service as music_service
+
+    auth = optional_user(request, session)
+    if auth is None:
+        raise _error("sin_sesion", "Inicia sesion para usar la biblioteca musical.", 401)
+    _limit(request, "music", 60)
+    try:
+        track = music_service.track_detail(track_id)
+    except music_service.MusicError as exc:
+        raise _music_error(exc) from None
+    if track is None:
+        raise _error("no_encontrada", "La pista no existe en el catalogo.", 404)
+    return {"track": track}
+
+
+@router.get("/music/tracks/{track_id}/similar")
+def music_track_similar(
+    track_id: str,
+    request: Request,
+    limit: int = Query(20, ge=1, le=30),
+    cursor: str = Query("", max_length=20),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Pistas parecidas, con el mismo filtro de licencia."""
+    from .music import service as music_service
+
+    auth = optional_user(request, session)
+    if auth is None:
+        raise _error("sin_sesion", "Inicia sesion para usar la biblioteca musical.", 401)
+    _limit(request, "music", 60)
+    try:
+        return music_service.similar(track_id, limit=limit, cursor=cursor)
+    except music_service.MusicError as exc:
+        raise _music_error(exc) from None
 
 
 @router.get("/music/genres")
@@ -4978,7 +5149,6 @@ def music_genres(
     request: Request,
     session: Session = Depends(get_session),
 ) -> dict:
-    from .music import epidemic
     from .music import service as music_service
 
     auth = optional_user(request, session)
@@ -4987,15 +5157,101 @@ def music_genres(
     _limit(request, "music", 60)
     try:
         return {"genres": music_service.genres()}
-    except epidemic.MusicNotConfigured:
-        raise _error(
-            "musica_no_configurada",
-            "La biblioteca musical no esta configurada en este despliegue.",
-            503,
-        ) from None
-    except epidemic.MusicError:
-        raise _error(
-            "musica_no_disponible",
-            "No se pudo consultar la biblioteca musical.",
-            502,
-        ) from None
+    except music_service.MusicError as exc:
+        raise _music_error(exc) from None
+
+
+# --- M123: derechos de autor sobre video propio --------------------------- #
+
+
+class CopyrightClaimIn(BaseModel):
+    target_type: str = "post"
+    target_id: int = 0
+    claimant_name: str = ""
+    claimant_contact: str = ""
+    reason: str = ""
+    good_faith: bool = False
+
+
+class ClaimResolutionIn(BaseModel):
+    action: str = ""
+    note: str = ""
+
+
+@router.get("/copyright/policy")
+def copyright_policy() -> dict:
+    """Politica publica: texto de la declaracion, tope de video y vias de reclamacion."""
+    from . import video_rights
+
+    return video_rights.policy()
+
+
+@router.post("/copyright/claims", status_code=201)
+def create_copyright_claim(
+    payload: CopyrightClaimIn,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    """Presenta una reclamacion. No retira nada por si sola: la revisa una persona."""
+    from . import video_rights
+
+    _limit(request, "claim", 10)
+    try:
+        claim = video_rights.file_claim(
+            session,
+            target_type=payload.target_type,
+            target_id=payload.target_id,
+            claimant_name=payload.claimant_name,
+            claimant_contact=payload.claimant_contact,
+            reason=payload.reason,
+            good_faith=payload.good_faith,
+        )
+    except video_rights.RightsError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, exc.status) from None
+    session.commit()
+    return {"ok": True, "claim": video_rights.claim_dict(claim)}
+
+
+@router.get("/admin/copyright/claims")
+def admin_copyright_claims(
+    status: str = Query("", max_length=24),
+    limit: int = Query(50, ge=1, le=100),
+    auth: AdminAuth = Depends(admin_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    from . import video_rights
+
+    return {"claims": video_rights.claims_for(session, status=status, limit=limit)}
+
+
+@router.post("/admin/copyright/claims/{claim_id}/resolve")
+def admin_resolve_claim(
+    claim_id: int,
+    payload: ClaimResolutionIn,
+    auth: AdminAuth = Depends(admin_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Desestima, silencia, restringe o retira. Cada decision queda registrada."""
+    from . import video_rights
+
+    try:
+        claim = video_rights.resolve_claim(
+            session,
+            claim_id=claim_id,
+            action=payload.action,
+            actor_id=getattr(auth, "user_id", None) or getattr(getattr(auth, "user", None), "id", None),
+            note=payload.note,
+        )
+    except video_rights.RightsError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, exc.status) from None
+    _audit(
+        session,
+        actor_id=getattr(auth, "user_id", None),
+        action=f"copyright.{payload.action}",
+        target_type="claim",
+        target_id=claim_id,
+    )
+    session.commit()
+    return {"ok": True, "claim": claim}

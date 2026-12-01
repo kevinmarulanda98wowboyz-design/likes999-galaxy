@@ -31,24 +31,14 @@ CACHE_TTL_SECONDS = 300.0
 CACHE_MAX_ENTRIES = 128
 
 
-class MusicError(RuntimeError):
-    """Error de la integracion musical."""
-
-
-class MusicNotConfigured(MusicError):
-    """No hay credencial configurada: la integracion falla en cerrado."""
-
-
-class MusicUnauthorized(MusicError):
-    """La credencial no autoriza la peticion."""
-
-
-class MusicRateLimited(MusicError):
-    """El proveedor pidio bajar el ritmo."""
-
-
-class MusicUnavailable(MusicError):
-    """El proveedor no respondio o devolvio algo inesperado."""
+from .errors import (  # noqa: F401  (se reexportan para compatibilidad)
+    MusicError,
+    MusicNotConfigured,
+    MusicNotFound,
+    MusicRateLimited,
+    MusicUnauthorized,
+    MusicUnavailable,
+)
 
 
 def _api_key() -> str:
@@ -104,6 +94,8 @@ def get(path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         {k: v for k, v in (params or {}).items() if v not in (None, "")}
     )
     url = f"{base_url()}{path}{'?' + query if query else ''}"
+    if not url.lower().startswith("https://"):
+        raise MusicUnavailable("La base de la API musical debe ser https.")
     cached = _cache_get(url)
     if cached is not None:
         return cached
@@ -112,7 +104,9 @@ def get(path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
     request.add_header("Authorization", f"Bearer {key}")
     request.add_header("Accept", "application/json")
     try:
-        with urllib.request.urlopen(request, timeout=DEFAULT_TIMEOUT_SECONDS) as response:
+        with urllib.request.urlopen(  # nosec B310 - esquema https validado arriba
+            request, timeout=DEFAULT_TIMEOUT_SECONDS
+        ) as response:
             payload = json.loads(response.read().decode("utf-8") or "{}")
     except urllib.error.HTTPError as exc:
         if exc.code in (401, 403):

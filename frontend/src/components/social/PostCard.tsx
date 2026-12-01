@@ -365,8 +365,14 @@ export function PostCard({
             {post.music.artists ? ` · ${post.music.artists}` : ""}
           </span>
           <small>
-            {post.music.license_status === "catalog_verified" ? "Licencia verificada" : "Sin verificar"}
+            {post.music.license_name || (post.music.license_status === "catalog_verified" ? "Licencia verificada" : "Sin verificar")}
           </small>
+        </p>
+      ) : null}
+
+      {post.music?.credit_line ? (
+        <p className={styles.creditNote} data-testid="post-music-credit">
+          {post.music.credit_line}
         </p>
       ) : null}
 

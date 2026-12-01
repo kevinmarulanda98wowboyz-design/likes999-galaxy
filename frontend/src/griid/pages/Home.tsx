@@ -28,7 +28,7 @@ export function HomePage() {
 
       <section>
         <SectionTitle title="Historias de escuadra" action={<Link className="link" to="/perfiles">Ver todas</Link>} />
-        <StoryRail stories={data.stories} onCreate={() => navigate("/crear?tab=historia")} />
+        <StoryRail stories={data.stories} onCreate={() => navigate("/crear/historia")} />
       </section>
 
       <section className="grid-2">

@@ -643,6 +643,66 @@ class SocialPost(Base):
         }
 
 
+class PostMedia(Base):
+    """Una pieza multimedia de una publicacion (M120).
+
+    Las publicaciones antiguas guardan su imagen en ``social_posts.media_url``;
+    esta tabla es aditiva, de modo que el feed puede leer las dos formas sin
+    migrar ni reescribir filas. ``position`` fija el orden de presentacion y
+    ``position == 0`` es la portada, que es la que se copia a ``media_url`` para
+    los consumidores que aun no conocen la lista.
+    """
+
+    __tablename__ = "post_media"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("social_posts.id"), index=True)
+    #: Ruta interna (``/static/uploads/...``). Nunca una URL externa.
+    url: Mapped[str] = mapped_column(String(255), default="")
+    #: ``image`` o ``video``. El feed elige el reproductor segun este campo.
+    kind: Mapped[str] = mapped_column(String(16), default="image")
+    #: Orden estable dentro de la publicacion. 0 = portada.
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+    __table_args__ = (
+        Index("uq_post_media_position", "post_id", "position", unique=True),
+    )
+
+
+class PostMusic(Base):
+    """Uso musical declarado por una publicacion (M120).
+
+    Se guarda el identificador del proveedor y la ventana elegida para poder
+    rendir cuentas de la licencia. ``license_status`` solo pasa a
+    ``catalog_verified`` cuando el backend confirmo la pista contra el catalogo;
+    no se marca como autorizada por el simple hecho de que el cliente la envie.
+    """
+
+    __tablename__ = "post_music"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(
+        ForeignKey("social_posts.id"), index=True, unique=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    provider: Mapped[str] = mapped_column(String(32), default="epidemic_sound")
+    track_id: Mapped[str] = mapped_column(String(64), default="")
+    title: Mapped[str] = mapped_column(String(200), default="")
+    artists: Mapped[str] = mapped_column(String(200), default="")
+    start_seconds: Mapped[int] = mapped_column(Integer, default=0)
+    end_seconds: Mapped[int] = mapped_column(Integer, default=0)
+    #: ``catalog_verified`` (el backend encontro la pista) o ``unverified``.
+    license_status: Mapped[str] = mapped_column(String(24), default="unverified")
+    #: ``preview_only`` cuando el proveedor no autoriza descarga ni uso completo.
+    usage_scope: Mapped[str] = mapped_column(String(24), default="metadata_only")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+
+
 class Follow(Base):
     """Una relacion de seguimiento entre dos cuentas (M92).
 

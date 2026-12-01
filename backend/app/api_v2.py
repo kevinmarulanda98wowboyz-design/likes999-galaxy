@@ -48,6 +48,8 @@ from .db import (
     Follow,
     LikeRequest,
     PlatformAudit,
+    PostMedia,
+    PostMusic,
     PostComment,
     PostLike,
     PostSave,
@@ -496,11 +498,21 @@ class OperatorPasswordIn(BaseModel):
     new_password: str = Field(min_length=16, max_length=256)
 
 
+class PostMusicIn(BaseModel):
+    track_id: str = ""
+    title: str = ""
+    artists: str = ""
+    start_seconds: int = 0
+    end_seconds: int = 0
+
+
 class PostIn(BaseModel):
     body: str = ""
     game_uid: str = ""
     region: str = ""
     media_url: str = ""
+    media_urls: list[str] = Field(default_factory=list)
+    music: PostMusicIn | None = None
     clip_url: str = ""
     clip_poster_url: str = ""
     clip_seconds: int = 0
@@ -641,7 +653,46 @@ def _post_card(session: Session, post: SocialPost | dict, viewer: User | None) -
     )
     data["comments_preview"] = social_graph.comments_for(session, post_id, limit=3)
     data["reactions"] = social_graph.reaction_breakdown(session, post_id)
+    data["media"] = _post_media(session, post_id, data.get("media_url") or "")
+    data["music"] = _post_music(session, post_id)
     return data
+
+
+def _post_media(session: Session, post_id: int, fallback: str) -> list[dict]:
+    """Galeria de la publicacion, con compatibilidad hacia atras.
+
+    Las publicaciones anteriores a M120 no tienen filas en ``post_media``: se
+    devuelve su ``media_url`` como unica pieza para que el feed las pinte igual.
+    """
+    rows = session.execute(
+        select(PostMedia).where(PostMedia.post_id == post_id).order_by(PostMedia.position)
+    ).scalars().all()
+    items = [
+        {"url": row.url, "kind": row.kind or "image", "position": int(row.position or 0)}
+        for row in rows
+        if row.url
+    ]
+    if not items and fallback:
+        items = [{"url": str(fallback), "kind": "image", "position": 0}]
+    return items
+
+
+def _post_music(session: Session, post_id: int) -> dict | None:
+    row = session.execute(
+        select(PostMusic).where(PostMusic.post_id == post_id)
+    ).scalar_one_or_none()
+    if row is None:
+        return None
+    return {
+        "provider": row.provider,
+        "track_id": row.track_id,
+        "title": row.title,
+        "artists": row.artists,
+        "start_seconds": int(row.start_seconds or 0),
+        "end_seconds": int(row.end_seconds or 0),
+        "license_status": row.license_status,
+        "usage_scope": row.usage_scope,
+    }
 
 
 def _feed_cards(session: Session, viewer: User | None, *, limit: int = 30) -> list[dict]:
@@ -1444,6 +1495,8 @@ def admin_publish_official(
             game_uid=payload.game_uid,
             region=payload.region,
             media_url=payload.media_url,
+            media_urls=list(payload.media_urls or []),
+            music=(payload.music.model_dump() if payload.music else None),
             clip_url=payload.clip_url,
             clip_poster_url=payload.clip_poster_url,
             clip_seconds=payload.clip_seconds,
@@ -1629,6 +1682,8 @@ def create_post(
             region=payload.region,
             allow_feed_publish=payload.allow_feed_publish,
             media_url=payload.media_url,
+            media_urls=list(payload.media_urls or []),
+            music=(payload.music.model_dump() if payload.music else None),
             clip_url=payload.clip_url,
             clip_poster_url=payload.clip_poster_url,
             clip_seconds=payload.clip_seconds,
@@ -4750,3 +4805,96 @@ def admin_audit(
     }
 
 
+
+
+# --- M120: biblioteca musical (Epidemic Sound, solo metadatos) --- #
+
+
+@router.get("/music/status")
+def music_status() -> dict:
+    """Estado de la integracion. No expone credenciales ni valores parciales."""
+    from .music import service as music_service
+
+    return music_service.status()
+
+
+@router.get("/music/search")
+def music_search(
+    request: Request,
+    q: str = Query("", max_length=80),
+    genre: str = Query("", max_length=40),
+    limit: int = Query(20, ge=1, le=30),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Busca pistas en el catalogo del proveedor.
+
+    La credencial vive en el backend: el navegador solo ve metadatos. Si la
+    integracion no esta configurada, responde 503 con un codigo claro en vez de
+    inventar resultados.
+    """
+    from .music import epidemic
+    from .music import service as music_service
+
+    auth = optional_user(request, session)
+    if auth is None:
+        raise _error("sin_sesion", "Inicia sesion para usar la biblioteca musical.", 401)
+    _limit(request, "music", 60)
+    try:
+        tracks = music_service.search(q, limit=limit, genre=genre)
+    except epidemic.MusicNotConfigured:
+        raise _error(
+            "musica_no_configurada",
+            "La biblioteca musical no esta configurada en este despliegue.",
+            503,
+        ) from None
+    except epidemic.MusicUnauthorized:
+        raise _error(
+            "musica_no_autorizada",
+            "El proveedor musical rechazo la credencial configurada.",
+            502,
+        ) from None
+    except epidemic.MusicRateLimited:
+        raise _error(
+            "musica_limite",
+            "El proveedor musical limito las solicitudes. Intenta en unos segundos.",
+            429,
+        ) from None
+    except epidemic.MusicError:
+        raise _error(
+            "musica_no_disponible",
+            "No se pudo consultar la biblioteca musical.",
+            502,
+        ) from None
+    return {
+        "query": q,
+        "tracks": tracks,
+        "preview_playback": any(track.get("preview_available") for track in tracks),
+    }
+
+
+@router.get("/music/genres")
+def music_genres(
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    from .music import epidemic
+    from .music import service as music_service
+
+    auth = optional_user(request, session)
+    if auth is None:
+        raise _error("sin_sesion", "Inicia sesion para usar la biblioteca musical.", 401)
+    _limit(request, "music", 60)
+    try:
+        return {"genres": music_service.genres()}
+    except epidemic.MusicNotConfigured:
+        raise _error(
+            "musica_no_configurada",
+            "La biblioteca musical no esta configurada en este despliegue.",
+            503,
+        ) from None
+    except epidemic.MusicError:
+        raise _error(
+            "musica_no_disponible",
+            "No se pudo consultar la biblioteca musical.",
+            502,
+        ) from None

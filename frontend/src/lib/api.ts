@@ -48,6 +48,8 @@ export type Post = {
   region?: string;
   created_at: string;
   media_url?: string;
+  media?: PostMedia[];
+  music?: PostMusic | null;
   clip_url?: string;
   clip_poster_url?: string;
   clip_seconds?: number;
@@ -58,6 +60,38 @@ export type Post = {
   saved: boolean;
   author: User;
   comments_preview: Comment[];
+};
+
+export type PostMedia = {
+  url: string;
+  kind: string;
+  position: number;
+};
+
+export type PostMusic = {
+  provider: string;
+  track_id: string;
+  title: string;
+  artists: string;
+  start_seconds: number;
+  end_seconds: number;
+  license_status: string;
+  usage_scope: string;
+};
+
+export type MusicTrack = {
+  id: string;
+  title: string;
+  artists: string[];
+  genres: string[];
+  moods: string[];
+  bpm: number | null;
+  duration_seconds: number | null;
+  image_url: string;
+  preview_url: string;
+  preview_available: boolean;
+  is_preview_only: boolean;
+  source: string;
 };
 
 export type Comment = {
@@ -440,6 +474,12 @@ export const api = {
   home: () => apiRequest<{ viewer: User | null; feed: Post[]; stories: Story[]; wallet: { balance: number; followers: number; following: number } | null; missions: MissionSnapshot | null; notifications: Notification[] }>("/home"),
   feed: (limit = 30, scope: "all" | "official" | "videos" | "following" = "all") => apiRequest<{ items: Post[]; scope?: string }>(`/feed?limit=${limit}&scope=${scope}`),
   getPost: (id: number) => apiRequest<{ post: Post }>(`/posts/${id}`),
+  musicStatus: () => apiRequest<{ configured: boolean; provider: string; preview_playback: string; genres_hint: string[] }>("/music/status"),
+  musicSearch: (q: string, genre = "", limit = 20) =>
+    apiRequest<{ query: string; tracks: MusicTrack[]; preview_playback: boolean }>(
+      `/music/search?q=${encodeURIComponent(q)}&genre=${encodeURIComponent(genre)}&limit=${limit}`
+    ),
+  musicGenres: () => apiRequest<{ genres: Array<{ id: string; name: string; image_url: string }> }>("/music/genres"),
   post: (body: Record<string, unknown>) => apiRequest<{ post: Post }>("/posts", json(body)),
   deletePost: (id: number) => apiRequest<{ ok: boolean }>(`/posts/${id}`, { method: "DELETE" }),
   react: (id: number, kind: string) => apiRequest<{ ok: boolean; state: ReactionState }>(`/posts/${id}/reaction`, json({ kind })),

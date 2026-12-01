@@ -1052,3 +1052,21 @@
     border: 0;
   }
 }
+
+/* Botón "+" sobre el avatar: crea una historia propia. */
+.storyAdd {
+  position: absolute;
+  right: -2px;
+  bottom: 2px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--griid-primary, #e6c169);
+  color: #0a0b0e;
+  border: 2px solid var(--griid-surface, #0a0b0e);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  text-decoration: none;
+}

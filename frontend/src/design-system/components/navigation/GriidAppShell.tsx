@@ -4,6 +4,7 @@ import { avatarFor } from "../../../lib/api";
 import { useSession } from "../../../lib/session";
 import { Icon } from "../../../components/foundation/Icon";
 import { GRIID_NAV_ITEMS, GriidBottomNav, type GriidNavId } from "./GriidBottomNav";
+import { CreateMenu } from "./CreateMenu";
 import { GriidHeader, type GriidHeaderVariant } from "./GriidHeader";
 import { useSmartBottomNav } from "./useSmartBottomNav";
 import styles from "./navigation.module.css";
@@ -54,10 +55,11 @@ export function GriidAppShell({
   const avatarSrc = user ? avatarFor(user) : undefined;
   const headerHostRef = useRef<HTMLDivElement>(null);
   const [headerHeight, setHeaderHeight] = useState(0);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const goToNav = (id: GriidNavId) => {
     if (id === "crear") {
-      navigate("/crear");
+      setCreateOpen(true);
       return;
     }
     navigate({ inicio: "/", explorar: "/explorar", comunidad: "/comunidad", vip: "/planes/vip" }[id]);
@@ -135,12 +137,13 @@ export function GriidAppShell({
           {children}
         </main>
       </div>
+      {createOpen ? <CreateMenu onClose={() => setCreateOpen(false)} /> : null}
       {showBottomNav ? (
         <GriidBottomNav
           className={immersive ? styles.navOverlay : ""}
           hidden={navHidden}
           active={current}
-          onCreate={() => navigate("/crear")}
+          onCreate={() => setCreateOpen(true)}
           onNavigate={goToNav}
         />
       ) : null}

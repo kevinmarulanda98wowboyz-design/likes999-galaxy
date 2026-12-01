@@ -12,6 +12,15 @@ import { nextNavVisibility } from "../src/design-system/components/navigation/sm
 import { buildThreads, commentPage } from "../src/features/social/commentThreads.ts";
 import { groupStories } from "../src/components/social/storyGroups.ts";
 import { isStoryViewerInteractiveTarget } from "../src/components/social/storyViewerKeys.ts";
+import {
+  addFiles,
+  canAddMore,
+  MAX_PHOTOS,
+  moveTo,
+  orderedIds,
+  removeAt,
+  setCover
+} from "../src/features/create/gallery.ts";
 
 const like = { key: "like", label: "Me gusta", emoji: "old", tone: "#2D8CFF", count: 1 };
 const love = { key: "love", label: "Me encanta", emoji: "old", tone: "#F2536D", count: 2 };
@@ -229,4 +238,48 @@ test("story viewer leaves Space to focused controls", () => {
   assert.equal(isStoryViewerInteractiveTarget({ closest: () => ({}) }), true);
   assert.equal(isStoryViewerInteractiveTarget({ closest: () => null }), false);
   assert.equal(isStoryViewerInteractiveTarget(null), false);
+});
+
+function photo(name) {
+  return new File(["x"], name, { type: "image/jpeg" });
+}
+
+function gallery(names) {
+  let items = [];
+  for (const name of names) items = addFiles(items, [photo(name)]);
+  return items;
+}
+
+test("gallery accumulates photos in the chosen order", () => {
+  const items = gallery(["a.jpg", "b.jpg", "c.jpg"]);
+  assert.deepEqual(items.map((item) => item.file.name), ["a.jpg", "b.jpg", "c.jpg"]);
+  assert.equal(orderedIds(items).length, 3);
+});
+
+test("gallery drops non-image files and respects the limit", () => {
+  const items = gallery(["a.jpg"]);
+  const withVideo = addFiles(items, [new File(["x"], "clip.mp4", { type: "video/mp4" })]);
+  assert.equal(withVideo.length, 1);
+  assert.equal(canAddMore(withVideo), true);
+
+  const full = gallery(Array.from({ length: MAX_PHOTOS }, (_, index) => `${index}.jpg`));
+  assert.equal(full.length, MAX_PHOTOS);
+  assert.equal(canAddMore(full), false);
+  assert.equal(addFiles(full, [photo("extra.jpg")]).length, MAX_PHOTOS);
+});
+
+test("gallery reorder keeps every photo and moves the cover to the front", () => {
+  const items = gallery(["a.jpg", "b.jpg", "c.jpg"]);
+  const moved = moveTo(items, items[2].id, 0);
+  assert.deepEqual(moved.map((item) => item.file.name), ["c.jpg", "a.jpg", "b.jpg"]);
+
+  const cover = setCover(items, items[1].id);
+  assert.equal(cover[0].file.name, "b.jpg");
+  assert.equal(cover.length, 3);
+});
+
+test("gallery removal keeps the rest of the order", () => {
+  const items = gallery(["a.jpg", "b.jpg", "c.jpg"]);
+  const next = removeAt(items, items[1].id);
+  assert.deepEqual(next.map((item) => item.file.name), ["a.jpg", "c.jpg"]);
 });

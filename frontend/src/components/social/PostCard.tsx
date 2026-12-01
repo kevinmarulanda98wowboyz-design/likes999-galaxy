@@ -93,8 +93,13 @@ export function PostCard({
   // El backend aun sirve una sola pieza por publicacion. Si una respuesta trae
   // varias (`media`), el carrusel se activa solo con datos reales; nunca se
   // rellena con elementos inventados.
-  const galleryRaw = (post as Post & { media?: string[] }).media;
-  const gallery = Array.isArray(galleryRaw) ? galleryRaw.filter(Boolean).map(postMediaFor) : [];
+  const galleryRaw = post.media ?? [];
+  const gallery = Array.isArray(galleryRaw)
+    ? galleryRaw
+        .map((item) => (typeof item === "string" ? item : item?.url || ""))
+        .filter(Boolean)
+        .map(postMediaFor)
+    : [];
   const carousel = gallery.length > 1 ? gallery : [];
   const wide = mediaAspect !== null && mediaAspect > 1.15;
   const isHome = variant === "home";
@@ -346,6 +351,19 @@ export function PostCard({
       </header>
 
       {post.body ? <p className={styles.body}>{post.body}</p> : null}
+
+      {post.music ? (
+        <p className={styles.musicNote} data-testid="post-music">
+          <Icon name="music_note" size={15} />
+          <span>
+            {post.music.title || "Pista seleccionada"}
+            {post.music.artists ? ` · ${post.music.artists}` : ""}
+          </span>
+          <small>
+            {post.music.license_status === "catalog_verified" ? "Licencia verificada" : "Sin verificar"}
+          </small>
+        </p>
+      ) : null}
 
       {post.clip_url ? (
         <div

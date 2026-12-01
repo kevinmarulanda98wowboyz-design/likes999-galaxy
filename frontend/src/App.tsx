@@ -164,6 +164,7 @@ export default function App() {
             <Route path="crear/espacio" element={<RequireAuth><StitchFrame page="space-create-selector" /></RequireAuth>} />
             <Route path="crear/publicacion" element={<RequireAuth><CreatePage initialMode="post" /></RequireAuth>} />
             <Route path="crear/video" element={<RequireAuth><CreatePage initialMode="clip" /></RequireAuth>} />
+            <Route path="crear/historia" element={<RequireAuth><CreatePage initialMode="story" /></RequireAuth>} />
             <Route path="crear/contenido" element={<Navigate to="/crear/publicacion" replace />} />
             <Route path="crear/exito" element={<Navigate to="/comunidad" replace />} />
             <Route path="publicar" element={<Navigate to="/crear/publicacion" replace />} />

@@ -22,10 +22,16 @@ import re
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .db import Follow, SocialPost, User
+from .db import Follow, PostMedia, PostMusic, SocialPost, User
 from . import moderation
 
 #: Longitud maxima del cuerpo de una publicacion. Coincide con la columna.
+#: Tope de fotografias por publicacion. El feed las pinta como carrusel.
+MAX_POST_MEDIA = 10
+#: Ventana musical por defecto cuando el cliente no elige fragmento.
+MUSIC_DEFAULT_SECONDS = 30
+MUSIC_TRACKS_PER_DAY = 12
+
 MAX_POST_LENGTH = 500
 
 #: Cuantas publicaciones devuelve el feed de una vez.
@@ -85,6 +91,8 @@ def publish(
     rank_icon_url: object = "",
     allow_feed_publish: bool = True,
     media_url: object = "",
+    media_urls: list[object] | None = None,
+    music: dict | None = None,
     clip_url: object = "",
     clip_seconds: int = 0,
     clip_poster_url: object = "",
@@ -126,6 +134,23 @@ def publish(
     if media and clip:
         raise SocialError("media_ambigua", "Una publicacion lleva imagen o clip, no ambos.")
 
+    gallery: list[str] = []
+    for candidate in media_urls or []:
+        cleaned = _internal_media(candidate)
+        if cleaned and cleaned not in gallery:
+            gallery.append(cleaned)
+    if len(gallery) > MAX_POST_MEDIA:
+        raise SocialError(
+            "demasiadas_imagenes",
+            f"Una publicacion admite hasta {MAX_POST_MEDIA} fotografias.",
+        )
+    if gallery and clip:
+        raise SocialError(
+            "media_ambigua", "Una publicacion lleva fotografias o clip, no ambos."
+        )
+    if gallery and not media:
+        media = gallery[0]
+
     post = SocialPost(
         user_id=user.id,
         body=text,
@@ -144,11 +169,97 @@ def publish(
         created_at=dt.datetime.now(dt.timezone.utc),
     )
     session.add(post)
+    session.flush()
+
+    for position, url in enumerate(gallery):
+        session.add(PostMedia(post_id=post.id, url=url, kind="image", position=position))
+
+    if music:
+        _check_music_quota(session, user.id)
+        verified = _verify_music(music)
+        session.add(
+            PostMusic(
+                post_id=post.id,
+                user_id=user.id,
+                provider="epidemic_sound",
+                track_id=verified["track_id"],
+                title=verified["title"],
+                artists=verified["artists"],
+                start_seconds=verified["start_seconds"],
+                end_seconds=verified["end_seconds"],
+                license_status=verified["license_status"],
+                usage_scope=verified["usage_scope"],
+            )
+        )
+
     if commit:
         session.commit()
     else:
         session.flush()
     return post
+
+
+def _check_music_quota(session, user_id: int) -> None:
+    """Tope diario de pistas por cuenta: la cuota la decide el servidor."""
+    since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)
+    used = (
+        session.query(PostMusic)
+        .filter(PostMusic.user_id == user_id, PostMusic.created_at >= since)
+        .count()
+    )
+    if used >= MUSIC_TRACKS_PER_DAY:
+        raise SocialError(
+            "musica_limite_diario",
+            f"Cada cuenta puede asociar {MUSIC_TRACKS_PER_DAY} pistas al dia.",
+        )
+
+
+def _verify_music(music: dict) -> dict:
+    """Valida la pista contra el catalogo antes de asociarla a la publicacion.
+
+    Falla en cerrado: si el proveedor no confirma la pista, no se publica con
+    musica. No se marca como autorizada por venir del cliente.
+    """
+    from .music import epidemic, service as music_service
+
+    track_id = str(music.get("track_id") or "").strip()[:64]
+    title = str(music.get("title") or "").strip()[:200]
+    artists = str(music.get("artists") or "").strip()[:200]
+    if not track_id:
+        raise SocialError("musica_invalida", "La pista seleccionada no trae identificador.")
+    try:
+        found = music_service.verify_track(track_id, title=title)
+    except epidemic.MusicNotConfigured:
+        raise SocialError(
+            "musica_no_configurada",
+            "La biblioteca musical no esta configurada en este despliegue.",
+        ) from None
+    except epidemic.MusicError:
+        raise SocialError(
+            "musica_no_disponible",
+            "No se pudo verificar la pista con el proveedor. Intenta de nuevo.",
+        ) from None
+    if found is None:
+        raise SocialError(
+            "musica_no_verificada",
+            "La pista no aparece en el catalogo del proveedor.",
+        )
+    duration = int(found.get("duration_seconds") or 0)
+    start = max(0, int(music.get("start_seconds") or 0))
+    end = int(music.get("end_seconds") or 0) or (duration or 0)
+    if duration and end > duration:
+        end = duration
+    if end <= start:
+        end = min(duration, start + MUSIC_DEFAULT_SECONDS) if duration else start + MUSIC_DEFAULT_SECONDS
+    return {
+        "track_id": found["id"],
+        "title": found["title"] or title,
+        "artists": ", ".join(found["artists"]) or artists,
+        "start_seconds": start,
+        "end_seconds": end,
+        "license_status": "catalog_verified",
+        "usage_scope": "preview_only" if found.get("is_preview_only") else "catalog",
+    }
 
 
 def _internal_media(value: object) -> str:

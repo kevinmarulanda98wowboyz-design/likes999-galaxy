@@ -6,7 +6,7 @@ import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
-import { PostCard } from "../../components/social/PostCard";
+import { ProfilePostGrid } from "./ProfilePostGrid";
 import { StoryRail } from "../../components/social/StoryRail";
 import {
   GriidAppShell,
@@ -163,7 +163,6 @@ export function ProfilePage() {
   const [busy, setBusy] = useState("");
   const [followingOverride, setFollowingOverride] = useState<boolean | null>(null);
   const [followersDelta, setFollowersDelta] = useState(0);
-  const [postOverrides, setPostOverrides] = useState<Record<number, Post>>({});
   const [storyOverrides, setStoryOverrides] = useState<Record<number, Story>>({});
   const [menuOpen, setMenuOpen] = useState(false);
   const avatarSize = useProfileAvatarSize();
@@ -219,7 +218,7 @@ export function ProfilePage() {
   const isFollowing = followingOverride ?? data.is_following;
   const stats = data.stats || {};
   const followers = Math.max(0, (stats.followers ?? person.followers_count ?? 0) + followersDelta);
-  const posts = data.posts.map((post) => postOverrides[post.id] ?? post);
+  const posts = data.posts;
   const stories = (data.stories ?? []).map((story) => storyOverrides[story.id] ?? story);
   const place = countryLabel(person.country);
   const style = person.play_style ? STYLES[person.play_style] || person.play_style : "";
@@ -455,14 +454,8 @@ export function ProfilePage() {
           />
         ) : tab === "posts" ? (
           posts.length ? (
-            <div className={styles.postList}>
-              {posts.map((post) => (
-                <PostCard
-                  key={post.id}
-                  post={post}
-                  onChange={(next) => setPostOverrides((current) => ({ ...current, [next.id]: next }))}
-                />
-              ))}
+            <div className={styles.postGridWrap}>
+              <ProfilePostGrid posts={posts} />
             </div>
           ) : (
             <EmptyState icon="dynamic_feed" title="Sin publicaciones" body="Esta cuenta todavía no ha publicado contenido." />

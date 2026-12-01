@@ -17,6 +17,7 @@ export type GriidAppShellProps = {
   fixedHeader?: boolean;
   showBottomNav?: boolean;
   bare?: boolean;
+  immersive?: boolean;
   onBack?: () => void;
   contentClassName?: string;
   className?: string;
@@ -40,6 +41,7 @@ export function GriidAppShell({
   fixedHeader = false,
   showBottomNav = true,
   bare = false,
+  immersive = false,
   onBack,
   contentClassName = "",
   className = ""
@@ -81,7 +83,7 @@ export function GriidAppShell({
 
   const header = showHeader ? (
     <GriidHeader
-      className={fixedHeader ? styles.headerFixed : ""}
+      className={[fixedHeader ? styles.headerFixed : "", immersive ? styles.headerOverlay : ""].filter(Boolean).join(" ")}
       variant={headerVariant}
       title={title}
       avatarSrc={avatarSrc}
@@ -100,7 +102,7 @@ export function GriidAppShell({
   ) : null;
 
   return (
-    <div className={`${styles.shell} ${className}`.trim()}>
+    <div className={`${styles.shell} ${immersive ? styles.shellImmersive : ""} ${className}`.trim()}>
       {fixedHeader && header ? (
         <>
           <div ref={headerHostRef} className={styles.headerHost}>{header}</div>
@@ -111,7 +113,7 @@ export function GriidAppShell({
           />
         </>
       ) : header}
-      <div className={styles.body}>
+      <div className={`${styles.body} ${immersive ? styles.bodyImmersive : ""}`.trim()}>
         {showBottomNav ? (
           <aside className={styles.desktopRail} aria-label="Navegación de escritorio">
             <span className={styles.railTitle}>Navegar</span>
@@ -129,12 +131,13 @@ export function GriidAppShell({
             ))}
           </aside>
         ) : null}
-        <main className={`${styles.main} ${showBottomNav ? "" : styles.mainWithoutNav} ${bare ? styles.mainBare : ""} ${navHidden ? styles.mainNavHidden : ""} ${contentClassName}`.trim()}>
+        <main className={`${styles.main} ${showBottomNav ? "" : styles.mainWithoutNav} ${bare ? styles.mainBare : ""} ${navHidden ? styles.mainNavHidden : ""} ${immersive ? styles.mainImmersive : ""} ${contentClassName}`.trim()}>
           {children}
         </main>
       </div>
       {showBottomNav ? (
         <GriidBottomNav
+          className={immersive ? styles.navOverlay : ""}
           hidden={navHidden}
           active={current}
           onCreate={() => navigate("/crear")}

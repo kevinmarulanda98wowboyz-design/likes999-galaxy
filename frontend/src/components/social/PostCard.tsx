@@ -68,6 +68,9 @@ export function PostCard({
   const [busy, setBusy] = useState<"react" | "save" | "">("");
   const [mediaFailed, setMediaFailed] = useState(false);
   const [mediaLoaded, setMediaLoaded] = useState(false);
+  const [mediaAspect, setMediaAspect] = useState<number | null>(null);
+  const [slideIndex, setSlideIndex] = useState(0);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const [reactionView, setReactionView] = useState(() => reactionViewFromPost(post));
   const { reaction, likes } = reactionView;
   const [commentsCount, setCommentsCount] = useState(post.comments_count || 0);
@@ -87,6 +90,13 @@ export function PostCard({
   const update = (patch: Partial<Post>) => onChange?.({ ...post, ...patch });
   const detailPath = `/p/${post.id}`;
   const media = postMediaFor(post.clip_poster_url || post.media_url);
+  // El backend aun sirve una sola pieza por publicacion. Si una respuesta trae
+  // varias (`media`), el carrusel se activa solo con datos reales; nunca se
+  // rellena con elementos inventados.
+  const galleryRaw = (post as Post & { media?: string[] }).media;
+  const gallery = Array.isArray(galleryRaw) ? galleryRaw.filter(Boolean).map(postMediaFor) : [];
+  const carousel = gallery.length > 1 ? gallery : [];
+  const wide = mediaAspect !== null && mediaAspect > 1.15;
   const isHome = variant === "home";
   const liked = Boolean(reaction);
 
@@ -99,6 +109,25 @@ export function PostCard({
       else setMediaFailed(true);
     }
   }, [media]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+            void video.play().catch(() => undefined);
+          } else if (!video.paused) {
+            video.pause();
+          }
+        }
+      },
+      { threshold: [0, 0.6, 1] }
+    );
+    observer.observe(video);
+    return () => observer.disconnect();
+  }, [post.clip_url]);
 
   useEffect(() => {
     setReactionView(reactionViewFromPost(post));
@@ -320,7 +349,7 @@ export function PostCard({
 
       {post.clip_url ? (
         <div
-          className={`${styles.mediaLink} ${isHome ? styles.homeMediaLink : ""}`.trim()}
+          className={`${styles.mediaLink} ${styles.mediaLinkVideo} ${isHome ? styles.homeMediaLink : ""}`.trim()}
           onDoubleClick={(event) => {
             if (suppressDoubleClick.current) return;
             event.preventDefault();
@@ -330,7 +359,10 @@ export function PostCard({
           onPointerUp={handleVideoPointerUp}
         >
           <video
+            ref={videoRef}
             className={styles.media}
+            muted
+            loop
             src={post.clip_url}
             poster={post.clip_poster_url || undefined}
             controls
@@ -355,10 +387,54 @@ export function PostCard({
             </span>
           ) : null}
         </div>
+      ) : carousel.length > 1 ? (
+        <div className={styles.carousel} data-testid="post-carousel">
+          <div
+            className={styles.carouselTrack}
+            onScroll={(event) => {
+              const track = event.currentTarget;
+              if (!track.clientWidth) return;
+              const next = Math.round(track.scrollLeft / track.clientWidth);
+              if (next !== slideIndex) setSlideIndex(next);
+            }}
+          >
+            {carousel.map((src, index) => (
+              <button
+                key={`${src}-${index}`}
+                type="button"
+                className={styles.carouselSlide}
+                aria-label={`Abrir imagen ${index + 1} de ${carousel.length}`}
+                onClick={() =>
+                  openMedia(carousel.map((item) => ({
+                    type: "image" as const,
+                    src: item,
+                    alt: `Imagen de ${post.author.display_name}`
+                  })))
+                }
+              >
+                <img
+                  src={src}
+                  alt=""
+                  loading={priority && index === 0 ? "eager" : "lazy"}
+                  decoding="async"
+                />
+              </button>
+            ))}
+          </div>
+          <span className={styles.dots} aria-hidden="true">
+            {carousel.map((src, index) => (
+              <span
+                key={`dot-${src}-${index}`}
+                className={`${styles.dot} ${index === slideIndex ? styles.dotActive : ""}`.trim()}
+              />
+            ))}
+          </span>
+        </div>
       ) : media && !mediaFailed ? (
         <button
           type="button"
-          className={`${styles.mediaLink} ${isHome ? styles.homeMediaLink : ""}`.trim()}
+          className={`${styles.mediaLink} ${styles.mediaLinkImage} ${wide ? styles.mediaWide : ""} ${isHome ? styles.homeMediaLink : ""}`.trim()}
+          style={wide && media ? { backgroundImage: `url("${media}")` } : undefined}
           aria-label="Ampliar imagen de la publicación"
           onClick={handleImageClick}
           onPointerUp={handleMediaPointerUp}
@@ -371,12 +447,18 @@ export function PostCard({
         >
           <img
             ref={mediaRef}
-            className={`${styles.media} ${mediaLoaded ? styles.mediaLoaded : styles.mediaLoading}`.trim()}
+            className={`${styles.media} ${wide ? styles.mediaContain : ""} ${mediaLoaded ? styles.mediaLoaded : styles.mediaLoading}`.trim()}
             src={media}
             alt=""
             loading={priority ? "eager" : "lazy"}
             decoding="async"
-            onLoad={() => setMediaLoaded(true)}
+            onLoad={(event) => {
+              const image = event.currentTarget;
+              if (image.naturalWidth && image.naturalHeight) {
+                setMediaAspect(image.naturalWidth / image.naturalHeight);
+              }
+              setMediaLoaded(true);
+            }}
             onError={() => setMediaFailed(true)}
           />
           {!mediaLoaded ? (

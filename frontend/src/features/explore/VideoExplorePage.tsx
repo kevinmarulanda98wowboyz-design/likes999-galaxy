@@ -367,7 +367,7 @@ export function VideoExplorePage() {
   };
 
   return (
-    <GriidAppShell active="explorar" headerVariant="hub">
+    <GriidAppShell active="explorar" headerVariant="hub" immersive>
       {loading ? (
         <div className={styles.page} data-testid="explore-page">
           <div className={styles.state} aria-busy="true">

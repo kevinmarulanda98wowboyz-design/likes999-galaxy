@@ -714,3 +714,75 @@
     padding-bottom: var(--griid-space-xl);
   }
 }
+
+/* --------------------------------------------------------------------------
+   Immersive shell (Explorar). El vídeo ocupa el viewport completo y el chrome
+   (cabecera y barra inferior) flota encima en lugar de reservar franjas.
+   -------------------------------------------------------------------------- */
+.shellImmersive {
+  height: 100dvh;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: #000;
+}
+
+.bodyImmersive {
+  display: block;
+  max-width: none;
+  margin: 0;
+}
+
+.mainImmersive {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.headerOverlay {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 60;
+  border-bottom-color: transparent;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.16) 64%, transparent);
+  box-shadow: none;
+  color: #fff;
+  pointer-events: none;
+  backdrop-filter: none;
+}
+
+.headerOverlay * {
+  color: #fff;
+}
+
+.headerOverlay button,
+.headerOverlay a,
+.headerOverlay input,
+.headerOverlay form {
+  pointer-events: auto;
+}
+
+.navOverlay {
+  border-top-color: transparent;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.34) 58%, transparent);
+  box-shadow: none;
+  backdrop-filter: blur(14px);
+}
+
+.navOverlay .navItem,
+.navOverlay .navLabel {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.navOverlay .navItemActive,
+.navOverlay .navItemActive .navLabel {
+  color: #fff;
+}
+
+.bodyImmersive .desktopRail {
+  display: none;
+}

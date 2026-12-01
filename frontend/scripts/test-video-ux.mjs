@@ -42,13 +42,49 @@ test("playback is muted, inline, preloaded and pauses when the page is hidden", 
   assert.match(source, /videoRefs\.current\.forEach/);
 });
 
-test("the layout fills the available viewport and centers a vertical frame", () => {
-  assert.match(css, /height: var\(--reel-height\)/);
+test("the reel fills the whole viewport instead of subtracting chrome heights", () => {
+  assert.match(css, /height: 100dvh/);
+  assert.doesNotMatch(css, /--reel-height/);
   assert.match(css, /object-fit: cover/);
   assert.match(css, /scroll-snap-type: y mandatory/);
-  assert.match(css, /max-width: 430px/);
   assert.doesNotMatch(css, /^\.grid\b/m);
   assert.doesNotMatch(css, /^\.thumb\b/m);
+});
+
+test("Explorar uses the immersive shell so the header and nav float over the video", () => {
+  assert.match(source, /<GriidAppShell[^>]*immersive/);
+  const nav = readFileSync(join(root, "src/design-system/components/navigation/navigation.module.css"), "utf8");
+  assert.match(nav, /\.mainImmersive\s*\{[^}]*height: 100dvh/s);
+  assert.match(nav, /\.mainImmersive\s*\{[^}]*padding: 0/s);
+  assert.match(nav, /\.headerOverlay\s*\{[^}]*position: fixed/s);
+  assert.match(nav, /\.navOverlay\s*\{[^}]*background: linear-gradient/s);
+  assert.match(nav, /\.bodyImmersive \.desktopRail\s*\{[^}]*display: none/s);
+});
+
+test("desktop keeps a centered vertical stage with full content height", () => {
+  assert.match(css, /@media \(min-width: 720px\)[\s\S]*calc\(100dvh \* 0\.5625\)/);
+});
+
+test("feed cards render vertical media and only carousel real multi-media posts", () => {
+  const card = readFileSync(join(root, "src/components/social/PostCard.tsx"), "utf8");
+  const cardCss = readFileSync(join(root, "src/components/social/PostCard.module.css"), "utf8");
+  assert.match(cardCss, /\.mediaLinkVideo\s*\{[^}]*aspect-ratio: 9 \/ 16/s);
+  assert.match(cardCss, /\.mediaLinkImage\s*\{[^}]*aspect-ratio: 3 \/ 4/s);
+  assert.match(cardCss, /\.mediaWide \.media\s*\{[^}]*object-fit: contain/s);
+  assert.match(cardCss, /\.carouselTrack\s*\{[^}]*scroll-snap-type: x mandatory/s);
+  assert.match(card, /data-testid="post-carousel"/);
+  assert.match(card, /Array\.isArray\(galleryRaw\)/);
+  assert.match(card, /new IntersectionObserver/);
+});
+
+test("profile posts use a three column vertical grid", () => {
+  const grid = readFileSync(join(root, "src/features/profile/ProfilePostGrid.tsx"), "utf8");
+  const gridCss = readFileSync(join(root, "src/features/profile/ProfilePostGrid.module.css"), "utf8");
+  assert.match(gridCss, /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.match(gridCss, /\.thumb\s*\{[^}]*aspect-ratio: 3 \/ 4/s);
+  assert.match(gridCss, /\.thumb img\s*\{[^}]*object-fit: cover/s);
+  assert.match(grid, /data-testid="profile-post-grid"/);
+  assert.match(grid, /to=\{`\/p\/\$\{post\.id\}`\}/);
 });
 
 test("the tabs are text-only with a discreet active indicator", () => {

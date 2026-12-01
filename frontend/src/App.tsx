@@ -89,7 +89,7 @@ function ProfileAlias() {
 
 export default function App() {
   return (
-    <BrowserRouter basename="/v2">
+    <BrowserRouter basename={import.meta.env.VITE_ROUTER_BASE ?? "/v2"}>
       <AppProviders>
         <AppErrorBoundary>
           <ScrollRestoration />

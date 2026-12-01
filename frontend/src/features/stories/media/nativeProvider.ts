@@ -23,6 +23,7 @@ type Bridge = {
     hasMore?: boolean;
   }>;
   getFile?: (options: { id: string }) => Promise<{ base64: string; mime: string; name: string }>;
+  copyToCache?: (options: { id: string }) => Promise<{ path: string; mime: string; name: string; size: number }>;
   release?: (options: { ids?: string[] }) => Promise<void>;
 };
 
@@ -90,7 +91,18 @@ export function createNativeProvider(): MediaProvider {
     },
     async toFile(item: MediaItem): Promise<File> {
       const api = plugin();
-      if (!api?.getFile) throw new Error("La app nativa no puede leer esa pieza.");
+      if (!api) throw new Error("La app nativa no está disponible.");
+      const convert = (window as unknown as { Capacitor?: { convertFileSrc?: (path: string) => string } })
+        .Capacitor?.convertFileSrc;
+      // Preferido: el plugin copia a su almacenamiento privado y el WebView la
+      // descarga por streaming. Base64 queda solo como respaldo de versiones viejas.
+      if (api.copyToCache && convert) {
+        const result = await api.copyToCache({ id: item.id });
+        const response = await fetch(convert(result.path));
+        const blob = await response.blob();
+        return new File([blob], result.name || item.name, { type: result.mime || blob.type });
+      }
+      if (!api.getFile) throw new Error("La app nativa no puede leer esa pieza.");
       const result = await api.getFile({ id: item.id });
       const binary = atob(result.base64);
       const bytes = new Uint8Array(binary.length);

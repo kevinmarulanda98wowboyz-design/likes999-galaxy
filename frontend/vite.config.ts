@@ -2,7 +2,11 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig({
-  base: "/v2/",
+  // En web se sirve bajo /v2/; la APK (Capacitor) monta `dist` en la raíz.
+  base: process.env.LIKES999_BASE ?? "/v2/",
+  define: {
+    "import.meta.env.VITE_ROUTER_BASE": JSON.stringify(process.env.LIKES999_ROUTER_BASE ?? "/v2")
+  },
   plugins: [react()],
   server: {
     allowedHosts: true,

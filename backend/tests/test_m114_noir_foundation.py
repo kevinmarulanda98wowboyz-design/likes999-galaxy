@@ -42,7 +42,7 @@ def test_video_frame_is_vertical_and_never_crops():
 
 
 def test_home_and_community_have_noir_hooks(client):
-    home = client.get("/").text
+    home = client.get("/galaxy").text
     assert 'data-noir="home"' in home
     community = client.get("/comunidad").text
     assert "griid-community" in community

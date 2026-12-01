@@ -38,11 +38,17 @@ def test_console_navigation_targets_canonical_pages(client):
     assert 'href="/directorio"' in client.get("/buscar").text
 
 
-def test_console_aliases_redirect_to_root(client):
-    for path in ("/galaxy", "/index"):
+def test_root_and_index_redirect_to_the_v2_app(client):
+    for path in ("/", "/index"):
         r = client.get(path, follow_redirects=False)
-        assert r.status_code == 308, path
-        assert r.headers["location"] == "/", path
+        assert r.status_code == 307, path
+        assert r.headers["location"] == "/v2", path
+
+
+def test_galaxy_renders_the_console_instead_of_redirecting(client):
+    r = client.get("/galaxy", follow_redirects=False)
+    assert r.status_code == 200
+    assert 'id="scr-inicio"' in r.text
 
 
 def test_legacy_feed_redirects_to_community(client):

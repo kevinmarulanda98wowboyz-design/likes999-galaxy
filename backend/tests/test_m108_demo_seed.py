@@ -54,7 +54,7 @@ class TestOffByDefault:
     def test_the_home_keeps_the_empty_podium(self, temp_db):
         """Sin escaparate, el podio exhibe su vitrina: no se corona a nadie."""
         with TestClient(app) as client:
-            body = client.get("/").text
+            body = client.get("/galaxy").text
         assert "Puesto libre" in body
         assert "ZETA_ELITE_99" not in body
 
@@ -79,7 +79,7 @@ class TestSeedsAGraph:
     def test_the_home_paints_the_measured_podium(self, temp_db, set_setting):
         _seed_on(set_setting)
         with TestClient(app) as client:
-            body = client.get("/").text
+            body = client.get("/galaxy").text
         assert "Puesto libre" not in body
         assert "Trono vacante" not in body
         for spec in demo_seed.ELITE_PROFILES:

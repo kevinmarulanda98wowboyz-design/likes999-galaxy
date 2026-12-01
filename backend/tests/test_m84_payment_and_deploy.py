@@ -101,7 +101,7 @@ class TestPaymentMode:
 class TestCheckoutHonesto:
     def test_la_consola_no_duplica_el_checkout(self, client, restore_payments):
         _set_sandbox("client-id-de-prueba", "client-secret-de-prueba")
-        body = client.get("/").text
+        body = client.get("/galaxy").text
         for text in (
             "Cobro no habilitado",
             "PayPal Sandbox",

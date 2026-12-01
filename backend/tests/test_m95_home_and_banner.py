@@ -39,35 +39,26 @@ class TestHomeIsTheRoot:
         assert "home" in names
         assert "landing_endpoint" not in names
 
-    def test_index_es_un_alias_de_la_raiz(self, client):
-        raw = client.get("/index", follow_redirects=False)
-        assert raw.status_code == 308
-        assert raw.headers["location"] == "/"
-        home = client.get("/")
-        index = client.get("/index")
-        assert home.status_code == index.status_code == 200
-        # El nonce de la CSP es aleatorio por respuesta, asi que no puede
-        # compararse en crudo: se normaliza. El alias termina en la misma vista.
-        norm = lambda t: re.sub(r'nonce="[^"]*"', 'nonce="N"', t)
-        assert norm(index.text) == norm(home.text)
+    def test_la_raiz_y_index_llevan_a_la_app_v2(self, client):
+        """La entrada del dominio es la app Stitch de ``/v2``."""
+        for path in ("/", "/index"):
+            raw = client.get(path, follow_redirects=False)
+            assert raw.status_code == 307, path
+            assert raw.headers["location"] == "/v2", path
+        assert client.get("/v2").status_code == 200
 
-    def test_galaxy_es_la_misma_superficie_que_la_raiz(self, client):
-        """Home y la consola son una sola app: ``/`` sirve la consola.
+    def test_galaxy_conserva_la_consola_historica(self, client):
+        """``/galaxy`` sigue renderizando la consola, ya no redirige a ``/``.
 
-        ``/galaxy`` es un alias historico que redirige a la raiz; no vuelve a
-        renderizar una segunda copia de la consola.
+        Si redirigiera a la raiz el usuario acabaria en ``/v2`` y la vista
+        historica quedaria inalcanzable.
         """
         raw = client.get("/galaxy", follow_redirects=False)
-        assert raw.status_code == 308
-        assert raw.headers["location"] == "/"
-        home = client.get("/")
-        galaxy = client.get("/galaxy")
-        assert home.status_code == galaxy.status_code == 200
-        norm = lambda t: re.sub(r'nonce="[^"]*"', 'nonce="N"', t)
-        assert norm(galaxy.text) == norm(home.text)
+        assert raw.status_code == 200
+        assert 'id="scr-inicio"' in raw.text
 
     def test_la_marca_del_header_vuelve_al_inicio(self, client):
-        assert '<a class="bmark" href="/">' in client.get("/").text
+        assert '<a class="bmark" href="/">' in client.get("/galaxy").text
 
 
 # --------------------------------------------------------------------------- #
@@ -75,7 +66,7 @@ class TestHomeIsTheRoot:
 # --------------------------------------------------------------------------- #
 class TestOfficialBanner:
     def test_el_banner_se_pinta_en_la_portada(self, client):
-        body = client.get("/").text
+        body = client.get("/galaxy").text
         assert 'class="official-banner' in body
         assert "Banner oficial de GRIID.online" in body
 
@@ -86,7 +77,7 @@ class TestOfficialBanner:
     def test_el_banner_no_dice_patrocinado(self, client):
         """Es contenido propio: rotularlo como anuncio mentiria al reves."""
         banner = re.search(
-            r'<aside class="official-banner.*?</aside>', client.get("/").text, re.S
+            r'<aside class="official-banner.*?</aside>', client.get("/galaxy").text, re.S
         )
         assert banner is not None
         assert "Patrocinado" not in banner.group(0)
@@ -95,7 +86,7 @@ class TestOfficialBanner:
     def test_el_banner_no_anade_ninguna_peticion(self, client):
         """Todo el arte es SVG en linea: la CSP sigue en ``default-src 'none'``."""
         banner = re.search(
-            r'<aside class="official-banner.*?</aside>', client.get("/").text, re.S
+            r'<aside class="official-banner.*?</aside>', client.get("/galaxy").text, re.S
         )
         assert banner is not None
         markup = banner.group(0)
@@ -104,7 +95,7 @@ class TestOfficialBanner:
             assert bad not in markup, bad
 
     def test_el_banner_tiene_destino(self, client):
-        assert 'href="/planes"' in client.get("/").text
+        assert 'href="/planes"' in client.get("/galaxy").text
 
 
 # --------------------------------------------------------------------------- #
@@ -118,7 +109,7 @@ class TestThePodiumNeverBreaksTheHome:
             raise RuntimeError("base bloqueada")
 
         monkeypatch.setattr(hall_of_fame, "podium", _boom)
-        r = client.get("/")
+        r = client.get("/galaxy")
         assert r.status_code == 200
         assert "Salon de la Fama" in r.text
 

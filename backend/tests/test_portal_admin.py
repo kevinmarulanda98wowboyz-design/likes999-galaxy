@@ -646,13 +646,13 @@ class TestMission11Landing:
     """A public home page exists and never promises a delivery."""
 
     def test_root_returns_html_home(self, client):
-        r = client.get("/")
+        r = client.get("/galaxy")
         assert r.status_code == 200
         assert "text/html" in r.headers["content-type"]
         assert "GRIID.online" in r.text
 
     def test_home_links_to_registration_and_tracking(self, client):
-        r = client.get("/")
+        r = client.get("/galaxy")
         assert 'href="/portal"' in r.text
         assert 'href="/portal/consulta"' in r.text
 
@@ -663,21 +663,21 @@ class TestMission11Landing:
         environment, so the page says exactly that instead of the old,
         pessimistic "no disponible".
         """
-        r = client.get("/")
+        r = client.get("/galaxy")
         assert "SISTEMA ACTIVO" in r.text
         assert "sin env\u00edo real" in r.text
 
     def test_home_never_claims_a_confirmed_delivery(self, client):
-        r = client.get("/")
+        r = client.get("/galaxy")
         assert "Entrega confirmada" not in r.text
 
     def test_home_lists_allowed_regions(self, client):
-        r = client.get("/")
+        r = client.get("/galaxy")
         for region in settings.allowed_regions:
             assert region in r.text
 
     def test_home_has_no_password_field(self, client):
-        r = client.get("/")
+        r = client.get("/galaxy")
         assert 'type="password"' not in r.text
 
 

@@ -74,7 +74,7 @@ class TestOfficialSeeding:
             assert post.likes_added is None, post.body
 
     def test_the_homepage_shows_the_official_welcome(self, client):
-        body = client.get("/").text
+        body = client.get("/galaxy").text
         assert "Cuenta oficial verificada" in body
         assert "gx-official" in body
 
@@ -205,7 +205,7 @@ class TestIsolationInvariants:
         assert settings.dry_run is True
 
     def test_no_demo_data_leaks_into_the_feed(self, client):
-        body = client.get("/").text
+        body = client.get("/galaxy").text
         # El nombre fabricado de la fuente de demostracion es el dato que no
         # puede filtrarse. ``data-source="sample"`` no es una fuga: es la
         # etiqueta honesta de que la fuente activa no es real, y el perfil

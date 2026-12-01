@@ -2461,25 +2461,27 @@ def _public_limit(request: Request, *, write: bool) -> HTMLResponse | None:
 
 
 @app.get("/", response_class=HTMLResponse, name="home")
-def home_endpoint(
-    request: Request, session: Session = Depends(get_session)
-) -> HTMLResponse:
-    """Inicio (raiz ``/``): la consola avanzada, servida de frente.
+def home_endpoint(request: Request) -> Response:
+    """Raiz ``/``: la experiencia principal del dominio es la app de ``/v2``.
 
-    Antes la raiz era una portada intermedia con un boton "Abrir la consola" que
-    saltaba a ``/galaxy``: dos superficies con el mismo destino y un clic de mas.
-    Ahora ``/`` es la consola misma. Los bloques informativos de la casa
-    (quienes somos, que hacemos, como funciona) viven dentro de la consola, asi
-    que no se pierde nada. El flujo anonimo sigue en ``/portal``.
+    La app React vive montada en ``/v2`` (``BrowserRouter basename="/v2"``,
+    assets en ``/v2/assets``), asi que servir el shell tambien en ``/`` dejaria
+    la URL fuera del *basename* y romperia la navegacion. La redireccion
+    conserva ruta base, enlaces y API sin duplicar la aplicacion.
+
+    Es 307 (temporal) a proposito: un 301 queda cacheado en el navegador y
+    haria irreversible la decision. La consola HTML historica sigue viva en
+    ``/galaxy``.
     """
-    return _galaxy_console_response(request, session)
+    query = request.url.query
+    return RedirectResponse(url="/v2" + (f"?{query}" if query else ""), status_code=307)
 
 
 @app.get("/index", response_class=HTMLResponse, include_in_schema=False)
 def index_endpoint(request: Request) -> Response:
-    """Alias de la raiz: redirige a la consola canonica."""
+    """Alias de la raiz: misma entrada que ``/``."""
     query = request.url.query
-    return RedirectResponse(url="/" + (f"?{query}" if query else ""), status_code=308)
+    return RedirectResponse(url="/v2" + (f"?{query}" if query else ""), status_code=307)
 
 
 @app.get("/comunidad", response_class=HTMLResponse)
@@ -4974,18 +4976,25 @@ def account_notifications_seen(
 
 
 @app.get("/galaxy", response_class=HTMLResponse)
-def galaxy_console(request: Request) -> Response:
-    """Alias historico de la consola: la raiz es la unica vista."""
-    query = request.url.query
-    return RedirectResponse(url="/" + (f"?{query}" if query else ""), status_code=308)
+def galaxy_console(
+    request: Request, session: Session = Depends(get_session)
+) -> Response:
+    """Consola HTML historica: se conserva accesible, ya no es la entrada.
+
+    Antes redirigia a ``/`` porque la raiz era la consola. Ahora la raiz lleva
+    a la app de ``/v2``, asi que la consola se renderiza aqui de forma directa:
+    si siguiera redirigiendo a ``/`` el usuario acabaria en ``/v2`` y la vista
+    historica quedaria inalcanzable.
+    """
+    return _galaxy_console_response(request, session)
 
 
 def _galaxy_console_response(request: Request, session: Session) -> HTMLResponse:
-    """Documento de la consola avanzada: la superficie principal del sitio.
+    """Documento de la consola avanzada (superficie historica).
 
-    Solo la raiz ``/`` renderiza esta vista. ``/index`` y ``/galaxy`` son alias
-    que redirigen aqui, para que no existan dos copias de la consola. El flujo
-    anonimo sigue vivo en ``/portal``.
+    Solo ``/galaxy`` renderiza esta vista. La raiz ``/`` y ``/index`` llevan a
+    la app de ``/v2``, que es la experiencia principal. El flujo anonimo sigue
+    vivo en ``/portal``.
     """
     limited = _public_limit(request, write=False)
     if limited is not None:

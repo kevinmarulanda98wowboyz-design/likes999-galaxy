@@ -49,31 +49,31 @@ def _csrf(client) -> str:
 # =========================================================================== #
 class TestFeedHomepage:
     def test_home_renders_the_feed(self, client):
-        r = client.get("/")
+        r = client.get("/galaxy")
         assert r.status_code == 200
         assert "text/html" in r.headers["content-type"]
         assert "gx-feed" in r.text
         assert "GRIID.online" in r.text
 
     def test_home_never_promises_a_delivery_without_provider(self, client):
-        r = client.get("/")
+        r = client.get("/galaxy")
         # Con dry_run encendido la portada declara el sistema activo; lo que no
         # puede es prometer una entrega real.
         assert "SISTEMA ACTIVO" in r.text
         assert "sin env\u00edo real" in r.text
 
     def test_home_keeps_the_registration_and_tracking_links(self, client):
-        r = client.get("/")
+        r = client.get("/galaxy")
         assert 'href="/portal"' in r.text
         assert 'href="/portal/consulta"' in r.text
 
     def test_home_lists_allowed_regions(self, client):
-        r = client.get("/")
+        r = client.get("/galaxy")
         for region in settings.allowed_regions:
             assert region in r.text
 
     def test_home_has_no_password_field(self, client):
-        r = client.get("/")
+        r = client.get("/galaxy")
         assert 'type="password"' not in r.text
 
     def test_home_shows_only_official_comunicados(self, client, session):
@@ -89,7 +89,7 @@ class TestFeedHomepage:
         session.commit()
         social_feed.publish(session, user=user, body="posteo de jugador comun")
 
-        home = client.get("/").text
+        home = client.get("/galaxy").text
         # La consola ya no duplica el muro: el posteo de jugador solo vive en
         # la pagina canonica /comunidad. Inicio conserva sus comunicados.
         assert 'id="scr-comunidad"' not in home
@@ -239,7 +239,7 @@ class TestDeletion:
         )
         assert r.status_code == 303
         assert "borrado" in r.headers["location"]
-        assert "temporal" not in client.get("/").text
+        assert "temporal" not in client.get("/galaxy").text
 
     def test_a_deleted_post_keeps_its_row_for_audit(self, session):
         """El borrado marca ``deleted_at``; la fila no se destruye."""
@@ -330,7 +330,7 @@ class TestVerifiedBadge:
         assert r.status_code == 200
         assert r.json() == {"user_id": user.id, "is_verified": True}
 
-        home = client.get("/")
+        home = client.get("/galaxy")
         assert "Cuenta oficial verificada" in home.text
 
     def test_verifying_an_unknown_account_is_a_404(self, client, session):

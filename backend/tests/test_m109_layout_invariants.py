@@ -104,7 +104,7 @@ class TestNoNavigationClash:
 
     def test_every_surface_mounts_exactly_one_shared_bar(self, client):
         for path in (
-            "/",
+            "/galaxy",
             "/consulta",
             "/comunidad",
             "/explorar",
@@ -120,14 +120,13 @@ class TestNoNavigationClash:
             assert 'class="tabbar"' not in body, path
 
     def test_the_console_does_not_hide_the_shared_bar(self, client):
-        css = _css_of(client.get("/").text)
+        css = _css_of(client.get("/galaxy").text)
         assert "display:none" not in _rule(
             css, 'body[data-shell="app"] .tabdock{'
         ).replace(" ", "")
 
     def test_active_tab_matches_the_route(self, client):
         expected = {
-            "/": "/",
             "/explorar": "/explorar",
             "/perfiles": "/perfiles",
             "/cuenta": "/monedas",
@@ -138,13 +137,15 @@ class TestNoNavigationClash:
             assert f'href="{href}" aria-current="page"' in dock, path
 
     def test_routes_without_a_primary_destination_do_not_fake_active(self, client):
-        for path in ("/comunidad", "/planes", "/consulta", "/cuenta/ajustes"):
+        for path in ("/galaxy", "/comunidad", "/planes", "/consulta", "/cuenta/ajustes"):
             dock = self._dock(client.get(path).text)
             assert 'aria-current="page"' not in dock, path
 
-    def test_the_console_and_home_are_one_surface(self, client):
-        norm = lambda t: re.sub(r'nonce="[^"]*"', 'nonce="N"', t)  # noqa: E731
-        assert norm(client.get("/galaxy").text) == norm(client.get("/").text)
+    def test_the_root_hands_over_to_the_v2_app(self, client):
+        raw = client.get("/", follow_redirects=False)
+        assert raw.status_code == 307
+        assert raw.headers["location"] == "/v2"
+        assert 'id="scr-inicio"' in client.get("/galaxy").text
 
 
 # =========================================================================== #

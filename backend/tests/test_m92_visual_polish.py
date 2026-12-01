@@ -49,16 +49,18 @@ class TestFeedSharesTheConsoleTheme:
         volver al tema Galaxy ese override sobra y su vuelta seria la senal de
         que alguien reintrodujo una segunda paleta.
         """
-        body = client.get("/").text
+        body = client.get("/galaxy").text
         assert "body.gx-feed .appbar" not in body
 
     def test_the_feed_declares_the_dark_color_scheme(self, client):
-        body = client.get("/").text
+        body = client.get("/galaxy").text
         assert '<meta name="color-scheme" content="dark">' in body
         assert '<meta name="theme-color" content="#0a0b0e">' in body
 
     def test_every_surface_declares_the_dark_color_scheme(self, client):
-        for path in ("/", "/galaxy", "/planes", "/privacidad", "/portal"):
+        # ``/`` ya no es una superficie HTML del backend: entrega la app de
+        # ``/v2``, que declara ``color-scheme: dark`` en su hoja de estilos.
+        for path in ("/galaxy", "/planes", "/privacidad", "/portal"):
             body = client.get(path).text
             assert '<meta name="color-scheme" content="dark">' in body, path
 
@@ -68,7 +70,7 @@ class TestFeedSharesTheConsoleTheme:
 # =========================================================================== #
 class TestGalaxyThemeTokens:
     def test_the_feed_uses_a_dark_background(self, client):
-        body = client.get("/").text
+        body = client.get("/galaxy").text
         # El degradado de la portada es calido (Dark & Gold). El tono frio
         # (#0d1017) que llevaba antes se sustituyo por #100c07: un halo azul y
         # una cola de degradado gris-azulada eran la unica superficie de la
@@ -83,7 +85,7 @@ class TestGalaxyThemeTokens:
         dentro de su propio degradado, no en el fondo ni en el texto. Todo lo
         demas sigue vetado.
         """
-        body = client.get("/").text
+        body = client.get("/galaxy").text
         for cool in ("#7aa9e8", "#4fd6ff", "#1f9fd0", "#1c2331", "#0d1017"):
             assert cool not in body, f"la portada todavia usa {cool}"
         assert "90,116,234" not in body  # el halo azul del fondo
@@ -92,7 +94,9 @@ class TestGalaxyThemeTokens:
 
     def test_no_light_palette_leaks_into_any_surface(self, client):
         """Ninguna ruta puede volver a servir el fondo claro retirado."""
-        for path in ("/", "/galaxy", "/planes", "/privacidad", "/portal"):
+        # ``/`` ya no es una superficie HTML del backend: entrega la app de
+        # ``/v2``, que declara ``color-scheme: dark`` en su hoja de estilos.
+        for path in ("/galaxy", "/planes", "/privacidad", "/portal"):
             body = client.get(path).text
             assert "#F8F9FA" not in body, path
             assert "#E9ECEF" not in body, path
@@ -100,12 +104,12 @@ class TestGalaxyThemeTokens:
     def test_the_feed_family_shares_one_radius_token(self, client):
         """Las tarjetas del feed comparten ``--gx-r``: antes cada bloque eligio
         el suyo (14/18/20 px) y el conjunto se leia desigual."""
-        body = client.get("/").text
+        body = client.get("/galaxy").text
         assert "--gx-r:16px" in body
         assert body.count("var(--gx-r)") >= 3
 
     def test_the_feed_keeps_the_gold_accent(self, client):
-        body = client.get("/").text
+        body = client.get("/galaxy").text
         assert "#e6c169" in body
 
 
@@ -201,7 +205,7 @@ class TestIsolationIsUntouched:
         assert settings.active_provider == "simulated"
 
     def test_the_feed_still_promises_nothing_without_a_provider(self, client):
-        body = client.get("/").text
+        body = client.get("/galaxy").text
         # Sin proveedor autorizado y con dry_run encendido el feed declara el
         # sistema activo; lo que no puede es prometer una entrega real.
         assert "SISTEMA ACTIVO" in body

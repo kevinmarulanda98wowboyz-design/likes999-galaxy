@@ -149,3 +149,34 @@ test("queueProgress cuenta sin inventar piezas", () => {
   assert.equal(queueProgress(-1, 3), "0 de 3");
   assert.equal(queueProgress(1, 0), "");
 });
+
+import { readFileSync } from "node:fs";
+
+const studioSource = readFileSync(new URL("../src/features/stories/StoryStudio.tsx", import.meta.url), "utf8");
+const studioCss = readFileSync(
+  new URL("../src/features/stories/StoryStudio.module.css", import.meta.url),
+  "utf8"
+);
+
+test("el editor usa el lienzo 9:16 con audio real y no datos inventados", () => {
+  assert.ok(studioSource.includes('data-testid="story-audio-pill"'));
+  assert.ok(studioSource.includes("music.preview_url"));
+  assert.ok(studioSource.includes("formatClock(music.start_seconds)"));
+  for (const invented of ["BOOYAH ANTHEM", "DJ ALOK", "BERMUDA PEAK", "0:15 / 0:30", "HI-RES AUDIO"]) {
+    assert.ok(!studioSource.includes(invented), `${invented} no puede aparecer: no hay fuente`);
+  }
+});
+
+test("la maqueta del editor respeta movil, safe areas y el lienzo vertical", () => {
+  assert.ok(studioCss.includes("100dvh"));
+  assert.ok(studioCss.includes("env(safe-area-inset-bottom"));
+  assert.ok(studioCss.includes("aspect-ratio: 9 / 14"));
+  assert.ok(studioSource.includes("styles.toolRow"));
+  assert.ok(studioSource.includes('data-testid="story-stage"'));
+});
+
+test("las herramientas sin backend se declaran pronto, no se fingen", () => {
+  const pronto = studioSource.match(/Pronto/g) || [];
+  assert.ok(pronto.length >= 3);
+  assert.ok(studioSource.includes("Mencionar exige"));
+});

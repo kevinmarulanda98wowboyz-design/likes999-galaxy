@@ -18,6 +18,14 @@ export type StoryMusicSelection = {
   preview_available: boolean;
 };
 
+/** Progreso legible de una cola de historias; nunca inventa un total. */
+export function queueProgress(done: number, total: number): string {
+  const safeTotal = Math.max(0, Math.trunc(total));
+  if (safeTotal === 0) return "";
+  const safeDone = Math.min(Math.max(0, Math.trunc(done)), safeTotal);
+  return `${safeDone} de ${safeTotal}`;
+}
+
 export function formatSeconds(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "—";
   const total = Math.max(0, Math.round(value));

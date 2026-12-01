@@ -274,3 +274,34 @@
 .rightsRow input {
   margin-top: 2px;
 }
+
+.strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 0 16px;
+  scrollbar-width: none;
+}
+
+.strip::-webkit-scrollbar {
+  display: none;
+}
+
+.stripItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--muted, #9aa4b2);
+  font: 600 12px var(--font-head, inherit);
+}
+
+.stripItemActive {
+  border-color: var(--mint, #7bd7ba);
+  color: var(--mint, #7bd7ba);
+  background: rgba(123, 215, 186, 0.12);
+}

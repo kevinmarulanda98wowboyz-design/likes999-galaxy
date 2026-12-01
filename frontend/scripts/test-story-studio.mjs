@@ -9,6 +9,7 @@ import {
   formatSeconds,
   hasPlayableSelection,
   musicTagLabel,
+  queueProgress,
   slideSegment,
   STORY_MAX_FRAGMENT_SECONDS
 } from "../src/features/stories/storyMath.ts";
@@ -139,4 +140,12 @@ test("sin fotos el grupo cae al avatar, no a una URL de video", () => {
     }
   ]);
   assert.equal(groups[0].preview, "");
+});
+
+test("queueProgress cuenta sin inventar piezas", () => {
+  assert.equal(queueProgress(0, 3), "0 de 3");
+  assert.equal(queueProgress(2, 3), "2 de 3");
+  assert.equal(queueProgress(9, 3), "3 de 3");
+  assert.equal(queueProgress(-1, 3), "0 de 3");
+  assert.equal(queueProgress(1, 0), "");
 });

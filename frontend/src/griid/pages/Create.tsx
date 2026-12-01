@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { api, avatarFor, type Post } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
@@ -17,12 +17,11 @@ import {
 } from "../../features/create/gallery";
 import styles from "./Create.module.css";
 
-type Mode = "post" | "clip" | "story";
+type Mode = "post" | "clip";
 
 const MODES: Array<{ id: Mode; label: string; icon: string; hint: string }> = [
   { id: "post", label: "Publicación", icon: "photo_library", hint: "Texto, fotos y contexto de juego" },
-  { id: "clip", label: "Video", icon: "videocam", hint: "Clip corto con portada opcional" },
-  { id: "story", label: "Historia", icon: "auto_stories", hint: "Un momento que desaparece" }
+  { id: "clip", label: "Video", icon: "videocam", hint: "Clip corto con portada opcional" }
 ];
 
 type Step = 1 | 2 | 3;
@@ -66,8 +65,7 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
   const [params] = useSearchParams();
   const locked = Boolean(initialMode);
   const fromQuery = params.get("tab");
-  const initial: Mode =
-    initialMode ?? (fromQuery === "clip" ? "clip" : fromQuery === "historia" ? "story" : "post");
+  const initial: Mode = initialMode ?? (fromQuery === "clip" ? "clip" : "post");
 
   const [mode, setMode] = useState<Mode>(initial);
   const [step, setStep] = useState<Step>(1);
@@ -94,7 +92,11 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
     setMode(initial);
   }, [initial]);
 
-  const maxBody = mode === "story" ? 280 : 500;
+  // M124: el editor de historias es StoryStudio. Esta pantalla ya no publica
+  // historias: antes el modo "historia" acababa publicando un post del feed.
+  if (fromQuery === "historia") return <Navigate to="/crear/historia" replace />;
+
+  const maxBody = 500;
   const isVideo = mode === "clip";
   const hasMedia = isVideo ? Boolean(clip) : photos.length > 0;
   const canLeaveStep1 = body.trim().length > 0 || hasMedia;
@@ -113,15 +115,6 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
     if (busy) return;
     setBusy(true);
     try {
-      if (mode === "story") {
-        let media_url = "";
-        if (photos[0]) media_url = (await api.uploadStoryImage(photos[0].file)).media_key;
-        await api.createStory({ body: body.trim(), media_url });
-        push("Historia publicada.", "success");
-        setPublished({ id: 0 } as Post);
-        return;
-      }
-
       const musicPayload = music
         ? {
             track_id: music.track_id,
@@ -174,7 +167,7 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
     }
   };
 
-  const publishLabel = mode === "clip" ? "Publicar video" : mode === "story" ? "Publicar historia" : "Publicar";
+  const publishLabel = mode === "clip" ? "Publicar video" : "Publicar";
   const blockedByRights = isVideo && Boolean(clip) && !rights;
 
   if (published) {
@@ -183,11 +176,9 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
         <div className={styles.page} data-testid="publish-done">
           <div className={styles.doneCard}>
             <span className={styles.doneIcon}><Icon name="check_circle" size={34} filled /></span>
-            <h1>{mode === "story" ? "Historia publicada" : "Publicación publicada"}</h1>
+            <h1>Publicación publicada</h1>
             <p>
-              {mode === "story"
-                ? "Tu historia estará visible 24 horas."
-                : "Ya aparece en tu perfil y en el feed de la comunidad."}
+              Ya aparece en tu perfil y en el feed de la comunidad.
             </p>
             {music ? <p className={styles.doneMeta}>Música: {music.title} · {music.artists}</p> : null}
             <div className={styles.doneActions}>
@@ -222,7 +213,7 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
   return (
     <GriidAppShell
       headerVariant="stack"
-      title={mode === "story" ? "Crear historia" : mode === "clip" ? "Crear video" : "Crear publicación"}
+      title={mode === "clip" ? "Crear video" : "Crear publicación"}
       showBottomNav={false}
     >
       <div className={styles.page} data-testid="create-content-page">
@@ -265,13 +256,13 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
               <GriidAvatar src={user ? avatarFor(user) : undefined} alt="" size={44} ring="gold" />
               <div className={styles.authorCopy}>
                 <strong>{user?.display_name || "Tu cuenta GRIID"}</strong>
-                <small>{mode === "story" ? "Historia · 24 horas" : mode === "clip" ? "Video vertical" : "Publicación en tu perfil"}</small>
+                <small>{mode === "clip" ? "Video vertical" : "Publicación en tu perfil"}</small>
               </div>
             </div>
 
             <label className={styles.field}>
               <span className={styles.fieldLabel}>
-                <span>{mode === "story" ? "¿Qué momento compartes?" : mode === "clip" ? "¿Qué se ve en el video?" : "¿Qué estás pensando?"}</span>
+                <span>{mode === "clip" ? "¿Qué se ve en el video?" : "¿Qué estás pensando?"}</span>
                 <small>{body.length}/{maxBody}</small>
               </span>
               <textarea
@@ -281,7 +272,7 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
                 maxLength={maxBody}
                 rows={4}
                 data-testid="create-body"
-                placeholder={mode === "story" ? "Un momento, un aviso, una jugada..." : "Comparte una jugada, una idea o una convocatoria..."}
+                placeholder="Comparte una jugada, una idea o una convocatoria..."
               />
             </label>
 
@@ -291,7 +282,7 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
                 {isVideo ? "Elegir video" : "Añadir fotos"}
                 {photos.length ? <span className={styles.quickBadge}>{photos.length}</span> : null}
               </button>
-              <button type="button" className={styles.quickAction} onClick={() => setMusicOpen(true)} disabled={mode === "story"}>
+              <button type="button" className={styles.quickAction} onClick={() => setMusicOpen(true)}>
                 <Icon name="music_note" size={18} />
                 {music ? "Cambiar música" : "Agregar música"}
               </button>
@@ -325,23 +316,16 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
 
         {step === 2 ? (
           <section className={styles.section} aria-label={isVideo ? "Selección de video" : "Galería del dispositivo"}>
-            {mode === "story" ? (
-              <p className={styles.hint}>
-                Una historia admite una imagen. Se guarda en el espacio privado y caduca a las 24 horas.
-              </p>
-            ) : null}
-
             <input
               ref={galleryInput}
               type="file"
               accept={isVideo ? "video/mp4,video/webm" : "image/png,image/jpeg,image/webp,image/gif"}
-              multiple={!isVideo && mode === "post"}
+              multiple={!isVideo}
               hidden
               data-testid="gallery-input"
               onChange={(event) => {
                 const files = Array.from(event.target.files || []);
                 if (isVideo) setClip(files[0] || null);
-                else if (mode === "story") setPhotos(files[0] ? [{ id: `story-${Date.now()}`, file: files[0] }] : []);
                 else setPhotos((current) => addFiles(current, files));
                 event.target.value = "";
               }}
@@ -424,8 +408,8 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
             ) : (
               <button type="button" className={styles.dropZone} onClick={() => galleryInput.current?.click()}>
                 <span className={styles.dropIcon}><Icon name="add_photo_alternate" size={30} filled /></span>
-                <strong>{mode === "story" ? "Elegir imagen de la historia" : "Elegir fotos del dispositivo"}</strong>
-                <small>{mode === "story" ? "JPG, PNG o WebP · máximo 5 MB" : `Hasta ${MAX_PHOTOS} fotos · JPG, PNG, WebP o GIF`}</small>
+                <strong>Elegir fotos del dispositivo</strong>
+                <small>{`Hasta ${MAX_PHOTOS} fotos · JPG, PNG, WebP o GIF`}</small>
               </button>
             )}
 
@@ -434,7 +418,7 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
               <button
                 type="button"
                 className={styles.primary}
-                disabled={mode === "story" ? photos.length === 0 : !hasMedia}
+                disabled={!hasMedia}
                 onClick={() => setStep(3)}
               >
                 Continuar
@@ -472,25 +456,21 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
             </div>
 
             <div className={styles.options}>
-              {mode !== "story" ? (
-                <label className={styles.optionRow}>
-                  <span><Icon name="public" size={18} /> Audiencia</span>
-                  <select value={audience} onChange={(event) => setAudience(event.target.value as "public" | "profile")}>
-                    <option value="public">Toda la comunidad</option>
-                    <option value="profile">Solo en mi perfil</option>
-                  </select>
-                </label>
-              ) : null}
-              <button type="button" className={styles.optionRow} onClick={() => setMusicOpen(true)} disabled={mode === "story"}>
+              <label className={styles.optionRow}>
+                <span><Icon name="public" size={18} /> Audiencia</span>
+                <select value={audience} onChange={(event) => setAudience(event.target.value as "public" | "profile")}>
+                  <option value="public">Toda la comunidad</option>
+                  <option value="profile">Solo en mi perfil</option>
+                </select>
+              </label>
+              <button type="button" className={styles.optionRow} onClick={() => setMusicOpen(true)}>
                 <span><Icon name="music_note" size={18} /> {music ? "Cambiar música" : "Agregar música"}</span>
                 <Icon name="chevron_right" size={18} />
               </button>
-              {mode !== "story" ? (
-                <button type="button" className={styles.optionRow} onClick={() => setStep(2)}>
-                  <span><Icon name={isVideo ? "videocam" : "photo_library"} size={18} /> {isVideo ? "Cambiar video" : "Editar fotos"}</span>
-                  <Icon name="chevron_right" size={18} />
-                </button>
-              ) : null}
+              <button type="button" className={styles.optionRow} onClick={() => setStep(2)}>
+                <span><Icon name={isVideo ? "videocam" : "photo_library"} size={18} /> {isVideo ? "Cambiar video" : "Editar fotos"}</span>
+                <Icon name="chevron_right" size={18} />
+              </button>
             </div>
 
             {isVideo ? (

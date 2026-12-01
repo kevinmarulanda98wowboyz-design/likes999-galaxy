@@ -196,3 +196,37 @@ columnas/tablas nuevas. No se restaura ningún backup salvo corrupción demostra
 6. **Bundle del frontend**: se construye dentro de la imagen (etapa `node:22-slim`),
    así que el despliegue publica el frontend de `5e09481` sin pasos extra.
 7. Las pruebas visuales no se hicieron: solo compilación y contenido del bundle.
+
+## 11. Auditoría funcional de historias (flujo Facebook/Instagram)
+
+Verificación sobre el candidato, con servidor local real (uvicorn + `vite preview`) y
+Chromium headless a 390×844 con eventos táctiles reales (CDP). No se usó ningún
+dato de producción.
+
+| # | Requisito | Estado | Evidencia |
+| --- | --- | --- | --- |
+| 1 | Crear historia desde el botón de agregar | COMPLETO | Home (`StoryRail`) y perfil (`profile-add-story`) navegan a `/crear/historia`; E2E: rail visible y estudio cargado. Antes el botón del home apuntaba a `/crear/publicacion?tab=historia`, que publicaba un **post**. |
+| 2 | Cámara del dispositivo o galería | COMPLETO | Dos `<input type="file">`: galería (`multiple`) y cámara (`capture="environment"`). |
+| 3 | Seleccionar fotografías y videos | COMPLETO | Selección múltiple en galería; E2E subió 2 imágenes y la cola mostró 2 piezas. |
+| 4 | Editor y vista previa antes de publicar | COMPLETO | `StoryCanvas` en vivo con texto y música; E2E: captura del editor con las dos piezas. |
+| 5 | Texto y música opcional | COMPLETO | Campo de texto (280) + `MusicSheet`; sin clave de Uncommon Ear el editor avisa y permite publicar sin música. |
+| 6 | Audio original de los videos | COMPLETO | Sin transcodificación (se guarda el archivo tal cual); `<video muted={false}>`; E2E: `muted=false` y `currentTime` avanzando. |
+| 7 | Agrupar por usuario | COMPLETO | `groupStories` por autor; E2E: “Historias E2E · 2 historias” y “GRIID Oficial · 3 historias”. |
+| 8 | Historias en los perfiles | COMPLETO | `ProfilePage` pinta `profile-stories` + visor; E2E abrió el visor desde `/u/{id}`. |
+| 9 | Visor casi a pantalla completa | COMPLETO | `position:fixed; inset:0`; medido: 390×844 sobre viewport 390×844. |
+| 10 | Progreso, avance, navegación, retroceso y cierre por gesto | COMPLETO | Barra animada (25%→67% medido), vídeo avanza al `ended`, botones anterior/siguiente, swipe izquierda/derecha y swipe abajo cierran (CDP táctil), Escape y clic fuera. |
+| 11 | 24 horas de vigencia | COMPLETO | `expires_at − created_at = 24.00 h` en las tres piezas creadas; el visor y `/media` rechazan historias vencidas (404). |
+| 12 | Carga, errores, reintentos y persistencia | COMPLETO | `ErrorState` con `refetch` en la lista; la publicación informa “Publicadas N de M” y deja reintentar solo lo pendiente; media en `/data/story-uploads` (volumen) y tras reiniciar el backend las 6 historias siguen sirviéndose (vídeo 200 con `Range` → 206). |
+
+Correcciones aplicadas en esta pasada:
+
+1. El botón “Tu historia” del inicio y el estado vacío de `/historias` llevaban a
+   `/crear/publicacion?tab=historia`, que **publicaba un post** en vez de una historia.
+   Ahora llevan a `/crear/historia` y `CreatePage` redirige `?tab=historia` al estudio.
+2. `CreatePage` ya no tiene modo “historia”: se retiró para que exista un único editor.
+3. La galería del estudio acepta **varias** piezas (`multiple`), muestra la cola
+   (pestañas 1..N) y publica una historia por pieza, informando el progreso y
+   reintentando solo lo que falló.
+
+Limitación real: la cámara se abre con `capture="environment"` (una captura por vez);
+grabar vídeo desde la cámara con el navegador no está implementado.

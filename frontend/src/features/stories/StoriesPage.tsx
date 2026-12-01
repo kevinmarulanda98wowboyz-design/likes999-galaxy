@@ -111,7 +111,7 @@ export function StoriesPage() {
               icon="auto_stories"
               title="Todavía no hay historias activas"
               body="Las historias duran 24 horas. Cuando alguien publique una, aparecerá aquí agrupada por creador."
-              action={user ? <Link to="/crear/publicacion?tab=historia" className={styles.emptyAction}>Crear historia</Link> : undefined}
+              action={user ? <Link to="/crear/historia" className={styles.emptyAction}>Crear historia</Link> : undefined}
             />
           </div>
         )}

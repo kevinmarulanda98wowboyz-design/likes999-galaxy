@@ -9,6 +9,7 @@ import { StoryCanvas } from "./StoryCanvas";
 import {
   canPublishStory,
   musicTagLabel,
+  queueProgress,
   type StoryMusicSelection
 } from "./storyMath";
 import styles from "./StoryStudio.module.css";
@@ -18,6 +19,8 @@ type Picked = {
   kind: "image" | "video";
   url: string;
 };
+
+const MAX_STORY_ITEMS = 10;
 
 /** Primer fotograma del video como fondo: se decodifica una vez, en pequeño. */
 async function posterFromVideo(url: string): Promise<string> {
@@ -60,7 +63,9 @@ export function StoryStudio() {
   const cameraRef = useRef<HTMLInputElement | null>(null);
   const autoOpened = useRef(false);
 
-  const [picked, setPicked] = useState<Picked | null>(null);
+  const [items, setItems] = useState<Picked[]>([]);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [publishedCount, setPublishedCount] = useState(0);
   const [poster, setPoster] = useState("");
   const [body, setBody] = useState("");
   const [textOpen, setTextOpen] = useState(false);
@@ -70,6 +75,8 @@ export function StoryStudio() {
   const [error, setError] = useState("");
   //: M123: el video propio exige declaracion de derechos; la musica es opcional.
   const [rights, setRights] = useState(false);
+
+  const picked = items[activeIndex] ?? null;
 
   const musicStatus = useQuery({
     queryKey: ["music", "status"],
@@ -105,80 +112,113 @@ export function StoryStudio() {
     };
   }, [picked]);
 
+  const itemsRef = useRef<Picked[]>([]);
+  itemsRef.current = items;
+
   useEffect(
     () => () => {
-      if (picked) URL.revokeObjectURL(picked.url);
+      itemsRef.current.forEach((item) => URL.revokeObjectURL(item.url));
     },
-    [picked]
+    []
   );
 
-  const choose = (file: File | null) => {
-    if (!file) return;
-    if (picked) URL.revokeObjectURL(picked.url);
-    const kind = kindOf(file);
+  const clearItems = () => {
+    itemsRef.current.forEach((item) => URL.revokeObjectURL(item.url));
+    setItems([]);
+    setActiveIndex(0);
+    setPublishedCount(0);
+  };
+
+  const choose = (files: FileList | null) => {
+    const picked = Array.from(files ?? []).filter((file) => file.size > 0);
+    if (!picked.length) return;
+    clearItems();
     setError("");
-    setPicked({ file, kind, url: URL.createObjectURL(file) });
+    setItems(
+      picked.slice(0, MAX_STORY_ITEMS).map((file) => ({
+        file,
+        kind: kindOf(file),
+        url: URL.createObjectURL(file)
+      }))
+    );
+    setActiveIndex(0);
     setBody("");
     setMusic(null);
+    setRights(false);
   };
 
   const reset = () => {
-    if (picked) URL.revokeObjectURL(picked.url);
-    setPicked(null);
+    clearItems();
     setBody("");
     setMusic(null);
     setError("");
+    setRights(false);
   };
 
   const close = () => navigate("/historias");
 
   const publish = useCallback(async () => {
-    if (!picked) return;
+    if (!items.length) return;
     setPublishing(true);
     setError("");
+    setPublishedCount(0);
+    let done = 0;
     try {
-      const uploaded = await api.uploadStoryMedia(picked.file);
-      await api.createStory({
-        body: body.trim(),
-        media_url: uploaded.media_key,
-        media_kind: picked.kind === "video" ? "video" : "image",
-        rights_declared: picked.kind === "video" ? rights : false,
-        music: music
-          ? {
-              track_id: music.track_id,
-              title: music.title,
-              artists: music.artists,
-              start_seconds: music.start_seconds,
-              end_seconds: music.end_seconds
-            }
-          : null
-      });
+      for (const item of items) {
+        const uploaded = await api.uploadStoryMedia(item.file);
+        await api.createStory({
+          body: body.trim(),
+          media_url: uploaded.media_key,
+          media_kind: item.kind === "video" ? "video" : "image",
+          rights_declared: item.kind === "video" ? rights : false,
+          music: music
+            ? {
+                track_id: music.track_id,
+                title: music.title,
+                artists: music.artists,
+                start_seconds: music.start_seconds,
+                end_seconds: music.end_seconds
+              }
+            : null
+        });
+        done += 1;
+        setPublishedCount(done);
+      }
       await queryClient.invalidateQueries({ queryKey: ["stories"] });
       await queryClient.invalidateQueries({ queryKey: ["home"] });
       navigate("/historias", { replace: true });
     } catch (reason) {
-      const message =
+      const detail =
         reason instanceof ApiError
           ? reason.message
           : reason instanceof Error
             ? reason.message
             : "No se pudo publicar la historia.";
-      setError(message);
+      // Lo ya publicado se queda publicado: reintentar solo las piezas que faltan.
+      const remaining = items.slice(done);
+      if (done) {
+        clearItems();
+        setItems(remaining);
+        setActiveIndex(0);
+        setPublishedCount(0);
+      }
+      setError(`${detail} Publicadas ${queueProgress(done, items.length)}.`);
     } finally {
       setPublishing(false);
     }
-  }, [body, music, navigate, picked, queryClient]);
+  }, [body, items, music, navigate, queryClient, rights]);
 
+  const hasVideo = items.some((item) => item.kind === "video");
   const publishable = useMemo(
     () =>
       canPublishStory({
-        mediaKey: picked ? "picked" : "",
+        mediaKey: items.length ? "picked" : "",
         uploading: false,
         publishing,
         musicConfigured,
         music
-      }) && (picked?.kind !== "video" || rights),
-    [music, musicConfigured, picked, publishing, rights]
+      }) && (!hasVideo || rights),
+    [hasVideo, items.length, music, musicConfigured, publishing, rights]
   );
 
   if (!user) return null;
@@ -190,8 +230,12 @@ export function StoryStudio() {
         className={styles.hiddenInput}
         type="file"
         accept="image/*,video/*"
+        multiple
         data-testid="story-file-input"
-        onChange={(event) => choose(event.target.files?.[0] ?? null)}
+        onChange={(event) => {
+          choose(event.target.files);
+          event.target.value = "";
+        }}
       />
       <input
         ref={cameraRef}
@@ -199,7 +243,10 @@ export function StoryStudio() {
         type="file"
         accept="image/*,video/*"
         capture="environment"
-        onChange={(event) => choose(event.target.files?.[0] ?? null)}
+        onChange={(event) => {
+          choose(event.target.files);
+          event.target.value = "";
+        }}
       />
 
       {!picked ? (
@@ -245,8 +292,8 @@ export function StoryStudio() {
           </div>
 
           <p className={styles.note}>
-            Una historia lleva una pieza. Si eliges un video, se reproduce en el visor; si la foto no es 9:16, se
-            muestra completa sobre un fondo difuminado de la misma imagen.
+            Puedes elegir varias fotos y videos: cada pieza se publica como una historia y se ven en orden. Si la
+            foto no es 9:16 se muestra completa sobre un fondo difuminado de la misma imagen.
           </p>
         </section>
       ) : (
@@ -263,6 +310,25 @@ export function StoryStudio() {
               <Icon name="close" size={22} />
             </button>
           </header>
+
+          {items.length > 1 ? (
+            <div className={styles.strip} role="tablist" aria-label="Piezas de la historia" data-testid="story-queue">
+              {items.map((item, index) => (
+                <button
+                  key={item.url}
+                  type="button"
+                  role="tab"
+                  aria-selected={index === activeIndex}
+                  aria-label={`Pieza ${index + 1} de ${items.length}`}
+                  className={`${styles.stripItem} ${index === activeIndex ? styles.stripItemActive : ""}`.trim()}
+                  onClick={() => setActiveIndex(index)}
+                >
+                  {item.kind === "video" ? <Icon name="videocam" size={14} /> : <Icon name="photo" size={14} />}
+                  {index + 1}
+                </button>
+              ))}
+            </div>
+          ) : null}
 
           <div className={styles.stageWrap}>
             <div className={styles.stage}>
@@ -358,7 +424,11 @@ export function StoryStudio() {
               disabled={!publishable}
               data-testid="story-publish"
             >
-              {publishing ? "Publicando…" : "Compartir historia"}
+              {publishing
+                  ? `Publicando ${queueProgress(publishedCount + 1, items.length)}…`
+                  : items.length > 1
+                    ? `Compartir ${items.length} historias`
+                    : "Compartir historia"}
             </button>
           </nav>
 

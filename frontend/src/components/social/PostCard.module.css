@@ -118,12 +118,10 @@
 /* Formato vertical de feed: clip 9:16, fotografia 3:4. */
 .mediaLinkVideo {
   aspect-ratio: 9 / 16;
-  max-height: min(78dvh, 680px);
 }
 
 .mediaLinkImage {
   aspect-ratio: 3 / 4;
-  max-height: min(80dvh, 760px);
 }
 
 /* Foto horizontal: se ve entera sobre su propia imagen desenfocada. */
@@ -356,9 +354,15 @@
 }
 
 @media (min-width: 768px) {
-  .mediaLinkImage,
+  /* En escritorio el alto manda: se recorta el ancho para no romper 9:16 ni 3:4. */
   .mediaLinkVideo {
-    max-height: min(74dvh, 720px);
+    width: min(100%, calc(74dvh * 9 / 16));
+    margin-inline: auto;
+  }
+
+  .mediaLinkImage {
+    width: min(100%, calc(78dvh * 3 / 4));
+    margin-inline: auto;
   }
 }
 

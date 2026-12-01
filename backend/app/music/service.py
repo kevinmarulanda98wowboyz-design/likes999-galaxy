@@ -502,9 +502,18 @@ def verify_track(track_id: str, *, title: str = "") -> dict[str, Any] | None:
 
 def status() -> dict[str, Any]:
     which = provider()
+    key_present = uncommon_ear.configured()
     return {
         "configured": bool(which),
         "provider": which or "none",
+        # Diagnostico de despliegue sin revelar la credencial: solo presencia,
+        # nombre de la variable y base efectiva (nunca el valor).
+        "auth": {
+            "key_present": key_present,
+            "env_var": "UNCOMMON_EAR_API_KEY",
+            "base_url": uncommon_ear.base_url() if key_present else "",
+            "missing_reason": "" if key_present else "uncommon_ear_api_key_ausente",
+        },
         "preview_playback": "provider_dependent",
         "genres_hint": list(GENRE_HINTS),
         "moods_hint": list(MOOD_HINTS),

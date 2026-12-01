@@ -258,19 +258,21 @@ def _startup() -> None:
     # Con varios workers ASGI el arranque corre una vez por worker: el candado
     # serializa el bootstrap para que dos no creen el esquema a la vez.
     with startup_lock():
-        init_db()
-        # Additive: creates admin_operators and adds platform_audit.operator_id
-        # on databases that predate the operator subsystem. Never recreates.
-        operators.ensure_schema(db_module._engine)
-
-        # Alembic tras ``init_db``: si la base nace vacia, ``create_all`` ya creo
-        # el esquema y Alembic solo sella la cabeza; si ya tenia sello, aplica lo
-        # que falte. Nunca recrea una tabla con datos (ver app.auto_migrations).
+        # Alembic antes de ``init_db``: ``create_all`` ya crea las tablas que
+        # falten, asi que si la migracion pendiente tambien las crea el arranque
+        # muere con "table already exists". Migrar primero deja que el DDL lo
+        # haga una sola vez y ``create_all`` queda como no-op. Nunca recrea una
+        # tabla con datos (ver app.auto_migrations).
         if settings.auto_migrate:
             from .auto_migrations import apply_migrations
 
             action = apply_migrations(db_module._engine, settings.database_url)
             logger.info("Alembic en el arranque: %s", action)
+
+        init_db()
+        # Additive: creates admin_operators and adds platform_audit.operator_id
+        # on databases that predate the operator subsystem. Never recreates.
+        operators.ensure_schema(db_module._engine)
 
         # Resolve the session factory at call time: tests rebind the engine, so a
         # module-level import would keep pointing at a stale engine.

@@ -9,7 +9,9 @@ la base ya tenga, y no hacer nada cuando no se puede decidir con certeza.
 Los tres caminos:
 
 * Base vacia (sin tablas): ``upgrade head``. Es el caso de un despliegue nuevo.
-* Base con ``alembic_version``: ``upgrade head``. Ya es territorio de Alembic.
+* Base con ``alembic_version``: ``upgrade head``. Ya es territorio de Alembic;
+  se ejecuta **antes** de ``create_all`` (ver ``app/main.py``) para que una
+  migracion que crea una tabla no choque con la tabla ya creada.
 * Base poblada sin ``alembic_version``: ``stamp head``. La creo
   ``Base.metadata.create_all`` + las migraciones ligeras, y
   ``compare_metadata`` confirma que su esquema es exactamente el de los modelos

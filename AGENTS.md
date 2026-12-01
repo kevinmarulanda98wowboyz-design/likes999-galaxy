@@ -1216,3 +1216,18 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
   `compare_metadata`: la única diferencia era la FK
   `api_clients.owner_user_id`, preexistente y documentada (SQLite no puede
   añadir una FK sin reconstruir la tabla), ajena a M120.
+
+## Biblioteca musical Uncommon Ear (M129)
+
+- La clave se lee de `UNCOMMON_EAR_API_KEY` **y** de `LIKES999_UNCOMMON_EAR_API_KEY`;
+  en producción vive solo en `.vps/.env` (nunca en el repositorio).
+- El proveedor está detrás de Cloudflare: sin un `User-Agent` propio (el de
+  `urllib` por defecto) responde **403 Error 1010**, que se confunde con una clave
+  inválida. `app/music/uncommon_ear.py` envía `GRIID/0.6 (music library; ...)`.
+- `/v1/search` tarda entre 0,5 y 14 s: el límite es 20 s y un GET de solo lectura
+  se reintenta **una** vez tras un corte de red. Un 4xx no se reintenta.
+- `/api/v2/music/status` es público; `/music/search`, `/music/filters` y
+  `/music/tracks/*` exigen sesión (401 `sin_sesion`). La licencia se filtra en el
+  servidor y el preview de audio lo sirve el CDN del proveedor.
+- Diagnóstico con clave: `cd backend && python -m scripts.music_probe`.
+  Ver `docs/M129_MUSIC_ENV_AUDIT_AND_FIX.md`.

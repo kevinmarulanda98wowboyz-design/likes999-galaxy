@@ -462,8 +462,75 @@ export type Space = {
 
 // Canonical prefix. The backend aliases /api/v2 for backwards compatibility,
 // but new frontend code must not generate legacy calls.
+/**
+ * La APK (Capacitor) no comparte origen con el backend: dentro del WebView
+ * `location.origin` es https://localhost. Por eso, en nativo, las llamadas van
+ * a la URL absoluta del backend y `CapacitorHttp` las ejecuta de forma nativa
+ * (sin CORS). En web todo sigue siendo relativo a `/api/v1/v2`.
+ */
+export const BACKEND_ORIGIN = "https://griid.online";
 export const API_BASE = "/api/v1/v2";
-const BASE = API_BASE;
+
+function isNativeApp(): boolean {
+  if (typeof window === "undefined") return false;
+  const capacitor = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  return Boolean(capacitor?.isNativePlatform?.());
+}
+
+export const NATIVE_APP = isNativeApp();
+const BASE = NATIVE_APP ? `${BACKEND_ORIGIN}${API_BASE}` : API_BASE;
+
+const COOKIE_KEY = "griid.native.cookies";
+
+/** Une el `Set-Cookie` de una respuesta con el tarro actual (solo nativo). */
+export function mergeCookie(jar: string, setCookie: string | null): string {
+  if (!setCookie) return jar;
+  const pairs = new Map<string, string>();
+  for (const part of jar.split(";")) {
+    const [name, ...rest] = part.trim().split("=");
+    if (name) pairs.set(name, rest.join("="));
+  }
+  for (const chunk of setCookie.split(/,(?=\s*[A-Za-z0-9_-]+=)/)) {
+    const [pair] = chunk.split(";");
+    const [name, ...rest] = pair.trim().split("=");
+    if (name) pairs.set(name.trim(), rest.join("="));
+  }
+  return Array.from(pairs.entries()).map(([name, value]) => `${name}=${value}`).join("; ");
+}
+
+function readCookieJar(): string {
+  try {
+    return window.localStorage.getItem(COOKIE_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+function writeCookieJar(jar: string) {
+  try {
+    window.localStorage.setItem(COOKIE_KEY, jar);
+  } catch {
+    /* sin almacenamiento: la sesión vivirá lo que viva la pestaña */
+  }
+}
+
+/** Convierte rutas de media del backend en URLs absolutas dentro de la APK. */
+export function toBackendUrl(path: string): string {
+  if (!NATIVE_APP || !path.startsWith("/") || path.startsWith("//")) return path;
+  return `${BACKEND_ORIGIN}${path}`;
+}
+
+function absolutizeMedia(value: unknown): unknown {
+  if (typeof value === "string") return value.startsWith("/static/") ? toBackendUrl(value) : value;
+  if (Array.isArray(value)) return value.map(absolutizeMedia);
+  if (value && typeof value === "object") {
+    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+      (value as Record<string, unknown>)[key] = absolutizeMedia(entry);
+    }
+  }
+  return value;
+}
+
 let csrf = "";
 
 export class ApiError extends Error {
@@ -484,6 +551,30 @@ export function getCsrf() {
   return csrf;
 }
 
+type NativeResponse = { status: number; headers?: Record<string, string>; data?: unknown };
+
+type NativeHttpPlugin = {
+  request: (options: {
+    url: string;
+    method: string;
+    headers?: Record<string, string>;
+    data?: string;
+    responseType?: string;
+  }) => Promise<NativeResponse>;
+};
+
+function nativeHttp(): NativeHttpPlugin | null {
+  if (!NATIVE_APP) return null;
+  const plugins = (window as unknown as { Capacitor?: { Plugins?: { CapacitorHttp?: NativeHttpPlugin } } }).Capacitor?.Plugins;
+  return plugins?.CapacitorHttp ?? null;
+}
+
+function headerValue(headers: Record<string, string> | undefined, name: string): string | null {
+  if (!headers) return null;
+  const key = Object.keys(headers).find((entry) => entry.toLowerCase() === name.toLowerCase());
+  return key ? headers[key] : null;
+}
+
 export type ApiRequestOptions = RequestInit & { skipCsrf?: boolean };
 
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
@@ -495,21 +586,60 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  const response = await fetch(`${BASE}${path}`, {
-    ...options,
-    headers,
-    credentials: "same-origin"
-  });
-  const type = response.headers.get("content-type") || "";
-  const payload = type.includes("application/json") ? await response.json() : null;
-  if (!response.ok) {
-    const detail = payload?.detail;
+  const plugin = nativeHttp();
+  const canUseNative = Boolean(plugin) && !(options.body instanceof FormData);
+  let status = 0;
+  let type = "";
+  let rawPayload: unknown = null;
+
+  if (canUseNative && plugin) {
+    // Petición nativa (sin CORS). El plugin devuelve las cabeceras reales, así
+    // que la cookie de sesión HttpOnly se puede guardar y reenviar.
+    const jar = readCookieJar();
+    const dict: Record<string, string> = {};
+    headers.forEach((value, key) => {
+      dict[key] = value;
+    });
+    if (jar && !("Cookie" in dict)) dict.Cookie = jar;
+    const body = typeof options.body === "string" ? options.body : undefined;
+    const result = await plugin.request({
+      url: `${BASE}${path}`,
+      method,
+      headers: dict,
+      data: body,
+      responseType: "json"
+    });
+    status = result.status;
+    type = headerValue(result.headers, "content-type") || "";
+    rawPayload = result.data ?? null;
+    const setCookie = headerValue(result.headers, "set-cookie");
+    const next = mergeCookie(jar, setCookie);
+    if (next) writeCookieJar(next);
+  } else {
+    const jar = readCookieJar();
+    if (jar && !headers.has("Cookie")) headers.set("Cookie", jar);
+    const response = await fetch(`${BASE}${path}`, {
+      ...options,
+      headers,
+      credentials: NATIVE_APP ? "omit" : "same-origin"
+    });
+    status = response.status;
+    type = response.headers.get("content-type") || "";
+    rawPayload = type.includes("application/json") ? await response.json() : null;
+    const next = mergeCookie(jar, response.headers.get("set-cookie"));
+    if (next) writeCookieJar(next);
+  }
+
+  const parsed = rawPayload as Record<string, { code?: string; message?: string } | string> | null;
+  const payload = NATIVE_APP && parsed ? (absolutizeMedia(parsed) as typeof parsed) : parsed;
+  if (status < 200 || status >= 300) {
+    const detail = (payload as { detail?: { code?: string; message?: string } | string } | null)?.detail;
     const code = typeof detail === "object" ? detail?.code || "error" : "error";
-    const message = typeof detail === "object" ? detail?.message || "Error" : detail || `HTTP ${response.status}`;
-    if (response.status === 401 && !path.startsWith("/admin/")) {
+    const message = typeof detail === "object" ? detail?.message || "Error" : detail || `HTTP ${status}`;
+    if (status === 401 && !path.startsWith("/admin/")) {
       window.dispatchEvent(new CustomEvent("griid:unauthorized"));
     }
-    throw new ApiError(response.status, code, message);
+    throw new ApiError(status, code, message);
   }
   return payload as T;
 }
@@ -742,7 +872,7 @@ export const api = {
 };
 
 export const asset = (name: string) => `${import.meta.env.BASE_URL}assets/stitch/${name}`;
-export const uploadAsset = (path: string) => path || "";
+export const uploadAsset = (path: string) => (path ? toBackendUrl(path) : "");
 export const avatarFor = (user?: Partial<User> | null, seed = 1) => {
   const raw = user?.avatar || "";
   if (raw.startsWith("/") || raw.startsWith("http") || raw.startsWith("data:")) return raw;

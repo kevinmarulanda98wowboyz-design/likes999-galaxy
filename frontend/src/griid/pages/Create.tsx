@@ -37,6 +37,31 @@ function useObjectUrls(items: GalleryItem[]): string[] {
   return urls;
 }
 
+/** Dimensiones reales de la foto: el feed las usa para no recortarla. */
+async function imageSize(file: File): Promise<{ width: number; height: number } | null> {
+  if (typeof createImageBitmap === "function") {
+    try {
+      const bitmap = await createImageBitmap(file);
+      const size = { width: bitmap.width, height: bitmap.height };
+      bitmap.close?.();
+      return size;
+    } catch {
+      // Safari antiguo: se cae al objeto Image.
+    }
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    return await new Promise((resolve) => {
+      const image = new Image();
+      image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });
+      image.onerror = () => resolve(null);
+      image.src = url;
+    });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
   const [params] = useSearchParams();
   const locked = Boolean(initialMode);
@@ -124,9 +149,11 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
 
       // Las fotos se suben en el orden elegido: la primera es la portada y el
       // backend guarda ese mismo orden, que es el que pinta el carrusel.
-      const media_urls: string[] = [];
+      const media_urls: Array<{ url: string; width: number | null; height: number | null }> = [];
       for (const item of photos) {
-        media_urls.push((await api.uploadImage(item.file)).url);
+        const { url } = await api.uploadImage(item.file);
+        const size = await imageSize(item.file);
+        media_urls.push({ url, width: size?.width ?? null, height: size?.height ?? null });
       }
       const created = await api.post({
         body: body.trim(),

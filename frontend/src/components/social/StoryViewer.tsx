@@ -13,6 +13,8 @@ import { GriidAvatar } from "../../design-system";
 import { Icon } from "../foundation/Icon";
 import styles from "./StoryViewer.module.css";
 import { isStoryViewerInteractiveTarget } from "./storyViewerKeys";
+import { StoryCanvas } from "../../features/stories/StoryCanvas";
+import { musicTagLabel, type StoryMusicSelection } from "../../features/stories/storyMath";
 
 const STORY_DURATION = 6000;
 
@@ -60,6 +62,19 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
   }, []);
 
   const current = stories[index];
+  const isVideo = current?.media_kind === "video";
+  const musicLabel = current?.music
+    ? musicTagLabel({
+        track_id: current.music.track_id,
+        title: current.music.title,
+        artists: current.music.artists,
+        start_seconds: current.music.start_seconds,
+        end_seconds: current.music.end_seconds,
+        duration_seconds: null,
+        preview_url: "",
+        preview_available: false
+      } as StoryMusicSelection)
+    : "";
 
   useEffect(() => {
     setIndex((currentIndex) => Math.min(currentIndex, Math.max(0, stories.length - 1)));
@@ -82,7 +97,8 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
   }, []);
 
   useEffect(() => {
-    if (!current || paused || reduceMotion) return;
+    // Un video avanza cuando termina; el temporizador es para fotos y texto.
+    if (!current || paused || reduceMotion || current.media_kind === "video") return;
     const startedAt = performance.now() - progress * STORY_DURATION;
     let frame = 0;
     const tick = (now: number) => {
@@ -229,12 +245,20 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
 
         <div className={styles.stage}>
           {current.media_url ? (
-            <img className={styles.media} src={current.media_url} alt="" />
+            <div className={styles.canvasFrame}>
+              <StoryCanvas
+                kind={isVideo ? "video" : "image"}
+                src={current.media_url}
+                active={!paused}
+                onEnded={goNext}
+                musicLabel={musicLabel}
+                body={current.body}
+              />
+            </div>
           ) : (
             <p className={styles.textStory}>{current.body || "Historia de GRIID"}</p>
           )}
           <div className={styles.stageShade} aria-hidden="true" />
-          {current.body && current.media_url ? <p className={styles.caption}>{current.body}</p> : null}
         </div>
 
         <button

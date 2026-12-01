@@ -12,6 +12,11 @@ from typing import Any
 from . import epidemic
 
 MAX_LIMIT = 30
+#: Un fragmento de historia no puede superar esto: el formato es corto y el
+#: proveedor factura por pista usada.
+MAX_FRAGMENT_SECONDS = 30
+MIN_FRAGMENT_SECONDS = 3
+DEFAULT_FRAGMENT_SECONDS = 15
 GENRE_HINTS = (
     "gaming",
     "phonk",
@@ -122,6 +127,83 @@ def genres() -> list[dict[str, Any]]:
         if genre_id and name:
             out.append({"id": genre_id, "name": name, "image_url": _image(entry.get("images"))})
     return out
+
+
+class SelectionError(RuntimeError):
+    """Seleccion musical invalida. ``code`` viaja a la respuesta HTTP."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def _fragment(music: dict[str, Any], duration: int) -> tuple[int, int]:
+    try:
+        start = max(0, int(music.get("start_seconds") or 0))
+    except (TypeError, ValueError):
+        start = 0
+    try:
+        end = int(music.get("end_seconds") or 0)
+    except (TypeError, ValueError):
+        end = 0
+    if duration:
+        start = min(start, max(0, duration - 1))
+    if end <= start:
+        end = start + DEFAULT_FRAGMENT_SECONDS
+    if duration:
+        end = min(end, duration)
+    if end - start > MAX_FRAGMENT_SECONDS:
+        end = start + MAX_FRAGMENT_SECONDS
+    if end - start < MIN_FRAGMENT_SECONDS:
+        raise SelectionError(
+            "fragmento_corto",
+            f"El fragmento debe durar al menos {MIN_FRAGMENT_SECONDS} segundos.",
+        )
+    return start, end
+
+
+def verify_selection(music: dict[str, Any]) -> dict[str, Any]:
+    """Revalida pista y fragmento contra el catalogo antes de guardarlos.
+
+    Falla en cerrado: sin confirmacion del proveedor no se guarda musica. El
+    fragmento lo limita el servidor, no el cliente.
+    """
+    from . import epidemic
+
+    track_id = str(music.get("track_id") or "").strip()[:64]
+    title = str(music.get("title") or "").strip()[:200]
+    artists = str(music.get("artists") or "").strip()[:200]
+    if not track_id:
+        raise SelectionError("musica_invalida", "La pista seleccionada no trae identificador.")
+    try:
+        found = verify_track(track_id, title=title)
+    except epidemic.MusicNotConfigured:
+        raise SelectionError(
+            "musica_no_configurada",
+            "La biblioteca musical no esta configurada en este despliegue.",
+        ) from None
+    except epidemic.MusicError:
+        raise SelectionError(
+            "musica_no_disponible",
+            "No se pudo verificar la pista con el proveedor. Intenta de nuevo.",
+        ) from None
+    if found is None:
+        raise SelectionError(
+            "musica_no_verificada",
+            "La pista no aparece en el catalogo del proveedor.",
+        )
+    duration = int(found.get("duration_seconds") or 0)
+    start, end = _fragment(music, duration)
+    return {
+        "track_id": found["id"],
+        "title": found["title"] or title,
+        "artists": ", ".join(found["artists"]) or artists,
+        "start_seconds": start,
+        "end_seconds": end,
+        "license_status": "catalog_verified",
+        "usage_scope": "preview_only" if found.get("is_preview_only") else "catalog",
+    }
 
 
 def verify_track(track_id: str, *, title: str = "") -> dict[str, Any] | None:

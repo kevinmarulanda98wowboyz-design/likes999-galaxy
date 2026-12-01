@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -134,11 +135,14 @@ def publish(
     if media and clip:
         raise SocialError("media_ambigua", "Una publicacion lleva imagen o clip, no ambos.")
 
-    gallery: list[str] = []
+    gallery: list[dict] = []
+    seen: set[str] = set()
     for candidate in media_urls or []:
-        cleaned = _internal_media(candidate)
-        if cleaned and cleaned not in gallery:
-            gallery.append(cleaned)
+        entry = _media_entry(candidate)
+        if entry is None or entry["url"] in seen:
+            continue
+        seen.add(entry["url"])
+        gallery.append(entry)
     if len(gallery) > MAX_POST_MEDIA:
         raise SocialError(
             "demasiadas_imagenes",
@@ -149,7 +153,7 @@ def publish(
             "media_ambigua", "Una publicacion lleva fotografias o clip, no ambos."
         )
     if gallery and not media:
-        media = gallery[0]
+        media = gallery[0]["url"]
 
     post = SocialPost(
         user_id=user.id,
@@ -171,8 +175,17 @@ def publish(
     session.add(post)
     session.flush()
 
-    for position, url in enumerate(gallery):
-        session.add(PostMedia(post_id=post.id, url=url, kind="image", position=position))
+    for position, entry in enumerate(gallery):
+        session.add(
+            PostMedia(
+                post_id=post.id,
+                url=entry["url"],
+                kind="image",
+                position=position,
+                width=entry["width"],
+                height=entry["height"],
+            )
+        )
 
     if music:
         _check_music_quota(session, user.id)
@@ -215,51 +228,43 @@ def _check_music_quota(session, user_id: int) -> None:
 
 
 def _verify_music(music: dict) -> dict:
-    """Valida la pista contra el catalogo antes de asociarla a la publicacion.
+    """Valida la pista contra el catalogo antes de asociarla a la publicacion."""
+    from .music import service as music_service
 
-    Falla en cerrado: si el proveedor no confirma la pista, no se publica con
-    musica. No se marca como autorizada por venir del cliente.
-    """
-    from .music import epidemic, service as music_service
-
-    track_id = str(music.get("track_id") or "").strip()[:64]
-    title = str(music.get("title") or "").strip()[:200]
-    artists = str(music.get("artists") or "").strip()[:200]
-    if not track_id:
-        raise SocialError("musica_invalida", "La pista seleccionada no trae identificador.")
     try:
-        found = music_service.verify_track(track_id, title=title)
-    except epidemic.MusicNotConfigured:
-        raise SocialError(
-            "musica_no_configurada",
-            "La biblioteca musical no esta configurada en este despliegue.",
-        ) from None
-    except epidemic.MusicError:
-        raise SocialError(
-            "musica_no_disponible",
-            "No se pudo verificar la pista con el proveedor. Intenta de nuevo.",
-        ) from None
-    if found is None:
-        raise SocialError(
-            "musica_no_verificada",
-            "La pista no aparece en el catalogo del proveedor.",
-        )
-    duration = int(found.get("duration_seconds") or 0)
-    start = max(0, int(music.get("start_seconds") or 0))
-    end = int(music.get("end_seconds") or 0) or (duration or 0)
-    if duration and end > duration:
-        end = duration
-    if end <= start:
-        end = min(duration, start + MUSIC_DEFAULT_SECONDS) if duration else start + MUSIC_DEFAULT_SECONDS
-    return {
-        "track_id": found["id"],
-        "title": found["title"] or title,
-        "artists": ", ".join(found["artists"]) or artists,
-        "start_seconds": start,
-        "end_seconds": end,
-        "license_status": "catalog_verified",
-        "usage_scope": "preview_only" if found.get("is_preview_only") else "catalog",
-    }
+        return music_service.verify_selection(music)
+    except music_service.SelectionError as exc:
+        raise SocialError(exc.code, exc.message) from None
+
+
+MAX_MEDIA_SIDE = 20000
+
+
+def _media_entry(candidate: object) -> dict[str, Any] | None:
+    """Normaliza una pieza de galeria: cadena antigua u objeto con dimensiones.
+
+    Las dimensiones son opcionales y solo se aceptan si son enteros positivos
+    plausibles; si no, quedan ``None`` y el feed mide al cargar. Nunca se
+    inventa una proporcion.
+    """
+    if isinstance(candidate, dict):
+        url = _internal_media(candidate.get("url") or candidate.get("src"))
+        width = candidate.get("width")
+        height = candidate.get("height")
+    else:
+        url = _internal_media(candidate)
+        width = height = None
+    if not url:
+        return None
+
+    def _side(value: object) -> int | None:
+        try:
+            number = int(value)  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            return None
+        return number if 0 < number <= MAX_MEDIA_SIDE else None
+
+    return {"url": url, "width": _side(width), "height": _side(height)}
 
 
 def _internal_media(value: object) -> str:

@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import sqlite3
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app import auto_migrations, uploads
+
+ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 from app.main import app
 
 
@@ -130,23 +133,20 @@ def test_apply_migrations_con_sello_hace_upgrade(tmp_path):
 def test_apply_migrations_recupera_una_base_sellada_atrasada(tmp_path):
     """Regresion F-M120-1: la tabla nueva se crea una vez, no dos.
 
-    La base de produccion estaba sellada en la revision anterior. Si la
-    migracion no corre antes de ``create_all``, el DDL choca con la tabla que
-    ``init_db`` acaba de crear y el arranque muere en bucle.
+    La base de produccion esta sellada en la revision anterior. Si la migracion
+    no corre antes de ``create_all``, el DDL choca con la tabla ya creada y el
+    arranque muere en bucle.
     """
+    from alembic import command
+    from alembic.config import Config
     from sqlalchemy import create_engine
 
     url = f"sqlite:///{tmp_path / 'atrasada.db'}"
+    cfg = Config(str(ALEMBIC_INI))
+    cfg.set_main_option("sqlalchemy.url", url)
+    command.upgrade(cfg, "8edbbc3225dd")
+
     engine = create_engine(url)
-    auto_migrations.apply_migrations(engine, url)
-
-    with engine.begin() as connection:
-        connection.exec_driver_sql("drop table post_music")
-        connection.exec_driver_sql("drop table post_media")
-        connection.exec_driver_sql(
-            "update alembic_version set version_num='griid2passwordreset'"
-        )
-
     assert auto_migrations.apply_migrations(engine, url) == "upgrade"
     with engine.connect() as connection:
         tables = {
@@ -158,8 +158,12 @@ def test_apply_migrations_recupera_una_base_sellada_atrasada(tmp_path):
         version = connection.exec_driver_sql(
             "select version_num from alembic_version"
         ).fetchone()[0]
-    assert {"post_media", "post_music"} <= tables
-    assert version == "8edbbc3225dd"
+        columns = {
+            row[1] for row in connection.exec_driver_sql("pragma table_info(stories)")
+        }
+    assert "story_music" in tables
+    assert "media_kind" in columns
+    assert version == "27685fc0b3f1"  # head de M121
 
 
 def test_migrar_antes_de_create_all_no_choca(tmp_path):

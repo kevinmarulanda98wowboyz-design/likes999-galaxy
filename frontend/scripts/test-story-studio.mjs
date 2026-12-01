@@ -1,0 +1,142 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  aspectRatio,
+  backdropStyle,
+  canPublishStory,
+  clampSegment,
+  formatSeconds,
+  hasPlayableSelection,
+  musicTagLabel,
+  slideSegment,
+  STORY_MAX_FRAGMENT_SECONDS
+} from "../src/features/stories/storyMath.ts";
+import { groupStories } from "../src/components/social/storyGroups.ts";
+
+test("el fragmento nunca pasa del tope del formato", () => {
+  const window = clampSegment(180, 0, 999, STORY_MAX_FRAGMENT_SECONDS);
+  assert.equal(window.end - window.start, STORY_MAX_FRAGMENT_SECONDS);
+  assert.equal(window.start, 0);
+});
+
+test("el fragmento respeta la duracion real de la pista", () => {
+  const window = clampSegment(12, 0, 999, 30);
+  assert.ok(window.end <= 12);
+  assert.ok(window.end > window.start);
+});
+
+test("una ventana invertida se corrige, no se publica vacia", () => {
+  const window = clampSegment(120, 40, 10, 30);
+  assert.ok(window.end > window.start);
+  assert.ok(window.end - window.start <= 30);
+});
+
+test("mover el fragmento conserva su duracion y no se sale", () => {
+  const moved = slideSegment(60, 10, 25, 100);
+  assert.equal(moved.end - moved.start, 15);
+  assert.ok(moved.end <= 60);
+});
+
+test("formatSeconds usa mm:ss y nunca inventa un cero", () => {
+  assert.equal(formatSeconds(0), "0:00");
+  assert.equal(formatSeconds(65), "1:05");
+  assert.equal(formatSeconds(null), "—");
+});
+
+test("aspectRatio solo existe con dimensiones reales", () => {
+  assert.equal(aspectRatio(1920, 1080), "1920 / 1080");
+  assert.equal(aspectRatio(null, 1080), null);
+  assert.equal(aspectRatio(0, 0), null);
+});
+
+test("el fondo difuminado escapa las comillas de la URL", () => {
+  const style = backdropStyle('/static/uploads/a".jpg');
+  assert.equal(style.backgroundImage, 'url("/static/uploads/a%22.jpg")');
+  assert.equal(backdropStyle(""), undefined);
+});
+
+test("la etiqueta musical no queda vacia", () => {
+  assert.equal(
+    musicTagLabel({
+      track_id: "1",
+      title: "Tema",
+      artists: "Artista",
+      start_seconds: 0,
+      end_seconds: 15,
+      duration_seconds: 100,
+      preview_url: "",
+      preview_available: false
+    }),
+    "Tema · Artista"
+  );
+  assert.equal(musicTagLabel(null), "");
+});
+
+test("sin proveedor musical no se publica una historia con musica", () => {
+  const base = { mediaKey: "k", uploading: false, publishing: false };
+  assert.equal(canPublishStory({ ...base, musicConfigured: true, music: null }), true);
+  assert.equal(
+    canPublishStory({
+      ...base,
+      musicConfigured: false,
+      music: {
+        track_id: "1",
+        title: "T",
+        artists: "A",
+        start_seconds: 0,
+        end_seconds: 15,
+        duration_seconds: 100,
+        preview_url: "",
+        preview_available: false
+      }
+    }),
+    false
+  );
+  assert.equal(canPublishStory({ ...base, mediaKey: "", musicConfigured: true, music: null }), false);
+});
+
+test("hasPlayableSelection exige pista y ventana", () => {
+  assert.equal(hasPlayableSelection(null), false);
+  assert.equal(
+    hasPlayableSelection({
+      track_id: "1",
+      title: "T",
+      artists: "A",
+      start_seconds: 5,
+      end_seconds: 5,
+      duration_seconds: 30,
+      preview_url: "",
+      preview_available: false
+    }),
+    false
+  );
+});
+
+test("la miniatura del grupo nunca apunta a un video", () => {
+  const author = { id: 1, display_name: "A", avatar: "", is_verified: false, followers_count: 0, following_count: 0, likes_received_count: 0 };
+  const base = { body: "", created_at: "2026-01-01T00:00:00Z", expires_at: "2026-01-02T00:00:00Z", viewed: false, author };
+  const groups = groupStories([
+    { ...base, id: 1, media_url: "/api/v2/stories/1/media", media_kind: "video" },
+    { ...base, id: 2, media_url: "/api/v2/stories/2/media", media_kind: "image", created_at: "2025-12-31T00:00:00Z" }
+  ]);
+  assert.equal(groups[0].preview, "/api/v2/stories/2/media");
+  assert.equal(groups[0].latest.id, 1);
+});
+
+test("sin fotos el grupo cae al avatar, no a una URL de video", () => {
+  const author = { id: 2, display_name: "B", avatar: "", is_verified: false, followers_count: 0, following_count: 0, likes_received_count: 0 };
+  const groups = groupStories([
+    {
+      id: 3,
+      body: "",
+      media_url: "/api/v2/stories/3/media",
+      media_kind: "video",
+      created_at: "2026-01-01T00:00:00Z",
+      expires_at: "2026-01-02T00:00:00Z",
+      viewed: false,
+      author
+    }
+  ]);
+  assert.equal(groups[0].preview, "");
+});

@@ -10,7 +10,8 @@
     "build": "npm run build:stitch && tsc --noEmit && vite build",
     "test:ux": "node --experimental-strip-types --test scripts/test-social-ux.mjs",
     "preview": "vite preview --host 0.0.0.0",
-    "test:video": "node --experimental-strip-types --test scripts/test-video-ux.mjs"
+    "test:video": "node --experimental-strip-types --test scripts/test-video-ux.mjs",
+    "test:story": "node --experimental-strip-types --test scripts/test-story-studio.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",

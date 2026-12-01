@@ -6,7 +6,8 @@ import {
   type PointerEvent as ReactPointerEvent
 } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, avatarFor, postMediaFor, relative, type Post } from "../../lib/api";
+import { api, avatarFor, postMediaFor, relative, type Post, type PostMedia } from "../../lib/api";
+import { MediaFrame } from "./MediaFrame";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { useSocial } from "../../features/social/SocialProvider";
@@ -94,14 +95,18 @@ export function PostCard({
   // varias (`media`), el carrusel se activa solo con datos reales; nunca se
   // rellena con elementos inventados.
   const galleryRaw = post.media ?? [];
-  const gallery = Array.isArray(galleryRaw)
+  const galleryItems: PostMedia[] = Array.isArray(galleryRaw)
     ? galleryRaw
-        .map((item) => (typeof item === "string" ? item : item?.url || ""))
-        .filter(Boolean)
-        .map(postMediaFor)
+        .map((item) =>
+          typeof item === "string"
+            ? { url: item, kind: "image", position: 0 }
+            : { ...item, url: item?.url || "" }
+        )
+        .filter((item) => Boolean(item.url))
     : [];
-  const carousel = gallery.length > 1 ? gallery : [];
-  const wide = mediaAspect !== null && mediaAspect > 1.15;
+  const gallery = galleryItems.map((item) => postMediaFor(item.url));
+  const carousel = galleryItems.length > 1 ? galleryItems : [];
+  const single = galleryItems[0];
   const isHome = variant === "home";
   const liked = Boolean(reaction);
 
@@ -416,43 +421,43 @@ export function PostCard({
               if (next !== slideIndex) setSlideIndex(next);
             }}
           >
-            {carousel.map((src, index) => (
+            {carousel.map((item, index) => (
               <button
-                key={`${src}-${index}`}
+                key={`${item.url}-${index}`}
                 type="button"
                 className={styles.carouselSlide}
                 aria-label={`Abrir imagen ${index + 1} de ${carousel.length}`}
                 onClick={() =>
-                  openMedia(carousel.map((item) => ({
+                  openMedia(carousel.map((media) => ({
                     type: "image" as const,
-                    src: item,
+                    src: media.url,
                     alt: `Imagen de ${post.author.display_name}`
                   })))
                 }
               >
-                <img
-                  src={src}
-                  alt=""
-                  loading={priority && index === 0 ? "eager" : "lazy"}
-                  decoding="async"
+                <MediaFrame
+                  src={item.url}
+                  width={item.width}
+                  height={item.height}
+                  fill
+                  priority={priority && index === 0}
                 />
               </button>
             ))}
           </div>
           <span className={styles.dots} aria-hidden="true">
-            {carousel.map((src, index) => (
+            {carousel.map((item, index) => (
               <span
-                key={`dot-${src}-${index}`}
+                key={`dot-${item.url}-${index}`}
                 className={`${styles.dot} ${index === slideIndex ? styles.dotActive : ""}`.trim()}
               />
             ))}
           </span>
         </div>
-      ) : media && !mediaFailed ? (
+      ) : single ? (
         <button
           type="button"
-          className={`${styles.mediaLink} ${styles.mediaLinkImage} ${wide ? styles.mediaWide : ""} ${isHome ? styles.homeMediaLink : ""}`.trim()}
-          style={wide && media ? { backgroundImage: `url("${media}")` } : undefined}
+          className={`${styles.mediaLink} ${styles.mediaLinkImage} ${isHome ? styles.homeMediaLink : ""}`.trim()}
           aria-label="Ampliar imagen de la publicación"
           onClick={handleImageClick}
           onPointerUp={handleMediaPointerUp}
@@ -463,28 +468,12 @@ export function PostCard({
             activateFromDoubleTap();
           }}
         >
-          <img
-            ref={mediaRef}
-            className={`${styles.media} ${wide ? styles.mediaContain : ""} ${mediaLoaded ? styles.mediaLoaded : styles.mediaLoading}`.trim()}
-            src={media}
-            alt=""
-            loading={priority ? "eager" : "lazy"}
-            decoding="async"
-            onLoad={(event) => {
-              const image = event.currentTarget;
-              if (image.naturalWidth && image.naturalHeight) {
-                setMediaAspect(image.naturalWidth / image.naturalHeight);
-              }
-              setMediaLoaded(true);
-            }}
-            onError={() => setMediaFailed(true)}
+          <MediaFrame
+            src={single.url}
+            width={single.width}
+            height={single.height}
+            priority={priority}
           />
-          {!mediaLoaded ? (
-            <span className={styles.mediaPlaceholder} aria-hidden="true">
-              <Icon name="image" size={28} />
-              <span>Cargando imagen</span>
-            </span>
-          ) : null}
         </button>
       ) : mediaFailed ? (
         <div className={styles.mediaFallback} role="img" aria-label="Imagen no disponible">

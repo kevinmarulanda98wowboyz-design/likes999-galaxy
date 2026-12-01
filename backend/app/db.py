@@ -663,6 +663,10 @@ class PostMedia(Base):
     kind: Mapped[str] = mapped_column(String(16), default="image")
     #: Orden estable dentro de la publicacion. 0 = portada.
     position: Mapped[int] = mapped_column(Integer, default=0)
+    #: Dimensiones reales en pixeles. Nulas en filas antiguas: el feed las
+    #: mide al cargar en vez de inventar una proporcion.
+    width: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    height: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow
     )
@@ -1438,12 +1442,33 @@ class Story(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     body: Mapped[str] = mapped_column(String(280), default="")
     media_url: Mapped[str] = mapped_column(String(255), default="")
+    media_kind: Mapped[str] = mapped_column(String(8), default="image")
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, index=True
     )
     expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), index=True)
     deleted_at: Mapped[dt.datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+
+
+class StoryMusic(Base):
+    """Musica autorizada de una historia. Una pista por historia."""
+
+    __tablename__ = "story_music"
+
+    story_id: Mapped[int] = mapped_column(ForeignKey("stories.id"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    provider: Mapped[str] = mapped_column(String(32), default="epidemic_sound")
+    track_id: Mapped[str] = mapped_column(String(64))
+    title: Mapped[str] = mapped_column(String(200), default="")
+    artists: Mapped[str] = mapped_column(String(200), default="")
+    start_seconds: Mapped[int] = mapped_column(default=0)
+    end_seconds: Mapped[int] = mapped_column(default=0)
+    license_status: Mapped[str] = mapped_column(String(32), default="catalog_verified")
+    usage_scope: Mapped[str] = mapped_column(String(32), default="catalog")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
     )
 
 

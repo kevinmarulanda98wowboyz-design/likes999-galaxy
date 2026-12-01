@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type MusicTrack } from "../../lib/api";
 import { Icon } from "../../components/foundation/Icon";
+import {
+  clampSegment,
+  formatSeconds,
+  STORY_DEFAULT_FRAGMENT_SECONDS,
+  STORY_MAX_FRAGMENT_SECONDS
+} from "../stories/storyMath";
 import styles from "./MusicSheet.module.css";
 
 export type MusicSelection = {
@@ -30,20 +36,17 @@ const FILTERS = [
   "ambient"
 ];
 
-function seconds(value: number | null): string {
-  if (!value && value !== 0) return "—";
-  const total = Math.max(0, Math.round(value));
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
-}
-
 export function MusicSheet({
   onClose,
   onConfirm,
-  current
+  current,
+  maxSeconds = STORY_MAX_FRAGMENT_SECONDS
 }: {
   onClose: () => void;
   onConfirm: (selection: MusicSelection | null) => void;
   current: MusicSelection | null;
+  /** Tope del formato que se esta editando (historia: 30 s). */
+  maxSeconds?: number;
 }) {
   const [term, setTerm] = useState("");
   const [genre, setGenre] = useState("");
@@ -52,9 +55,15 @@ export function MusicSheet({
   const [message, setMessage] = useState("");
   const [picked, setPicked] = useState<MusicTrack | null>(null);
   const [start, setStart] = useState(0);
-  const [end, setEnd] = useState(30);
+  const [end, setEnd] = useState(Math.min(STORY_DEFAULT_FRAGMENT_SECONDS, maxSeconds));
+  const [playing, setPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const timelineRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{ mode: "move" | "start" | "end"; originX: number; from: number; to: number } | null>(null);
+
+  const duration = picked?.duration_seconds ?? null;
+  const total = duration && duration > 0 ? duration : Math.max(maxSeconds, end);
 
   useEffect(() => {
     dialogRef.current?.focus();
@@ -94,25 +103,95 @@ export function MusicSheet({
     };
   }, [term, genre]);
 
+  // El fragmento se corta al tope del formato; el servidor lo vuelve a cortar.
+  useEffect(() => {
+    const next = clampSegment(duration, start, end, maxSeconds);
+    if (next.start !== start) setStart(next.start);
+    if (next.end !== end) setEnd(next.end);
+  }, [duration, end, maxSeconds, start]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || !playing) return;
+    audio.currentTime = start;
+    void audio.play().catch(() => setPlaying(false));
+  }, [playing, start]);
+
+  const stopAtEnd = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audio.currentTime >= end) {
+      audio.pause();
+      setPlaying(false);
+    }
+  };
+
   const pick = (track: MusicTrack) => {
     setPicked(track);
+    setPlaying(false);
     setStart(0);
-    setEnd(Math.min(track.duration_seconds ?? 30, 30));
+    setEnd(Math.min(track.duration_seconds ?? STORY_DEFAULT_FRAGMENT_SECONDS, maxSeconds));
   };
 
   const confirm = () => {
     if (!picked) return;
+    const window = clampSegment(duration, start, end, maxSeconds);
     onConfirm({
       track_id: picked.id,
       title: picked.title,
       artists: picked.artists.join(", "),
-      start_seconds: start,
-      end_seconds: end,
+      start_seconds: window.start,
+      end_seconds: window.end,
       duration_seconds: picked.duration_seconds,
       preview_url: picked.preview_url,
       preview_available: picked.preview_available
     });
   };
+
+  const beginDrag = (mode: "move" | "start" | "end") => (event: React.PointerEvent<HTMLElement>) => {
+    event.preventDefault();
+    dragRef.current = { mode, originX: event.clientX, from: start, to: end };
+    const onMove = (move: PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      const width = timelineRef.current?.clientWidth || 1;
+      const delta = ((move.clientX - drag.originX) / width) * total;
+      if (drag.mode === "move") {
+        const length = drag.to - drag.from;
+        const nextStart = Math.min(Math.max(0, drag.from + delta), Math.max(0, total - length));
+        setStart(round(nextStart));
+        setEnd(round(nextStart + length));
+      } else if (drag.mode === "start") {
+        const next = clampSegment(duration, Math.min(drag.from + delta, drag.to - 1), drag.to, maxSeconds);
+        setStart(next.start);
+        setEnd(next.end);
+      } else {
+        const next = clampSegment(duration, drag.from, Math.max(drag.to + delta, drag.from + 1), maxSeconds);
+        setStart(next.start);
+        setEnd(next.end);
+      }
+    };
+    const onUp = () => {
+      dragRef.current = null;
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
+
+  const nudge = (mode: "start" | "end", direction: number) => {
+    const step = direction * 0.5;
+    const next =
+      mode === "start"
+        ? clampSegment(duration, start + step, end, maxSeconds)
+        : clampSegment(duration, start, end + step, maxSeconds);
+    setStart(next.start);
+    setEnd(next.end);
+  };
+
+  const leftPct = (start / Math.max(0.001, total)) * 100;
+  const widthPct = Math.max(1, ((end - start) / Math.max(0.001, total)) * 100);
 
   return (
     <div className={styles.backdrop} role="presentation" onClick={onClose}>
@@ -187,7 +266,7 @@ export function MusicSheet({
                     <strong>{track.title}</strong>
                     <small>{track.artists.join(", ") || "Artista no indicado"}</small>
                     <small className={styles.trackMeta}>
-                      {seconds(track.duration_seconds)} · {track.genres.slice(0, 2).join(" · ") || "sin género"}
+                      {formatSeconds(track.duration_seconds)} · {track.genres.slice(0, 2).join(" · ") || "sin género"}
                       {track.is_preview_only ? " · previsualización" : ""}
                     </small>
                   </span>
@@ -204,49 +283,91 @@ export function MusicSheet({
                 <strong>{picked.title}</strong>
                 <small>{picked.artists.join(", ")}</small>
               </div>
-              <span className={styles.badge}>Licencia verificada al publicar</span>
+              <span className={styles.badge}>Se verifica al publicar</span>
             </div>
 
             {picked.preview_available && picked.preview_url ? (
-              <audio ref={audioRef} src={picked.preview_url} controls className={styles.audio} />
+              <div className={styles.previewRow}>
+                <button
+                  type="button"
+                  className={styles.ghost}
+                  onClick={() => setPlaying((value) => !value)}
+                  data-testid="music-preview-toggle"
+                >
+                  <Icon name={playing ? "pause" : "play_arrow"} size={18} />
+                  {playing ? "Detener" : "Escuchar fragmento"}
+                </button>
+                <small className={styles.previewHint}>
+                  {formatSeconds(start)} – {formatSeconds(end)}
+                </small>
+                <audio
+                  ref={audioRef}
+                  src={picked.preview_url}
+                  onTimeUpdate={stopAtEnd}
+                  onEnded={() => setPlaying(false)}
+                  preload="none"
+                  hidden
+                />
+              </div>
             ) : (
               <p className={styles.hint}>
-                El proveedor no entrega una previsualización de audio con esta credencial. La pista se guarda con su
-                identificador y queda marcada como previsualización.
+                El proveedor no entrega una previsualización de audio con esta credencial. El fragmento se guarda con
+                sus tiempos y se marca como previsualización.
               </p>
             )}
 
-            <div className={styles.rangeRow}>
-              <label>
-                Inicio
-                <input
-                  type="range"
-                  min={0}
-                  max={Math.max(0, (picked.duration_seconds ?? 60) - 1)}
-                  value={start}
-                  onChange={(event) => {
-                    const value = Number(event.target.value);
-                    setStart(value);
-                    if (end <= value) setEnd(Math.min(value + 15, picked.duration_seconds ?? value + 15));
-                  }}
-                />
-                <small>{seconds(start)}</small>
-              </label>
-              <label>
-                Fin
-                <input
-                  type="range"
-                  min={1}
-                  max={picked.duration_seconds ?? 120}
-                  value={end}
-                  onChange={(event) => setEnd(Math.max(Number(event.target.value), start + 1))}
-                />
-                <small>{seconds(end)}</small>
-              </label>
+            <div
+              ref={timelineRef}
+              className={styles.timeline}
+              role="group"
+              aria-label="Fragmento de la canción"
+              data-testid="music-timeline"
+            >
+              <span className={styles.timelineTrack} aria-hidden="true" />
+              <span
+                className={styles.timelineWindow}
+                style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                onPointerDown={beginDrag("move")}
+                title="Arrastra para mover el fragmento"
+              />
+              <button
+                type="button"
+                className={styles.timelineHandle}
+                style={{ left: `${leftPct}%` }}
+                onPointerDown={beginDrag("start")}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowLeft") nudge("start", -1);
+                  if (event.key === "ArrowRight") nudge("start", 1);
+                }}
+                aria-label="Inicio del fragmento"
+                aria-valuemin={0}
+                aria-valuemax={total}
+                aria-valuenow={start}
+              />
+              <button
+                type="button"
+                className={styles.timelineHandle}
+                style={{ left: `${leftPct + widthPct}%` }}
+                onPointerDown={beginDrag("end")}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowLeft") nudge("end", -1);
+                  if (event.key === "ArrowRight") nudge("end", 1);
+                }}
+                aria-label="Fin del fragmento"
+                aria-valuemin={0}
+                aria-valuemax={total}
+                aria-valuenow={end}
+              />
+            </div>
+
+            <div className={styles.rangeLabels} aria-live="polite">
+              <span>Inicio {formatSeconds(start)}</span>
+              <span>Duración {formatSeconds(end - start)} / {formatSeconds(maxSeconds)}</span>
+              <span>Fin {formatSeconds(end)}</span>
             </div>
 
             <div className={styles.actions}>
-              <button type="button" className={styles.ghost} onClick={() => { onConfirm(null); setPicked(null); }}>
+              <button type="button" className={styles.ghost} onClick={() => { onConfirm(null); setPicked(null); setPlaying(false); }}>
                 Quitar música
               </button>
               <button type="button" className={styles.primary} onClick={confirm}>
@@ -262,4 +383,8 @@ export function MusicSheet({
       </div>
     </div>
   );
+}
+
+function round(value: number): number {
+  return Math.round(value * 10) / 10;
 }

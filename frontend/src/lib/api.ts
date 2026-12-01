@@ -66,6 +66,9 @@ export type PostMedia = {
   url: string;
   kind: string;
   position: number;
+  /** Dimensiones reales si la publicacion las trae; ``null`` si se miden al cargar. */
+  width?: number | null;
+  height?: number | null;
 };
 
 export type PostMusic = {
@@ -101,10 +104,22 @@ export type Comment = {
   author: User;
 };
 
+export type StoryMusic = {
+  track_id: string;
+  title: string;
+  artists: string;
+  start_seconds: number;
+  end_seconds: number;
+  license_status: string;
+  usage_scope: string;
+};
+
 export type Story = {
   id: number;
   body: string;
   media_url: string;
+  media_kind?: "image" | "video";
+  music?: StoryMusic | null;
   created_at: string;
   expires_at: string;
   viewed: boolean;
@@ -489,7 +504,25 @@ export const api = {
   comment: (id: number, body: string) => apiRequest<{ comment: number }>(`/posts/${id}/comments`, json({ body })),
   deleteComment: (id: number) => apiRequest<{ ok: boolean }>(`/comments/${id}`, { method: "DELETE" }),
   stories: () => apiRequest<{ items: Story[] }>("/stories"),
-  createStory: (body: { body: string; media_url?: string }) => apiRequest<{ story: Story }>("/stories", json(body)),
+  createStory: (body: {
+    body: string;
+    media_url?: string;
+    music?: {
+      track_id: string;
+      title?: string;
+      artists?: string;
+      start_seconds: number;
+      end_seconds: number;
+    } | null;
+  }) => apiRequest<{ story: Story }>("/stories", json(body)),
+  uploadStoryMedia: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return apiRequest<{ media_key: string; media_kind: "image" | "video" }>("/uploads/story-media", {
+      method: "POST",
+      body: form
+    });
+  },
   uploadImage: (file: File) => {
     const form = new FormData();
     form.append("file", file);

@@ -62,6 +62,7 @@ from .db import (
     SpaceMessage,
     SpacePost,
     Story,
+    StoryMusic,
     StoryView,
     SupportMessage,
     SupportTicket,
@@ -145,6 +146,31 @@ def _valid_story_media(value: str, *, owner_id: int) -> bool:
         return False
     path = uploads.story_media_path(value, owner_id=owner_id)
     return bool(path and path.is_file())
+
+
+STORY_MUSIC_PER_DAY = 12
+
+
+def _verify_story_music(session: Session, user_id: int, music: dict) -> dict:
+    """Revalida la seleccion musical y aplica la cuota diaria de la cuenta."""
+    from .music import service as music_service
+
+    since = _utcnow() - dt.timedelta(days=1)
+    used = session.execute(
+        select(StoryMusic.story_id).where(
+            StoryMusic.user_id == user_id, StoryMusic.created_at >= since
+        )
+    ).all()
+    if len(used) >= STORY_MUSIC_PER_DAY:
+        raise _error(
+            "musica_limite_diario",
+            f"Cada cuenta puede asociar musica a {STORY_MUSIC_PER_DAY} historias al dia.",
+            422,
+        )
+    try:
+        return music_service.verify_selection(music)
+    except music_service.SelectionError as exc:
+        raise _error(exc.code, exc.message, 503 if exc.code == "musica_no_configurada" else 422) from None
 
 
 def _clean_text(raw: object, *, limit: int, label: str = "El texto") -> str:
@@ -511,7 +537,8 @@ class PostIn(BaseModel):
     game_uid: str = ""
     region: str = ""
     media_url: str = ""
-    media_urls: list[str] = Field(default_factory=list)
+    # Acepta la forma antigua (cadena) y la nueva (url + dimensiones).
+    media_urls: list[object] = Field(default_factory=list)
     music: PostMusicIn | None = None
     clip_url: str = ""
     clip_poster_url: str = ""
@@ -530,6 +557,7 @@ class CommentIn(BaseModel):
 class StoryIn(BaseModel):
     body: str = ""
     media_url: str = ""
+    music: dict | None = None
 
 
 class MessageIn(BaseModel):
@@ -668,12 +696,18 @@ def _post_media(session: Session, post_id: int, fallback: str) -> list[dict]:
         select(PostMedia).where(PostMedia.post_id == post_id).order_by(PostMedia.position)
     ).scalars().all()
     items = [
-        {"url": row.url, "kind": row.kind or "image", "position": int(row.position or 0)}
+        {
+            "url": row.url,
+            "kind": row.kind or "image",
+            "position": int(row.position or 0),
+            "width": row.width,
+            "height": row.height,
+        }
         for row in rows
         if row.url
     ]
     if not items and fallback:
-        items = [{"url": str(fallback), "kind": "image", "position": 0}]
+        items = [{"url": str(fallback), "kind": "image", "position": 0, "width": None, "height": None}]
     return items
 
 
@@ -717,10 +751,25 @@ def _story_card(session: Session, story: Story, viewer: User | None) -> dict:
         f"{uploads.PUBLIC_UPLOADS_URL}/"
     ):
         media = STORY_MEDIA_URL.format(story_id=int(story.id))
+    music = session.get(StoryMusic, int(story.id))
     return {
         "id": int(story.id),
         "body": story.body or "",
         "media_url": media,
+        "media_kind": story.media_kind or "image",
+        "music": (
+            {
+                "track_id": music.track_id,
+                "title": music.title,
+                "artists": music.artists,
+                "start_seconds": music.start_seconds,
+                "end_seconds": music.end_seconds,
+                "license_status": music.license_status,
+                "usage_scope": music.usage_scope,
+            }
+            if music
+            else None
+        ),
         "created_at": _iso(story.created_at),
         "expires_at": _iso(story.expires_at),
         "viewed": viewed,
@@ -1864,14 +1913,40 @@ def create_story(
             "La imagen debe ser una subida privada de historia de esta cuenta.",
             422,
         )
+    verified_music = None
+    if payload.music:
+        verified_music = _verify_story_music(session, auth.user.id, payload.music)
+    media_kind = "image"
+    if media:
+        kind = uploads.detect_story_media_from_path(
+            uploads.story_media_path(media, owner_id=auth.user.id)
+        )
+        media_kind = kind or "image"
     story = Story(
         user_id=auth.user.id,
         body=body,
         media_url=media,
+        media_kind=media_kind,
         created_at=_utcnow(),
         expires_at=_utcnow() + STORY_TTL,
     )
     session.add(story)
+    session.flush()
+    if verified_music:
+        session.add(
+            StoryMusic(
+                story_id=story.id,
+                user_id=auth.user.id,
+                provider="epidemic_sound",
+                track_id=verified_music["track_id"],
+                title=verified_music["title"],
+                artists=verified_music["artists"],
+                start_seconds=verified_music["start_seconds"],
+                end_seconds=verified_music["end_seconds"],
+                license_status=verified_music["license_status"],
+                usage_scope=verified_music["usage_scope"],
+            )
+        )
     _audit(session, actor_id=auth.user.id, action="story.create", target_type="story")
     session.commit()
     return {"ok": True, "story": _story_card(session, story, auth.user)}
@@ -1916,8 +1991,10 @@ def story_media(
     path = uploads.story_media_path(media, owner_id=story.user_id)
     if not media or path is None or not path.is_file():
         raise _error("no_encontrada", "La historia ya no esta disponible.", 404)
+    media_type = uploads.media_type_for_path(path)
     return FileResponse(
         path,
+        media_type=media_type,
         headers={
             "Cache-Control": "private, no-store",
             "X-Content-Type-Options": "nosniff",
@@ -1983,6 +2060,30 @@ async def upload_story_image(
     except uploads.UploadError as exc:
         raise _error(exc.code, exc.message, 422) from exc
     return {"ok": True, "media_key": media_key}
+
+
+@router.post("/uploads/story-media")
+async def upload_story_media(
+    request: Request,
+    file: UploadFile = File(...),
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Subida privada de historia: imagen o video, con magic bytes."""
+    _limit(request, "upload", 20)
+    data = await file.read()
+    try:
+        media_key, kind = uploads.store_story_media(
+            data,
+            raw_name=file.filename or "",
+            owner_id=auth.user.id,
+            upload_dir=STORY_UPLOADS_DIR,
+        )
+    except uploads.StorageError:
+        raise _error("almacenamiento", "No se pudo guardar el archivo.", 503)
+    except uploads.UploadError as exc:
+        raise _error(exc.code, exc.message, 422) from exc
+    return {"ok": True, "media_key": media_key, "media_kind": kind}
 
 
 @router.post("/uploads/video")

@@ -180,3 +180,26 @@ test("las herramientas sin backend se declaran pronto, no se fingen", () => {
   assert.ok(pronto.length >= 3);
   assert.ok(studioSource.includes("Mencionar exige"));
 });
+
+const appSource = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+const pickerSource = readFileSync(new URL("../src/features/stories/StoryPicker.tsx", import.meta.url), "utf8");
+const musicCss = readFileSync(new URL("../src/features/music/MusicSheet.module.css", import.meta.url), "utf8");
+
+test("el editor consume la seleccion del selector, no su propio input", () => {
+  assert.ok(studioSource.includes("useSyncExternalStore(subscribe, getItems"));
+  assert.ok(!studioSource.includes('type="file"'), "el editor no abre un input paralelo");
+  assert.ok(studioSource.includes('navigate("/crear/historia")'));
+  assert.ok(appSource.includes('path="crear/historia" element={<RequireAuth><StoryPicker /></RequireAuth>}'));
+  assert.ok(appSource.includes('path="crear/historia/editar" element={<RequireAuth><StoryStudio /></RequireAuth>}'));
+});
+
+test("el selector ofrece continuar fijo y seleccion multiple", () => {
+  assert.ok(pickerSource.includes('data-testid="story-picker-continue"'));
+  assert.ok(pickerSource.includes("toggleSelection(picked, item.id, multi ? MAX_STORY_ITEMS : 1)"));
+  assert.ok(pickerSource.includes("setDeviceSelection(picked)"));
+});
+
+test("la lista musical no se desborda sobre el fragmento elegido", () => {
+  assert.match(musicCss, /\.results\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.match(musicCss, /\.fragment\s*\{[^}]*flex:\s*0 0 auto/s);
+});

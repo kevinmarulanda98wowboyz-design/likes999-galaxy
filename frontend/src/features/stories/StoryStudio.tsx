@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, avatarFor } from "../../lib/api";
@@ -12,15 +12,14 @@ import {
   queueProgress,
   type StoryMusicSelection
 } from "./storyMath";
+import {
+  clearDeviceSelection,
+  clearItems as clearPickedItems,
+  getItems,
+  setItems as setPickedItems,
+  subscribe
+} from "./pickerStore";
 import styles from "./StoryStudio.module.css";
-
-type Picked = {
-  file: File;
-  kind: "image" | "video";
-  url: string;
-};
-
-const MAX_STORY_ITEMS = 10;
 
 /** Primer fotograma del video como fondo: se decodifica una vez, en pequeño. */
 async function posterFromVideo(url: string): Promise<string> {
@@ -51,10 +50,6 @@ async function posterFromVideo(url: string): Promise<string> {
   });
 }
 
-function kindOf(file: File): "image" | "video" {
-  return file.type.startsWith("video") ? "video" : "image";
-}
-
 function formatClock(seconds: number): string {
   const safe = Math.max(0, Math.round(seconds));
   return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, "0")}`;
@@ -78,11 +73,8 @@ export function StoryStudio() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useSession();
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const cameraRef = useRef<HTMLInputElement | null>(null);
-  const autoOpened = useRef(false);
 
-  const [items, setItems] = useState<Picked[]>([]);
+  const items = useSyncExternalStore(subscribe, getItems, getItems);
   const [activeIndex, setActiveIndex] = useState(0);
   const [publishedCount, setPublishedCount] = useState(0);
   const [poster, setPoster] = useState("");
@@ -114,13 +106,10 @@ export function StoryStudio() {
     if (!user) navigate("/entrar?next=/crear/historia", { replace: true });
   }, [navigate, user]);
 
-  // El destino es la galería: al entrar se intenta abrir el selector real.
+  // El selector es su propia pantalla: sin piezas, se vuelve a él.
   useEffect(() => {
-    if (autoOpened.current || !user) return;
-    autoOpened.current = true;
-    const timer = window.setTimeout(() => inputRef.current?.click(), 120);
-    return () => window.clearTimeout(timer);
-  }, [user]);
+    if (user && items.length === 0) navigate("/crear/historia", { replace: true });
+  }, [items.length, navigate, user]);
 
   useEffect(() => {
     if (!picked || picked.kind !== "video") {
@@ -136,47 +125,16 @@ export function StoryStudio() {
     };
   }, [picked]);
 
-  const itemsRef = useRef<Picked[]>([]);
-  itemsRef.current = items;
-
-  useEffect(
-    () => () => {
-      itemsRef.current.forEach((item) => URL.revokeObjectURL(item.url));
-    },
-    []
-  );
-
-  const clearItems = () => {
-    itemsRef.current.forEach((item) => URL.revokeObjectURL(item.url));
-    setItems([]);
+  const reset = () => {
+    clearPickedItems();
+    clearDeviceSelection();
     setActiveIndex(0);
     setPublishedCount(0);
-  };
-
-  const choose = (files: FileList | null) => {
-    const picked = Array.from(files ?? []).filter((file) => file.size > 0);
-    if (!picked.length) return;
-    clearItems();
-    setError("");
-    setItems(
-      picked.slice(0, MAX_STORY_ITEMS).map((file) => ({
-        file,
-        kind: kindOf(file),
-        url: URL.createObjectURL(file)
-      }))
-    );
-    setActiveIndex(0);
-    setBody("");
-    setMusic(null);
-    setRights(false);
-  };
-
-  const reset = () => {
-    clearItems();
     setBody("");
     setMusic(null);
     setError("");
     setRights(false);
+    navigate("/crear/historia");
   };
 
   const close = () => navigate("/historias");
@@ -211,6 +169,8 @@ export function StoryStudio() {
       await queryClient.invalidateQueries({ queryKey: ["stories"] });
       await queryClient.invalidateQueries({ queryKey: ["home"] });
       setAudioPlaying(false);
+      clearPickedItems();
+      clearDeviceSelection();
       notify(items.length > 1 ? `Publicadas ${items.length} historias` : "Historia publicada");
       await new Promise((resolve) => window.setTimeout(resolve, 650));
       navigate("/historias", { replace: true });
@@ -224,8 +184,7 @@ export function StoryStudio() {
       // Lo ya publicado se queda publicado: reintentar solo las piezas que faltan.
       const remaining = items.slice(done);
       if (done) {
-        clearItems();
-        setItems(remaining);
+        setPickedItems(remaining);
         setActiveIndex(0);
         setPublishedCount(0);
       }
@@ -267,81 +226,7 @@ export function StoryStudio() {
 
   return (
     <div className={styles.page} data-testid="story-studio">
-      <input
-        ref={inputRef}
-        className={styles.hiddenInput}
-        type="file"
-        accept="image/*,video/*"
-        multiple
-        data-testid="story-file-input"
-        onChange={(event) => {
-          choose(event.target.files);
-          event.target.value = "";
-        }}
-      />
-      <input
-        ref={cameraRef}
-        className={styles.hiddenInput}
-        type="file"
-        accept="image/*,video/*"
-        capture="environment"
-        onChange={(event) => {
-          choose(event.target.files);
-          event.target.value = "";
-        }}
-      />
-
-      {!picked ? (
-        <section className={styles.picker} aria-label="Elegir foto o video para la historia">
-          <div className={styles.topBar}>
-            <button type="button" className={styles.iconBtn} onClick={close} aria-label="Volver">
-              <Icon name="arrow_back" size={22} />
-            </button>
-            <div className={styles.brand}>
-              <BrandMark />
-              <span>Story Editor</span>
-            </div>
-            <button type="button" className={styles.iconBtn} onClick={close} aria-label="Cerrar">
-              <Icon name="close" size={22} />
-            </button>
-          </div>
-
-          <div className={styles.pickerBody}>
-            <span className={styles.eyebrow}>Nueva historia</span>
-            <h1 className={styles.pickerTitle}>Elige una foto o un video</h1>
-            <div className={styles.pickerTiles}>
-              <button
-                type="button"
-                className={styles.tile}
-                onClick={() => inputRef.current?.click()}
-                data-testid="story-open-gallery"
-              >
-                <span className={styles.tileArt} aria-hidden="true">
-                  <Icon name="photo_library" size={30} />
-                </span>
-                <strong>Galería</strong>
-                <small>Fotos y videos del dispositivo</small>
-              </button>
-              <button
-                type="button"
-                className={styles.tile}
-                onClick={() => cameraRef.current?.click()}
-                data-testid="story-open-camera"
-              >
-                <span className={styles.tileArt} aria-hidden="true">
-                  <Icon name="photo_camera" size={30} />
-                </span>
-                <strong>Cámara</strong>
-                <small>Captura al momento</small>
-              </button>
-            </div>
-            <p className={styles.note}>
-              Varias piezas se publican como historias en orden. Si la foto no es 9:16 se muestra completa sobre un
-              fondo difuminado de la misma imagen.
-            </p>
-          </div>
-        </section>
-      ) : (
+      {!picked ? null : (
         <section className={styles.editor} aria-label="Editor de historia">
           <div className={styles.topBar}>
             <button type="button" className={styles.iconBtn} onClick={reset} aria-label="Volver a la galería">
@@ -538,7 +423,7 @@ export function StoryStudio() {
             <button
               type="button"
               className={styles.tool}
-              onClick={() => inputRef.current?.click()}
+              onClick={() => navigate("/crear/historia")}
               data-testid="story-tool-change"
             >
               <span className={styles.toolCircle}>

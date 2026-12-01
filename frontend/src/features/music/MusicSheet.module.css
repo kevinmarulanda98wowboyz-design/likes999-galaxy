@@ -20,7 +20,7 @@
   background: #0a0b0e;
   border: 1px solid rgba(230, 193, 105, 0.18);
   color: #f3f1ea;
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .head {
@@ -100,9 +100,12 @@
 
 .results {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 8px;
-  min-height: 80px;
+  min-height: 120px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .track {
@@ -165,6 +168,7 @@
 
 .fragment {
   display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
   gap: 12px;
   padding: 14px;

@@ -1,9 +1,10 @@
+/* Lienzo de historia: el contenido manda; el cromo usa tokens de GRIID. */
 .canvas {
   position: relative;
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #05070a;
+  background: var(--griid-surface-lowest);
   isolation: isolate;
 }
 
@@ -12,13 +13,13 @@
   inset: -28px;
   background-position: center;
   background-size: cover;
-  filter: blur(26px) brightness(0.42) saturate(1.05);
+  filter: blur(26px) brightness(0.45) saturate(1.05);
   transform: scale(1.06);
   z-index: 0;
 }
 
 .backdropFallback {
-  background: radial-gradient(120% 90% at 50% 20%, #101722 0%, #05070a 70%);
+  background: radial-gradient(120% 90% at 50% 20%, var(--griid-surface-high) 0%, var(--griid-surface-lowest) 70%);
 }
 
 .mediaWrap {
@@ -43,65 +44,55 @@
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgba(3, 5, 8, 0.55) 0%,
-    rgba(3, 5, 8, 0) 22%,
-    rgba(3, 5, 8, 0) 68%,
-    rgba(3, 5, 8, 0.72) 100%
-  );
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.18) 0%, transparent 28%, transparent 62%, rgba(0, 0, 0, 0.42) 100%);
+}
+
+.credit,
+.caption {
+  position: absolute;
+  z-index: 4;
+  left: 12px;
+  right: 12px;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.42);
+  color: #fff;
+  font: 500 11px/1.35 var(--griid-font-body);
+  backdrop-filter: blur(6px);
+}
+
+.credit {
+  bottom: 10px;
+  opacity: 0.9;
+}
+
+.caption {
+  bottom: 34px;
+  font: 600 13px/1.35 var(--griid-font-head);
 }
 
 .musicTag {
   position: absolute;
-  top: calc(14px + env(safe-area-inset-top, 0px));
-  left: 50%;
-  z-index: 3;
+  z-index: 4;
+  top: 10px;
+  left: 10px;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  max-width: 82%;
-  padding: 7px 13px;
-  border: 1px solid rgba(230, 193, 105, 0.32);
+  gap: 6px;
+  max-width: calc(100% - 20px);
+  padding: 6px 10px;
   border-radius: 999px;
-  background: rgba(8, 10, 14, 0.62);
-  backdrop-filter: blur(10px);
-  color: #f4e9c9;
-  font: 600 12px/1.2 var(--font-body, system-ui, sans-serif);
-  white-space: nowrap;
+  background: rgba(0, 0, 0, 0.46);
+  color: #fff;
+  font: 600 11px/1.2 var(--griid-font-head);
+  backdrop-filter: blur(6px);
   overflow: hidden;
   text-overflow: ellipsis;
-  transform: translateX(-50%);
+  white-space: nowrap;
 }
 
 .musicIcon {
-  color: #e6c169;
+  color: var(--griid-primary);
   font-size: 13px;
-}
-
-.caption {
-  position: absolute;
-  right: 16px;
-  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
-  left: 16px;
-  z-index: 3;
-  margin: 0;
-  color: #fff;
-  font: 600 15px/1.35 var(--font-body, system-ui, sans-serif);
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
-  text-align: center;
-}
-
-.credit {
-  position: absolute;
-  right: 12px;
-  bottom: calc(52px + env(safe-area-inset-bottom, 0px));
-  left: 12px;
-  z-index: 3;
-  margin: 0;
-  color: rgba(255, 255, 255, 0.7);
-  font-size: 10px;
-  line-height: 1.35;
-  text-align: center;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
 }

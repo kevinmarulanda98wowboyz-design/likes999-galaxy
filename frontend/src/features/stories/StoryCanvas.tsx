@@ -9,6 +9,8 @@ export type StoryCanvasProps = {
   poster?: string;
   body?: string;
   musicLabel?: string;
+  /** Filtro CSS del efecto elegido en el editor; se quema igual al publicar. */
+  filter?: string;
   /** Linea de credito exacta cuando la licencia la exige. */
   musicCredit?: string;
   /** El visor reproduce solo la historia activa. */
@@ -32,6 +34,7 @@ export function StoryCanvas({
   poster,
   body,
   musicLabel,
+  filter = "",
   musicCredit,
   active = true,
   onEnded,
@@ -71,7 +74,14 @@ export function StoryCanvas({
             data-testid="story-video"
           />
         ) : (
-          <img className={styles.media} src={src} alt="" decoding="async" data-testid="story-image" />
+          <img
+            className={styles.media}
+            src={src}
+            alt=""
+            decoding="async"
+            style={filter ? { filter } : undefined}
+            data-testid="story-image"
+          />
         )}
       </div>
       <div className={styles.shade} aria-hidden="true" />

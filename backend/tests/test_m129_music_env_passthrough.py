@@ -117,3 +117,33 @@ def test_el_cliente_se_identifica_porque_cloudflare_bloquea_urllib(monkeypatch):
     headers = {name.lower(): value for name, value in seen[0].header_items()}
     assert headers["user-agent"].startswith("GRIID/")
     assert headers["authorization"].startswith("Bearer ")
+
+
+def test_un_corte_de_red_se_reintenta_una_vez(monkeypatch):
+    """El proveedor tarda hasta ~14 s: un GET de solo lectura se reintenta."""
+    from app.music import uncommon_ear
+
+    calls = []
+
+    class _Response:
+        def read(self):
+            return b'{"ok": true}'
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def flaky(request, timeout=0):
+        calls.append(timeout)
+        if len(calls) == 1:
+            raise TimeoutError("read timed out")
+        return _Response()
+
+    monkeypatch.setenv("UNCOMMON_EAR_API_KEY", "clave-de-prueba-no-real")
+    monkeypatch.setattr(uncommon_ear.urllib.request, "urlopen", flaky)
+    monkeypatch.setattr(uncommon_ear.time, "sleep", lambda _s: None)
+    uncommon_ear.clear_cache()
+    assert uncommon_ear.get("/v1/meta") == {"ok": True}
+    assert len(calls) == 2

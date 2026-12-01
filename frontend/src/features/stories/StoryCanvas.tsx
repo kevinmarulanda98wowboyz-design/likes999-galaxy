@@ -17,6 +17,8 @@ export type StoryCanvasProps = {
   active?: boolean;
   /** El visor avanza cuando el video termina. */
   onEnded?: () => void;
+  /** Con musica de catalogo, el video no aporta una segunda pista de audio. */
+  muted?: boolean;
   className?: string;
 };
 
@@ -38,6 +40,7 @@ export function StoryCanvas({
   musicCredit,
   active = true,
   onEnded,
+  muted = false,
   className
 }: StoryCanvasProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -67,7 +70,7 @@ export function StoryCanvas({
             src={src}
             poster={poster}
             playsInline
-            muted={false}
+            muted={muted}
             controls={false}
             preload="metadata"
             onEnded={onEnded}

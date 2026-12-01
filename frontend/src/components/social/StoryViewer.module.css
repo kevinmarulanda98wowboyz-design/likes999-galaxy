@@ -251,3 +251,112 @@
     transition: none !important;
   }
 }
+
+.musicDock {
+  position: relative;
+  z-index: 4;
+  flex: 0 0 auto;
+  margin: 0 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--griid-radius-lg);
+  background: rgba(4, 8, 12, 0.78);
+  color: var(--griid-on-media);
+  backdrop-filter: blur(14px);
+}
+
+.musicDisc {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: var(--griid-radius-pill);
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--griid-primary-fixed);
+}
+
+.musicCopy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.musicCopy strong,
+.musicCopy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.musicCopy strong {
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-md);
+  font-weight: 700;
+}
+
+.musicCopy small {
+  color: var(--griid-on-media-muted);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-label-xs);
+}
+
+.musicActions {
+  display: flex;
+  gap: 4px;
+}
+
+.musicButton {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 0;
+  border-radius: var(--griid-radius-pill);
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--griid-on-media);
+  cursor: pointer;
+}
+
+.musicButton:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.musicButton:focus-visible {
+  outline: 2px solid var(--griid-primary);
+  outline-offset: 2px;
+}
+
+.musicNote,
+.musicError {
+  grid-column: 1 / -1;
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-label-xs);
+  line-height: 1.3;
+}
+
+.musicNote {
+  color: var(--griid-on-media-muted);
+}
+
+.musicError {
+  color: var(--griid-danger, #ff8f8f);
+}
+
+.musicCredit {
+  grid-column: 1 / -1;
+  display: block;
+  max-height: 4em;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+  color: var(--griid-on-media-muted);
+  font-family: var(--griid-font-body);
+  font-size: 10px;
+  line-height: 1.3;
+}

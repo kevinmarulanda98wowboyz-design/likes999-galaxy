@@ -155,6 +155,8 @@ def test_story_music_segment_is_clamped_by_the_server(client, session, monkeypat
         "end_seconds": 12 + MAX_FRAGMENT_SECONDS,
         "license_status": "catalog_verified",
         "usage_scope": "catalog",
+        "preview_url": "https://media.example.test/preview.mp3",
+        "credit_line": "Tema por Artista",
     }
     monkeypatch.setattr(music_service, "verify_selection", lambda music: verified)
 
@@ -173,6 +175,9 @@ def test_story_music_segment_is_clamped_by_the_server(client, session, monkeypat
     music = created.json()["story"]["music"]
     assert music["start_seconds"] == 12
     assert music["end_seconds"] == 12 + MAX_FRAGMENT_SECONDS
+    # El visor recibe el preview y la atribucion: no se inventan en el cliente.
+    assert music["preview_url"] == "https://media.example.test/preview.mp3"
+    assert music["credit_line"] == "Tema por Artista"
     assert session.query(StoryMusic).count() == 1
 
     # Quitar la musica es no enviarla: una historia nueva sin ``music``.
@@ -226,3 +231,12 @@ def test_story_music_rows_are_scoped_to_their_story(session):
     """La musica de una historia no se filtra a otra."""
     rows = session.query(PostMedia).all()
     assert rows == [] or all(row.post_id for row in rows)
+
+
+def test_v2_csp_allows_only_the_music_preview_host():
+    """El audio externo necesita media-src, pero sin abrir hosts arbitrarios."""
+    from app.v2_surface import V2_CSP
+
+    assert "media-src 'self' https://media.uncommonear.com;" in V2_CSP
+    assert "media-src 'self' *" not in V2_CSP
+    assert "https://*" not in V2_CSP

@@ -296,6 +296,7 @@ export function StoryStudio() {
                 src={picked.url}
                 poster={poster}
                 body={body}
+                muted={Boolean(music?.preview_url)}
               />
             </div>
           </div>

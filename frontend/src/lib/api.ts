@@ -147,6 +147,7 @@ export type StoryMusic = {
   end_seconds: number;
   license_status: string;
   usage_scope: string;
+  preview_url?: string;
   provider?: string;
   license_id?: string;
   license_name?: string;

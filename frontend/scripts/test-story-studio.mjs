@@ -236,3 +236,48 @@ test("la musica arranca en el gesto del usuario y reporta errores reales", () =>
   assert.ok(musicSource.includes("audioErrorMessage"));
   assert.ok(!musicSource.includes("if (!audio || !playing) return;"), "no debe arrancar en un efecto");
 });
+
+const viewerSource = readFileSync(
+  new URL("../src/components/social/StoryViewer.tsx", import.meta.url),
+  "utf8"
+);
+const musicHookSource = readFileSync(
+  new URL("../src/features/stories/useStoryMusic.ts", import.meta.url),
+  "utf8"
+);
+
+test("el visor reproduce el preview publicado y respeta el fragmento", () => {
+  assert.ok(viewerSource.includes("useStoryMusic({ music, active: !paused, storyId: current?.id })"));
+  assert.ok(viewerSource.includes('data-testid="story-music-dock"'));
+  assert.ok(viewerSource.includes('data-testid="story-music-toggle"'));
+  assert.ok(viewerSource.includes('data-testid="story-music-mute"'));
+  assert.ok(viewerSource.includes("music.credit_line"));
+  assert.ok(!viewerSource.includes("musicLabel={"), "la etiqueta del lienzo no debe duplicar el dock");
+  assert.ok(musicHookSource.includes("music?.preview_url"));
+  assert.ok(musicHookSource.includes("audio.currentTime < start || audio.currentTime >= end"));
+  assert.ok(musicHookSource.includes("audio.currentTime = start"));
+  assert.ok(musicHookSource.includes("audio.currentTime >= endRef.current"));
+  assert.ok(musicHookSource.includes("audio.pause()"));
+});
+
+test("el visor pide un toque si Android bloquea el autoplay y reporta errores", () => {
+  assert.ok(musicHookSource.includes('new Audio()'));
+  assert.equal((musicHookSource.match(/new Audio\(\)/g) || []).length, 1, "una sola pista por visor");
+  assert.ok(musicHookSource.includes('"NotAllowedError"'));
+  assert.ok(viewerSource.includes("Toca play para escuchar"));
+  assert.ok(musicHookSource.includes("El preview de esta pista ya no está disponible."));
+  assert.ok(musicHookSource.includes('audio.addEventListener("timeupdate"'));
+  assert.ok(musicHookSource.includes('audio.remove()'));
+  assert.ok(musicHookSource.includes("storyId"));
+});
+
+test("con musica, el video no reproduce una segunda pista", () => {
+  const canvasSource = readFileSync(
+    new URL("../src/features/stories/StoryCanvas.tsx", import.meta.url),
+    "utf8"
+  );
+  assert.ok(canvasSource.includes("muted?: boolean"));
+  assert.ok(canvasSource.includes("muted={muted}"));
+  assert.ok(viewerSource.includes("muted={Boolean(music?.preview_url)}"));
+  assert.ok(studioSource.includes("muted={Boolean(music?.preview_url)}"));
+});

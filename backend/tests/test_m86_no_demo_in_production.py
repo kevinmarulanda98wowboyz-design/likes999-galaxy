@@ -162,7 +162,7 @@ class TestQuickAccessHasATarget:
 # --------------------------------------------------------------------------- #
 # 4. Una sola hoja por pagina, y los limites salen de plans.py
 # --------------------------------------------------------------------------- #
-PUBLIC_PAGES = ["/", "/galaxy", "/consulta", "/planes", "/portal"]
+PUBLIC_PAGES = ["/galaxy", "/consulta", "/planes", "/portal"]
 
 
 class TestOneStylesheetPerPage:

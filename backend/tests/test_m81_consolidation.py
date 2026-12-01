@@ -48,7 +48,7 @@ def client(temp_db):
 # 1. Una sola paleta en todas las superficies HTML
 # --------------------------------------------------------------------------- #
 class TestSinglePalette:
-    HTML_ROUTES = ["/", "/galaxy", "/consulta", "/planes", "/privacidad", "/portal"]
+    HTML_ROUTES = ["/galaxy", "/consulta", "/planes", "/privacidad", "/portal"]
 
     @pytest.mark.parametrize("path", HTML_ROUTES)
     def test_no_html_surface_keeps_the_old_amber_accent(self, client, path):

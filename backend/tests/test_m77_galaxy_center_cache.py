@@ -62,7 +62,7 @@ class TestGalaxyCenter:
         incident. The marker now comes from the shared ``html.build_meta``
         helper, and this test fails if a page drops it again.
         """
-        for path in ["/", "/galaxy", "/consulta", "/planes", "/privacidad", "/portal"]:
+        for path in ["/galaxy", "/consulta", "/planes", "/privacidad", "/portal"]:
             body = client.get(path).text
             m = re.search(r'<meta name="likes999-build" content="([^"]+)">', body)
             assert m, f"build marker missing from {path}"

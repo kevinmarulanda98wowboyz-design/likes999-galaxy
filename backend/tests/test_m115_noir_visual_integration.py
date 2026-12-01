@@ -70,7 +70,7 @@ def test_every_shelf_asset_exists_on_disk():
 
 def test_primary_surfaces_declare_their_noir_section(client):
     cases = {
-        "/": 'data-noir="home"',
+        "/galaxy": 'data-noir="home"',
         "/comunidad": 'data-noir="comunidad"',
         "/misiones": 'data-noir="misiones"',
         "/recompensas": 'data-noir="recompensas"',

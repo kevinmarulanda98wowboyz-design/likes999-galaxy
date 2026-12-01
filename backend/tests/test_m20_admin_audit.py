@@ -62,7 +62,7 @@ def _login(client: TestClient) -> str:
 # --------------------------------------------------------------------------- #
 # F-M20-1  Security headers
 # --------------------------------------------------------------------------- #
-HARDENED_PATHS = ("/", "/portal", "/privacidad", "/health", "/admin/login")
+HARDENED_PATHS = ("/galaxy", "/portal", "/privacidad", "/health", "/admin/login")
 
 
 @pytest.mark.parametrize("path", HARDENED_PATHS)
@@ -76,6 +76,18 @@ def test_every_response_carries_hardening_headers(client, path):
     assert "default-src 'none'" in csp
     assert "frame-ancestors 'none'" in csp
     assert "form-action 'self'" in csp
+
+
+def test_the_root_redirect_carries_the_hardening_headers(client):
+    """La raiz ya no es HTML: redirige a la app de ``/v2``.
+
+    La capa de cabeceras se aplica a todas las respuestas, tambien a este 307.
+    """
+    r = client.get("/", follow_redirects=False)
+    assert r.status_code == 307
+    assert r.headers["location"] == "/v2"
+    assert r.headers["X-Frame-Options"] == "DENY"
+    assert r.headers["X-Content-Type-Options"] == "nosniff"
 
 
 def test_headers_present_on_error_and_redirect_responses(client):

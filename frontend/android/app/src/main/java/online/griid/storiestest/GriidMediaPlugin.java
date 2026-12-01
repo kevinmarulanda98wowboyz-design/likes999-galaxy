@@ -1,4 +1,4 @@
-package online.griid.app;
+package online.griid.storiestest;
 
 import android.Manifest;
 import android.content.ContentUris;

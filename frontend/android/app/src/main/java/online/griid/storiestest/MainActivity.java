@@ -1,4 +1,4 @@
-package online.griid.app;
+package online.griid.storiestest;
 
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;

@@ -37,8 +37,10 @@ from .errors import (
 )
 
 DEFAULT_BASE_URL = "https://api.uncommonear.com"
-DEFAULT_TIMEOUT_SECONDS = 8.0
-CACHE_TTL_SECONDS = 300.0
+DEFAULT_TIMEOUT_SECONDS = 20.0
+CACHE_TTL_SECONDS = 300
+
+USER_AGENT = "GRIID/0.6 (music library; +https://griid.online)"
 CACHE_MAX_ENTRIES = 256
 MAX_LIMIT = 50
 
@@ -132,12 +134,28 @@ def get(path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
     request = urllib.request.Request(url, method="GET")
     request.add_header("Authorization", f"Bearer {key}")
     request.add_header("Accept", "application/json")
+    #: Cloudflare (Error 1010) bloquea el User-Agent por defecto de urllib.
+    #: Sin esta cabecera la API responde 403 aunque la clave sea valida.
+    request.add_header("User-Agent", USER_AGENT)
     payload: Any = None
     try:
-        with urllib.request.urlopen(  # nosec B310 - esquema https validado arriba
-            request, timeout=timeout_seconds()
-        ) as response:
-            raw = response.read().decode("utf-8") or "{}"
+        raw = "{}"
+        for attempt in range(2):
+            try:
+                with urllib.request.urlopen(  # nosec B310 - esquema https validado arriba
+                    request, timeout=timeout_seconds()
+                ) as response:
+                    raw = response.read().decode("utf-8") or "{}"
+                break
+            except urllib.error.HTTPError:
+                raise
+            except (urllib.error.URLError, TimeoutError, OSError):
+                #: GET es de solo lectura: un segundo intento tras un corte de
+                #: red es seguro. El proveedor ha tardado hasta ~14 s.
+                if attempt == 0:
+                    time.sleep(0.5)
+                    continue
+                raise
         payload = json.loads(raw)
     except urllib.error.HTTPError as exc:
         try:

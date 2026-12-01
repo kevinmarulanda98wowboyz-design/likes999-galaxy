@@ -82,3 +82,35 @@ export function clearItems() {
 export function albums(): string[] {
   return Array.from(new Set(items.map((item) => item.album).filter(Boolean)));
 }
+
+/**
+ * Selección de la galería nativa: se guarda solo la lista de ids para que
+ * volver del editor no la pierda. Nunca guarda archivos ni rutas.
+ */
+const DEVICE_KEY = "griid.story.device-selection";
+
+export function getDeviceSelection(): string[] {
+  try {
+    const raw = window.sessionStorage.getItem(DEVICE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function setDeviceSelection(ids: string[]) {
+  try {
+    window.sessionStorage.setItem(DEVICE_KEY, JSON.stringify(ids.slice(0, MAX_STORY_ITEMS)));
+  } catch {
+    /* sin almacenamiento: la selección vive solo en esta pantalla */
+  }
+}
+
+export function clearDeviceSelection() {
+  try {
+    window.sessionStorage.removeItem(DEVICE_KEY);
+  } catch {
+    /* nada que limpiar */
+  }
+}

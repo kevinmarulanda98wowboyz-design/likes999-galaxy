@@ -6,8 +6,11 @@ import { currentProvider, mergePages, PAGE_SIZE, selectionOrder, toggleSelection
 import {
   addFiles,
   albums as albumsOf,
+  clearDeviceSelection,
   clearItems,
+  getDeviceSelection,
   getItems,
+  setDeviceSelection,
   MAX_STORY_ITEMS,
   removeItem,
   subscribe,
@@ -22,7 +25,6 @@ export function StoryPicker() {
   const caps = useMemo(() => provider.capabilities(), [provider]);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
   const measured = useRef<Set<string>>(new Set());
 
   const [multi, setMulti] = useState(true);
@@ -34,10 +36,14 @@ export function StoryPicker() {
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const [permission, setPermission] = useState<PermissionState>("prompt");
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>(() => getDeviceSelection());
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    setDeviceSelection(picked);
+  }, [picked]);
 
   const usingDevice = caps.browse && device.length > 0;
   const albumNames = usingDevice ? albums.map((entry) => entry.name) : albumsOf();
@@ -104,19 +110,11 @@ export function StoryPicker() {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [caps.liveUpdates, load]);
 
-  // Paginado por scroll real, sin cargar cientos de miniaturas de golpe.
-  useEffect(() => {
-    const node = sentinelRef.current;
-    if (!node || !hasMore || loading) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) void load(false);
-      },
-      { rootMargin: "400px" }
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [hasMore, load, loading]);
+  // Carga explícita en bloques de 20: nunca se piden cientos de miniaturas.
+  const loadMore = () => {
+    if (loading || !hasMore) return;
+    void load(false);
+  };
 
   useEffect(() => {
     for (const item of selection) {
@@ -361,18 +359,41 @@ export function StoryPicker() {
                 data-testid={`story-device-tile-${item.id}`}
               >
                 <img src={item.thumbUri} alt="" className={styles.thumb} loading="lazy" decoding="async" />
+                {item.kind === "video" ? (
+                  <span className={styles.play} aria-hidden="true">
+                    <Icon name="play_arrow" size={16} />
+                  </span>
+                ) : null}
                 {order ? <span className={styles.order}>{order}</span> : null}
-                <span className={styles.badge}>
-                  {item.kind === "video" ? <Icon name="videocam" size={13} /> : null}
-                  {item.kind === "video" ? formatDuration(item.seconds) || "Video" : "Foto"}
-                </span>
+                {item.kind === "video" ? (
+                  <span className={styles.badge}>
+                    <Icon name="videocam" size={12} />
+                    {formatDuration(item.seconds) || "Video"}
+                  </span>
+                ) : null}
               </button>
             );
           })}
-          {hasMore || loading ? (
-            <div ref={sentinelRef} className={styles.sentinel} data-testid="story-device-sentinel">
-              {loading ? "Cargando…" : ""}
-            </div>
+        </div>
+      ) : null}
+      {usingDevice ? (
+        <div className={styles.moreWrap}>
+          {hasMore ? (
+            <button
+              type="button"
+              className={styles.more}
+              onClick={loadMore}
+              disabled={loading}
+              aria-label="Ver más fotos y videos"
+              data-testid="story-device-more"
+            >
+              <Icon name={loading ? "progress_activity" : "expand_more"} size={18} />
+              {loading ? "Cargando más…" : `Ver más (${device.length} de la galería)`}
+            </button>
+          ) : device.length > 0 ? (
+            <p className={styles.end} data-testid="story-device-end">
+              No hay más archivos para mostrar.
+            </p>
           ) : null}
         </div>
       ) : selection.length === 0 ? (
@@ -403,10 +424,12 @@ export function StoryPicker() {
               >
                 <Icon name="close" size={14} />
               </button>
-              <span className={styles.badge}>
-                {item.kind === "video" ? <Icon name="videocam" size={13} /> : null}
-                {item.kind === "video" ? formatDuration(item.seconds) || "Video" : "Foto"}
-              </span>
+              {item.kind === "video" ? (
+                <span className={styles.badge}>
+                  <Icon name="videocam" size={12} />
+                  {formatDuration(item.seconds) || "Video"}
+                </span>
+              ) : null}
             </div>
           ))}
           <button type="button" className={styles.addTile} onClick={() => inputRef.current?.click()} aria-label="Añadir más">
@@ -431,8 +454,10 @@ export function StoryPicker() {
             type="button"
             className={styles.clear}
             onClick={() => {
-              if (usingDevice) setPicked([]);
-              else clearItems();
+              if (usingDevice) {
+                setPicked([]);
+                clearDeviceSelection();
+              } else clearItems();
             }}
           >
             Limpiar
@@ -445,7 +470,8 @@ export function StoryPicker() {
           disabled={selectionCount === 0}
           data-testid="story-picker-continue"
         >
-          Continuar
+          {selectionCount > 0 ? `Continuar (${selectionCount})` : "Continuar"}
+          <Icon name="arrow_forward" size={18} />
         </button>
       </footer>
     </div>

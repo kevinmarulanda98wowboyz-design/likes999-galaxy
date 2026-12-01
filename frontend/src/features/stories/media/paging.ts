@@ -1,7 +1,7 @@
 /** Lógica pura del listado: paginado, orden y selección. */
 import type { MediaItem } from "./types.ts";
 
-export const PAGE_SIZE = 60;
+export const PAGE_SIZE = 20;
 
 /** Más reciente primero; empate por nombre para que el orden sea estable. */
 export function sortRecent(items: MediaItem[]): MediaItem[] {

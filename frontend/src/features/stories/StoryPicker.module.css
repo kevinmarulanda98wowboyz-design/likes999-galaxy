@@ -3,8 +3,10 @@
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: calc(10px + env(safe-area-inset-top, 0px)) 0 calc(14px + env(safe-area-inset-bottom, 0px));
+  gap: 10px;
+  /* Hueco real para la barra fija inferior y el safe-area del teléfono. */
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 0
+    calc(96px + env(safe-area-inset-bottom, 0px));
   background: var(--griid-surface);
   color: var(--griid-on-surface);
   font-family: var(--griid-font-body);
@@ -229,10 +231,10 @@
 .tile,
 .addTile {
   position: relative;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 1 / 1;
   overflow: hidden;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--griid-surface-highest);
 }
 
@@ -275,10 +277,27 @@
   cursor: pointer;
 }
 
+.play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: rgba(4, 8, 14, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  color: #fff;
+  backdrop-filter: blur(6px);
+}
+
 .badge {
   position: absolute;
-  left: 6px;
-  bottom: 6px;
+  left: 5px;
+  bottom: 5px;
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -319,12 +338,21 @@
 }
 
 .footer {
-  margin-top: auto;
+  /* Barra fija: el botón Continuar siempre al alcance del pulgar. */
+  position: fixed;
+  z-index: 40;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 12px 0;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--griid-outline-variant);
+  background: color-mix(in srgb, var(--griid-surface) 92%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 .count {
@@ -344,7 +372,10 @@
 }
 
 .continue {
-  padding: 12px 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 20px;
   border: 0;
   border-radius: 999px;
   background: var(--griid-primary-container);
@@ -361,6 +392,43 @@
 .tilePicked {
   outline: 3px solid var(--griid-primary-container);
   outline-offset: -3px;
+}
+
+.moreWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 0;
+}
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--griid-outline-variant);
+  background: var(--griid-surface-container);
+  color: var(--griid-on-surface);
+  font: 600 13px/1.2 var(--griid-font-head);
+  cursor: pointer;
+}
+
+.more:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.more:focus-visible {
+  outline: 2px solid var(--griid-primary-container);
+  outline-offset: 2px;
+}
+
+.end {
+  margin: 0;
+  color: var(--griid-on-surface-variant);
+  font: 500 12px/1.4 var(--griid-font-body);
 }
 
 .sentinel {

@@ -19,7 +19,8 @@
     "build:android": "LIKES999_BASE=/ LIKES999_ROUTER_BASE=\"\" vite build",
     "android:sync": "npm run build:android && cap sync android",
     "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug",
-    "test:native": "node --experimental-strip-types --test scripts/test-native-api.mjs"
+    "test:native": "node --experimental-strip-types --test scripts/test-native-api.mjs",
+    "test:paging": "node --experimental-strip-types --test scripts/test-story-paging.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.4",

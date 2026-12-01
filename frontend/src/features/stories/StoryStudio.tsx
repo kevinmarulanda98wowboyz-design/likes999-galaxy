@@ -23,7 +23,7 @@ import {
   type OverlayItem
 } from "./storyOverlay";
 import { canPublishStory, musicTagLabel, queueProgress, type StoryMusicSelection } from "./storyMath";
-import { clearItems, getItems, subscribe } from "./pickerStore";
+import { clearDeviceSelection, clearItems, getItems, subscribe } from "./pickerStore";
 import styles from "./StoryStudio.module.css";
 
 /** Primer fotograma del video como fondo: se decodifica una vez, en pequeño. */
@@ -81,6 +81,7 @@ export function StoryStudio() {
   const [error, setError] = useState("");
   const [rights, setRights] = useState(false);
   const [effect, setEffect] = useState<(typeof EFFECTS)[number]["id"]>("none");
+  const [effectsOpen, setEffectsOpen] = useState(false);
   const [overlaysByItem, setOverlaysByItem] = useState<Record<string, OverlayItem[]>>({});
   const [selectedOverlay, setSelectedOverlay] = useState<string | null>(null);
   const textRef = useRef<HTMLInputElement | null>(null);
@@ -211,23 +212,30 @@ export function StoryStudio() {
   return (
     <div className={styles.page} data-testid="story-studio">
       <header className={styles.head}>
-        <button type="button" className={styles.icon} onClick={() => navigate("/crear/historia")} aria-label="Volver al selector">
-          <Icon name="arrow_back" size={22} />
+        <button
+          type="button"
+          className={styles.icon}
+          onClick={() => navigate("/crear/historia")}
+          aria-label="Volver al selector sin perder la selección"
+          data-testid="story-back-to-picker"
+        >
+          <Icon name="chevron_left" size={24} />
         </button>
         <div className={styles.headTitle}>
-          <span className={styles.eyebrow}>{textMode ? "Historia de texto" : "Vista previa"}</span>
-          <strong>{textMode ? "Solo texto" : picked?.kind === "video" ? "Video" : "Foto"}</strong>
+          <span className={styles.eyebrow}>GRIID · Editor</span>
+          <strong>{textMode ? "Historia de texto" : picked?.kind === "video" ? "Tu video" : "Tu foto"}</strong>
         </div>
         <button
           type="button"
           className={styles.icon}
           onClick={() => {
             clearItems();
+            clearDeviceSelection();
             navigate("/historias");
           }}
           aria-label="Descartar historia"
         >
-          <Icon name="close" size={22} />
+          <Icon name="close" size={20} />
         </button>
       </header>
 
@@ -280,6 +288,76 @@ export function StoryStudio() {
               ) : null}
             </>
           ) : null}
+
+          <div className={styles.rail} role="toolbar" aria-label="Herramientas de la historia">
+            <button
+              type="button"
+              className={`${styles.railButton} ${textOpen ? styles.railButtonActive : ""}`.trim()}
+              onClick={() => {
+                setTextOpen((value) => !value);
+                setStickerOpen(false);
+                setEffectsOpen(false);
+                window.setTimeout(() => textRef.current?.focus(), 40);
+              }}
+              disabled={textMode || !canStyle}
+              data-testid="story-tool-text"
+            >
+              <Icon name="text_fields" size={20} />
+              <span>Texto</span>
+            </button>
+            <button
+              type="button"
+              className={`${styles.railButton} ${stickerOpen ? styles.railButtonActive : ""}`.trim()}
+              onClick={() => {
+                setStickerOpen((value) => !value);
+                setTextOpen(false);
+                setEffectsOpen(false);
+              }}
+              disabled={textMode || !canStyle}
+              data-testid="story-tool-sticker"
+            >
+              <Icon name="sentiment_satisfied" size={20} />
+              <span>Stickers</span>
+            </button>
+            <button
+              type="button"
+              className={`${styles.railButton} ${effectsOpen ? styles.railButtonActive : ""}`.trim()}
+              onClick={() => {
+                setEffectsOpen((value) => !value);
+                setTextOpen(false);
+                setStickerOpen(false);
+              }}
+              disabled={textMode || !canStyle}
+              data-testid="story-tool-effects"
+            >
+              <Icon name="auto_awesome" size={20} />
+              <span>Efectos</span>
+            </button>
+            <button
+              type="button"
+              className={`${styles.railButton} ${music ? styles.railButtonActive : ""}`.trim()}
+              onClick={() => setMusicOpen(true)}
+              data-testid="story-tool-music"
+            >
+              <Icon name="music_note" size={20} />
+              <span>Música</span>
+            </button>
+            <button type="button" className={styles.railButton} disabled title="Requiere búsqueda de usuarios en el servidor" data-testid="story-tool-mentions">
+              <Icon name="alternate_email" size={20} />
+              <span>Menciones</span>
+              <span className={styles.soon}>Pronto</span>
+            </button>
+            <button type="button" className={styles.railButton} disabled title="El backend aún no guarda enlaces en historias" data-testid="story-tool-links">
+              <Icon name="link" size={20} />
+              <span>Enlace</span>
+              <span className={styles.soon}>Pronto</span>
+            </button>
+            <button type="button" className={styles.railButton} disabled title="La privacidad por historia necesita una columna nueva en el servidor" data-testid="story-tool-privacy">
+              <Icon name="lock" size={20} />
+              <span>Privacidad</span>
+              <span className={styles.soon}>Pronto</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -436,54 +514,35 @@ export function StoryStudio() {
         </p>
       ) : null}
 
-      <div className={styles.effects} role="group" aria-label="Efectos">
-        {EFFECTS.map((entry) => (
-          <button
-            key={entry.id}
-            type="button"
-            className={`${styles.effect} ${effect === entry.id ? styles.effectActive : ""}`.trim()}
-            aria-pressed={effect === entry.id}
-            disabled={!canStyle}
-            onClick={() => setEffect(entry.id)}
-          >
-            {entry.label}
-          </button>
-        ))}
-      </div>
+      {effectsOpen ? (
+        <div className={styles.sheet} role="dialog" aria-label="Efectos y filtros" data-testid="story-effects-sheet">
+          <span className={styles.sheetTitle}>Efectos y filtros</span>
+          <div className={styles.effects} role="group" aria-label="Efectos">
+            {EFFECTS.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                className={`${styles.effect} ${effect === entry.id ? styles.effectActive : ""}`.trim()}
+                aria-pressed={effect === entry.id}
+                disabled={!canStyle}
+                onClick={() => setEffect(entry.id)}
+              >
+                {entry.label}
+              </button>
+            ))}
+          </div>
+          {!canStyle ? <p className={styles.sheetNote}>Los filtros solo se aplican a fotos.</p> : null}
+        </div>
+      ) : null}
 
-      <nav className={styles.toolbar} aria-label="Herramientas de la historia">
-        <button
-          type="button"
-          className={`${styles.tool} ${music ? styles.toolActive : ""}`.trim()}
-          onClick={() => setMusicOpen(true)}
-          data-testid="story-tool-music"
-        >
-          <Icon name="music_note" size={20} />
-          <span>Música</span>
-        </button>
-        <button
-          type="button"
-          className={styles.tool}
-          onClick={() => {
-            setTextOpen((value) => !value);
-            window.setTimeout(() => textRef.current?.focus(), 40);
-          }}
-          disabled={textMode || !canStyle}
-          data-testid="story-tool-text"
-        >
-          <Icon name="text_fields" size={20} />
-          <span>Texto</span>
-        </button>
-        <button
-          type="button"
-          className={styles.tool}
-          onClick={() => setStickerOpen((value) => !value)}
-          disabled={textMode || !canStyle}
-          data-testid="story-tool-sticker"
-        >
-          <Icon name="sentiment_satisfied" size={20} />
-          <span>Sticker</span>
-        </button>
+      <div className={styles.publishBar}>
+        <span className={styles.publishHint}>
+          {textMode
+            ? "Historia de solo texto"
+            : items.length > 1
+              ? `${items.length} piezas en esta historia`
+              : "Se publica en Historias y dura 24 h"}
+        </span>
         <button
           type="button"
           className={styles.publish}
@@ -499,7 +558,7 @@ export function StoryStudio() {
                 ? `Compartir ${items.length} historias`
                 : "Compartir historia"}
         </button>
-      </nav>
+      </div>
 
       {music && !musicConfigured ? (
         <p className={styles.note}>

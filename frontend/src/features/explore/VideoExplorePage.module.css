@@ -1,12 +1,15 @@
 .page {
-  /* Header and bottom nav each add a 1px border outside their token heights. */
-  --reel-height: calc(100dvh - var(--griid-header-height) - var(--griid-bottom-nav-height) - var(--griid-margin) - env(safe-area-inset-bottom, 0px) - 2px);
-  height: var(--reel-height);
+  /* Pantalla completa real: el chrome de la app flota encima (shell immersive),
+     asi que el reel mide el viewport entero y no resta cabecera ni barra. */
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
   min-height: 0;
-  margin: 0 calc(-1 * var(--griid-margin));
+  margin: 0;
   padding: 0;
   overflow: hidden;
-  background: var(--griid-surface-container-lowest);
+  background: #000;
 }
 
 .feed,
@@ -24,7 +27,7 @@
 
 .topBar {
   position: absolute;
-  top: 0;
+  top: calc(var(--griid-header-height) + env(safe-area-inset-top, 0px));
   right: 0;
   left: 0;
   z-index: 3;
@@ -257,7 +260,7 @@
 .actions {
   position: absolute;
   right: var(--griid-space-md);
-  bottom: calc(var(--griid-space-xl) + var(--griid-space-lg));
+  bottom: calc(var(--griid-bottom-nav-height) + env(safe-area-inset-bottom, 0px) + var(--griid-space-md));
   z-index: 2;
   display: flex;
   align-items: center;
@@ -317,7 +320,7 @@
   max-width: calc(100% - 84px);
   flex-direction: column;
   gap: 4px;
-  padding: 0 var(--griid-space-md) var(--griid-space-md);
+  padding: 0 var(--griid-space-md) calc(var(--griid-bottom-nav-height) + env(safe-area-inset-bottom, 0px) + var(--griid-space-xs));
   color: #fff;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
 }
@@ -482,19 +485,6 @@
   }
 }
 
-@media (min-width: 900px) {
-  .page {
-    --reel-height: calc(100dvh - var(--griid-header-height) - var(--griid-space-md) - var(--griid-space-xl));
-    background:
-      radial-gradient(circle at 50% 38%, rgba(245, 158, 11, 0.055), transparent 42%),
-      var(--griid-surface-container-lowest);
-  }
-
-  .viewport {
-    background: transparent;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .scopeTab,
   .scopeTab::after,
@@ -509,5 +499,25 @@
 
   .reelTrack {
     scroll-behavior: auto;
+  }
+}
+
+/* Escritorio: escenario vertical centrado 9:16 sobre fondo obsidiana. */
+@media (min-width: 720px) {
+  .slide {
+    background:
+      radial-gradient(ellipse at 50% 45%, rgba(230, 193, 105, 0.12), rgba(0, 0, 0, 0.98) 62%),
+      #000;
+  }
+
+  .frame {
+    width: min(100%, calc(100dvh * 0.5625));
+    max-width: calc(100dvh * 0.5625);
+    border-radius: 20px;
+    box-shadow: 0 24px 90px rgba(0, 0, 0, 0.85);
+  }
+
+  .topBar {
+    max-width: calc(100dvh * 0.5625);
   }
 }

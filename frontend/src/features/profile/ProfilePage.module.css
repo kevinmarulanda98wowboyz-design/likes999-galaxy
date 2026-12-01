@@ -1036,3 +1036,19 @@
     margin-top: -44px;
   }
 }
+
+/* Rejilla visual de publicaciones (3 columnas, recorte 3:4). */
+.postGridWrap {
+  margin-inline: 0;
+  padding: 0;
+  border-top: 1px solid var(--griid-divider);
+  background: var(--griid-surface);
+}
+
+@media (min-width: 720px) {
+  .postGridWrap {
+    margin-inline: 0;
+    padding: 0;
+    border: 0;
+  }
+}

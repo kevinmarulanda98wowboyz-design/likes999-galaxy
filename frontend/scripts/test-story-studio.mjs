@@ -159,9 +159,12 @@ const studioCss = readFileSync(
 );
 
 test("el editor usa el lienzo 9:16 con audio real y no datos inventados", () => {
-  assert.ok(studioSource.includes('data-testid="story-audio-pill"'));
+  assert.ok(studioSource.includes('data-testid="story-music-bar"'));
+  assert.ok(studioSource.includes('data-testid="story-music-toggle"'));
   assert.ok(studioSource.includes("music.preview_url"));
   assert.ok(studioSource.includes("formatClock(music.start_seconds)"));
+  assert.ok(studioSource.includes("audio.play()"));
+  assert.ok(studioSource.includes('preload="auto"'));
   for (const invented of ["BOOYAH ANTHEM", "DJ ALOK", "BERMUDA PEAK", "0:15 / 0:30", "HI-RES AUDIO"]) {
     assert.ok(!studioSource.includes(invented), `${invented} no puede aparecer: no hay fuente`);
   }
@@ -170,9 +173,28 @@ test("el editor usa el lienzo 9:16 con audio real y no datos inventados", () => 
 test("la maqueta del editor respeta movil, safe areas y el lienzo vertical", () => {
   assert.ok(studioCss.includes("100dvh"));
   assert.ok(studioCss.includes("env(safe-area-inset-bottom"));
-  assert.ok(studioCss.includes("aspect-ratio: 9 / 14"));
+  assert.ok(studioCss.includes("aspect-ratio: 9 / 16"));
   assert.ok(studioSource.includes("styles.toolRow"));
   assert.ok(studioSource.includes('data-testid="story-stage"'));
+});
+
+test("una sola barra superior: sin actionRow, avatar ni boton de cerrar duplicado", () => {
+  assert.ok(!studioSource.includes("styles.actionRow"));
+  assert.ok(!studioSource.includes("styles.avatar"));
+  assert.ok(!studioSource.includes("BrandMark"));
+  assert.equal((studioSource.match(/styles\.topBar/g) || []).length, 1);
+  assert.equal((studioSource.match(/aria-label="Volver a la galería"/g) || []).length, 1);
+  assert.ok(!studioSource.includes('aria-label="Cerrar editor"'));
+  assert.ok(studioSource.includes('data-testid="story-more"'));
+});
+
+test("la fotografia se muestra completa con contain y fondo propio", () => {
+  const canvasCss = readFileSync(new URL("../src/features/stories/StoryCanvas.module.css", import.meta.url), "utf8");
+  assert.match(canvasCss, /\.media\s*\{[^}]*object-fit:\s*contain/s);
+  assert.match(canvasCss, /\.media\s*\{[^}]*max-width:\s*100%/s);
+  assert.match(canvasCss, /\.media\s*\{[^}]*max-height:\s*100%/s);
+  assert.ok(canvasCss.includes("backdrop"));
+  assert.ok(!canvasCss.includes("object-fit: cover"));
 });
 
 test("las herramientas sin backend se declaran pronto, no se fingen", () => {
@@ -202,4 +224,15 @@ test("el selector ofrece continuar fijo y seleccion multiple", () => {
 test("la lista musical no se desborda sobre el fragmento elegido", () => {
   assert.match(musicCss, /\.results\s*\{[^}]*overflow-y:\s*auto/s);
   assert.match(musicCss, /\.fragment\s*\{[^}]*flex:\s*0 0 auto/s);
+});
+
+test("la musica arranca en el gesto del usuario y reporta errores reales", () => {
+  const musicSource = readFileSync(new URL("../src/features/music/MusicSheet.tsx", import.meta.url), "utf8");
+  assert.ok(musicSource.includes("const togglePreview = () =>"));
+  assert.ok(musicSource.includes("audio.play()"));
+  assert.ok(musicSource.includes('preload="auto"'));
+  assert.ok(musicSource.includes("onError"));
+  assert.ok(musicSource.includes("music-playback-error"));
+  assert.ok(musicSource.includes("audioErrorMessage"));
+  assert.ok(!musicSource.includes("if (!audio || !playing) return;"), "no debe arrancar en un efecto");
 });

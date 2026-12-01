@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError, avatarFor } from "../../lib/api";
+import { api, ApiError } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { Icon } from "../../components/foundation/Icon";
 import { MusicSheet } from "../music/MusicSheet";
 import { StoryCanvas } from "./StoryCanvas";
 import {
   canPublishStory,
-  musicTagLabel,
   queueProgress,
   type StoryMusicSelection
 } from "./storyMath";
@@ -55,18 +54,14 @@ function formatClock(seconds: number): string {
   return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, "0")}`;
 }
 
-/** Emblema oficial en linea: no se inventa un logotipo ni se pide un archivo. */
-function BrandMark() {
-  return (
-    <svg viewBox="0 0 256 256" role="img" aria-label="GRIID" className={styles.brandMark}>
-      <rect x="8" y="8" width="240" height="240" rx="58" fill="#18212B" />
-      <circle cx="128" cy="128" r="86" fill="none" stroke="#D7B56D" strokeWidth="10" />
-      <path
-        d="M72 62h79c35 0 57 19 57 50 0 22-12 38-31 45l39 58h-48l-34-51h-19v51H72V62zm43 37v29h33c11 0 17-5 17-15s-6-14-17-14h-33z"
-        fill="#F7F8FA"
-      />
-    </svg>
-  );
+function audioErrorMessage(reason: unknown): string {
+  if (reason instanceof DOMException && reason.name === "NotAllowedError") {
+    return "Chrome bloqueó el audio. Toca el botón de reproducir otra vez.";
+  }
+  if (reason instanceof DOMException && reason.name === "NotSupportedError") {
+    return "El navegador no puede reproducir este formato de audio.";
+  }
+  return "No se pudo reproducir la pista. Revisa la conexión e inténtalo de nuevo.";
 }
 
 export function StoryStudio() {
@@ -87,6 +82,7 @@ export function StoryStudio() {
   //: M123: el video propio exige declaracion de derechos; la musica es opcional.
   const [rights, setRights] = useState(false);
   const [audioPlaying, setAudioPlaying] = useState(false);
+  const [musicError, setMusicError] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
   const [toast, setToast] = useState("");
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -216,9 +212,36 @@ export function StoryStudio() {
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    if (audioPlaying) void audio.play().catch(() => setAudioPlaying(false));
-    else audio.pause();
-  }, [audioPlaying, music]);
+    audio.pause();
+    setAudioPlaying(false);
+    setMusicError("");
+  }, [music?.track_id]);
+
+  function toggleMusicPreview() {
+    const audio = audioRef.current;
+    if (!audio || !music) {
+      setMusicError("Esta pista no trae una previsualización reproducible.");
+      return;
+    }
+    if (!audio.paused) {
+      audio.pause();
+      return;
+    }
+    setMusicError("");
+    try {
+      if (audio.readyState === 0) audio.load();
+      audio.currentTime = music.start_seconds;
+      const attempt = audio.play();
+      if (attempt) {
+        void attempt.catch((reason: unknown) => {
+          setAudioPlaying(false);
+          setMusicError(audioErrorMessage(reason));
+        });
+      }
+    } catch (reason) {
+      setMusicError(audioErrorMessage(reason));
+    }
+  }
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
@@ -228,80 +251,24 @@ export function StoryStudio() {
     <div className={styles.page} data-testid="story-studio">
       {!picked ? null : (
         <section className={styles.editor} aria-label="Editor de historia">
-          <div className={styles.topBar}>
+          <header className={styles.topBar}>
             <button type="button" className={styles.iconBtn} onClick={reset} aria-label="Volver a la galería">
               <Icon name="arrow_back" size={22} />
             </button>
-            <div className={styles.brand}>
-              <BrandMark />
-              <span>Story Editor</span>
+            <div className={styles.titleBlock}>
+              <span className={styles.eyebrow}>GRIID Stories</span>
+              <strong>Nueva historia</strong>
             </div>
-            <div className={styles.topActions}>
-              <button type="button" className={styles.iconBtn} onClick={close} aria-label="Cerrar editor">
-                <Icon name="close" size={20} />
-              </button>
-              <img className={styles.avatar} src={avatarFor(user)} alt="Perfil" />
-            </div>
-          </div>
-
-          <div className={styles.actionRow}>
-            <button type="button" className={styles.iconBtn} onClick={reset} aria-label="Descartar y volver">
-              <Icon name="chevron_left" size={22} />
-            </button>
-
-            {music ? (
-              <div className={styles.audioPill} data-testid="story-audio-pill">
-                <span className={`${styles.vinyl} ${audioPlaying ? styles.vinylSpin : ""}`} aria-hidden="true">
-                  <Icon name="music_note" size={16} />
-                </span>
-                <span className={styles.pillText}>
-                  <strong>{music.title || "Pista sin título"}</strong>
-                  <small>
-                    {music.artists || "Artista no informado"}
-                    {music.preview_available ? " · preview" : ""}
-                  </small>
-                </span>
-                <button
-                  type="button"
-                  className={styles.pillBtn}
-                  onClick={() => setAudioPlaying((value) => !value)}
-                  aria-label={audioPlaying ? "Pausar pista" : "Reproducir pista"}
-                  disabled={!music.preview_url}
-                >
-                  <Icon name={audioPlaying ? "volume_up" : "volume_off"} size={16} />
-                </button>
-                {music.preview_url ? <audio ref={audioRef} src={music.preview_url} preload="none" loop /> : null}
-              </div>
-            ) : (
-              <button
-                type="button"
-                className={styles.audioPill}
-                onClick={() => setMusicOpen(true)}
-                data-testid="story-audio-pill"
-              >
-                <span className={styles.vinyl} aria-hidden="true">
-                  <Icon name="music_note" size={16} />
-                </span>
-                <span className={styles.pillText}>
-                  <strong>Añadir música</strong>
-                  <small>Opcional · biblioteca GRIID</small>
-                </span>
-                <span className={styles.pillBtn}>
-                  <Icon name="add" size={16} />
-                </span>
-              </button>
-            )}
-
             <button
               type="button"
               className={styles.iconBtn}
               onClick={() => setMoreOpen(true)}
-              aria-label="Más opciones"
+              aria-label="Opciones de la historia"
               data-testid="story-more"
             >
-              <Icon name="more_horiz" size={20} />
+              <Icon name="more_horiz" size={22} />
             </button>
-          </div>
+          </header>
 
           {items.length > 1 ? (
             <div className={styles.strip} role="tablist" aria-label="Piezas de la historia" data-testid="story-queue">
@@ -329,43 +296,70 @@ export function StoryStudio() {
                 src={picked.url}
                 poster={poster}
                 body={body}
-                musicLabel={music ? musicTagLabel(music) : ""}
               />
-              <div className={styles.stageShade} aria-hidden="true" />
-              <div className={styles.stageMeta}>
-                <span className={styles.metaChip}>
-                  <i className={styles.liveDot} aria-hidden="true" />
-                  {picked.kind === "video" ? "VIDEO" : "FOTO"} {activeIndex + 1}/{items.length}
-                </span>
-                <span className={`${styles.metaChip} ${styles.metaGold}`}>
-                  <Icon name="aspect_ratio" size={13} />
-                  9:16
-                </span>
-              </div>
-              <div className={styles.stageBottom}>
-                {music ? (
-                  <>
-                    <span className={`${styles.waveBars} ${audioPlaying ? styles.waveOn : ""}`} aria-hidden="true">
-                      {[0, 1, 2, 3, 4].map((index) => (
-                        <i key={index} className={styles.waveBar} style={{ animationDelay: `${index * 0.11}s` }} />
-                      ))}
-                    </span>
-                    <span className={styles.waveText}>
-                      {formatClock(music.start_seconds)} / {formatClock(music.end_seconds)}
-                    </span>
-                    <span className={styles.waveRight}>
-                      <Icon name="graphic_eq" size={14} />
-                      {music.preview_available ? "PREVIEW" : "MÚSICA"}
-                    </span>
-                  </>
-                ) : (
-                  <button type="button" className={styles.waveText} onClick={() => setMusicOpen(true)}>
-                    <Icon name="music_note" size={14} /> Añadir música
-                  </button>
-                )}
-              </div>
             </div>
           </div>
+
+          {music ? (
+            <div className={styles.musicBar} data-testid="story-music-bar">
+              <button
+                type="button"
+                className={styles.musicMain}
+                onClick={() => setMusicOpen(true)}
+                aria-label="Cambiar la música de la historia"
+              >
+                <span className={`${styles.vinyl} ${audioPlaying ? styles.vinylSpin : ""}`.trim()} aria-hidden="true">
+                  <Icon name="music_note" size={16} />
+                </span>
+                <span className={styles.musicCopy}>
+                  <strong>{music.title || "Pista sin título"}</strong>
+                  <small>
+                    {music.artists || "Artista no informado"}
+                    {music.preview_available ? " · preview" : ""}
+                  </small>
+                </span>
+                <span className={styles.musicTime}>
+                  {formatClock(music.start_seconds)}–{formatClock(music.end_seconds)}
+                </span>
+              </button>
+              <button
+                type="button"
+                className={styles.musicPlay}
+                onClick={toggleMusicPreview}
+                disabled={!music.preview_url}
+                aria-label={audioPlaying ? "Pausar la música" : "Escuchar la música"}
+                data-testid="story-music-toggle"
+              >
+                <Icon name={audioPlaying ? "pause" : "play_arrow"} size={22} />
+              </button>
+              {music.preview_url ? (
+                <audio
+                  key={music.track_id}
+                  ref={audioRef}
+                  className={styles.hiddenAudio}
+                  src={music.preview_url}
+                  preload="auto"
+                  playsInline
+                  onPlay={() => setAudioPlaying(true)}
+                  onPause={() => setAudioPlaying(false)}
+                  onEnded={() => setAudioPlaying(false)}
+                  onError={() => {
+                    setAudioPlaying(false);
+                    setMusicError("No se pudo reproducir el audio de esta pista.");
+                  }}
+                  onTimeUpdate={(event) => {
+                    if (event.currentTarget.currentTime >= music.end_seconds) event.currentTarget.pause();
+                  }}
+                />
+              ) : null}
+            </div>
+          ) : null}
+
+          {musicError ? (
+            <p className={styles.error} role="alert">
+              {musicError}
+            </p>
+          ) : null}
 
           {textOpen ? (
             <label className={styles.textField}>
@@ -542,6 +536,26 @@ export function StoryStudio() {
                 </button>
                 <button
                   type="button"
+                  className={styles.sheetItem}
+                  onClick={() => {
+                    setMoreOpen(false);
+                    navigate("/crear/historia");
+                  }}
+                >
+                  <Icon name="photo_library" size={20} /> Cambiar foto o video
+                </button>
+                <button
+                  type="button"
+                  className={styles.sheetItem}
+                  onClick={() => {
+                    setMoreOpen(false);
+                    close();
+                  }}
+                >
+                  <Icon name="close" size={20} /> Cerrar editor
+                </button>
+                <button
+                  type="button"
                   className={`${styles.sheetItem} ${styles.sheetDanger}`}
                   onClick={() => {
                     setMoreOpen(false);
@@ -572,8 +586,7 @@ export function StoryStudio() {
             setMusicOpen(false);
             if (!selection) return;
             setMusic(selection);
-            setAudioPlaying(Boolean(selection.preview_url));
-            notify(`Música: ${selection.title || "pista seleccionada"}`);
+            setAudioPlaying(false);
           }}
         />
       ) : null}

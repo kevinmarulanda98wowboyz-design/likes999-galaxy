@@ -14,7 +14,8 @@
     "test:story": "node --experimental-strip-types --test scripts/test-story-studio.mjs",
     "test:music": "node --experimental-strip-types --test scripts/test-music-policy.mjs",
     "test:rights": "node --experimental-strip-types --test scripts/test-video-rights.mjs",
-    "test:overlay": "node --experimental-strip-types --test scripts/test-story-overlay.mjs"
+    "test:overlay": "node --experimental-strip-types --test scripts/test-story-overlay.mjs",
+    "test:media": "node --experimental-strip-types --test scripts/test-story-media-provider.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",

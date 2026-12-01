@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useNavigate } from "react-router-dom";
 import { Icon } from "../../components/foundation/Icon";
 import { canBrowseFolders, formatDuration, readFolder, videoSeconds } from "./deviceGallery";
+import { currentProvider, mergePages, PAGE_SIZE, selectionOrder, toggleSelection, type Album, type MediaItem, type PermissionState } from "./media";
 import {
   addFiles,
   albums as albumsOf,
@@ -16,46 +17,131 @@ import styles from "./StoryPicker.module.css";
 
 export function StoryPicker() {
   const navigate = useNavigate();
-  const items = useSyncExternalStore(subscribe, getItems, getItems);
+  const selection = useSyncExternalStore(subscribe, getItems, getItems);
+  const provider = useMemo(() => currentProvider(), []);
+  const caps = useMemo(() => provider.capabilities(), [provider]);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
   const measured = useRef<Set<string>>(new Set());
 
   const [multi, setMulti] = useState(true);
   const [albumOpen, setAlbumOpen] = useState(false);
   const [album, setAlbum] = useState("");
+  const [albums, setAlbums] = useState<Album[]>([]);
+  const [device, setDevice] = useState<MediaItem[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [permission, setPermission] = useState<PermissionState>("prompt");
+  const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
-  const albumNames = albumsOf();
-  const foldersAvailable = useMemo(() => canBrowseFolders(), []);
-  const visible = album ? items.filter((item) => item.album === album) : items;
+  const usingDevice = caps.browse && device.length > 0;
+  const albumNames = usingDevice ? albums.map((entry) => entry.name) : albumsOf();
+  const visibleSelection = album && !usingDevice ? selection.filter((item) => item.album === album) : selection;
 
-  // La duración del video se mide una vez por archivo, nunca al abrir la galería.
+  const load = useCallback(
+    async (reset: boolean, nextAlbum = album) => {
+      if (!caps.browse) return;
+      setLoading(true);
+      setError("");
+      try {
+        const page = await provider.list({
+          albumId: nextAlbum || undefined,
+          cursor: reset ? null : cursor,
+          limit: PAGE_SIZE
+        });
+        setDevice((current) => (reset ? page.items : mergePages(current, page.items)));
+        setCursor(page.cursor);
+        setHasMore(page.hasMore);
+        if (reset) {
+          setAlbums(await provider.albums());
+          setPermission(await provider.permission());
+        }
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "No se pudo leer la galería.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [album, caps.browse, cursor, provider]
+  );
+
+  // Primer acceso: permiso explícito y primera página; nunca se pide solo abrir.
   useEffect(() => {
-    for (const item of items) {
+    if (!caps.browse) {
+      setPermission("unsupported");
+      return;
+    }
+    // En web nunca se abre un diálogo al cargar: el usuario decide cuándo.
+    if (provider.id !== "native") {
+      setPermission(canBrowseFolders() ? "prompt" : "unsupported");
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const state = await provider.requestPermission();
+      if (cancelled) return;
+      setPermission(state);
+      if (state === "granted" || state === "partial") await load(true, "");
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [caps.browse, provider]);
+
+  // MediaStore avisa por `liveUpdates`: al volver a la app se refresca.
+  useEffect(() => {
+    if (!caps.liveUpdates) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void load(true);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [caps.liveUpdates, load]);
+
+  // Paginado por scroll real, sin cargar cientos de miniaturas de golpe.
+  useEffect(() => {
+    const node = sentinelRef.current;
+    if (!node || !hasMore || loading) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) void load(false);
+      },
+      { rootMargin: "400px" }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, load, loading]);
+
+  useEffect(() => {
+    for (const item of selection) {
       if (item.kind !== "video" || item.seconds !== null || measured.current.has(item.id)) continue;
       measured.current.add(item.id);
       void videoSeconds(item.url).then((seconds) => {
         if (seconds !== null) updateItem(item.id, { seconds });
       });
     }
-  }, [items]);
+  }, [selection]);
 
-  const receive = useCallback(
-    (files: FileList | null, fromAlbum = "") => {
-      if (!files || !files.length) return;
-      const { added, rejected } = addFiles(Array.from(files), fromAlbum);
-      setError("");
-      setNotice(
-        rejected > 0
-          ? `Se añadieron ${added} archivo(s); el límite es ${MAX_STORY_ITEMS}. Se descartaron ${rejected}.`
-          : ""
-      );
-    },
-    []
-  );
+  useEffect(() => () => provider.release(), [provider]);
+
+  const receive = useCallback((files: FileList | null, fromAlbum = "") => {
+    if (!files || !files.length) return;
+    const { added, rejected } = addFiles(Array.from(files), fromAlbum);
+    setError("");
+    setNotice(rejected > 0 ? `Se añadieron ${added} archivo(s); el límite es ${MAX_STORY_ITEMS}.` : "");
+  }, []);
+
+  const toggleDevice = (item: MediaItem) => {
+    const next = toggleSelection(picked, item.id, multi ? MAX_STORY_ITEMS : 1);
+    setPicked(next);
+    if (!multi && next.length) setNotice("Modo una pieza: toca Continuar para editar.");
+  };
 
   const browseFolder = async () => {
     setBusy("Leyendo la carpeta del dispositivo…");
@@ -66,31 +152,54 @@ export function StoryPicker() {
         setError("Esa carpeta no tiene fotos ni videos compatibles.");
         return;
       }
-      let added = 0;
-      let rejected = 0;
-      for (const entry of entries) {
-        const result = addFiles([entry.file], entry.album);
-        added += result.added;
-        rejected += result.rejected;
-        if (result.rejected) break;
-      }
-      setNotice(
-        rejected > 0
-          ? `Se añadieron ${added} archivo(s); el límite es ${MAX_STORY_ITEMS}.`
-          : `Se añadieron ${added} archivo(s) de la carpeta.`
-      );
+      const { setFolderItems } = await import("./media/webProvider");
+      setFolderItems(entries);
+      setPicked([]);
+      await load(true, album);
+      setAlbums(await provider.albums());
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : "No se pudo leer la carpeta.";
-      // Cancelar el diálogo del sistema no es un error del usuario final.
       setError(/abort|cancel/i.test(message) ? "" : message);
     } finally {
       setBusy("");
     }
   };
 
-  const continueToEditor = (mode: "media" | "text") => {
-    navigate(mode === "text" ? "/crear/historia/editar?modo=texto" : "/crear/historia/editar");
+  const retryPermission = async () => {
+    setLoading(true);
+    const state = await provider.requestPermission();
+    setPermission(state);
+    if (state === "granted" || state === "partial") await load(true, album);
+    setLoading(false);
   };
+
+  const continueToEditor = async (mode: "media" | "text") => {
+    if (mode === "text") {
+      navigate("/crear/historia/editar?modo=texto");
+      return;
+    }
+    if (usingDevice) {
+      setBusy("Preparando las piezas elegidas…");
+      setError("");
+      try {
+        const chosen = picked
+          .map((id) => device.find((item) => item.id === id))
+          .filter((item): item is MediaItem => Boolean(item));
+        const files: File[] = [];
+        for (const item of chosen) files.push(await provider.toFile(item));
+        addFiles(files, album);
+        navigate("/crear/historia/editar");
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "No se pudieron preparar las piezas.");
+      } finally {
+        setBusy("");
+      }
+      return;
+    }
+    navigate("/crear/historia/editar");
+  };
+
+  const selectionCount = usingDevice ? picked.length : selection.length;
 
   return (
     <div className={styles.page} data-testid="story-picker">
@@ -142,12 +251,7 @@ export function StoryPicker() {
           </span>
           Cámara
         </button>
-        <button
-          type="button"
-          className={styles.mode}
-          onClick={() => continueToEditor("text")}
-          data-testid="story-picker-text-mode"
-        >
+        <button type="button" className={styles.mode} onClick={() => void continueToEditor("text")} data-testid="story-picker-text-mode">
           <span className={styles.modeArt}>Aa</span>
           Texto
         </button>
@@ -162,7 +266,7 @@ export function StoryPicker() {
             aria-expanded={albumOpen}
             data-testid="story-picker-albums"
           >
-            {album || (albumNames.length ? "Todos los álbumes" : "Selección actual")}
+            {album || (albumNames.length ? "Todos los álbumes" : usingDevice ? "Recientes" : "Selección actual")}
             <Icon name="expand_more" size={18} />
           </button>
           {albumOpen ? (
@@ -174,22 +278,26 @@ export function StoryPicker() {
                 onClick={() => {
                   setAlbum("");
                   setAlbumOpen(false);
+                  if (caps.browse) void load(true, "");
                 }}
               >
-                Todos los álbumes
+                {usingDevice ? "Recientes" : "Todos los álbumes"}
               </button>
-              {albumNames.map((name) => (
+              {albums.map((entry) => (
                 <button
-                  key={name}
+                  key={entry.id}
                   type="button"
                   role="menuitem"
-                  className={`${styles.albumItem} ${album === name ? styles.albumItemActive : ""}`.trim()}
+                  className={`${styles.albumItem} ${album === entry.name ? styles.albumItemActive : ""}`.trim()}
                   onClick={() => {
-                    setAlbum(name);
+                    setAlbum(entry.name);
                     setAlbumOpen(false);
+                    if (caps.browse) void load(true, entry.name);
                   }}
+                  data-testid={`story-album-${entry.name}`}
                 >
-                  {name}
+                  {entry.name}
+                  <small> · {entry.count}</small>
                 </button>
               ))}
             </div>
@@ -207,27 +315,79 @@ export function StoryPicker() {
         </button>
       </div>
 
-      {foldersAvailable ? (
+      {permission === "partial" ? (
+        <p className={styles.hint} data-testid="story-permission-partial">
+          Acceso parcial: Android solo permite ver las fotos y videos que autorizaste. Puedes ampliar
+          el permiso desde los ajustes del teléfono.
+        </p>
+      ) : null}
+      {permission === "denied" ? (
+        <div className={styles.empty} data-testid="story-permission-denied">
+          <Icon name="photo_library" size={30} />
+          <strong>Sin acceso a la galería</strong>
+          <p>GRIID necesita permiso de fotos y videos para mostrar tu galería. Puedes elegir archivos sueltos.</p>
+          <button type="button" className={styles.clear} onClick={() => void retryPermission()}>
+            Volver a pedir permiso
+          </button>
+        </div>
+      ) : null}
+
+      {caps.browse && permission !== "denied" ? (
         <button type="button" className={styles.folder} onClick={() => void browseFolder()} data-testid="story-picker-folder">
           <Icon name="folder_open" size={18} />
-          {busy || "Abrir una carpeta del dispositivo"}
+          {busy || (provider.id === "native" ? "Actualizar galería" : "Abrir una carpeta del dispositivo")}
         </button>
-      ) : (
+      ) : null}
+      {!caps.browse ? (
         <p className={styles.hint} data-testid="story-picker-platform-note">
-          Este navegador no permite leer la galería completa. Elige los archivos con el botón del
-          dispositivo y aparecerán aquí, sin copiarse a ningún servidor.
+          {caps.reason ?? "Este navegador no permite leer la galería completa."} Elige los archivos con el
+          botón del dispositivo y aparecerán aquí, sin copiarse a ningún servidor.
         </p>
-      )}
+      ) : null}
 
-      {items.length === 0 ? (
+      {usingDevice ? (
+        <div className={styles.grid} data-testid="story-device-grid" role="list">
+          {device.map((item) => {
+            const order = selectionOrder(picked, item.id);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="listitem"
+                className={`${styles.tile} ${order ? styles.tilePicked : ""}`.trim()}
+                aria-pressed={order > 0}
+                aria-label={`${item.kind === "video" ? "Video" : "Foto"} ${item.name}`}
+                onClick={() => toggleDevice(item)}
+                data-testid={`story-device-tile-${item.id}`}
+              >
+                <img src={item.thumbUri} alt="" className={styles.thumb} loading="lazy" decoding="async" />
+                {order ? <span className={styles.order}>{order}</span> : null}
+                <span className={styles.badge}>
+                  {item.kind === "video" ? <Icon name="videocam" size={13} /> : null}
+                  {item.kind === "video" ? formatDuration(item.seconds) || "Video" : "Foto"}
+                </span>
+              </button>
+            );
+          })}
+          {hasMore || loading ? (
+            <div ref={sentinelRef} className={styles.sentinel} data-testid="story-device-sentinel">
+              {loading ? "Cargando…" : ""}
+            </div>
+          ) : null}
+        </div>
+      ) : selection.length === 0 ? (
         <div className={styles.empty} data-testid="story-picker-empty">
           <Icon name="photo_library" size={34} />
-          <strong>Todavía no elegiste nada</strong>
-          <p>Pulsa “Galería” para escoger fotos o videos del teléfono. Puedes elegir hasta {MAX_STORY_ITEMS}.</p>
+          <strong>{caps.browse ? "Galería sin fotos visibles" : "Todavía no elegiste nada"}</strong>
+          <p>
+            {caps.browse
+              ? "No hay fotos ni videos disponibles con el permiso actual. Puedes elegir archivos sueltos."
+              : `Pulsa “Galería” para escoger fotos o videos del teléfono. Puedes elegir hasta ${MAX_STORY_ITEMS}.`}
+          </p>
         </div>
       ) : (
         <div className={styles.grid} data-testid="story-picker-grid" role="list">
-          {visible.map((item, index) => (
+          {visibleSelection.map((item, index) => (
             <div key={item.id} className={styles.tile} role="listitem" data-testid={`story-tile-${index}`}>
               {item.kind === "video" ? (
                 <video src={item.url} muted playsInline preload="metadata" className={styles.thumb} />
@@ -264,18 +424,25 @@ export function StoryPicker() {
 
       <footer className={styles.footer}>
         <span className={styles.count} data-testid="story-picker-count">
-          {items.length} de {MAX_STORY_ITEMS}
+          {selectionCount} de {MAX_STORY_ITEMS}
         </span>
-        {items.length ? (
-          <button type="button" className={styles.clear} onClick={() => clearItems()}>
+        {selectionCount ? (
+          <button
+            type="button"
+            className={styles.clear}
+            onClick={() => {
+              if (usingDevice) setPicked([]);
+              else clearItems();
+            }}
+          >
             Limpiar
           </button>
         ) : null}
         <button
           type="button"
           className={styles.continue}
-          onClick={() => continueToEditor("media")}
-          disabled={items.length === 0}
+          onClick={() => void continueToEditor("media")}
+          disabled={selectionCount === 0}
           data-testid="story-picker-continue"
         >
           Continuar

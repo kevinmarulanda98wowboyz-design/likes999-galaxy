@@ -45,7 +45,6 @@ class TestHomeIsTheRoot:
             raw = client.get(path, follow_redirects=False)
             assert raw.status_code == 307, path
             assert raw.headers["location"] == "/v2", path
-        assert client.get("/v2").status_code == 200
 
     def test_galaxy_conserva_la_consola_historica(self, client):
         """``/galaxy`` sigue renderizando la consola, ya no redirige a ``/``.

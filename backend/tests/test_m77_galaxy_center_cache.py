@@ -116,7 +116,7 @@ class TestGalaxyCenter:
 # --------------------------------------------------------------------------- #
 class TestHtmlIsNeverCached:
     def _html_routes(self) -> list[str]:
-        return ["/", "/galaxy", "/consulta", "/planes", "/privacidad", "/portal"]
+        return ["/galaxy", "/consulta", "/planes", "/privacidad", "/portal"]
 
     def test_every_html_route_is_no_store(self, client):
         for path in self._html_routes():

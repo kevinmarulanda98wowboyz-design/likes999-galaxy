@@ -59,7 +59,10 @@ class TestTestModeBlocksRemotePrivilegedAccess:
 
     def test_remote_phone_can_reach_public_pages(self, remote_phone):
         # The whole point of the LAN bind: the phone exercises the public flow.
-        for path in ("/", "/portal", "/privacidad", "/portal/consulta", "/health"):
+        # ``/`` ya no es una pagina HTML del backend: redirige a la app de
+        # ``/v2``, que solo existe si el frontend esta compilado. La superficie
+        # HTML historica se comprueba en ``/galaxy``.
+        for path in ("/galaxy", "/portal", "/privacidad", "/portal/consulta", "/health"):
             assert remote_phone.get(path).status_code == 200, path
 
     def test_remote_phone_can_use_the_public_flow(self, remote_phone):

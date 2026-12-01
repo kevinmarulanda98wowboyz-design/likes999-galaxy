@@ -88,3 +88,32 @@ def test_endpoint_status_publica_el_diagnostico(client, monkeypatch):
     body = response.json()
     assert body["auth"]["key_present"] is False
     assert "ue_" not in response.text
+
+
+def test_el_cliente_se_identifica_porque_cloudflare_bloquea_urllib(monkeypatch):
+    """Error 1010: sin User-Agent propio, la API responde 403 con la clave buena."""
+    from app.music import uncommon_ear
+
+    seen: list = []
+
+    class _Response:
+        def read(self):
+            return b'{"ok": true}'
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def fake_urlopen(request, timeout=0):
+        seen.append(request)
+        return _Response()
+
+    monkeypatch.setenv("UNCOMMON_EAR_API_KEY", "clave-de-prueba-no-real")
+    monkeypatch.setattr(uncommon_ear.urllib.request, "urlopen", fake_urlopen)
+    uncommon_ear.clear_cache()
+    assert uncommon_ear.get("/v1/meta") == {"ok": True}
+    headers = {name.lower(): value for name, value in seen[0].header_items()}
+    assert headers["user-agent"].startswith("GRIID/")
+    assert headers["authorization"].startswith("Bearer ")

@@ -1318,7 +1318,11 @@ def feed_page(
         )
 
     return (
-        chrome.head(BRAND.full_name, body_attrs=' class="gx-feed" data-noir="comunidad"')
+        chrome.head(
+            BRAND.full_name,
+            body_attrs=' class="gx-feed" data-noir="comunidad"',
+            include_adsense=True,
+        )
         + chrome.header(
             active="comunidad", user=user, notifications=notifications, unread=unread
         )

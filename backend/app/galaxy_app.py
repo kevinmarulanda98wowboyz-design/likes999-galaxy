@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import chrome
+from . import adsense, chrome
 from .ads import ad_unit_html, ads_ready
 from .banners import official_banner, slot_html, social_bar_html
 from .config import settings
@@ -1287,6 +1287,7 @@ def profiles_page(
             body_attrs=' data-shell="app" class="profile-standalone" data-noir="perfiles"',
             description="Tu perfil de la comunidad GRIID: publicaciones, media, información y actividad.",
             extra_css=CONSOLE_CSS,
+            include_adsense=True,
         )
         + chrome.header(
             active="perfiles",
@@ -2283,7 +2284,9 @@ def app_shell(
         # Una sola hoja para todo el sitio: la premium (armazon, paleta,
         # componentes) y encima la de la consola, ya con ambito. Una unica
         # etiqueta <style>, como exige la CSP y como el resto de superficies.
-        f"<style>{chrome.PREMIUM_STYLE}{CONSOLE_CSS}</style></head>"
+        f"<style>{chrome.PREMIUM_STYLE}{CONSOLE_CSS}</style>"
+        + adsense.script_tag(nonce=nonce)
+        + "</head>"
         f'<body data-shell="app" data-noir="home" data-source="{esc(mode)}" '
         f'data-real="{"1" if is_real_source else "0"}" '
         f'data-source-key="{esc(source_key)}" '

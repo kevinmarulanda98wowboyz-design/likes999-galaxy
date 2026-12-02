@@ -27,6 +27,7 @@ from __future__ import annotations
 import datetime as dt
 from contextvars import ContextVar
 
+from . import adsense
 from .banners import DEVELOPER, social_bar_html
 from .brand import BRAND
 from .config import settings
@@ -3736,7 +3737,12 @@ def render(name: str, *, alt: str, cls: str = "rframe", tag: str = "") -> str:
 
 
 def head(
-    title: str, *, body_attrs: str = "", description: str = "", extra_css: str = ""
+    title: str,
+    *,
+    body_attrs: str = "",
+    description: str = "",
+    extra_css: str = "",
+    include_adsense: bool = False,
 ) -> str:
     # Sharing metadata without an absolute URL: og:url/og:image would need a
     # public base URL the deployment has not declared, so only the URL-free tags
@@ -3762,7 +3768,9 @@ def head(
         # Build marker, shared with every other page so "is this deploy current?"
         # is one grep away and cannot drift between surfaces.
         + build_meta()
-        + f"<title>{esc(title)}</title><style>{PREMIUM_STYLE}{extra_css}</style></head>"
+        + f"<title>{esc(title)}</title><style>{PREMIUM_STYLE}{extra_css}</style>"
+        + (adsense.script_tag() if include_adsense else "")
+        + "</head>"
         f"<body{body_attrs}>"
     )
 

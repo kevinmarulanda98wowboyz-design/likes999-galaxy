@@ -136,6 +136,7 @@ def directory_page(
             f"{BRAND.full_name} — Directorio social",
             body_attrs=' class="gx-feed" data-noir="directorio"',
             description="Directorio de cuentas oficiales de la comunidad.",
+            include_adsense=True,
         )
         + chrome.header(
             active="directorio", user=user, notifications=notifications, unread=unread
@@ -431,6 +432,7 @@ def support_page(
             f"{BRAND.full_name} — Soporte",
             body_attrs=' class="gx-feed" data-noir="soporte"',
             description="Preguntas frecuentes y estado del servicio.",
+            include_adsense=True,
         )
         + chrome.header(
             active="soporte",
@@ -708,6 +710,7 @@ def profile_public_page(
             body_attrs=' class="gx-feed profile-standalone" data-noir="perfiles"',
             description=f"Perfil publico de {nick} en la comunidad.",
             extra_css=CONSOLE_CSS,
+            include_adsense=True,
         )
         + chrome.header(
             active="perfiles",

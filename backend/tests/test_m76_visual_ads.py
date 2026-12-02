@@ -184,11 +184,14 @@ def _csp(client):
 
 
 class TestAdCsp:
-    def test_csp_unchanged_when_ads_off(self, client, restore_ads):
+    def test_csp_stays_closed_except_adsense_when_ads_off(self, client, restore_ads):
         csp = _csp(client)
         assert "default-src 'none'" in csp
         assert "profitableratecpm" not in csp
-        assert "frame-src" not in csp
+        # /galaxy is a public content page: it carries the AdSense loader and
+        # only its three documented hosts. Adsterra remains off.
+        assert "https://pagead2.googlesyndication.com" in csp
+        assert "frame-src https://pagead2.googlesyndication.com" in csp
 
     def test_csp_widens_for_exactly_the_ad_host(self, client, restore_ads):
         _enable_ads()

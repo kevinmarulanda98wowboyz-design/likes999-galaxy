@@ -8,11 +8,14 @@ byte-for-byte under their original handlers.
 
 from __future__ import annotations
 
+import secrets
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
+
+from . import adsense
 
 _HERE = Path(__file__).resolve()
 ROOT = _HERE.parents[1] if (_HERE.parents[1] / "frontend" / "dist").exists() else _HERE.parents[2]
@@ -38,6 +41,23 @@ V2_CSP = (
 router = APIRouter()
 
 
+def _v2_csp(nonce: str) -> str:
+    """CSP for the React shell with the AdSense loader's exact hosts."""
+    ad_hosts = " ".join(adsense.ADSENSE_CSP_SOURCES)
+    return (
+        V2_CSP.replace(
+            "script-src 'self';",
+            f"script-src 'self' 'nonce-{nonce}' {ad_hosts};",
+        )
+        .replace(
+            "img-src 'self' data: blob:;",
+            f"img-src 'self' data: blob: {ad_hosts};",
+        )
+        .replace("connect-src 'self';", f"connect-src 'self' {ad_hosts};")
+        .replace("frame-src 'self';", f"frame-src 'self' {ad_hosts};")
+    )
+
+
 def _shell() -> HTMLResponse:
     index = DIST / "index.html"
     if not index.exists():
@@ -46,12 +66,14 @@ def _shell() -> HTMLResponse:
             "<p>Ejecuta <code>npm install &amp;&amp; npm run build</code> en "
             "<code>frontend/</code>.</p>",
             status_code=503,
-            headers={"Content-Security-Policy": V2_CSP, "Cache-Control": "no-store"},
+            headers={"Content-Security-Policy": _v2_csp(""), "Cache-Control": "no-store"},
         )
-    response = FileResponse(index)
-    response.headers["Content-Security-Policy"] = V2_CSP
-    response.headers["Cache-Control"] = "no-store"
-    return response
+    nonce = secrets.token_urlsafe(16)
+    body = index.read_text(encoding="utf-8").replace("__CSP_NONCE__", nonce)
+    return HTMLResponse(
+        body,
+        headers={"Content-Security-Policy": _v2_csp(nonce), "Cache-Control": "no-store"},
+    )
 
 
 @router.get("/v2", include_in_schema=False)

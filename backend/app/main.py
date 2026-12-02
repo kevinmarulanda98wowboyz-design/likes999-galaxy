@@ -45,6 +45,7 @@ from .banners import DEVELOPER
 from .brand import BRAND
 from . import account_page
 from . import ads
+from . import adsense
 from . import antifraud
 from . import api_versioning
 from . import credits
@@ -423,7 +424,7 @@ _SECURITY_HEADERS = {
 }
 
 
-def _csp_header(nonce: str) -> str:
+def _csp_header(nonce: str, *, include_adsense: bool = False) -> str:
     """Content-Security-Policy for one response.
 
     ``script-src 'nonce-...'`` lets the one inline script of the public page run
@@ -436,17 +437,32 @@ def _csp_header(nonce: str) -> str:
     ``app.ads`` contributes the single ad host to ``script-src``, ``connect-src``,
     ``img-src`` and ``frame-src``. With ads off — the default — those sets are
     unchanged, so the policy stays ``default-src 'none'`` for every remote host.
+
+    AdSense is separate from Adsterra. Its loader is only emitted on public
+    content paths, and only those responses get the three Google ad hosts. The
+    nonce still authorises our inline script, so the policy never needs
+    ``unsafe-inline``.
     """
     ad = ads.ad_origins()
+    ad_sources = adsense.ADSENSE_CSP_SOURCES if include_adsense else ()
     img_base = "'self' data: https://cdn.jsdelivr.net"
     connect_base = "'self'"
 
     def src(directive: str, base: str) -> str:
-        extra = ad.get(directive, "")
-        return f"{base} {extra}".strip() if extra else base
+        parts = [base]
+        if ad.get(directive):
+            parts.append(ad[directive])
+        if ad_sources and directive in {"script-src", "img-src", "connect-src"}:
+            parts.extend(ad_sources)
+        return " ".join(dict.fromkeys(part for part in parts if part))
 
     script_extra = (" " + ad["script-src"]) if ad.get("script-src") else ""
-    frame_part = f"; frame-src {ad['frame-src']}" if ad.get("frame-src") else ""
+    if ad_sources:
+        script_extra += " " + " ".join(ad_sources)
+    frame_parts = [ad["frame-src"]] if ad.get("frame-src") else []
+    if ad_sources:
+        frame_parts.extend(ad_sources)
+    frame_part = f"; frame-src {' '.join(dict.fromkeys(frame_parts))}" if frame_parts else ""
 
     return (
         "default-src 'none'; "
@@ -497,7 +513,10 @@ async def _security_headers(request: Request, call_next):
         if name not in response.headers:
             response.headers[name] = value
     if "Content-Security-Policy" not in response.headers:
-        response.headers["Content-Security-Policy"] = _csp_header(nonce)
+        include_adsense = adsense.allowed_path(getattr(url, "path", "") if url else "")
+        response.headers["Content-Security-Policy"] = _csp_header(
+            nonce, include_adsense=include_adsense
+        )
 
     # HTML is never cached. Every page carries a per-response CSP nonce, so a
     # cached copy would ship a nonce that no longer matches the header and its
@@ -576,6 +595,17 @@ def robots_txt() -> Response:
         "Disallow: /openapi.json\n"
     )
     return Response(content=body, media_type="text/plain; charset=utf-8")
+
+
+@app.get("/ads.txt", response_class=Response, include_in_schema=False)
+def ads_txt() -> Response:
+    """Authorized digital sellers file for the AdSense publisher account."""
+    return Response(
+        content=(
+            "google.com, pub-4628365603985976, DIRECT, f08c47fec0942fa0\n"
+        ),
+        media_type="text/plain; charset=utf-8",
+    )
 
 
 @app.get("/health", response_model=HealthOut)

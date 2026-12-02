@@ -111,6 +111,14 @@ test("la moneda usa área segura y no abre nada automáticamente", () => {
   assert.doesNotMatch(css, /animation:\s*none[^}]*coinWrap/);
 });
 
+test("la moneda evita controles interactivos en móvil", () => {
+  const coin = readFileSync(new URL("../src/features/wallet/WalletCoin.tsx", import.meta.url), "utf8");
+  assert.match(coin, /COIN_POSITIONS/);
+  assert.match(coin, /getBoundingClientRect/);
+  assert.match(coin, /visibility/);
+  assert.match(coin, /scroll/);
+});
+
 test("la billetera conecta las APIs reales y no usa un saldo de frontend", () => {
   const page = readFileSync(new URL("../src/features/wallet/WalletPage.tsx", import.meta.url), "utf8");
   for (const call of ["api.wallet", "api.missions", "api.rewards", "api.history", "api.claim(", "api.redeem(", "api.adStart()", "api.adClaim("]) {

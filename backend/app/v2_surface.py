@@ -25,7 +25,9 @@ V2_CSP = (
     "style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data: blob:; "
     "font-src 'self'; "
-    "media-src 'self'; "
+    # El visor reproduce el preview de musica de Uncommon Ear. Se abre solo ese
+    # host exacto; el audio no se descarga ni se mezcla en el servidor.
+    "media-src 'self' https://media.uncommonear.com; "
     "connect-src 'self'; "
     "form-action 'self'; "
     "frame-src 'self'; "

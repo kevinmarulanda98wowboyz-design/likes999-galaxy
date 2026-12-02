@@ -14,7 +14,7 @@ import { Icon } from "../foundation/Icon";
 import styles from "./StoryViewer.module.css";
 import { isStoryViewerInteractiveTarget } from "./storyViewerKeys";
 import { StoryCanvas } from "../../features/stories/StoryCanvas";
-import { musicTagLabel, type StoryMusicSelection } from "../../features/stories/storyMath";
+import { useStoryMusic } from "../../features/stories/useStoryMusic";
 
 const STORY_DURATION = 6000;
 
@@ -63,18 +63,14 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
 
   const current = stories[index];
   const isVideo = current?.media_kind === "video";
-  const musicLabel = current?.music
-    ? musicTagLabel({
-        track_id: current.music.track_id,
-        title: current.music.title,
-        artists: current.music.artists,
-        start_seconds: current.music.start_seconds,
-        end_seconds: current.music.end_seconds,
-        duration_seconds: null,
-        preview_url: "",
-        preview_available: false
-      } as StoryMusicSelection)
-    : "";
+  const music = current?.music ?? null;
+  const musicPlayback = useStoryMusic({ music, active: !paused, storyId: current?.id });
+  const musicWindow = music?.preview_url
+    ? Math.max(0, Number(music.end_seconds) - Number(music.start_seconds))
+    : 0;
+  const storyDuration = musicWindow
+    ? Math.min(30_000, Math.max(STORY_DURATION, musicWindow * 1000))
+    : STORY_DURATION;
 
   useEffect(() => {
     setIndex((currentIndex) => Math.min(currentIndex, Math.max(0, stories.length - 1)));
@@ -99,10 +95,10 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
   useEffect(() => {
     // Un video avanza cuando termina; el temporizador es para fotos y texto.
     if (!current || paused || reduceMotion || current.media_kind === "video") return;
-    const startedAt = performance.now() - progress * STORY_DURATION;
+    const startedAt = performance.now() - progress * storyDuration;
     let frame = 0;
     const tick = (now: number) => {
-      const next = Math.min(1, (now - startedAt) / STORY_DURATION);
+      const next = Math.min(1, (now - startedAt) / storyDuration);
       setProgress(next);
       if (next >= 1) {
         goNext();
@@ -112,7 +108,7 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [current, goNext, paused, reduceMotion]);
+  }, [current, goNext, paused, reduceMotion, storyDuration]);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -251,8 +247,7 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
                 src={current.media_url}
                 active={!paused}
                 onEnded={goNext}
-                musicLabel={musicLabel}
-                musicCredit={current?.music?.credit_line || ""}
+                muted={Boolean(music?.preview_url)}
                 body={current.body}
               />
             </div>
@@ -261,6 +256,54 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
           )}
           <div className={styles.stageShade} aria-hidden="true" />
         </div>
+
+        {music ? (
+          <div className={styles.musicDock} data-testid="story-music-dock" data-state={musicPlayback.state}>
+            <span className={styles.musicDisc} aria-hidden="true">
+              <Icon name={musicPlayback.state === "playing" ? "graphic_eq" : "music_note"} size={18} />
+            </span>
+            <span className={styles.musicCopy}>
+              <strong>{music.title || "Pista sin título"}</strong>
+              <small>
+                {music.artists || "Artista no informado"} · preview
+              </small>
+            </span>
+            {musicPlayback.available ? (
+              <span className={styles.musicActions}>
+                <button
+                  type="button"
+                  className={styles.musicButton}
+                  onClick={musicPlayback.toggle}
+                  aria-label={musicPlayback.state === "playing" ? "Pausar música" : "Reproducir música"}
+                  data-testid="story-music-toggle"
+                >
+                  <Icon name={musicPlayback.state === "playing" ? "pause" : "play_arrow"} size={18} />
+                </button>
+                <button
+                  type="button"
+                  className={styles.musicButton}
+                  onClick={musicPlayback.toggleMute}
+                  aria-label={musicPlayback.muted ? "Activar sonido" : "Silenciar música"}
+                  aria-pressed={musicPlayback.muted}
+                  data-testid="story-music-mute"
+                >
+                  <Icon name={musicPlayback.muted ? "volume_off" : "volume_up"} size={18} />
+                </button>
+              </span>
+            ) : (
+              <span className={styles.musicNote}>Preview no disponible</span>
+            )}
+            {music.credit_line ? (
+              <span className={styles.musicCredit} title={music.credit_line}>{music.credit_line}</span>
+            ) : null}
+            {musicPlayback.state === "blocked" ? (
+              <span className={styles.musicNote}>Toca play para escuchar</span>
+            ) : null}
+            {musicPlayback.error ? (
+              <span className={styles.musicError} role="alert">{musicPlayback.error}</span>
+            ) : null}
+          </div>
+        ) : null}
 
         <button
           type="button"

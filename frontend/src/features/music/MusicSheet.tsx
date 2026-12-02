@@ -67,6 +67,8 @@ export function MusicSheet({
   const [start, setStart] = useState(0);
   const [end, setEnd] = useState(Math.min(STORY_DEFAULT_FRAGMENT_SECONDS, maxSeconds));
   const [playing, setPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [playbackError, setPlaybackError] = useState("");
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const timelineRef = useRef<HTMLDivElement | null>(null);
@@ -144,10 +146,9 @@ export function MusicSheet({
 
   useEffect(() => {
     const audio = audioRef.current;
-    if (!audio || !playing) return;
+    if (!audio || audio.paused) return;
     audio.currentTime = start;
-    void audio.play().catch(() => setPlaying(false));
-  }, [playing, start]);
+  }, [start]);
 
   const stopAtEnd = () => {
     const audio = audioRef.current;
@@ -159,10 +160,39 @@ export function MusicSheet({
   };
 
   const pick = (track: MusicTrack) => {
+    audioRef.current?.pause();
     setPicked(track);
     setPlaying(false);
+    setCurrentTime(0);
+    setPlaybackError("");
     setStart(0);
     setEnd(Math.min(track.duration_seconds ?? STORY_DEFAULT_FRAGMENT_SECONDS, maxSeconds));
+  };
+
+  const togglePreview = () => {
+    const audio = audioRef.current;
+    if (!audio) {
+      setPlaybackError("La pista aún no está lista para reproducirse.");
+      return;
+    }
+    if (!audio.paused) {
+      audio.pause();
+      return;
+    }
+    setPlaybackError("");
+    try {
+      if (audio.readyState === 0) audio.load();
+      audio.currentTime = start;
+      const attempt = audio.play();
+      if (attempt) {
+        void attempt.catch((reason: unknown) => {
+          setPlaying(false);
+          setPlaybackError(audioErrorMessage(reason));
+        });
+      }
+    } catch (reason) {
+      setPlaybackError(audioErrorMessage(reason));
+    }
   };
 
   const confirm = () => {
@@ -384,22 +414,33 @@ export function MusicSheet({
                 <button
                   type="button"
                   className={styles.ghost}
-                  onClick={() => setPlaying((value) => !value)}
+                  onClick={togglePreview}
                   data-testid="music-preview-toggle"
                 >
                   <Icon name={playing ? "pause" : "play_arrow"} size={18} />
-                  {playing ? "Detener" : "Escuchar fragmento"}
+                  {playing ? "Pausar" : "Escuchar fragmento"}
                 </button>
-                <small className={styles.previewHint}>{playbackHint(picked)} </small>
-                <small className={styles.previewHint}>
-                  {formatSeconds(start)} – {formatSeconds(end)}
+                <small className={styles.previewHint} data-testid="music-progress">
+                  {formatSeconds(currentTime)} / {formatSeconds(end)} · {playbackHint(picked)}
                 </small>
                 <audio
+                  key={picked.id}
                   ref={audioRef}
                   src={picked.preview_url}
-                  onTimeUpdate={stopAtEnd}
+                  preload="auto"
+                  playsInline
+                  onPlay={() => setPlaying(true)}
+                  onPause={() => setPlaying(false)}
                   onEnded={() => setPlaying(false)}
-                  preload="none"
+                  onError={() => {
+                    setPlaying(false);
+                    setPlaybackError("El navegador no pudo cargar el audio de esta pista.");
+                  }}
+                  onTimeUpdate={(event) => {
+                    const audio = event.currentTarget;
+                    setCurrentTime(audio.currentTime);
+                    stopAtEnd();
+                  }}
                   hidden
                 />
               </div>
@@ -409,6 +450,12 @@ export function MusicSheet({
                 sus tiempos y se marca como previsualización.
               </p>
             )}
+
+            {playbackError ? (
+              <p className={styles.error} role="alert" data-testid="music-playback-error">
+                {playbackError}
+              </p>
+            ) : null}
 
             <div
               ref={timelineRef}
@@ -481,4 +528,14 @@ export function MusicSheet({
 
 function round(value: number): number {
   return Math.round(value * 10) / 10;
+}
+
+function audioErrorMessage(reason: unknown): string {
+  if (reason instanceof DOMException && reason.name === "NotAllowedError") {
+    return "Chrome bloqueó el audio. Toca el botón de reproducir otra vez.";
+  }
+  if (reason instanceof DOMException && reason.name === "NotSupportedError") {
+    return "El navegador no puede reproducir este formato de audio.";
+  }
+  return "No se pudo reproducir la pista. Revisa la conexión e inténtalo de nuevo.";
 }

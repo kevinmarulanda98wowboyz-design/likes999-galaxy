@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import datetime as dt
 
+from . import adsense
 from . import chrome
 from . import social_graph
 from . import ticker as ticker_mod
@@ -69,6 +70,11 @@ _AVAILABLE_NOTICE = (
 #: Portada de la raiz: el mismo render del tema que usa la consola, servido
 #: desde el propio origen (la CSP solo permite imagenes propias o del CDN
 #: declarado, asi que no se enlaza a ningun host externo).
+
+
+def _slot_block(html: str) -> str:
+    """Keep a footer ad inside the page's normal content width."""
+    return f'<div class="wrap">{html}</div>' if html else ""
 
 
 def verified_badge(*, size: int = 22, label: str = "Cuenta oficial verificada") -> str:
@@ -1351,6 +1357,11 @@ def feed_page(
         # ``ad_unit_html`` devuelve "" y no deja hueco.
         + ad_unit_html(nonce=nonce)
         + "</aside></div></main>"
+        + _slot_block(
+            adsense.slot_html("griid_comunidad_footer", nonce=nonce)
+            if not official_only
+            else ""
+        )
         + ticker
         + mod_script
         + like_script

@@ -12,6 +12,29 @@
 - **Vídeo recompensado:** **no activado**. No hay ruta que acredite monedas, ni
   temporizador de cliente que sustituya una verificación de servidor.
 
+## Espacios manuales preparados
+
+Cada ubicación se activa por separado con una variable de entorno. Sin un
+`data-ad-slot` numérico válido el helper devuelve cadena vacía: no se pinta ni
+el marco, así que un ID pendiente no deja un hueco vacío en producción.
+
+| Ubicación | Variable | Página |
+| --- | --- | --- |
+| `griid_galaxy_top` | `LIKES999_ADSENSE_SLOT_GALAXY_TOP` | `/galaxy` |
+| `griid_galaxy_result` | `LIKES999_ADSENSE_SLOT_GALAXY_RESULT` | resultado de `/galaxy/solicitud` |
+| `griid_comunidad_footer` | `LIKES999_ADSENSE_SLOT_COMUNIDAD_FOOTER` | `/comunidad` |
+| `griid_consulta_footer` | `LIKES999_ADSENSE_SLOT_CONSULTA_FOOTER` | `/consulta` |
+| `griid_directorio_footer` | `LIKES999_ADSENSE_SLOT_DIRECTORIO_FOOTER` | `/directorio` |
+
+Todos son bloques en flujo normal, con etiqueta visible **Publicidad**, sin
+`position:fixed`, sin pop-up y sin reproducción automática. El CSS oculta el
+bloque cuando AdSense marca la unidad como `unfilled` (mejora progresiva con
+`:has`; sin ese selector el bloque sigue siendo compacto).
+
+No se activan anuncios automáticos desde el código. Si la cuenta tiene *Auto
+ads* encendido, el propietario debe apagarlo en AdSense: el repositorio solo
+solicita unidades manuales.
+
 ## Código oficial entregado
 
 ```html
@@ -103,8 +126,9 @@ un descargador de claves.
 ## Pruebas
 
 - `backend/tests/test_adsense_integration.py`: loader exacto y una sola vez,
-  páginas sensibles sin loader, CSP por host, shell React con nonce, `ads.txt`
-  y helper de unidad sin `position:fixed`.
+  páginas sensibles sin loader, CSP por host, shell React con nonce, `ads.txt`,
+  helper de unidad sin `position:fixed` y las cinco ubicaciones nombradas
+  (desactivadas sin ID, independientes entre sí y colocadas en su página).
 - `backend/tests/test_gam_ssv.py`: firma ECDSA válida, manipulación, caducidad,
   `transaction_id` inválido, `custom_data` ausente/ajeno, crédito único y libro
   mayor.
@@ -113,7 +137,7 @@ un descargador de claves.
 
 ## Fuentes oficiales
 
-- AdSense: `https://support.google.com/adsense/answer/9274634`
+- AdSense: `https://support.google.com/adsense/answer/9274025`
 - GPT rewarded: `https://developers.google.com/publisher-tag/samples/display-rewarded-ad`
 - GAM rewarded web (incluye SSV): `https://support.google.com/admanager/answer/9116812`
 - Notas de versión con SSV web (29-oct-2026):

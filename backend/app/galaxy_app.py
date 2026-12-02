@@ -2222,6 +2222,11 @@ var adCancel=$("ad-cancel");
 # --------------------------------------------------------------------------- #
 # Montaje
 # --------------------------------------------------------------------------- #
+def _slot_block(html: str, *, wrapper: str) -> str:
+    """Wrap a manual ad unit in the page's content width; no unit, no wrapper."""
+    return f'<div class="{wrapper}">{html}</div>' if html else ""
+
+
 def app_shell(
     *,
     nonce: str,
@@ -2245,6 +2250,7 @@ def app_shell(
     social: dict | None = None,
     recent: list[dict] | None = None,
     missions_data: dict | None = None,
+    page: str = "galaxy",
 ) -> str:
     """Devuelve el documento completo de la consola movil (``/``).
 
@@ -2299,6 +2305,12 @@ def app_shell(
             user=user,
             unread=unread,
         )
+        + _slot_block(
+            adsense.slot_html("griid_galaxy_top", nonce=nonce)
+            if page == "galaxy"
+            else "",
+            wrapper="wrap-app",
+        )
         + '<main id="app">'
         # La cinta solo tiene sentido para quien aun no tiene cuenta: a un
         # usuario con sesion invitarlo a registrarse seria un mensaje falso.
@@ -2317,6 +2329,12 @@ def app_shell(
             allowed_regions=allowed_regions,
             provider_available=provider_available,
             signed_in=signed_in,
+        )
+        + _slot_block(
+            adsense.slot_html("griid_consulta_footer", nonce=nonce)
+            if page == "consulta"
+            else "",
+            wrapper="wrap-app",
         )
         + "</main>"
         + _tabbar()

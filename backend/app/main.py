@@ -3016,6 +3016,7 @@ def public_profile_page(
         galaxy_app.app_shell(
             nonce=getattr(request.state, "csp_nonce", ""),
             user=_user_chip(request, session),
+            page="consulta",
             **_galaxy_uid_form(request),
         )
     )
@@ -3206,6 +3207,7 @@ def profiles_directory(
             csrf=csrf_token(token) if token else "",
             notifications=bell,
             unread=unread,
+            nonce=getattr(getattr(request, "state", None), "csp_nonce", ""),
         )
     )
 
@@ -5137,6 +5139,7 @@ def galaxy_submit_endpoint(
                 created_at="",
                 confirmed=False,
                 rejection_reason=exc.message,
+                nonce=getattr(getattr(request, "state", None), "csp_nonce", ""),
             ),
             status_code=exc.status_code,
         )
@@ -5174,6 +5177,7 @@ def galaxy_submit_endpoint(
             nickname=_nickname_for(row.uid),
             requests_today=public_portal.count_accepted_today(session, row.uid),
             requests_limit=settings.max_requests_per_uid_per_day,
+            nonce=getattr(getattr(request, "state", None), "csp_nonce", ""),
         )
     )
 

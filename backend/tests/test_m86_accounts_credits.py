@@ -571,6 +571,7 @@ class TestAccountRoutes:
         body = client.get("/cuenta").text
         assert "Ganar creditos gratis" in body
         assert "+15" in body
+        assert "No hay proveedor de anuncios conectado" in body
 
     def test_the_send_panel_shows_the_cooldown_contract(self, client, state_home):
         _register(client)

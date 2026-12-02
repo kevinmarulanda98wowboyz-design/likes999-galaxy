@@ -534,6 +534,11 @@ h2,.galhead h2{letter-spacing:.2px}
 .adslot .slabel{position:absolute;top:-9px;left:14px;background:var(--bg2);
  border:1px solid var(--line2);border-radius:999px;padding:1px 9px;
  font-size:10.5px;letter-spacing:.9px;text-transform:uppercase;color:var(--dim2)}
+/* AdSense manual units: in-flow, compact, and absent when the fill is empty.
+   :has is a progressive enhancement; the unit still stays small without it. */
+.adslot.adsense-slot{padding:12px 14px;margin:14px 0;min-height:0}
+.adsense-slot ins.adsbygoogle{display:block;min-height:0}
+.adsense-slot:has(ins.adsbygoogle[data-ad-status="unfilled"]){display:none}
 /* M76 — result / status screen. A calm, high-contrast log: one row per fact,
    each with its icon, and a prominent status flag. */
 .resultcard{position:relative;border:1px solid var(--line2);border-radius:var(--r);

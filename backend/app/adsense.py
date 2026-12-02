@@ -11,6 +11,9 @@ slot it returns an empty string, so a half-configured page never leaves a hole.
 
 from __future__ import annotations
 
+import os
+import re
+
 from .html import esc
 
 #: Public publisher identifier. It is not a secret: it appears in the public
@@ -35,6 +38,7 @@ ADSENSE_CSP_SOURCES: tuple[str, ...] = (
 _ADSENSE_PATHS = frozenset(
     {
         "/galaxy",
+        "/galaxy/solicitud",
         "/consulta",
         "/comunidad",
         "/explorar",
@@ -54,6 +58,55 @@ def allowed_path(path: str) -> bool:
     if clean in _ADSENSE_PATHS:
         return True
     return clean.startswith("/u/") or clean.startswith("/v2/")
+
+
+#: Named manual placements. Each one is independently switched by its own
+#: environment variable, so enabling a footer never turns on the top unit.
+#: A missing or malformed id renders nothing: an unconfigured unit must not
+#: leave a labelled empty box on a production page.
+NAMED_SLOTS: dict[str, str] = {
+    "griid_galaxy_top": "LIKES999_ADSENSE_SLOT_GALAXY_TOP",
+    "griid_galaxy_result": "LIKES999_ADSENSE_SLOT_GALAXY_RESULT",
+    "griid_comunidad_footer": "LIKES999_ADSENSE_SLOT_COMUNIDAD_FOOTER",
+    "griid_consulta_footer": "LIKES999_ADSENSE_SLOT_CONSULTA_FOOTER",
+    "griid_directorio_footer": "LIKES999_ADSENSE_SLOT_DIRECTORIO_FOOTER",
+}
+
+_SLOT_FORMATS: dict[str, str] = {
+    "griid_galaxy_top": "horizontal",
+    "griid_galaxy_result": "rectangle",
+    "griid_comunidad_footer": "horizontal",
+    "griid_consulta_footer": "horizontal",
+    "griid_directorio_footer": "horizontal",
+}
+
+_SLOT_ID_RE = re.compile(r"^\d{6,20}$")
+
+
+def slot_id(name: str) -> str:
+    """Return the configured numeric AdSense slot id for a named placement.
+
+    The value is read at render time, not cached at import time, so a test or
+    an operator can change one placement without touching the others.
+    """
+    env_name = NAMED_SLOTS.get(str(name or ""))
+    if env_name is None:
+        return ""
+    raw = os.environ.get(env_name, "").strip()
+    return raw if _SLOT_ID_RE.fullmatch(raw) else ""
+
+
+def slot_html(name: str, *, nonce: str = "") -> str:
+    """Render one named manual placement, or nothing when it is not enabled."""
+    slot = slot_id(name)
+    if not slot:
+        return ""
+    return manual_unit_html(
+        slot,
+        nonce=nonce,
+        label="Publicidad",
+        format=_SLOT_FORMATS.get(name, "horizontal"),
+    )
 
 
 def script_tag(*, nonce: str = "") -> str:
@@ -101,7 +154,10 @@ __all__ = [
     "ADSENSE_CSP_SOURCES",
     "ADSENSE_HOST",
     "ADSENSE_SCRIPT_URL",
+    "NAMED_SLOTS",
     "allowed_path",
     "manual_unit_html",
     "script_tag",
+    "slot_html",
+    "slot_id",
 ]

@@ -52,6 +52,8 @@ def test_csp_only_widens_for_public_content_paths(client):
     assert "script-src 'nonce-" in public
     assert "https://pagead2.googlesyndication.com" in public
     assert "https://googleads.g.doubleclick.net" in public
+    assert "https://ep1.adtrafficquality.google" in public
+    assert "https://ep2.adtrafficquality.google" in public
     script_src = public.split("script-src", 1)[1].split(";", 1)[0].split()
     assert "unsafe-inline" not in script_src
     assert "https:" not in script_src
@@ -65,6 +67,7 @@ def test_react_shell_csp_and_source_carry_the_loader():
     csp = _v2_csp("test-nonce")
     assert "default-src 'self'" in csp
     assert "script-src 'self' 'nonce-test-nonce'" in csp
+    assert "https://ep1.adtrafficquality.google" in csp
     source = (
         Path(__file__).resolve().parents[2] / "frontend" / "index.html"
     ).read_text(encoding="utf-8")

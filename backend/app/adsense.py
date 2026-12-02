@@ -31,6 +31,13 @@ ADSENSE_CSP_SOURCES: tuple[str, ...] = (
     "https://pagead2.googlesyndication.com",
     "https://googleads.g.doubleclick.net",
     "https://tpc.googlesyndication.com",
+    # Ad Traffic Quality (SODAR) beacons and helper scripts. Blocking these
+    # produces a real CSP violation on every ad page and degrades invalid-
+    # traffic checks, so they are part of the AdSense surface, not extras.
+    "https://ep1.adtrafficquality.google",
+    "https://ep2.adtrafficquality.google",
+    "https://www.google.com",
+    "https://www.gstatic.com",
 )
 
 #: Public surfaces that may carry the loader. Login, registration, account,

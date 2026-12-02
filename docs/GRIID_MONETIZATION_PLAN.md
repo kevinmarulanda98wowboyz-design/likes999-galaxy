@@ -13,8 +13,8 @@ una ruta que acredite monedas por un anuncio: el modo simulado sigue siendo el
 
 - Loader oficial de AdSense en las superficies públicas de contenido, una sola
   vez y con el `client` real `ca-pub-4628365603985976`.
-- CSP por respuesta: solo los tres hosts documentados de AdSense; sin
-  `unsafe-inline` para scripts.
+- CSP por respuesta: solo hosts de AdSense/GAM, incluidos los beacons
+  `ep1`/`ep2.adtrafficquality.google`; sin `unsafe-inline` para scripts.
 - `GET /ads.txt` con la línea de vendedor autorizado.
 - Unidades manuales **en flujo normal**, etiquetadas `Publicidad`, sin pop-up,
   sin capa flotante y sin refresco automático.

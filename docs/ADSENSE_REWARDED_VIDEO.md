@@ -53,11 +53,20 @@ No se emite en `/admin`, `/vendedores`, `/cuenta`, `/planes`, `/portal`,
 legales, donde el loader no aporta y amplía la superficie de terceros.
 
 La CSP conserva `default-src 'none'` en las páginas HTML clásicas y solo abre
-los tres hosts que Google documenta para el loader:
+los hosts que el loader y la medición de calidad de tráfico de AdSense usan:
 
 - `https://pagead2.googlesyndication.com`
 - `https://googleads.g.doubleclick.net`
 - `https://tpc.googlesyndication.com`
+- `https://ep1.adtrafficquality.google`
+- `https://ep2.adtrafficquality.google`
+- `https://www.google.com`
+- `https://www.gstatic.com`
+
+`ep1`/`ep2.adtrafficquality.google` son el beacon SODAR de calidad de tráfico:
+bloquearlo genera una violación de CSP real en cada página con anuncio y
+degrada la comprobación de tráfico inválido. Se añadieron tras reproducir la
+violación en Chromium.
 
 No se usa `https:` ni `unsafe-inline` para scripts. El HTML clásico usa
 `nonce`; el shell React inyecta el nonce en `frontend/index.html` al servir.

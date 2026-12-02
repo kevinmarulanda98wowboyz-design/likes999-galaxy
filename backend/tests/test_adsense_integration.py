@@ -9,7 +9,6 @@ from fastapi.testclient import TestClient
 
 from app import adsense
 from app.main import app
-from app.v2_surface import _v2_csp
 
 
 @pytest.fixture()
@@ -17,21 +16,19 @@ def client(temp_db):
     return TestClient(app)
 
 
-PUBLIC_PAGES = (
-    "/galaxy",
-    "/consulta",
-    "/comunidad",
+ADSENSE_PAGES = ("/galaxy", "/consulta", "/comunidad", "/directorio")
+EXCLUDED_PAGES = (
     "/explorar",
-    "/soporte",
-    "/directorio",
     "/perfiles",
+    "/soporte",
     "/buscar",
     "/herramientas",
+    "/v2",
 )
 
 
-def test_every_public_page_has_the_exact_loader_once(client):
-    for path in PUBLIC_PAGES:
+def test_every_adsense_page_has_the_exact_loader_once(client):
+    for path in ADSENSE_PAGES:
         response = client.get(path)
         assert response.status_code == 200, (path, response.status_code)
         head = response.text.split("</head>", 1)[0]
@@ -39,14 +36,21 @@ def test_every_public_page_has_the_exact_loader_once(client):
         assert f'client={adsense.ADSENSE_CLIENT}' in head, path
 
 
-def test_sensitive_pages_do_not_load_adsense(client):
-    for path in ("/admin/login", "/cuenta", "/cuenta/entrar", "/planes", "/portal"):
+def test_excluded_and_sensitive_pages_do_not_load_adsense(client):
+    paths = EXCLUDED_PAGES + (
+        "/admin/login",
+        "/cuenta",
+        "/cuenta/entrar",
+        "/planes",
+        "/portal",
+    )
+    for path in paths:
         response = client.get(path)
         assert response.status_code == 200, (path, response.status_code)
         assert adsense.ADSENSE_SCRIPT_URL not in response.text, path
 
 
-def test_csp_only_widens_for_public_content_paths(client):
+def test_csp_only_widens_for_the_five_adsense_pages(client):
     public = client.get("/galaxy").headers["Content-Security-Policy"]
     assert "default-src 'none'" in public
     assert "script-src 'nonce-" in public
@@ -59,33 +63,23 @@ def test_csp_only_widens_for_public_content_paths(client):
     assert "https:" not in script_src
     assert "http:" not in script_src
 
-    private = client.get("/admin/login").headers["Content-Security-Policy"]
-    assert "pagead2.googlesyndication.com" not in private
+    for path in EXCLUDED_PAGES + ("/admin/login", "/cuenta", "/planes"):
+        csp = client.get(path).headers["Content-Security-Policy"]
+        assert "pagead2.googlesyndication.com" not in csp, path
 
 
-def test_react_shell_csp_and_source_carry_the_loader():
-    csp = _v2_csp("test-nonce")
+def test_v2_shell_keeps_its_original_csp_without_adsense(client):
+    response = client.get("/v2")
+    assert response.status_code == 200
+    assert adsense.ADSENSE_SCRIPT_URL not in response.text
+    csp = response.headers["Content-Security-Policy"]
     assert "default-src 'self'" in csp
-    assert "script-src 'self' 'nonce-test-nonce'" in csp
-    assert "https://ep1.adtrafficquality.google" in csp
+    assert "script-src 'self'" in csp
+    assert "pagead2.googlesyndication.com" not in csp
     source = (
         Path(__file__).resolve().parents[2] / "frontend" / "index.html"
     ).read_text(encoding="utf-8")
-    assert adsense.ADSENSE_SCRIPT_URL in source
-    assert "__CSP_NONCE__" in source
-    assert "nonce-test-nonce" in csp
-
-
-def test_built_react_shell_serves_one_loader_and_a_matching_nonce(client):
-    response = client.get("/v2")
-    assert response.status_code == 200
-    head = response.text.split("</head>", 1)[0]
-    assert head.count(adsense.ADSENSE_SCRIPT_URL) == 1
-    assert "__CSP_NONCE__" not in response.text
-    csp = response.headers["Content-Security-Policy"]
-    assert "https://pagead2.googlesyndication.com" in csp
-    marker = response.text.split('nonce="', 1)[1].split('"', 1)[0]
-    assert f"nonce-{marker}" in csp
+    assert adsense.ADSENSE_SCRIPT_URL not in source
 
 
 def test_ads_txt_names_the_publisher(client):
@@ -208,3 +202,24 @@ def test_galaxy_result_slot_renders_on_submission_page(monkeypatch):
 
 def test_galaxy_submission_is_an_adsense_path():
     assert adsense.allowed_path("/galaxy/solicitud") is True
+
+
+def test_adsense_paths_are_exactly_the_five_placements():
+    assert {path for path in adsense._ADSENSE_PATHS} == {
+        "/galaxy",
+        "/galaxy/solicitud",
+        "/consulta",
+        "/comunidad",
+        "/directorio",
+    }
+    for path in (
+        "/explorar",
+        "/perfiles",
+        "/soporte",
+        "/buscar",
+        "/herramientas",
+        "/v2",
+        "/v2/explorar",
+        "/u/123",
+    ):
+        assert adsense.allowed_path(path) is False, path

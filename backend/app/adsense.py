@@ -40,31 +40,24 @@ ADSENSE_CSP_SOURCES: tuple[str, ...] = (
     "https://www.gstatic.com",
 )
 
-#: Public surfaces that may carry the loader. Login, registration, account,
-#: checkout, admin, vendor panel and the request portal are deliberately absent.
+#: Exactly the five manual placements announced by this PR. Every other
+#: surface, including /v2, profiles, search, tools and support, stays without
+#: the loader and without advertising hosts in its CSP.
 _ADSENSE_PATHS = frozenset(
     {
         "/galaxy",
         "/galaxy/solicitud",
         "/consulta",
         "/comunidad",
-        "/explorar",
-        "/perfiles",
         "/directorio",
-        "/soporte",
-        "/buscar",
-        "/herramientas",
-        "/v2",
     }
 )
 
 
 def allowed_path(path: str) -> bool:
-    """True for public content paths where the loader may be emitted."""
+    """True only for the five public paths that carry a manual placement."""
     clean = (path or "").rstrip("/") or "/"
-    if clean in _ADSENSE_PATHS:
-        return True
-    return clean.startswith("/u/") or clean.startswith("/v2/")
+    return clean in _ADSENSE_PATHS
 
 
 #: Named manual placements. Each one is independently switched by its own

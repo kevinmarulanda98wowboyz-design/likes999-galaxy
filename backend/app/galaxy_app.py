@@ -1287,7 +1287,6 @@ def profiles_page(
             body_attrs=' data-shell="app" class="profile-standalone" data-noir="perfiles"',
             description="Tu perfil de la comunidad GRIID: publicaciones, media, información y actividad.",
             extra_css=CONSOLE_CSS,
-            include_adsense=True,
         )
         + chrome.header(
             active="perfiles",

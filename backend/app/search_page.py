@@ -236,7 +236,6 @@ def search_page(
             f"{BRAND.full_name} — Buscar",
             body_attrs=' data-noir="buscar"',
             description="Buscador de paginas, herramientas, objetos y cuentas.",
-            include_adsense=True,
         )
         + chrome.header(
             active="explorar",

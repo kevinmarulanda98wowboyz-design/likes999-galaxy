@@ -181,7 +181,6 @@ def tools_page(*, nonce: str, user: dict | None = None) -> str:
             "GRIID.online — Herramientas",
             body_attrs=' data-noir="herramientas"',
             description="Herramientas y aplicaciones propias de GRIID.online, en desarrollo.",
-            include_adsense=True,
         )
         + chrome.header(active="herramientas", user=user)
         + '<main class="wrap">'

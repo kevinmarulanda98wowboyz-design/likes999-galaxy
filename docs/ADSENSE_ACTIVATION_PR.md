@@ -31,6 +31,11 @@
 - No activa vídeo recompensado, no acredita monedas y no toca pagos, retiros ni
   saldos reales.
 - No incorpora Wallet, Rewards/GAM SSV, AdMob ni Adsterra.
+- **Alcance exacto:** el loader y los hosts publicitarios de la CSP se limitan a
+  `/galaxy`, `/galaxy/solicitud`, `/consulta`, `/comunidad` y `/directorio`.
+  `/v2`, `/explorar`, `/perfiles`, `/soporte`, `/buscar`, `/herramientas` y
+  `/u/*` no cargan el loader ni reciben hosts de AdSense. El shell React `/v2`
+  conserva su `V2_CSP` original.
 
 ## Correcciones de CI
 
@@ -44,15 +49,18 @@
 ## Pruebas incluidas en el PR
 
 - `backend/tests/test_adsense_integration.py`:
-  - loader exactamente una vez en páginas públicas;
-  - cero loader en admin, cuenta, planes y portal;
-  - CSP clásica y React con `ep1.adtrafficquality.google`;
+  - loader exactamente una vez en las cinco ubicaciones;
+  - cero loader en admin, cuenta, planes, portal, `/explorar`, `/perfiles`,
+    `/soporte`, `/buscar`, `/herramientas` y `/v2`;
+  - CSP clásica con `ep1.adtrafficquality.google` solo en las cinco rutas;
+  - `/v2` conserva su CSP original sin hosts de AdSense;
   - `ads.txt`;
   - unidad ausente sin ID y unidad en flujo con ID;
   - independencia de las cinco ubicaciones;
   - página de resultado con su slot.
 - `backend/tests/test_m76_visual_ads.py`: contrato de anuncios en flujo normal.
-- `backend/tests/test_m115_root_stitch_entry.py`: shell `/v2` servido.
+- `backend/tests/test_m115_root_stitch_entry.py`: shell `/v2` servido con su
+  CSP original.
 - `backend/tests/test_m18_termux_kit.py`: paquete extraído arranca y sirve el
   portal público.
 - Resultado local: **69 passed** en

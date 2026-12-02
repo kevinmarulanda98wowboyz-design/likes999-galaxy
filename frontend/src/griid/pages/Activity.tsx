@@ -32,7 +32,7 @@ export function RewardsPage() {
   const [busy, setBusy] = useState(false);
   const redeem = async () => {
     if (!selected) return; setBusy(true);
-    try { const result = await api.redeem(selected.id, crypto.randomUUID()); push(`Canjeado: ${result.item.name}. Saldo ${money(result.balance)}.`, "success"); setSelected(null); reload(); }
+    try { const result = await api.redeem(selected.id, crypto.randomUUID()); push(`Canjeado: ${result.item?.name || selected.name}. Saldo ${money(result.balance)}.`, "success"); setSelected(null); reload(); }
     catch (reason) { push(reason instanceof Error ? reason.message : "No se pudo canjear.", "error"); }
     finally { setBusy(false); }
   };

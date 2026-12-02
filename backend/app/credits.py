@@ -38,7 +38,7 @@ from sqlalchemy.orm import Session
 from . import clips
 from . import sessions
 from .config import settings
-from .db import AdClaim, CreditLedger, SessionLocal, User, begin_immediate
+from .db import AdClaim, CreditLedger, User, begin_immediate
 from .domain import RequestSource, RequestStatus
 from .operation_state import transition_request
 from .service import BillingRejected, submit_request
@@ -115,6 +115,10 @@ def ads_claimed_today(user_id: int, *, now: dt.datetime | None = None) -> int:
     start = moment.astimezone(dt.timezone.utc).replace(
         hour=0, minute=0, second=0, microsecond=0
     )
+    # Resolve the factory at call time: tests rebind ``db.SessionLocal`` to a
+    # throwaway database, and a module-level import would keep the old engine.
+    from .db import SessionLocal
+
     session = SessionLocal()
     try:
         return int(

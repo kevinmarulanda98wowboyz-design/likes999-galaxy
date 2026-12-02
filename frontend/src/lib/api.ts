@@ -174,6 +174,7 @@ export type Mission = {
   key: string;
   label: string;
   detail: string;
+  icon?: string;
   goal: number;
   credits: number;
   progress: number;
@@ -354,6 +355,46 @@ export type ResellerPayload = {
   stats: ResellerStats;
   payment_enabled: boolean;
   contract_note: string;
+};
+
+export type WalletPolicy = {
+  currency_name: string;
+  welcome_bonus_credits: number;
+  ad_reward_credits: number;
+  ad_max_per_day: number;
+  ad_min_watch_seconds: number;
+  send_cost_credits: number;
+  send_likes: number;
+  send_cooldown_seconds: number;
+  max_sends_per_day: number;
+};
+
+export type WalletAdState = {
+  claimed_today: number;
+  remaining_today: number;
+  reward_credits: number;
+  max_per_day: number;
+  min_watch_seconds: number;
+  mode: "simulated" | string;
+  provider_configured: boolean;
+  provider_note: string;
+};
+
+export type WalletPayload = {
+  balance: number;
+  earned_total: number;
+  spent_total: number;
+  ledger_count: number;
+  policy: WalletPolicy;
+  ads: WalletAdState;
+  ledger: Array<{
+    id: number;
+    reason: string;
+    amount: number;
+    balance_after: number;
+    reference: string;
+    created_at: string | null;
+  }>;
 };
 
 export type HistoryPayload = {
@@ -576,7 +617,7 @@ function headerValue(headers: Record<string, string> | undefined, name: string):
   return key ? headers[key] : null;
 }
 
-export type ApiRequestOptions = RequestInit & { skipCsrf?: boolean };
+export type ApiRequestOptions = RequestInit & { skipCsrf?: boolean; root?: boolean };
 
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const headers = new Headers(options.headers || {});
@@ -604,7 +645,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     if (jar && !("Cookie" in dict)) dict.Cookie = jar;
     const body = typeof options.body === "string" ? options.body : undefined;
     const result = await plugin.request({
-      url: `${BASE}${path}`,
+      url: options.root ? `${BACKEND_ORIGIN}${path}` : `${BASE}${path}`,
       method,
       headers: dict,
       data: body,
@@ -619,7 +660,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   } else {
     const jar = readCookieJar();
     if (jar && !headers.has("Cookie")) headers.set("Cookie", jar);
-    const response = await fetch(`${BASE}${path}`, {
+    const response = await fetch(options.root ? path : `${BASE}${path}`, {
       ...options,
       headers,
       credentials: NATIVE_APP ? "omit" : "same-origin"
@@ -634,9 +675,16 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   const parsed = rawPayload as Record<string, { code?: string; message?: string } | string> | null;
   const payload = NATIVE_APP && parsed ? (absolutizeMedia(parsed) as typeof parsed) : parsed;
   if (status < 200 || status >= 300) {
-    const detail = (payload as { detail?: { code?: string; message?: string } | string } | null)?.detail;
+    const body = payload as {
+      detail?: { code?: string; message?: string } | string;
+      message?: string;
+    } | null;
+    const detail = body?.detail;
     const code = typeof detail === "object" ? detail?.code || "error" : "error";
-    const message = typeof detail === "object" ? detail?.message || "Error" : detail || `HTTP ${status}`;
+    const message =
+      (typeof detail === "object" ? detail?.message : detail) ||
+      body?.message ||
+      `HTTP ${status}`;
     if (status === 401 && !path.startsWith("/admin/")) {
       window.dispatchEvent(new CustomEvent("griid:unauthorized"));
     }
@@ -788,7 +836,9 @@ export const api = {
   seen: () => apiRequest<{ ok: boolean }>("/notifications/seen", { method: "POST" }),
   missions: () => apiRequest<{ snapshot: MissionSnapshot; balance: number }>("/missions"),
   claim: (key: string) => apiRequest<{ credits: number; balance: number }>(`/missions/${key}/claim`, { method: "POST" }),
-  wallet: () => apiRequest<{ balance: number; ledger: Array<{ id: number; reason: string; amount: number; balance_after: number; reference: string; created_at: string }> }>("/wallet"),
+  wallet: () => apiRequest<WalletPayload>("/wallet"),
+  adStart: () => apiRequest<{ ok: boolean; token: string }>("/cuenta/anuncio/iniciar", { ...json({ csrf_token: getCsrf() }), root: true }),
+  adClaim: (token: string) => apiRequest<{ ok: boolean; credits: number; balance: number }>("/cuenta/anuncio/cobrar", { ...json({ csrf_token: getCsrf(), token }), root: true }),
   plans: () => apiRequest<{ items: Plan[]; checkout_enabled: boolean; payment_mode: string; provider_authorized: boolean }>("/plans"),
   checkout: (code: string) => apiRequest<{ url: string }>(`/plans/${code}/checkout`, { method: "POST" }),
   reseller: () => apiRequest<ResellerPayload>("/reseller"),
@@ -803,7 +853,7 @@ export const api = {
   revokeResellerKey: (id: number) => apiRequest<{ ok: boolean; license: ResellerLicense }>(`/reseller/keys/${id}/revoke`, { method: "POST" }),
   history: () => apiRequest<HistoryPayload>("/history"),
   rewards: () => apiRequest<{ items: Reward[]; redemptions: Array<{ id: number; item_id: number; cost_credits: number; status: string; created_at: string }>; balance: number | null }>("/rewards"),
-  redeem: (id: number, key: string) => apiRequest<{ balance: number; item: Reward; already_processed?: boolean }>(`/rewards/${id}/redeem`, json({ idempotency_key: key })),
+  redeem: (id: number, key: string) => apiRequest<{ balance: number; item?: Reward; redemption_id?: number; already_processed?: boolean }>(`/rewards/${id}/redeem`, json({ idempotency_key: key })),
   spaces: (params: { kind?: string; q?: string; category?: string } = {}) => {
     const query = new URLSearchParams();
     if (params.kind) query.set("kind", params.kind);

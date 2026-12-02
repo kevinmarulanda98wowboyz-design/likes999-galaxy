@@ -20,7 +20,8 @@
     "android:sync": "npm run build:android && cap sync android",
     "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug",
     "test:native": "node --experimental-strip-types --test scripts/test-native-api.mjs",
-    "test:paging": "node --experimental-strip-types --test scripts/test-story-paging.mjs"
+    "test:paging": "node --experimental-strip-types --test scripts/test-story-paging.mjs",
+    "test:wallet": "node --experimental-strip-types --test scripts/test-wallet.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.4",

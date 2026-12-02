@@ -2491,8 +2491,66 @@ def wallet(
         .order_by(CreditLedger.id.desc())
         .limit(40)
     ).scalars()
+    earned_total = int(
+        session.execute(
+            select(func.coalesce(func.sum(CreditLedger.amount), 0)).where(
+                CreditLedger.user_id == auth.user.id,
+                CreditLedger.amount > 0,
+            )
+        ).scalar_one()
+        or 0
+    )
+    spent_total = abs(
+        int(
+            session.execute(
+                select(func.coalesce(func.sum(CreditLedger.amount), 0)).where(
+                    CreditLedger.user_id == auth.user.id,
+                    CreditLedger.amount < 0,
+                )
+            ).scalar_one()
+            or 0
+        )
+    )
+    ledger_count = int(
+        session.execute(
+            select(func.count()).select_from(CreditLedger).where(
+                CreditLedger.user_id == auth.user.id
+            )
+        ).scalar_one()
+    )
+    claimed_today = int(credits.ads_claimed_today(auth.user.id))
+    ad_cap = max(0, int(settings.ad_max_per_day))
     return {
         "balance": int(auth.user.credits_balance or 0),
+        "earned_total": earned_total,
+        "spent_total": spent_total,
+        "ledger_count": ledger_count,
+        "policy": {
+            "currency_name": "GRIID",
+            "welcome_bonus_credits": int(settings.welcome_bonus_credits),
+            "ad_reward_credits": int(settings.ad_reward_credits),
+            "ad_max_per_day": ad_cap,
+            "ad_min_watch_seconds": max(1, int(settings.ad_min_watch_seconds)),
+            "send_cost_credits": int(settings.send_cost_credits),
+            "send_likes": int(settings.send_likes),
+            "send_cooldown_seconds": int(settings.send_cooldown_seconds),
+            "max_sends_per_day": int(settings.max_sends_per_day),
+        },
+        "ads": {
+            "claimed_today": claimed_today,
+            "remaining_today": max(0, ad_cap - claimed_today),
+            "reward_credits": int(settings.ad_reward_credits),
+            "max_per_day": ad_cap,
+            "min_watch_seconds": max(1, int(settings.ad_min_watch_seconds)),
+            # No hay proveedor externo de video recompensado configurado. La
+            # recompensa la emite el backend de GRIID y la UI debe decirlo.
+            "mode": "simulated",
+            "provider_configured": False,
+            "provider_note": (
+                "No hay proveedor externo de anuncios recompensados conectado. "
+                "La recompensa la emite el backend de GRIID."
+            ),
+        },
         "ledger": [
             {
                 "id": int(row.id),
@@ -2819,7 +2877,7 @@ def account_history(
                 "reason": row.reason or "",
                 "amount": int(row.amount or 0),
                 "balance_after": int(row.balance_after or 0),
-                "reference": _mask_uid(row.reference or ""),
+                "reference": row.reference or "",
                 "created_at": _iso(row.created_at),
             }
             for row in ledger_rows

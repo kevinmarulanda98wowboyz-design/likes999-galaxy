@@ -1,0 +1,122 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+import {
+  canRedeem,
+  filterLedger,
+  formatCredits,
+  ledgerDirection,
+  ledgerLabel,
+  missionCanClaim,
+  missionResetLabel,
+  newIdempotencyKey,
+  stockLabel,
+  stockState
+} from "../src/features/wallet/walletMath.ts";
+
+const row = (id, amount, reason = "ad_reward") => ({
+  id,
+  amount,
+  reason,
+  balance_after: 10,
+  reference: "",
+  created_at: "2026-12-01T00:00:00Z"
+});
+
+const reward = (overrides = {}) => ({
+  id: 1,
+  key: "test",
+  name: "Prueba",
+  description: "",
+  cost_credits: 10,
+  kind: "badge",
+  payload: "",
+  stock: 3,
+  active: true,
+  ...overrides
+});
+
+test("el saldo se formatea sin decimales y sin inventar valores", () => {
+  assert.equal(formatCredits(0), "0");
+  assert.equal(formatCredits(1234), "1.234");
+  assert.equal(formatCredits(Number.NaN), "0");
+});
+
+test("los motivos reales del ledger tienen etiqueta legible", () => {
+  assert.equal(ledgerLabel("ad_reward"), "Anuncio recompensado");
+  assert.equal(ledgerLabel("mission_reward"), "Misión completada");
+  assert.equal(ledgerLabel("reward_redemption"), "Canje de recompensa");
+  assert.equal(ledgerLabel("free_send"), "Solicitud de likes");
+  assert.equal(ledgerLabel("desconocido"), "desconocido");
+});
+
+test("los filtros separan ingresos y gastos sin alterar el orden", () => {
+  const rows = [row(1, 10), row(2, -50), row(3, 5), row(4, -1)];
+  assert.deepEqual(filterLedger(rows, "all").map((entry) => entry.id), [1, 2, 3, 4]);
+  assert.deepEqual(filterLedger(rows, "income").map((entry) => entry.id), [1, 3]);
+  assert.deepEqual(filterLedger(rows, "expense").map((entry) => entry.id), [2, 4]);
+  assert.equal(ledgerDirection(0), "income");
+});
+
+test("el stock distingue ilimitado, disponible y agotado", () => {
+  assert.equal(stockState(-1), "unlimited");
+  assert.equal(stockState(0), "sold_out");
+  assert.equal(stockState(2), "available");
+  assert.equal(stockLabel(-1), "Disponible");
+  assert.equal(stockLabel(0), "Agotado");
+});
+
+test("un canje exige saldo, stock y recompensa activa", () => {
+  assert.equal(canRedeem(reward(), 10).ok, true);
+  assert.equal(canRedeem(reward(), 9).ok, false);
+  assert.match(canRedeem(reward(), 9).reason, /faltan 1/i);
+  assert.equal(canRedeem(reward({ stock: 0 }), 99).ok, false);
+  assert.equal(canRedeem(reward({ active: false }), 99).ok, false);
+});
+
+test("una misión solo se cobra si está completa y no cobrada", () => {
+  const base = { key: "d", label: "D", detail: "", goal: 1, credits: 5, progress: 1, complete: true, claimed: false, pct: 100 };
+  assert.equal(missionCanClaim(base), true);
+  assert.equal(missionCanClaim({ ...base, claimed: true }), false);
+  assert.equal(missionCanClaim({ ...base, complete: false }), false);
+});
+
+test("el reset de misión se expresa en horas y minutos", () => {
+  assert.equal(missionResetLabel(3600), "Reinicia en 1h 0m");
+  assert.equal(missionResetLabel(900), "Reinicia en 15m");
+});
+
+test("cada intento de canje recibe una clave de idempotencia distinta", () => {
+  const first = newIdempotencyKey();
+  const second = newIdempotencyKey();
+  assert.match(first, /^wallet-/);
+  assert.notEqual(first, second);
+});
+
+test("la moneda flotante se monta una sola vez y se oculta en superficies inmersivas", () => {
+  const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+  const coin = readFileSync(new URL("../src/features/wallet/WalletCoin.tsx", import.meta.url), "utf8");
+  assert.equal((app.match(/<WalletCoin \/>/g) || []).length, 1);
+  assert.match(app, /path="wallet" element=\{<RequireAuth><WalletPage \/><\/RequireAuth>\}/);
+  for (const prefix of ["/wallet", "/historias", "/explorar", "/chat"]) {
+    assert.ok(coin.includes(`"${prefix}"`), `la moneda debe ocultarse en ${prefix}`);
+  }
+});
+
+test("la moneda usa área segura y no abre nada automáticamente", () => {
+  const css = readFileSync(new URL("../src/features/wallet/WalletCoin.module.css", import.meta.url), "utf8");
+  assert.match(css, /safe-area-inset-bottom/);
+  assert.match(css, /position:\s*fixed/);
+  assert.doesNotMatch(css, /animation:\s*none[^}]*coinWrap/);
+});
+
+test("la billetera conecta las APIs reales y no usa un saldo de frontend", () => {
+  const page = readFileSync(new URL("../src/features/wallet/WalletPage.tsx", import.meta.url), "utf8");
+  for (const call of ["api.wallet", "api.missions", "api.rewards", "api.history", "api.claim(", "api.redeem(", "api.adStart()", "api.adClaim("]) {
+    assert.ok(page.includes(call), `falta ${call}`);
+  }
+  assert.doesNotMatch(page, /USD/);
+  assert.doesNotMatch(page, /localStorage/);
+  assert.match(page, /provider_configured|provider_note/);
+});

@@ -11,6 +11,7 @@ import datetime as dt
 from fastapi.testclient import TestClient
 import pytest
 
+from app.config import settings
 from app.db import Story
 from app.main import app
 
@@ -277,6 +278,128 @@ def test_rewards_are_idempotent_and_balance_safe(client):
     assert duplicate.json()["already_processed"] is True
     wallet = client.get("/api/v2/wallet").json()
     assert wallet["balance"] == 15
+
+
+def test_wallet_exposes_real_policy_totals_and_ads(client):
+    first = _register(client, "wallet-policy@example.com", "Wallet")
+    wallet = client.get("/api/v2/wallet").json()
+    assert wallet["balance"] == 20
+    assert wallet["earned_total"] == 20
+    assert wallet["spent_total"] == 0
+    assert wallet["ledger_count"] == 1
+    assert wallet["policy"]["ad_reward_credits"] == 15
+    assert wallet["policy"]["send_cost_credits"] == 50
+    assert wallet["ads"]["max_per_day"] == 10
+    assert wallet["ads"]["remaining_today"] == 10
+    assert wallet["ads"]["mode"] == "simulated"
+    assert wallet["ads"]["provider_configured"] is False
+
+    claimed = client.post(
+        "/api/v2/missions/d_explorador/claim",
+        headers=_headers(first["csrf"]),
+    )
+    assert claimed.status_code == 200, claimed.text
+    assert claimed.json()["credits"] == 5
+    updated = client.get("/api/v2/wallet").json()
+    assert updated["balance"] == 25
+    assert updated["earned_total"] == 25
+    assert updated["ledger_count"] == 2
+    assert updated["ledger"][0]["reason"] == "mission_reward"
+    history = client.get("/api/v2/history").json()
+    assert history["ledger"][0]["reference"] == "d_explorador"
+
+
+def test_rewarded_ad_contract_is_one_use_and_updates_wallet(client):
+    first = _register(client, "wallet-ad@example.com", "Ad")
+    old_watch = settings.ad_min_watch_seconds
+    object.__setattr__(settings, "ad_min_watch_seconds", 0)
+    try:
+        started = client.post(
+            "/cuenta/anuncio/iniciar",
+            json={"csrf_token": first["csrf"]},
+        )
+        assert started.status_code == 200, started.text
+        token = started.json()["token"]
+        claimed = client.post(
+            "/cuenta/anuncio/cobrar",
+            json={"csrf_token": first["csrf"], "token": token},
+        )
+        assert claimed.status_code == 200, claimed.text
+        assert claimed.json()["credits"] == 15
+        assert claimed.json()["balance"] == 35
+        repeated = client.post(
+            "/cuenta/anuncio/cobrar",
+            json={"csrf_token": first["csrf"], "token": token},
+        )
+        assert repeated.status_code == 409
+        assert repeated.json()["message"] == "Este anuncio ya se cobro."
+    finally:
+        object.__setattr__(settings, "ad_min_watch_seconds", old_watch)
+
+    wallet = client.get("/api/v2/wallet").json()
+    assert wallet["balance"] == 35
+    assert wallet["earned_total"] == 35
+    assert wallet["ads"]["claimed_today"] == 1
+    assert wallet["ads"]["remaining_today"] == 9
+
+
+def test_rewards_reject_insufficient_balance_and_sold_out(client):
+    _register(client, "wallet-redeem@example.com", "Redeem")
+    admin = client.post(
+        "/api/v2/admin/login",
+        json={"username": "admin", "password": "test-admin-password"},
+    )
+    assert admin.status_code == 200, admin.text
+    admin_csrf = admin.json()["csrf"]
+    expensive = client.post(
+        "/api/v2/admin/rewards",
+        json={
+            "key": "wallet-expensive",
+            "name": "Caro",
+            "description": "No alcanza",
+            "cost_credits": 100,
+            "kind": "badge",
+            "stock": 1,
+            "active": True,
+        },
+        headers=_headers(admin_csrf),
+    )
+    sold_out = client.post(
+        "/api/v2/admin/rewards",
+        json={
+            "key": "wallet-sold-out",
+            "name": "Agotado",
+            "description": "Sin stock",
+            "cost_credits": 1,
+            "kind": "badge",
+            "stock": 0,
+            "active": True,
+        },
+        headers=_headers(admin_csrf),
+    )
+    assert expensive.status_code == 201, expensive.text
+    assert sold_out.status_code == 201, sold_out.text
+
+    client.cookies.clear()
+    login = client.post(
+        "/api/v2/auth/login",
+        json={"email": "wallet-redeem@example.com", "password": "clave-segura-123"},
+    )
+    csrf = login.json()["csrf"]
+    no_money = client.post(
+        f"/api/v2/rewards/{expensive.json()['item']['id']}/redeem",
+        json={"idempotency_key": "wallet-no-money-0001"},
+        headers=_headers(csrf),
+    )
+    assert no_money.status_code == 409
+    assert no_money.json()["detail"]["code"] == "saldo_insuficiente"
+    no_stock = client.post(
+        f"/api/v2/rewards/{sold_out.json()['item']['id']}/redeem",
+        json={"idempotency_key": "wallet-no-stock-0001"},
+        headers=_headers(csrf),
+    )
+    assert no_stock.status_code == 409
+    assert no_stock.json()["detail"]["code"] == "agotado"
 
 
 def test_tournament_and_support_lifecycle(client):

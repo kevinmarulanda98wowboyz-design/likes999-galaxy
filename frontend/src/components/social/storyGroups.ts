@@ -30,12 +30,14 @@ export function groupStories(stories: Story[]): StoryGroup[] {
         (left, right) => timestamp(right.created_at) - timestamp(left.created_at)
       );
       const latest = ordered[0];
+      // Una miniatura es una imagen: un video no puede ir en ``<img>``.
+      const still = ordered.find((story) => story.media_url && story.media_kind !== "video");
       return {
         key: String(authorId),
         author: latest.author,
         stories: ordered,
         latest,
-        preview: latest.media_url || "",
+        preview: still?.media_url || "",
         viewed: ordered.every((story) => story.viewed),
         unviewed: ordered.filter((story) => !story.viewed).length
       };

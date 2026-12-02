@@ -32,9 +32,23 @@ _MISSION_ICONS = {
 }
 
 
-def _head(title: str, description: str, *, user: dict | None, notifications=None, unread: int = 0, active: str = "") -> str:
+def _head(
+    title: str,
+    description: str,
+    *,
+    user: dict | None,
+    notifications=None,
+    unread: int = 0,
+    active: str = "",
+    include_adsense: bool = False,
+) -> str:
     body_attrs = f' data-noir="{esc(active or "page")}"'
-    return chrome.head(title, description=description, body_attrs=body_attrs) + chrome.header(
+    return chrome.head(
+        title,
+        description=description,
+        body_attrs=body_attrs,
+        include_adsense=include_adsense,
+    ) + chrome.header(
         active=active,
         user=user,
         notifications=notifications,
@@ -248,6 +262,7 @@ def explore_page(
             notifications=notifications,
             unread=unread,
             active="explorar",
+            include_adsense=True,
         )
         + '<main class="wrap g2-page">'
         '<section class="g2-hero"><span class="g2-hero-mark">'

@@ -7,7 +7,7 @@ import { GriidBottomSheet } from "../../design-system/components/ui/GriidBottomS
 import { Icon } from "../../components/foundation/Icon";
 import styles from "./PostComposerSheet.module.css";
 
-const MAX_VIDEO = 25 * 1024 * 1024;
+const MAX_VIDEO = 60 * 1024 * 1024;
 const MAX_IMAGE = 8 * 1024 * 1024;
 
 export function PostComposerSheet({
@@ -188,7 +188,7 @@ export function PostComposerSheet({
               <span>{stage}</span>
             </div>
           ) : null}
-          <p className={styles.hint}>Imágenes hasta 8 MB; vídeos hasta 25 MB. El servidor valida el contenido real.</p>
+          <p className={styles.hint}>Imágenes hasta 8 MB; vídeos hasta 60 s y 60 MB. El servidor valida el contenido real.</p>
         </form>
       ) : null}
     </GriidBottomSheet>

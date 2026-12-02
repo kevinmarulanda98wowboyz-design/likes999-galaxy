@@ -48,6 +48,8 @@ export type Post = {
   region?: string;
   created_at: string;
   media_url?: string;
+  media?: PostMedia[];
+  music?: PostMusic | null;
   clip_url?: string;
   clip_poster_url?: string;
   clip_seconds?: number;
@@ -60,6 +62,76 @@ export type Post = {
   comments_preview: Comment[];
 };
 
+export type PostMedia = {
+  url: string;
+  kind: string;
+  position: number;
+  /** Dimensiones reales si la publicacion las trae; ``null`` si se miden al cargar. */
+  width?: number | null;
+  height?: number | null;
+};
+
+export type PostMusic = {
+  provider: string;
+  license_name?: string;
+  license_url?: string;
+  credit_line?: string;
+  credit_required?: boolean;
+  track_id: string;
+  title: string;
+  artists: string;
+  start_seconds: number;
+  end_seconds: number;
+  license_status: string;
+  usage_scope: string;
+};
+
+export type MusicLicense = {
+  id: string;
+  name: string;
+  url: string;
+  status: string;
+};
+
+export type MusicTrack = {
+  id: string;
+  title: string;
+  artists: string[];
+  genres: string[];
+  moods: string[];
+  uses?: string[];
+  category?: string;
+  bpm: number | null;
+  duration_seconds: number | null;
+  image_url: string;
+  preview_url: string;
+  preview_available: boolean;
+  original_url?: string;
+  original_available?: boolean;
+  is_preview_only: boolean;
+  source: string;
+  provider?: string;
+  allowed?: boolean;
+  rejection_reason?: string;
+  credit_required?: boolean;
+  license?: MusicLicense;
+  terms?: { commercial: boolean | null; credit: string; share_alike: boolean | null };
+  attribution?: string;
+  credit_line?: string;
+  source_page?: string;
+  page_url?: string;
+};
+
+export type MusicFilters = {
+  provider: string;
+  source: "provider" | "hints";
+  genre: Array<{ id: string; label: string; track_count: number | null }>;
+  mood: Array<{ id: string; label: string; track_count: number | null }>;
+  use: Array<{ id: string; label: string; track_count: number | null }>;
+  energy: Array<{ id: string; label: string; track_count: number | null }>;
+  tone: Array<{ id: string; label: string; track_count: number | null }>;
+};
+
 export type Comment = {
   id: number;
   body: string;
@@ -67,10 +139,31 @@ export type Comment = {
   author: User;
 };
 
+export type StoryMusic = {
+  track_id: string;
+  title: string;
+  artists: string;
+  start_seconds: number;
+  end_seconds: number;
+  license_status: string;
+  usage_scope: string;
+  preview_url?: string;
+  provider?: string;
+  license_id?: string;
+  license_name?: string;
+  license_url?: string;
+  credit_required?: boolean;
+  credit_line?: string;
+  attribution?: string;
+  page_url?: string;
+};
+
 export type Story = {
   id: number;
   body: string;
   media_url: string;
+  media_kind?: "image" | "video";
+  music?: StoryMusic | null;
   created_at: string;
   expires_at: string;
   viewed: boolean;
@@ -81,6 +174,7 @@ export type Mission = {
   key: string;
   label: string;
   detail: string;
+  icon?: string;
   goal: number;
   credits: number;
   progress: number;
@@ -263,6 +357,46 @@ export type ResellerPayload = {
   contract_note: string;
 };
 
+export type WalletPolicy = {
+  currency_name: string;
+  welcome_bonus_credits: number;
+  ad_reward_credits: number;
+  ad_max_per_day: number;
+  ad_min_watch_seconds: number;
+  send_cost_credits: number;
+  send_likes: number;
+  send_cooldown_seconds: number;
+  max_sends_per_day: number;
+};
+
+export type WalletAdState = {
+  claimed_today: number;
+  remaining_today: number;
+  reward_credits: number;
+  max_per_day: number;
+  min_watch_seconds: number;
+  mode: "simulated" | string;
+  provider_configured: boolean;
+  provider_note: string;
+};
+
+export type WalletPayload = {
+  balance: number;
+  earned_total: number;
+  spent_total: number;
+  ledger_count: number;
+  policy: WalletPolicy;
+  ads: WalletAdState;
+  ledger: Array<{
+    id: number;
+    reason: string;
+    amount: number;
+    balance_after: number;
+    reference: string;
+    created_at: string | null;
+  }>;
+};
+
 export type HistoryPayload = {
   balance: number;
   requests: Array<{
@@ -370,8 +504,75 @@ export type Space = {
 
 // Canonical prefix. The backend aliases /api/v2 for backwards compatibility,
 // but new frontend code must not generate legacy calls.
+/**
+ * La APK (Capacitor) no comparte origen con el backend: dentro del WebView
+ * `location.origin` es https://localhost. Por eso, en nativo, las llamadas van
+ * a la URL absoluta del backend y `CapacitorHttp` las ejecuta de forma nativa
+ * (sin CORS). En web todo sigue siendo relativo a `/api/v1/v2`.
+ */
+export const BACKEND_ORIGIN = "https://griid.online";
 export const API_BASE = "/api/v1/v2";
-const BASE = API_BASE;
+
+function isNativeApp(): boolean {
+  if (typeof window === "undefined") return false;
+  const capacitor = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  return Boolean(capacitor?.isNativePlatform?.());
+}
+
+export const NATIVE_APP = isNativeApp();
+const BASE = NATIVE_APP ? `${BACKEND_ORIGIN}${API_BASE}` : API_BASE;
+
+const COOKIE_KEY = "griid.native.cookies";
+
+/** Une el `Set-Cookie` de una respuesta con el tarro actual (solo nativo). */
+export function mergeCookie(jar: string, setCookie: string | null): string {
+  if (!setCookie) return jar;
+  const pairs = new Map<string, string>();
+  for (const part of jar.split(";")) {
+    const [name, ...rest] = part.trim().split("=");
+    if (name) pairs.set(name, rest.join("="));
+  }
+  for (const chunk of setCookie.split(/,(?=\s*[A-Za-z0-9_-]+=)/)) {
+    const [pair] = chunk.split(";");
+    const [name, ...rest] = pair.trim().split("=");
+    if (name) pairs.set(name.trim(), rest.join("="));
+  }
+  return Array.from(pairs.entries()).map(([name, value]) => `${name}=${value}`).join("; ");
+}
+
+function readCookieJar(): string {
+  try {
+    return window.localStorage.getItem(COOKIE_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+function writeCookieJar(jar: string) {
+  try {
+    window.localStorage.setItem(COOKIE_KEY, jar);
+  } catch {
+    /* sin almacenamiento: la sesión vivirá lo que viva la pestaña */
+  }
+}
+
+/** Convierte rutas de media del backend en URLs absolutas dentro de la APK. */
+export function toBackendUrl(path: string): string {
+  if (!NATIVE_APP || !path.startsWith("/") || path.startsWith("//")) return path;
+  return `${BACKEND_ORIGIN}${path}`;
+}
+
+function absolutizeMedia(value: unknown): unknown {
+  if (typeof value === "string") return value.startsWith("/static/") ? toBackendUrl(value) : value;
+  if (Array.isArray(value)) return value.map(absolutizeMedia);
+  if (value && typeof value === "object") {
+    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+      (value as Record<string, unknown>)[key] = absolutizeMedia(entry);
+    }
+  }
+  return value;
+}
+
 let csrf = "";
 
 export class ApiError extends Error {
@@ -392,7 +593,31 @@ export function getCsrf() {
   return csrf;
 }
 
-export type ApiRequestOptions = RequestInit & { skipCsrf?: boolean };
+type NativeResponse = { status: number; headers?: Record<string, string>; data?: unknown };
+
+type NativeHttpPlugin = {
+  request: (options: {
+    url: string;
+    method: string;
+    headers?: Record<string, string>;
+    data?: string;
+    responseType?: string;
+  }) => Promise<NativeResponse>;
+};
+
+function nativeHttp(): NativeHttpPlugin | null {
+  if (!NATIVE_APP) return null;
+  const plugins = (window as unknown as { Capacitor?: { Plugins?: { CapacitorHttp?: NativeHttpPlugin } } }).Capacitor?.Plugins;
+  return plugins?.CapacitorHttp ?? null;
+}
+
+function headerValue(headers: Record<string, string> | undefined, name: string): string | null {
+  if (!headers) return null;
+  const key = Object.keys(headers).find((entry) => entry.toLowerCase() === name.toLowerCase());
+  return key ? headers[key] : null;
+}
+
+export type ApiRequestOptions = RequestInit & { skipCsrf?: boolean; root?: boolean };
 
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const headers = new Headers(options.headers || {});
@@ -403,21 +628,67 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  const response = await fetch(`${BASE}${path}`, {
-    ...options,
-    headers,
-    credentials: "same-origin"
-  });
-  const type = response.headers.get("content-type") || "";
-  const payload = type.includes("application/json") ? await response.json() : null;
-  if (!response.ok) {
-    const detail = payload?.detail;
+  const plugin = nativeHttp();
+  const canUseNative = Boolean(plugin) && !(options.body instanceof FormData);
+  let status = 0;
+  let type = "";
+  let rawPayload: unknown = null;
+
+  if (canUseNative && plugin) {
+    // Petición nativa (sin CORS). El plugin devuelve las cabeceras reales, así
+    // que la cookie de sesión HttpOnly se puede guardar y reenviar.
+    const jar = readCookieJar();
+    const dict: Record<string, string> = {};
+    headers.forEach((value, key) => {
+      dict[key] = value;
+    });
+    if (jar && !("Cookie" in dict)) dict.Cookie = jar;
+    const body = typeof options.body === "string" ? options.body : undefined;
+    const result = await plugin.request({
+      url: options.root ? `${BACKEND_ORIGIN}${path}` : `${BASE}${path}`,
+      method,
+      headers: dict,
+      data: body,
+      responseType: "json"
+    });
+    status = result.status;
+    type = headerValue(result.headers, "content-type") || "";
+    rawPayload = result.data ?? null;
+    const setCookie = headerValue(result.headers, "set-cookie");
+    const next = mergeCookie(jar, setCookie);
+    if (next) writeCookieJar(next);
+  } else {
+    const jar = readCookieJar();
+    if (jar && !headers.has("Cookie")) headers.set("Cookie", jar);
+    const response = await fetch(options.root ? path : `${BASE}${path}`, {
+      ...options,
+      headers,
+      credentials: NATIVE_APP ? "omit" : "same-origin"
+    });
+    status = response.status;
+    type = response.headers.get("content-type") || "";
+    rawPayload = type.includes("application/json") ? await response.json() : null;
+    const next = mergeCookie(jar, response.headers.get("set-cookie"));
+    if (next) writeCookieJar(next);
+  }
+
+  const parsed = rawPayload as Record<string, { code?: string; message?: string } | string> | null;
+  const payload = NATIVE_APP && parsed ? (absolutizeMedia(parsed) as typeof parsed) : parsed;
+  if (status < 200 || status >= 300) {
+    const body = payload as {
+      detail?: { code?: string; message?: string } | string;
+      message?: string;
+    } | null;
+    const detail = body?.detail;
     const code = typeof detail === "object" ? detail?.code || "error" : "error";
-    const message = typeof detail === "object" ? detail?.message || "Error" : detail || `HTTP ${response.status}`;
-    if (response.status === 401 && !path.startsWith("/admin/")) {
+    const message =
+      (typeof detail === "object" ? detail?.message : detail) ||
+      body?.message ||
+      `HTTP ${status}`;
+    if (status === 401 && !path.startsWith("/admin/")) {
       window.dispatchEvent(new CustomEvent("griid:unauthorized"));
     }
-    throw new ApiError(response.status, code, message);
+    throw new ApiError(status, code, message);
   }
   return payload as T;
 }
@@ -440,6 +711,69 @@ export const api = {
   home: () => apiRequest<{ viewer: User | null; feed: Post[]; stories: Story[]; wallet: { balance: number; followers: number; following: number } | null; missions: MissionSnapshot | null; notifications: Notification[] }>("/home"),
   feed: (limit = 30, scope: "all" | "official" | "videos" | "following" = "all") => apiRequest<{ items: Post[]; scope?: string }>(`/feed?limit=${limit}&scope=${scope}`),
   getPost: (id: number) => apiRequest<{ post: Post }>(`/posts/${id}`),
+  musicStatus: () =>
+    apiRequest<{
+      configured: boolean;
+      provider: string;
+      preview_playback: string;
+      genres_hint: string[];
+      license_policy: {
+        commercial_only: boolean;
+        allow_share_alike: boolean;
+        verified_only: boolean;
+        allowed_licenses: string[];
+        credit_required: string[];
+      };
+      rate_limit: { per_minute: number; per_day: number } | null;
+    }>("/music/status"),
+  musicSearch: (
+    q: string,
+    genre = "",
+    limit = 20,
+    extra: { mood?: string; energy?: string; tone?: string; use?: string; cursor?: string } = {}
+  ) => {
+    const params = new URLSearchParams({ q, genre, limit: String(limit) });
+    for (const [name, value] of Object.entries(extra)) {
+      if (value) params.set(name, value);
+    }
+    return apiRequest<{
+      query: string;
+      provider: string;
+      tracks: MusicTrack[];
+      cursor: string;
+      more: boolean;
+      total: number | null;
+      filtered_out: number;
+      preview_playback: boolean;
+    }>(`/music/search?${params.toString()}`);
+  },
+  musicFilters: () => apiRequest<MusicFilters>("/music/filters"),
+  musicTrack: (id: string) =>
+    apiRequest<{ track: MusicTrack }>(`/music/tracks/${encodeURIComponent(id)}`),
+  musicSimilar: (id: string, limit = 20, cursor = "") =>
+    apiRequest<{ tracks: MusicTrack[]; cursor: string; more: boolean; filtered_out: number }>(
+      `/music/tracks/${encodeURIComponent(id)}/similar?limit=${limit}&cursor=${encodeURIComponent(cursor)}`
+    ),
+  musicGenres: () => apiRequest<{ genres: Array<{ id: string; name: string; image_url: string }> }>("/music/genres"),
+  copyrightPolicy: () =>
+    apiRequest<{
+      statement: string;
+      statement_version: string;
+      max_clip_seconds: number;
+      library_optional: boolean;
+      original_audio_preserved: boolean;
+      automatic_blocking: boolean;
+      claims_actions: string[];
+      notes: string[];
+    }>("/copyright/policy"),
+  fileCopyrightClaim: (body: {
+    target_type: "post" | "story";
+    target_id: number;
+    claimant_name: string;
+    claimant_contact: string;
+    reason: string;
+    good_faith: boolean;
+  }) => apiRequest<{ ok: boolean; claim: { id: number; status: string } }>("/copyright/claims", json(body)),
   post: (body: Record<string, unknown>) => apiRequest<{ post: Post }>("/posts", json(body)),
   deletePost: (id: number) => apiRequest<{ ok: boolean }>(`/posts/${id}`, { method: "DELETE" }),
   react: (id: number, kind: string) => apiRequest<{ ok: boolean; state: ReactionState }>(`/posts/${id}/reaction`, json({ kind })),
@@ -449,7 +783,27 @@ export const api = {
   comment: (id: number, body: string) => apiRequest<{ comment: number }>(`/posts/${id}/comments`, json({ body })),
   deleteComment: (id: number) => apiRequest<{ ok: boolean }>(`/comments/${id}`, { method: "DELETE" }),
   stories: () => apiRequest<{ items: Story[] }>("/stories"),
-  createStory: (body: { body: string; media_url?: string }) => apiRequest<{ story: Story }>("/stories", json(body)),
+  createStory: (body: {
+    body: string;
+    media_url?: string;
+    media_kind?: "image" | "video";
+    rights_declared?: boolean;
+    music?: {
+      track_id: string;
+      title?: string;
+      artists?: string;
+      start_seconds: number;
+      end_seconds: number;
+    } | null;
+  }) => apiRequest<{ story: Story }>("/stories", json(body)),
+  uploadStoryMedia: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return apiRequest<{ media_key: string; media_kind: "image" | "video" }>("/uploads/story-media", {
+      method: "POST",
+      body: form
+    });
+  },
   uploadImage: (file: File) => {
     const form = new FormData();
     form.append("file", file);
@@ -482,7 +836,9 @@ export const api = {
   seen: () => apiRequest<{ ok: boolean }>("/notifications/seen", { method: "POST" }),
   missions: () => apiRequest<{ snapshot: MissionSnapshot; balance: number }>("/missions"),
   claim: (key: string) => apiRequest<{ credits: number; balance: number }>(`/missions/${key}/claim`, { method: "POST" }),
-  wallet: () => apiRequest<{ balance: number; ledger: Array<{ id: number; reason: string; amount: number; balance_after: number; reference: string; created_at: string }> }>("/wallet"),
+  wallet: () => apiRequest<WalletPayload>("/wallet"),
+  adStart: () => apiRequest<{ ok: boolean; token: string }>("/cuenta/anuncio/iniciar", { ...json({ csrf_token: getCsrf() }), root: true }),
+  adClaim: (token: string) => apiRequest<{ ok: boolean; credits: number; balance: number }>("/cuenta/anuncio/cobrar", { ...json({ csrf_token: getCsrf(), token }), root: true }),
   plans: () => apiRequest<{ items: Plan[]; checkout_enabled: boolean; payment_mode: string; provider_authorized: boolean }>("/plans"),
   checkout: (code: string) => apiRequest<{ url: string }>(`/plans/${code}/checkout`, { method: "POST" }),
   reseller: () => apiRequest<ResellerPayload>("/reseller"),
@@ -497,7 +853,7 @@ export const api = {
   revokeResellerKey: (id: number) => apiRequest<{ ok: boolean; license: ResellerLicense }>(`/reseller/keys/${id}/revoke`, { method: "POST" }),
   history: () => apiRequest<HistoryPayload>("/history"),
   rewards: () => apiRequest<{ items: Reward[]; redemptions: Array<{ id: number; item_id: number; cost_credits: number; status: string; created_at: string }>; balance: number | null }>("/rewards"),
-  redeem: (id: number, key: string) => apiRequest<{ balance: number; item: Reward; already_processed?: boolean }>(`/rewards/${id}/redeem`, json({ idempotency_key: key })),
+  redeem: (id: number, key: string) => apiRequest<{ balance: number; item?: Reward; redemption_id?: number; already_processed?: boolean }>(`/rewards/${id}/redeem`, json({ idempotency_key: key })),
   spaces: (params: { kind?: string; q?: string; category?: string } = {}) => {
     const query = new URLSearchParams();
     if (params.kind) query.set("kind", params.kind);
@@ -567,7 +923,7 @@ export const api = {
 };
 
 export const asset = (name: string) => `${import.meta.env.BASE_URL}assets/stitch/${name}`;
-export const uploadAsset = (path: string) => path || "";
+export const uploadAsset = (path: string) => (path ? toBackendUrl(path) : "");
 export const avatarFor = (user?: Partial<User> | null, seed = 1) => {
   const raw = user?.avatar || "";
   if (raw.startsWith("/") || raw.startsWith("http") || raw.startsWith("data:")) return raw;

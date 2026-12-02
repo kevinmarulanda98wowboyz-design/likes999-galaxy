@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import os
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -26,8 +27,18 @@ from .db import ClipWeekWinner, PostLike, SocialPost, User
 
 logger = logging.getLogger(__name__)
 
-#: Duracion maxima de un clip, en segundos. Es el "corto" del pedido: 30 s.
-CLIP_MAX_SECONDS = 30
+#: Duracion maxima de un clip propio, en segundos (M123: 60 s, ya editado y con
+#: su audio original). El limite se declara en el cliente y se guarda; el
+#: servidor no recodifica ni reemplaza la pista de audio.
+def _env_int(name: str, default: int) -> int:
+    try:
+        value = int(os.environ.get(name, ""))
+    except (TypeError, ValueError):
+        return default
+    return value if value > 0 else default
+
+
+CLIP_MAX_SECONDS = _env_int("LIKES999_MAX_CLIP_SECONDS", 60)
 #: Cuanto dura el pase del ganador. Una semana: hasta que se cierre la siguiente.
 CLIP_PASS_DAYS = 7
 

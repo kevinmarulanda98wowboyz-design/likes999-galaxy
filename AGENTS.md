@@ -1202,3 +1202,17 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     general: un bloque decorativo degrada **el bloque**, no la superficie. Esto
     no toca la invariante central (el podio solo lee actividad ya medida; no
     confirma ni despacha nada).
+
+## Migrar antes de crear (Fase M120)
+
+- **F-M120-1 — `init_db()` corría `create_all` antes que Alembic.** Una
+  migración que crea una tabla (`post_media`, `post_music`) chocaba con la
+  tabla que `create_all` acababa de crear: `table post_media already exists` y
+  el contenedor en bucle de reinicio. Ahora `apply_migrations` va **antes** de
+  `init_db()`; `create_all` queda como no-op y el DDL lo hace una sola vez.
+  Pruebas: `tests/test_m93_media_and_migrations.py::test_migrar_antes_de_create_all_no_choca`.
+- **Producción necesitó `alembic stamp head` una vez** porque su esquema ya
+  tenía las tablas (las creó `create_all` antes de morir). Se verificó con
+  `compare_metadata`: la única diferencia era la FK
+  `api_clients.owner_user_id`, preexistente y documentada (SQLite no puede
+  añadir una FK sin reconstruir la tabla), ajena a M120.

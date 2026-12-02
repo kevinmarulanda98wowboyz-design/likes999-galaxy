@@ -39,6 +39,17 @@ services:
       # Only set true when a reverse proxy you control always rewrites
       # X-Forwarded-For. Left false, a spoofed header cannot reset rate limits.
       LIKES999_TRUST_FORWARDED_FOR: "${LIKES999_TRUST_FORWARDED_FOR:-false}"
+      # --- Biblioteca musical opcional (M122) ---------------------------
+      # El proveedor musical se elige por PRESENCIA de la clave, no por
+      # LIKES999_PROVIDER (esa variable gobierna el envio de likes). Con la
+      # clave puesta, /api/v2/music/status responde provider="uncommon_ear".
+      # Sin clave la biblioteca falla en cerrado y el editor sigue pudiendo
+      # publicar con el audio original del video.
+      UNCOMMON_EAR_API_KEY: "${UNCOMMON_EAR_API_KEY:-}"
+      # Alias con prefijo del proyecto, aceptado por el adaptador.
+      LIKES999_UNCOMMON_EAR_API_KEY: "${LIKES999_UNCOMMON_EAR_API_KEY:-}"
+      LIKES999_UNCOMMON_EAR_API_BASE: "${LIKES999_UNCOMMON_EAR_API_BASE:-https://api.uncommonear.com}"
+      LIKES999_MUSIC_TIMEOUT_SECONDS: "${LIKES999_MUSIC_TIMEOUT_SECONDS:-8}"
     volumes:
       - likes999-data:/data
     restart: unless-stopped

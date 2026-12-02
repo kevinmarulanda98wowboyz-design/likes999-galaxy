@@ -442,6 +442,8 @@ def _ad_modal() -> str:
         '<p class="sub">Tus Creditos Gratis te esperan: mira un video rapido de '
         f"{watch_s}s y suma <b>+{reward} creditos</b> a tu saldo.</p>"
         f'<p class="dim small">{limit_note}</p>'
+        '<p class="dim small">No hay proveedor de anuncios conectado: este '
+        "simulador no genera ingresos ni visualizaciones reales.</p>"
         '<button class="btn" type="button" id="cr-watch" style="margin-top:12px">'
         f"Ver anuncio (+{reward})</button>"
         '<div class="adplay" id="cr-player" hidden>'

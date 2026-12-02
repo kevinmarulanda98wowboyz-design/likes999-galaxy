@@ -502,3 +502,36 @@
     opacity: 0;
   }
 }
+
+.musicNote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 16px 10px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(230, 193, 105, 0.28);
+  background: rgba(230, 193, 105, 0.06);
+  color: var(--griid-text, #e8e5dd);
+  font-size: 0.78rem;
+}
+
+.musicNote span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.musicNote small {
+  color: rgba(232, 229, 221, 0.55);
+  font-size: 0.68rem;
+}
+
+.creditNote {
+  margin: 2px 16px 8px;
+  color: rgba(230, 193, 105, 0.8);
+  font-size: 11px;
+  line-height: 1.4;
+}

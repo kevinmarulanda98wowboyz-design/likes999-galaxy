@@ -1,0 +1,102 @@
+/* Lienzo de historia: el contenido manda; el cromo usa tokens de GRIID. */
+.canvas {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--griid-surface-lowest);
+  isolation: isolate;
+}
+
+.backdrop {
+  position: absolute;
+  inset: -28px;
+  background-position: center;
+  background-size: cover;
+  filter: blur(30px) brightness(0.32) saturate(1.1);
+  transform: scale(1.08);
+  z-index: 0;
+}
+
+.backdropFallback {
+  background: radial-gradient(120% 90% at 50% 20%, var(--griid-surface-high) 0%, var(--griid-surface-lowest) 70%);
+}
+
+.mediaWrap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+}
+
+.media {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: center;
+  background: transparent;
+  image-orientation: from-image;
+}
+
+.shade {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.18) 0%, transparent 28%, transparent 62%, rgba(0, 0, 0, 0.42) 100%);
+}
+
+.credit,
+.caption {
+  position: absolute;
+  z-index: 4;
+  left: 12px;
+  right: 12px;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.42);
+  color: #fff;
+  font: 500 11px/1.35 var(--griid-font-body);
+  backdrop-filter: blur(6px);
+}
+
+.credit {
+  bottom: 10px;
+  opacity: 0.9;
+}
+
+.caption {
+  bottom: 34px;
+  font: 600 13px/1.35 var(--griid-font-head);
+}
+
+.musicTag {
+  position: absolute;
+  z-index: 4;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 20px);
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.46);
+  color: #fff;
+  font: 600 11px/1.2 var(--griid-font-head);
+  backdrop-filter: blur(6px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.musicIcon {
+  color: var(--griid-primary);
+  font-size: 13px;
+}

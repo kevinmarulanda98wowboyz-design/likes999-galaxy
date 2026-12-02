@@ -354,6 +354,16 @@ export function ProfilePage() {
           <div className={styles.identity}>
             <div className={styles.avatarWrap} data-testid="profile-avatar">
               <GriidAvatar src={avatarFor(person)} alt={`Avatar de ${person.display_name}`} size={avatarSize} ring={person.is_verified ? "gold" : "muted"} />
+              {isOwner ? (
+                <Link
+                  to="/crear/historia"
+                  className={styles.storyAdd}
+                  aria-label="Añadir historia"
+                  data-testid="profile-add-story"
+                >
+                  <Icon name="add" size={18} />
+                </Link>
+              ) : null}
             </div>
             <h1 className={styles.name}>
               {person.display_name}

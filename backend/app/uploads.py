@@ -42,7 +42,15 @@ MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 #: Tamano maximo para un clip de video. Mas holgado que la imagen, pero acotado:
 #: 30 segundos de un movil rondan los 10-25 MB, y el disco de Render Free es
 #: efimero y compartido.
-MAX_VIDEO_BYTES = 25 * 1024 * 1024
+def _env_int(name: str, default: int) -> int:
+    try:
+        value = int(os.environ.get(name, ""))
+    except (TypeError, ValueError):
+        return default
+    return value if value > 0 else default
+
+
+MAX_VIDEO_BYTES = _env_int("LIKES999_MAX_VIDEO_MB", 60) * 1024 * 1024
 
 #: Firma (magic bytes) -> extension canonica. Es la unica fuente de verdad del
 #: tipo: el ``Content-Type`` y la extension que manda el cliente se ignoran.
@@ -398,6 +406,83 @@ def store_story_image(
             pass
         raise StorageError() from exc
     return story_media_key(owner_id, filename)
+
+
+def detect_story_media(data: bytes) -> tuple[str, str] | None:
+    """Devuelve ``(kind, extension)`` de una historia: imagen o video."""
+    image = detect_image_type(data)
+    if image:
+        return "image", image
+    video = detect_video_type(data)
+    if video:
+        return "video", video
+    return None
+
+
+def store_story_media(
+    data: bytes, *, raw_name: str, owner_id: int, upload_dir: Path | None = None
+) -> tuple[str, str]:
+    """Guarda imagen o video de historia y devuelve ``(clave_firmada, kind)``.
+
+    Mismo namespace privado que las imagenes: el video tampoco se sirve por
+    ``/static/uploads``; solo lo entrega el endpoint autenticado de historias.
+    """
+    target_dir = upload_dir or STORY_UPLOADS_DIR
+    if not data:
+        raise UploadError("vacio", "El archivo llego vacio.")
+    detected = detect_story_media(data)
+    if detected is None:
+        raise UploadError(
+            "formato_no_soportado",
+            "La historia admite una imagen JPG, PNG, GIF o WebP, o un video MP4/WebM.",
+        )
+    kind, extension = detected
+    limit = MAX_VIDEO_BYTES if kind == "video" else MAX_UPLOAD_BYTES
+    if len(data) > limit:
+        raise UploadError(
+            "demasiado_grande",
+            f"El archivo supera {limit // (1024 * 1024)} MB.",
+        )
+    filename = f"{safe_stem(raw_name)}-{secrets.token_hex(8)}.{extension}"
+    _write(data, filename=filename, upload_dir=target_dir)
+    try:
+        os.chmod(target_dir / filename, 0o600)
+    except OSError as exc:
+        try:
+            (target_dir / filename).unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise StorageError() from exc
+    return story_media_key(owner_id, filename), kind
+
+
+_MEDIA_TYPES = {
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "png": "image/png",
+    "gif": "image/gif",
+    "webp": "image/webp",
+    "mp4": "video/mp4",
+    "webm": "video/webm",
+    "ogv": "video/ogg",
+}
+
+
+def media_type_for_path(path: Path) -> str:
+    """``Content-Type`` segun la extension ya validada por magic bytes."""
+    return _MEDIA_TYPES.get(path.suffix.lower().lstrip("."), "application/octet-stream")
+
+
+def detect_story_media_from_path(path: Path | None) -> str | None:
+    """Tipo de una historia ya guardada, leido de sus magic bytes."""
+    if path is None or not path.is_file():
+        return None
+    try:
+        head = path.read_bytes()[:12]
+    except OSError:
+        return None
+    detected = detect_story_media(head)
+    return detected[0] if detected else None
 
 
 def store_video(data: bytes, *, raw_name: str, upload_dir: Path) -> str:

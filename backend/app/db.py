@@ -585,6 +585,17 @@ class SocialPost(Base):
     #: publicar en tu panel no equivale a difundirlo a todo el sitio.
     allow_feed_publish: Mapped[bool] = mapped_column(default=False)
 
+    # --- M123: derechos de autor sobre video propio --- #
+    #: Momento en que el autor declaro tener autorizacion para el video y su
+    #: musica. ``None`` = no lo declaro (solo valido para contenido sin video).
+    rights_declared_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    #: Silenciado por moderacion tras una reclamacion. No se borra el video.
+    audio_muted: Mapped[bool] = mapped_column(default=False)
+    #: Restringido por moderacion (visible solo para el autor y moderacion).
+    restricted: Mapped[bool] = mapped_column(default=False)
+
     # --- M94: media y clips --- #
     #: URL de la imagen adjunta (``/static/uploads/...``). Vacia = sin imagen.
     #: El feed la pinta a sangre (full-bleed) para separar visualmente los posts.
@@ -637,10 +648,91 @@ class SocialPost(Base):
             "clip_poster_url": self.clip_poster_url or "",
             "clip_week": self.clip_week or "",
             "clip_winner": bool(self.clip_winner),
+            "rights_declared_at": (
+                self.rights_declared_at.isoformat() if self.rights_declared_at else None
+            ),
+            "audio_muted": bool(self.audio_muted),
+            "restricted": bool(self.restricted),
             "archived_at": self.archived_at.isoformat() if self.archived_at else None,
             "archived_by_id": self.archived_by_id,
             "archived_reason": self.archived_reason or "",
         }
+
+
+class PostMedia(Base):
+    """Una pieza multimedia de una publicacion (M120).
+
+    Las publicaciones antiguas guardan su imagen en ``social_posts.media_url``;
+    esta tabla es aditiva, de modo que el feed puede leer las dos formas sin
+    migrar ni reescribir filas. ``position`` fija el orden de presentacion y
+    ``position == 0`` es la portada, que es la que se copia a ``media_url`` para
+    los consumidores que aun no conocen la lista.
+    """
+
+    __tablename__ = "post_media"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("social_posts.id"), index=True)
+    #: Ruta interna (``/static/uploads/...``). Nunca una URL externa.
+    url: Mapped[str] = mapped_column(String(255), default="")
+    #: ``image`` o ``video``. El feed elige el reproductor segun este campo.
+    kind: Mapped[str] = mapped_column(String(16), default="image")
+    #: Orden estable dentro de la publicacion. 0 = portada.
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    #: Dimensiones reales en pixeles. Nulas en filas antiguas: el feed las
+    #: mide al cargar en vez de inventar una proporcion.
+    width: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    height: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+    __table_args__ = (
+        Index("uq_post_media_position", "post_id", "position", unique=True),
+    )
+
+
+class PostMusic(Base):
+    """Uso musical declarado por una publicacion (M120).
+
+    Se guarda el identificador del proveedor y la ventana elegida para poder
+    rendir cuentas de la licencia. ``license_status`` solo pasa a
+    ``catalog_verified`` cuando el backend confirmo la pista contra el catalogo;
+    no se marca como autorizada por el simple hecho de que el cliente la envie.
+    """
+
+    __tablename__ = "post_music"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(
+        ForeignKey("social_posts.id"), index=True, unique=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    provider: Mapped[str] = mapped_column(String(32), default="epidemic_sound")
+    track_id: Mapped[str] = mapped_column(String(64), default="")
+    title: Mapped[str] = mapped_column(String(200), default="")
+    artists: Mapped[str] = mapped_column(String(200), default="")
+    start_seconds: Mapped[int] = mapped_column(Integer, default=0)
+    end_seconds: Mapped[int] = mapped_column(Integer, default=0)
+    #: ``catalog_verified`` (el backend encontro la pista) o ``unverified``.
+    license_status: Mapped[str] = mapped_column(String(24), default="unverified")
+    #: ``preview_only`` cuando el proveedor no autoriza descarga ni uso completo.
+    usage_scope: Mapped[str] = mapped_column(String(24), default="metadata_only")
+    license_id: Mapped[str] = mapped_column(String(32), default="")
+    license_name: Mapped[str] = mapped_column(String(64), default="")
+    license_url: Mapped[str] = mapped_column(String(255), default="")
+    terms_commercial: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    terms_credit: Mapped[str] = mapped_column(String(16), default="")
+    terms_share_alike: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    attribution: Mapped[str] = mapped_column(String(32), default="")
+    credit_line: Mapped[str] = mapped_column(String(255), default="")
+    source_page: Mapped[str] = mapped_column(String(255), default="")
+    page_url: Mapped[str] = mapped_column(String(255), default="")
+    preview_url: Mapped[str] = mapped_column(String(500), default="")
+    original_url: Mapped[str] = mapped_column(String(500), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
 
 
 class Follow(Base):
@@ -1378,11 +1470,96 @@ class Story(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     body: Mapped[str] = mapped_column(String(280), default="")
     media_url: Mapped[str] = mapped_column(String(255), default="")
+    media_kind: Mapped[str] = mapped_column(String(8), default="image")
+    #: M123: declaracion de derechos para video propio y efectos de moderacion.
+    rights_declared_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    audio_muted: Mapped[bool] = mapped_column(default=False)
+    restricted: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, index=True
     )
     expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), index=True)
     deleted_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class StoryMusic(Base):
+    """Musica autorizada de una historia. Una pista por historia."""
+
+    __tablename__ = "story_music"
+
+    story_id: Mapped[int] = mapped_column(ForeignKey("stories.id"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    provider: Mapped[str] = mapped_column(String(32), default="epidemic_sound")
+    track_id: Mapped[str] = mapped_column(String(64))
+    title: Mapped[str] = mapped_column(String(200), default="")
+    artists: Mapped[str] = mapped_column(String(200), default="")
+    start_seconds: Mapped[int] = mapped_column(default=0)
+    end_seconds: Mapped[int] = mapped_column(default=0)
+    license_status: Mapped[str] = mapped_column(String(32), default="catalog_verified")
+    usage_scope: Mapped[str] = mapped_column(String(32), default="catalog")
+    license_id: Mapped[str] = mapped_column(String(32), default="")
+    license_name: Mapped[str] = mapped_column(String(64), default="")
+    license_url: Mapped[str] = mapped_column(String(255), default="")
+    terms_commercial: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    terms_credit: Mapped[str] = mapped_column(String(16), default="")
+    terms_share_alike: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    attribution: Mapped[str] = mapped_column(String(32), default="")
+    credit_line: Mapped[str] = mapped_column(String(255), default="")
+    source_page: Mapped[str] = mapped_column(String(255), default="")
+    page_url: Mapped[str] = mapped_column(String(255), default="")
+    preview_url: Mapped[str] = mapped_column(String(500), default="")
+    original_url: Mapped[str] = mapped_column(String(500), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+
+class VideoRightsDeclaration(Base):
+    """Declaracion del autor de que puede usar el video y su musica (M123).
+
+    Se guarda por separado del post porque es una afirmacion con fecha, version
+    del texto y direccion IP, no un booleano suelto: si hay una reclamacion, la
+    moderacion necesita saber que acepto el autor y cuando.
+    """
+
+    __tablename__ = "video_rights_declarations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    target_type: Mapped[str] = mapped_column(String(16), default="post")
+    target_id: Mapped[int] = mapped_column(Integer, index=True)
+    statement_version: Mapped[str] = mapped_column(String(16), default="")
+    accepted: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+
+
+class CopyrightClaim(Base):
+    """Reclamacion de derechos sobre una publicacion o historia (M123).
+
+    Nunca se aplica sola: entra como ``recibida`` y la resuelve una persona.
+    """
+
+    __tablename__ = "copyright_claims"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    target_type: Mapped[str] = mapped_column(String(16), default="post")
+    target_id: Mapped[int] = mapped_column(Integer, index=True)
+    claimant_name: Mapped[str] = mapped_column(String(120), default="")
+    claimant_contact: Mapped[str] = mapped_column(String(200), default="")
+    reason: Mapped[str] = mapped_column(String(1000), default="")
+    good_faith: Mapped[bool] = mapped_column(default=False)
+    status: Mapped[str] = mapped_column(String(24), default="recibida", index=True)
+    resolution_note: Mapped[str] = mapped_column(String(500), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    resolved_at: Mapped[dt.datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
 
@@ -2004,6 +2181,7 @@ def _apply_lightweight_migrations() -> None:
     _migrate_post_engagement_tables()
     _migrate_moderation_tables()
     _migrate_password_reset_table()
+    _migrate_video_rights()
 
 
 #: Columnas que el perfil (M88) anade a ``users``. Mismo contrato que las de
@@ -2220,6 +2398,38 @@ def _migrate_moderation_tables() -> None:
     if ModerationAction.__table__.name not in names:
         ModerationAction.__table__.create(bind=_engine, checkfirst=True)
         logger.info("Migracion M105: creada tabla %s", ModerationAction.__table__.name)
+
+
+_VIDEO_RIGHTS_COLUMNS: dict[str, str] = {
+    "rights_declared_at": "DATETIME",
+    "audio_muted": "BOOLEAN NOT NULL DEFAULT 0",
+    "restricted": "BOOLEAN NOT NULL DEFAULT 0",
+}
+
+
+def _migrate_video_rights() -> None:
+    """Anade derechos de autor sobre video propio a una base existente (M123).
+
+    Dos columnas por tabla y dos tablas nuevas. No borra ni reescribe nada: las
+    filas historicas quedan sin declaracion y sin moderar, que es la verdad.
+    """
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    names = set(inspector.get_table_names())
+    for table in ("social_posts", "stories"):
+        if table not in names:
+            continue
+        existing = {col["name"] for col in inspector.get_columns(table)}
+        for column, ddl in _VIDEO_RIGHTS_COLUMNS.items():
+            if column not in existing:
+                with _engine.begin() as conn:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+                logger.info("Migracion M123: anadida columna %s.%s", table, column)
+    for model in (VideoRightsDeclaration, CopyrightClaim):
+        if model.__tablename__ not in names:
+            model.__table__.create(bind=_engine, checkfirst=True)
+            logger.info("Migracion M123: creada tabla %s", model.__tablename__)
 
 
 def _migrate_password_reset_table() -> None:

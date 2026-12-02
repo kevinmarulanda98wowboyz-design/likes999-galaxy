@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import sqlite3
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app import auto_migrations, uploads
+
+ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 from app.main import app
 
 
@@ -125,6 +128,62 @@ def test_apply_migrations_con_sello_hace_upgrade(tmp_path):
     auto_migrations.apply_migrations(engine, url)
     # Ya tiene sello: el segundo paso vuelve por ``upgrade`` (no-op).
     assert auto_migrations.apply_migrations(engine, url) == "upgrade"
+
+
+def test_apply_migrations_recupera_una_base_sellada_atrasada(tmp_path):
+    """Regresion F-M120-1: la tabla nueva se crea una vez, no dos.
+
+    La base de produccion esta sellada en la revision anterior. Si la migracion
+    no corre antes de ``create_all``, el DDL choca con la tabla ya creada y el
+    arranque muere en bucle.
+    """
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import create_engine
+
+    url = f"sqlite:///{tmp_path / 'atrasada.db'}"
+    cfg = Config(str(ALEMBIC_INI))
+    cfg.set_main_option("sqlalchemy.url", url)
+    command.upgrade(cfg, "8edbbc3225dd")
+
+    engine = create_engine(url)
+    assert auto_migrations.apply_migrations(engine, url) == "upgrade"
+    with engine.connect() as connection:
+        tables = {
+            row[0]
+            for row in connection.exec_driver_sql(
+                "select name from sqlite_master where type='table'"
+            )
+        }
+        version = connection.exec_driver_sql(
+            "select version_num from alembic_version"
+        ).fetchone()[0]
+        columns = {
+            row[1] for row in connection.exec_driver_sql("pragma table_info(stories)")
+        }
+    assert "story_music" in tables
+    assert "media_kind" in columns
+    assert version == "e7b4c2d9a1f0"  # head de M123
+
+
+def test_migrar_antes_de_create_all_no_choca(tmp_path):
+    """El orden del arranque: migrar y despues crear lo que falte."""
+    from sqlalchemy import create_engine
+
+    from app import db as db_module
+
+    url = f"sqlite:///{tmp_path / 'orden.db'}"
+    engine = create_engine(url, connect_args={"check_same_thread": False})
+    assert auto_migrations.apply_migrations(engine, url) == "upgrade"
+    db_module.Base.metadata.create_all(engine)
+    with engine.connect() as connection:
+        names = {
+            row[0]
+            for row in connection.exec_driver_sql(
+                "select name from sqlite_master where type='table'"
+            )
+        }
+    assert {"post_media", "post_music", "social_posts"} <= names
 
 
 # --------------------------------------------------------------------------- #

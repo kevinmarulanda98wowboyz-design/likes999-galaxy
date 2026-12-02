@@ -361,7 +361,7 @@ export function HomePage() {
           <>
             <StoryRail
               stories={data.stories}
-              onCreate={user ? () => navigate("/crear/publicacion?tab=historia") : undefined}
+              onCreate={user ? () => navigate("/crear/historia") : undefined}
               onViewed={updateStory}
             />
 

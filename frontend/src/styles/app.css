@@ -65,7 +65,7 @@ h3 { font-size: 1.05rem; }
   font-style: normal;
   font-weight: 400;
   font-display: block;
-  src: url("/v2/assets/stitch/fonts/f64886609a22.woff2") format("woff2");
+  src: url("./stitch/fonts/f64886609a22.woff2") format("woff2");
 }
 .ms {
   font-family: "Material Symbols Outlined";

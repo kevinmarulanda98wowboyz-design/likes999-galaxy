@@ -1,6 +1,6 @@
-@font-face{font-family:'Outfit';src:url('/v2/assets/stitch/fonts/97312486bc63.woff2') format('woff2');font-weight:400 700;font-display:swap}
-@font-face{font-family:'Space Grotesk';src:url('/v2/assets/stitch/fonts/4ecc7e89b711.woff2') format('woff2');font-weight:500 700;font-display:swap}
-@font-face{font-family:'Material Symbols Outlined';src:url('/v2/assets/stitch/fonts/f64886609a22.woff2') format('woff2');font-weight:100 700;font-style:normal;font-display:block}
+@font-face{font-family:'Outfit';src:url('./stitch/fonts/97312486bc63.woff2') format('woff2');font-weight:400 700;font-display:swap}
+@font-face{font-family:'Space Grotesk';src:url('./stitch/fonts/4ecc7e89b711.woff2') format('woff2');font-weight:500 700;font-display:swap}
+@font-face{font-family:'Material Symbols Outlined';src:url('./stitch/fonts/f64886609a22.woff2') format('woff2');font-weight:100 700;font-style:normal;font-display:block}
 :root{
   --bg:#131315;--surface-lowest:#0e0e10;--surface-low:#1c1b1d;--surface:#201f21;--surface-high:#2a2a2c;--surface-highest:#353437;
   --text:#e5e1e4;--muted:#d8c3ad;--muted-2:#a08e7a;--gold:#ffc174;--gold-strong:#f59e0b;--cyan:#54ddfc;--violet:#d0bcff;--green:#7ee0ac;--danger:#ffb4ab;

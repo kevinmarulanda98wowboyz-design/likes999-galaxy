@@ -18,14 +18,21 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .db import Follow, SocialPost, User
+from .db import Follow, PostMedia, PostMusic, SocialPost, User
 from . import moderation
 
 #: Longitud maxima del cuerpo de una publicacion. Coincide con la columna.
+#: Tope de fotografias por publicacion. El feed las pinta como carrusel.
+MAX_POST_MEDIA = 10
+#: Ventana musical por defecto cuando el cliente no elige fragmento.
+MUSIC_DEFAULT_SECONDS = 30
+MUSIC_TRACKS_PER_DAY = 12
+
 MAX_POST_LENGTH = 500
 
 #: Cuantas publicaciones devuelve el feed de una vez.
@@ -85,6 +92,8 @@ def publish(
     rank_icon_url: object = "",
     allow_feed_publish: bool = True,
     media_url: object = "",
+    media_urls: list[object] | None = None,
+    music: dict | None = None,
     clip_url: object = "",
     clip_seconds: int = 0,
     clip_poster_url: object = "",
@@ -126,6 +135,26 @@ def publish(
     if media and clip:
         raise SocialError("media_ambigua", "Una publicacion lleva imagen o clip, no ambos.")
 
+    gallery: list[dict] = []
+    seen: set[str] = set()
+    for candidate in media_urls or []:
+        entry = _media_entry(candidate)
+        if entry is None or entry["url"] in seen:
+            continue
+        seen.add(entry["url"])
+        gallery.append(entry)
+    if len(gallery) > MAX_POST_MEDIA:
+        raise SocialError(
+            "demasiadas_imagenes",
+            f"Una publicacion admite hasta {MAX_POST_MEDIA} fotografias.",
+        )
+    if gallery and clip:
+        raise SocialError(
+            "media_ambigua", "Una publicacion lleva fotografias o clip, no ambos."
+        )
+    if gallery and not media:
+        media = gallery[0]["url"]
+
     post = SocialPost(
         user_id=user.id,
         body=text,
@@ -144,11 +173,110 @@ def publish(
         created_at=dt.datetime.now(dt.timezone.utc),
     )
     session.add(post)
+    session.flush()
+
+    for position, entry in enumerate(gallery):
+        session.add(
+            PostMedia(
+                post_id=post.id,
+                url=entry["url"],
+                kind="image",
+                position=position,
+                width=entry["width"],
+                height=entry["height"],
+            )
+        )
+
+    if music:
+        _check_music_quota(session, user.id)
+        verified = _verify_music(music)
+        session.add(
+            PostMusic(
+                post_id=post.id,
+                user_id=user.id,
+                provider=verified.get("provider") or "epidemic_sound",
+                track_id=verified["track_id"],
+                title=verified["title"],
+                artists=verified["artists"],
+                start_seconds=verified["start_seconds"],
+                end_seconds=verified["end_seconds"],
+                license_status=verified["license_status"],
+                usage_scope=verified["usage_scope"],
+                license_id=verified.get("license_id") or "",
+                license_name=verified.get("license_name") or "",
+                license_url=verified.get("license_url") or "",
+                terms_commercial=verified.get("terms_commercial"),
+                terms_credit=verified.get("terms_credit") or "",
+                terms_share_alike=verified.get("terms_share_alike"),
+                attribution=verified.get("attribution") or "",
+                credit_line=verified.get("credit_line") or "",
+                source_page=verified.get("source_page") or "",
+                page_url=verified.get("page_url") or "",
+                preview_url=verified.get("preview_url") or "",
+                original_url=verified.get("original_url") or "",
+            )
+        )
+
     if commit:
         session.commit()
     else:
         session.flush()
     return post
+
+
+def _check_music_quota(session, user_id: int) -> None:
+    """Tope diario de pistas por cuenta: la cuota la decide el servidor."""
+    since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)
+    used = (
+        session.query(PostMusic)
+        .filter(PostMusic.user_id == user_id, PostMusic.created_at >= since)
+        .count()
+    )
+    if used >= MUSIC_TRACKS_PER_DAY:
+        raise SocialError(
+            "musica_limite_diario",
+            f"Cada cuenta puede asociar {MUSIC_TRACKS_PER_DAY} pistas al dia.",
+        )
+
+
+def _verify_music(music: dict) -> dict:
+    """Valida la pista contra el catalogo antes de asociarla a la publicacion."""
+    from .music import service as music_service
+
+    try:
+        return music_service.verify_selection(music)
+    except music_service.SelectionError as exc:
+        raise SocialError(exc.code, exc.message) from None
+
+
+MAX_MEDIA_SIDE = 20000
+
+
+def _media_entry(candidate: object) -> dict[str, Any] | None:
+    """Normaliza una pieza de galeria: cadena antigua u objeto con dimensiones.
+
+    Las dimensiones son opcionales y solo se aceptan si son enteros positivos
+    plausibles; si no, quedan ``None`` y el feed mide al cargar. Nunca se
+    inventa una proporcion.
+    """
+    if isinstance(candidate, dict):
+        url = _internal_media(candidate.get("url") or candidate.get("src"))
+        width = candidate.get("width")
+        height = candidate.get("height")
+    else:
+        url = _internal_media(candidate)
+        width = height = None
+    if not url:
+        return None
+
+    def _side(value: object) -> int | None:
+        try:
+            number = int(value)  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            return None
+        return number if 0 < number <= MAX_MEDIA_SIDE else None
+
+    return {"url": url, "width": _side(width), "height": _side(height)}
 
 
 def _internal_media(value: object) -> str:
@@ -256,6 +384,9 @@ def feed(
             # pero sigue en la base (y en el panel de moderacion) para poder
             # rendir cuentas. ``include_archived`` es para esa vista interna.
             stmt = stmt.where(SocialPost.archived_at.is_(None))
+        # M123: una publicacion restringida tras una reclamacion deja de
+        # difundirse; el autor la sigue viendo en su panel.
+        stmt = stmt.where(SocialPost.restricted.is_(False))
     if official_only:
         stmt = stmt.join(User, User.id == SocialPost.user_id).where(
             User.is_verified.is_(True)

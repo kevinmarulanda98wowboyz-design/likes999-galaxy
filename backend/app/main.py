@@ -45,6 +45,7 @@ from .banners import DEVELOPER
 from .brand import BRAND
 from . import account_page
 from . import ads
+from . import adsense
 from . import antifraud
 from . import api_versioning
 from . import credits
@@ -258,19 +259,21 @@ def _startup() -> None:
     # Con varios workers ASGI el arranque corre una vez por worker: el candado
     # serializa el bootstrap para que dos no creen el esquema a la vez.
     with startup_lock():
-        init_db()
-        # Additive: creates admin_operators and adds platform_audit.operator_id
-        # on databases that predate the operator subsystem. Never recreates.
-        operators.ensure_schema(db_module._engine)
-
-        # Alembic tras ``init_db``: si la base nace vacia, ``create_all`` ya creo
-        # el esquema y Alembic solo sella la cabeza; si ya tenia sello, aplica lo
-        # que falte. Nunca recrea una tabla con datos (ver app.auto_migrations).
+        # Alembic antes de ``init_db``: ``create_all`` ya crea las tablas que
+        # falten, asi que si la migracion pendiente tambien las crea el arranque
+        # muere con "table already exists". Migrar primero deja que el DDL lo
+        # haga una sola vez y ``create_all`` queda como no-op. Nunca recrea una
+        # tabla con datos (ver app.auto_migrations).
         if settings.auto_migrate:
             from .auto_migrations import apply_migrations
 
             action = apply_migrations(db_module._engine, settings.database_url)
             logger.info("Alembic en el arranque: %s", action)
+
+        init_db()
+        # Additive: creates admin_operators and adds platform_audit.operator_id
+        # on databases that predate the operator subsystem. Never recreates.
+        operators.ensure_schema(db_module._engine)
 
         # Resolve the session factory at call time: tests rebind the engine, so a
         # module-level import would keep pointing at a stale engine.
@@ -421,7 +424,7 @@ _SECURITY_HEADERS = {
 }
 
 
-def _csp_header(nonce: str) -> str:
+def _csp_header(nonce: str, *, include_adsense: bool = False) -> str:
     """Content-Security-Policy for one response.
 
     ``script-src 'nonce-...'`` lets the one inline script of the public page run
@@ -434,17 +437,32 @@ def _csp_header(nonce: str) -> str:
     ``app.ads`` contributes the single ad host to ``script-src``, ``connect-src``,
     ``img-src`` and ``frame-src``. With ads off — the default — those sets are
     unchanged, so the policy stays ``default-src 'none'`` for every remote host.
+
+    AdSense is separate from Adsterra. Its loader is only emitted on public
+    content paths, and only those responses get the three Google ad hosts. The
+    nonce still authorises our inline script, so the policy never needs
+    ``unsafe-inline``.
     """
     ad = ads.ad_origins()
+    ad_sources = adsense.ADSENSE_CSP_SOURCES if include_adsense else ()
     img_base = "'self' data: https://cdn.jsdelivr.net"
     connect_base = "'self'"
 
     def src(directive: str, base: str) -> str:
-        extra = ad.get(directive, "")
-        return f"{base} {extra}".strip() if extra else base
+        parts = [base]
+        if ad.get(directive):
+            parts.append(ad[directive])
+        if ad_sources and directive in {"script-src", "img-src", "connect-src"}:
+            parts.extend(ad_sources)
+        return " ".join(dict.fromkeys(part for part in parts if part))
 
     script_extra = (" " + ad["script-src"]) if ad.get("script-src") else ""
-    frame_part = f"; frame-src {ad['frame-src']}" if ad.get("frame-src") else ""
+    if ad_sources:
+        script_extra += " " + " ".join(ad_sources)
+    frame_parts = [ad["frame-src"]] if ad.get("frame-src") else []
+    if ad_sources:
+        frame_parts.extend(ad_sources)
+    frame_part = f"; frame-src {' '.join(dict.fromkeys(frame_parts))}" if frame_parts else ""
 
     return (
         "default-src 'none'; "
@@ -495,7 +513,10 @@ async def _security_headers(request: Request, call_next):
         if name not in response.headers:
             response.headers[name] = value
     if "Content-Security-Policy" not in response.headers:
-        response.headers["Content-Security-Policy"] = _csp_header(nonce)
+        include_adsense = adsense.allowed_path(getattr(url, "path", "") if url else "")
+        response.headers["Content-Security-Policy"] = _csp_header(
+            nonce, include_adsense=include_adsense
+        )
 
     # HTML is never cached. Every page carries a per-response CSP nonce, so a
     # cached copy would ship a nonce that no longer matches the header and its
@@ -574,6 +595,17 @@ def robots_txt() -> Response:
         "Disallow: /openapi.json\n"
     )
     return Response(content=body, media_type="text/plain; charset=utf-8")
+
+
+@app.get("/ads.txt", response_class=Response, include_in_schema=False)
+def ads_txt() -> Response:
+    """Authorized digital sellers file for the AdSense publisher account."""
+    return Response(
+        content=(
+            "google.com, pub-4628365603985976, DIRECT, f08c47fec0942fa0\n"
+        ),
+        media_type="text/plain; charset=utf-8",
+    )
 
 
 @app.get("/health", response_model=HealthOut)
@@ -2984,6 +3016,7 @@ def public_profile_page(
         galaxy_app.app_shell(
             nonce=getattr(request.state, "csp_nonce", ""),
             user=_user_chip(request, session),
+            page="consulta",
             **_galaxy_uid_form(request),
         )
     )
@@ -3174,6 +3207,7 @@ def profiles_directory(
             csrf=csrf_token(token) if token else "",
             notifications=bell,
             unread=unread,
+            nonce=getattr(getattr(request, "state", None), "csp_nonce", ""),
         )
     )
 
@@ -5105,6 +5139,7 @@ def galaxy_submit_endpoint(
                 created_at="",
                 confirmed=False,
                 rejection_reason=exc.message,
+                nonce=getattr(getattr(request, "state", None), "csp_nonce", ""),
             ),
             status_code=exc.status_code,
         )
@@ -5142,6 +5177,7 @@ def galaxy_submit_endpoint(
             nickname=_nickname_for(row.uid),
             requests_today=public_portal.count_accepted_today(session, row.uid),
             requests_limit=settings.max_requests_per_uid_per_day,
+            nonce=getattr(getattr(request, "state", None), "csp_nonce", ""),
         )
     )
 

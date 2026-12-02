@@ -1,0 +1,36 @@
+.surface {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  container-type: size;
+  touch-action: none;
+}
+
+.item {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  max-width: 86%;
+  padding: 2px 6px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  line-height: 1.16;
+  font-family: var(--griid-font-head);
+  width: max-content;
+  max-width: 86%;
+  white-space: pre-wrap;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+  cursor: grab;
+  user-select: none;
+}
+
+.itemActive {
+  border-color: var(--griid-primary-container);
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.item:active {
+  cursor: grabbing;
+}

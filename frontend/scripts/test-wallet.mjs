@@ -123,11 +123,12 @@ test("la moneda flotante se monta una sola vez y se oculta en superficies inmers
   const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
   const coin = readFileSync(new URL("../src/features/wallet/WalletCoin.tsx", import.meta.url), "utf8");
   assert.equal((app.match(/<WalletCoin \/>/g) || []).length, 1);
-  assert.match(app, /path="wallet" element=\{<RequireAuth><WalletPage \/><\/RequireAuth>\}/);
-  assert.match(app, /path="historial".*tab=history/);
-  assert.match(app, /path="recompensas".*tab=rewards/);
-  assert.match(app, /path="misiones".*tab=earn/);
-  assert.match(app, /path="wallet\/retiro".*tab=info/);
+  assert.match(app, /path="wallet" element=\{<RequireAuth><StitchFrame page="billetera" \/><\/RequireAuth>\}/);
+  assert.match(app, /path="billetera" element=\{<RequireAuth><StitchFrame page="billetera" \/><\/RequireAuth>\}/);
+  assert.match(app, /path="historial" element=\{<RequireAuth><StitchFrame page="historial" \/><\/RequireAuth>\}/);
+  assert.match(app, /path="recompensas" element=\{<RequireAuth><StitchFrame page="recompensas" \/><\/RequireAuth>\}/);
+  assert.match(app, /path="misiones" element=\{<RequireAuth><StitchFrame page="misiones" \/><\/RequireAuth>\}/);
+  assert.match(app, /path="wallet\/retiro" element=\{<Navigate to="\/wallet" replace \/>\}/);
   for (const prefix of ["/wallet", "/historias", "/explorar", "/chat"]) {
     assert.ok(coin.includes(`"${prefix}"`), `la moneda debe ocultarse en ${prefix}`);
   }
@@ -157,4 +158,22 @@ test("la billetera conecta las APIs reales y no usa un saldo de frontend", () =>
   assert.doesNotMatch(page, /localStorage/);
   assert.doesNotMatch(page, /row\.reference/);
   assert.match(page, /provider_configured|provider_note/);
+});
+
+test("la billetera Stitch está montada con datos reales y sin valores de ejemplo", () => {
+  const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+  const frame = readFileSync(new URL("../src/components/StitchFrame.tsx", import.meta.url), "utf8");
+  const bridge = readFileSync(new URL("../public/assets/stitch/bridge.js", import.meta.url), "utf8");
+  const rewards = readFileSync(new URL("../src/stitch/recompensas.html", import.meta.url), "utf8");
+  for (const route of ["billetera", "misiones", "historial", "recompensas"]) {
+    assert.match(app, new RegExp(`path="${route}" element=\\{<RequireAuth><StitchFrame page="${route}" \\/>\\</RequireAuth>\\}`));
+  }
+  assert.match(frame, /stitch:reward-redeem/);
+  assert.match(frame, /api\.rewards\(\)/);
+  assert.match(frame, /stitch:rewards/);
+  assert.match(bridge, /function applyRewards/);
+  assert.match(bridge, /data-reward-redeem/);
+  assert.match(rewards, /id="rewards-list"/);
+  assert.doesNotMatch(rewards, /14,850|12345678|bonus de primera recarga/i);
+  assert.doesNotMatch(bridge, /USD|\$0\.00/);
 });

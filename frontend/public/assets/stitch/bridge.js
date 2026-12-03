@@ -230,17 +230,17 @@
       if (text === "@kevin999") el.textContent = user ? "@" + (user.handle || "griid") : "@invitado";
     });
     document.querySelectorAll("[data-wallet-balance]").forEach(function (span) {
-      span.textContent = user ? (Number(user.credits || 0)).toLocaleString("es-CO") + " FF" : "— FF";
+      span.textContent = user ? (Number(user.credits || 0)).toLocaleString("es-CO") + " GRIID" : "— GRIID";
     });
     document.querySelectorAll("span").forEach(function (span) {
       if (span.hasAttribute("data-wallet-balance")) return;
-      if (!/^[\d,.]+ (FF|GRIID PTS|PTS)$/.test((span.textContent || "").trim())) return;
+      if (!/^[\d,.]+ (GRIID|GRIID PTS|PTS)$/.test((span.textContent || "").trim())) return;
       span.textContent = user
-        ? (Number(user.credits || 0)).toLocaleString("es-CO") + " FF"
-        : "— FF";
+        ? (Number(user.credits || 0)).toLocaleString("es-CO") + " GRIID"
+        : "— GRIID";
     });
     document.querySelectorAll("[data-wallet-usd]").forEach(function (node) {
-      node.textContent = user ? "≈ $" + (Number(user.credits || 0) / 100).toFixed(2) + " USD" : "≈ $0.00 USD";
+      node.textContent = "Créditos GRIID";
     });
   }
 
@@ -583,15 +583,78 @@
     });
     list.innerHTML = html || '<div class="rounded-xl bg-surface-container p-6 text-center text-on-surface-variant font-body-md text-body-md">No hay misiones disponibles para tu cuenta ahora mismo.</div>';
   }
+  function applyRewards(data) {
+    if (!data) return;
+    if (typeof data.balance === "number") applyWallet({ balance: data.balance });
+    var list = document.getElementById("rewards-list");
+    var status = document.getElementById("rewards-status");
+    var redemptions = document.getElementById("redemptions-list");
+    var items = Array.isArray(data.items) ? data.items : [];
+    if (status) status.textContent = items.length ? items.length + " disponibles" : "Sin recompensas activas";
+    if (list) {
+      if (!items.length) {
+        list.innerHTML = '<div class="rounded-xl bg-surface-container p-5 text-center font-body-sm text-body-sm text-on-surface-variant">El catálogo no tiene recompensas activas ahora mismo.</div>';
+      } else {
+        var balance = Number(data.balance || 0);
+        list.innerHTML = items.map(function (item) {
+          var stock = Number(item.stock);
+          var soldOut = stock === 0;
+          var canBuy = Boolean(item.active) && !soldOut && balance >= Number(item.cost_credits || 0);
+          var stockText = stock < 0 ? "Disponible" : stock === 0 ? "Agotado" : stock + " disponibles";
+          var button = canBuy
+            ? '<button data-reward-redeem="' + Number(item.id) + '" type="button" class="px-3.5 py-1.5 rounded-full bg-primary text-on-primary font-label-md text-label-md font-bold active:scale-95 transition-all shrink-0">Canjear</button>'
+            : '<span class="px-3.5 py-1.5 rounded-full bg-surface-container-high text-on-surface-variant font-label-md text-label-md font-bold shrink-0">' + (soldOut ? "Agotado" : "Saldo insuficiente") + '</span>';
+          return '<div class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-surface-container shadow-md">' +
+            '<div class="min-w-0"><p class="font-headline-sm text-[14px] text-on-surface font-semibold truncate">' + escapeHtml(item.name || "Recompensa") + '</p>' +
+            '<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-2">' + escapeHtml(item.description || "Recompensa GRIID") + '</p>' +
+            '<p class="font-label-sm text-label-sm text-primary mt-1">' + Number(item.cost_credits || 0).toLocaleString("es-CO") + ' GRIID · ' + escapeHtml(stockText) + '</p></div>' + button + '</div>';
+        }).join("");
+      }
+    }
+    if (redemptions) {
+      var rows = Array.isArray(data.redemptions) ? data.redemptions : [];
+      redemptions.innerHTML = rows.length
+        ? rows.map(function (row) {
+            var date = row.created_at ? new Date(row.created_at).toLocaleDateString("es-CO", { day: "2-digit", month: "short", year: "numeric" }) : "";
+            return '<div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-surface-container-low"><span class="font-body-sm text-body-sm text-on-surface">Canje #' + Number(row.item_id) + '</span><span class="font-label-sm text-label-sm text-on-surface-variant">' + escapeHtml(date) + '</span><span class="font-label-sm text-label-sm text-primary">-' + Number(row.cost_credits || 0).toLocaleString("es-CO") + ' GRIID</span></div>';
+          }).join("")
+        : '<div class="rounded-xl bg-surface-container p-4 text-center font-body-sm text-body-sm text-on-surface-variant">Aún no has canjeado recompensas.</div>';
+    }
+  }
+
+
+
+  var WALLET_REASON_LABELS = {
+    welcome_bonus: "Bono de bienvenida",
+    ad_reward: "Anuncio recompensado",
+    mission_reward: "Misión completada",
+    reward_redemption: "Canje de recompensa",
+    free_send: "Solicitud de likes",
+    free_send_reversal: "Reembolso de solicitud",
+    referral_bonus: "Bono por referido",
+    referral_commission: "Comisión por referido"
+  };
+
+  function walletReason(reason) {
+    var key = String(reason || "").trim();
+    if (!key) return "Movimiento GRIID";
+    return WALLET_REASON_LABELS[key] || key.replace(/_/g, " ");
+  }
 
   function applyWallet(wallet) {
     if (!wallet) return;
     var balance = Number(wallet.balance || 0);
     document.querySelectorAll("[data-wallet-balance]").forEach(function (span) {
-      span.textContent = balance.toLocaleString("es-CO") + " FF";
+      span.textContent = balance.toLocaleString("es-CO") + " GRIID";
     });
     document.querySelectorAll("[data-wallet-usd]").forEach(function (node) {
-      node.textContent = "≈ $" + (balance / 100).toFixed(2) + " USD";
+      node.textContent = "Créditos GRIID";
+    });
+    document.querySelectorAll("[data-wallet-earned]").forEach(function (node) {
+      node.textContent = Number(wallet.earned_total || 0).toLocaleString("es-CO");
+    });
+    document.querySelectorAll("[data-wallet-count]").forEach(function (node) {
+      node.textContent = Number(wallet.ledger_count || 0).toLocaleString("es-CO");
     });
     var ledger = document.getElementById("wallet-ledger");
     if (!ledger) return;
@@ -604,9 +667,9 @@
       var amount = Number(row.amount || 0);
       var date = row.created_at ? new Date(row.created_at).toLocaleDateString("es-CO", { day: "2-digit", month: "short", year: "numeric" }) : "";
       return '<article class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-surface-container shadow-sm">' +
-        '<div class="min-w-0"><p class="font-label-md text-label-md font-bold text-on-surface truncate">' + escapeHtml(row.reason || "Movimiento") + '</p>' +
+        '<div class="min-w-0"><p class="font-label-md text-label-md font-bold text-on-surface truncate">' + escapeHtml(walletReason(row.reason)) + '</p>' +
         '<p class="font-body-sm text-body-sm text-on-surface-variant">' + escapeHtml(date) + '</p></div>' +
-        '<span class="font-label-md text-label-md font-bold ' + (amount >= 0 ? "text-tertiary" : "text-error") + '">' + (amount > 0 ? "+" : "") + amount.toLocaleString("es-CO") + ' FF</span></article>';
+        '<span class="font-label-md text-label-md font-bold ' + (amount >= 0 ? "text-tertiary" : "text-error") + '">' + (amount > 0 ? "+" : "") + amount.toLocaleString("es-CO") + ' GRIID</span></article>';
     }).join("");
   }
 
@@ -616,8 +679,8 @@
     var balance = payload.wallet && payload.wallet.balance;
     if (typeof balance === "number") {
       document.querySelectorAll("span").forEach(function (span) {
-        if (/^[\d,.]+ FF$/.test((span.textContent || "").trim())) {
-          span.textContent = balance.toLocaleString("es-CO") + " FF";
+        if (/^[\d,.]+ GRIID$/.test((span.textContent || "").trim())) {
+          span.textContent = balance.toLocaleString("es-CO") + " GRIID";
         }
       });
     }
@@ -1755,6 +1818,13 @@
       send("stitch:mission-claim", { key: missionClaim.getAttribute("data-mission-claim") });
       return;
     }
+    var rewardRedeem = target.closest("[data-reward-redeem]");
+    if (rewardRedeem) {
+      event.preventDefault();
+      send("stitch:reward-redeem", { id: Number(rewardRedeem.getAttribute("data-reward-redeem")) });
+      return;
+    }
+
     var storyButton = target.closest("[data-story-id]");
     if (storyButton) {
       event.preventDefault();
@@ -2079,6 +2149,18 @@
     if (data.type === "stitch:account") applyAccount(data);
     if (data.type === "stitch:profile") applyProfile(data);
     if (data.type === "stitch:missions") applyMissions(data);
+    if (data.type === "stitch:rewards") applyRewards(data);
+    if (data.type === "stitch:reward-ok") {
+      showToast("Recompensa canjeada");
+      var status = document.getElementById("rewards-status");
+      if (status) status.textContent = "Saldo actualizado";
+    }
+    if (data.type === "stitch:reward-error") {
+      var rewardStatus = document.getElementById("rewards-status");
+      if (rewardStatus) rewardStatus.textContent = data.message || "No se pudo canjear.";
+      showToast(data.message || "No se pudo canjear la recompensa");
+    }
+
     if (data.type === "stitch:stories") renderStories(data.items);
     if (data.type === "stitch:notifications") applyNotifications(data.items, data.unread);
     if (data.type === "stitch:chat-loading") setChatState("Cargando mensajes...");

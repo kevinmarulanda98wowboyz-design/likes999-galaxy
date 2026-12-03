@@ -520,10 +520,14 @@ export function StitchFrame({ page }: { page: StitchPage }) {
         void api
           .claim(data.key)
           .then(async (result) => {
-            push(`Misión cobrada: ganaste ${result.credits} G Coins.`);
-            const next = await api.missions();
+            push(`Misión cobrada: ganaste ${result.credits} GRIID.`);
+            const [next, wallet] = await Promise.all([api.missions(), api.wallet()]);
             frameRef.current?.contentWindow?.postMessage(
               { type: "stitch:missions", snapshot: next.snapshot, balance: next.balance },
+              "*"
+            );
+            frameRef.current?.contentWindow?.postMessage(
+              { type: "stitch:wallet", wallet },
               "*"
             );
           })
@@ -532,6 +536,40 @@ export function StitchFrame({ page }: { page: StitchPage }) {
           });
         return;
       }
+      if (data.type === "stitch:reward-redeem" && data.id) {
+        const key =
+          globalThis.crypto?.randomUUID?.() ??
+          `wallet-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+        void api
+          .redeem(Number(data.id), key)
+          .then(async (result) => {
+            push(result.already_processed ? "Ese canje ya estaba procesado." : "Recompensa canjeada.");
+            const [wallet, rewards] = await Promise.all([api.wallet(), api.rewards()]);
+            frameRef.current?.contentWindow?.postMessage(
+              { type: "stitch:wallet", wallet },
+              "*"
+            );
+            frameRef.current?.contentWindow?.postMessage(
+              { type: "stitch:rewards", items: rewards.items, redemptions: rewards.redemptions, balance: rewards.balance },
+              "*"
+            );
+            frameRef.current?.contentWindow?.postMessage(
+              { type: "stitch:reward-ok", balance: result.balance },
+              "*"
+            );
+          })
+          .catch((reason) => {
+            frameRef.current?.contentWindow?.postMessage(
+              {
+                type: "stitch:reward-error",
+                message: reason instanceof Error ? reason.message : "No se pudo canjear la recompensa.",
+              },
+              "*"
+            );
+          });
+        return;
+      }
+
       if (data.type === "stitch:story-view" && data.id) {
         void api.viewStory(Number(data.id)).catch(() => undefined);
         return;
@@ -920,6 +958,33 @@ export function StitchFrame({ page }: { page: StitchPage }) {
     if (page === "space-group" || page === "space-clan") void loadSpace();
     if (page === "space-chat") void loadSpaceChat();
   }, [ready, page, loadSpaces, loadSpace, loadSpaceChat]);
+
+  useEffect(() => {
+    if (!ready || page !== "recompensas") return;
+    let active = true;
+    api
+      .rewards()
+      .then((data) => {
+        if (!active) return;
+        frameRef.current?.contentWindow?.postMessage(
+          { type: "stitch:rewards", items: data.items, redemptions: data.redemptions, balance: data.balance },
+          "*"
+        );
+      })
+      .catch((reason) => {
+        if (!active) return;
+        frameRef.current?.contentWindow?.postMessage(
+          {
+            type: "stitch:reward-error",
+            message: reason instanceof Error ? reason.message : "No se pudieron cargar las recompensas.",
+          },
+          "*"
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [ready, page]);
 
   useEffect(() => {
     if (!ready || page !== "misiones") return;

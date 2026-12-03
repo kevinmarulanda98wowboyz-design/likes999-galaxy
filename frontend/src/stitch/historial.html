@@ -24,7 +24,7 @@
 <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-primary"></span><span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Saldo de créditos disponible</span></div>
 <span class="px-2 py-0.5 rounded-full bg-surface-container-high text-tertiary font-label-sm text-label-sm uppercase font-bold">Cuenta GRIID</span>
 </div>
-<div class="flex items-baseline gap-2 relative z-10"><span id="history-balance" class="font-headline-xl text-headline-xl font-extrabold text-primary">0</span><span class="font-label-md text-label-md text-on-surface-variant">FF</span></div>
+<div class="flex items-baseline gap-2 relative z-10"><span id="history-balance" class="font-headline-xl text-headline-xl font-extrabold text-primary">0</span><span class="font-label-md text-label-md text-on-surface-variant">GRIID</span></div>
 <div class="grid grid-cols-3 gap-2 relative z-10 pt-1">
 <div class="p-2.5 rounded-lg bg-surface-container flex flex-col"><span class="font-label-sm text-label-sm text-on-surface-variant">Solicitudes</span><span id="history-request-count" class="font-headline-sm text-headline-sm font-bold text-on-surface">0</span></div>
 <div class="p-2.5 rounded-lg bg-surface-container flex flex-col"><span class="font-label-sm text-label-sm text-on-surface-variant">Movimientos</span><span id="history-movement-count" class="font-headline-sm text-headline-sm font-bold text-on-surface">0</span></div>
@@ -48,6 +48,8 @@
   function post(type, data) { parent.postMessage(Object.assign({ type: type, page: "historial" }, data || {}), "*"); }
   function esc(value) { return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[c]; }); }
   function num(value) { return (Number(value) || 0).toLocaleString("es-CO"); }
+  var REASONS = { welcome_bonus: "Bono de bienvenida", ad_reward: "Anuncio recompensado", mission_reward: "Misión completada", reward_redemption: "Canje de recompensa", free_send: "Solicitud de likes", free_send_reversal: "Reembolso de solicitud", referral_bonus: "Bono por referido", referral_commission: "Comisión por referido" };
+  function reasonLabel(value) { var key = String(value || "").trim(); return REASONS[key] || (key ? key.replace(/_/g, " ") : "Movimiento de créditos"); }
   function fmt(value) { if (!value) return "—"; var d = new Date(value); return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("es-CO", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }); }
   function id(name) { return document.getElementById(name); }
   function setText(name, value) { var el = id(name); if (el) el.textContent = value; }
@@ -72,8 +74,8 @@
         var positive = Number(l.amount) > 0;
         rows.push('<div class="p-3.5 rounded-xl bg-surface-container-low flex items-center gap-3 shadow-sm">' +
           '<div class="w-10 h-10 rounded-full ' + (positive ? "bg-emerald-500/10 text-emerald-400" : "bg-primary/10 text-primary") + ' flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[20px]">' + (positive ? "add_circle" : "monetization_on") + '</span></div>' +
-          '<div class="flex flex-col min-w-0 flex-1"><div class="flex items-center justify-between gap-2"><span class="font-label-lg text-label-lg text-on-surface font-semibold truncate">' + esc(l.reason || "Movimiento de créditos") + '</span><span class="font-label-md text-label-md font-bold shrink-0 ' + (positive ? "text-emerald-400" : "text-error") + '">' + (positive ? "+" : "") + num(l.amount) + ' FF</span></div>' +
-          '<span class="font-body-sm text-body-sm text-on-surface-variant">Saldo después: ' + num(l.balance_after) + ' FF · ' + esc(fmt(l.created_at)) + '</span>' +
+          '<div class="flex flex-col min-w-0 flex-1"><div class="flex items-center justify-between gap-2"><span class="font-label-lg text-label-lg text-on-surface font-semibold truncate">' + esc(reasonLabel(l.reason)) + '</span><span class="font-label-md text-label-md font-bold shrink-0 ' + (positive ? "text-emerald-400" : "text-error") + '">' + (positive ? "+" : "") + num(l.amount) + ' GRIID</span></div>' +
+          '<span class="font-body-sm text-body-sm text-on-surface-variant">Saldo después: ' + num(l.balance_after) + ' GRIID · ' + esc(fmt(l.created_at)) + '</span>' +
           (l.reference ? '<span class="font-body-sm text-body-sm text-on-surface-variant">' + esc(l.reference) + '</span>' : '') + '</div></div>');
       });
     }

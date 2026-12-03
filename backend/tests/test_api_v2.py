@@ -280,6 +280,12 @@ def test_rewards_are_idempotent_and_balance_safe(client):
     assert wallet["balance"] == 15
 
 
+def test_wallet_and_history_require_authentication(client):
+    client.cookies.clear()
+    assert client.get("/api/v2/wallet").status_code == 401
+    assert client.get("/api/v2/history").status_code == 401
+
+
 def test_wallet_exposes_real_policy_totals_and_ads(client):
     first = _register(client, "wallet-policy@example.com", "Wallet")
     wallet = client.get("/api/v2/wallet").json()
@@ -306,7 +312,12 @@ def test_wallet_exposes_real_policy_totals_and_ads(client):
     assert updated["ledger_count"] == 2
     assert updated["ledger"][0]["reason"] == "mission_reward"
     history = client.get("/api/v2/history").json()
-    assert history["ledger"][0]["reference"] == "d_explorador"
+    reference = history["ledger"][0]["reference"]
+    assert reference.startswith("UID ")
+    assert "d_explorador" not in reference
+    wallet_reference = updated["ledger"][0]["reference"]
+    assert wallet_reference.startswith("UID ")
+    assert "d_explorador" not in wallet_reference
 
 
 def test_rewarded_ad_contract_is_one_use_and_updates_wallet(client):

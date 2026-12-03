@@ -2557,7 +2557,7 @@ def wallet(
                 "reason": row.reason or "",
                 "amount": int(row.amount or 0),
                 "balance_after": int(row.balance_after or 0),
-                "reference": row.reference or "",
+                "reference": _mask_uid(row.reference or ""),
                 "created_at": _iso(row.created_at),
             }
             for row in ledger
@@ -2877,7 +2877,7 @@ def account_history(
                 "reason": row.reason or "",
                 "amount": int(row.amount or 0),
                 "balance_after": int(row.balance_after or 0),
-                "reference": row.reference or "",
+                "reference": _mask_uid(row.reference or ""),
                 "created_at": _iso(row.created_at),
             }
             for row in ledger_rows

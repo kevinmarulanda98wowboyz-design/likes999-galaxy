@@ -227,7 +227,6 @@ function LedgerList({ rows }: { rows: LedgerRow[] }) {
             <div className={styles.ledgerCopy}>
               <strong>{ledgerLabel(row.reason)}</strong>
               <small>{formatDateTime(row.created_at)} · Saldo después: {formatCredits(row.balance_after)} G</small>
-              {row.reference ? <small className={styles.reference}>{row.reference}</small> : null}
             </div>
             <strong className={income ? styles.amountIn : styles.amountOut}>
               {income ? "+" : ""}{formatCredits(row.amount)} G

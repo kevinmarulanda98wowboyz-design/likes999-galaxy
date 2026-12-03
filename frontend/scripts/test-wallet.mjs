@@ -99,6 +99,10 @@ test("la moneda flotante se monta una sola vez y se oculta en superficies inmers
   const coin = readFileSync(new URL("../src/features/wallet/WalletCoin.tsx", import.meta.url), "utf8");
   assert.equal((app.match(/<WalletCoin \/>/g) || []).length, 1);
   assert.match(app, /path="wallet" element=\{<RequireAuth><WalletPage \/><\/RequireAuth>\}/);
+  assert.match(app, /path="historial".*tab=history/);
+  assert.match(app, /path="recompensas".*tab=rewards/);
+  assert.match(app, /path="misiones".*tab=earn/);
+  assert.match(app, /path="wallet\/retiro".*tab=info/);
   for (const prefix of ["/wallet", "/historias", "/explorar", "/chat"]) {
     assert.ok(coin.includes(`"${prefix}"`), `la moneda debe ocultarse en ${prefix}`);
   }
@@ -126,5 +130,6 @@ test("la billetera conecta las APIs reales y no usa un saldo de frontend", () =>
   }
   assert.doesNotMatch(page, /USD/);
   assert.doesNotMatch(page, /localStorage/);
+  assert.doesNotMatch(page, /row\.reference/);
   assert.match(page, /provider_configured|provider_note/);
 });

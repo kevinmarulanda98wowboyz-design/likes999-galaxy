@@ -663,10 +663,6 @@
   background: rgba(255, 143, 143, 0.08);
 }
 
-.reference {
-  opacity: 0.62;
-}
-
 .amountIn,
 .amountOut {
   flex: 0 0 auto;

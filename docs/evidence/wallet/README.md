@@ -3,7 +3,7 @@
 Revisión local del PR #41 sobre la rama `feat/griid-wallet-v2-clean`.
 
 - **Fecha:** 2026-12-03
-- **Commit revisado:** `f478522a78b17b439d605bcdf6c4d2ca6f939497`
+- **Commit revisado:** `ab9b0f9fd6b16be9598a366584c57ecc6b7b368a`
 - **Navegador:** Chromium 156.0.8078.108, Playwright Core
 - **Backend local:** `127.0.0.1:8001`, SQLite temporal `/tmp/wallet-visual.db`, `dry_run=true`, proveedor `simulated`.
 - **Frontend local:** `127.0.0.1:4174/v2/`, build de Vite.
@@ -83,11 +83,11 @@ Revisión local del PR #41 sobre la rama `feat/griid-wallet-v2-clean`.
 
 ## Estado de GitHub
 
-Consulta del PR #41 y del SHA `f478522`:
+Consulta del PR #41 y del SHA `ab9b0f9`:
 
 - `GET /repos/.../pulls/41` (estado final): `draft=true`, `mergeable=true`, `mergeable_state=clean`.
 - GraphQL `mergeStateStatus`: `CLEAN`; `statusCheckRollup.state`: `SUCCESS`.
 - `GET /repos/.../commits/<sha>/status`: `state=pending`, `total_count=0` (no hay estados de commit publicados; los checks son de GitHub Actions).
-- Workflows de Actions: `47002656225` (`pull_request`, success) y `47002650679` (`push`, success); los tres jobs del primero terminaron en success.
+- Workflows de Actions del commit final: `47007464387` (`pull_request`, success); los tres jobs (`Backend tests`, `Android unit tests`, `Security scan (Bandit)`) terminaron en success. También quedaron verdes `47002656225` (`pull_request`) y `47002650679` (`push`) del commit anterior.
 - `GET /repos/.../commits/<sha>/check-runs`, `/branches/main/protection` y `/rulesets` devolvieron **403** para el token disponible. No se pudo leer la lista de checks requeridos ni la protección de rama; no se inventa una causa.
-- El `mergeable_state=unstable` observado antes era transitorio: GitHub aún estaba recomputando el estado tras el CI. El mismo PR pasó después a `clean`/`CLEAN` sin cambios de código.
+- El `mergeable_state=unstable` observado justo después de cada CI era transitorio: GitHub aún estaba recomputando el estado. En ambos commits el mismo PR pasó después a `clean`/`CLEAN` sin cambios de código; la última comprobación ya devolvió `clean`.

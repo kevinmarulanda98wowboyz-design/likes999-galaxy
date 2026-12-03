@@ -5,6 +5,7 @@ import { useSession } from "../lib/session";
 import { useTheme } from "../lib/theme";
 import { useToast } from "../lib/toast";
 import { GriidAppShell, activeFromPath } from "../design-system";
+import { isAllowedFrameEvent, isFrameSrcdoc, isMessageRecord } from "./stitchChannel";
 const STITCH_MODULES = import.meta.glob("../stitch/*.html", {
   query: "?raw",
   import: "default"
@@ -201,6 +202,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
   const location = useLocation();
   const { id } = useParams();
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const framePortRef = useRef<MessagePort | null>(null);
   const [ready, setReady] = useState(false);
   const [rawDoc, setRawDoc] = useState("");
   const [profile, setProfile] = useState<User | null>(null);
@@ -221,6 +223,8 @@ export function StitchFrame({ page }: { page: StitchPage }) {
       });
     return () => {
       active = false;
+      framePortRef.current?.close();
+      framePortRef.current = null;
     };
   }, [page]);
 
@@ -315,18 +319,14 @@ export function StitchFrame({ page }: { page: StitchPage }) {
   }, [id, page, spaceStateKind]);
 
   const postChat = useCallback((data: Record<string, unknown>) => {
-    const target = frameRef.current?.contentWindow;
-    if (!target) return;
-    let origin = "";
+    const port = framePortRef.current;
+    if (!port || !isFrameSrcdoc(frameRef.current)) return;
     try {
-      if (!target.location.href.startsWith("about:srcdoc")) return;
-      const frameOrigin = target.location.origin;
-      if (!frameOrigin) return;
-      origin = frameOrigin === "null" ? "*" : frameOrigin;
+      port.postMessage(data);
     } catch {
-      return;
+      framePortRef.current?.close();
+      framePortRef.current = null;
     }
-    target.postMessage(data, origin);
   }, []);
 
   const chatPayload = useCallback((conversation: Conversation) => ({
@@ -497,11 +497,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
     };
   }, [page, id]);
 
-  useEffect(() => {
-    const onMessage = (event: MessageEvent<StitchMessage>) => {
-      if (event.source !== frameRef.current?.contentWindow) return;
-      if (event.origin && event.origin !== window.location.origin && event.origin !== "null") return;
-      const data = event.data || {};
+  const handleFrameMessage = useCallback((data: StitchMessage) => {
       if (data.type === "stitch:ready") {
         setReady(true);
         return;
@@ -842,10 +838,41 @@ export function StitchFrame({ page }: { page: StitchPage }) {
         }, 250);
         return;
       }
+  }, [avatarFor, backFallback, chatId, loadChat, loadReseller, loadSpace, loadSpaceChat, logout, navigate, postChat, profile, profileView, push, spaceId, spacePayload]);
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent<StitchMessage>) => {
+      if (!isAllowedFrameEvent(event, frameRef.current)) return;
+      if (!isMessageRecord(event.data)) return;
+      const data = event.data;
+      if (data.type === "stitch:channel") {
+        const port = event.ports?.[0];
+        if (!port) return;
+        framePortRef.current?.close();
+        framePortRef.current = port;
+        port.onmessage = (portEvent) => {
+          if (!isFrameSrcdoc(frameRef.current)) {
+            framePortRef.current?.close();
+            framePortRef.current = null;
+            return;
+          }
+          if (isMessageRecord(portEvent.data)) handleFrameMessage(portEvent.data as StitchMessage);
+        };
+        return;
+      }
+      if (data.type === "stitch:channel-error") {
+        push("No se pudo iniciar la sección. Recarga la página.", "error");
+        return;
+      }
+      handleFrameMessage(data as StitchMessage);
     };
     window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, [avatarFor, backFallback, chatId, loadChat, loadReseller, loadSpace, loadSpaceChat, logout, navigate, postChat, profile, profileView, push, spaceId, spacePayload]);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      framePortRef.current?.close();
+      framePortRef.current = null;
+    };
+  }, [handleFrameMessage, push]);
 
   useEffect(() => {
     if (!ready) return;

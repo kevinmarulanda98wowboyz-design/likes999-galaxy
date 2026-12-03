@@ -178,16 +178,15 @@ test("la billetera Stitch está montada con datos reales y sin valores de ejempl
   assert.doesNotMatch(bridge, /USD|\$0\.00/);
 });
 
-test("el puente Stitch valida source y origen, y solo usa comodín para srcdoc opaco", () => {
+test("el puente Stitch usa un canal privado y no un destino comodín", () => {
   const frame = readFileSync(new URL("../src/components/StitchFrame.tsx", import.meta.url), "utf8");
   const bridge = readFileSync(new URL("../public/assets/stitch/bridge.js", import.meta.url), "utf8");
-  assert.match(frame, /event\.origin !== window\.location\.origin/);
-  assert.match(frame, /postMessage\(data, origin\)/);
-  assert.match(frame, /location\.href\.startsWith\("about:srcdoc"\)/);
-  assert.match(frame, /frameOrigin === "null" \? "\*" : frameOrigin/);
+  assert.match(frame, /isAllowedFrameEvent/);
+  assert.match(frame, /stitch:channel/);
+  assert.match(frame, /framePortRef/);
+  assert.match(bridge, /new MessageChannel\(\)/);
+  assert.match(bridge, /setupParentPort\(\)/);
   assert.doesNotMatch(frame, /postMessage\([\s\S]{0,200}?,\s*"\*"\s*\)/);
-  assert.match(bridge, /event\.origin !== window\.location\.origin/);
-  assert.match(bridge, /function parentTargetOrigin/);
   assert.doesNotMatch(bridge, /postMessage\([\s\S]{0,200}?,\s*"\*"\s*\)/);
 });
 

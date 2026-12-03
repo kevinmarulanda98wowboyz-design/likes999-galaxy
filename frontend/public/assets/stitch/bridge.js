@@ -5,6 +5,8 @@
   var demoName = "Kevin999";
   var user = null;
   var currentProfileId = null;
+  var parentPort = null;
+  var pendingMessages = [];
 
   var routes = {
     inicio: "/v2",
@@ -105,7 +107,13 @@
       var origin = window.parent.location.origin;
       if (origin && origin !== "null") return origin;
     } catch (error) {}
-    return "*";
+    return null;
+  }
+
+  function flushPending() {
+    while (parentPort && pendingMessages.length) {
+      parentPort.postMessage(pendingMessages.shift());
+    }
   }
 
   function send(type, detail) {
@@ -115,7 +123,16 @@
         message[key] = detail[key];
       });
     }
-    parent.postMessage(message, parentTargetOrigin());
+    if (!parentPort) {
+      pendingMessages.push(message);
+      return;
+    }
+    try {
+      parentPort.postMessage(message);
+    } catch (error) {
+      parentPort = null;
+      pendingMessages.push(message);
+    }
   }
 
   function go(path) {
@@ -440,7 +457,7 @@
     });
     document.body.appendChild(overlay);
     story.viewed = true;
-    window.parent.postMessage({ type: "stitch:story-view", id: story.id }, parentTargetOrigin());
+    send("stitch:story-view", { id: story.id });
     renderStories(lastStories);
   }
 
@@ -2148,10 +2165,8 @@
     send("stitch:submit", { page: page });
   });
 
-  window.addEventListener("message", function (event) {
-    if (event.source !== window.parent) return;
-    if (event.origin && event.origin !== window.location.origin && event.origin !== "null" && window.location.origin !== "null") return;
-    var data = event.data || {};
+  function handleParentMessage(data) {
+    data = data || {};
     if (data.type === "stitch:user") applyUser(data.user);
     if (data.type === "stitch:home") applyHome(data.payload);
     if (data.type === "stitch:wallet") applyWallet(data.wallet);
@@ -2267,6 +2282,45 @@
       showToast("Invitación enviada");
     }
     if (data.type === "stitch:toast") showToast(data.message || "Listo");
+  }
+
+  function setupParentPort() {
+    var targetOrigin = parentTargetOrigin();
+    if (!targetOrigin) return;
+    if (typeof MessageChannel === "undefined") {
+      try {
+        window.parent.postMessage(
+          { type: "stitch:channel-error", message: "Este navegador no admite el canal seguro." },
+          targetOrigin
+        );
+      } catch (ignored) {}
+      return;
+    }
+    try {
+      var channel = new MessageChannel();
+      parentPort = channel.port1;
+      parentPort.onmessage = function (event) {
+        handleParentMessage(event.data);
+      };
+      window.parent.postMessage({ type: "stitch:channel" }, targetOrigin, [channel.port2]);
+      flushPending();
+    } catch (error) {
+      parentPort = null;
+      try {
+        window.parent.postMessage(
+          { type: "stitch:channel-error", message: "No se pudo iniciar el canal seguro." },
+          targetOrigin
+        );
+      } catch (ignored) {}
+    }
+  }
+
+  setupParentPort();
+  window.addEventListener("beforeunload", function () {
+    if (parentPort) {
+      parentPort.close();
+      parentPort = null;
+    }
   });
 
   normalizeBackControls();

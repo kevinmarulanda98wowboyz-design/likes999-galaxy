@@ -1,4 +1,4 @@
-import type { Mission, Reward } from "../../lib/api";
+import type { Mission, Reward, WalletAdState } from "../../lib/api";
 
 export type LedgerFilter = "all" | "income" | "expense";
 export type LedgerRow = {
@@ -76,6 +76,10 @@ export function canRedeem(item: Reward, balance: number): { ok: boolean; reason:
     };
   }
   return { ok: true, reason: "" };
+}
+
+export function adRewardAvailable(ad: WalletAdState | undefined): boolean {
+  return Boolean(ad?.provider_configured);
 }
 
 export function missionCanClaim(mission: Mission): boolean {

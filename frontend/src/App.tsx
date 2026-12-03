@@ -33,6 +33,8 @@ import { RightsPage } from "./griid/pages/Rights";
 import { PostDetailPage } from "./griid/pages/PostDetail";
 import { DesignSystemShowcase } from "./features/design-system/ShowcasePage";
 import { WalletCoin } from "./features/wallet/WalletCoin";
+import { WalletPage } from "./features/wallet/WalletPage";
+import { HistoryPage } from "./features/wallet/HistoryPage";
 import { useSession } from "./lib/session";
 import "./styles/app.css";
 
@@ -130,10 +132,10 @@ export default function App() {
             <Route path="planes/vip" element={<ServicesHubPage initialTab="vip" />} />
             <Route path="planes/elite/checkout" element={<StitchFrame page="checkout-elite" />} />
             <Route path="planes/elite/confirmacion" element={<StitchFrame page="pago-vip" />} />
-            <Route path="wallet" element={<RequireAuth><StitchFrame page="billetera" /></RequireAuth>} />
-            <Route path="billetera" element={<RequireAuth><StitchFrame page="billetera" /></RequireAuth>} />
+            <Route path="wallet" element={<RequireAuth><WalletPage /></RequireAuth>} />
+            <Route path="billetera" element={<Navigate to="/wallet" replace />} />
             <Route path="wallet/retiro" element={<Navigate to="/wallet" replace />} />
-            <Route path="historial" element={<RequireAuth><StitchFrame page="historial" /></RequireAuth>} />
+            <Route path="historial" element={<RequireAuth><HistoryPage /></RequireAuth>} />
             <Route path="notificaciones" element={<RequireAuth><StitchFrame page="notificaciones" /></RequireAuth>} />
             <Route path="notificaciones/centro" element={<RedirectWithSearch to="/notificaciones" />} />
             <Route path="novedades" element={<StitchFrame page="novedades" />} />

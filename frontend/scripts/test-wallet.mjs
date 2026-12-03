@@ -128,9 +128,9 @@ test("la moneda flotante se monta una sola vez y se oculta en superficies inmers
   const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
   const coin = readFileSync(new URL("../src/features/wallet/WalletCoin.tsx", import.meta.url), "utf8");
   assert.equal((app.match(/<WalletCoin \/>/g) || []).length, 1);
-  assert.match(app, /path="wallet" element=\{<RequireAuth><StitchFrame page="billetera" \/><\/RequireAuth>\}/);
-  assert.match(app, /path="billetera" element=\{<RequireAuth><StitchFrame page="billetera" \/><\/RequireAuth>\}/);
-  assert.match(app, /path="historial" element=\{<RequireAuth><StitchFrame page="historial" \/><\/RequireAuth>\}/);
+  assert.match(app, /path="wallet" element=\{<RequireAuth><WalletPage \/><\/RequireAuth>\}/);
+  assert.match(app, /path="billetera" element=\{<Navigate to="\/wallet" replace \/>\}/);
+  assert.match(app, /path="historial" element=\{<RequireAuth><HistoryPage \/><\/RequireAuth>\}/);
   assert.match(app, /path="recompensas" element=\{<RequireAuth><StitchFrame page="recompensas" \/><\/RequireAuth>\}/);
   assert.match(app, /path="misiones" element=\{<RequireAuth><StitchFrame page="misiones" \/><\/RequireAuth>\}/);
   assert.match(app, /path="wallet\/retiro" element=\{<Navigate to="\/wallet" replace \/>\}/);
@@ -170,9 +170,11 @@ test("la billetera Stitch está montada con datos reales y sin valores de ejempl
   const frame = readFileSync(new URL("../src/components/StitchFrame.tsx", import.meta.url), "utf8");
   const bridge = readFileSync(new URL("../public/assets/stitch/bridge.js", import.meta.url), "utf8");
   const rewards = readFileSync(new URL("../src/stitch/recompensas.html", import.meta.url), "utf8");
-  for (const route of ["billetera", "misiones", "historial", "recompensas"]) {
+  for (const route of ["misiones", "recompensas"]) {
     assert.match(app, new RegExp(`path="${route}" element=\\{<RequireAuth><StitchFrame page="${route}" \\/>\\</RequireAuth>\\}`));
   }
+  assert.match(app, /path="wallet" element=\{<RequireAuth><WalletPage \/><\/RequireAuth>\}/);
+  assert.match(app, /path="historial" element=\{<RequireAuth><HistoryPage \/><\/RequireAuth>\}/);
   assert.match(frame, /stitch:reward-redeem/);
   assert.match(frame, /api\.rewards\(\)/);
   assert.match(frame, /stitch:rewards/);
@@ -208,4 +210,20 @@ test("la superficie Stitch ocupa el viewport y no deja bandas fijas", () => {
   assert.match(css, /\.stitch-shell\s*\{[^}]*height:\s*calc\(100dvh - var\(--griid-header-height\)[^}]*\}/s);
   assert.match(css, /\.stitch-frame\s*\{[^}]*width:\s*100%;[^}]*height:\s*100%;[^}]*\}/s);
   assert.doesNotMatch(css, /\.stitch-frame\s*\{[^}]*height:\s*auto/s);
+});
+
+test("el historial muestra todos los movimientos con paginación y filtros reales", () => {
+  const page = readFileSync(new URL("../src/features/wallet/HistoryPage.tsx", import.meta.url), "utf8");
+  const wallet = readFileSync(new URL("../src/features/wallet/WalletPage.tsx", import.meta.url), "utf8");
+  assert.match(page, /api\.historyPage\(PAGE_SIZE, nextOffset\)/);
+  assert.match(page, /api\s*\n?\s*\.walletLedger\(row\.id\)/);
+  assert.match(page, /label: "Ganados"/);
+  assert.match(page, /label: "Gastados"/);
+  assert.match(page, /Cargar más movimientos/);
+  assert.match(page, /<ErrorState/);
+  assert.match(page, /<EmptyState/);
+  assert.match(page, /<Skeleton/);
+  assert.match(page, /<GriidModal/);
+  assert.match(wallet, /ledger\.slice\(0, 5\)/);
+  assert.match(wallet, /to="\/historial">Ver todo el historial<\/Link>/);
 });

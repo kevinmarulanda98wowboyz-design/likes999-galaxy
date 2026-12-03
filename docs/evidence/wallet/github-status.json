@@ -1,7 +1,7 @@
 {
   "checked_at": "2026-12-03T01:15:00Z",
   "pull_request": 41,
-  "head_sha": "ab9b0f9fd6b16be9598a366584c57ecc6b7b368a",
+  "head_sha": "e267db2416e447cd6743b99a685718cb725971f9",
   "rest": {
     "draft": true,
     "mergeable": true,
@@ -19,15 +19,16 @@
   },
   "actions_runs": [
     {
-      "id": 47007464387,
+      "id": 47009221776,
       "event": "pull_request",
       "status": "completed",
-      "conclusion": "success",
-      "jobs": [
-        "Backend tests",
-        "Android unit tests",
-        "Security scan (Bandit)"
-      ]
+      "conclusion": "success"
+    },
+    {
+      "id": 47009215850,
+      "event": "push",
+      "status": "completed",
+      "conclusion": "success"
     }
   ],
   "forbidden_endpoints": [
@@ -35,5 +36,5 @@
     "/branches/main/protection",
     "/rulesets"
   ],
-  "note": "403 Resource not accessible by integration; no se pudieron leer checks requeridos ni proteccion. mergeable_state=unstable apareci\u00f3 justo tras cada CI y pas\u00f3 a clean/CLEAN al recomputar GitHub, sin cambios de codigo."
+  "note": "mergeable_state=unstable se debio a que el workflow push seguia in_progress mientras el workflow pull_request ya habia terminado; statusCheckRollup estaba PENDING. Al completarse ambos, el mismo commit paso a clean/CLEAN sin cambios de codigo."
 }

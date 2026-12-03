@@ -315,7 +315,18 @@ export function StitchFrame({ page }: { page: StitchPage }) {
   }, [id, page, spaceStateKind]);
 
   const postChat = useCallback((data: Record<string, unknown>) => {
-    frameRef.current?.contentWindow?.postMessage(data, "*");
+    const target = frameRef.current?.contentWindow;
+    if (!target) return;
+    let origin = "";
+    try {
+      if (!target.location.href.startsWith("about:srcdoc")) return;
+      const frameOrigin = target.location.origin;
+      if (!frameOrigin) return;
+      origin = frameOrigin === "null" ? "*" : frameOrigin;
+    } catch {
+      return;
+    }
+    target.postMessage(data, origin);
   }, []);
 
   const chatPayload = useCallback((conversation: Conversation) => ({
@@ -489,6 +500,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
   useEffect(() => {
     const onMessage = (event: MessageEvent<StitchMessage>) => {
       if (event.source !== frameRef.current?.contentWindow) return;
+      if (event.origin && event.origin !== window.location.origin && event.origin !== "null") return;
       const data = event.data || {};
       if (data.type === "stitch:ready") {
         setReady(true);
@@ -522,14 +534,8 @@ export function StitchFrame({ page }: { page: StitchPage }) {
           .then(async (result) => {
             push(`Misión cobrada: ganaste ${result.credits} GRIID.`);
             const [next, wallet] = await Promise.all([api.missions(), api.wallet()]);
-            frameRef.current?.contentWindow?.postMessage(
-              { type: "stitch:missions", snapshot: next.snapshot, balance: next.balance },
-              "*"
-            );
-            frameRef.current?.contentWindow?.postMessage(
-              { type: "stitch:wallet", wallet },
-              "*"
-            );
+            postChat({ type: "stitch:missions", snapshot: next.snapshot, balance: next.balance });
+            postChat({ type: "stitch:wallet", wallet });
           })
           .catch((reason) => {
             push(reason instanceof Error ? reason.message : "No se pudo cobrar la misión.");
@@ -545,27 +551,15 @@ export function StitchFrame({ page }: { page: StitchPage }) {
           .then(async (result) => {
             push(result.already_processed ? "Ese canje ya estaba procesado." : "Recompensa canjeada.");
             const [wallet, rewards] = await Promise.all([api.wallet(), api.rewards()]);
-            frameRef.current?.contentWindow?.postMessage(
-              { type: "stitch:wallet", wallet },
-              "*"
-            );
-            frameRef.current?.contentWindow?.postMessage(
-              { type: "stitch:rewards", items: rewards.items, redemptions: rewards.redemptions, balance: rewards.balance },
-              "*"
-            );
-            frameRef.current?.contentWindow?.postMessage(
-              { type: "stitch:reward-ok", balance: result.balance },
-              "*"
-            );
+            postChat({ type: "stitch:wallet", wallet });
+            postChat({ type: "stitch:rewards", items: rewards.items, redemptions: rewards.redemptions, balance: rewards.balance });
+            postChat({ type: "stitch:reward-ok", balance: result.balance });
           })
           .catch((reason) => {
-            frameRef.current?.contentWindow?.postMessage(
-              {
+            postChat({
                 type: "stitch:reward-error",
                 message: reason instanceof Error ? reason.message : "No se pudo canjear la recompensa.",
-              },
-              "*"
-            );
+              });
           });
         return;
       }
@@ -639,10 +633,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
                 followers: Math.max(0, Number(current.stats.followers || 0) + (following ? -1 : 1)),
               },
             } : current);
-            frameRef.current?.contentWindow?.postMessage(
-              { type: "stitch:follow-state", following: !following },
-              "*"
-            );
+            postChat({ type: "stitch:follow-state", following: !following });
             void api.profile(Number(data.id)).then(setProfileView).catch(() => undefined);
           })
           .catch(() => undefined);
@@ -651,16 +642,10 @@ export function StitchFrame({ page }: { page: StitchPage }) {
       if (data.type === "stitch:claim" && data.key) {
         void api.claim(data.key)
           .then((result) => {
-            frameRef.current?.contentWindow?.postMessage(
-              { type: "stitch:claim-ok", credits: result.credits, balance: result.balance },
-              "*"
-            );
+            postChat({ type: "stitch:claim-ok", credits: result.credits, balance: result.balance });
           })
           .catch(() => {
-            frameRef.current?.contentWindow?.postMessage(
-              { type: "stitch:toast", message: "Esta mision aun no esta disponible" },
-              "*"
-            );
+            postChat({ type: "stitch:toast", message: "Esta mision aun no esta disponible" });
           });
         return;
       }
@@ -865,7 +850,6 @@ export function StitchFrame({ page }: { page: StitchPage }) {
   useEffect(() => {
     if (!ready) return;
     let active = true;
-    const frame = frameRef.current?.contentWindow;
     const postPayload = (post: Awaited<ReturnType<typeof api.home>>["feed"][number]) => ({
       ...post,
       author: { ...post.author, displayName: post.author.display_name, avatarUrl: avatarFor(post.author) },
@@ -875,8 +859,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
       void request
         .then((data) => {
           if (!active) return;
-          frame?.postMessage(
-            {
+          postChat({
               type: "stitch:home",
               payload: {
                 wallet: "wallet" in data ? data.wallet : null,
@@ -890,9 +873,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
                   },
                 })),
               },
-            },
-            "*"
-          );
+            });
         })
         .catch(() => undefined);
     }
@@ -900,7 +881,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
       void api.wallet()
         .then((data) => {
           if (!active) return;
-          frame?.postMessage({ type: "stitch:wallet", wallet: data }, "*");
+          postChat({ type: "stitch:wallet", wallet: data });
         })
         .catch(() => undefined);
     }
@@ -908,8 +889,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
       void api.profile(user.id)
         .then((data) => {
           if (!active) return;
-          frame?.postMessage(
-            {
+          postChat({
               type: "stitch:account",
               profile: {
                 ...data.profile,
@@ -917,9 +897,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
                 avatarUrl: avatarFor(data.profile),
               },
               stats: data.stats,
-            },
-            "*"
-          );
+            });
         })
         .catch(() => undefined);
     }
@@ -927,24 +905,21 @@ export function StitchFrame({ page }: { page: StitchPage }) {
       void api.notifications()
         .then((data) => {
           if (!active) return;
-          frame?.postMessage(
-            {
+          postChat({
               type: "stitch:notifications",
               unread: data.unread,
               items: data.items.map((item) => ({
                 ...item,
                 actor: item.actor ? { ...item.actor, avatarUrl: avatarFor(item.actor) } : undefined,
               })),
-            },
-            "*"
-          );
+            });
         })
         .catch(() => undefined);
     }
     return () => {
       active = false;
     };
-  }, [ready, page, user]);
+  }, [ready, page, user, postChat]);
 
   useEffect(() => {
     if (!ready) return;
@@ -966,25 +941,19 @@ export function StitchFrame({ page }: { page: StitchPage }) {
       .rewards()
       .then((data) => {
         if (!active) return;
-        frameRef.current?.contentWindow?.postMessage(
-          { type: "stitch:rewards", items: data.items, redemptions: data.redemptions, balance: data.balance },
-          "*"
-        );
+        postChat({ type: "stitch:rewards", items: data.items, redemptions: data.redemptions, balance: data.balance });
       })
       .catch((reason) => {
         if (!active) return;
-        frameRef.current?.contentWindow?.postMessage(
-          {
+        postChat({
             type: "stitch:reward-error",
             message: reason instanceof Error ? reason.message : "No se pudieron cargar las recompensas.",
-          },
-          "*"
-        );
+          });
       });
     return () => {
       active = false;
     };
-  }, [ready, page]);
+  }, [ready, page, postChat]);
 
   useEffect(() => {
     if (!ready || page !== "misiones") return;
@@ -992,16 +961,13 @@ export function StitchFrame({ page }: { page: StitchPage }) {
     api.missions()
       .then((data) => {
         if (!active) return;
-        frameRef.current?.contentWindow?.postMessage(
-          { type: "stitch:missions", snapshot: data.snapshot, balance: data.balance },
-          "*"
-        );
+        postChat({ type: "stitch:missions", snapshot: data.snapshot, balance: data.balance });
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [ready, page]);
+  }, [ready, page, postChat]);
 
   useEffect(() => {
     if (!ready || page !== "space-chat" || !spaceId) return;
@@ -1057,10 +1023,9 @@ export function StitchFrame({ page }: { page: StitchPage }) {
       followers: shown.followers_count || 0,
       following: shown.following_count || 0,
     } : null;
-    frameRef.current?.contentWindow?.postMessage({ type: "stitch:user", user: payload }, "*");
+    postChat({ type: "stitch:user", user: payload });
     if (page === "perfil-publico" && profileView) {
-      frameRef.current?.contentWindow?.postMessage(
-        {
+      postChat({
           type: "stitch:profile",
           profile: {
             ...profileView.profile,
@@ -1073,11 +1038,9 @@ export function StitchFrame({ page }: { page: StitchPage }) {
           is_following: profileView.is_following,
           is_owner: profileView.is_owner,
           restricted: profileView.restricted,
-        },
-        "*"
-      );
+        });
     }
-  }, [ready, user, profile, profileView, page]);
+  }, [ready, user, profile, profileView, page, postChat]);
 
   const frame = (
     <div className={`stitch-shell${wide ? " is-wide" : ""}`}>

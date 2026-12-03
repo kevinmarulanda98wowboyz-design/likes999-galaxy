@@ -6,6 +6,9 @@ import styles from "./WalletCoin.module.css";
 const HIDDEN_PREFIXES = [
   "/wallet",
   "/billetera",
+  "/recompensas",
+  "/misiones",
+  "/historial",
   "/entrar",
   "/registro",
   "/recuperar",

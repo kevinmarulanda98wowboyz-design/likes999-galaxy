@@ -129,7 +129,7 @@ test("la moneda flotante se monta una sola vez y se oculta en superficies inmers
   assert.match(app, /path="recompensas" element=\{<RequireAuth><StitchFrame page="recompensas" \/><\/RequireAuth>\}/);
   assert.match(app, /path="misiones" element=\{<RequireAuth><StitchFrame page="misiones" \/><\/RequireAuth>\}/);
   assert.match(app, /path="wallet\/retiro" element=\{<Navigate to="\/wallet" replace \/>\}/);
-  for (const prefix of ["/wallet", "/historias", "/explorar", "/chat"]) {
+  for (const prefix of ["/wallet", "/billetera", "/recompensas", "/misiones", "/historial", "/historias", "/explorar", "/chat"]) {
     assert.ok(coin.includes(`"${prefix}"`), `la moneda debe ocultarse en ${prefix}`);
   }
 });
@@ -176,4 +176,32 @@ test("la billetera Stitch está montada con datos reales y sin valores de ejempl
   assert.match(rewards, /id="rewards-list"/);
   assert.doesNotMatch(rewards, /14,850|12345678|bonus de primera recarga/i);
   assert.doesNotMatch(bridge, /USD|\$0\.00/);
+});
+
+test("el puente Stitch valida source y origen, y solo usa comodín para srcdoc opaco", () => {
+  const frame = readFileSync(new URL("../src/components/StitchFrame.tsx", import.meta.url), "utf8");
+  const bridge = readFileSync(new URL("../public/assets/stitch/bridge.js", import.meta.url), "utf8");
+  assert.match(frame, /event\.origin !== window\.location\.origin/);
+  assert.match(frame, /postMessage\(data, origin\)/);
+  assert.match(frame, /location\.href\.startsWith\("about:srcdoc"\)/);
+  assert.match(frame, /frameOrigin === "null" \? "\*" : frameOrigin/);
+  assert.doesNotMatch(frame, /postMessage\([\s\S]{0,200}?,\s*"\*"\s*\)/);
+  assert.match(bridge, /event\.origin !== window\.location\.origin/);
+  assert.match(bridge, /function parentTargetOrigin/);
+  assert.doesNotMatch(bridge, /postMessage\([\s\S]{0,200}?,\s*"\*"\s*\)/);
+});
+
+test("las fuentes Stitch resuelven desde la hoja realmente servida", () => {
+  const source = readFileSync(new URL("../src/styles/stitch.css", import.meta.url), "utf8");
+  const built = readFileSync(new URL("../public/assets/stitch/stitch.css", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /url\(\.\/stitch\/fonts\//);
+  assert.match(source, /url\(\.\/fonts\/f64886609a22\.woff2\)/);
+  assert.match(built, /url\(fonts\/f64886609a22\.woff2\)/);
+});
+
+test("la superficie Stitch ocupa el viewport y no deja bandas fijas", () => {
+  const css = readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf8");
+  assert.match(css, /\.stitch-shell\s*\{[^}]*height:\s*calc\(100dvh - var\(--griid-header-height\)[^}]*\}/s);
+  assert.match(css, /\.stitch-frame\s*\{[^}]*width:\s*100%;[^}]*height:\s*100%;[^}]*\}/s);
+  assert.doesNotMatch(css, /\.stitch-frame\s*\{[^}]*height:\s*auto/s);
 });

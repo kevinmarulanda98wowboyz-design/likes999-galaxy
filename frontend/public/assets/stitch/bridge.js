@@ -100,6 +100,14 @@
     registro: "/v2/entrar?mode=register",
   };
 
+  function parentTargetOrigin() {
+    try {
+      var origin = window.parent.location.origin;
+      if (origin && origin !== "null") return origin;
+    } catch (error) {}
+    return "*";
+  }
+
   function send(type, detail) {
     var message = { type: type, page: page };
     if (detail) {
@@ -107,7 +115,7 @@
         message[key] = detail[key];
       });
     }
-    parent.postMessage(message, "*");
+    parent.postMessage(message, parentTargetOrigin());
   }
 
   function go(path) {
@@ -432,7 +440,7 @@
     });
     document.body.appendChild(overlay);
     story.viewed = true;
-    window.parent.postMessage({ type: "stitch:story-view", id: story.id }, "*");
+    window.parent.postMessage({ type: "stitch:story-view", id: story.id }, parentTargetOrigin());
     renderStories(lastStories);
   }
 
@@ -2142,6 +2150,7 @@
 
   window.addEventListener("message", function (event) {
     if (event.source !== window.parent) return;
+    if (event.origin && event.origin !== window.location.origin && event.origin !== "null" && window.location.origin !== "null") return;
     var data = event.data || {};
     if (data.type === "stitch:user") applyUser(data.user);
     if (data.type === "stitch:home") applyHome(data.payload);

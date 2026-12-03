@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import {
+  adRewardAvailable,
   canRedeem,
   filterLedger,
   formatCredits,
@@ -92,6 +93,30 @@ test("cada intento de canje recibe una clave de idempotencia distinta", () => {
   const second = newIdempotencyKey();
   assert.match(first, /^wallet-/);
   assert.notEqual(first, second);
+});
+
+test("el anuncio recompensado exige un proveedor configurado", () => {
+  const base = {
+    claimed_today: 0,
+    remaining_today: 10,
+    reward_credits: 15,
+    max_per_day: 10,
+    min_watch_seconds: 5,
+    mode: "simulated",
+    provider_configured: false,
+    provider_note: "Sin proveedor"
+  };
+  assert.equal(adRewardAvailable(undefined), false);
+  assert.equal(adRewardAvailable(base), false);
+  assert.equal(adRewardAvailable({ ...base, provider_configured: true }), true);
+});
+
+test("la UI bloquea el anuncio simulado y no inicia tokens", () => {
+  const page = readFileSync(new URL("../src/features/wallet/WalletPage.tsx", import.meta.url), "utf8");
+  assert.match(page, /const adAvailable = adRewardAvailable\(ad\)/);
+  assert.match(page, /if \(!adAvailable \|\| !ad/);
+  assert.match(page, /disabled=\{!adAvailable \|\| !ad \|\| ad\.remaining_today <= 0\}/);
+  assert.match(page, /No se emiten tokens ni se acreditan créditos/);
 });
 
 test("la moneda flotante se monta una sola vez y se oculta en superficies inmersivas", () => {

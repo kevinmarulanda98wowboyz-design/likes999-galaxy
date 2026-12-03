@@ -21,6 +21,7 @@ import {
   GriidTabs
 } from "../../design-system";
 import {
+  adRewardAvailable,
   canRedeem,
   filterLedger,
   formatCredits,
@@ -292,6 +293,7 @@ export function WalletPage() {
   const wallet = walletQuery.data;
   const balance = wallet?.balance ?? 0;
   const ad = wallet?.ads;
+  const adAvailable = adRewardAvailable(ad);
   const policy = wallet?.policy;
   const snapshot = missionsQuery.data?.snapshot;
   const rewards = rewardsQuery.data;
@@ -376,7 +378,7 @@ export function WalletPage() {
   };
 
   const startAd = async () => {
-    if (!ad || ad.remaining_today <= 0 || adStage === "starting" || adStage === "playing" || adStage === "claiming") return;
+    if (!adAvailable || !ad || ad.remaining_today <= 0 || adStage === "starting" || adStage === "playing" || adStage === "claiming") return;
     setAdStage("starting");
     setAdMessage("");
     setAdToken("");
@@ -393,7 +395,7 @@ export function WalletPage() {
   };
 
   const claimAd = useCallback(async () => {
-    if (!adToken || adClaiming.current) return;
+    if (!adAvailable || !adToken || adClaiming.current) return;
     adClaiming.current = true;
     setAdStage("claiming");
     try {
@@ -408,7 +410,7 @@ export function WalletPage() {
     } finally {
       adClaiming.current = false;
     }
-  }, [adToken, refreshAll]);
+  }, [adAvailable, adToken, refreshAll]);
 
   useEffect(() => {
     if (adStage !== "playing") return;
@@ -495,7 +497,7 @@ export function WalletPage() {
             <div className={styles.quickGrid}>
               <button type="button" className={styles.quickCard} onClick={() => setTab("earn")}>
                 <span className={styles.quickIcon}><Icon name="play_circle" size={22} /></span>
-                <span><strong>Anuncio recompensado</strong><small>{ad ? `${formatCredits(ad.reward_credits)} G · ${ad.remaining_today} restantes hoy` : "Consultando disponibilidad…"}</small></span>
+                <span><strong>Anuncio recompensado</strong><small>{ad ? (adAvailable ? `${formatCredits(ad.reward_credits)} G · ${ad.remaining_today} restantes hoy` : "No disponible: falta proveedor autorizado") : "Consultando disponibilidad…"}</small></span>
                 <Icon name="chevron_right" size={18} />
               </button>
               <button type="button" className={styles.quickCard} onClick={() => setTab("earn")}>
@@ -539,13 +541,20 @@ export function WalletPage() {
                 <span className={styles.adIcon}><Icon name="play_circle" size={24} /></span>
                 <div>
                   <span className={styles.eyebrow}>Anuncio recompensado</span>
-                  <h3>{ad ? `+${formatCredits(ad.reward_credits)} GRIID` : "Consultando recompensa…"}</h3>
+                  <h3>{ad && adAvailable ? `+${formatCredits(ad.reward_credits)} GRIID` : "No disponible"}</h3>
                 </div>
-                <GriidBadge tone="gold">Simulado</GriidBadge>
+                <GriidBadge tone={adAvailable ? "gold" : "neutral"}>
+                  {adAvailable ? "Disponible" : "No disponible"}
+                </GriidBadge>
               </div>
               <p>
                 {ad?.provider_note || "La recompensa la emite el backend de GRIID. No hay un proveedor externo conectado."}
               </p>
+              {ad && !adAvailable ? (
+                <p className={styles.warning} role="status">
+                  La publicidad recompensada todavía no está disponible. No se emiten tokens ni se acreditan créditos hasta que exista un proveedor real autorizado.
+                </p>
+              ) : null}
               <div className={styles.adMeta}>
                 <span><Icon name="timer" size={16} /> {ad ? `${ad.min_watch_seconds}s mínimos` : "—"}</span>
                 <span><Icon name="today" size={16} /> {ad ? `${ad.remaining_today}/${ad.max_per_day} hoy` : "—"}</span>
@@ -553,10 +562,10 @@ export function WalletPage() {
               <GriidButton
                 fullWidth
                 onClick={() => { setAdOpen(true); void startAd(); }}
-                disabled={!ad || ad.remaining_today <= 0}
+                disabled={!adAvailable || !ad || ad.remaining_today <= 0}
                 icon={<Icon name="play_arrow" size={18} />}
               >
-                {!ad ? "Cargando anuncio" : ad.remaining_today <= 0 ? "Tope diario alcanzado" : "Ver anuncio"}
+                {!ad ? "Cargando anuncio" : !adAvailable ? "Publicidad no disponible" : ad.remaining_today <= 0 ? "Tope diario alcanzado" : "Ver anuncio"}
               </GriidButton>
             </article>
 
@@ -736,7 +745,7 @@ export function WalletPage() {
             <>
               <GriidButton variant="secondary" onClick={closeAd} disabled={adStage === "claiming"}>Cerrar</GriidButton>
               {adStage === "idle" || adStage === "error" ? (
-                <GriidButton onClick={() => void startAd()} disabled={!ad || ad.remaining_today <= 0}>Reintentar</GriidButton>
+                <GriidButton onClick={() => void startAd()} disabled={!adAvailable || !ad || ad.remaining_today <= 0}>Reintentar</GriidButton>
               ) : null}
             </>
           }

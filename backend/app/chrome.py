@@ -27,6 +27,7 @@ from __future__ import annotations
 import datetime as dt
 from contextvars import ContextVar
 
+from . import adsense
 from .banners import DEVELOPER, social_bar_html
 from .brand import BRAND
 from .config import settings
@@ -533,6 +534,11 @@ h2,.galhead h2{letter-spacing:.2px}
 .adslot .slabel{position:absolute;top:-9px;left:14px;background:var(--bg2);
  border:1px solid var(--line2);border-radius:999px;padding:1px 9px;
  font-size:10.5px;letter-spacing:.9px;text-transform:uppercase;color:var(--dim2)}
+/* AdSense manual units: in-flow, compact, and absent when the fill is empty.
+   :has is a progressive enhancement; the unit still stays small without it. */
+.adslot.adsense-slot{padding:12px 14px;margin:14px 0;min-height:0}
+.adsense-slot ins.adsbygoogle{display:block;min-height:0}
+.adsense-slot:has(ins.adsbygoogle[data-ad-status="unfilled"]){display:none}
 /* M76 — result / status screen. A calm, high-contrast log: one row per fact,
    each with its icon, and a prominent status flag. */
 .resultcard{position:relative;border:1px solid var(--line2);border-radius:var(--r);
@@ -3736,7 +3742,12 @@ def render(name: str, *, alt: str, cls: str = "rframe", tag: str = "") -> str:
 
 
 def head(
-    title: str, *, body_attrs: str = "", description: str = "", extra_css: str = ""
+    title: str,
+    *,
+    body_attrs: str = "",
+    description: str = "",
+    extra_css: str = "",
+    include_adsense: bool = False,
 ) -> str:
     # Sharing metadata without an absolute URL: og:url/og:image would need a
     # public base URL the deployment has not declared, so only the URL-free tags
@@ -3762,7 +3773,9 @@ def head(
         # Build marker, shared with every other page so "is this deploy current?"
         # is one grep away and cannot drift between surfaces.
         + build_meta()
-        + f"<title>{esc(title)}</title><style>{PREMIUM_STYLE}{extra_css}</style></head>"
+        + f"<title>{esc(title)}</title><style>{PREMIUM_STYLE}{extra_css}</style>"
+        + (adsense.script_tag() if include_adsense else "")
+        + "</head>"
         f"<body{body_attrs}>"
     )
 

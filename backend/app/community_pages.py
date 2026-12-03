@@ -18,6 +18,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import adsense
 from . import chrome
 from .brand import BRAND
 from .db import User
@@ -44,6 +45,11 @@ from .profile_page import (
 #: Tope del directorio. Es una pagina publica: se acota para que no pueda
 #: convertirse en un volcado completo de la tabla de cuentas.
 MAX_DIRECTORY = 60
+
+
+def _slot_block(html: str) -> str:
+    """Keep a footer ad inside the page's normal content width."""
+    return f'<div class="wrap">{html}</div>' if html else ""
 
 
 def _avatar_block(user: User) -> str:
@@ -84,6 +90,7 @@ def directory_page(
     csrf: str = "",
     notifications: list[dict] | None = None,
     unread: int = 0,
+    nonce: str = "",
 ) -> str:
     """Directorio publico de cuentas oficiales."""
     people = verified_accounts(session)
@@ -136,6 +143,7 @@ def directory_page(
             f"{BRAND.full_name} — Directorio social",
             body_attrs=' class="gx-feed" data-noir="directorio"',
             description="Directorio de cuentas oficiales de la comunidad.",
+            include_adsense=True,
         )
         + chrome.header(
             active="directorio", user=user, notifications=notifications, unread=unread
@@ -147,6 +155,9 @@ def directory_page(
         '<div class="dgrid">'
         + body
         + "</div></main>"
+        + _slot_block(
+            adsense.slot_html("griid_directorio_footer", nonce=nonce)
+        )
         + chrome.footer()
         + "</body></html>"
     )

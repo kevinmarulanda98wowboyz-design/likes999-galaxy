@@ -19,6 +19,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+      - name: Verify frontend build exists
+        run: test -f frontend/dist/index.html
       - name: Install dependencies
         # requirements-dev adds bandit, which
         # tests/test_m19_bandit_gate.py executes as a subprocess. Without it the

@@ -1,0 +1,40 @@
+{
+  "checked_at": "2026-12-03T01:15:00Z",
+  "pull_request": 41,
+  "head_sha": "e267db2416e447cd6743b99a685718cb725971f9",
+  "rest": {
+    "draft": true,
+    "mergeable": true,
+    "mergeable_state": "clean"
+  },
+  "graphql": {
+    "mergeable": "MERGEABLE",
+    "mergeStateStatus": "CLEAN",
+    "statusCheckRollupState": "SUCCESS",
+    "isDraft": true
+  },
+  "commit_status": {
+    "state": "pending",
+    "total_count": 0
+  },
+  "actions_runs": [
+    {
+      "id": 47009221776,
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 47009215850,
+      "event": "push",
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ],
+  "forbidden_endpoints": [
+    "/commits/<sha>/check-runs",
+    "/branches/main/protection",
+    "/rulesets"
+  ],
+  "note": "mergeable_state=unstable se debio a que el workflow push seguia in_progress mientras el workflow pull_request ya habia terminado; statusCheckRollup estaba PENDING. Al completarse ambos, el mismo commit paso a clean/CLEAN sin cambios de codigo."
+}

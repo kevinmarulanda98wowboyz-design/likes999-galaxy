@@ -1,0 +1,386 @@
+{
+  "generated_at": "2026-12-03T00:49:18.183Z",
+  "viewports": [
+    {
+      "viewport": "390x844",
+      "screens": {
+        "overview": "overview-390x844.png",
+        "ganar": "ganar-390x844.png",
+        "historial": "historial-390x844.png",
+        "recompensas": "recompensas-390x844.png",
+        "informacion": "informacion-390x844.png",
+        "historyIncome": "history-income-390x844.png",
+        "redeemModal": "redeem-modal-390x844.png",
+        "redeemConfirmed": "redeem-confirmed-390x844.png"
+      },
+      "measurements": {
+        "overview": {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "htmlScrollWidth": 390,
+          "htmlClientWidth": 390,
+          "bodyScrollHeight": 1469,
+          "horizontalOverflow": false,
+          "coin": null,
+          "bottomNav": {
+            "top": 779,
+            "bottom": 844,
+            "height": 65,
+            "position": "fixed"
+          }
+        },
+        "ganar": {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "htmlScrollWidth": 390,
+          "htmlClientWidth": 390,
+          "bodyScrollHeight": 2874,
+          "horizontalOverflow": false,
+          "coin": null,
+          "bottomNav": {
+            "top": 779,
+            "bottom": 844,
+            "height": 65,
+            "position": "fixed"
+          }
+        },
+        "historial": {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "htmlScrollWidth": 390,
+          "htmlClientWidth": 390,
+          "bodyScrollHeight": 1266,
+          "horizontalOverflow": false,
+          "coin": null,
+          "bottomNav": {
+            "top": 779,
+            "bottom": 844,
+            "height": 65,
+            "position": "fixed"
+          }
+        },
+        "recompensas": {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "htmlScrollWidth": 390,
+          "htmlClientWidth": 390,
+          "bodyScrollHeight": 1874,
+          "horizontalOverflow": false,
+          "coin": null,
+          "bottomNav": {
+            "top": 779,
+            "bottom": 844,
+            "height": 65,
+            "position": "fixed"
+          }
+        },
+        "informacion": {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "htmlScrollWidth": 390,
+          "htmlClientWidth": 390,
+          "bodyScrollHeight": 1498,
+          "horizontalOverflow": false,
+          "coin": null,
+          "bottomNav": {
+            "top": 779,
+            "bottom": 844,
+            "height": 65,
+            "position": "fixed"
+          }
+        },
+        "afterTabs": {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "htmlScrollWidth": 390,
+          "htmlClientWidth": 390,
+          "bodyScrollHeight": 1537,
+          "horizontalOverflow": false,
+          "coin": null,
+          "bottomNav": {
+            "top": 779,
+            "bottom": 844,
+            "height": 65,
+            "position": "fixed"
+          }
+        }
+      },
+      "checks": {
+        "adButtonText": "play_arrow\nPUBLICIDAD NO DISPONIBLE",
+        "adButtonDisabled": true,
+        "adWarning": "La publicidad recompensada todavía no está disponible. No se emiten tokens ni se acreditan créditos hasta que exista un proveedor real autorizado.",
+        "adModalVisible": false,
+        "historyText": "arrow_back_ios_new\nGRIID Wallet\nnotifications\nchat_bubble\n2\nGRIID WALLET 2.0\nrefresh\nACTUALIZAR\n\nSALDO DISPONIBLE\n\n40\nGRIID\n\nÚltima actualización: 3/12/2026, 12:49 a. m.\n\nGANADO\n40 G\nGASTADO\n0 G\nMOVIMIENTOS\n3\nadd\nGANAR GRIID\nredeem\nVER RECOMPENSAS\n\nGRIID es una moneda de plataforma. No es dinero real, no se retira y no se convierte en efectivo.\n\nResumen\nGanar\nRecompensas\nHistorial\nInformación\nDATOS DEL BACKEND\nHistorial\n40 G\nTodos\nIngresos\nGastos\nadd\nMisión completada\n3/12/2026, 12:47 a. m. · Saldo después: 40 G\n+15 G\nadd\nMisión completada\n3/12/2026, 12:47 a. m. · Saldo después: 25 G\n+5 G\nadd\nBono de bienvenida\n3/12/2026, 12:47 a. m. · Saldo después: 20 G\n+20 G\nSOLICITUDES DE LIKES\nActividad de la cuenta\n\nNo hay solicitudes de likes registradas en esta cuenta.\n\nsports_esports\nInicio\nexplore\nExplorar\nadd\ngroups\nComunidad\nworkspace_premium\nVIP",
+        "redeemButtons": 3,
+        "redeemModalText": "Canjear Marco Neón\nclose\n\nMarco animado para tu perfil.\n\nCoste\n5 GRIID\nSaldo actual\n40 GRIID\nDisponibilidad\n25 disponibles\n\nEl servidor comprueba saldo, stock e idempotencia. No se cobra dos veces si reintentas.\n\nCERRAR\nCONFIRMAR CANJE",
+        "redeemConfirmedText": "Canjear Marco Neón\nclose\n\nMarco animado para tu perfil.\n\nCoste\n5 GRIID\nSaldo actual\n35 GRIID\nDisponibilidad\n24 disponibles\n\nCanje confirmado. Saldo actual: 35 GRIID.\n\nEl servidor comprueba saldo, stock e idempotencia. No se cobra dos veces si reintentas.\n\nCERRAR",
+        "tabsPresent": 5
+      }
+    },
+    {
+      "viewport": "720x1600",
+      "screens": {
+        "overview": "overview-720x1600.png",
+        "ganar": "ganar-720x1600.png",
+        "historial": "historial-720x1600.png",
+        "recompensas": "recompensas-720x1600.png",
+        "informacion": "informacion-720x1600.png",
+        "historyIncome": "history-income-720x1600.png",
+        "redeemModal": "redeem-modal-720x1600.png"
+      },
+      "measurements": {
+        "overview": {
+          "viewport": {
+            "width": 720,
+            "height": 1600
+          },
+          "htmlScrollWidth": 720,
+          "htmlClientWidth": 720,
+          "bodyScrollHeight": 1600,
+          "horizontalOverflow": false,
+          "coin": null,
+          "bottomNav": {
+            "top": 1535,
+            "bottom": 1600,
+            "height": 65,
+            "position": "fixed"
+          }
+        },
+        "ganar": {
+          "viewport": {
+            "width": 720,
+            "height": 1600
+          },
+          "htmlScrollWidth": 720,
+          "htmlClientWidth": 720,
+          "bodyScrollHeight": 2823,
+          "horizontalOverflow": false,
+          "coin": null,
+          "bottomNav": {
+            "top": 1535,
+            "bottom": 1600,
+            "height": 65,
+            "position": "fixed"
+          }
+        },
+        "historial": {
+          "viewport": {
+            "width": 720,
+            "height": 1600
+          },
+          "htmlScrollWidth": 720,
+          "htmlClientWidth": 720,
+          "bodyScrollHeight": 1600,
+          "horizontalOverflow": false,
+          "coin": null,
+          "bottomNav": {
+            "top": 1535,
+            "bottom": 1600,
+            "height": 65,
+            "position": "fixed"
+          }
+        },
+        "recompensas": {
+          "viewport": {
+            "width": 720,
+            "height": 1600
+          },
+          "htmlScrollWidth": 720,
+          "htmlClientWidth": 720,
+          "bodyScrollHeight": 1600,
+          "horizontalOverflow": false,
+          "coin": null,
+          "bottomNav": {
+            "top": 1535,
+            "bottom": 1600,
+            "height": 65,
+            "position": "fixed"
+          }
+        },
+        "informacion": {
+          "viewport": {
+            "width": 720,
+            "height": 1600
+          },
+          "htmlScrollWidth": 720,
+          "htmlClientWidth": 720,
+          "bodyScrollHeight": 1600,
+          "horizontalOverflow": false,
+          "coin": null,
+          "bottomNav": {
+            "top": 1535,
+            "bottom": 1600,
+            "height": 65,
+            "position": "fixed"
+          }
+        },
+        "afterTabs": {
+          "viewport": {
+            "width": 720,
+            "height": 1600
+          },
+          "htmlScrollWidth": 720,
+          "htmlClientWidth": 720,
+          "bodyScrollHeight": 1600,
+          "horizontalOverflow": false,
+          "coin": null,
+          "bottomNav": {
+            "top": 1535,
+            "bottom": 1600,
+            "height": 65,
+            "position": "fixed"
+          }
+        }
+      },
+      "checks": {
+        "adButtonText": "play_arrow\nPUBLICIDAD NO DISPONIBLE",
+        "adButtonDisabled": true,
+        "adWarning": "La publicidad recompensada todavía no está disponible. No se emiten tokens ni se acreditan créditos hasta que exista un proveedor real autorizado.",
+        "adModalVisible": false,
+        "historyText": "arrow_back_ios_new\nGRIID Wallet\nnotifications\nchat_bubble\n2\nGRIID WALLET 2.0\nrefresh\nACTUALIZAR\n\nSALDO DISPONIBLE\n\n35\nGRIID\n\nÚltima actualización: 3/12/2026, 12:49 a. m.\n\nGANADO\n40 G\nGASTADO\n5 G\nMOVIMIENTOS\n4\nadd\nGANAR GRIID\nredeem\nVER RECOMPENSAS\n\nGRIID es una moneda de plataforma. No es dinero real, no se retira y no se convierte en efectivo.\n\nResumen\nGanar\nRecompensas\nHistorial\nInformación\nDATOS DEL BACKEND\nHistorial\n35 G\nTodos\nIngresos\nGastos\nremove\nCanje de recompensa\n3/12/2026, 12:49 a. m. · Saldo después: 35 G\n-5 G\nadd\nMisión completada\n3/12/2026, 12:47 a. m. · Saldo después: 40 G\n+15 G\nadd\nMisión completada\n3/12/2026, 12:47 a. m. · Saldo después: 25 G\n+5 G\nadd\nBono de bienvenida\n3/12/2026, 12:47 a. m. · Saldo después: 20 G\n+20 G\nSOLICITUDES DE LIKES\nActividad de la cuenta\n\nNo hay solicitudes de likes registradas en esta cuenta.\n\nsports_esports\nInicio\nexplore\nExplorar\nadd\ngroups\nComunidad\nworkspace_premium\nVIP",
+        "redeemButtons": 3,
+        "redeemModalText": "Canjear Marco Neón\nclose\n\nMarco animado para tu perfil.\n\nCoste\n5 GRIID\nSaldo actual\n35 GRIID\nDisponibilidad\n24 disponibles\n\nEl servidor comprueba saldo, stock e idempotencia. No se cobra dos veces si reintentas.\n\nCERRAR\nCONFIRMAR CANJE",
+        "tabsPresent": 5
+      }
+    },
+    {
+      "viewport": "1280x900",
+      "screens": {
+        "overview": "overview-1280x900.png",
+        "ganar": "ganar-1280x900.png",
+        "historial": "historial-1280x900.png",
+        "recompensas": "recompensas-1280x900.png",
+        "informacion": "informacion-1280x900.png",
+        "historyIncome": "history-income-1280x900.png",
+        "redeemModal": "redeem-modal-1280x900.png"
+      },
+      "measurements": {
+        "overview": {
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "htmlScrollWidth": 1280,
+          "htmlClientWidth": 1280,
+          "bodyScrollHeight": 1309,
+          "horizontalOverflow": false,
+          "coin": null,
+          "bottomNav": {
+            "top": 0,
+            "bottom": 0,
+            "height": 0,
+            "position": "fixed"
+          }
+        },
+        "ganar": {
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "htmlScrollWidth": 1280,
+          "htmlClientWidth": 1280,
+          "bodyScrollHeight": 2777,
+          "horizontalOverflow": false,
+          "coin": null,
+          "bottomNav": {
+            "top": 0,
+            "bottom": 0,
+            "height": 0,
+            "position": "fixed"
+          }
+        },
+        "historial": {
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "htmlScrollWidth": 1280,
+          "htmlClientWidth": 1280,
+          "bodyScrollHeight": 1261,
+          "horizontalOverflow": false,
+          "coin": null,
+          "bottomNav": {
+            "top": 0,
+            "bottom": 0,
+            "height": 0,
+            "position": "fixed"
+          }
+        },
+        "recompensas": {
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "htmlScrollWidth": 1280,
+          "htmlClientWidth": 1280,
+          "bodyScrollHeight": 1381,
+          "horizontalOverflow": false,
+          "coin": null,
+          "bottomNav": {
+            "top": 0,
+            "bottom": 0,
+            "height": 0,
+            "position": "fixed"
+          }
+        },
+        "informacion": {
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "htmlScrollWidth": 1280,
+          "htmlClientWidth": 1280,
+          "bodyScrollHeight": 1140,
+          "horizontalOverflow": false,
+          "coin": null,
+          "bottomNav": {
+            "top": 0,
+            "bottom": 0,
+            "height": 0,
+            "position": "fixed"
+          }
+        },
+        "afterTabs": {
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "htmlScrollWidth": 1280,
+          "htmlClientWidth": 1280,
+          "bodyScrollHeight": 1309,
+          "horizontalOverflow": false,
+          "coin": null,
+          "bottomNav": {
+            "top": 0,
+            "bottom": 0,
+            "height": 0,
+            "position": "fixed"
+          }
+        }
+      },
+      "checks": {
+        "adButtonText": "play_arrow\nPUBLICIDAD NO DISPONIBLE",
+        "adButtonDisabled": true,
+        "adWarning": "La publicidad recompensada todavía no está disponible. No se emiten tokens ni se acreditan créditos hasta que exista un proveedor real autorizado.",
+        "adModalVisible": false,
+        "historyText": "arrow_back_ios_new\nGRIID Wallet\nnotifications\nchat_bubble\n2\nNAVEGAR\nsports_esports\nInicio\nexplore\nExplorar\nadd\nCrear\ngroups\nComunidad\nworkspace_premium\nVIP\nGRIID WALLET 2.0\nrefresh\nACTUALIZAR\n\nSALDO DISPONIBLE\n\n35\nGRIID\n\nÚltima actualización: 3/12/2026, 12:49 a. m.\n\nGANADO\n40 G\nGASTADO\n5 G\nMOVIMIENTOS\n4\nadd\nGANAR GRIID\nredeem\nVER RECOMPENSAS\n\nGRIID es una moneda de plataforma. No es dinero real, no se retira y no se convierte en efectivo.\n\nResumen\nGanar\nRecompensas\nHistorial\nInformación\nDATOS DEL BACKEND\nHistorial\n35 G\nTodos\nIngresos\nGastos\nremove\nCanje de recompensa\n3/12/2026, 12:49 a. m. · Saldo después: 35 G\n-5 G\nadd\nMisión completada\n3/12/2026, 12:47 a. m. · Saldo después: 40 G\n+15 G\nadd\nMisión completada\n3/12/2026, 12:47 a. m. · Saldo después: 25 G\n+5 G\nadd\nBono de bienvenida\n3/12/2026, 12:47 a. m. · Saldo después: 20 G\n+20 G\nSOLICITUDES DE LIKES\nActividad de la cuenta\n\nNo hay solicitudes de likes registradas en esta cuenta.",
+        "redeemButtons": 3,
+        "redeemModalText": "Canjear Marco Neón\nclose\n\nMarco animado para tu perfil.\n\nCoste\n5 GRIID\nSaldo actual\n35 GRIID\nDisponibilidad\n24 disponibles\n\nEl servidor comprueba saldo, stock e idempotencia. No se cobra dos veces si reintentas.\n\nCERRAR\nCONFIRMAR CANJE",
+        "tabsPresent": 5
+      }
+    }
+  ],
+  "errors": []
+}

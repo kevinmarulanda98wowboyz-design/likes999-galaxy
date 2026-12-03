@@ -927,6 +927,61 @@ class Settings:
         default_factory=lambda: _env_int("LIKES999_AD_MAX_PER_DAY", 10)
     )
 
+    # --- FASE 14: proveedores externos de video recompensado ---------------- #
+    #: Interruptor maestro. Apagado por defecto: un despliegue sin credenciales
+    #: no puede emitir sesiones ni aceptar callbacks de recompensa.
+    rewarded_ads_enabled: bool = field(
+        default_factory=lambda: _env_bool("LIKES999_REWARDED_ADS_ENABLED", False)
+    )
+
+    #: ``off``, ``gam``, ``adsterra`` o ``auto``. No se deduce del trafico: el
+    #: operador debe declararlo. ``auto`` elige GAM si esta configurado y, si no,
+    #: Adsterra. Un valor desconocido se comporta como ``off``.
+    rewarded_ads_provider: str = field(
+        default_factory=lambda: os.environ.get(
+            "LIKES999_REWARDED_ADS_PROVIDER", "off"
+        ).strip().lower()
+    )
+
+    #: Clave publica ECDSA que Google usa para firmar SSV. Es publica, no un
+    #: secreto; se configura como PEM para no depender de una descarga en vivo.
+    gam_ssv_public_key_pem: str = field(
+        default_factory=lambda: os.environ.get(
+            "LIKES999_GAM_SSV_PUBLIC_KEY_PEM", ""
+        ).strip()
+    )
+
+    #: Identificador de la clave de Google. Se publica en el callback; sirve
+    #: para diagnostico y para documentar que clave se esperaba.
+    gam_ssv_key_id: str = field(
+        default_factory=lambda: os.environ.get(
+            "LIKES999_GAM_SSV_KEY_ID", ""
+        ).strip()
+    )
+
+    #: Margen de frescura del callback SSV. Un callback firmado pero viejo no
+    #: prueba una visualizacion reciente.
+    gam_ssv_max_age_seconds: int = field(
+        default_factory=lambda: _env_int("LIKES999_GAM_SSV_MAX_AGE_SECONDS", 300)
+    )
+
+    #: Secreto HMAC del adaptador genérico de proveedor (contrato de
+    #: ``app.ad_rewards``). Adsterra no documenta un callback de finalizacion
+    #: para publishers; por eso el adaptador solo se activa si el operador
+    #: configura un intermediario que firme el evento.
+    adsterra_reward_secret: str = field(
+        default_factory=lambda: os.environ.get(
+            "LIKES999_ADSTERRA_REWARD_SECRET", ""
+        ).strip()
+    )
+
+    #: Frescura del evento HMAC del adaptador genérico.
+    adsterra_reward_max_age_seconds: int = field(
+        default_factory=lambda: _env_int(
+            "LIKES999_ADSTERRA_REWARD_MAX_AGE_SECONDS", 300
+        )
+    )
+
     # --- Misiones y antifraude ---------------------------------------------- #
     #: Registros permitidos por direccion IP y dia UTC. Frena las granjas de
     #: bots que crean cuentas en serie desde el mismo host.

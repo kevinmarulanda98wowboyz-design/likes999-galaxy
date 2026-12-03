@@ -161,6 +161,13 @@ def _restore_settings():
         "password_reset_request_cooldown_seconds",
         "password_reset_requests_per_hour",
         "password_reset_retention_days",
+        "rewarded_ads_enabled",
+        "rewarded_ads_provider",
+        "gam_ssv_public_key_pem",
+        "gam_ssv_key_id",
+        "gam_ssv_max_age_seconds",
+        "adsterra_reward_secret",
+        "adsterra_reward_max_age_seconds",
     ]
     snapshot = {k: getattr(settings, k) for k in keys}
     # Every test runs with a known pepper and dev environment unless it says

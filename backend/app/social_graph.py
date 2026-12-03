@@ -473,6 +473,82 @@ def toggle_like(
     return _reaction_state(session, post.id, user.id)
 
 
+def like_post(
+    session: Session, *, user: User, post_id: int, kind: object = DEFAULT_REACTION
+) -> dict:
+    """Crea o fija una reaccion sin alternarla.
+
+    Es el equivalente explícito de ``POST /likes``: dos peticiones seguidas
+    dejan **una** fila y el contador no se infla. ``toggle_like`` conserva el
+    comportamiento histórico para el botón que alterna.
+    """
+    want = normalise_reaction(kind or DEFAULT_REACTION)
+    begin_immediate(session)
+    post = session.get(SocialPost, int(post_id))
+    if post is None or post.deleted_at is not None:
+        session.rollback()
+        raise SocialGraphError("no_encontrada", "Esa publicacion no existe.")
+
+    existing = session.execute(
+        select(PostLike).where(
+            PostLike.post_id == post.id, PostLike.user_id == user.id
+        )
+    ).scalar_one_or_none()
+    if existing is None:
+        session.add(
+            PostLike(
+                post_id=post.id,
+                user_id=user.id,
+                kind=want,
+                created_at=_utcnow(),
+            )
+        )
+    elif normalise_reaction(existing.kind) != want:
+        existing.kind = want
+
+    try:
+        session.flush()
+    except IntegrityError:
+        # Otra peticion gano la carrera. La fila existente es la respuesta.
+        session.rollback()
+        return _reaction_state(session, post.id, user.id)
+
+    session.commit()
+    return _reaction_state(session, post.id, user.id)
+
+
+def unlike_post(session: Session, *, user: User, post_id: int) -> dict:
+    """Retira la reaccion de ``user`` sobre ``post_id``. Idempotente."""
+    begin_immediate(session)
+    post = session.get(SocialPost, int(post_id))
+    if post is None or post.deleted_at is not None:
+        session.rollback()
+        raise SocialGraphError("no_encontrada", "Esa publicacion no existe.")
+    session.execute(
+        delete(PostLike).where(
+            PostLike.post_id == post.id, PostLike.user_id == user.id
+        )
+    )
+    session.commit()
+    return _reaction_state(session, post.id, user.id)
+
+
+def liked_posts(session: Session, user_id: int, *, limit: int = 50) -> list[SocialPost]:
+    """Publicaciones que la cuenta reaccionó, más recientes primero."""
+    return list(
+        session.execute(
+            select(SocialPost)
+            .join(PostLike, PostLike.post_id == SocialPost.id)
+            .where(
+                PostLike.user_id == int(user_id),
+                SocialPost.deleted_at.is_(None),
+            )
+            .order_by(PostLike.created_at.desc(), PostLike.id.desc())
+            .limit(max(1, min(int(limit), 100)))
+        ).scalars()
+    )
+
+
 def _reaction_state(session: Session, post_id: int, user_id: int) -> dict:
     """Estado de reacciones de una publicacion para una cuenta concreta."""
     return {
@@ -697,6 +773,8 @@ __all__ = [
     "has_saved",
     "is_following",
     "like_count",
+    "like_post",
+    "liked_posts",
     "my_reaction",
     "normalise_reaction",
     "reaction_breakdown",
@@ -708,4 +786,5 @@ __all__ = [
     "toggle_like",
     "toggle_save",
     "unfollow",
+    "unlike_post",
 ]

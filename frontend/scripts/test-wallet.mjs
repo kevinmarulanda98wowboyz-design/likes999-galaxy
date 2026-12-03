@@ -104,11 +104,16 @@ test("el anuncio recompensado exige un proveedor configurado", () => {
     min_watch_seconds: 5,
     mode: "simulated",
     provider_configured: false,
+    provider_flow_ready: false,
     provider_note: "Sin proveedor"
   };
   assert.equal(adRewardAvailable(undefined), false);
   assert.equal(adRewardAvailable(base), false);
-  assert.equal(adRewardAvailable({ ...base, provider_configured: true }), true);
+  assert.equal(adRewardAvailable({ ...base, provider_configured: true }), false);
+  assert.equal(
+    adRewardAvailable({ ...base, provider_configured: true, provider_flow_ready: true }),
+    true
+  );
 });
 
 test("la UI bloquea el anuncio simulado y no inicia tokens", () => {

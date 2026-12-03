@@ -89,14 +89,22 @@ def _cost_for_uid(session: Session, user_id: int, uid: str) -> int | None:
     return abs(total) if seen else None
 
 
-def for_user(session: Session, user: User, *, limit: int = MAX_HISTORY) -> list[dict]:
+def for_user(
+    session: Session,
+    user: User,
+    *,
+    limit: int = MAX_HISTORY,
+    offset: int = 0,
+) -> list[dict]:
     """Solicitudes propias, mas recientes primero, listas para pintar."""
     cap = max(1, min(int(limit), MAX_HISTORY))
+    start = max(0, int(offset))
     rows = (
         session.execute(
             select(LikeRequest)
             .where(LikeRequest.actor == f"user:{int(user.id)}")
             .order_by(LikeRequest.created_at.desc(), LikeRequest.id.desc())
+            .offset(start)
             .limit(cap)
         )
         .scalars()

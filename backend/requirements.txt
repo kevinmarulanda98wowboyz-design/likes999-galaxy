@@ -15,3 +15,6 @@ python-multipart>=0.0.9
 pytest>=8.0
 pytest-asyncio>=0.23
 anyio>=4.0
+
+# FASE 14: verificacion ECDSA de callbacks SSV de Google Ad Manager.
+cryptography>=42

@@ -497,7 +497,7 @@ export function WalletPage() {
             <div className={styles.quickGrid}>
               <button type="button" className={styles.quickCard} onClick={() => setTab("earn")}>
                 <span className={styles.quickIcon}><Icon name="play_circle" size={22} /></span>
-                <span><strong>Anuncio recompensado</strong><small>{ad ? (adAvailable ? `${formatCredits(ad.reward_credits)} G · ${ad.remaining_today} restantes hoy` : "No disponible: falta proveedor autorizado") : "Consultando disponibilidad…"}</small></span>
+                <span><strong>Anuncio recompensado</strong><small>{ad ? (adAvailable ? `${formatCredits(ad.reward_credits)} G · ${ad.remaining_today} restantes hoy` : "No disponible: falta proveedor o reproductor autorizado") : "Consultando disponibilidad…"}</small></span>
                 <Icon name="chevron_right" size={18} />
               </button>
               <button type="button" className={styles.quickCard} onClick={() => setTab("earn")}>
@@ -552,7 +552,7 @@ export function WalletPage() {
               </p>
               {ad && !adAvailable ? (
                 <p className={styles.warning} role="status">
-                  La publicidad recompensada todavía no está disponible. No se emiten tokens ni se acreditan créditos hasta que exista un proveedor real autorizado.
+                  La publicidad recompensada todavía no está disponible. No se emiten tokens ni se acreditan créditos hasta que el proveedor y su reproductor estén autorizados y verificados.
                 </p>
               ) : null}
               <div className={styles.adMeta}>

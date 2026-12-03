@@ -29,10 +29,10 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import accounts, credits, missions, mod_ops, moderation, notifications as notifications_mod, password_reset
+from . import accounts, ad_rewards, credits, missions, mod_ops, moderation, notifications as notifications_mod, password_reset
 from . import history as history_mod
 from . import operators
-from . import plans, ranks, reseller, social_feed, social_graph, uploads
+from . import plans, ranks, reseller, rewarded_ads, social_feed, social_graph, uploads
 from .config import settings
 from .seed import OFFICIAL_EMAIL
 from .db import (
@@ -550,6 +550,15 @@ class PostIn(BaseModel):
 
 class ReactionIn(BaseModel):
     kind: str = "like"
+
+
+class RewardedAdCallbackIn(BaseModel):
+    provider: str
+    event_id: str
+    user_id: int
+    unit_id: str
+    completed_at: dt.datetime
+    signature: str
 
 
 class CommentIn(BaseModel):
@@ -1857,6 +1866,102 @@ def react(
     return {"ok": True, "state": state}
 
 
+@router.post("/posts/{post_id}/likes")
+def like_post(
+    post_id: int,
+    request: Request,
+    payload: ReactionIn | None = None,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Crea o fija un like. Dos POST del mismo usuario no suman dos filas."""
+    _limit(request, "post_like", 60)
+    try:
+        state = social_graph.like_post(
+            session,
+            user=auth.user,
+            post_id=post_id,
+            kind=(payload.kind if payload else "like"),
+        )
+        _audit(
+            session,
+            actor_id=auth.user.id,
+            action="post.like",
+            target_type="post",
+            target_id=post_id,
+        )
+        session.commit()
+    except social_graph.SocialGraphError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, 422) from exc
+    return {"ok": True, "state": state}
+
+
+@router.delete("/posts/{post_id}/likes")
+def unlike_post(
+    post_id: int,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Retira el like. Es idempotente: borrar dos veces no falla."""
+    _limit(request, "post_unlike", 60)
+    try:
+        state = social_graph.unlike_post(session, user=auth.user, post_id=post_id)
+        _audit(
+            session,
+            actor_id=auth.user.id,
+            action="post.unlike",
+            target_type="post",
+            target_id=post_id,
+        )
+        session.commit()
+    except social_graph.SocialGraphError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, 422) from exc
+    return {"ok": True, "state": state}
+
+
+@router.get("/posts/{post_id}/likes")
+def like_status(
+    post_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    """Contador real y estado del visitante, sin exigir sesión."""
+    auth = optional_user(request, session)
+    post = session.get(SocialPost, int(post_id))
+    if post is None or post.deleted_at is not None:
+        raise _error("no_encontrada", "Esa publicacion no existe.", 404)
+    viewer_id = auth.user.id if auth else 0
+    return {
+        "post_id": int(post_id),
+        "likes": social_graph.like_count(session, post_id),
+        "liked": bool(viewer_id and social_graph.has_liked(
+            session, post_id=post_id, user_id=viewer_id
+        )),
+        "reaction": (
+            social_graph.my_reaction(session, post_id=post_id, user_id=viewer_id)
+            if viewer_id
+            else ""
+        ),
+        "breakdown": social_graph.reaction_breakdown(session, post_id),
+    }
+
+
+@router.get("/me/likes")
+def my_likes(
+    request: Request,
+    limit: int = Query(50, ge=1, le=100),
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Publicaciones a las que la cuenta reaccionó, con el mismo contrato del feed."""
+    _limit(request, "my_likes", 60)
+    posts = social_graph.liked_posts(session, auth.user.id, limit=limit)
+    return {"items": [_post_card(session, post, auth.user) for post in posts]}
+
+
 @router.post("/posts/{post_id}/save")
 def save_post(
     post_id: int,
@@ -2520,6 +2625,7 @@ def wallet(
     )
     claimed_today = int(credits.ads_claimed_today(auth.user.id))
     ad_cap = max(0, int(settings.ad_max_per_day))
+    ad_provider = rewarded_ads.provider_status()
     return {
         "balance": int(auth.user.credits_balance or 0),
         "earned_total": earned_total,
@@ -2542,13 +2648,21 @@ def wallet(
             "reward_credits": int(settings.ad_reward_credits),
             "max_per_day": ad_cap,
             "min_watch_seconds": max(1, int(settings.ad_min_watch_seconds)),
-            # No hay proveedor externo de video recompensado configurado. La
-            # recompensa la emite el backend de GRIID y la UI debe decirlo.
-            "mode": "simulated",
-            "provider_configured": False,
+            "mode": ad_provider["mode"] if ad_provider["configured"] else "simulated",
+            "provider_configured": ad_provider["configured"],
+            # El reproductor del proveedor aun no esta integrado en el cliente.
+            # Sin el, la UI no debe habilitar un boton que prometa monedas.
+            "provider_flow_ready": False,
+            "provider": ad_provider["provider"],
+            "provider_missing": ad_provider["missing"],
             "provider_note": (
-                "No hay proveedor externo de anuncios recompensados conectado. "
-                "La recompensa la emite el backend de GRIID."
+                "Proveedor externo configurado. La recompensa solo se acredita "
+                "tras verificar el callback firmado."
+                if ad_provider["configured"]
+                else (
+                    "No hay proveedor externo de anuncios recompensados "
+                    "configurado. No se acreditan monedas por anuncios."
+                )
             ),
         },
         "ledger": [
@@ -2563,6 +2677,114 @@ def wallet(
             for row in ledger
         ],
     }
+
+
+@router.get("/wallet/ledger/{entry_id}")
+def wallet_ledger_entry(
+    entry_id: int,
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Detalle de un movimiento propio; nunca expone el de otra cuenta."""
+    row = session.get(CreditLedger, int(entry_id))
+    if row is None or int(row.user_id) != int(auth.user.id):
+        raise _error("no_encontrada", "Ese movimiento no existe.", 404)
+    return {
+        "id": int(row.id),
+        "reason": row.reason or "",
+        "amount": int(row.amount or 0),
+        "balance_after": int(row.balance_after or 0),
+        "reference": _mask_uid(row.reference or ""),
+        "created_at": _iso(row.created_at),
+    }
+
+
+@router.get("/ads/rewarded/availability")
+def rewarded_ads_availability(
+    request: Request, auth: Auth = Depends(auth_required)
+) -> dict:
+    """Estado real del proveedor; nunca presenta un anuncio simulado como real."""
+    _limit(request, "rewarded_ad_availability", 60)
+    return rewarded_ads.provider_status()
+
+
+@router.post("/ads/rewarded/session")
+def rewarded_ads_session(
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Emite un token de sesión que el proveedor debe devolver en custom_data."""
+    _limit(request, "rewarded_ad_session", 20)
+    try:
+        return rewarded_ads.issue_session(session, auth.user)
+    except rewarded_ads.RewardedAdsError as exc:
+        raise _error(exc.code, exc.message, exc.status_code) from exc
+
+
+@router.get("/ads/rewarded/status")
+def rewarded_ads_status(
+    request: Request,
+    transaction_id: str = Query(..., min_length=1, max_length=128),
+    provider: str | None = Query(None),
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Estado de una transacción de la propia cuenta (pending/confirmed)."""
+    _limit(request, "rewarded_ad_status", 120)
+    try:
+        return rewarded_ads.status_for(
+            session, auth.user, transaction_id=transaction_id, provider=provider
+        )
+    except rewarded_ads.RewardedAdsError as exc:
+        raise _error(exc.code, exc.message, exc.status_code) from exc
+
+
+@router.get("/ads/rewarded/history")
+def rewarded_ads_history(
+    request: Request,
+    limit: int = Query(50, ge=1, le=100),
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Historial de recompensas publicitarias confirmadas de la cuenta."""
+    _limit(request, "rewarded_ad_history", 60)
+    return {"items": rewarded_ads.history(session, auth.user, limit=limit)}
+
+
+@router.get("/ads/rewarded/ssv")
+def rewarded_ads_gam_ssv(
+    request: Request, session: Session = Depends(get_session)
+) -> dict:
+    """Callback SSV de Google Ad Manager. La firma ECDSA es la autenticación."""
+    _limit(request, "rewarded_ad_ssv", 120)
+    raw_query = request.scope.get("query_string", b"").decode("latin-1")
+    try:
+        return rewarded_ads.claim_gam_callback(session, raw_query)
+    except rewarded_ads.RewardedAdsError as exc:
+        raise _error(exc.code, exc.message, exc.status_code) from exc
+
+
+@router.post("/ads/rewarded/callback")
+def rewarded_ads_callback(
+    payload: RewardedAdCallbackIn,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    """Callback HMAC de un intermediario autorizado; no acepta al navegador."""
+    _limit(request, "rewarded_ad_callback", 60)
+    event = ad_rewards.AdCompletionEvent(
+        provider=payload.provider,
+        event_id=payload.event_id,
+        user_id=payload.user_id,
+        unit_id=payload.unit_id,
+        completed_at=payload.completed_at,
+        signature=payload.signature,
+    )
+    try:
+        return rewarded_ads.claim_hmac_callback(session, event)
+    except rewarded_ads.RewardedAdsError as exc:
+        raise _error(exc.code, exc.message, exc.status_code) from exc
 
 
 @router.get("/plans")
@@ -2854,9 +3076,13 @@ def admin_reseller_license(
 @router.get("/history")
 def account_history(
     auth: Auth = Depends(auth_required),
+    limit: int = Query(50, ge=1, le=history_mod.MAX_HISTORY),
+    offset: int = Query(0, ge=0),
     session: Session = Depends(get_session),
 ) -> dict:
-    requests = history_mod.for_user(session, auth.user, limit=50)
+    requests = history_mod.for_user(
+        session, auth.user, limit=limit, offset=offset
+    )
     for row in requests:
         row["uid"] = _mask_uid(row.get("uid", ""))
     ledger_rows = list(
@@ -2864,7 +3090,8 @@ def account_history(
             select(CreditLedger)
             .where(CreditLedger.user_id == auth.user.id)
             .order_by(CreditLedger.id.desc())
-            .limit(50)
+            .offset(offset)
+            .limit(limit)
         ).scalars()
     )
     counts = social_feed.counts_for_user(session, int(auth.user.id))
@@ -2888,6 +3115,7 @@ def account_history(
             "movements": len(ledger_rows),
             "requests": len(requests),
         },
+        "page": {"limit": limit, "offset": offset, "has_more": len(ledger_rows) == limit},
     }
 
 

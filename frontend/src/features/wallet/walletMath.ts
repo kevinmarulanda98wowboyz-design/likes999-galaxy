@@ -79,7 +79,9 @@ export function canRedeem(item: Reward, balance: number): { ok: boolean; reason:
 }
 
 export function adRewardAvailable(ad: WalletAdState | undefined): boolean {
-  return Boolean(ad?.provider_configured);
+  // Un proveedor configurado no basta: el reproductor del cliente tambien debe
+  // estar listo. Mientras no lo este, no se muestra un boton que prometa monedas.
+  return Boolean(ad?.provider_configured && ad?.provider_flow_ready);
 }
 
 export function missionCanClaim(mission: Mission): boolean {

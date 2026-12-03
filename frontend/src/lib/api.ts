@@ -375,9 +375,52 @@ export type WalletAdState = {
   reward_credits: number;
   max_per_day: number;
   min_watch_seconds: number;
-  mode: "simulated" | string;
+  mode: "simulated" | "external" | "disabled" | string;
   provider_configured: boolean;
+  provider_flow_ready?: boolean;
+  provider?: string;
+  provider_missing?: string[];
   provider_note: string;
+};
+
+export type RewardedAdAvailability = {
+  available: boolean;
+  configured: boolean;
+  provider: "gam" | "adsterra" | "none" | string;
+  mode: "external" | "disabled" | string;
+  missing: string[];
+  reward_credits: number;
+  max_per_day: number;
+  min_watch_seconds: number;
+  ssv_callback_path: string;
+  callback_path: string;
+};
+
+export type RewardedAdSession = {
+  provider: string;
+  token: string;
+  expires_in_seconds: number;
+  min_watch_seconds: number;
+  reward_credits: number;
+  max_per_day: number;
+  ssv_callback_path: string;
+  callback_path: string;
+};
+
+export type RewardedAdStatus = {
+  transaction_id: string;
+  provider: string;
+  status: "pending" | "confirmed" | "rejected" | "duplicate" | string;
+  credits: number;
+};
+
+export type RewardedAdHistoryItem = {
+  provider: string;
+  transaction_id: string;
+  status: string;
+  credits: number;
+  balance_after: number;
+  created_at: string | null;
 };
 
 export type WalletPayload = {
@@ -399,6 +442,7 @@ export type WalletPayload = {
 
 export type HistoryPayload = {
   balance: number;
+  page?: { limit: number; offset: number; has_more: boolean };
   requests: Array<{
     id: number;
     uid: string;
@@ -777,6 +821,10 @@ export const api = {
   post: (body: Record<string, unknown>) => apiRequest<{ post: Post }>("/posts", json(body)),
   deletePost: (id: number) => apiRequest<{ ok: boolean }>(`/posts/${id}`, { method: "DELETE" }),
   react: (id: number, kind: string) => apiRequest<{ ok: boolean; state: ReactionState }>(`/posts/${id}/reaction`, json({ kind })),
+  likePost: (id: number, kind = "like") => apiRequest<{ ok: boolean; state: ReactionState }>(`/posts/${id}/likes`, json({ kind })),
+  unlikePost: (id: number) => apiRequest<{ ok: boolean; state: ReactionState }>(`/posts/${id}/likes`, { method: "DELETE" }),
+  likeStatus: (id: number) => apiRequest<{ post_id: number; likes: number; liked: boolean; reaction: string; breakdown: Array<{ key: string; count: number }> }>(`/posts/${id}/likes`),
+  likedPosts: () => apiRequest<{ items: Array<Record<string, unknown>> }>("/me/likes"),
   savePost: (id: number) => apiRequest<{ state: unknown }>(`/posts/${id}/save`, { method: "POST" }),
   sharePost: (id: number) => apiRequest<{ ok: boolean }>(`/posts/${id}/share`, { method: "POST" }),
   comments: (id: number) => apiRequest<{ items: Comment[] }>(`/posts/${id}/comments`),
@@ -837,6 +885,14 @@ export const api = {
   missions: () => apiRequest<{ snapshot: MissionSnapshot; balance: number }>("/missions"),
   claim: (key: string) => apiRequest<{ credits: number; balance: number }>(`/missions/${key}/claim`, { method: "POST" }),
   wallet: () => apiRequest<WalletPayload>("/wallet"),
+  rewardedAdAvailability: () => apiRequest<RewardedAdAvailability>("/ads/rewarded/availability"),
+  rewardedAdSession: () => apiRequest<RewardedAdSession>("/ads/rewarded/session", json({ csrf_token: getCsrf() })),
+  rewardedAdStatus: (transactionId: string, provider?: string) => {
+    const query = new URLSearchParams({ transaction_id: transactionId });
+    if (provider) query.set("provider", provider);
+    return apiRequest<RewardedAdStatus>(`/ads/rewarded/status?${query.toString()}`);
+  },
+  rewardedAdHistory: () => apiRequest<{ items: RewardedAdHistoryItem[] }>("/ads/rewarded/history"),
   adStart: () => apiRequest<{ ok: boolean; token: string }>("/cuenta/anuncio/iniciar", { ...json({ csrf_token: getCsrf() }), root: true }),
   adClaim: (token: string) => apiRequest<{ ok: boolean; credits: number; balance: number }>("/cuenta/anuncio/cobrar", { ...json({ csrf_token: getCsrf(), token }), root: true }),
   plans: () => apiRequest<{ items: Plan[]; checkout_enabled: boolean; payment_mode: string; provider_authorized: boolean }>("/plans"),
@@ -852,6 +908,8 @@ export const api = {
   createResellerKey: (name: string) => apiRequest<{ ok: boolean; api_key: string; rotated: boolean; license: ResellerLicense }>("/reseller/keys", json({ name })),
   revokeResellerKey: (id: number) => apiRequest<{ ok: boolean; license: ResellerLicense }>(`/reseller/keys/${id}/revoke`, { method: "POST" }),
   history: () => apiRequest<HistoryPayload>("/history"),
+  historyPage: (limit = 50, offset = 0) => apiRequest<HistoryPayload>(`/history?limit=${limit}&offset=${offset}`),
+  walletLedger: (id: number) => apiRequest<{ id: number; reason: string; amount: number; balance_after: number; reference: string; created_at: string | null }>(`/wallet/ledger/${id}`),
   rewards: () => apiRequest<{ items: Reward[]; redemptions: Array<{ id: number; item_id: number; cost_credits: number; status: string; created_at: string }>; balance: number | null }>("/rewards"),
   redeem: (id: number, key: string) => apiRequest<{ balance: number; item?: Reward; redemption_id?: number; already_processed?: boolean }>(`/rewards/${id}/redeem`, json({ idempotency_key: key })),
   spaces: (params: { kind?: string; q?: string; category?: string } = {}) => {

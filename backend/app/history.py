@@ -27,7 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import CreditLedger, LikeRequest, User
-from .domain import public_status_for
+from .domain import RequestStatus, public_status_for
 
 #: Cuantas filas se pintan. Es un panel, no un archivo: mas de esto no se lee.
 MAX_HISTORY = 50
@@ -123,6 +123,7 @@ def for_user(
                 "status": public,
                 "status_text": status_label(public),
                 "tone": status_tone(public),
+                "simulated": req.status == RequestStatus.SIMULADO.value,
                 "cost": _cost_for_uid(session, user.id, req.uid),
                 "created_at": (
                     req.created_at.strftime("%Y-%m-%d %H:%M") if req.created_at else ""

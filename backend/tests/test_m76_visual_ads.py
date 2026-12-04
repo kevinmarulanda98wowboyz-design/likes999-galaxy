@@ -188,7 +188,11 @@ class TestAdCsp:
         csp = _csp(client)
         assert "default-src 'none'" in csp
         assert "profitableratecpm" not in csp
-        assert "frame-src" not in csp
+        # ``/galaxy`` ya autoriza los hosts de AdSense (M121); la politica
+        # estrecha se comprueba en una pagina que no lleva el cargador.
+        narrow = client.get("/privacidad").headers.get("Content-Security-Policy", "")
+        assert "frame-src" not in narrow
+        assert "googlesyndication" not in narrow
 
     def test_csp_widens_for_exactly_the_ad_host(self, client, restore_ads):
         _enable_ads()

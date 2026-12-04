@@ -38,7 +38,7 @@ from sqlalchemy.orm import Session
 from . import clips
 from . import sessions
 from .config import settings
-from .db import AdClaim, CreditLedger, User, begin_immediate
+from .db import AdClaim, CreditLedger, LikeRequest, User, begin_immediate
 from .domain import RequestSource, RequestStatus
 from .operation_state import transition_request
 from .service import BillingRejected, submit_request
@@ -416,6 +416,29 @@ def send_likes(
     cost = max(0, int(settings.send_cost_credits))
     likes = max(0, int(settings.send_likes))
 
+    key = str(idempotency_key or "").strip()[:40]
+    operation_key = (
+        f"web:{user.id}:{key}"
+        if key
+        else f"web:{user.id}:{moment.timestamp()}:{uuid.uuid4().hex[:12]}"
+    )
+    # Replay before the limits. A retry with the same key must return the
+    # original outcome: if the cooldown were checked first, a request that did
+    # commit but whose response was lost would come back as "wait an hour",
+    # which looks like a failure and invites the user to retry again.
+    if key:
+        prior = (
+            session.execute(
+                select(LikeRequest).where(LikeRequest.idempotency_key == operation_key)
+            )
+            .scalars()
+            .first()
+        )
+        if prior is not None and str(prior.actor or "") == f"user:{user.id}":
+            return _result_for_request(
+                user, prior, cost=cost, likes=likes, replayed=True
+            )
+
     allowed, reason, remaining = can_send(user, now=moment)
     if not allowed:
         if reason == "creditos_insuficientes":
@@ -436,8 +459,6 @@ def send_likes(
             429,
         )
 
-    key = str(idempotency_key or "").strip()[:40]
-    operation_key = f"web:{user.id}:{key}" if key else f"web:{user.id}:{moment.timestamp()}:{uuid.uuid4().hex[:12]}"
     charge = _CreditCharge(user, cost=cost, moment=moment)
     result = submit_request(
         session,

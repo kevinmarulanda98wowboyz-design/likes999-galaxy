@@ -737,6 +737,70 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   return payload as T;
 }
 
+export type BoostPolicy = {
+  cost: number;
+  likes: number;
+  cooldown_seconds: number;
+  max_per_day: number;
+  currency: string;
+};
+
+export type BoostProvider = {
+  name: string;
+  dry_run: boolean;
+  real_delivery: boolean;
+  note: string;
+};
+
+export type BoostHistoryRow = {
+  id: number;
+  uid: string;
+  region: string;
+  amount: number;
+  likes_added: number | null;
+  status: string;
+  status_text: string;
+  tone: string;
+  simulated: boolean;
+  cost: number | null;
+  created_at: string;
+};
+
+export type BoostState = {
+  balance: number;
+  uid: string;
+  region: string;
+  policy: BoostPolicy;
+  sends_today: number;
+  cooldown_remaining: number;
+  can_send: boolean;
+  reason: string;
+  provider: BoostProvider;
+  history: BoostHistoryRow[];
+};
+
+export type BoostResult = {
+  accepted: boolean;
+  uid: string;
+  region: string;
+  likes: number;
+  cost: number;
+  credits_balance: number;
+  cooldown_seconds: number;
+  sends_today: number;
+  max_sends_per_day: number;
+  operation_id: string;
+  status: string;
+  simulated: boolean;
+  confirmed: boolean;
+  delivered_likes: number;
+  observed_likes: number | null;
+  uncertain: boolean;
+  replayed: boolean;
+};
+
+export type BoostSendPayload = { result: BoostResult; state: BoostState };
+
 function json(body: unknown, method = "POST"): RequestInit {
   return { method, body: JSON.stringify(body) };
 }
@@ -885,6 +949,9 @@ export const api = {
   missions: () => apiRequest<{ snapshot: MissionSnapshot; balance: number }>("/missions"),
   claim: (key: string) => apiRequest<{ credits: number; balance: number }>(`/missions/${key}/claim`, { method: "POST" }),
   wallet: () => apiRequest<WalletPayload>("/wallet"),
+  boostState: () => apiRequest<BoostState>("/likes/boost"),
+  boostSend: (body: { uid: string; idempotency_key: string }) =>
+    apiRequest<BoostSendPayload>("/likes/boost", json(body)),
   rewardedAdAvailability: () => apiRequest<RewardedAdAvailability>("/ads/rewarded/availability"),
   rewardedAdSession: () => apiRequest<RewardedAdSession>("/ads/rewarded/session", json({ csrf_token: getCsrf() })),
   rewardedAdStatus: (transactionId: string, provider?: string) => {

@@ -34,6 +34,20 @@ from app.reseller import (
 from app.security import KEY_PREFIX, generate_api_key, parse_key_prefix
 
 
+@pytest.fixture(autouse=True)
+def _restore_ad_dwell():
+    """Restaura el dwell del anuncio tras cada prueba.
+
+    Varias pruebas lo bajan a 0 con ``object.__setattr__`` para no esperar el
+    reloj. Sin restaurarlo, cualquier prueba posterior que renderice la consola
+    lee el valor que dejo la ultima y falla por orden de ejecucion, no por
+    codigo.
+    """
+    saved = settings.ad_min_watch_seconds
+    yield
+    object.__setattr__(settings, "ad_min_watch_seconds", saved)
+
+
 @pytest.fixture()
 def client(temp_db):
     return TestClient(app)

@@ -886,6 +886,90 @@ class CreditLedger(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
+class PromoCampaign(Base):
+    """Campana del Motor GRIID de Promocion (M1).
+
+    ``budget_credits`` es el maximo autorizado para la campana. El dinero se
+    aparta por adelantado en ``reserved_credits`` (escrow): al reservar sale del
+    saldo del usuario. La liquidacion mueve reservado a ``spent_credits`` sin
+    volver a tocar el saldo, y el reembolso devuelve al saldo lo reservado y no
+    gastado. La suma ``reserved + spent + refunded`` nunca supera el
+    presupuesto, y toda transicion con dinero deja fila en ``promo_settlements``
+    y en ``CreditLedger``.
+    """
+
+    __tablename__ = "promo_campaigns"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    #: ``descubrimiento`` / ``creador`` / ``comunidad`` / ``ff_likes``.
+    kind: Mapped[str] = mapped_column(String(24), default="comunidad")
+    #: ``draft`` / ``active`` / ``paused`` / ``closed`` / ``cancelled``.
+    status: Mapped[str] = mapped_column(String(24), default="draft", index=True)
+    title: Mapped[str] = mapped_column(String(120), default="")
+    budget_credits: Mapped[int] = mapped_column(Integer, default=0)
+    reserved_credits: Mapped[int] = mapped_column(Integer, default=0)
+    spent_credits: Mapped[int] = mapped_column(Integer, default=0)
+    refunded_credits: Mapped[int] = mapped_column(Integer, default=0)
+    #: Clave del llamante para que un reintento no cree una segunda campana.
+    idempotency_key: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
+    )
+
+    __table_args__ = (
+        Index(
+            "uq_promo_campaigns_idempotency",
+            "idempotency_key",
+            unique=True,
+            sqlite_where=text("idempotency_key != ''"),
+            postgresql_where=text("idempotency_key != ''"),
+        ),
+        CheckConstraint("budget_credits >= 0", name="ck_promo_campaigns_budget"),
+        CheckConstraint("reserved_credits >= 0", name="ck_promo_campaigns_reserved"),
+        CheckConstraint("spent_credits >= 0", name="ck_promo_campaigns_spent"),
+        CheckConstraint("refunded_credits >= 0", name="ck_promo_campaigns_refunded"),
+    )
+
+
+class PromoSettlement(Base):
+    """Movimiento economico de una campana: reserva, liquidacion o reembolso.
+
+    Es la traza propia de la campana y apunta a la fila de ``CreditLedger`` que
+    produjo (``ledger_id``). La clave de idempotencia es unica por movimiento,
+    asi que repetir la peticion devuelve el movimiento original en lugar de
+    mover dinero otra vez.
+    """
+
+    __tablename__ = "promo_settlements"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    campaign_id: Mapped[int] = mapped_column(ForeignKey("promo_campaigns.id"), index=True)
+    #: ``reserve`` / ``settle`` / ``refund``.
+    kind: Mapped[str] = mapped_column(String(16), default="")
+    amount: Mapped[int] = mapped_column(Integer, default=0)
+    #: ``cancelled`` / ``definite_failure`` / ``overpayment`` para reembolsos.
+    reason: Mapped[str] = mapped_column(String(32), default="")
+    balance_after: Mapped[int] = mapped_column(Integer, default=0)
+    ledger_id: Mapped[int | None] = mapped_column(
+        ForeignKey("credit_ledger.id"), nullable=True
+    )
+    idempotency_key: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    __table_args__ = (
+        Index(
+            "uq_promo_settlements_idempotency",
+            "idempotency_key",
+            unique=True,
+            sqlite_where=text("idempotency_key != ''"),
+            postgresql_where=text("idempotency_key != ''"),
+        ),
+        CheckConstraint("amount > 0", name="ck_promo_settlements_amount"),
+    )
+
+
 class MissionClaim(Base):
     """Reclamacion de la recompensa de una mision, de un solo uso por periodo.
 

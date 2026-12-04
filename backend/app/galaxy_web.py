@@ -242,6 +242,7 @@ def submission_page(
         + '<div class="panel"><a class="btn sec" href="/">Volver al inicio</a> '
         '<a class="btn sec" href="/portal/consulta" style="margin-left:8px">Consultar estado</a>'
         "</div></div>"
+        + chrome.adsense_slot("griid_galaxy_result")
         + _footer()
         + "</body></html>"
     )

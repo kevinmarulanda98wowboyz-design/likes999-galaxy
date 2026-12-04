@@ -29,7 +29,7 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import accounts, ad_rewards, credits, missions, mod_ops, moderation, notifications as notifications_mod, password_reset
+from . import accounts, ad_rewards, boost, credits, missions, mod_ops, moderation, notifications as notifications_mod, password_reset
 from . import history as history_mod
 from . import operators
 from . import plans, ranks, reseller, rewarded_ads, social_feed, social_graph, uploads
@@ -3117,6 +3117,62 @@ def account_history(
         },
         "page": {"limit": limit, "offset": offset, "has_more": len(ledger_rows) == limit},
     }
+
+
+class BoostIn(BaseModel):
+    """Solicitud de «Potenciar cuenta». El servidor decide coste y limites."""
+
+    uid: str = Field("", max_length=32)
+    idempotency_key: str = Field("", max_length=40)
+
+
+@router.get("/likes/boost")
+def likes_boost_state(
+    request: Request,
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Estado real de «Potenciar cuenta» para la cuenta autenticada.
+
+    Saldo, UID guardada, region detectada, coste, limites, cooldown e historial
+    salen de las fuentes canonicas. Nada se calcula en el cliente.
+    """
+    _limit(request, "likes_boost_state", 60)
+    payload = boost.state(session, auth.user)
+    for row in payload["history"]:
+        row["uid"] = _mask_uid(row.get("uid", ""))
+    return payload
+
+
+@router.post("/likes/boost")
+def likes_boost_send(
+    payload: BoostIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Cobra creditos y registra la solicitud con la maquinaria existente.
+
+    Un fallo definitivo del proveedor reembolsa (lo hace ``credits``); un
+    resultado incierto no se reembolsa ni se presenta como entregado. La
+    respuesta nunca afirma una entrega: ``confirmed`` solo lo pone el motor
+    cuando hay evidencia medida.
+    """
+    _limit(request, "likes_boost_send", 10)
+    try:
+        result = boost.send(
+            session,
+            auth.user,
+            uid=payload.uid,
+            idempotency_key=payload.idempotency_key,
+        )
+    except credits.CreditError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, exc.status_code) from exc
+    state = boost.state(session, auth.user)
+    for row in state["history"]:
+        row["uid"] = _mask_uid(row.get("uid", ""))
+    return {"result": result, "state": state}
 
 
 @router.get("/rewards")

@@ -42,10 +42,51 @@ from .html import build_meta, esc
 #: vista. La fija el middleware de seguridad, que ya recibe el ``Request``.
 _ACTIVE_PATH: ContextVar[str] = ContextVar("chrome_active_path", default="")
 
+#: ``(habilitado, nonce)`` del anuncio de AdSense para esta peticion. Lo fija el
+#: middleware solo en las cinco rutas publicas con espacio manual; en el resto
+#: queda apagado y ninguna pagina emite el cargador.
+_ADSENSE: ContextVar[tuple[bool, str]] = ContextVar(
+    "chrome_adsense", default=(False, "")
+)
+
 
 def set_active_path(path: str) -> None:
     """Fija la ruta activa de esta peticion (la llama el middleware)."""
     _ACTIVE_PATH.set(path or "")
+
+
+def active_path() -> str:
+    """Ruta activa de la peticion en curso (vacia fuera de una peticion)."""
+    return _ACTIVE_PATH.get()
+
+
+def set_adsense(enabled: bool, nonce: str = "") -> None:
+    """Activa el cargador de AdSense para esta peticion, con su nonce CSP."""
+    _ADSENSE.set((bool(enabled), nonce or ""))
+
+
+def adsense_head() -> str:
+    """Etiquetas de AdSense para el ``<head>``; vacio si la ruta no lo permite.
+
+    Una sola vez por documento: el middleware decide la ruta y ``head()`` (o el
+    armazon de la consola) lo inserta exactamente en un punto.
+    """
+    enabled, nonce = _ADSENSE.get()
+    if not enabled:
+        return ""
+    from . import adsense
+
+    return adsense.head_tags(nonce=nonce)
+
+
+def adsense_slot(name: str) -> str:
+    """Espacio manual nombrado; vacio si la ruta o el slot no estan activos."""
+    enabled, nonce = _ADSENSE.get()
+    if not enabled:
+        return ""
+    from . import adsense
+
+    return adsense.slot_html(name, nonce=nonce)
 
 
 def reset_svg_uids() -> None:
@@ -3762,6 +3803,7 @@ def head(
         # Build marker, shared with every other page so "is this deploy current?"
         # is one grep away and cannot drift between surfaces.
         + build_meta()
+        + adsense_head()
         + f"<title>{esc(title)}</title><style>{PREMIUM_STYLE}{extra_css}</style></head>"
         f"<body{body_attrs}>"
     )

@@ -1347,6 +1347,7 @@ def feed_page(
         # ``ad_unit_html`` devuelve "" y no deja hueco.
         + ad_unit_html(nonce=nonce)
         + "</aside></div></main>"
+        + chrome.adsense_slot("griid_comunidad_footer")
         + ticker
         + mod_script
         + like_script

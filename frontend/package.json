@@ -23,7 +23,8 @@
     "test:paging": "node --experimental-strip-types --test scripts/test-story-paging.mjs",
     "test:wallet": "node --experimental-strip-types --test scripts/test-wallet.mjs",
     "test:stitch-channel": "node --experimental-strip-types --test scripts/test-stitch-channel.mjs",
-    "test:economy": "node --experimental-strip-types --test scripts/test-economy.mjs"
+    "test:economy": "node --experimental-strip-types --test scripts/test-economy.mjs",
+    "test:boost": "node --experimental-strip-types --test scripts/test-boost.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.4",

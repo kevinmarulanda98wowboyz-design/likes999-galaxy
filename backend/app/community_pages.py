@@ -147,6 +147,7 @@ def directory_page(
         '<div class="dgrid">'
         + body
         + "</div></main>"
+        + chrome.adsense_slot("griid_directorio_footer")
         + chrome.footer()
         + "</body></html>"
     )

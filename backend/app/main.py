@@ -45,8 +45,10 @@ from .banners import DEVELOPER
 from .brand import BRAND
 from . import account_page
 from . import ads
+from . import adsense
 from . import antifraud
 from . import api_versioning
+from . import boost
 from . import credits
 from . import chrome
 from . import clips
@@ -423,7 +425,7 @@ _SECURITY_HEADERS = {
 }
 
 
-def _csp_header(nonce: str) -> str:
+def _csp_header(nonce: str, *, include_adsense: bool = False) -> str:
     """Content-Security-Policy for one response.
 
     ``script-src 'nonce-...'`` lets the one inline script of the public page run
@@ -436,21 +438,32 @@ def _csp_header(nonce: str) -> str:
     ``app.ads`` contributes the single ad host to ``script-src``, ``connect-src``,
     ``img-src`` and ``frame-src``. With ads off — the default — those sets are
     unchanged, so the policy stays ``default-src 'none'`` for every remote host.
+
+    ``include_adsense`` adds the AdSense hosts for the five public pages that
+    carry a manual placement. It is decided per request from the path, never
+    globally: a page without the loader keeps the narrow policy.
     """
     ad = ads.ad_origins()
+    adsense_csp = adsense.ADSENSE_CSP if include_adsense else {}
     img_base = "'self' data: https://cdn.jsdelivr.net"
     connect_base = "'self'"
 
+    def merge(directive: str) -> str:
+        parts = [ad.get(directive, ""), " ".join(adsense_csp.get(directive, ()))]
+        return " ".join(part for part in parts if part).strip()
+
     def src(directive: str, base: str) -> str:
-        extra = ad.get(directive, "")
+        extra = merge(directive)
         return f"{base} {extra}".strip() if extra else base
 
-    script_extra = (" " + ad["script-src"]) if ad.get("script-src") else ""
-    frame_part = f"; frame-src {ad['frame-src']}" if ad.get("frame-src") else ""
+    script_extra = merge("script-src")
+    script_part = (" " + script_extra) if script_extra else ""
+    frame_extra = merge("frame-src")
+    frame_part = f"; frame-src {frame_extra}" if frame_extra else ""
 
     return (
         "default-src 'none'; "
-        f"script-src 'nonce-{nonce}'{script_extra}; "
+        f"script-src 'nonce-{nonce}'{script_part}; "
         "style-src 'unsafe-inline'; "
         "font-src 'self'; "
         f"img-src {src('img-src', img_base)}; "
@@ -484,6 +497,10 @@ async def _security_headers(request: Request, call_next):
     url = getattr(request, "url", None)
     if url is not None:
         chrome.set_active_path(url.path)
+    include_adsense = bool(
+        url is not None and adsense.allowed_path(getattr(url, "path", ""))
+    )
+    chrome.set_adsense(include_adsense, nonce)
     # Los ids de los SVG (avatares, insignias) llevan un contador por proceso
     # para no repetirse dentro de una pagina. Se reinicia aqui, en el unico
     # punto por el que pasa toda peticion, para que dos respuestas de la misma
@@ -497,7 +514,9 @@ async def _security_headers(request: Request, call_next):
         if name not in response.headers:
             response.headers[name] = value
     if "Content-Security-Policy" not in response.headers:
-        response.headers["Content-Security-Policy"] = _csp_header(nonce)
+        response.headers["Content-Security-Policy"] = _csp_header(
+            nonce, include_adsense=include_adsense
+        )
 
     # HTML is never cached. Every page carries a per-response CSP nonce, so a
     # cached copy would ship a nonce that no longer matches the header and its
@@ -552,6 +571,20 @@ def admin_read_guard(
 # --------------------------------------------------------------------------- #
 # Public
 # --------------------------------------------------------------------------- #
+@app.get("/ads.txt", response_class=Response, include_in_schema=False)
+def ads_txt() -> Response:
+    """Authorized digital sellers file for the AdSense publisher account.
+
+    Served by the app, not as a static file, so it cannot drift from the
+    publisher id in ``app.adsense`` and cannot be missed by a deploy that only
+    copies ``backend/``. Google reads this exact line to authorize sellers.
+    """
+    return Response(
+        content=adsense.ads_txt_line() + "\n",
+        media_type="text/plain; charset=utf-8",
+    )
+
+
 @app.get("/robots.txt", response_class=Response, include_in_schema=False)
 def robots_txt() -> Response:
     """Crawler policy for the public site.
@@ -4569,29 +4602,11 @@ def account_send(
 def _auto_region_for(uid: object) -> str:
     """Region detectada a partir del UID, o ``""`` si no hay una sola clara.
 
-    Solo devuelve una region cuando el resolvedor da una respuesta concluyente
-    (``RESUELTA``). Ante ambiguedad, error o UID invalido devuelve vacio: el
-    flujo de envio lo guarda como "no declarada". Es la misma disciplina que en
-    la consulta publica, donde una region jamas se adivina.
+    Delegado en :func:`app.boost.detected_region` para que la consola HTML y la
+    app de ``/v2`` no puedan discrepar sobre un mismo UID. Solo devuelve una
+    region cuando el resolvedor da una respuesta concluyente (``RESUELTA``).
     """
-    from .providers.profile import ResolutionStatus
-
-    try:
-        norm = normalize_uid(uid)
-    except ValidationError:
-        return ""
-    try:
-        result = active_resolver().resolve(norm)
-    except Exception:
-        # Una fuente de deteccion caida no puede romper el envio: se sigue sin
-        # region, que es un estado valido ("no declarada").
-        return ""
-    if result.status is ResolutionStatus.RESUELTA and result.region:
-        try:
-            return normalize_region(result.region)
-        except ValidationError:
-            return ""
-    return ""
+    return boost.detected_region(uid)
 
 
 def _publish_send_to_feed(session: Session, user: User, result: dict) -> None:

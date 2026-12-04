@@ -2264,6 +2264,13 @@ def app_shell(
         from . import hall_of_fame_page as _hof
 
         hof_video_script = _hof.hall_of_fame_video_script(nonce)
+    # Cada espacio manual pertenece a una sola ruta. El middleware ya apago el
+    # cargador fuera de las cinco permitidas; aqui solo se elige el espacio.
+    path = chrome.active_path()
+    top_slot = chrome.adsense_slot("griid_galaxy_top") if path == "/galaxy" else ""
+    consulta_slot = (
+        chrome.adsense_slot("griid_consulta_footer") if path == "/consulta" else ""
+    )
     return (
         '<!doctype html><html lang="es"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1.0, '
@@ -2279,6 +2286,7 @@ def app_shell(
         'Fire por UID: nombre, nivel, rango BR y CS, region y equipamiento.">'
         '<meta property="og:type" content="website">'
         + chrome.build_meta()
+        + chrome.adsense_head()
         + "<title>GRIID.online — Consola UID</title>"
         # Una sola hoja para todo el sitio: la premium (armazon, paleta,
         # componentes) y encima la de la consola, ya con ambito. Una unica
@@ -2296,6 +2304,7 @@ def app_shell(
             user=user,
             unread=unread,
         )
+        + top_slot
         + '<main id="app">'
         # La cinta solo tiene sentido para quien aun no tiene cuenta: a un
         # usuario con sesion invitarlo a registrarse seria un mensaje falso.
@@ -2318,6 +2327,7 @@ def app_shell(
         + "</main>"
         + _tabbar()
         + notice
+        + consulta_slot
         + chrome.footer(tabdock_bar=False)
         + _modals(nonce=nonce)
         + _notif_panel(notifications=notifications, csrf=csrf)

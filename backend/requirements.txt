@@ -1,4 +1,8 @@
-fastapi>=0.115
+fastapi==0.165.1
+starlette==1.10.0
+# fastapi 0.165.1 llama get_logger() en posicional; opentelemetry-api >=1.46
+# lo hizo keyword-only y el middleware de telemetria revienta al arrancar.
+opentelemetry-api==1.45.3
 uvicorn[standard]>=0.30
 # Servidor de proceso con varios workers ASGI (``-k uvicorn.workers.UvicornWorker``).
 # Render Free da 512 MB y un worker ronda los 75 MB, asi que dos entran con

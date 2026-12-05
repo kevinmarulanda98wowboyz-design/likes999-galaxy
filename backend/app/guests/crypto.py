@@ -29,19 +29,19 @@ class DecryptError(RuntimeError):
     """El blob no se descifra con la clave/version indicadas."""
 
 
+def _try_decode(decoder, raw: str) -> bytes | None:
+    try:
+        return decoder(raw)
+    except Exception:
+        return None
+
+
 def _decode_key(raw: str) -> bytes:
     raw = raw.strip()
-    candidates: list[bytes] = []
-    try:
-        candidates.append(base64.b64decode(raw, validate=True))
-    except Exception:
-        pass
-    try:
-        candidates.append(binascii.unhexlify(raw))
-    except Exception:
-        pass
-    for candidate in candidates:
-        if len(candidate) == KEY_BYTES:
+    decoders = (lambda value: base64.b64decode(value, validate=True), binascii.unhexlify)
+    for decoder in decoders:
+        candidate = _try_decode(decoder, raw)
+        if candidate is not None and len(candidate) == KEY_BYTES:
             return candidate
     raise MissingKeyError(
         "GUEST_TOKEN_KEY debe ser base64 o hex de 32 bytes (AES-256)"

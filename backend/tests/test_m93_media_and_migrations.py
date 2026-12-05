@@ -163,7 +163,11 @@ def test_apply_migrations_recupera_una_base_sellada_atrasada(tmp_path):
         }
     assert "story_music" in tables
     assert "media_kind" in columns
-    assert version == "e7b4c2d9a1f0"  # head de M123
+    # La cabeza se calcula del grafo de revisiones: anadir una migracion nueva
+    # no debe romper esta prueba (antes fijaba el SHA de M123 a mano).
+    from alembic.script import ScriptDirectory
+
+    assert version == ScriptDirectory.from_config(cfg).get_current_head()
 
 
 def test_migrar_antes_de_create_all_no_choca(tmp_path):

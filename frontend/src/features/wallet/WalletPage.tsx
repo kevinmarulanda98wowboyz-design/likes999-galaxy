@@ -218,17 +218,22 @@ function LedgerList({ rows }: { rows: LedgerRow[] }) {
   return (
     <div className={styles.ledgerList}>
       {rows.map((row) => {
-        const income = ledgerDirection(row.amount) === "income";
+        const direction = ledgerDirection(row.amount);
+        const income = direction === "income";
+        const neutral = direction === "neutral";
         return (
           <article className={styles.ledgerRow} key={row.id}>
-            <span className={`${styles.ledgerIcon} ${income ? styles.income : styles.expense}`.trim()} aria-hidden="true">
-              <Icon name={income ? "add" : "remove"} size={18} />
+            <span
+              className={`${styles.ledgerIcon} ${income ? styles.income : neutral ? "" : styles.expense}`.trim()}
+              aria-hidden="true"
+            >
+              <Icon name={income ? "add" : neutral ? "trending_flat" : "remove"} size={18} />
             </span>
             <div className={styles.ledgerCopy}>
               <strong>{ledgerLabel(row.reason)}</strong>
               <small>{formatDateTime(row.created_at)} · Saldo: {formatCredits(row.balance_after)} G</small>
             </div>
-            <strong className={income ? styles.amountIn : styles.amountOut}>
+            <strong className={income ? styles.amountIn : neutral ? "" : styles.amountOut}>
               {income ? "+" : ""}{formatCredits(row.amount)} G
             </strong>
           </article>

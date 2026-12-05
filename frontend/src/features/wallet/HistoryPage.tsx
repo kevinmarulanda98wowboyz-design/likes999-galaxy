@@ -151,7 +151,9 @@ export function HistoryPage() {
         ) : (
           <div className={styles.ledgerList} aria-labelledby="history-list-title">
             {filtered.map((row) => {
-              const income = ledgerDirection(row.amount) === "income";
+              const direction = ledgerDirection(row.amount);
+              const income = direction === "income";
+              const neutral = direction === "neutral";
               return (
                 <button
                   type="button"
@@ -160,14 +162,17 @@ export function HistoryPage() {
                   onClick={() => openDetail(row)}
                   aria-label={`Ver detalle de ${ledgerLabel(row.reason)}`}
                 >
-                  <span className={`${styles.ledgerIcon} ${income ? styles.income : styles.expense}`.trim()} aria-hidden="true">
-                    <Icon name={income ? "add_circle" : "remove_circle"} size={20} />
+                  <span
+                    className={`${styles.ledgerIcon} ${income ? styles.income : neutral ? "" : styles.expense}`.trim()}
+                    aria-hidden="true"
+                  >
+                    <Icon name={income ? "add_circle" : neutral ? "trending_flat" : "remove_circle"} size={20} />
                   </span>
                   <div className={styles.ledgerCopy}>
                     <strong>{ledgerLabel(row.reason)}</strong>
                     <small>{formatDateTime(row.created_at)}</small>
                   </div>
-                  <span className={`${styles.ledgerAmount} ${income ? styles.income : styles.expense}`.trim()}>
+                  <span className={`${styles.ledgerAmount} ${income ? styles.income : neutral ? "" : styles.expense}`.trim()}>
                     {income ? "+" : ""}
                     {formatCredits(row.amount)}
                   </span>
@@ -199,10 +204,24 @@ export function HistoryPage() {
             <div className={styles.stack}>
               <div className={styles.sectionHead}>
                 <div>
-                  <span className={styles.eyebrow}>{ledgerDirection(shown.amount) === "income" ? "Ingreso" : "Gasto"}</span>
+                  <span className={styles.eyebrow}>
+                    {ledgerDirection(shown.amount) === "income"
+                      ? "Ingreso"
+                      : ledgerDirection(shown.amount) === "expense"
+                        ? "Gasto"
+                        : "Neutral"}
+                  </span>
                   <h3>{ledgerLabel(shown.reason)}</h3>
                 </div>
-                <GriidBadge tone={ledgerDirection(shown.amount) === "income" ? "cyan" : "danger"}>
+                <GriidBadge
+                  tone={
+                    ledgerDirection(shown.amount) === "income"
+                      ? "cyan"
+                      : ledgerDirection(shown.amount) === "expense"
+                        ? "danger"
+                        : "neutral"
+                  }
+                >
                   {ledgerDirection(shown.amount) === "income" ? "+" : ""}
                   {formatCredits(shown.amount)} G
                 </GriidBadge>

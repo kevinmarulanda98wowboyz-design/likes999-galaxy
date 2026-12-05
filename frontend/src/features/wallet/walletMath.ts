@@ -1,6 +1,7 @@
 import type { Mission, Reward, WalletAdState } from "../../lib/api";
 
 export type LedgerFilter = "all" | "income" | "expense";
+export type LedgerDirection = "income" | "expense" | "neutral";
 export type LedgerRow = {
   id: number;
   reason: string;
@@ -18,11 +19,17 @@ const REASON_LABELS: Record<string, string> = {
   free_send: "Solicitud de likes",
   free_send_reversal: "Reembolso de solicitud",
   referral_bonus: "Bono por referido",
-  referral_commission: "Comisión por referido"
+  referral_commission: "Comisión por referido",
+  promo_reserve: "Reserva de promoción",
+  promo_settle: "Promoción liquidada",
+  promo_refund: "Reembolso de promoción"
 };
 
-export function ledgerDirection(amount: number): Exclude<LedgerFilter, "all"> {
-  return Number(amount) >= 0 ? "income" : "expense";
+export function ledgerDirection(amount: number): LedgerDirection {
+  const value = Number(amount);
+  if (value > 0) return "income";
+  if (value < 0) return "expense";
+  return "neutral";
 }
 
 export function ledgerLabel(reason: string): string {

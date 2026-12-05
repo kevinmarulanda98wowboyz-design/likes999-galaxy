@@ -85,6 +85,8 @@ def evaluate(
             reasons.append("region_de_proveedor_incompatible")
     if int(provider.capacity_available) < 1:
         reasons.append("capacidad_agotada")
+    elif provider.capacity_unit == "likes" and int(provider.capacity_available) < int(amount):
+        reasons.append("capacidad_insuficiente_para_cantidad")
     if concurrent >= int(provider.max_concurrent):
         reasons.append("limite_concurrente")
     if points is not None and int(points.balance) < int(service.internal_cost_points):

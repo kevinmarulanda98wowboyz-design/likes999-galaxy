@@ -84,6 +84,8 @@ class InternalProvider:
     regions: tuple[str, ...] = ("BR", "SAC", "US", "NA")
     capacity_available: int = 0
     capacity_max: int = 0
+    #: ``orders`` cuenta pedidos; ``likes`` cuenta la cantidad pedida.
+    capacity_unit: str = "orders"
     max_concurrent: int = 1
     estimated_seconds: int = 5
     cooldown_seconds: int = 0
@@ -156,6 +158,8 @@ class Assignment:
     provider_id: str
     state: str = AssignmentState.ASSIGNED.value
     points_cost: int = 0
+    #: Cantidad pedida. Es lo que se devuelve al fallar si la unidad es ``likes``.
+    amount: int = 1
     reason: str = ""
     created_at: str = ""
     updated_at: str = ""

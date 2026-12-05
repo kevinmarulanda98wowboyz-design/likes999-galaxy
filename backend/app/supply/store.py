@@ -76,6 +76,7 @@ CREATE TABLE IF NOT EXISTS supply_providers (
     regions TEXT NOT NULL DEFAULT '[]',
     capacity_available INTEGER NOT NULL DEFAULT 0,
     capacity_max INTEGER NOT NULL DEFAULT 0,
+    capacity_unit TEXT NOT NULL DEFAULT 'orders',
     max_concurrent INTEGER NOT NULL DEFAULT 1,
     estimated_seconds INTEGER NOT NULL DEFAULT 5,
     cooldown_seconds INTEGER NOT NULL DEFAULT 0,
@@ -118,6 +119,7 @@ CREATE TABLE IF NOT EXISTS supply_assignments (
     provider_id TEXT NOT NULL,
     state TEXT NOT NULL DEFAULT 'assigned',
     points_cost INTEGER NOT NULL DEFAULT 0,
+    amount INTEGER NOT NULL DEFAULT 1,
     reason TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT '',
     updated_at TEXT NOT NULL DEFAULT ''
@@ -159,7 +161,26 @@ class SupplyStore:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as conn:
             conn.executescript(_SCHEMA)
+            self._migrate(conn)
         self.seed_defaults()
+
+    @staticmethod
+    def _migrate(conn: sqlite3.Connection) -> None:
+        """Columnas nuevas sobre bases ya creadas. Aditivo e idempotente."""
+        provider_columns = {
+            row["name"] for row in conn.execute("PRAGMA table_info(supply_providers)")
+        }
+        if "capacity_unit" not in provider_columns:
+            conn.execute(
+                "ALTER TABLE supply_providers ADD COLUMN capacity_unit TEXT NOT NULL DEFAULT 'orders'"
+            )
+        assignment_columns = {
+            row["name"] for row in conn.execute("PRAGMA table_info(supply_assignments)")
+        }
+        if "amount" not in assignment_columns:
+            conn.execute(
+                "ALTER TABLE supply_assignments ADD COLUMN amount INTEGER NOT NULL DEFAULT 1"
+            )
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path, isolation_level=None, timeout=10.0)
@@ -321,15 +342,16 @@ class SupplyStore:
             conn.execute(
                 """INSERT INTO supply_providers
                    (id,name,provider_type,state,adapter_key,regions,capacity_available,
-                    capacity_max,max_concurrent,estimated_seconds,cooldown_seconds,
+                    capacity_max,capacity_unit,max_concurrent,estimated_seconds,cooldown_seconds,
                     priority,internal_cost_points,real_capacity,authorized,
                     authorization_reference,health,notes,created_at,updated_at)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                    ON CONFLICT(id) DO UPDATE SET
                      name=excluded.name, provider_type=excluded.provider_type,
                      state=excluded.state, adapter_key=excluded.adapter_key,
                      regions=excluded.regions, capacity_available=excluded.capacity_available,
-                     capacity_max=excluded.capacity_max, max_concurrent=excluded.max_concurrent,
+                     capacity_max=excluded.capacity_max, capacity_unit=excluded.capacity_unit,
+                     max_concurrent=excluded.max_concurrent,
                      estimated_seconds=excluded.estimated_seconds,
                      cooldown_seconds=excluded.cooldown_seconds, priority=excluded.priority,
                      internal_cost_points=excluded.internal_cost_points,
@@ -346,6 +368,7 @@ class SupplyStore:
                     _dump(regions),
                     int(data.get("capacity_available", 0)),
                     int(data.get("capacity_max", data.get("capacity_available", 0))),
+                    str(data.get("capacity_unit", "orders")),
                     max(1, int(data.get("max_concurrent", 1))),
                     max(0, int(data.get("estimated_seconds", 5))),
                     max(0, int(data.get("cooldown_seconds", 0))),
@@ -737,16 +760,17 @@ class SupplyStore:
                 "UPDATE supply_provider_points SET balance=?, reserved=?, updated_at=? WHERE provider_id=?",
                 (balance, reserved, _iso(moment), provider.id),
             )
+            decrement = int(amount) if provider.capacity_unit == "likes" else 1
             conn.execute(
                 """UPDATE supply_providers
-                   SET capacity_available=capacity_available-1, updated_at=? WHERE id=?""",
-                (_iso(moment), provider.id),
+                   SET capacity_available=capacity_available-?, updated_at=? WHERE id=?""",
+                (decrement, _iso(moment), provider.id),
             )
             assignment_id = uuid.uuid4().hex
             conn.execute(
                 """INSERT INTO supply_assignments
-                   (id,order_id,service_id,provider_id,state,points_cost,reason,created_at,updated_at)
-                   VALUES (?,?,?,?,?,?,?,?,?)""",
+                   (id,order_id,service_id,provider_id,state,points_cost,amount,reason,created_at,updated_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?)""",
                 (
                     assignment_id,
                     order_id,
@@ -754,6 +778,7 @@ class SupplyStore:
                     provider.id,
                     AssignmentState.ASSIGNED.value,
                     cost,
+                    int(amount),
                     "asignacion_por_reglas",
                     _iso(moment),
                     _iso(moment),
@@ -787,6 +812,7 @@ class SupplyStore:
                 provider_id=provider.id,
                 state=AssignmentState.ASSIGNED.value,
                 points_cost=cost,
+                amount=int(amount),
                 reason="asignacion_por_reglas",
                 created_at=_iso(moment),
                 updated_at=_iso(moment),
@@ -877,11 +903,19 @@ class SupplyStore:
                 (AssignmentState.FAILED.value, str(reason)[:200], _iso(), assignment_id),
             )
             self._release_reserved(conn, row, assignment_id)
+            provider_row = conn.execute(
+                "SELECT capacity_unit FROM supply_providers WHERE id=?", (row["provider_id"],)
+            ).fetchone()
+            restore = (
+                int(row["amount"])
+                if provider_row is not None and provider_row["capacity_unit"] == "likes"
+                else 1
+            )
             conn.execute(
                 """UPDATE supply_providers
-                   SET capacity_available=MIN(capacity_max, capacity_available+1), updated_at=?
+                   SET capacity_available=MIN(capacity_max, capacity_available+?), updated_at=?
                    WHERE id=?""",
-                (_iso(), row["provider_id"]),
+                (restore, _iso(), row["provider_id"]),
             )
             conn.execute("COMMIT")
         finally:
@@ -1058,6 +1092,7 @@ def _provider(row: sqlite3.Row) -> InternalProvider:
         regions=_json_tuple(row["regions"]),
         capacity_available=int(row["capacity_available"]),
         capacity_max=int(row["capacity_max"]),
+        capacity_unit=row["capacity_unit"],
         max_concurrent=int(row["max_concurrent"]),
         estimated_seconds=int(row["estimated_seconds"]),
         cooldown_seconds=int(row["cooldown_seconds"]),
@@ -1106,6 +1141,7 @@ def _assignment(row: sqlite3.Row) -> Assignment:
         provider_id=row["provider_id"],
         state=row["state"],
         points_cost=int(row["points_cost"]),
+        amount=int(row["amount"]),
         reason=row["reason"],
         created_at=row["created_at"],
         updated_at=row["updated_at"],

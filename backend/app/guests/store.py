@@ -16,10 +16,12 @@ reclamo y el ciclo de vida viven en :mod:`app.guests.worker`.
 
 from __future__ import annotations
 
+import datetime as dt
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import crypto
 from .pool import guests_db_path
 
 GUEST_STATES = ("libre", "ocupada", "durmiendo", "quemada")
@@ -133,9 +135,149 @@ __all__ = [
     "GuestRow",
     "SCHEMA_SQL",
     "already_liked",
+    "claim",
     "connect",
     "ensure_schema",
     "insert_guest",
+    "mark_burned",
+    "mark_success",
+    "purge_burned",
+    "refresh_idle",
+    "release",
     "replace_guest",
     "state_of",
 ]
+
+
+# --------------------------------------------------------------------------- #
+# T-05 — reclamo y ciclo de vida
+# --------------------------------------------------------------------------- #
+def _iso(moment: dt.datetime) -> str:
+    return moment.astimezone(dt.timezone.utc).isoformat()
+
+
+def claim(
+    conn: sqlite3.Connection, target_uid: str, *, now: dt.datetime
+) -> str | None:
+    """Toma un guest libre para ``target_uid`` o devuelve ``None``.
+
+    ``BEGIN IMMEDIATE`` serializa la eleccion entre procesos: dos pedidos
+    concurrentes no pueden recibir el mismo guest. Filtros: ``state='libre'``,
+    cooldown vencido y **sin** fila en ``like_sent`` para ese target.
+    """
+    moment = _iso(now)
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        row = conn.execute(
+            "SELECT uid FROM guest"
+            " WHERE state='libre'"
+            "   AND (cooldown_until = '' OR cooldown_until <= ?)"
+            "   AND uid NOT IN (SELECT guest_uid FROM like_sent WHERE target_uid = ?)"
+            " ORDER BY last_used_at ASC, uid ASC LIMIT 1",
+            (moment, str(target_uid)),
+        ).fetchone()
+        if row is None:
+            conn.execute("ROLLBACK")
+            return None
+        conn.execute(
+            "UPDATE guest SET state='ocupada', last_used_at=? WHERE uid=?",
+            (moment, row["uid"]),
+        )
+        conn.execute("COMMIT")
+        return str(row["uid"])
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+
+
+def release(conn: sqlite3.Connection, guest_uid: str, *, now: dt.datetime) -> None:
+    """Devuelve el guest a ``libre`` tras un fallo limpio (sin quemarlo)."""
+    conn.execute(
+        "UPDATE guest SET state='libre', last_used_at=? WHERE uid=? AND state='ocupada'",
+        (_iso(now), str(guest_uid)),
+    )
+
+
+def mark_burned(conn: sqlite3.Connection, guest_uid: str, *, now: dt.datetime) -> None:
+    conn.execute(
+        "UPDATE guest SET state='quemada', last_used_at=? WHERE uid=?",
+        (_iso(now), str(guest_uid)),
+    )
+
+
+def mark_success(
+    conn: sqlite3.Connection,
+    guest_uid: str,
+    target_uid: str,
+    order_id: str,
+    *,
+    now: dt.datetime,
+    cooldown_hours: int = 6,
+) -> None:
+    """Registra el like y deja al guest descansando ``cooldown_hours``.
+
+    El par ``(guest, target)`` queda quemado **para siempre** por la PK de
+    ``like_sent``; el guest sigue vivo para otros targets tras el cooldown.
+    """
+    moment = _iso(now)
+    until = _iso(now + dt.timedelta(hours=int(cooldown_hours)))
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        conn.execute(
+            "INSERT INTO like_sent (guest_uid, target_uid, order_id, sent_at)"
+            " VALUES (?,?,?,?)",
+            (str(guest_uid), str(target_uid), str(order_id), moment),
+        )
+        conn.execute(
+            "UPDATE guest SET state='libre', cooldown_until=?, last_used_at=? WHERE uid=?",
+            (until, moment, str(guest_uid)),
+        )
+        conn.execute("COMMIT")
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+
+
+def refresh_idle(
+    conn: sqlite3.Connection,
+    *,
+    now: dt.datetime,
+    refresh,
+    idle_hours: int = 72,
+) -> dict:
+    """Job 12 h: guests ``libre`` sin uso > ``idle_hours`` pasan a ``durmiendo``
+    y se refrescan. Un refresco fallido los quema (sin reintentos infinitos).
+    """
+    cutoff = _iso(now - dt.timedelta(hours=int(idle_hours)))
+    rows = conn.execute(
+        "SELECT uid, refresh_token_cifrado, key_version FROM guest"
+        " WHERE state='libre' AND last_used_at != '' AND last_used_at < ?",
+        (cutoff,),
+    ).fetchall()
+    counts = {"revisados": len(rows), "refrescados": 0, "quemados": 0}
+    for row in rows:
+        conn.execute("UPDATE guest SET state='durmiendo' WHERE uid=?", (row["uid"],))
+        try:
+            token = crypto.decrypt(row["refresh_token_cifrado"], version=row["key_version"])
+            ok = bool(refresh(str(row["uid"]), token))
+        except Exception:
+            ok = False
+        if ok:
+            conn.execute(
+                "UPDATE guest SET state='libre', last_used_at=? WHERE uid=?",
+                (_iso(now), row["uid"]),
+            )
+            counts["refrescados"] += 1
+        else:
+            mark_burned(conn, str(row["uid"]), now=now)
+            counts["quemados"] += 1
+    return counts
+
+
+def purge_burned(conn: sqlite3.Connection, *, now: dt.datetime, days: int = 7) -> int:
+    """Job 24 h: borra guests quemados hace mas de ``days`` dias."""
+    cutoff = _iso(now - dt.timedelta(days=int(days)))
+    cursor = conn.execute(
+        "DELETE FROM guest WHERE state='quemada' AND last_used_at < ?", (cutoff,)
+    )
+    return int(cursor.rowcount or 0)

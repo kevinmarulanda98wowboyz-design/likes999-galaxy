@@ -194,12 +194,15 @@ class GarenaClient:
         self._timeout = float(timeout)
         self._retries = max(0, int(retries))
         self._transport = transport
+        #: Ultimo endpoint usado (para leer su ``response_fields``).
+        self.last_endpoint = None
 
     # -- plumbing ------------------------------------------------------ #
     def _call(self, name: str, values: dict[str, str]) -> GarenaResponse:
         import httpx
 
         ep = endpoint(name, path=self._path)
+        self.last_endpoint = ep
         url = f"{ep.host.rstrip('/')}{ep.path}"
         headers = render_template(ep.headers, values)
         body = render_template(ep.body, values)

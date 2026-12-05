@@ -98,6 +98,10 @@ class InternalProvider:
     notes: str = ""
     created_at: str = ""
     updated_at: str = ""
+    #: T-08: ``guest_pool`` u otra familia de adaptador. Vacio = no declarado.
+    kind: str = ""
+    #: ``tolerated`` no es un contrato: habilita el pool, nunca el cobro.
+    authorization: str = ""
 
     @property
     def is_active(self) -> bool:

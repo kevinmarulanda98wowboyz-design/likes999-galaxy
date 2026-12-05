@@ -80,3 +80,23 @@ prometen 0 likes/día: no se inventa capacidad.
 `docs/garena/CAPTURA.md` y `config/garena.yaml` describen la forma de
 `refresh`, `like` y `profile`. Mientras sigan en `pendiente`, el adaptador no
 despacha: devuelve `pendiente` y el pedido queda aceptado, nunca confirmado.
+
+## 7. Canario y puerta del cobro (T-09)
+
+```bash
+cd backend
+LIKES999_CANARY_UID=<uid propio> LIKES999_CANARY_REGION=BR \
+  python -m scripts.canary_job --wait 30
+```
+
+* Hace **un** like a tu UID y relee el contador por el endpoint `profile`
+  (vía distinta al despacho; si comparte host y ruta, se rechaza).
+* Verde: el contador subió (`delta >= 1`). Se registra
+  `provider_registration(ff-guests, authorization='tolerated', contract_ref='')`
+  con `evidence_ref` al canario y `canary_green_at` real.
+* Rojo: sin delta, sin lectura o sin despacho. El cobro se apaga aunque exista
+  un contrato vigente, y el adaptador no despacha pedidos nuevos.
+* `tolerated` **nunca** enciende el cobro: para cobrar dinero hace falta un
+  contrato (`contracted`) **y** canario verde de menos de 24 h.
+
+Cada ejecución consume un guest para ese target (`like_sent` es permanente).

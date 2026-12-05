@@ -97,6 +97,8 @@ def test_cobro_activo_solo_con_las_dos_condiciones(monkeypatch, restore_payments
     """Con pagos y proveedor autorizado, el enlace aparece y es el correcto."""
     _enable_payments()
     monkeypatch.setattr(plans, "provider_authorized", lambda: True)
+    # El canario tiene su propia suite (T-09); aqui se aisla la puerta.
+    monkeypatch.setattr("app.guests.canary.canary_green", lambda **kwargs: True)
     assert plans.checkout_enabled() is True
     assert plans.checkout_url("starter") == "https://paypal.me/likesgalaxy999/starter"
     assert plans.checkout_url("pro") == "https://paypal.me/likesgalaxy999/pro"
@@ -144,6 +146,7 @@ def test_planes_botones_inertes_por_defecto(client):
 def test_planes_enlace_visible_solo_si_cobro_activo(client, monkeypatch, restore_payments):
     _enable_payments()
     monkeypatch.setattr(plans, "provider_authorized", lambda: True)
+    monkeypatch.setattr("app.guests.canary.canary_green", lambda **kwargs: True)
     body = client.get("/planes").text
     assert "https://paypal.me/likesgalaxy999/starter" in body
     assert "https://paypal.me/likesgalaxy999/pro" in body

@@ -204,11 +204,19 @@ def provider_authorized() -> bool:
 
 
 def checkout_enabled() -> bool:
-    """Cobro activo solo con la configuracion completa **y** entrega real posible."""
-    return (
-        bool(settings.payments_enabled and settings.payments_paypal_base_url)
-        and provider_authorized()
-    )
+    """Cobro activo solo con configuracion, contrato **y** canario verde.
+
+    Un canario rojo (el contador no subio tras un like de prueba) apaga el cobro
+    aunque exista un contrato: cobrar sin evidencia de entrega es un problema de
+    proteccion al consumidor, no una funcion pendiente.
+    """
+    if not (settings.payments_enabled and settings.payments_paypal_base_url):
+        return False
+    if not provider_authorized():
+        return False
+    from .guests.canary import canary_green
+
+    return canary_green()
 
 
 def checkout_url(code: str) -> str:

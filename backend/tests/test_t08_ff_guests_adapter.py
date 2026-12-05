@@ -16,6 +16,12 @@ NOW = dt.datetime(2026, 4, 1, 9, 0, tzinfo=dt.timezone.utc)
 
 
 @pytest.fixture(autouse=True)
+def _canary_verde(monkeypatch):
+    """El canario tiene su propia suite (T-09); aqui se da por verde."""
+    monkeypatch.setattr("app.guests.adapter.canary_green", lambda **kwargs: True)
+
+
+@pytest.fixture(autouse=True)
 def _key(monkeypatch):
     monkeypatch.setenv("GUEST_TOKEN_KEY", KEY)
     monkeypatch.setenv("GUEST_TOKEN_KEY_VERSION", "1")

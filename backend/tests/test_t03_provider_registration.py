@@ -73,7 +73,9 @@ def test_contracted_incompleto_no_hay_cobro(isolated_state, payments_on):
     assert plans.checkout_enabled() is False
 
 
-def test_contracted_completo_enciende_el_cobro(isolated_state, payments_on):
+def test_contracted_completo_enciende_el_cobro(isolated_state, payments_on, monkeypatch):
+    # El canario (T-09) se aisla: aqui se prueba la puerta del contrato.
+    monkeypatch.setattr("app.guests.canary.canary_green", lambda **kwargs: True)
     provider_authorization.register(
         "proveedor-contratado",
         authorization="contracted",

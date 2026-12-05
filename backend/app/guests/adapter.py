@@ -19,6 +19,7 @@ import os
 from dataclasses import dataclass
 
 from ..supply.models import InternalProvider, ProviderState, ProviderType
+from .canary import canary_green
 from . import garena
 from .importer import allowed_regions
 from .pool import pool_health
@@ -105,6 +106,10 @@ class GuestPoolAdapter:
             return False, "sin_clave_de_pool"
         if pool_health(path=self._db_path).vivas <= 0:
             return False, "sin_guests"
+        if not canary_green():
+            # Sin canario verde no hay evidencia de entrega: los pedidos nuevos
+            # quedan aceptados y no se despacha.
+            return False, "canario_rojo"
         return True, ""
 
     # -- despacho ------------------------------------------------------ #

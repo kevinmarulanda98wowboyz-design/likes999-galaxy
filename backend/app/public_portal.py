@@ -36,8 +36,8 @@ from sqlalchemy.orm import Session
 
 from . import privacy
 from .config import settings
-from .db import PublicSubmission
-from .domain import RequestSource, public_status_for
+from .db import LikeRequest, PublicSubmission
+from .domain import RequestSource, RequestStatus, public_status_for
 from .service import submit_request
 from .validation import ValidationError, normalize_region, normalize_uid
 
@@ -89,6 +89,23 @@ def _rejection_status(code: str) -> int:
     if code in {"proveedor_no_autorizado", "proveedor_no_configurado"}:
         return 503
     return 400
+
+
+def count_delivered_last_24h(session: Session, *, now: dt.datetime | None = None) -> int:
+    """Likes de solicitudes **confirmadas** en las ultimas 24 h (todas las cuentas).
+
+    Es una cifra de presentacion para ``/planes``: solo cuenta lo verificado
+    (``confirmado``), nunca lo aceptado ni lo simulado. Un 0 se muestra como 0.
+    """
+    moment = now or dt.datetime.now(dt.timezone.utc)
+    cutoff = moment - dt.timedelta(hours=24)
+    total = session.execute(
+        select(func.coalesce(func.sum(LikeRequest.likes_added), 0)).where(
+            LikeRequest.status == RequestStatus.CONFIRMADO.value,
+            LikeRequest.updated_at >= cutoff,
+        )
+    ).scalar_one()
+    return int(total or 0)
 
 
 def has_authorized_provider() -> bool:

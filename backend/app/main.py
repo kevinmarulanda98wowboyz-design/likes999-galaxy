@@ -3044,6 +3044,7 @@ def plans_endpoint(
             user=_user_chip(request, session),
             notifications=bell,
             unread=unread,
+            delivered_24h=public_portal.count_delivered_last_24h(session),
         )
     )
 

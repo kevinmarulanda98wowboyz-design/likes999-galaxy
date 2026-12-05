@@ -41,6 +41,17 @@ class Plan:
     #: columnas de ``/planes``. Vive aqui, con el resto del plan, para que la
     #: vista no tenga que mantener su propio diccionario de textos.
     tagline: str = ""
+    #: ``measured``: el tope se cuenta sobre entregas verificadas, no prometidas.
+    delivery_basis: str = "measured"
+    #: Posicion en la cola cuando hay mas demanda que capacidad (menor = antes).
+    queue_priority: int = 0
+    #: Panel de analitica del cliente.
+    analytics: bool = False
+
+    @property
+    def daily_cap(self) -> int:
+        """Tope diario de likes del plan (alias explicito de ``likes_per_day``)."""
+        return self.likes_per_day
 
     @property
     def uid_queries_label(self) -> str:
@@ -56,6 +67,10 @@ class Plan:
             "name": self.name,
             "price_usd": self.price_usd,
             "likes_per_day": self.likes_per_day,
+            "daily_cap": self.daily_cap,
+            "delivery_basis": self.delivery_basis,
+            "queue_priority": self.queue_priority,
+            "analytics": self.analytics,
             "uid_queries_per_day": self.uid_queries_per_day,
             "uid_queries_label": self.uid_queries_label,
             "history": self.history,
@@ -74,6 +89,7 @@ PLANS: tuple[Plan, ...] = (
         name="Starter",
         price_usd=4,
         likes_per_day=1500,
+        queue_priority=0,
         uid_queries_per_day=10,
         history="Historial basico",
         support="Soporte estandar",
@@ -84,6 +100,7 @@ PLANS: tuple[Plan, ...] = (
         name="Pro",
         price_usd=8,
         likes_per_day=3500,
+        queue_priority=1,
         uid_queries_per_day=None,
         history="Historial completo",
         support="Soporte prioritario",
@@ -95,6 +112,8 @@ PLANS: tuple[Plan, ...] = (
         name="Elite",
         price_usd=15,
         likes_per_day=6000,
+        queue_priority=2,
+        analytics=True,
         uid_queries_per_day=None,
         history="Historial avanzado",
         support="Soporte 24/7",

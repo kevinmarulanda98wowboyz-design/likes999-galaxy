@@ -44,6 +44,28 @@ def _num(value: int) -> str:
     return f"{value:,}".replace(",", ".")
 
 
+_PRIORITY_LABEL = {
+    0: "Cola estandar",
+    1: "Cola prioritaria",
+    2: "Cola VIP",
+}
+
+
+def _priority_label(plan) -> str:
+    return _PRIORITY_LABEL.get(int(plan.queue_priority), "Cola estandar")
+
+
+def _delivery_counter(delivered_24h: int) -> str:
+    """Hecho medido de las ultimas 24 h. Cero se declara, no se esconde."""
+    return (
+        '<p class="btnnote" style="text-align:left;margin:10px 0 0">'
+        f"<strong>{_num(int(delivered_24h))}</strong> likes entregados y verificados "
+        "en las ultimas 24 h en toda la plataforma. El tope de cada plan se mide "
+        "sobre entregas verificadas, no sobre solicitudes aceptadas."
+        "</p>"
+    )
+
+
 def _plan_card(plan, *, payments_on: bool, index: int, top: bool) -> str:
     """Una fila de plan, a lo ancho (M91).
 
@@ -53,9 +75,15 @@ def _plan_card(plan, *, payments_on: bool, index: int, top: bool) -> str:
     """
     url = checkout_url(plan.code)
     features = (
-        f'<li>{_TICK}<span>{_num(plan.likes_per_day)} likes por dia'
-        '<span class="k">Limite de seguridad del servidor y de proteccion de la '
-        "cuenta</span></span></li>"
+        f'<li>{_TICK}<span>hasta {_num(plan.daily_cap)} likes/día según disponibilidad'
+        '<span class="k">Tope de seguridad del servidor y de proteccion de la '
+        "cuenta; se cuenta sobre entregas verificadas</span></span></li>"
+        + f'<li>{_TICK}<span>{esc(_priority_label(plan))}</span></li>'
+        + (
+            f'<li>{_TICK}<span>Panel de analitica</span></li>'
+            if plan.analytics
+            else ""
+        )
         + f'<li>{_TICK}<span>{esc(plan.uid_queries_label)} consultas UID por dia</span></li>'
         + f'<li>{_TICK}<span>{esc(plan.history)}</span></li>'
         + f'<li>{_TICK}<span>{esc(plan.support)}</span></li>'
@@ -143,6 +171,7 @@ def plans_page(
     user: dict | None = None,
     notifications: list[dict] | None = None,
     unread: int = 0,
+    delivered_24h: int = 0,
 ) -> str:
     """Render de ``/planes``. ``nonce`` autoriza el script inline bajo la CSP."""
     payments_on = checkout_enabled()
@@ -156,7 +185,7 @@ def plans_page(
         "<tr>"
         f"<td>{esc(p.name)}</td>"
         f'<td class="n">${p.price_usd}</td>'
-        f'<td class="n">{_num(p.likes_per_day)}</td>'
+        f'<td class="n">hasta {_num(p.daily_cap)}/día</td>'
         f'<td class="n">{esc(p.uid_queries_label)}</td>'
         f"<td>{esc(p.history)}</td>"
         f"<td>{esc(p.support)}</td>"
@@ -186,6 +215,7 @@ def plans_page(
         "cumplir.</p>"
         "</section>"
         + _notice(payments_on=payments_on)
+        + _delivery_counter(delivered_24h)
         + _planband()
         + f'<div class="viprows">{cards}</div>'
         + ad_unit_html(nonce=nonce)
@@ -193,7 +223,7 @@ def plans_page(
         + '<section class="panel">'
         + '<h2>Comparativa detallada</h2>'
         '<div style="overflow-x:auto"><table><thead><tr>'
-        "<th>Plan</th><th>Precio</th><th>Likes/dia</th><th>Consultas UID</th>"
+        "<th>Plan</th><th>Precio</th><th>Entrega</th><th>Consultas UID</th>"
         "<th>Historial</th><th>Soporte</th></tr></thead>"
         f"<tbody>{rows}</tbody></table></div>"
         '<p class="btnnote" style="text-align:left;margin-top:12px">Los limites '

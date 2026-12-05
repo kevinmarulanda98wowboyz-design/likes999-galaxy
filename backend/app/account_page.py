@@ -27,7 +27,7 @@ from .accounts import MIN_PASSWORD_LENGTH
 from .config import settings
 from .feed_page import verified_badge
 from .html import esc
-from .plans import PLANS
+from .plans import current_plans
 
 
 def _verified_mark(user: dict) -> str:
@@ -782,7 +782,7 @@ def account_page(
             f'<div class="price">${p.price_usd}<span class="dim2 small">/mes</span></div>'
             f'<p class="dim2 small">{p.likes_per_day} likes/dia</p>'
             '<a class="btn sec" href="/planes">Ver planes</a></div>'
-            for p in PLANS
+            for p in current_plans()
         )
         + "</div></div>"
         '<form method="post" action="/cuenta/salir" style="margin-top:8px">'

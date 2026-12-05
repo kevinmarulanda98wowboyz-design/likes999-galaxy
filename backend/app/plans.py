@@ -20,7 +20,7 @@ funcion pendiente.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .config import settings
 
@@ -31,7 +31,7 @@ class Plan:
 
     code: str
     name: str
-    price_usd: int
+    price_usd: float
     likes_per_day: int
     uid_queries_per_day: int | None
     history: str
@@ -80,15 +80,19 @@ class Plan:
         }
 
 
-#: Planes oficiales. El tope diario de likes es un limite de seguridad del
-#: servidor y de proteccion de la cuenta, no una promesa de entrega: la entrega
-#: real sigue dependiendo de un proveedor autorizado.
-PLANS: tuple[Plan, ...] = (
+#: Reparto del techo real entre los tres planes: 30 % / 30 % / 40 %.
+#: La suma de los topes es **exactamente** ``techo_real``; con un techo menor
+#: de 100 el reparto escala proporcional y ningun plan promete mas que el techo.
+CAP_SHARES: tuple[int, int, int] = (30, 30, 40)
+
+#: Forma de los planes (precio, consultas UID, textos, prioridad). El tope
+#: diario **no** vive aqui: se calcula sobre el pool real en ``current_plans``.
+_BASE_PLANS: tuple[Plan, ...] = (
     Plan(
         code="starter",
         name="Starter",
-        price_usd=4,
-        likes_per_day=1500,
+        price_usd=3.99,
+        likes_per_day=0,
         queue_priority=0,
         uid_queries_per_day=10,
         history="Historial basico",
@@ -98,8 +102,8 @@ PLANS: tuple[Plan, ...] = (
     Plan(
         code="pro",
         name="Pro",
-        price_usd=8,
-        likes_per_day=3500,
+        price_usd=5.99,
+        likes_per_day=0,
         queue_priority=1,
         uid_queries_per_day=None,
         history="Historial completo",
@@ -110,8 +114,8 @@ PLANS: tuple[Plan, ...] = (
     Plan(
         code="elite",
         name="Elite",
-        price_usd=15,
-        likes_per_day=6000,
+        price_usd=7.99,
+        likes_per_day=0,
         queue_priority=2,
         analytics=True,
         uid_queries_per_day=None,
@@ -121,12 +125,46 @@ PLANS: tuple[Plan, ...] = (
     ),
 )
 
-_BY_CODE = {plan.code: plan for plan in PLANS}
+
+def split_caps(techo: int) -> tuple[int, int, int]:
+    """Reparte ``techo`` en 30/30/40 con suma exacta y sin negativos.
+
+    El resto de la division entera se asigna al ultimo plan, de modo que
+    ``sum(split_caps(t)) == t`` para cualquier entero ``t >= 0``.
+    """
+    techo = max(0, int(techo))
+    total = sum(CAP_SHARES)
+    caps = [techo * share // total for share in CAP_SHARES]
+    caps[-1] += techo - sum(caps)
+    return (caps[0], caps[1], caps[2])
+
+
+def techo_real() -> int:
+    """Techo de entrega diario del pool de guests (0 sin pool)."""
+    from .guests.pool import pool_health
+
+    return int(pool_health().techo_real)
+
+
+def current_plans(techo: int | None = None) -> tuple[Plan, ...]:
+    """Planes con el tope diario calculado sobre el techo real del pool.
+
+    ``techo=None`` lee ``pool_health().techo_real``. Un techo de 0 produce
+    planes de 0 likes/dia: no se promete capacidad que no existe.
+    """
+    caps = split_caps(techo_real() if techo is None else techo)
+    return tuple(
+        replace(plan, likes_per_day=cap) for plan, cap in zip(_BASE_PLANS, caps)
+    )
 
 
 def get_plan(code: str) -> Plan | None:
-    """Devuelve el plan por codigo (sin distinguir mayusculas), o ``None``."""
-    return _BY_CODE.get(str(code or "").strip().lower())
+    """Devuelve el plan vigente por codigo (sin distinguir mayusculas)."""
+    wanted = str(code or "").strip().lower()
+    for plan in current_plans():
+        if plan.code == wanted:
+            return plan
+    return None
 
 
 def daily_limit_for_plan(code: str) -> int | None:
@@ -145,14 +183,11 @@ def daily_limit_for_plan(code: str) -> int | None:
 def plan_for_daily_limit(limit: int) -> Plan | None:
     """Plan cuyo tope diario coincide exactamente con ``limit``, o ``None``.
 
-    Se usa para etiquetar una licencia con el plan que le corresponde. Si el
-    limite no coincide con ningun plan oficial, devuelve ``None``: una licencia
-    a medida no debe presentarse como Starter, Pro o Elite.
+    Si dos planes comparten tope (pasa con techos muy bajos, p. ej. 0), no hay
+    una etiqueta honesta y se devuelve ``None``.
     """
-    for plan in PLANS:
-        if plan.likes_per_day == int(limit):
-            return plan
-    return None
+    matches = [p for p in current_plans() if p.likes_per_day == int(limit)]
+    return matches[0] if len(matches) == 1 else None
 
 
 def provider_authorized() -> bool:
@@ -218,7 +253,10 @@ def payment_mode() -> str:
 
 __all__ = [
     "Plan",
-    "PLANS",
+    "CAP_SHARES",
+    "current_plans",
+    "split_caps",
+    "techo_real",
     "get_plan",
     "daily_limit_for_plan",
     "plan_for_daily_limit",
@@ -228,3 +266,14 @@ __all__ = [
     "sandbox_configured",
     "payment_mode",
 ]
+
+
+def __getattr__(name: str):
+    """Compatibilidad: ``plans.PLANS`` devuelve los planes vigentes.
+
+    Los modulos de la app usan :func:`current_plans` para recalcular en cada
+    render; este gancho solo evita romper importaciones antiguas.
+    """
+    if name == "PLANS":
+        return current_plans()
+    raise AttributeError(name)

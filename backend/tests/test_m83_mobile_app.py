@@ -175,11 +175,11 @@ class TestCheckoutIsSimulated:
         assert 'href="/planes"' in body
 
     def test_the_plans_page_is_the_single_checkout(self, client):
-        from app.plans import PLANS
+        from app.plans import current_plans
 
         body = client.get("/planes").text
         assert "Cobro no habilitado todavia." in body
-        for plan in PLANS:
+        for plan in current_plans():
             assert f"${plan.price_usd}" in body
 
     def test_the_console_never_calls_a_real_gateway(self, client):

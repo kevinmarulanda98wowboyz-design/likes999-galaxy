@@ -22,7 +22,7 @@ from . import chrome
 from .ads import ad_unit_html
 from .griid_assets import v2_img
 from .html import esc
-from .plans import PLANS, checkout_enabled, checkout_url
+from .plans import checkout_enabled, checkout_url, current_plans
 
 
 
@@ -175,10 +175,10 @@ def plans_page(
 ) -> str:
     """Render de ``/planes``. ``nonce`` autoriza el script inline bajo la CSP."""
     payments_on = checkout_enabled()
-    top_code = max(PLANS, key=lambda p: p.price_usd).code
+    top_code = max(current_plans(), key=lambda p: p.price_usd).code
     cards = "".join(
         _plan_card(p, payments_on=payments_on, index=i, top=(p.code == top_code))
-        for i, p in enumerate(PLANS)
+        for i, p in enumerate(current_plans())
     )
 
     rows = "".join(
@@ -190,7 +190,7 @@ def plans_page(
         f"<td>{esc(p.history)}</td>"
         f"<td>{esc(p.support)}</td>"
         "</tr>"
-        for p in PLANS
+        for p in current_plans()
     )
 
     return (

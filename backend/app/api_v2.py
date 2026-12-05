@@ -2790,7 +2790,7 @@ def rewarded_ads_callback(
 @router.get("/plans")
 def plan_list() -> dict:
     return {
-        "items": [plan.to_dict() for plan in plans.PLANS],
+        "items": [plan.to_dict() for plan in plans.current_plans()],
         "checkout_enabled": plans.checkout_enabled(),
         "payment_mode": plans.payment_mode(),
         "provider_authorized": plans.provider_authorized(),

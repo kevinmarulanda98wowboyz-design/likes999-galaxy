@@ -187,21 +187,23 @@ class TestOneStylesheetPerPage:
 
 class TestDailyLimitsComeFromPlans:
     def test_la_ui_no_inventa_un_limite_diario(self, client):
-        """No existe un "3 al dia": los topes son 1500/3500/6000, de plans.py."""
-        from app.plans import PLANS
+        """El tope sale del pool real (T-02b): sin guests, 0 likes/dia."""
+        from app.plans import current_plans
 
         body = client.get("/planes").text
-        for plan in PLANS:
-            shown = f"{plan.likes_per_day:,}".replace(",", ".")
-            assert shown in body, plan.code
+        for plan in current_plans():
+            assert f"hasta {plan.likes_per_day}" in body, plan.code
+        for viejo in ("1500", "3500", "6000", "1.500", "3.500", "6.000"):
+            assert viejo not in body
         assert "3 al dia" not in body
         assert "3 por dia" not in body
 
     def test_los_planes_declarados_son_los_tres_comerciales(self):
-        from app.plans import PLANS
+        from app.plans import current_plans, techo_real
 
-        assert [p.code for p in PLANS] == ["starter", "pro", "elite"]
-        assert [p.likes_per_day for p in PLANS] == [1500, 3500, 6000]
+        vigentes = current_plans()
+        assert [p.code for p in vigentes] == ["starter", "pro", "elite"]
+        assert sum(p.likes_per_day for p in vigentes) == techo_real()
 
 
 # --------------------------------------------------------------------------- #

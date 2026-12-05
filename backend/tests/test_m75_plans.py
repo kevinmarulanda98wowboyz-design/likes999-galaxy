@@ -45,26 +45,17 @@ def _enable_payments():
 # Catalogo de planes: la fuente de verdad
 # --------------------------------------------------------------------------- #
 def test_planes_oficiales_exactos():
-    """Los tres planes existen con los precios y limites oficiales."""
-    assert [p.code for p in plans.PLANS] == ["starter", "pro", "elite"]
-
-    starter = plans.get_plan("starter")
-    assert (starter.price_usd, starter.likes_per_day, starter.uid_queries_per_day) == (
-        4,
-        1500,
-        10,
-    )
-
-    pro = plans.get_plan("pro")
-    assert (pro.price_usd, pro.likes_per_day, pro.uid_queries_per_day) == (8, 3500, None)
-    assert pro.recommended is True
-
-    elite = plans.get_plan("elite")
-    assert (elite.price_usd, elite.likes_per_day, elite.uid_queries_per_day) == (
-        15,
-        6000,
-        None,
-    )
+    """Tres planes con precio fijo y topes repartidos sobre el techo real."""
+    vigentes = plans.current_plans(techo=100)
+    assert [p.code for p in vigentes] == ["starter", "pro", "elite"]
+    assert [(p.code, p.price_usd, p.likes_per_day) for p in vigentes] == [
+        ("starter", 3.99, 30),
+        ("pro", 5.99, 30),
+        ("elite", 7.99, 40),
+    ]
+    assert [p.uid_queries_per_day for p in vigentes] == [10, None, None]
+    assert vigentes[1].recommended is True
+    assert vigentes[2].analytics is True
 
 
 def test_consultas_ilimitadas_se_etiquetan():
@@ -81,7 +72,7 @@ def test_plan_desconocido_es_none():
 
 
 def test_get_plan_no_distingue_mayusculas():
-    assert plans.get_plan("STARTER") is plans.get_plan("starter")
+    assert plans.get_plan("STARTER") == plans.get_plan("starter")
 
 
 # --------------------------------------------------------------------------- #
@@ -129,11 +120,14 @@ def test_planes_responde_200_html(client):
     assert resp.headers["content-type"].startswith("text/html")
 
 
-def test_planes_muestra_precios_y_limites(client):
+def test_planes_muestra_precios_y_limites(client, monkeypatch):
+    import app.plans as plans_module
+
+    monkeypatch.setattr(plans_module, "techo_real", lambda: 5000)
     body = client.get("/planes").text
-    for needle in ("Starter", "Pro", "Elite", "$4", "$8", "$15"):
+    for needle in ("Starter", "Pro", "Elite", "$3.99", "$5.99", "$7.99"):
         assert needle in body
-    for needle in ("1.500", "3.500", "6.000"):
+    for needle in ("hasta 1.500", "hasta 2.000"):
         assert needle in body
     assert "Recomendado" in body
     assert "Ilimitadas" in body

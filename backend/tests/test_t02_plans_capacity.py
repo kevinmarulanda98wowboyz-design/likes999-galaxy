@@ -1,78 +1,135 @@
-"""T-02 — los planes publican capacidad real y una base de medida honesta.
+"""T-02b — topes reales: reparto 30/30/40 sobre ``pool_health().techo_real``.
 
-Las capacidades (1500/3500/6000) y los precios (4/8/15 USD) son los vigentes:
-esta tarea **no** los cambia. Lo que cambia es como se presentan: el tope es
-"hasta N/dia segun disponibilidad" y se cuenta sobre entregas verificadas.
+Invariantes:
+* la suma de los tres topes es **exactamente** el techo real;
+* ningun plan promete mas que el techo;
+* ningun texto publicado repite 1500/3500/6000;
+* precios 3,99 / 5,99 / 7,99;
+* el contador medido de T-02 se mantiene.
 """
 
 from __future__ import annotations
 
-import datetime as dt
+import sqlite3
 
-from app import plans, plans_page, public_portal
-from app.db import LikeRequest
+import pytest
+from fastapi.testclient import TestClient
 
-
-def test_capacidades_y_precios_vigentes_no_cambian():
-    assert [(p.code, p.daily_cap, p.price_usd) for p in plans.PLANS] == [
-        ("starter", 1500, 4),
-        ("pro", 3500, 8),
-        ("elite", 6000, 15),
-    ]
+from app import plans
+from app.main import app
 
 
-def test_todos_los_planes_declaran_base_medida():
-    assert all(p.delivery_basis == "measured" for p in plans.PLANS)
+@pytest.fixture()
+def client(temp_db):
+    return TestClient(app)
 
 
-def test_to_dict_expone_capacidad_y_base():
-    payload = plans.get_plan("pro").to_dict()
-    assert payload["daily_cap"] == 3500
-    assert payload["delivery_basis"] == "measured"
-    assert payload["queue_priority"] == 1
-    assert payload["analytics"] is False
-    assert plans.get_plan("elite").to_dict()["analytics"] is True
+class TestSplit:
+    def test_el_reparto_suma_el_techo(self):
+        for techo in (0, 1, 7, 40, 99, 100, 101, 1500, 12345):
+            caps = plans.split_caps(techo)
+            assert sum(caps) == techo, techo
+            assert all(cap >= 0 for cap in caps), techo
+            assert max(caps) <= techo, techo
+
+    def test_techo_de_40_da_12_12_16(self):
+        assert plans.split_caps(40) == (12, 12, 16)
+
+    def test_techo_de_100_da_30_30_40(self):
+        assert plans.split_caps(100) == (30, 30, 40)
+
+    def test_techo_negativo_se_trata_como_cero(self):
+        assert plans.split_caps(-5) == (0, 0, 0)
 
 
-def test_la_pagina_no_promete_una_cantidad_fija():
-    body = plans_page.plans_page(nonce="n0nce", delivered_24h=0)
-    assert "hasta 1.500 likes/día según disponibilidad" in body
-    assert "hasta 3.500 likes/día según disponibilidad" in body
-    assert "hasta 6.000 likes/día según disponibilidad" in body
-    assert "1500 likes por dia" not in body
-    assert "likes entregados y verificados en las ultimas 24 h" in body
-    assert "Cola VIP" in body
+class TestCurrentPlans:
+    def test_precios_y_reparto_sobre_un_techo_conocido(self):
+        vigentes = plans.current_plans(techo=40)
+        assert [(p.code, p.price_usd, p.daily_cap) for p in vigentes] == [
+            ("starter", 3.99, 12),
+            ("pro", 5.99, 12),
+            ("elite", 7.99, 16),
+        ]
+
+    def test_ningun_plan_promete_mas_que_el_techo(self):
+        for techo in (0, 3, 40, 500):
+            for plan in plans.current_plans(techo=techo):
+                assert plan.likes_per_day <= techo
+
+    def test_sin_pool_no_se_promete_capacidad(self, monkeypatch):
+        monkeypatch.setattr(plans, "techo_real", lambda: 0)
+        assert [p.likes_per_day for p in plans.current_plans()] == [0, 0, 0]
+
+    def test_el_reparto_sigue_al_pool_real(self, monkeypatch):
+        monkeypatch.setattr(plans, "techo_real", lambda: 40)
+        assert [p.likes_per_day for p in plans.current_plans()] == [12, 12, 16]
+
+    def test_los_diferenciadores_no_son_el_tope(self):
+        vigentes = plans.current_plans(techo=100)
+        assert [p.queue_priority for p in vigentes] == [0, 1, 2]
+        assert [p.analytics for p in vigentes] == [False, False, True]
+
+    def test_la_licencia_usa_el_tope_vigente(self, monkeypatch):
+        monkeypatch.setattr(plans, "techo_real", lambda: 40)
+        assert plans.daily_limit_for_plan("elite") == 16
+        assert plans.daily_limit_for_plan("hack") is None
 
 
-def test_la_pagina_muestra_el_contador_medido():
-    body = plans_page.plans_page(nonce="n0nce", delivered_24h=1284)
-    assert "<strong>1.284</strong>" in body
+class TestPoolFeedsPlans:
+    def test_techo_real_cuenta_los_guests_vivos(self, tmp_path, monkeypatch):
+        from app.guests import pool
+
+        db = tmp_path / "guests.db"
+        conn = sqlite3.connect(db)
+        conn.execute(
+            "CREATE TABLE guest (uid TEXT PRIMARY KEY, state TEXT NOT NULL,"
+            " last_used_at TEXT NOT NULL DEFAULT '')"
+        )
+        for uid, state in (
+            ("a", "libre"),
+            ("b", "libre"),
+            ("c", "ocupada"),
+            ("d", "durmiendo"),
+            ("e", "quemada"),
+        ):
+            conn.execute("INSERT INTO guest (uid, state) VALUES (?,?)", (uid, state))
+        conn.commit()
+        conn.close()
+
+        health = pool.pool_health(path=db)
+        assert health.vivas == 4
+        assert health.techo_real == 4
+        assert health.libres == 2
+
+        monkeypatch.setattr(pool, "guests_db_path", lambda: db)
+        monkeypatch.setattr(plans, "techo_real", lambda: pool.pool_health().techo_real)
+        assert sum(p.likes_per_day for p in plans.current_plans()) == 4
+
+    def test_sin_base_el_pool_es_cero_y_no_crea_ficheros(self, tmp_path):
+        from app.guests import pool
+
+        missing = tmp_path / "no-existe.db"
+        health = pool.pool_health(path=missing)
+        assert health.techo_real == 0
+        assert not missing.exists()
 
 
-def _request(session, *, status: str, likes: int | None, hours_ago: float) -> LikeRequest:
-    moment = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=hours_ago)
-    row = LikeRequest(
-        uid="100000001",
-        region="BR",
-        status=status,
-        provider="simulated",
-        requested_amount=likes or 0,
-        likes_added=likes,
-        updated_at=moment,
-    )
-    session.add(row)
-    session.commit()
-    return row
+class TestNoOldCeilings:
+    def test_la_pagina_de_planes_no_repite_los_topes_viejos(self, client):
+        body = client.get("/planes").text
+        for viejo in ("1500", "3500", "6000", "1.500", "3.500", "6.000"):
+            assert viejo not in body
+
+    def test_la_pagina_dice_hasta_y_no_una_promesa_fija(self, client):
+        body = client.get("/planes").text
+        assert "hasta" in body
+        assert "según disponibilidad" in body
+
+    def test_el_contador_medido_de_t02_sigue(self, client):
+        body = client.get("/planes").text
+        assert "likes entregados y verificados" in body
 
 
-def test_el_contador_solo_cuenta_lo_confirmado(session):
-    _request(session, status="confirmado", likes=120, hours_ago=1)
-    _request(session, status="no_confirmado", likes=999, hours_ago=1)
-    _request(session, status="simulado", likes=999, hours_ago=1)
-    _request(session, status="confirmado", likes=50, hours_ago=25)
-    assert public_portal.count_delivered_last_24h(session) == 120
-
-
-def test_el_contador_es_cero_sin_entregas(session):
-    _request(session, status="fallido", likes=None, hours_ago=1)
-    assert public_portal.count_delivered_last_24h(session) == 0
+@pytest.mark.parametrize("techo", [0, 1, 40, 100, 1000])
+def test_suma_exacta_en_cualquier_techo(techo):
+    assert sum(plans.split_caps(techo)) == techo

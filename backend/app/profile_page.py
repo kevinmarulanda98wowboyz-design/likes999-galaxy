@@ -30,7 +30,7 @@ from . import chrome
 from .config import settings
 from .griid_assets import noir_img, noir_url, v2_url
 from .html import esc
-from .plans import PLANS
+from .plans import current_plans
 
 #: Longitud de la clave de avatar aceptada. Corta a proposito: es un nombre de
 #: una coleccion cerrada, no texto libre que el usuario escriba.
@@ -1023,7 +1023,7 @@ def _plan_card(*, can_send: bool, reason: str, remaining: str) -> str:
         + f"<b>{esc(p.name)}</b>"
         f"<span>${p.price_usd}</span>"
         f'<i>{_num(p.likes_per_day)} likes/dia</i></a>'
-        for i, (p, icon) in enumerate(zip(PLANS, ("bolt", "spark", "crown")))
+        for i, (p, icon) in enumerate(zip(current_plans(), ("bolt", "spark", "crown")))
     )
     return (
         '<section class="pcard">'

@@ -24,7 +24,15 @@ from fastapi.testclient import TestClient
 from app import tools_page
 from app.config import settings
 from app.main import app
-from app.plans import PLANS, daily_limit_for_plan, plan_for_daily_limit
+from app.plans import current_plans, daily_limit_for_plan, plan_for_daily_limit
+
+
+@pytest.fixture(autouse=True)
+def _techo_de_prueba(monkeypatch):
+    """Techo fijo para las pruebas de cuota: 5000 -> 1500/1500/2000."""
+    import app.plans as plans_module
+
+    monkeypatch.setattr(plans_module, "techo_real", lambda: 5000)
 
 
 @pytest.fixture()
@@ -52,10 +60,13 @@ def _key_from(html: str) -> str:
 # 1. Plan -> cuota: un solo mapa, sin divergencia posible
 # =========================================================================== #
 class TestPlanToQuotaLink:
-    def test_the_three_official_quotas_are_mapped(self):
+    def test_the_three_official_quotas_are_mapped(self, monkeypatch):
+        import app.plans as plans_module
+
+        monkeypatch.setattr(plans_module, "techo_real", lambda: 5000)
         assert daily_limit_for_plan("starter") == 1500
-        assert daily_limit_for_plan("pro") == 3500
-        assert daily_limit_for_plan("elite") == 6000
+        assert daily_limit_for_plan("pro") == 1500
+        assert daily_limit_for_plan("elite") == 2000
 
     def test_an_unknown_plan_has_no_quota(self):
         """Un plan inexistente no puede recibir una cuota inventada."""
@@ -63,13 +74,16 @@ class TestPlanToQuotaLink:
         assert daily_limit_for_plan("") is None
 
     def test_the_mapping_matches_the_published_plans(self):
-        for plan in PLANS:
+        for plan in current_plans():
             assert daily_limit_for_plan(plan.code) == plan.likes_per_day
 
-    def test_the_reverse_lookup_names_the_plan(self):
-        assert plan_for_daily_limit(1500).code == "starter"
-        assert plan_for_daily_limit(3500).code == "pro"
-        assert plan_for_daily_limit(6000).code == "elite"
+    def test_the_reverse_lookup_names_the_plan(self, monkeypatch):
+        import app.plans as plans_module
+
+        monkeypatch.setattr(plans_module, "techo_real", lambda: 100)
+        assert plan_for_daily_limit(40).code == "elite"
+        # Starter y Pro comparten tope (30/30): no hay etiqueta honesta.
+        assert plan_for_daily_limit(30) is None
 
     def test_a_custom_limit_is_not_dressed_up_as_a_plan(self):
         assert plan_for_daily_limit(1234) is None
@@ -133,7 +147,7 @@ class TestKeyIssuance:
             headers={"X-API-Key": _key_from(r.text)},
         )
         assert used.status_code == 200, used.text
-        assert used.json()["daily_limit"] == 3500
+        assert used.json()["daily_limit"] == 1500  # Pro y Starter comparten 30 % del techo
 
     def test_an_unknown_plan_creates_nothing(self, admin_session):
         client, csrf = admin_session

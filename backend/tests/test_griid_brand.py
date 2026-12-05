@@ -100,10 +100,10 @@ class TestLikeAmountCeiling:
 
     def test_ceiling_covers_every_plan_in_one_request(self):
         from app.domain import MAX_LIKES_PER_REQUEST
-        from app.plans import PLANS
+        from app.plans import current_plans
 
         # Cada plan, Elite incluido, cabe en una sola solicitud.
-        assert max(p.likes_per_day for p in PLANS) <= MAX_LIKES_PER_REQUEST
+        assert max(p.likes_per_day for p in current_plans(techo=MAX_LIKES_PER_REQUEST)) <= MAX_LIKES_PER_REQUEST
 
     def test_schema_accepts_the_ceiling_and_rejects_beyond_it(self):
         from app.domain import MAX_LIKES_PER_REQUEST

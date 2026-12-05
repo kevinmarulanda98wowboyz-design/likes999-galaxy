@@ -471,9 +471,9 @@ class TestResellerAPI:
 
     def test_the_reseller_catalogue_does_not_shadow_the_web_plans(self):
         """Ambos catalogos son validos: cada uno para su canal."""
-        from app.plans import PLANS
+        from app.plans import current_plans
 
-        web_codes = {p.code for p in PLANS}
+        web_codes = {p.code for p in current_plans()}
         reseller_codes = {p.code for p in RESELLER_PLANS}
         assert not (web_codes & reseller_codes)
 
@@ -502,12 +502,12 @@ class TestResellerAPI:
 
     def test_the_reseller_quotas_do_not_touch_the_web_plans(self, session):
         """Emitir una clave mayorista no altera los precios de la web."""
-        from app.plans import PLANS
+        from app.plans import current_plans
         from app.reseller import issue_reseller_key
 
-        before = [(p.code, p.price_usd, p.likes_per_day) for p in PLANS]
+        before = [(p.code, p.price_usd, p.likes_per_day) for p in current_plans()]
         issue_reseller_key(session, name="tienda-x", plan_code="api_enterprise")
-        after = [(p.code, p.price_usd, p.likes_per_day) for p in PLANS]
+        after = [(p.code, p.price_usd, p.likes_per_day) for p in current_plans()]
         assert before == after
 
     def test_an_unknown_plan_is_rejected_at_issuance(self, session):

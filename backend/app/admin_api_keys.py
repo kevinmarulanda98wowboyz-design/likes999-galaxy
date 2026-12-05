@@ -6,8 +6,9 @@ de la emision: solo se persiste su hash HMAC, de modo que un volcado de la base
 de datos no expone ninguna clave utilizable.
 
 El plan es el que fija la cuota diaria: el formulario no acepta un limite suelto
-que pueda contradecir el plan elegido. Si se elige Starter, la cuota es 1500; si
-se elige Pro, 3500; si Elite, 6000. Esos numeros salen de ``app.plans``, no de un
+que pueda contradecir el plan elegido. La cuota de cada plan sale de
+``app.plans.current_plans()``: se reparte 30/30/40 sobre el techo real del pool
+y cambia cuando el pool cambia. Aqui no hay numeros escritos a mano.
 diccionario paralelo en la vista.
 """
 
@@ -15,14 +16,14 @@ from __future__ import annotations
 
 from . import chrome
 from .html import esc
-from .plans import PLANS, get_plan
+from .plans import current_plans, get_plan
 
 
 def _plan_options() -> str:
     return "".join(
         f'<option value="{esc(p.code)}">{esc(p.name)} — {p.likes_per_day} likes/dia '
         f"(${p.price_usd}/mes)</option>"
-        for p in PLANS
+        for p in current_plans()
     )
 
 

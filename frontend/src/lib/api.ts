@@ -697,6 +697,85 @@ function json(body: unknown, method = "POST"): RequestInit {
   return { method, body: JSON.stringify(body) };
 }
 
+
+export type PromoActivity = {
+  key: string;
+  label: string;
+  description: string;
+  available: boolean;
+  needs_target_post: boolean;
+  blocked_reasons: string[];
+};
+
+export type PromoMetricsPayload = {
+  participants: number;
+  assigned: number;
+  completed: number;
+  verified: number;
+  rejected: number;
+  paid_credits: number;
+};
+
+export type PromoCampaign = {
+  id: number;
+  kind: string;
+  status: string;
+  title: string;
+  activity: string;
+  reward_credits: number;
+  max_participants: number;
+  target_post_id?: number | null;
+  owner_user_id: number;
+  budget_credits: number;
+  reserved_credits: number;
+  spent_credits: number;
+  refunded_credits: number;
+  available_credits: number;
+  created_at?: string | null;
+  metrics: PromoMetricsPayload;
+};
+
+export type PromoParticipation = {
+  id: number;
+  campaign_id: number;
+  status: string;
+  activity: string;
+  reward_credits: number;
+  created_at?: string | null;
+  submitted_at?: string | null;
+  decided_at?: string | null;
+  decision_reason: string;
+  evidence_text?: string;
+  evidence_ref?: string;
+  user_id?: number;
+  campaign_title?: string;
+};
+
+export type PromoCampaignDetail = PromoCampaign & {
+  is_owner: boolean;
+  activity_info: PromoActivity | null;
+  my_participation: PromoParticipation | null;
+  participants?: PromoParticipation[];
+};
+
+export type PromoDashboard = {
+  campaigns: PromoCampaign[];
+  participations: PromoParticipation[];
+  daily_limit: number;
+  activities: PromoActivity[];
+};
+
+export type PromoAdminOverview = {
+  items: Array<PromoCampaign & { owner: { id: number; display_name: string } }>;
+  totals: {
+    total_campaigns: number;
+    active: number;
+    spent_credits: number;
+    reserved_credits: number;
+    verified: number;
+  };
+};
+
 export const api = {
   session: () => apiRequest<{ authenticated: boolean; user: User | null; csrf: string; unread?: number; unread_messages?: number }>("/session"),
   accountOptions: () => apiRequest<{ avatars: Array<{key:string;label:string}>; frames: Array<{key:string;label:string}>; covers: Array<{key:string;label:string}>; countries: Array<{key:string;label:string}>; play_styles: Array<{key:string;label:string}>; main_modes: Array<{key:string;label:string}> }>("/account/options"),
@@ -919,7 +998,25 @@ export const api = {
   adminTicket: (id: number) => apiRequest<{ ticket: Ticket }>(`/admin/tickets/${id}`),
   adminReplyTicket: (id: number, body: string) => apiRequest<{ ticket: Ticket }>(`/admin/tickets/${id}/reply`, json({ body })),
   adminTicketStatus: (id: number, status: string) => apiRequest<{ ok: boolean }>(`/admin/tickets/${id}`, json({ status }, "PATCH")),
-  adminAudit: () => apiRequest<{ items: Array<Record<string, unknown>> }>("/admin/audit")
+  adminAudit: () => apiRequest<{ items: Array<Record<string, unknown>> }>("/admin/audit"),
+  promoActivities: () => apiRequest<{ items: PromoActivity[] }>("/promo/activities"),
+  promoCampaigns: () => apiRequest<{ items: PromoCampaign[] }>("/promo/campaigns"),
+  promoCampaign: (id: number) => apiRequest<PromoCampaignDetail>(`/promo/campaigns/${id}`),
+  promoCreate: (body: Record<string, unknown>) => apiRequest<PromoCampaignDetail>("/promo/campaigns", json(body)),
+  promoPublish: (id: number) => apiRequest<PromoCampaignDetail>(`/promo/campaigns/${id}/publish`, { method: "POST" }),
+  promoPause: (id: number) => apiRequest<PromoCampaignDetail>(`/promo/campaigns/${id}/pause`, { method: "POST" }),
+  promoResume: (id: number) => apiRequest<PromoCampaignDetail>(`/promo/campaigns/${id}/resume`, { method: "POST" }),
+  promoCancel: (id: number) => apiRequest<PromoCampaignDetail>(`/promo/campaigns/${id}/cancel`, { method: "POST" }),
+  promoJoin: (id: number, idempotency_key: string) =>
+    apiRequest<{ participation: PromoParticipation; replayed: boolean }>(`/promo/campaigns/${id}/join`, json({ idempotency_key })),
+  promoSubmit: (participationId: number, body: { evidence_text: string; evidence_ref?: string }) =>
+    apiRequest<{ participation: PromoParticipation }>(`/promo/participations/${participationId}/submit`, json(body)),
+  promoVerify: (participationId: number) =>
+    apiRequest<{ participation: PromoParticipation; paid_credits: number }>(`/promo/participations/${participationId}/verify`, { method: "POST" }),
+  promoReject: (participationId: number, reason: string) =>
+    apiRequest<{ participation: PromoParticipation }>(`/promo/participations/${participationId}/reject`, json({ reason })),
+  promoMe: () => apiRequest<PromoDashboard>("/promo/me"),
+  promoAdminCampaigns: () => apiRequest<PromoAdminOverview>("/promo/admin/campaigns"),
 };
 
 export const asset = (name: string) => `${import.meta.env.BASE_URL}assets/stitch/${name}`;

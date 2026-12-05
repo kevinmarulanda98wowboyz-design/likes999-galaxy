@@ -907,6 +907,14 @@ class PromoCampaign(Base):
     #: ``draft`` / ``active`` / ``paused`` / ``closed`` / ``cancelled``.
     status: Mapped[str] = mapped_column(String(24), default="draft", index=True)
     title: Mapped[str] = mapped_column(String(120), default="")
+    #: M2: actividad que el participante debe completar. Vacio en campanas M1.
+    activity: Mapped[str] = mapped_column(String(24), default="")
+    #: M2: publicacion objetivo de la actividad, si la actividad la necesita.
+    target_post_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    #: M2: creditos que cobra el participante por cada verificacion.
+    reward_credits: Mapped[int] = mapped_column(Integer, default=0)
+    #: M2: cupo de participantes. ``0`` = sin cupo declarado.
+    max_participants: Mapped[int] = mapped_column(Integer, default=0)
     budget_credits: Mapped[int] = mapped_column(Integer, default=0)
     reserved_credits: Mapped[int] = mapped_column(Integer, default=0)
     spent_credits: Mapped[int] = mapped_column(Integer, default=0)
@@ -967,6 +975,97 @@ class PromoSettlement(Base):
             postgresql_where=text("idempotency_key != ''"),
         ),
         CheckConstraint("amount > 0", name="ck_promo_settlements_amount"),
+    )
+
+
+class PromoParticipation(Base):
+    """Participacion de una cuenta en una campana M2.
+
+    Una fila por (campana, cuenta): el indice unico impide que la misma cuenta
+    participe dos veces en la misma campana aunque pulse varias veces. El
+    estado solo avanza por acciones explicitas y cada transicion deja un evento
+    en :class:`PromoEvent`.
+
+    ``verified`` es el unico estado que paga creditos. ``rejected`` no paga y
+    ``completed`` espera verificacion: una evidencia enviada no es una entrega.
+    """
+
+    __tablename__ = "promo_participations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    campaign_id: Mapped[int] = mapped_column(ForeignKey("promo_campaigns.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    activity: Mapped[str] = mapped_column(String(24), default="")
+    #: ``assigned`` / ``completed`` / ``verified`` / ``rejected``.
+    status: Mapped[str] = mapped_column(String(16), default="assigned", index=True)
+    evidence_text: Mapped[str] = mapped_column(String(500), default="")
+    evidence_ref: Mapped[str] = mapped_column(String(255), default="")
+    #: SHA-256 de la evidencia: dos envios identicos en la campana se rechazan.
+    evidence_hash: Mapped[str] = mapped_column(String(64), default="")
+    reward_credits: Mapped[int] = mapped_column(Integer, default=0)
+    #: ``duplicada`` / ``sin_evidencia`` / ``actividad_no_cumplida`` / ``abuso``.
+    decision_reason: Mapped[str] = mapped_column(String(32), default="")
+    decided_by: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    idempotency_key: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    submitted_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    decided_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    __table_args__ = (
+        Index("uq_promo_participations_pair", "campaign_id", "user_id", unique=True),
+        Index(
+            "uq_promo_participations_idempotency",
+            "idempotency_key",
+            unique=True,
+            sqlite_where=text("idempotency_key != ''"),
+            postgresql_where=text("idempotency_key != ''"),
+        ),
+        CheckConstraint("reward_credits >= 0", name="ck_promo_participations_reward"),
+    )
+
+
+class PromoEvent(Base):
+    """Traza append-only de una campana M2 (participaciones y dinero).
+
+    ``dedupe_key`` es unico: repetir la accion no escribe dos veces el mismo
+    evento. Es la fuente de las metricas de actividad reales de la campana.
+    """
+
+    __tablename__ = "promo_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    campaign_id: Mapped[int] = mapped_column(ForeignKey("promo_campaigns.id"), index=True)
+    participation_id: Mapped[int | None] = mapped_column(
+        ForeignKey("promo_participations.id"), nullable=True, index=True
+    )
+    actor_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    #: ``created`` / ``published`` / ``joined`` / ``submitted`` / ``verified``
+    #: / ``rejected`` / ``cancelled``.
+    kind: Mapped[str] = mapped_column(String(24), default="", index=True)
+    detail: Mapped[str] = mapped_column(String(200), default="")
+    dedupe_key: Mapped[str] = mapped_column(String(96), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+
+    __table_args__ = (
+        Index(
+            "uq_promo_events_dedupe",
+            "dedupe_key",
+            unique=True,
+            sqlite_where=text("dedupe_key != ''"),
+            postgresql_where=text("dedupe_key != ''"),
+        ),
     )
 
 

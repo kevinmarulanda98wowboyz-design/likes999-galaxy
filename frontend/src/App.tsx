@@ -33,6 +33,9 @@ import { RightsPage } from "./griid/pages/Rights";
 import { PostDetailPage } from "./griid/pages/PostDetail";
 import { DesignSystemShowcase } from "./features/design-system/ShowcasePage";
 import { WalletPage } from "./features/wallet/WalletPage";
+import { PromoPage } from "./features/promo/PromoPage";
+import { PromoDetailPage } from "./features/promo/PromoDetailPage";
+import { PromoAdminPage } from "./features/promo/PromoAdminPage";
 import { WalletCoin } from "./features/wallet/WalletCoin";
 import { useSession } from "./lib/session";
 import "./styles/app.css";
@@ -132,6 +135,9 @@ export default function App() {
             <Route path="planes/elite/checkout" element={<StitchFrame page="checkout-elite" />} />
             <Route path="planes/elite/confirmacion" element={<StitchFrame page="pago-vip" />} />
             <Route path="wallet" element={<RequireAuth><WalletPage /></RequireAuth>} />
+            <Route path="promociones" element={<PromoPage />} />
+            <Route path="promociones/admin" element={<PromoAdminPage />} />
+            <Route path="promociones/:id" element={<PromoDetailPage />} />
             <Route path="billetera" element={<Navigate to="/wallet" replace />} />
             <Route path="wallet/retiro" element={<Navigate to="/wallet?tab=info" replace />} />
             <Route path="historial" element={<Navigate to="/wallet?tab=history" replace />} />

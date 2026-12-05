@@ -97,7 +97,7 @@ def test_cobro_desactivado_por_defecto():
 def test_cobro_inactivo_con_pagos_on_pero_sin_proveedor(monkeypatch, restore_payments):
     """Encender el interruptor NO basta: falta un proveedor autorizado."""
     _enable_payments()
-    monkeypatch.setattr(public_portal, "has_authorized_provider", lambda: False)
+    monkeypatch.setattr(plans, "provider_authorized", lambda: False)
     assert plans.checkout_enabled() is False
     assert plans.checkout_url("starter") == ""
 
@@ -105,7 +105,7 @@ def test_cobro_inactivo_con_pagos_on_pero_sin_proveedor(monkeypatch, restore_pay
 def test_cobro_activo_solo_con_las_dos_condiciones(monkeypatch, restore_payments):
     """Con pagos y proveedor autorizado, el enlace aparece y es el correcto."""
     _enable_payments()
-    monkeypatch.setattr(public_portal, "has_authorized_provider", lambda: True)
+    monkeypatch.setattr(plans, "provider_authorized", lambda: True)
     assert plans.checkout_enabled() is True
     assert plans.checkout_url("starter") == "https://paypal.me/likesgalaxy999/starter"
     assert plans.checkout_url("pro") == "https://paypal.me/likesgalaxy999/pro"
@@ -115,7 +115,7 @@ def test_cobro_activo_solo_con_las_dos_condiciones(monkeypatch, restore_payments
 def test_plan_desconocido_nunca_genera_url(monkeypatch, restore_payments):
     """Aunque el cobro este activo, un plan inexistente no produce enlace."""
     _enable_payments()
-    monkeypatch.setattr(public_portal, "has_authorized_provider", lambda: True)
+    monkeypatch.setattr(plans, "provider_authorized", lambda: True)
     assert plans.checkout_url("gold") == ""
     assert plans.checkout_url("") == ""
 
@@ -149,7 +149,7 @@ def test_planes_botones_inertes_por_defecto(client):
 
 def test_planes_enlace_visible_solo_si_cobro_activo(client, monkeypatch, restore_payments):
     _enable_payments()
-    monkeypatch.setattr(public_portal, "has_authorized_provider", lambda: True)
+    monkeypatch.setattr(plans, "provider_authorized", lambda: True)
     body = client.get("/planes").text
     assert "https://paypal.me/likesgalaxy999/starter" in body
     assert "https://paypal.me/likesgalaxy999/pro" in body

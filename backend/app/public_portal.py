@@ -92,20 +92,21 @@ def _rejection_status(code: str) -> int:
 
 
 def has_authorized_provider() -> bool:
-    """True only when an adapter is explicitly authorized to perform real work.
+    """True only when a provider contract is registered and current.
 
-    The portal uses this to say ``no_disponible`` honestly instead of implying a
-    send is queued. It never *enables* a send: that gate lives in the service.
+    Un solo gate: ``provider_authorization.any_valid()``. Un adaptador que se
+    declare autorizado no basta, y un contrato registrado no despacha nada por
+    si solo. El portal usa esto para decir ``no_disponible`` con honestidad.
     """
-    from .providers import dispatch_allowed, get_provider, list_providers
+    try:
+        from .provider_authorization import any_valid
 
-    for provider in list_providers():
-        if not provider.performs_real_side_effects:
-            continue
-        allowed, _ = dispatch_allowed(provider)
-        if allowed:
-            return True
-    return False
+        ok, _ = any_valid()
+    except ImportError:
+        # El portal minimo (Termux) no lleva el registro de proveedores: sin
+        # registro no hay contrato verificable, asi que no hay proveedor.
+        return False
+    return ok
 
 
 def count_accepted_today(session: Session, uid: str, *, now=None) -> int:

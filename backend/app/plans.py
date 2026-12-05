@@ -137,10 +137,16 @@ def plan_for_daily_limit(limit: int) -> Plan | None:
 
 
 def provider_authorized() -> bool:
-    """True solo si un adaptador puede realizar entregas reales autorizadas."""
-    from .public_portal import has_authorized_provider
+    """True solo si existe un contrato de proveedor registrado y vigente.
 
-    return has_authorized_provider()
+    El flag ``authorized`` de un adaptador no cuenta: la autorizacion es un
+    registro (``provider_registration``) con referencia de contrato, evidencia
+    y canario verde de menos de 24 h. Fail-closed por defecto.
+    """
+    from .provider_authorization import any_valid
+
+    ok, _ = any_valid()
+    return ok
 
 
 def checkout_enabled() -> bool:

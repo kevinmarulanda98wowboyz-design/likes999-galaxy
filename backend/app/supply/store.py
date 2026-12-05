@@ -150,6 +150,15 @@ CREATE TABLE IF NOT EXISTS supply_cooldowns (
     last_at TEXT NOT NULL,
     PRIMARY KEY (scope, key)
 );
+CREATE TABLE IF NOT EXISTS provider_registration (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL DEFAULT '',
+    authorization TEXT NOT NULL DEFAULT 'tolerated',
+    contract_ref TEXT NOT NULL DEFAULT '',
+    evidence_ref TEXT NOT NULL DEFAULT '',
+    canary_green_at TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT ''
+);
 """
 
 
@@ -424,6 +433,50 @@ class SupplyStore:
         finally:
             conn.close()
         return _service(row) if row else None
+
+    # ------------------------------------------------------------------ #
+    # Registro de autorizacion del proveedor (T-03)
+    # ------------------------------------------------------------------ #
+    def upsert_registration(self, data: dict) -> dict:
+        provider_id = str(data.get("id") or "").strip()
+        if not provider_id:
+            raise ValueError("registration.id es obligatorio")
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(
+                """INSERT INTO provider_registration
+                   (id,kind,authorization,contract_ref,evidence_ref,canary_green_at,updated_at)
+                   VALUES (?,?,?,?,?,?,?)
+                   ON CONFLICT(id) DO UPDATE SET
+                     kind=excluded.kind, authorization=excluded.authorization,
+                     contract_ref=excluded.contract_ref, evidence_ref=excluded.evidence_ref,
+                     canary_green_at=excluded.canary_green_at, updated_at=excluded.updated_at""",
+                (
+                    provider_id,
+                    str(data.get("kind", "")),
+                    str(data.get("authorization", "tolerated")),
+                    str(data.get("contract_ref", "")),
+                    str(data.get("evidence_ref", "")),
+                    str(data.get("canary_green_at", "")),
+                    _iso(),
+                ),
+            )
+            conn.execute("COMMIT")
+        return self.get_registration(provider_id)  # type: ignore[return-value]
+
+    def get_registration(self, provider_id: str) -> dict | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM provider_registration WHERE id=?", (provider_id,)
+            ).fetchone()
+        return dict(row) if row else None
+
+    def list_registrations(self) -> list[dict]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM provider_registration ORDER BY id"
+            ).fetchall()
+        return [dict(row) for row in rows]
 
     def upsert_service(self, data: dict) -> Service:
         service_id = str(data.get("id") or "").strip()

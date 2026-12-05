@@ -327,7 +327,13 @@ class TestIsolationAndHonesty:
         assert state["dry_run"] is False
         assert "autorizado" in state["note"]
 
-    def test_an_authorized_adapter_flips_the_flag(self, monkeypatch):
+    def test_an_authorized_adapter_alone_does_not_flip_the_flag(
+        self, monkeypatch, state_home
+    ):
+        """T-03: ``authorized=True`` del adaptador no es condicion de nada."""
+        from app import supply
+
+        supply.reset_supply_store_for_tests()
         object.__setattr__(settings, "dry_run", False)
         object.__setattr__(settings, "active_provider", "probe-authorized")
 
@@ -339,9 +345,43 @@ class TestIsolationAndHonesty:
             requires_player_password = False
 
         monkeypatch.setitem(providers._REGISTRY, _Probe.key, _Probe())
-        state = boost.provider_state()
-        assert state["real_delivery"] is True
-        assert "confirmada" in state["note"]
+        try:
+            state = boost.provider_state()
+            assert state["real_delivery"] is False
+            assert "No hay proveedor autorizado" in state["note"]
+        finally:
+            supply.reset_supply_store_for_tests()
+            (state_home / "supply.db").unlink(missing_ok=True)
+
+    def test_a_registered_contract_flips_the_flag(self, monkeypatch, state_home):
+        """El contrato registrado (``contracted``) es lo que abre la puerta."""
+        from app import provider_authorization, supply
+
+        supply.reset_supply_store_for_tests()
+        object.__setattr__(settings, "dry_run", False)
+        object.__setattr__(settings, "active_provider", "probe-authorized")
+
+        class _Probe:
+            key = "probe-authorized"
+            performs_real_side_effects = True
+            authorized = True
+            authorization_reference = "test:contrato"
+            requires_player_password = False
+
+        monkeypatch.setitem(providers._REGISTRY, _Probe.key, _Probe())
+        try:
+            provider_authorization.register(
+                "probe-authorized",
+                authorization="contracted",
+                contract_ref="CTR-TEST",
+                evidence_ref="EVD-TEST",
+            )
+            state = boost.provider_state()
+            assert state["real_delivery"] is True
+            assert "confirmada" in state["note"]
+        finally:
+            supply.reset_supply_store_for_tests()
+            (state_home / "supply.db").unlink(missing_ok=True)
 
     def test_simulated_provider_with_dry_run_off_is_still_not_real(self):
         object.__setattr__(settings, "dry_run", False)

@@ -29,7 +29,7 @@ export function activeFromPath(pathname: string): GriidNavId | undefined {
   if (pathname.startsWith("/explorar")) return "explorar";
   if (pathname.startsWith("/crear")) return "crear";
   if (pathname.startsWith("/comunidad") || pathname.startsWith("/grupos") || pathname.startsWith("/clanes") || pathname.startsWith("/torneos")) return "comunidad";
-  if (pathname.startsWith("/servicios") || pathname.startsWith("/planes") || pathname.startsWith("/api-reventa") || pathname.startsWith("/vendedores")) return "vip";
+  if (pathname.startsWith("/servicios") || pathname.startsWith("/planes") || pathname.startsWith("/api-reventa") || pathname.startsWith("/vendedores") || pathname.startsWith("/promociones")) return "vip";
   return undefined;
 }
 

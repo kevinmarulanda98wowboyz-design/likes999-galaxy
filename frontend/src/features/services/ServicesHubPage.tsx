@@ -335,6 +335,7 @@ export function ServicesHubPage({ initialTab = "vip" }: { initialTab?: ServicesT
               <div className={styles.actions}>
                 <a className={styles.primaryLink} href="/portal">Abrir portal de solicitudes<Icon name="open_in_new" size={16} /></a>
                 <Link to="/api-reventa" className={styles.secondaryLink}>Gestionar por API ReAPI</Link>
+                <Link to="/promociones" className={styles.secondaryLink}>Promociones con créditos</Link>
               </div>
               <div className={styles.note}>
                 <Icon name="info" size={18} />

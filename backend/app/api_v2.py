@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session
 from . import accounts, credits, missions, mod_ops, moderation, notifications as notifications_mod, password_reset
 from . import history as history_mod
 from . import operators
+from . import promo_activities, promo_engine
 from . import plans, ranks, reseller, social_feed, social_graph, uploads
 from .config import settings
 from .seed import OFFICIAL_EMAIL
@@ -5313,3 +5314,282 @@ def admin_resolve_claim(
     )
     session.commit()
     return {"ok": True, "claim": claim}
+
+
+# --------------------------------------------------------------------------- #
+# Motor GRIID de Promocion M2: campanas, participaciones y verificacion
+# --------------------------------------------------------------------------- #
+def _promo_error(exc: Exception) -> HTTPException:
+    return _error(
+        getattr(exc, "code", "error_promocion"),
+        getattr(exc, "message", "No se pudo completar la operacion."),
+        getattr(exc, "status_code", 400),
+    )
+
+
+class PromoCampaignIn(BaseModel):
+    activity: str = Field(min_length=3, max_length=24)
+    title: str = Field(min_length=4, max_length=120)
+    budget_credits: int = Field(ge=1, le=100000)
+    reward_credits: int = Field(ge=1, le=10000)
+    max_participants: int = Field(default=0, ge=0, le=1000)
+    target_post_id: int | None = Field(default=None, ge=1)
+    idempotency_key: str = Field(default="", max_length=64)
+
+
+class PromoSubmitIn(BaseModel):
+    evidence_text: str = Field(min_length=8, max_length=500)
+    evidence_ref: str = Field(default="", max_length=255)
+
+
+class PromoRejectIn(BaseModel):
+    reason: str = Field(default="actividad_no_cumplida", max_length=32)
+
+
+class PromoJoinIn(BaseModel):
+    idempotency_key: str = Field(default="", max_length=64)
+
+
+
+
+@router.get("/promo/activities")
+def promo_activities_catalog() -> dict:
+    """Catalogo real: lo bloqueado se declara bloqueado, no se simula."""
+    return {"items": promo_activities.catalog()}
+
+
+
+
+@router.get("/promo/campaigns")
+def promo_campaigns(
+    limit: int = Query(default=30, ge=1, le=50),
+    session: Session = Depends(get_session),
+) -> dict:
+    return {"items": promo_engine.public_list(session, limit=limit)}
+
+
+
+
+@router.get("/promo/campaigns/{campaign_id}")
+def promo_campaign_detail(
+    campaign_id: int,
+    auth: Auth | None = Depends(optional_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    try:
+        return promo_engine.detail(session, auth.user if auth else None, campaign_id)
+    except promo_engine.PromoError as exc:
+        session.rollback()
+        raise _promo_error(exc) from None
+
+
+
+
+@router.post("/promo/campaigns", status_code=201)
+def promo_campaign_create(
+    payload: PromoCampaignIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "promo_create", 20)
+    try:
+        data = promo_engine.create_campaign(
+            session,
+            auth.user,
+            activity_key=payload.activity,
+            title=payload.title,
+            budget_credits=payload.budget_credits,
+            reward_credits=payload.reward_credits,
+            max_participants=payload.max_participants,
+            target_post_id=payload.target_post_id,
+            idempotency_key=payload.idempotency_key,
+        )
+    except (promo_engine.PromoError, promo_engine.ActivityError) as exc:
+        session.rollback()
+        raise _promo_error(exc) from None
+    _audit(session, actor_id=auth.user.id, action="promo.create", target_type="campaign", target_id=data["id"])
+    session.commit()
+    return data
+
+
+
+
+@router.post("/promo/campaigns/{campaign_id}/publish")
+def promo_campaign_publish(
+    campaign_id: int,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "promo_publish", 20)
+    try:
+        data = promo_engine.publish(session, auth.user, campaign_id)
+    except (promo_engine.PromoError, promo_engine.ActivityError) as exc:
+        session.rollback()
+        raise _promo_error(exc) from None
+    _audit(session, actor_id=auth.user.id, action="promo.publish", target_type="campaign", target_id=campaign_id)
+    session.commit()
+    return data
+
+
+
+
+@router.post("/promo/campaigns/{campaign_id}/pause")
+def promo_campaign_pause(
+    campaign_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    try:
+        data = promo_engine.set_status(session, auth.user, campaign_id, status="paused")
+    except promo_engine.PromoError as exc:
+        session.rollback()
+        raise _promo_error(exc) from None
+    return data
+
+
+
+
+@router.post("/promo/campaigns/{campaign_id}/resume")
+def promo_campaign_resume(
+    campaign_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    try:
+        data = promo_engine.set_status(session, auth.user, campaign_id, status="active")
+    except promo_engine.PromoError as exc:
+        session.rollback()
+        raise _promo_error(exc) from None
+    return data
+
+
+
+
+@router.post("/promo/campaigns/{campaign_id}/cancel")
+def promo_campaign_cancel(
+    campaign_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    try:
+        data = promo_engine.cancel(session, auth.user, campaign_id)
+    except promo_engine.PromoError as exc:
+        session.rollback()
+        raise _promo_error(exc) from None
+    _audit(session, actor_id=auth.user.id, action="promo.cancel", target_type="campaign", target_id=campaign_id)
+    session.commit()
+    return data
+
+
+
+
+@router.post("/promo/campaigns/{campaign_id}/join")
+def promo_campaign_join(
+    campaign_id: int,
+    request: Request,
+    payload: PromoJoinIn | None = None,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "promo_join", 60)
+    try:
+        return promo_engine.join(
+            session,
+            auth.user,
+            campaign_id,
+            idempotency_key=(payload.idempotency_key if payload else ""),
+        )
+    except promo_engine.PromoError as exc:
+        session.rollback()
+        raise _promo_error(exc) from None
+
+
+
+
+@router.post("/promo/participations/{participation_id}/submit")
+def promo_participation_submit(
+    participation_id: int,
+    payload: PromoSubmitIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "promo_submit", 60)
+    try:
+        return promo_engine.submit(
+            session,
+            auth.user,
+            participation_id,
+            evidence_text=payload.evidence_text,
+            evidence_ref=payload.evidence_ref,
+        )
+    except promo_engine.PromoError as exc:
+        session.rollback()
+        raise _promo_error(exc) from None
+
+
+
+
+@router.post("/promo/participations/{participation_id}/verify")
+def promo_participation_verify(
+    participation_id: int,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "promo_verify", 60)
+    try:
+        data = promo_engine.verify_participation(session, auth.user, participation_id)
+    except promo_engine.PromoError as exc:
+        session.rollback()
+        raise _promo_error(exc) from None
+    _audit(
+        session,
+        actor_id=auth.user.id,
+        action="promo.verify",
+        target_type="participation",
+        target_id=participation_id,
+    )
+    session.commit()
+    return data
+
+
+
+
+@router.post("/promo/participations/{participation_id}/reject")
+def promo_participation_reject(
+    participation_id: int,
+    payload: PromoRejectIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    try:
+        data = promo_engine.reject(
+            session, auth.user, participation_id, reason=payload.reason
+        )
+    except promo_engine.PromoError as exc:
+        session.rollback()
+        raise _promo_error(exc) from None
+    return data
+
+
+
+
+@router.get("/promo/me")
+def promo_dashboard(
+    auth: Auth = Depends(auth_required), session: Session = Depends(get_session)
+) -> dict:
+    return promo_engine.dashboard(session, auth.user)
+
+
+
+
+@router.get("/promo/admin/campaigns")
+def promo_admin_campaigns(
+    limit: int = Query(default=100, ge=1, le=200),
+    auth: AdminAuth = Depends(admin_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    return promo_engine.admin_overview(session, limit=limit)

@@ -502,6 +502,100 @@ def refund(
         raise
 
 
+def payout(
+    session: Session,
+    owner: User,
+    campaign_id: object,
+    *,
+    participant: User,
+    amount: object,
+    idempotency_key: str = "",
+    note: str = "",
+) -> dict:
+    """Paga al participante desde el escrow de la campana (M2).
+
+    Es ``settle`` **mas** el abono al participante en la misma transaccion: si
+    algo falla no queda ni reserva consumida ni saldo acreditado. El dinero ya
+    salio del saldo del dueno al reservar, asi que aqui solo cambia de bolsillo
+    (reservado -> gastado) y se anota la entrada del participante en el
+    ``CreditLedger`` canonico. Nunca se crea un saldo paralelo.
+    """
+    value = _positive_int(amount)
+    key = _key(owner, idempotency_key)
+    cid = _campaign_ref(campaign_id)
+    if int(participant.id) == int(owner.id):
+        raise PromoError(
+            "pago_a_si_mismo", "Una campana no puede pagarse a si misma.", 409
+        )
+
+    begin_immediate(session)
+    try:
+        prior = _prior(session, key)
+        if prior is not None:
+            session.rollback()
+            return _replay(session, owner, prior, campaign_id=cid, kind="settle")
+
+        campaign = _owned(session, owner, cid)
+        if campaign.status not in (STATUS_ACTIVE, STATUS_PAUSED):
+            raise PromoError("estado_invalido", "La campana no admite pagos.", 409)
+        if value > int(campaign.reserved_credits or 0):
+            raise PromoError(
+                "presupuesto_agotado",
+                f"Solo hay {int(campaign.reserved_credits or 0)} creditos reservados.",
+                409,
+            )
+
+        campaign.reserved_credits = int(campaign.reserved_credits or 0) - value
+        campaign.spent_credits = int(campaign.spent_credits or 0) + value
+        if int(campaign.reserved_credits or 0) == 0:
+            campaign.status = STATUS_CLOSED
+        owner_ledger = _ledger(
+            session, owner, kind="settle", amount=0, campaign_id=campaign.id
+        )
+        participant.credits_balance = int(participant.credits_balance or 0) + value
+        reward = CreditLedger(
+            user_id=participant.id,
+            reason="promo_reward",
+            amount=value,
+            balance_after=int(participant.credits_balance or 0),
+            reference=f"promo:{int(campaign.id)}"[:64],
+        )
+        session.add(reward)
+        session.flush()
+        settlement = PromoSettlement(
+            campaign_id=campaign.id,
+            kind="settle",
+            amount=value,
+            reason=str(note or "").strip()[:32],
+            balance_after=int(owner.credits_balance or 0),
+            ledger_id=owner_ledger.id,
+            idempotency_key=key,
+        )
+        session.add(settlement)
+        session.flush()
+        result = {
+            "campaign": summary(campaign),
+            "settlement": _settlement_dict(settlement),
+            "participant_balance": int(participant.credits_balance or 0),
+            "reward_ledger_id": int(reward.id),
+            "replayed": False,
+        }
+        session.commit()
+        return result
+    except IntegrityError:
+        session.rollback()
+        prior = _prior(session, key)
+        if prior is None:
+            raise
+        return _replay(session, owner, prior, campaign_id=cid, kind="settle")
+    except PromoError:
+        session.rollback()
+        raise
+    except Exception:
+        session.rollback()
+        raise
+
+
 def reconcile(session: Session, user: User) -> dict:
     """Compara el saldo con la suma del libro mayor. Debe cuadrar exacto."""
     total = session.execute(
@@ -527,6 +621,7 @@ __all__ = [
     "STATUS_PAUSED",
     "PromoError",
     "create_campaign",
+    "payout",
     "reconcile",
     "refund",
     "reserve",

@@ -57,7 +57,12 @@ test("los filtros separan ingresos y gastos sin alterar el orden", () => {
   assert.deepEqual(filterLedger(rows, "all").map((entry) => entry.id), [1, 2, 3, 4]);
   assert.deepEqual(filterLedger(rows, "income").map((entry) => entry.id), [1, 3]);
   assert.deepEqual(filterLedger(rows, "expense").map((entry) => entry.id), [2, 4]);
-  assert.equal(ledgerDirection(0), "income");
+  // F3: un movimiento de importe cero no es ni ingreso ni gasto.
+  assert.equal(ledgerDirection(0), "neutral");
+  const withZero = [...rows, row(5, 0)];
+  assert.deepEqual(filterLedger(withZero, "income").map((entry) => entry.id), [1, 3]);
+  assert.deepEqual(filterLedger(withZero, "expense").map((entry) => entry.id), [2, 4]);
+  assert.deepEqual(filterLedger(withZero, "all").map((entry) => entry.id), [1, 2, 3, 4, 5]);
 });
 
 test("el stock distingue ilimitado, disponible y agotado", () => {

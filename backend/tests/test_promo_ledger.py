@@ -261,11 +261,132 @@ def test_reconcile_detects_a_tampered_balance(session):
     assert promo.reconcile(session, user)["consistent"] is False
 
 
-def test_campaign_idempotency_key_of_another_user_is_refused(session):
+def test_campaign_keys_are_scoped_per_user(session):
+    """F1: la misma clave en dos usuarios son dos operaciones distintas."""
     owner = _user(session, email="owner2@example.com")
     other = _user(session, email="other2@example.com")
-    _campaign(session, owner, key="compartida")
+    first = _campaign(session, owner, key="compartida")
+    second = _campaign(session, other, key="compartida")
+
+    assert first.id != second.id
+    assert session.query(PromoCampaign).count() == 2
+
+
+def test_campaign_replay_with_other_budget_is_refused(session):
+    """F4: misma clave con otro presupuesto no reutiliza el registro."""
+    user = _user(session)
+    _campaign(session, user, budget=100, key="c-1")
 
     with pytest.raises(promo.PromoError) as exc:
-        _campaign(session, other, key="compartida")
-    assert exc.value.code == "clave_idempotencia_ajena"
+        _campaign(session, user, budget=200, key="c-1")
+    assert exc.value.code == "clave_idempotencia_reutilizada"
+    assert session.query(PromoCampaign).one().budget_credits == 100
+
+
+def test_campaign_replay_with_other_kind_is_refused(session):
+    """F4: misma clave con otro tipo de campana es un conflicto."""
+    user = _user(session)
+    _campaign(session, user, budget=100, key="c-2")
+
+    with pytest.raises(promo.PromoError) as exc:
+        promo.create_campaign(
+            session,
+            user,
+            kind="creador",
+            title="Bono de misiones",
+            budget_credits=100,
+            idempotency_key="c-2",
+        )
+    assert exc.value.code == "clave_idempotencia_reutilizada"
+
+
+def test_campaign_replay_with_same_payload_returns_the_same_row(session):
+    """F4: un replay legitimo sigue devolviendo la campana original."""
+    user = _user(session)
+    first = _campaign(session, user, budget=100, key="c-3")
+    second = _campaign(session, user, budget=100, key="c-3")
+
+    assert first.id == second.id
+    assert session.query(PromoCampaign).count() == 1
+
+
+def test_reserve_key_from_another_campaign_is_refused(session):
+    """F1: la clave de una campana no sirve para reservar en otra."""
+    user = _user(session)
+    first = _campaign(session, user, budget=100, key="a")
+    second = _campaign(session, user, budget=100, key="b")
+    promo.reserve(session, user, first.id, amount=10, idempotency_key="k")
+
+    with pytest.raises(promo.PromoError) as exc:
+        promo.reserve(session, user, second.id, amount=10, idempotency_key="k")
+    assert exc.value.code == "clave_idempotencia_reutilizada"
+    assert user.credits_balance == 190
+    assert session.get(PromoCampaign, second.id).reserved_credits == 0
+
+
+def test_settle_key_reused_from_a_reserve_is_refused(session):
+    """F1: una clave de reserva no se puede reciclar como liquidacion."""
+    user = _user(session)
+    campaign = _campaign(session, user, budget=100)
+    promo.reserve(session, user, campaign.id, amount=20, idempotency_key="k")
+
+    with pytest.raises(promo.PromoError) as exc:
+        promo.settle(session, user, campaign.id, amount=20, idempotency_key="k")
+    assert exc.value.code == "clave_idempotencia_reutilizada"
+    state = session.get(PromoCampaign, campaign.id)
+    assert (state.reserved_credits, state.spent_credits) == (20, 0)
+    assert user.credits_balance == 180
+
+
+def test_settlement_keys_are_scoped_per_user(session):
+    """F1: dos usuarios pueden usar la misma clave sin pisarse."""
+    first_user = _user(session, email="u1@example.com")
+    second_user = _user(session, email="u2@example.com")
+    first = _campaign(session, first_user, budget=100, key="c1")
+    second = _campaign(session, second_user, budget=100, key="c2")
+
+    promo.reserve(session, first_user, first.id, amount=10, idempotency_key="k")
+    promo.reserve(session, second_user, second.id, amount=10, idempotency_key="k")
+
+    assert first_user.credits_balance == 190
+    assert second_user.credits_balance == 190
+    assert session.query(PromoSettlement).count() == 2
+
+
+def test_partial_cancellation_is_refused(session):
+    """F2: cancelar exige liberar toda la reserva."""
+    user = _user(session)
+    campaign = _campaign(session, user, budget=100)
+    promo.reserve(session, user, campaign.id, amount=100, idempotency_key="r-1")
+
+    with pytest.raises(promo.PromoError) as exc:
+        promo.refund(
+            session, user, campaign.id, amount=40, reason="cancelled", idempotency_key="f-1"
+        )
+    assert exc.value.code == "cancelacion_requiere_reembolso_total"
+    state = session.get(PromoCampaign, campaign.id)
+    assert state.status == promo.STATUS_ACTIVE
+    assert state.reserved_credits == 100
+    assert user.credits_balance == 100
+
+
+def test_cancelled_only_when_nothing_remains_reserved(session):
+    """F2: primero se libera la reserva; la campana no queda cancelada a medias."""
+    user = _user(session)
+    campaign = _campaign(session, user, budget=100)
+    promo.reserve(session, user, campaign.id, amount=100, idempotency_key="r-1")
+
+    partial = promo.refund(
+        session, user, campaign.id, amount=60, reason="overpayment", idempotency_key="f-1"
+    )
+    assert partial["campaign"]["status"] == promo.STATUS_ACTIVE
+    assert partial["campaign"]["reserved_credits"] == 40
+    assert user.credits_balance == 160
+
+    rest = promo.refund(
+        session, user, campaign.id, amount=40, reason="cancelled", idempotency_key="f-2"
+    )
+    assert rest["campaign"]["status"] == promo.STATUS_CANCELLED
+    assert rest["campaign"]["reserved_credits"] == 0
+    assert user.credits_balance == 200
+    assert promo.reconcile(session, user)["consistent"] is True

@@ -1,0 +1,287 @@
+"""Garena endpoint map + HTTP client (T-08 input).
+
+The client never hardcodes a host, path or body: everything comes from
+``config/garena.yaml`` (see ``docs/garena/CAPTURA.md``). An endpoint marked
+``pendiente`` raises :class:`EndpointPending` *before* any socket is opened, so
+the adapter fails closed instead of guessing a request.
+"""
+
+from __future__ import annotations
+
+import os
+import string
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+GARENA_ENDPOINTS = ("refresh", "like", "profile")
+
+#: Markers a template may use. Anything else is a typo and fails closed.
+ALLOWED_MARKERS = frozenset(
+    {"access_token", "refresh_token", "uid", "region", "target_uid"}
+)
+
+
+class EndpointPending(RuntimeError):
+    """The endpoint has not been captured yet: nothing may be sent."""
+
+    def __init__(self, endpoint: str, missing: list[str]):
+        self.endpoint = endpoint
+        self.missing = tuple(missing)
+        super().__init__(
+            f"endpoint '{endpoint}' PENDIENTE: falta {', '.join(missing)}"
+        )
+
+
+class EndpointTemplateError(ValueError):
+    """A template used an unknown marker or an unfilled placeholder."""
+
+
+class GarenaAuthError(RuntimeError):
+    """401/403: the guest's credentials are no longer valid."""
+
+
+class GarenaTransportError(RuntimeError):
+    """Timeout or network failure: the outcome is unknown."""
+
+
+class GarenaServerError(RuntimeError):
+    """5xx after the retries: the outcome is unknown."""
+
+
+@dataclass(frozen=True)
+class Endpoint:
+    name: str
+    estado: str
+    host: str
+    method: str
+    path: str
+    headers: dict = field(default_factory=dict)
+    body: dict = field(default_factory=dict)
+    response_fields: tuple[str, ...] = ()
+
+    @property
+    def captured(self) -> bool:
+        return not self.missing()
+
+    def missing(self) -> list[str]:
+        """Fields still pending. Empty means the endpoint can be called."""
+        missing: list[str] = []
+        if str(self.estado or "").strip().lower() != "capturado":
+            missing.append("estado:capturado")
+        if not str(self.host or "").startswith("https://"):
+            missing.append("host(https)")
+        if not str(self.method or "").strip():
+            missing.append("method")
+        if not str(self.path or "").startswith("/"):
+            missing.append("path")
+        if not self.response_fields:
+            missing.append("response_fields")
+        return missing
+
+
+def _default_path() -> Path:
+    override = os.environ.get("LIKES999_GARENA_CONFIG", "").strip()
+    if override:
+        return Path(override)
+    # backend/app/guests/garena.py -> repo root / config / garena.yaml
+    return Path(__file__).resolve().parents[3] / "config" / "garena.yaml"
+
+
+def _load_yaml(path: Path) -> dict:
+    try:
+        import yaml  # provided by uvicorn[standard]; pinned in requirements.txt
+    except ImportError as exc:  # pragma: no cover - environment guard
+        raise RuntimeError(
+            "PyYAML es necesario para leer config/garena.yaml"
+        ) from exc
+    with path.open("r", encoding="utf-8") as handle:
+        data = yaml.safe_load(handle) or {}
+    if not isinstance(data, dict):
+        raise ValueError("config/garena.yaml debe ser un mapa")
+    return data
+
+
+def load_endpoints(path: str | Path | None = None) -> dict[str, Endpoint]:
+    """Reads the endpoint map. A missing file means *every* endpoint pending."""
+    target = Path(path) if path else _default_path()
+    if not target.exists():
+        return {
+            name: Endpoint(name=name, estado="pendiente", host="", method="", path="")
+            for name in GARENA_ENDPOINTS
+        }
+    raw = (_load_yaml(target).get("endpoints") or {})
+    endpoints: dict[str, Endpoint] = {}
+    for name in GARENA_ENDPOINTS:
+        item = raw.get(name) or {}
+        if not isinstance(item, dict):
+            raise ValueError(f"endpoints.{name} debe ser un mapa")
+        endpoints[name] = Endpoint(
+            name=name,
+            estado=str(item.get("estado", "pendiente")),
+            host=str(item.get("host", "") or ""),
+            method=str(item.get("method", "") or ""),
+            path=str(item.get("path", "") or ""),
+            headers=dict(item.get("headers") or {}),
+            body=dict(item.get("body") or {}),
+            response_fields=tuple(item.get("response_fields") or ()),
+        )
+    return endpoints
+
+
+def endpoint(name: str, *, path: str | Path | None = None) -> Endpoint:
+    """Returns a captured endpoint or raises :class:`EndpointPending`."""
+    endpoints = load_endpoints(path)
+    item = endpoints.get(name)
+    if item is None:
+        raise EndpointPending(name, ["endpoint_desconocido"])
+    missing = item.missing()
+    if missing:
+        raise EndpointPending(name, missing)
+    if "@" in item.host.split("://", 1)[-1]:
+        raise EndpointPending(name, ["host_sin_credenciales"])
+    return item
+
+
+class _Strict(dict):
+    def __missing__(self, key):  # pragma: no cover - defensive
+        raise EndpointTemplateError(f"marcador no permitido: {key}")
+
+
+def render_template(value, values: dict[str, str]):
+    """Fills ``{marker}`` placeholders. Unknown or missing markers fail closed."""
+    if isinstance(value, dict):
+        return {k: render_template(v, values) for k, v in value.items()}
+    if isinstance(value, list):
+        return [render_template(v, values) for v in value]
+    if not isinstance(value, str):
+        return value
+    for _, field_name, _, _ in string.Formatter().parse(value):
+        if field_name is None:
+            continue
+        if field_name not in ALLOWED_MARKERS:
+            raise EndpointTemplateError(f"marcador no permitido: {field_name}")
+        if field_name not in values:
+            raise EndpointTemplateError(f"marcador sin valor: {field_name}")
+    return value.format_map(_Strict(values))
+
+
+@dataclass(frozen=True)
+class GarenaResponse:
+    status_code: int
+    data: dict
+
+    def field(self, name: str, default=None):
+        return self.data.get(name, default)
+
+
+class GarenaClient:
+    """Thin httpx client driven by the YAML map.
+
+    Retries: **2** extra attempts, only on 5xx and transport errors. A 4xx is
+    returned immediately (a 401 must burn the guest, not be retried).
+    """
+
+    def __init__(
+        self,
+        *,
+        endpoints_path: str | Path | None = None,
+        timeout: float = 15.0,
+        retries: int = 2,
+        transport=None,
+    ) -> None:
+        self._path = endpoints_path
+        self._timeout = float(timeout)
+        self._retries = max(0, int(retries))
+        self._transport = transport
+
+    # -- plumbing ------------------------------------------------------ #
+    def _call(self, name: str, values: dict[str, str]) -> GarenaResponse:
+        import httpx
+
+        ep = endpoint(name, path=self._path)
+        url = f"{ep.host.rstrip('/')}{ep.path}"
+        headers = render_template(ep.headers, values)
+        body = render_template(ep.body, values)
+        attempt = 0
+        while True:
+            try:
+                with httpx.Client(
+                    timeout=self._timeout, transport=self._transport
+                ) as client:
+                    if ep.method.upper() == "GET":
+                        response = client.get(url, headers=headers, params=body or None)
+                    else:
+                        response = client.request(
+                            ep.method.upper(), url, headers=headers, json=body or None
+                        )
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                if attempt < self._retries:
+                    attempt += 1
+                    time.sleep(0.05 * attempt)
+                    continue
+                raise GarenaTransportError(
+                    f"{name}: fallo de transporte tras {attempt + 1} intento(s)"
+                ) from exc
+            if response.status_code in (401, 403):
+                raise GarenaAuthError(f"{name}: HTTP {response.status_code}")
+            if response.status_code >= 500:
+                if attempt < self._retries:
+                    attempt += 1
+                    time.sleep(0.05 * attempt)
+                    continue
+                raise GarenaServerError(
+                    f"{name}: HTTP {response.status_code} tras {attempt + 1} intento(s)"
+                )
+            if response.status_code >= 400:
+                raise GarenaAuthError(f"{name}: HTTP {response.status_code}")
+            try:
+                data = response.json()
+            except ValueError:
+                data = {}
+            return GarenaResponse(
+                status_code=response.status_code,
+                data=data if isinstance(data, dict) else {"value": data},
+            )
+
+    # -- operations ---------------------------------------------------- #
+    def refresh(self, refresh_token: str) -> GarenaResponse:
+        return self._call("refresh", {"refresh_token": refresh_token})
+
+    def send_like(self, access_token: str, target_uid: str, region: str) -> GarenaResponse:
+        return self._call(
+            "like",
+            {"access_token": access_token, "target_uid": target_uid, "region": region},
+        )
+
+    def read_profile(self, uid: str, region: str) -> GarenaResponse:
+        return self._call("profile", {"uid": uid, "region": region})
+
+
+def endpoints_status(path: str | Path | None = None) -> dict[str, dict]:
+    """Read-only summary for diagnostics (never includes tokens)."""
+    result: dict[str, dict] = {}
+    for name, ep in load_endpoints(path).items():
+        result[name] = {
+            "estado": "capturado" if ep.captured else "pendiente",
+            "missing": ep.missing(),
+        }
+    return result
+
+
+__all__ = [
+    "ALLOWED_MARKERS",
+    "Endpoint",
+    "EndpointPending",
+    "EndpointTemplateError",
+    "GARENA_ENDPOINTS",
+    "GarenaAuthError",
+    "GarenaClient",
+    "GarenaResponse",
+    "GarenaServerError",
+    "GarenaTransportError",
+    "endpoint",
+    "endpoints_status",
+    "load_endpoints",
+    "render_template",
+]

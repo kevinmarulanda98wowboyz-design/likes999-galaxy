@@ -1,0 +1,39 @@
+# Garena — mapa de endpoints (fuente única del adaptador ff-guests).
+#
+# El cliente lee este archivo; NUNCA hay rutas hardcodeadas en el código.
+# Un endpoint con estado: pendiente no se llama: el adaptador falla cerrado.
+#
+# Reglas (ver docs/garena/CAPTURA.md):
+#   * host debe ser https y sin credenciales embebidas.
+#   * headers/body son plantillas: {access_token}, {refresh_token}, {uid},
+#     {region}, {target_uid}. Cualquier otro marcador hace fallar el despacho.
+#   * Aquí no se escribe ningún token real.
+version: 1
+
+endpoints:
+  refresh:
+    estado: pendiente          # pendiente | capturado
+    host: ""                   # PENDIENTE: p. ej. "https://<host-capturado>"
+    method: ""                 # PENDIENTE: POST/GET/...
+    path: ""                   # PENDIENTE
+    headers: {}                # PENDIENTE: nombres de cabecera (plantillas)
+    body: {}                   # PENDIENTE: campos (plantillas)
+    response_fields: []        # PENDIENTE: p. ej. ["access_token", "expires_in"]
+
+  like:
+    estado: pendiente
+    host: ""
+    method: ""
+    path: ""
+    headers: {}
+    body: {}
+    response_fields: []        # PENDIENTE: id de transacción, código de aceptación
+
+  profile:
+    estado: pendiente
+    host: ""
+    method: ""
+    path: ""
+    headers: {}
+    body: {}
+    response_fields: []        # PENDIENTE: número de likes y uid

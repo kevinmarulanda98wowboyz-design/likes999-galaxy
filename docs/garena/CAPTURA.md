@@ -1,0 +1,84 @@
+# Garena — forma de cada request (captura del dueño)
+
+Documento de entrada. Aquí se describe **la forma** de cada petición que el
+adaptador `ff-guests` necesita. El dueño del pool rellena los valores reales
+capturándolos desde su teléfono; mientras un endpoint no esté capturado se marca
+**PENDIENTE** y el adaptador **falla cerrado** con un motivo legible: no adivina
+hosts, rutas, cabeceras ni cuerpos.
+
+La fuente operativa es `config/garena.yaml`. Este documento explica qué
+significa cada campo; el cliente lee **siempre** el YAML, nunca rutas
+hardcodeadas en el código.
+
+## Reglas
+
+1. Un endpoint con `estado: pendiente` no se llama. `EndpointPending` detiene el
+   despacho y el pedido queda `aceptado` (nunca `confirmado`).
+2. Un endpoint `capturado` debe declarar `host` (https), `method`, `path`,
+   `headers`, `body` y `response_fields`. Si falta cualquiera, sigue pendiente.
+3. Los tokens **nunca** se escriben en este documento ni en el YAML: el YAML
+   solo contiene plantillas con marcadores (`{access_token}`, `{refresh_token}`,
+   `{uid}`, `{region}`, `{target_uid}`).
+4. Nada de credenciales de cuenta de Free Fire (usuario/contraseña). El pool
+   usa únicamente tokens de invitado que el dueño aporta a mano.
+5. No se documenta ni se implementa ningún mecanismo para resolver captchas ni
+   para eludir controles del juego.
+
+## Endpoints
+
+### 1. `refresh` — renovar el token de invitado
+
+| Campo | Valor |
+|---|---|
+| host | **PENDIENTE** |
+| método | **PENDIENTE** |
+| ruta | **PENDIENTE** |
+| headers | **PENDIENTE** (nombres de cabecera; sin valores secretos) |
+| body | **PENDIENTE** (campos y tipos; `refresh_token` como marcador) |
+| campos de respuesta | **PENDIENTE** (dónde vienen `access_token`, `expires_in`, código de error) |
+
+Notas: el refresco ocurre **antes de cada uso**. Un fallo de refresco marca al
+guest como `quemada` (máximo 2 reintentos) y no se despacha con un token viejo.
+
+### 2. `like` — enviar un like al UID objetivo
+
+| Campo | Valor |
+|---|---|
+| host | **PENDIENTE** |
+| método | **PENDIENTE** |
+| ruta | **PENDIENTE** |
+| headers | **PENDIENTE** (incluye `Authorization` como plantilla `{access_token}`) |
+| body | **PENDIENTE** (`{target_uid}`, `{region}` como marcadores) |
+| campos de respuesta | **PENDIENTE** (identificador de transacción, código de aceptación, código de error) |
+
+Notas: un `2xx` es **aceptación**, no entrega. Solo un aumento medido del
+contador por una vía distinta confirma. Un `401/403` quema al guest.
+
+### 3. `profile` — lectura del contador (vía independiente)
+
+| Campo | Valor |
+|---|---|
+| host | **PENDIENTE** |
+| método | **PENDIENTE** (se espera lectura, sin efectos) |
+| ruta | **PENDIENTE** |
+| headers | **PENDIENTE** |
+| body | **PENDIENTE** (o vacío si es GET) |
+| campos de respuesta | **PENDIENTE** (dónde viene el número de likes y el UID) |
+
+Notas: esta lectura es la que puede confirmar una entrega, y debe ser una vía
+**distinta** del despacho. Nunca se confirma con la respuesta del `like` ni con
+una caché.
+
+## Cómo se captura (sin publicar secretos)
+
+1. Abrir la app en el teléfono con el guest del pool.
+2. Usar un proxy de depuración local (por ejemplo, un proxy HTTPS propio) para
+   ver método, ruta, cabeceras y cuerpo.
+3. Copiar **solo la forma**: nombres de cabecera, nombres de campo y tipos.
+4. Sustituir cualquier token por su marcador antes de escribir el YAML.
+5. Cambiar `estado: pendiente` a `estado: capturado` y rellenar los campos.
+6. Ejecutar `pytest -q backend/tests/test_garena_capture.py` y el canario de
+   T-09 antes de dar el endpoint por bueno.
+
+Un endpoint capturado con datos dudosos se vuelve a marcar como pendiente: es
+más barato detener el despacho que inventar una petición.

@@ -13,6 +13,8 @@ sqlalchemy>=2.0
 alembic>=1.13,<2.0
 pydantic>=2.7
 httpx>=0.27
+# Lee config/garena.yaml (mapa de endpoints). Ya venia con uvicorn[standard].
+PyYAML>=6
 # Required by FastAPI to parse the HTML form posts used by the public portal and
 # the admin login. Without it, any Form(...) endpoint fails at startup.
 python-multipart>=0.0.9

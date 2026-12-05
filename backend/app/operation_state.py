@@ -116,7 +116,13 @@ ALLOWED_TRANSITIONS: dict[str, frozenset[str]] = {
         }
     ),
     RequestStatus.NO_CONFIRMADO.value: frozenset(
-        {RequestStatus.CONFIRMADO.value, RequestStatus.INCIERTO.value}
+        {
+            RequestStatus.CONFIRMADO.value,
+            RequestStatus.INCIERTO.value,
+            # T-04: sin evidencia de entrega, el cargo se revierte. La
+            # transicion es terminal: un reembolso no se deshace.
+            RequestStatus.REEMBOLSADO.value,
+        }
     ),
     RequestStatus.INCIERTO.value: frozenset(
         {RequestStatus.CONFIRMADO.value, RequestStatus.NO_CONFIRMADO.value}
@@ -129,7 +135,10 @@ ALLOWED_TRANSITIONS: dict[str, frozenset[str]] = {
     RequestStatus.CANCELADO.value: frozenset({RequestStatus.REEMBOLSADO.value}),
     RequestStatus.CONFIRMADO.value: frozenset(),
     RequestStatus.SIMULADO.value: frozenset(),
-    RequestStatus.RECHAZADO.value: frozenset(),
+    RequestStatus.RECHAZADO.value: frozenset(
+        # T-04: solo si el rechazo ocurrio despues de cobrar (raro pero real).
+        {RequestStatus.REEMBOLSADO.value}
+    ),
     RequestStatus.REEMBOLSADO.value: frozenset(),
 }
 

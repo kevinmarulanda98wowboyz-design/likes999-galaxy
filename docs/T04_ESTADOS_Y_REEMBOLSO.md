@@ -1,9 +1,26 @@
 # T-04 — Estados honestos y reembolso automático (preparación)
 
-Documento de preparación. **T-04 no se implementa en esta entrega**: se deja
-el diseño cerrado y el punto de enganche localizado para una misión posterior.
-No se toca Wallet, Historial, `CreditLedger`, misiones, Stories, música,
-galería, feed ni ningún servicio del VPS.
+**Implementado** en `backend/app/refunds.py` + `backend/scripts/refund_job.py`
+(commit de T-04, rama `feat/t0106-release`). El diseño de abajo es el contrato
+que la implementación respeta. No se toca Wallet, Historial, `CreditLedger`,
+misiones, Stories, música, galería, feed ni ningún servicio del VPS.
+
+### Lo que quedó implementado
+
+* `refund_request(session, request_id)` — idempotente por `op-<id>`; la
+  comprobación del asiento y el abono ocurren dentro de `BEGIN IMMEDIATE`.
+* `refund_sweep(session, limit=200)` — job horario: recorre `no_confirmado`,
+  `fallido`, `rechazado` y `cancelado`, y solo abona filas con un cargo
+  `free_send`. `incierto` y `confirmado` no se tocan.
+* `scripts/refund_job.py` — entrada para cron/systemd; repetirlo no duplica.
+* Transiciones ampliadas en `operation_state.py`: `no_confirmado→reembolsado` y
+  `rechazado→reembolsado` (terminales).
+* El cupo diario (`sends_today`) se devuelve **solo** si el envío fue del mismo
+  día UTC; `last_send_at` no se reescribe desde el job (un cooldown viejo no se
+  regala).
+* `simulado` queda fuera del reembolso automático: en modo medición no debería
+  producirse; si se produce, es un aviso de configuración, no un cargo a
+  compensar en silencio.
 
 ## Decisión de taxonomía (aprobada)
 

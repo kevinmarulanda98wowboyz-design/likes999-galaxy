@@ -32,6 +32,8 @@ android/*.iml
 secrets/
 *.pem
 *.key
+# T-19: valores reales de la captura de Garena (las plantillas van en garena.yaml)
+config/garena.secrets.yaml
 
 # Agent scratch
 .agent_tmp/

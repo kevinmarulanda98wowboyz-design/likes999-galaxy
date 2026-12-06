@@ -182,7 +182,9 @@ class TestFailures:
         assert out.status == "incierto"
         assert out.uncertain is True
         assert client.send_calls == 1
-        assert conn.execute("SELECT COUNT(*) FROM like_sent").fetchone()[0] == 0
+        # T-12: la reserva se queda escrita sin 2xx y no se reenvia sola.
+        row = conn.execute("SELECT state FROM like_sent").fetchone()
+        assert row is not None and row["state"] == "reservado"
 
     def test_endpoint_pendiente_no_despacha(self, db):
         path, conn = db
@@ -262,5 +264,8 @@ class TestLifecycle:
         _add(conn, "300", state="quemada", last_used=NOW.isoformat())
         health = pool.pool_health(now=NOW, path=path)
         assert health.vivas == 2
-        assert health.techo_real == 2
+        # T-13: solo lo reclamable ahora cuenta; ``durmiendo`` no.
+        assert health.techo_real == 1
+        assert health.no_reclamables == 1
+        assert health.techo_dia == 4
         assert health.quemadas_7d == 1

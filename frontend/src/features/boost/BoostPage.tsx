@@ -17,7 +17,9 @@ import {
   chargeLabel,
   formatCountdown,
   formatCredits,
+  measuredLikes,
   newBoostKey,
+  refundAmount,
   resultHeadline,
   statusBadge,
   statusLabel,
@@ -306,15 +308,25 @@ export function BoostPage() {
                 <dd>{formatCredits(result.likes)}</dd>
               </div>
               <div>
-                <dt>Likes entregados</dt>
+                <dt>Likes medidos</dt>
                 <dd>
-                  {result.confirmed ? formatCredits(result.delivered_likes) : "sin confirmar"}
+                  {result.confirmed
+                    ? `+${formatCredits(result.delivered_likes)} de ${formatCredits(result.likes)}`
+                    : measuredLikes(result) !== null
+                      ? `+${formatCredits(measuredLikes(result))} observados`
+                      : "sin medir"}
                 </dd>
               </div>
               <div>
                 <dt>Créditos</dt>
                 <dd>{chargeLabel(result)}</dd>
               </div>
+              {refundAmount(result) > 0 ? (
+                <div>
+                  <dt>Créditos devueltos</dt>
+                  <dd>+{formatCredits(refundAmount(result))}</dd>
+                </div>
+              ) : null}
               <div>
                 <dt>Operación</dt>
                 <dd className={styles.mono}>{result.operation_id || "—"}</dd>
@@ -343,7 +355,10 @@ export function BoostPage() {
                   <li key={row.id} className={styles.historyRow}>
                     <div className={styles.historyMain}>
                       <span className={styles.historyAmount}>
-                        +{formatCredits(row.amount)} likes
+                        {formatCredits(row.amount)} likes
+                        {typeof row.likes_added === "number"
+                          ? ` · +${formatCredits(row.likes_added)} medidos`
+                          : ""}
                       </span>
                       <span className={styles.muted}>
                         {row.created_at} · {row.region ? `${row.region} · ` : ""}{row.uid}

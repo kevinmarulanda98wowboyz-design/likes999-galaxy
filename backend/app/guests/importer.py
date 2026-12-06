@@ -119,6 +119,7 @@ def import_csv(
     lote: str = "",
     force: bool = False,
     now: dt.datetime | None = None,
+    cooldown_hours: int = 24,
 ) -> dict:
     """Importa el CSV y devuelve el recuento. Lanza :class:`ImportAbort`."""
     rows = _read_rows(csv_text)
@@ -183,7 +184,7 @@ def import_csv(
                 )
 
         moment = (now or _utcnow()).astimezone(dt.timezone.utc)
-        cooldown = (moment + dt.timedelta(hours=24)).isoformat()
+        cooldown = (moment + dt.timedelta(hours=int(cooldown_hours))).isoformat()
         if not dry_run:
             conn.execute("BEGIN IMMEDIATE")
             try:

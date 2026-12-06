@@ -54,8 +54,15 @@ def _registration() -> dict | None:
 
 
 def canary_green(*, now: dt.datetime | None = None) -> bool:
-    """True solo con un canario verde y fresco. Sin registro, False."""
-    row = _registration()
+    """True solo con un canario verde y fresco. Sin registro, False.
+
+    T-14 (M1): una base ilegible o un registro corrupto devuelven ``False``;
+    la puerta de cobro y el despacho nunca reciben una excepcion desde aqui.
+    """
+    try:
+        row = _registration()
+    except Exception:
+        return False
     if row is None:
         return False
     if not str(row.get("evidence_ref") or "").startswith("canary:green:"):

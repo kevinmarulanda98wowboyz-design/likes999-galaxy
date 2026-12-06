@@ -409,3 +409,90 @@ class TestNoRegression:
     def test_the_boost_page_does_not_touch_the_dispatch_gate(self):
         assert settings.dry_run is True
         assert settings.active_provider == "simulated"
+
+
+# =========================================================================== #
+# 5. La pantalla «Potenciar cuenta»: datos reales y estados honestos
+# =========================================================================== #
+class TestPotenciarCuentaSurface:
+    def test_the_pool_gate_is_the_delivery_gate_in_measurement_mode(self, monkeypatch):
+        object.__setattr__(settings, "dry_run", False)
+        monkeypatch.setattr(boost, "pool_ready", lambda: (True, ""))
+        state = boost.provider_state()
+        assert state["real_delivery"] is True
+        assert "medida" in state["note"]
+
+    def test_dry_run_still_wins_over_a_ready_pool(self, monkeypatch):
+        object.__setattr__(settings, "dry_run", True)
+        monkeypatch.setattr(boost, "pool_ready", lambda: (True, ""))
+        assert boost.provider_state()["real_delivery"] is False
+
+    def test_the_html_card_preloads_the_saved_uid_and_shows_the_balance(self):
+        from app import account_page
+
+        html = account_page._send_panel(
+            csrf="tok",
+            can_send=True,
+            reason="",
+            remaining=0,
+            user={"game_uid": "123456789", "credits_balance": 137, "sends_today": 1},
+        )
+        assert 'value="123456789"' in html
+        assert "137" in html
+        assert "Envios hoy: <b>1/3</b>" in html
+
+    def test_the_html_card_says_delivery_is_closed_without_a_pool(self, monkeypatch):
+        from app import account_page
+
+        monkeypatch.setattr(boost, "pool_ready", lambda: (False, "sin_pool"))
+        html = account_page._send_panel(
+            csrf="tok",
+            can_send=True,
+            reason="",
+            remaining=0,
+            user={"game_uid": "", "credits_balance": 0, "sends_today": 0},
+        )
+        assert "Entrega no disponible" in html
+        assert "no se entrega" not in html
+
+    def test_the_receipt_reports_returned_credits(self):
+        from app import account_page
+
+        html = account_page._receipt(
+            {
+                "uid": "123456789",
+                "region": "BR",
+                "likes": 8,
+                "cost": 50,
+                "credits_balance": 69,
+                "cooldown_seconds": 0,
+                "sends_today": 1,
+                "max_sends_per_day": 3,
+                "status": "confirmado",
+                "confirmed": True,
+                "delivered_likes": 5,
+                "refund": {"refunded": True, "amount": 19},
+            }
+        )
+        assert "Creditos devueltos" in html
+        assert "+19" in html
+
+    def test_a_refunded_receipt_never_reads_as_delivered(self):
+        from app import account_page
+
+        html = account_page._receipt(
+            {
+                "uid": "123456789",
+                "likes": 80,
+                "cost": 50,
+                "credits_balance": 200,
+                "cooldown_seconds": 0,
+                "sends_today": 1,
+                "max_sends_per_day": 3,
+                "status": "reembolsado",
+                "confirmed": False,
+                "refund": {"refunded": True, "amount": 50},
+            }
+        )
+        assert "Reembolsado" in html
+        assert "Entrega verificada" not in html

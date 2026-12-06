@@ -37,3 +37,14 @@ endpoints:
     headers: {}
     body: {}
     response_fields: []        # PENDIENTE: número de likes y uid
+
+  # T-16: alta/verificacion de cuenta. Pendiente hasta capturar el endpoint
+  # real; su ausencia no bloquea el envio, pero impide validar la cuenta.
+  register:
+    estado: pendiente
+    host: ""
+    method: ""
+    path: ""
+    headers: {}
+    body: {}
+    response_fields: []

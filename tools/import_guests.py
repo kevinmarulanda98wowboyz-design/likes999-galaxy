@@ -29,18 +29,36 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="valida sin escribir")
     parser.add_argument("--lote", default="", help="filtra/etiqueta el lote")
     parser.add_argument("--force", action="store_true", help="reimporta solo guests quemados")
+    parser.add_argument(
+        "--cooldown-horas",
+        type=int,
+        default=24,
+        help="horas de descanso inicial por guest (0 solo en el banco local T-16)",
+    )
     args = parser.parse_args(argv)
 
-    text = Path(args.csv).read_text(encoding="utf-8")
     try:
+        text = Path(args.csv).read_text(encoding="utf-8")
         result = import_csv(
-            text, dry_run=args.dry_run, lote=args.lote, force=args.force
+            text,
+            dry_run=args.dry_run,
+            lote=args.lote,
+            force=args.force,
+            cooldown_hours=args.cooldown_horas,
         )
     except ImportAbort as exc:
         print(json.dumps({"abortado": exc.code, "motivo": exc.message}, ensure_ascii=False))
         return 2
     except crypto.MissingKeyError as exc:
         print(json.dumps({"abortado": "sin_clave", "motivo": str(exc)}, ensure_ascii=False))
+        return 2
+    except Exception as exc:  # T-14 (M3): nunca un traceback, nunca un token
+        print(
+            json.dumps(
+                {"abortado": "error_inesperado", "motivo": type(exc).__name__},
+                ensure_ascii=False,
+            )
+        )
         return 2
     print(json.dumps(result, ensure_ascii=False, sort_keys=True))
     return 0

@@ -1,0 +1,53 @@
+# Garena — banco de pruebas local (T-16). NO es una captura real.
+#
+# Habla con tools/fake_garena.py en bucle local. Sirve para ejercitar el
+# pipeline completo (importar guests -> despachar -> medir -> confirmar) sin
+# tocar ningun servicio del juego. El host http solo se admite en loopback.
+version: 1
+
+endpoints:
+  refresh:
+    estado: capturado
+    host: "http://127.0.0.1:8801"
+    method: POST
+    path: /refresh
+    headers:
+      Content-Type: application/json
+    body:
+      refresh_token: "{refresh_token}"
+    response_fields: ["access_token"]
+
+  like:
+    estado: capturado
+    host: "http://127.0.0.1:8801"
+    method: POST
+    path: /like
+    headers:
+      Authorization: "Bearer {access_token}"
+      Content-Type: application/json
+    body:
+      uid: "{target_uid}"
+      region: "{region}"
+    response_fields: ["transaction_id"]
+
+  # Puerto distinto a proposito: el contador debe leerse por una ruta
+  # independiente de la de envio (T-09).
+  profile:
+    estado: capturado
+    host: "http://127.0.0.1:8802"
+    method: GET
+    path: /profile
+    headers: {}
+    body:
+      uid: "{uid}"
+      region: "{region}"
+    response_fields: ["likes", "uid"]
+
+  register:
+    estado: pendiente
+    host: ""
+    method: ""
+    path: ""
+    headers: {}
+    body: {}
+    response_fields: []

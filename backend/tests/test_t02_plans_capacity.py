@@ -57,11 +57,11 @@ class TestCurrentPlans:
                 assert plan.likes_per_day <= techo
 
     def test_sin_pool_no_se_promete_capacidad(self, monkeypatch):
-        monkeypatch.setattr(plans, "techo_real", lambda: 0)
+        monkeypatch.setattr(plans, "techo_dia", lambda: 0)
         assert [p.likes_per_day for p in plans.current_plans()] == [0, 0, 0]
 
     def test_el_reparto_sigue_al_pool_real(self, monkeypatch):
-        monkeypatch.setattr(plans, "techo_real", lambda: 40)
+        monkeypatch.setattr(plans, "techo_dia", lambda: 40)
         assert [p.likes_per_day for p in plans.current_plans()] == [12, 12, 16]
 
     def test_los_diferenciadores_no_son_el_tope(self):
@@ -70,7 +70,7 @@ class TestCurrentPlans:
         assert [p.analytics for p in vigentes] == [False, False, True]
 
     def test_la_licencia_usa_el_tope_vigente(self, monkeypatch):
-        monkeypatch.setattr(plans, "techo_real", lambda: 40)
+        monkeypatch.setattr(plans, "techo_dia", lambda: 40)
         assert plans.daily_limit_for_plan("elite") == 16
         assert plans.daily_limit_for_plan("hack") is None
 
@@ -98,12 +98,16 @@ class TestPoolFeedsPlans:
 
         health = pool.pool_health(path=db)
         assert health.vivas == 4
-        assert health.techo_real == 4
+        # T-13: solo ``libre`` con cooldown vencido es reclamable; la tabla de
+        # prueba no tiene columna de cooldown, asi que las dos libres cuentan.
+        assert health.techo_real == 2
+        assert health.no_reclamables == 2
+        assert health.techo_dia == 8
         assert health.libres == 2
 
         monkeypatch.setattr(pool, "guests_db_path", lambda: db)
-        monkeypatch.setattr(plans, "techo_real", lambda: pool.pool_health().techo_real)
-        assert sum(p.likes_per_day for p in plans.current_plans()) == 4
+        monkeypatch.setattr(plans, "techo_dia", lambda: pool.pool_health().techo_dia)
+        assert sum(p.likes_per_day for p in plans.current_plans()) == 8
 
     def test_sin_base_el_pool_es_cero_y_no_crea_ficheros(self, tmp_path):
         from app.guests import pool
@@ -120,7 +124,8 @@ class TestNoOldCeilings:
         for viejo in ("1500", "3500", "6000", "1.500", "3.500", "6.000"):
             assert viejo not in body
 
-    def test_la_pagina_dice_hasta_y_no_una_promesa_fija(self, client):
+    def test_la_pagina_dice_hasta_y_no_una_promesa_fija(self, client, monkeypatch):
+        monkeypatch.setattr("app.plans_page.capacity_in_calibration", lambda: False)
         body = client.get("/planes").text
         assert "hasta" in body
         assert "según disponibilidad" in body

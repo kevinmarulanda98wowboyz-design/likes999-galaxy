@@ -795,6 +795,8 @@ export type BoostResult = {
   confirmed: boolean;
   delivered_likes: number;
   observed_likes: number | null;
+  measured_likes?: number | null;
+  refund?: { refunded: boolean; amount: number; reason?: string } | null;
   uncertain: boolean;
   replayed: boolean;
 };

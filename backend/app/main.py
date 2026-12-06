@@ -4578,6 +4578,16 @@ def account_send(
             "No se envio ningun like real."
         )
         kind = "warn"
+    elif result.get("confirmed") and int(
+        (result.get("refund") or {}).get("amount") or 0
+    ) > 0:
+        refund = result.get("refund") or {}
+        message = (
+            f"Entrega parcial verificada: +{int(result.get('delivered_likes') or 0)} "
+            f"de {int(result.get('likes') or 0)} likes para el UID {result['uid']}. "
+            f"Se devolvieron {int(refund.get('amount') or 0)} creditos."
+        )
+        kind = "warn"
     elif result.get("confirmed"):
         message = (
             f"Entrega verificada: +{int(result.get('delivered_likes') or 0)} likes "

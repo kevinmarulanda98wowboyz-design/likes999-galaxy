@@ -58,6 +58,24 @@ def detected_region(uid: object) -> str:
     return ""
 
 
+def pool_ready() -> tuple[bool, str]:
+    """Whether the measurement pool could dispatch right now (fail-closed).
+
+    Es la puerta de *entrega* del modo MEDICION: endpoints capturados, pool con
+    guests reclamables y canario verde. El contrato registrado
+    (``provider_authorization``) es otra puerta distinta: la del cobro.
+    """
+    try:
+        from .guests.adapter import dispatch_enabled
+        from .guests.provider import GuestPoolProvider
+
+        if not dispatch_enabled():
+            return (False, "despacho_deshabilitado")
+        return GuestPoolProvider().gate()
+    except Exception as exc:
+        return (False, f"sin_pool:{type(exc).__name__}")
+
+
 def provider_state() -> dict:
     """What the dispatch gate is configured to do, in plain terms.
 
@@ -72,11 +90,18 @@ def provider_state() -> dict:
     name = str(settings.active_provider or "")
     dry = bool(settings.dry_run)
     authorized = public_portal.has_authorized_provider()
-    real = (not dry) and authorized
+    pool_ok, _pool_reason = pool_ready()
+    real = (not dry) and (authorized or pool_ok)
     if dry:
         note = (
             "Modo simulado: la solicitud se registra y se cobra, pero no se "
             "envia nada a Free Fire."
+        )
+    elif pool_ok:
+        note = (
+            "Entrega real medida: el pool de medicion despacha y el contador "
+            "del perfil se lee antes y despues. Solo se marca confirmada si "
+            "sube; si no sube, se devuelven los creditos."
         )
     elif not authorized:
         note = (
@@ -147,6 +172,7 @@ def send(
 __all__ = [
     "HISTORY_LIMIT",
     "detected_region",
+    "pool_ready",
     "provider_state",
     "send",
     "state",

@@ -43,10 +43,39 @@ CREATE TABLE IF NOT EXISTS like_sent (
     target_uid TEXT NOT NULL,
     order_id TEXT NOT NULL,
     sent_at TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'enviado'
+        CHECK (state IN ('reservado','enviado','fallido')),
     PRIMARY KEY (guest_uid, target_uid)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS ix_guest_state ON guest(state, cooldown_until);
+CREATE TABLE IF NOT EXISTS like_target_lock (
+    target_uid TEXT PRIMARY KEY,
+    order_id TEXT NOT NULL,
+    tomado_en TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS dispatch_state (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    consecutive_failures INTEGER NOT NULL DEFAULT 0,
+    paused_until TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT ''
+);
 """
+
+
+def ensure_schema(conn: sqlite3.Connection) -> None:
+    conn.executescript(SCHEMA_SQL)
+    _migrate_like_sent_state(conn)
+
+
+def _migrate_like_sent_state(conn: sqlite3.Connection) -> None:
+    """Bases de T-05: anade ``state`` sin reescribir filas existentes."""
+    columns = {
+        str(row["name"]) for row in conn.execute("PRAGMA table_info(like_sent)")
+    }
+    if "state" not in columns:
+        conn.execute(
+            "ALTER TABLE like_sent ADD COLUMN state TEXT NOT NULL DEFAULT 'enviado'"
+        )
 
 
 @dataclass(frozen=True)
@@ -134,17 +163,26 @@ __all__ = [
     "GUEST_STATES",
     "GuestRow",
     "SCHEMA_SQL",
+    "acquire_target_lock",
     "already_liked",
+    "breaker_open",
+    "breaker_state",
     "claim",
+    "confirm_like",
     "connect",
+    "drop_reservation",
     "ensure_schema",
+    "has_reservation",
     "insert_guest",
     "mark_burned",
     "mark_success",
     "purge_burned",
+    "record_dispatch_result",
     "refresh_idle",
     "release",
+    "release_target_lock",
     "replace_guest",
+    "reserve_like",
     "state_of",
 ]
 
@@ -157,25 +195,34 @@ def _iso(moment: dt.datetime) -> str:
 
 
 def claim(
-    conn: sqlite3.Connection, target_uid: str, *, now: dt.datetime
+    conn: sqlite3.Connection,
+    target_uid: str,
+    *,
+    region: str = "",
+    now: dt.datetime,
 ) -> str | None:
     """Toma un guest libre para ``target_uid`` o devuelve ``None``.
 
     ``BEGIN IMMEDIATE`` serializa la eleccion entre procesos: dos pedidos
     concurrentes no pueden recibir el mismo guest. Filtros: ``state='libre'``,
-    cooldown vencido y **sin** fila en ``like_sent`` para ese target.
+    cooldown vencido, **sin** fila en ``like_sent`` para ese target (reservada o
+    enviada) y **misma region** que el target (T-13).
     """
     moment = _iso(now)
+    params: list[object] = [moment, str(target_uid)]
+    sql = (
+        "SELECT uid FROM guest"
+        " WHERE state='libre'"
+        "   AND (cooldown_until = '' OR cooldown_until <= ?)"
+        "   AND uid NOT IN (SELECT guest_uid FROM like_sent WHERE target_uid = ?)"
+    )
+    if str(region or "").strip():
+        sql += "   AND region = ?"
+        params.append(str(region).strip().upper())
+    sql += " ORDER BY last_used_at ASC, uid ASC LIMIT 1"
     conn.execute("BEGIN IMMEDIATE")
     try:
-        row = conn.execute(
-            "SELECT uid FROM guest"
-            " WHERE state='libre'"
-            "   AND (cooldown_until = '' OR cooldown_until <= ?)"
-            "   AND uid NOT IN (SELECT guest_uid FROM like_sent WHERE target_uid = ?)"
-            " ORDER BY last_used_at ASC, uid ASC LIMIT 1",
-            (moment, str(target_uid)),
-        ).fetchone()
+        row = conn.execute(sql, tuple(params)).fetchone()
         if row is None:
             conn.execute("ROLLBACK")
             return None
@@ -188,6 +235,94 @@ def claim(
     except Exception:
         conn.execute("ROLLBACK")
         raise
+
+
+def reserve_like(
+    conn: sqlite3.Connection,
+    guest_uid: str,
+    target_uid: str,
+    order_id: str,
+    *,
+    now: dt.datetime,
+) -> bool:
+    """T-12: reserva el par ANTES de la llamada. ``False`` si ya existia."""
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        exists = conn.execute(
+            "SELECT 1 FROM like_sent WHERE guest_uid=? AND target_uid=?",
+            (str(guest_uid), str(target_uid)),
+        ).fetchone()
+        if exists is not None:
+            conn.execute("ROLLBACK")
+            return False
+        conn.execute(
+            "INSERT INTO like_sent (guest_uid, target_uid, order_id, sent_at, state)"
+            " VALUES (?,?,?,?,'reservado')",
+            (str(guest_uid), str(target_uid), str(order_id), _iso(now)),
+        )
+        conn.execute("COMMIT")
+        return True
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+
+
+def confirm_like(
+    conn: sqlite3.Connection, guest_uid: str, target_uid: str, *, now: dt.datetime
+) -> None:
+    """2xx: la reserva pasa a ``enviado`` (sigue bloqueando el par)."""
+    conn.execute(
+        "UPDATE like_sent SET state='enviado', sent_at=? WHERE guest_uid=? AND target_uid=?",
+        (_iso(now), str(guest_uid), str(target_uid)),
+    )
+
+
+def drop_reservation(conn: sqlite3.Connection, guest_uid: str, target_uid: str) -> None:
+    """Fallo limpio (sin 2xx y sin duda): la reserva se retira."""
+    conn.execute(
+        "DELETE FROM like_sent WHERE guest_uid=? AND target_uid=? AND state='reservado'",
+        (str(guest_uid), str(target_uid)),
+    )
+
+
+def has_reservation(conn: sqlite3.Connection, target_uid: str) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM like_sent WHERE target_uid=? AND state='reservado'",
+        (str(target_uid),),
+    ).fetchone()
+    return row is not None
+
+
+def acquire_target_lock(
+    conn: sqlite3.Connection, target_uid: str, order_id: str, *, now: dt.datetime
+) -> bool:
+    """T-12: un solo worker por target. Reentrante para el mismo ``order_id``."""
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        row = conn.execute(
+            "SELECT order_id FROM like_target_lock WHERE target_uid=?",
+            (str(target_uid),),
+        ).fetchone()
+        if row is not None:
+            same = str(row["order_id"]) == str(order_id)
+            conn.execute("ROLLBACK")
+            return same
+        conn.execute(
+            "INSERT INTO like_target_lock (target_uid, order_id, tomado_en) VALUES (?,?,?)",
+            (str(target_uid), str(order_id), _iso(now)),
+        )
+        conn.execute("COMMIT")
+        return True
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+
+
+def release_target_lock(conn: sqlite3.Connection, target_uid: str, order_id: str) -> None:
+    conn.execute(
+        "DELETE FROM like_target_lock WHERE target_uid=? AND order_id=?",
+        (str(target_uid), str(order_id)),
+    )
 
 
 def release(conn: sqlite3.Connection, guest_uid: str, *, now: dt.datetime) -> None:
@@ -214,7 +349,7 @@ def mark_success(
     now: dt.datetime,
     cooldown_hours: int = 6,
 ) -> None:
-    """Registra el like y deja al guest descansando ``cooldown_hours``.
+    """2xx: la reserva pasa a ``enviado`` y el guest descansa ``cooldown_hours``.
 
     El par ``(guest, target)`` queda quemado **para siempre** por la PK de
     ``like_sent``; el guest sigue vivo para otros targets tras el cooldown.
@@ -223,11 +358,18 @@ def mark_success(
     until = _iso(now + dt.timedelta(hours=int(cooldown_hours)))
     conn.execute("BEGIN IMMEDIATE")
     try:
-        conn.execute(
-            "INSERT INTO like_sent (guest_uid, target_uid, order_id, sent_at)"
-            " VALUES (?,?,?,?)",
-            (str(guest_uid), str(target_uid), str(order_id), moment),
+        cursor = conn.execute(
+            "UPDATE like_sent SET state='enviado', sent_at=?"
+            " WHERE guest_uid=? AND target_uid=?",
+            (moment, str(guest_uid), str(target_uid)),
         )
+        if int(cursor.rowcount or 0) == 0:
+            # Sin reserva previa (llamador directo): se registra el par igual.
+            conn.execute(
+                "INSERT INTO like_sent (guest_uid, target_uid, order_id, sent_at, state)"
+                " VALUES (?,?,?,?,'enviado')",
+                (str(guest_uid), str(target_uid), str(order_id), moment),
+            )
         conn.execute(
             "UPDATE guest SET state='libre', cooldown_until=?, last_used_at=? WHERE uid=?",
             (until, moment, str(guest_uid)),
@@ -236,6 +378,54 @@ def mark_success(
     except Exception:
         conn.execute("ROLLBACK")
         raise
+
+
+# --------------------------------------------------------------------------- #
+# T-15 — cortacircuitos persistente
+# --------------------------------------------------------------------------- #
+def breaker_state(conn: sqlite3.Connection) -> tuple[int, str]:
+    row = conn.execute(
+        "SELECT consecutive_failures, paused_until FROM dispatch_state WHERE id=1"
+    ).fetchone()
+    if row is None:
+        return 0, ""
+    return int(row["consecutive_failures"] or 0), str(row["paused_until"] or "")
+
+
+def breaker_open(conn: sqlite3.Connection, *, now: dt.datetime) -> bool:
+    _, paused_until = breaker_state(conn)
+    return bool(paused_until) and str(paused_until) > _iso(now)
+
+
+def record_dispatch_result(
+    conn: sqlite3.Connection,
+    *,
+    ok: bool,
+    now: dt.datetime,
+    threshold: int = 5,
+    pause_minutes: int = 15,
+) -> dict:
+    """Un exito reinicia el contador; un fallo suma. A los 5, pausa 15 min."""
+    failures, paused_until = breaker_state(conn)
+    moment = _iso(now)
+    if ok:
+        failures, paused_until = 0, ""
+    else:
+        failures += 1
+        if failures >= max(1, int(threshold)):
+            paused_until = _iso(now + dt.timedelta(minutes=int(pause_minutes)))
+    conn.execute(
+        "INSERT INTO dispatch_state (id, consecutive_failures, paused_until, updated_at)"
+        " VALUES (1,?,?,?) ON CONFLICT(id) DO UPDATE SET"
+        " consecutive_failures=excluded.consecutive_failures,"
+        " paused_until=excluded.paused_until, updated_at=excluded.updated_at",
+        (failures, paused_until, moment),
+    )
+    return {
+        "consecutive_failures": failures,
+        "paused_until": paused_until,
+        "paused": bool(paused_until) and paused_until > moment,
+    }
 
 
 def refresh_idle(

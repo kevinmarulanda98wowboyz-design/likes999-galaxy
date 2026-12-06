@@ -85,6 +85,8 @@ CREATE TABLE IF NOT EXISTS supply_providers (
     real_capacity INTEGER NOT NULL DEFAULT 0,
     authorized INTEGER NOT NULL DEFAULT 0,
     authorization_reference TEXT NOT NULL DEFAULT '',
+    kind TEXT NOT NULL DEFAULT '',
+    authorization TEXT NOT NULL DEFAULT 'tolerated',
     health TEXT NOT NULL DEFAULT 'ok',
     notes TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT '',
@@ -182,6 +184,15 @@ class SupplyStore:
         if "capacity_unit" not in provider_columns:
             conn.execute(
                 "ALTER TABLE supply_providers ADD COLUMN capacity_unit TEXT NOT NULL DEFAULT 'orders'"
+            )
+        if "kind" not in provider_columns:
+            conn.execute(
+                "ALTER TABLE supply_providers ADD COLUMN kind TEXT NOT NULL DEFAULT ''"
+            )
+        if "authorization" not in provider_columns:
+            conn.execute(
+                "ALTER TABLE supply_providers ADD COLUMN authorization TEXT NOT NULL"
+                " DEFAULT 'tolerated'"
             )
         assignment_columns = {
             row["name"] for row in conn.execute("PRAGMA table_info(supply_assignments)")
@@ -353,8 +364,9 @@ class SupplyStore:
                    (id,name,provider_type,state,adapter_key,regions,capacity_available,
                     capacity_max,capacity_unit,max_concurrent,estimated_seconds,cooldown_seconds,
                     priority,internal_cost_points,real_capacity,authorized,
-                    authorization_reference,health,notes,created_at,updated_at)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    authorization_reference,kind,authorization,health,notes,
+                    created_at,updated_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                    ON CONFLICT(id) DO UPDATE SET
                      name=excluded.name, provider_type=excluded.provider_type,
                      state=excluded.state, adapter_key=excluded.adapter_key,
@@ -366,6 +378,7 @@ class SupplyStore:
                      internal_cost_points=excluded.internal_cost_points,
                      real_capacity=excluded.real_capacity, authorized=excluded.authorized,
                      authorization_reference=excluded.authorization_reference,
+                     kind=excluded.kind, authorization=excluded.authorization,
                      health=excluded.health, notes=excluded.notes,
                      updated_at=excluded.updated_at""",
                 (
@@ -386,6 +399,8 @@ class SupplyStore:
                     _flag(data.get("real_capacity")),
                     _flag(data.get("authorized")),
                     str(data.get("authorization_reference", "")),
+                    str(data.get("kind", "")),
+                    str(data.get("authorization", "tolerated")),
                     str(data.get("health", "ok")),
                     str(data.get("notes", "")),
                     now,
@@ -1154,6 +1169,10 @@ def _provider(row: sqlite3.Row) -> InternalProvider:
         real_capacity=bool(row["real_capacity"]),
         authorized=bool(row["authorized"]),
         authorization_reference=row["authorization_reference"] or "",
+        kind=(row["kind"] or "") if "kind" in row.keys() else "",
+        authorization=(row["authorization"] or "")
+        if "authorization" in row.keys()
+        else "",
         health=row["health"],
         notes=row["notes"],
         created_at=row["created_at"],

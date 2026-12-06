@@ -42,6 +42,7 @@ _STATUS_TEXT: dict[str, str] = {
     "confirmada": "Confirmada",
     "rechazada": "Rechazada",
     "error": "Error",
+    "reembolsada": "Reembolsada",
 }
 
 #: Tono visual por estado: lo confirmado en verde, lo dudoso en ambar, lo
@@ -55,6 +56,7 @@ _STATUS_TONE: dict[str, str] = {
     "incierta": "warn",
     "rechazada": "bad",
     "error": "bad",
+    "reembolsada": "warn",
 }
 
 

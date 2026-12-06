@@ -4,7 +4,8 @@ Cubre las tres piezas nuevas que tocan datos o dinero y que por tanto no pueden
 quedar sin prueba:
 
 * **Emision de API Keys** desde ``/admin/api-keys``, con la cuota atada al plan
-  de ``app.plans`` (1500 / 3500 / 6000) y la clave en claro mostrada una sola vez.
+  de ``app.plans`` (reparto 30/30/40 % del techo del pool) y la clave en claro
+  mostrada una sola vez.
 * **Consumo** en ``POST /api/v1/send-likes``: autenticacion por cabecera, cuota
   atomica, cooldown por UID y contrato honesto (``simulated``/``confirmed``).
 * **Pagina de herramientas**, que no ofrece ninguna descarga mientras no exista
@@ -29,10 +30,14 @@ from app.plans import current_plans, daily_limit_for_plan, plan_for_daily_limit
 
 @pytest.fixture(autouse=True)
 def _techo_de_prueba(monkeypatch):
-    """Techo fijo para las pruebas de cuota: 5000 -> 1500/1500/2000."""
+    """Techo fijo para las pruebas de cuota: 5000/dia -> 1500/1500/2000.
+
+    T-02: los topes de plan se reparten sobre ``techo_dia`` (capacidad del
+    pool), no sobre un numero escrito en el plan.
+    """
     import app.plans as plans_module
 
-    monkeypatch.setattr(plans_module, "techo_real", lambda: 5000)
+    monkeypatch.setattr(plans_module, "techo_dia", lambda: 5000)
 
 
 @pytest.fixture()
@@ -60,10 +65,8 @@ def _key_from(html: str) -> str:
 # 1. Plan -> cuota: un solo mapa, sin divergencia posible
 # =========================================================================== #
 class TestPlanToQuotaLink:
-    def test_the_three_official_quotas_are_mapped(self, monkeypatch):
-        import app.plans as plans_module
-
-        monkeypatch.setattr(plans_module, "techo_real", lambda: 5000)
+    def test_the_three_official_quotas_are_mapped(self):
+        # El techo de 5000/dia lo fija ``_techo_de_prueba``: 30/30/40 %.
         assert daily_limit_for_plan("starter") == 1500
         assert daily_limit_for_plan("pro") == 1500
         assert daily_limit_for_plan("elite") == 2000
@@ -80,7 +83,7 @@ class TestPlanToQuotaLink:
     def test_the_reverse_lookup_names_the_plan(self, monkeypatch):
         import app.plans as plans_module
 
-        monkeypatch.setattr(plans_module, "techo_real", lambda: 100)
+        monkeypatch.setattr(plans_module, "techo_dia", lambda: 100)
         assert plan_for_daily_limit(40).code == "elite"
         # Starter y Pro comparten tope (30/30): no hay etiqueta honesta.
         assert plan_for_daily_limit(30) is None

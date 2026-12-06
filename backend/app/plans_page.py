@@ -22,7 +22,12 @@ from . import chrome
 from .ads import ad_unit_html
 from .griid_assets import v2_img
 from .html import esc
-from .plans import checkout_enabled, checkout_url, current_plans
+from .plans import (
+    capacity_in_calibration,
+    checkout_enabled,
+    checkout_url,
+    current_plans,
+)
 
 
 
@@ -74,10 +79,20 @@ def _plan_card(plan, *, payments_on: bool, index: int, top: bool) -> str:
     se lea monocroma. El boton solo cobra si ``payments_on`` es verdadero.
     """
     url = checkout_url(plan.code)
+    if capacity_in_calibration():
+        capacity_line = (
+            "<li>" + _TICK + "<span>Capacidad en calibración"
+            '<span class="k">El pool todavía no tiene cuentas reclamables: no se '
+            "publica un tope de likes que no se pueda entregar</span></span></li>"
+        )
+    else:
+        capacity_line = (
+            f'<li>{_TICK}<span>hasta {_num(plan.daily_cap)} likes/día según disponibilidad'
+            '<span class="k">Tope de seguridad del servidor y de proteccion de la '
+            "cuenta; se cuenta sobre entregas verificadas</span></span></li>"
+        )
     features = (
-        f'<li>{_TICK}<span>hasta {_num(plan.daily_cap)} likes/día según disponibilidad'
-        '<span class="k">Tope de seguridad del servidor y de proteccion de la '
-        "cuenta; se cuenta sobre entregas verificadas</span></span></li>"
+        capacity_line
         + f'<li>{_TICK}<span>{esc(_priority_label(plan))}</span></li>'
         + (
             f'<li>{_TICK}<span>Panel de analitica</span></li>'

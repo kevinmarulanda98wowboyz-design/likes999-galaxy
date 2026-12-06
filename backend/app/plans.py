@@ -140,19 +140,31 @@ def split_caps(techo: int) -> tuple[int, int, int]:
 
 
 def techo_real() -> int:
-    """Techo de entrega diario del pool de guests (0 sin pool)."""
+    """Guests reclamables ahora mismo (0 sin pool)."""
     from .guests.pool import pool_health
 
     return int(pool_health().techo_real)
 
 
-def current_plans(techo: int | None = None) -> tuple[Plan, ...]:
-    """Planes con el tope diario calculado sobre el techo real del pool.
+def techo_dia() -> int:
+    """Capacidad diaria publicada: reclamables x 4 (cooldown de 6 h, T-13)."""
+    from .guests.pool import pool_health
 
-    ``techo=None`` lee ``pool_health().techo_real``. Un techo de 0 produce
+    return int(pool_health().techo_dia)
+
+
+def capacity_in_calibration() -> bool:
+    """Sin guests reclamables no se publica "0 likes/dia": se calibra."""
+    return techo_dia() <= 0
+
+
+def current_plans(techo: int | None = None) -> tuple[Plan, ...]:
+    """Planes con el tope diario calculado sobre la capacidad del pool.
+
+    ``techo=None`` lee ``pool_health().techo_dia``. Un techo de 0 produce
     planes de 0 likes/dia: no se promete capacidad que no existe.
     """
-    caps = split_caps(techo_real() if techo is None else techo)
+    caps = split_caps(techo_dia() if techo is None else techo)
     return tuple(
         replace(plan, likes_per_day=cap) for plan, cap in zip(_BASE_PLANS, caps)
     )
@@ -264,6 +276,8 @@ __all__ = [
     "CAP_SHARES",
     "current_plans",
     "split_caps",
+    "capacity_in_calibration",
+    "techo_dia",
     "techo_real",
     "get_plan",
     "daily_limit_for_plan",

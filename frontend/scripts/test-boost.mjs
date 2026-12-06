@@ -4,7 +4,9 @@ import test from "node:test";
 import {
   chargeLabel,
   formatCountdown,
+  measuredLikes,
   newBoostKey,
+  refundAmount,
   resultHeadline,
   statusBadge,
   statusLabel,
@@ -170,4 +172,38 @@ test("history marks simulated rows", () => {
 
 test("the idempotency key is prefixed", () => {
   assert.match(newBoostKey(), /^boost-/);
+});
+
+test("a partial delivery is confirmed but says how many and what came back", () => {
+  const headline = resultHeadline({
+    ...baseResult,
+    simulated: false,
+    confirmed: true,
+    delivered_likes: 5,
+    likes: 8,
+    measured_likes: 5,
+    refund: { refunded: true, amount: 19, reason: "entrega_parcial" }
+  });
+  assert.equal(headline.tone, "warn");
+  assert.match(headline.title, /parcial/i);
+  assert.match(headline.note, /5 de 8/);
+  assert.match(headline.note, /19/);
+  assert.equal(refundAmount({ ...baseResult, refund: { refunded: true, amount: 19 } }), 19);
+});
+
+test("measured likes are only reported when the engine measured them", () => {
+  assert.equal(measuredLikes(baseResult), null);
+  assert.equal(measuredLikes({ ...baseResult, measured_likes: 5 }), 5);
+  assert.equal(measuredLikes({ ...baseResult, observed_likes: 0 }), 0);
+});
+
+test("a refunded unconfirmed send never reads as a delivery", () => {
+  const headline = resultHeadline({
+    ...baseResult,
+    simulated: false,
+    status: "reembolsado",
+    refund: { refunded: true, amount: 50 }
+  });
+  assert.equal(headline.tone, "bad");
+  assert.doesNotMatch(headline.title, /^entrega/i);
 });

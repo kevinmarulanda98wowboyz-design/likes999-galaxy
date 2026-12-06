@@ -358,8 +358,55 @@ def _result_for_request(
         "delivered_likes": int(observed or 0) if confirmed else 0,
         "observed_likes": int(observed or 0) if observed is not None else None,
         "uncertain": status == RequestStatus.INCIERTO.value,
+        "refunded": status == RequestStatus.REEMBOLSADO.value,
+        "measured_likes": int(observed or 0) if observed is not None else None,
         "replayed": replayed,
     }
+
+
+def _active_pool_provider():
+    """T-10: proveedor de medicion solo si su puerta propia lo permite."""
+    from .guests.adapter import dispatch_enabled
+    from .guests.provider import GuestPoolProvider
+
+    if not dispatch_enabled():
+        return None
+    provider = GuestPoolProvider()
+    try:
+        allowed, _ = provider.gate()
+    except Exception:
+        return None
+    return provider if allowed else None
+
+
+def _settle_pool_refund(session: Session, user: User, request, *, cost: int, likes: int) -> dict:
+    """T-17: si la medicion no cubre el pedido, reembolsa la fraccion no medida.
+
+    El servicio ya clasifico la operacion leyendo el contador: ``confirmado``
+    solo si el contador subio. Aqui solo se liquida el dinero de un
+    ``no_confirmado`` con lectura disponible. Sin lectura no se reembolsa a
+    ciegas: el barrido canonico (``refund_sweep``) decidira con su politica.
+    """
+    from .refunds import refund_partial
+
+    requested = int(getattr(request, "requested_amount", 0) or likes)
+    measured = getattr(request, "likes_added", None)
+    result = _result_for_request(user, request, cost=cost, likes=likes)
+    if measured is None:
+        result["refund"] = {"refunded": False, "reason": "sin_medicion", "amount": 0}
+        return result
+    delivered = max(0, min(int(measured), requested))
+    refund = refund_partial(
+        session, int(request.id), entregados=delivered, solicitados=requested
+    )
+    session.refresh(request)
+    result["refund"] = refund
+    result["measured_likes"] = delivered
+    result["status"] = str(request.status)
+    result["confirmed"] = bool(request.is_confirmed)
+    result["refunded"] = str(request.status) == RequestStatus.REEMBOLSADO.value
+    result["credits_balance"] = int(user.credits_balance or 0)
+    return result
 
 
 def _refund_definite_failure(
@@ -460,6 +507,14 @@ def send_likes(
         )
 
     charge = _CreditCharge(user, cost=cost, moment=moment)
+    pool_provider = _active_pool_provider()
+    # Un simulador no puede producir una entrega: el flujo web jamas confirma
+    # sobre el. Solo el pool de medicion (o un proveedor autorizado) despacha.
+    force_dry = (
+        True
+        if pool_provider is None and str(settings.active_provider or "") == "simulated"
+        else None
+    )
     result = submit_request(
         session,
         uid=uid,
@@ -471,6 +526,8 @@ def send_likes(
         uid_cooldown_seconds=settings.target_cooldown_seconds,
         region_optional=True,
         billing=charge,
+        provider=pool_provider,
+        force_dry_run=force_dry,
     )
 
     if result.rejection_code == "idempotencia_duplicada":
@@ -498,6 +555,12 @@ def send_likes(
             "El proveedor confirmo un fallo definitivo; los creditos fueron reembolsados.",
             502,
         )
+
+    if pool_provider is not None and status in {
+        RequestStatus.CONFIRMADO.value,
+        RequestStatus.NO_CONFIRMADO.value,
+    }:
+        return _settle_pool_refund(session, user, request, cost=cost, likes=likes)
 
     return _result_for_request(user, request, cost=cost, likes=likes)
 

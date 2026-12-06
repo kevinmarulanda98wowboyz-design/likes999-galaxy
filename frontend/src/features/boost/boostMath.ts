@@ -79,8 +79,28 @@ export type ResultHeadline = { title: string; tone: "ok" | "warn" | "bad" | "inf
  * send is reported as recorded-and-charged, never as sent. An uncertain result
  * is neither success nor failure.
  */
+/** Créditos devueltos por esta operación (0 si no hubo devolución). */
+export function refundAmount(result: BoostResult): number {
+  const amount = Number(result.refund?.amount ?? 0);
+  return Number.isFinite(amount) && amount > 0 ? amount : 0;
+}
+
+/** Likes realmente medidos: solo si el motor los observó, nunca un relleno. */
+export function measuredLikes(result: BoostResult): number | null {
+  const value = result.measured_likes ?? result.observed_likes;
+  return typeof value === "number" ? value : null;
+}
+
 export function resultHeadline(result: BoostResult): ResultHeadline {
   if (result.confirmed) {
+    const refunded = refundAmount(result);
+    if (refunded > 0) {
+      return {
+        title: "Entrega parcial confirmada",
+        tone: "warn",
+        note: `El contador subió ${result.delivered_likes} de ${result.likes} likes. Se devolvieron ${formatCredits(refunded)} créditos por la fracción no medida.`
+      };
+    }
     return {
       title: "Entrega confirmada",
       tone: "ok",
@@ -92,6 +112,13 @@ export function resultHeadline(result: BoostResult): ResultHeadline {
       title: "Solicitud fallida (reembolsada)",
       tone: "bad",
       note: "El proveedor confirmó un fallo definitivo. Los créditos se devolvieron a tu saldo."
+    };
+  }
+  if (refundAmount(result) > 0) {
+    return {
+      title: "Solicitud reembolsada",
+      tone: "warn",
+      note: "El contador no mostró la entrega: los créditos volvieron a tu saldo."
     };
   }
   if (result.uncertain) {
@@ -123,8 +150,11 @@ export function resultHeadline(result: BoostResult): ResultHeadline {
 }
 
 const STATUS_LABEL: Record<string, string> = {
-  solicitado: "Solicitada",
-  enviado: "Enviada",
+  solicitado: "Pendiente",
+  procesando: "Procesando",
+  despachando: "Procesando",
+  enviado: "Enviada al proveedor",
+  esperando_verificacion: "Esperando verificación",
   simulado: "Simulada",
   confirmado: "Confirmada",
   no_confirmado: "No confirmada",

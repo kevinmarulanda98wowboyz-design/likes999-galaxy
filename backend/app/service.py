@@ -350,6 +350,7 @@ def submit_request(
     uid_cooldown_seconds: int | None = None,
     region_optional: bool = False,
     billing: Callable[[Session, LikeRequest], None] | None = None,
+    provider: LikeProvider | None = None,
 ) -> SubmitResult:
     """Run the full pipeline for one like request.
 
@@ -373,7 +374,7 @@ def submit_request(
 
     dry_run = settings.dry_run if force_dry_run is None else force_dry_run
     try:
-        provider = get_provider(settings.active_provider)
+        provider = provider or get_provider(settings.active_provider)
     except ProviderError as exc:
         # A misconfigured active provider is a deployment problem, not a client
         # error. Reject the request cleanly instead of letting the exception
@@ -499,6 +500,9 @@ def submit_request(
         # only applies when we are actually about to send something.
         if not dry_run:
             allowed, reason = dispatch_allowed(provider)
+            if not allowed and _pool_gate_ok(provider):
+                # El pool interno ya paso su propia puerta (fail-closed).
+                allowed, reason = True, ""
             if not allowed:
                 req = _record_rejection(
                     session,
@@ -581,6 +585,25 @@ def submit_request(
         dry_run=dry_run,
         tracer=tracer,
     )
+
+
+def _pool_gate_ok(provider) -> bool:
+    """T-10: el pool interno tiene su **propia** puerta, tambien fail-closed.
+
+    No se relaja ``dispatch_allowed``: un adaptador con efectos reales sigue
+    necesitando autorizacion. El pool declara ``authorization='tolerated'`` y
+    solo pasa si su puerta (endpoints, clave, canario verde, cortacircuitos e
+    interruptor) responde que si.
+    """
+    if getattr(provider, "kind", "") != "guest_pool":
+        return False
+    gate = getattr(provider, "gate", None)
+    if not callable(gate):
+        return False
+    try:
+        return bool(gate()[0])
+    except Exception:
+        return False
 
 
 def execute_request(
@@ -695,6 +718,8 @@ def execute_request(
 
     if not dry_run:
         allowed, reason = dispatch_allowed(provider)
+        if not allowed and _pool_gate_ok(provider):
+            allowed, reason = True, ""
         if not allowed:
             _transition(
                 session,

@@ -14,7 +14,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-GARENA_ENDPOINTS = ("refresh", "like", "profile")
+GARENA_ENDPOINTS = ("refresh", "like", "profile", "register")
 
 #: Markers a template may use. Anything else is a typo and fails closed.
 ALLOWED_MARKERS = frozenset(
@@ -69,7 +69,7 @@ class Endpoint:
         missing: list[str] = []
         if str(self.estado or "").strip().lower() != "capturado":
             missing.append("estado:capturado")
-        if not str(self.host or "").startswith("https://"):
+        if not _host_allowed(self.host):
             missing.append("host(https)")
         if not str(self.method or "").strip():
             missing.append("method")
@@ -78,6 +78,29 @@ class Endpoint:
         if not self.response_fields:
             missing.append("response_fields")
         return missing
+
+
+#: Hosts de bucle local permitidos **solo** para el Garena falso de T-16.
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def _host_allowed(host: str) -> bool:
+    """https en cualquier host; http solo en loopback (laboratorio local)."""
+    text = str(host or "").strip()
+    if not text:
+        return False
+    if text.startswith("https://"):
+        return True
+    if not text.startswith("http://"):
+        return False
+    from urllib.parse import urlsplit
+
+    try:
+        parts = urlsplit(text)
+        hostname = (parts.hostname or "").strip()
+    except ValueError:
+        return False
+    return hostname in LOOPBACK_HOSTS
 
 
 def _default_path() -> Path:
@@ -260,6 +283,13 @@ class GarenaClient:
     def read_profile(self, uid: str, region: str) -> GarenaResponse:
         return self._call("profile", {"uid": uid, "region": region})
 
+    def register(self, access_token: str, uid: str, region: str) -> GarenaResponse:
+        """Alta/verificacion de la cuenta en el servicio. **No** envia likes."""
+        return self._call(
+            "register",
+            {"access_token": access_token, "uid": uid, "region": region},
+        )
+
 
 def endpoints_status(path: str | Path | None = None) -> dict[str, dict]:
     """Read-only summary for diagnostics (never includes tokens)."""
@@ -285,6 +315,7 @@ __all__ = [
     "GarenaTransportError",
     "endpoint",
     "endpoints_status",
+    "LOOPBACK_HOSTS",
     "load_endpoints",
     "render_template",
 ]

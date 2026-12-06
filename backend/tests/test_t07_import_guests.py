@@ -36,7 +36,16 @@ class TestHappyPath:
         result = _import(HEADER + _row() + _row(uid="100000002", huella="h2"), tmp_path)
         assert result["insertadas"] == 2
         assert result["rechazadas"] == 0
-        assert result["techo_real"] == 2
+        # T-13: ``techo_real`` cuenta solo guests reclamables AHORA. El import
+        # deja un calentamiento de 24 h, asi que recien importados son 0.
+        assert result["techo_real"] == 0
+
+        sin_espera = importer.import_csv(
+            HEADER + _row(uid="100000003", huella="h3"),
+            db_path=tmp_path / "sin_espera.db",
+            cooldown_hours=0,
+        )
+        assert sin_espera["techo_real"] == 1
 
         conn = store.connect(tmp_path / "guests.db")
         rows = conn.execute("SELECT * FROM guest ORDER BY uid").fetchall()

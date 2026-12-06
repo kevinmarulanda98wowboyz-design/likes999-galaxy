@@ -125,7 +125,8 @@ def test_planes_responde_200_html(client):
 def test_planes_muestra_precios_y_limites(client, monkeypatch):
     import app.plans as plans_module
 
-    monkeypatch.setattr(plans_module, "techo_real", lambda: 5000)
+    monkeypatch.setattr(plans_module, "techo_dia", lambda: 5000)
+    monkeypatch.setattr("app.plans_page.capacity_in_calibration", lambda: False)
     body = client.get("/planes").text
     for needle in ("Starter", "Pro", "Elite", "$3.99", "$5.99", "$7.99"):
         assert needle in body

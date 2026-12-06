@@ -396,14 +396,15 @@ def _send_panel(
         '<p class="dim small">Cada solicitud cuesta '
         f"<b>{cost} creditos</b>, pide <b>{likes} likes</b> y espera "
         f"<b>{int(settings.send_cooldown_seconds) // 3600} h</b> entre envios. "
-        f"Tope de <b>{limit} envios al dia</b>. En modo simulado no se entrega "
-        "ningun like real y el recibo lo indica.</p>"
-        f'<p class="dim2 small">Envios hoy: <b>{sends}/{limit}</b>.</p>'
+        f"Tope de <b>{limit} envios al dia</b>.</p>"
+        f'<p class="dim2 small">Saldo: <b>{int(user.get("credits_balance", 0))} '
+        f"creditos</b> · Envios hoy: <b>{sends}/{limit}</b>.</p>"
         '<form method="post" action="/cuenta/envio">'
         f'<input type="hidden" name="csrf_token" value="{esc(csrf)}">'
         f'<input type="hidden" name="idempotency_key" value="{esc(idempotency_key)}">'
         '<div class="field"><label for="s_uid">UID de Free Fire</label>'
         '<input id="s_uid" name="uid" inputmode="numeric" required '
+        f'value="{esc(str(user.get("game_uid") or ""))}" '
         'placeholder="123456789"></div>'
         # La region se detecta sola a partir del UID: no se pregunta ni se
         # adivina. Si la fuente no puede resolverla, se guarda como "no
@@ -412,7 +413,31 @@ def _send_panel(
         "UID. No hace falta elegirla.</p>"
         f'<div style="margin-top:14px">{action}</div></form>'
         + status
+        + _delivery_mode_note()
         + "</div>"
+    )
+
+
+def _delivery_mode_note() -> str:
+    """Dice la verdad sobre la entrega: medida si hay pool, cerrada si no.
+
+    No es un rotulo fijo: depende de la puerta real del pool de medicion.
+    """
+    try:
+        from .boost import pool_ready
+
+        allowed, _reason = pool_ready()
+    except Exception:
+        allowed = False
+    if allowed:
+        return (
+            '<p class="dim2 small">Entrega real medida: se lee el contador del '
+            "perfil antes y despues y solo se confirma si sube. Si no sube, se "
+            "devuelven los creditos.</p>"
+        )
+    return (
+        '<p class="dim2 small">Entrega no disponible: no hay proveedor '
+        "autorizado conectado. Ninguna solicitud se presentara como enviada.</p>"
     )
 
 
@@ -494,6 +519,13 @@ def _receipt(send: dict) -> str:
             '<div class="payline"><span>Cambio observado</span>'
             f"<b>{int(send.get('observed_likes') or 0)}</b></div>"
         )
+    refund = send.get("refund") or {}
+    refund_amount = int(refund.get("amount") or 0) if isinstance(refund, dict) else 0
+    if refund_amount > 0:
+        rows += (
+            '<div class="payline"><span>Creditos devueltos</span>'
+            f"<b>+{refund_amount}</b></div>"
+        )
     rows += (
         '<div class="payline"><span>Creditos usados</span>'
         f"<b>-{cost}</b></div>"
@@ -516,6 +548,12 @@ def _receipt(send: dict) -> str:
         honest = (
             "Orden <b>simulada</b>: el sistema registro la solicitud y aplico el "
             "cooldown, pero <b>no se envio ningun like real</b>."
+        )
+    elif refund_amount > 0 and not confirmed:
+        heading, badge, badge_class = "Solicitud reembolsada", "Reembolsado", "warn"
+        honest = (
+            "No hubo evidencia de entrega: los creditos de la fraccion no "
+            "medida volvieron a tu saldo. El detalle queda en el historial."
         )
     elif uncertain:
         heading, badge, badge_class = "Solicitud registrada", "Incierta", "warn"
@@ -599,6 +637,15 @@ def _ad_script(*, csrf: str) -> str:
     )
 
 
+def _likes_cell(entry: dict) -> str:
+    """Pedido y, si el motor midio, lo realmente observado (nunca lo inventado)."""
+    requested = int(entry.get("amount") or 0)
+    measured = entry.get("likes_added")
+    if measured is None:
+        return str(requested)
+    return f"{requested}<span class='dim2 small'> +{int(measured)} medidos</span>"
+
+
 def _history_card(history: list[dict]) -> str:
     """Tabla de solicitudes del usuario (M95): fecha, cantidad, UID y estado.
 
@@ -610,7 +657,7 @@ def _history_card(history: list[dict]) -> str:
         rows = "".join(
             "<tr>"
             f"<td class='dim2 small'>{esc(h.get('created_at') or '')}</td>"
-            f"<td class='n'>{int(h.get('amount') or 0)}</td>"
+            f"<td class='n'>{_likes_cell(h)}</td>"
             f"<td><span class='mono'>{esc(h.get('uid') or '')}</span>"
             f"<span class='dim2 small'>{esc(h.get('region') or '')}</span></td>"
             f"<td class='n'>{'—' if h.get('cost') is None else int(h['cost'])}</td>"

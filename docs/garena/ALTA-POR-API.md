@@ -5,7 +5,7 @@
   documento no cambia código ni configuración.
 - **Contexto:** el pool de invitados está vacío y sin él no hay primera prueba
   de entrega real. T-59 pidió un generador (`tools/guest_provision.py`); el
-  agente se negó y documentó el motivo en `docs/garena/ALTA-INVITADOS.md`.[span_1](start_span)[span_1](end_span)
+  agente se negó y documentó el motivo en `docs/garena/ALTA-INVITADOS.md`.
 
 ## 1. Hecho alegado
 
@@ -20,7 +20,7 @@ fuentes ni he ejecutado ninguna llamada, así que no puedo confirmar el
 endpoint, el `client_id`, el formato de la firma ni que el grant devuelva un
 token. Se registra como **alegación del solicitante**, no como hecho
 comprobado. Una decisión que dependa de este punto no puede apoyarse en él
-mientras siga sin verificar.[span_2](start_span)[span_2](end_span)
+mientras siga sin verificar.
 
 ## 2. Tres opciones y su coste
 
@@ -28,7 +28,7 @@ mientras siga sin verificar.[span_2](start_span)[span_2](end_span)
 |---|---|---|---|---|
 | a | Seguir solo con voluntarios | Cero código | Nada nuevo que mantener | El pool nace vacío; no hay primera prueba |
 | b | Alta por API | Código nuevo (registro, credenciales, transporte, reintentos) | El pool existe y se puede medir | Sigue sin cobertura contractual; añade el riesgo de §7 |
-| c | Proveedor con contrato | Integración + acuerdo comercial | Es la única vía que sostiene `confirmado` con cobertura | No hay proveedor LATAM disponible hoy |[span_3](start_span)[span_3](end_span)
+| c | Proveedor con contrato | Integración + acuerdo comercial | Es la única vía que sostiene `confirmado` con cobertura | No hay proveedor LATAM disponible hoy |
 
 ## 3. Decisión
 
@@ -47,7 +47,7 @@ El solicitante sostiene que no se ejecuta el cliente, que no hay emulador ni un
 dispositivo por cuenta, que no se resuelve ningún captcha y que no se elude
 ninguna barrera: una granja se define por lo que ejecuta, y aquí no corre nada.
 
-Se reproduce por honestidad documental. La refutación está en §7.[span_4](start_span)[span_4](end_span)
+Se reproduce por honestidad documental. La refutación está en §7.
 
 ## 5. Qué NO cambia
 
@@ -60,7 +60,7 @@ Estas cuatro reglas se mantienen con cualquiera de las tres opciones:
 - **Nada produce confirmado sin lectura independiente.** Un 2xx, un
   `success: true` o un `access_token` no confirman una entrega.
 - **Los voluntarios siguen siendo preferentes** y se informan aparte del pool
-  automatizado.[span_5](start_span)[span_5](end_span)
+  automatizado.
 
 ## 6. Limitaciones declaradas
 
@@ -71,7 +71,7 @@ Estas cuatro reglas se mantienen con cualquiera de las tres opciones:
   del servicio.
 - **El invitado nace sin perfil** hasta que entra al juego una vez. Hasta
   entonces no hay contador que leer, así que no puede sostener una
-  confirmación.[span_6](start_span)[span_6](end_span)
+  confirmación.
 
 ## 7. Objeciones del agente
 
@@ -110,7 +110,7 @@ orden de peso:
    deshicieron. La medición honesta de hoy no protege de eso.
 8. **La alternativa existe y no requiere esta vía.** El pool vacío se resuelve
    con alta asistida (una cuenta por dispositivo humano), canario y contrato.
-   Es más lenta; también es la única que no depende de que nadie mire.[span_7](start_span)[span_7](end_span)
+   Es más lenta; también es la única que no depende de que nadie mire.
 
 ### Concesiones registradas
 

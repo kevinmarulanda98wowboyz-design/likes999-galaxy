@@ -41,6 +41,17 @@ DEFAULT_USER_AGENT = "GarenaMSDK/4.0.19P9(Android 13;SM-G991B;es;CO)"
 DEFAULT_PAUSE_SECONDS = 8.0
 MIN_PAUSE_SECONDS = 2.0
 
+#: Misma lista que ``backend/app/guests/importer.py``. El generador no importa
+#: ``app`` (en Termux no hay pydantic), asi que la lista se replica y un test
+#: comprueba que las dos no se separen.
+DEFAULT_REGIONS = ("BR", "SG", "IND", "US", "NA", "SAC")
+
+
+def allowed_regions() -> frozenset[str]:
+    raw = os.environ.get("LIKES999_GUEST_REGIONS", "")
+    values = [item.strip().upper() for item in raw.split(",") if item.strip()]
+    return frozenset(values or DEFAULT_REGIONS)
+
 TransportFn = Callable[[str, Dict[str, str], Dict[str, str], float], Tuple[int, str]]
 
 
@@ -308,6 +319,20 @@ def main(
         print(
             json.dumps(
                 {"ok": False, "error": "Falta --region (o variable GARENA_REGION)"},
+                ensure_ascii=False,
+            )
+        )
+        return 2
+
+    allowed = allowed_regions()
+    if region not in allowed:
+        print(
+            json.dumps(
+                {
+                    "ok": False,
+                    "error": f"region no soportada: {region}",
+                    "regiones": sorted(allowed),
+                },
                 ensure_ascii=False,
             )
         )

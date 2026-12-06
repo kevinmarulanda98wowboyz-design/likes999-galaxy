@@ -82,3 +82,51 @@ una caché.
 
 Un endpoint capturado con datos dudosos se vuelve a marcar como pendiente: es
 más barato detener el despacho que inventar una petición.
+
+## De la captura al YAML (T-19)
+
+No se edita `config/garena.yaml` a mano. Se captura y se convierte:
+
+```bash
+# con HAR + archivo de etiquetas
+python3 tools/capture_to_yaml.py --har captura.har --labels etiquetas.txt
+
+# o con un archivo de comandos curl (la etiqueta va encima de cada uno)
+python3 tools/capture_to_yaml.py --curl captura.sh
+```
+
+Formato de `etiquetas.txt` (modo HAR):
+
+```text
+# etiqueta: refresh
+POST https://<host-auth>/<ruta-refresh>
+# etiqueta: like
+POST https://<host-send>/<ruta-like>
+# etiqueta: profile
+GET https://<host-perfil>/<ruta-perfil>
+```
+
+* Los valores reales de cabeceras y cuerpos **no** quedan en el YAML: se mueven
+  a `config/garena.secrets.yaml` (0600, ignorado por git). El YAML versionado
+  solo lleva plantillas `{access_token}`, `{refresh_token}`, `{uid}`,
+  `{region}` y `{target_uid}`.
+* El programa comprueba lo que exige el adaptador: `like` y `profile` con
+  host+ruta distintos, `access_token` en la respuesta de `refresh`, `likes` en
+  la de `profile` y `transaction_id` (o un código de aceptación) en la de
+  `like`. Si falta algo, escribe el YAML igual y sale con código 1 diciendo
+  qué falta.
+* Nunca imprime un token.
+
+## Puesta en marcha con guardas (T-20)
+
+```bash
+export GUEST_TOKEN_KEY=...        # 32 bytes, el mismo con el que importaste
+export LIKES999_CANARY_UID=...    # UID propio dedicado al canario
+bash tools/go_live.sh --uid <uid-destino> --yes
+```
+
+Pasos, en orden, y el script se detiene en el primero que falle: captura
+completa, clave presente, ≥3 guests reclamables, canario verde (`--wait 30`),
+pedido en seco de 3, pedido real de 3 (**solo con `--yes`**) e informe con
+entregados/solicitados y delta del contador. Sin `--yes` no se envía nada.
+No reintenta solo. Cada canario consume un guest de su UID: usa uno dedicado.

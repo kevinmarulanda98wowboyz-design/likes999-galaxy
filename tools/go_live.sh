@@ -1,0 +1,232 @@
+#!/usr/bin/env bash
+# T-20 — puesta en marcha del pool de medicion, con guardas en orden.
+#
+#   bash tools/go_live.sh --uid 123456789 [--region BR] [--amount 3] [--yes]
+#
+# Pasos (aborta en el primero que falle, con el motivo, sin avanzar):
+#   1. la captura esta completa (tools/capture_check.py)
+#   2. GUEST_TOKEN_KEY presente
+#   3. el pool tiene al menos 3 guests reclamables
+#   4. canario verde (scripts/canary_job --wait 30)
+#   5. pedido en seco de 3: puerta abierta y plantillas renderizables
+#   6. pedido real de 3  <-- solo con --yes
+#   7. informe con entregados/solicitados y delta del contador
+#
+# Reglas:
+#   * Sin --yes no se ejecuta el paso 6: el script valida y se detiene.
+#   * Nunca reintenta solo: un rojo es un rojo. El cliente va con retries=0.
+#   * No imprime tokens ni valores de cabecera.
+#   * El canario consume un guest para su UID: usa un UID dedicado.
+set -u
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PY="${PYTHON:-python3}"
+CONFIG="${LIKES999_GARENA_CONFIG:-$ROOT/config/garena.yaml}"
+UID_ARG=""
+REGION="BR"
+AMOUNT=3
+YES=0
+REPORT=""
+CANARY_UID="${LIKES999_CANARY_UID:-}"
+CANARY_WAIT=30
+DB="${LIKES999_GUESTS_DB:-}"
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --uid) UID_ARG="${2:-}"; shift 2 ;;
+    --region) REGION="${2:-}"; shift 2 ;;
+    --amount) AMOUNT="${2:-}"; shift 2 ;;
+    --yes) YES=1; shift ;;
+    --report) REPORT="${2:-}"; shift 2 ;;
+    --config) CONFIG="${2:-}"; shift 2 ;;
+    --db) DB="${2:-}"; shift 2 ;;
+    --canary-uid) CANARY_UID="${2:-}"; shift 2 ;;
+    --canary-wait) CANARY_WAIT="${2:-}"; shift 2 ;;
+    -h|--help) sed -n '2,22p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    *) echo "opcion desconocida: $1" >&2; exit 2 ;;
+  esac
+done
+
+# Rutas absolutas: los pasos cambian de directorio (``cd backend``) y una ruta
+# relativa se resolveria contra otro sitio.
+abspath() {
+  case "$1" in
+    /*) printf '%s' "$1" ;;
+    *) printf '%s/%s' "$PWD" "$1" ;;
+  esac
+}
+CONFIG="$(abspath "$CONFIG")"
+[ -n "$DB" ] && DB="$(abspath "$DB")"
+[ -n "$REPORT" ] && REPORT="$(abspath "$REPORT")"
+
+export PYTHONPATH="$ROOT/backend${PYTHONPATH:+:$PYTHONPATH}"
+export LIKES999_GARENA_CONFIG="$CONFIG"
+[ -n "$DB" ] && export LIKES999_GUESTS_DB="$DB"
+
+STEP=""
+stop() {
+  echo "" >&2
+  echo "DETENIDO en $STEP: $1" >&2
+  exit "${2:-1}"
+}
+step() {
+  STEP="$1"
+  echo ""
+  echo "== $1"
+}
+
+if [ -z "$UID_ARG" ]; then
+  echo "falta --uid: el pedido necesita un UID destino" >&2
+  exit 2
+fi
+
+# ---------------------------------------------------------------- 1. captura
+step "1/7 captura completa"
+"$PY" "$ROOT/tools/capture_check.py" --config "$CONFIG" || stop "la captura no esta completa" 1
+
+# ------------------------------------------------------------------- 2. clave
+step "2/7 GUEST_TOKEN_KEY"
+if [ -z "${GUEST_TOKEN_KEY:-}" ]; then
+  stop "falta GUEST_TOKEN_KEY (32 bytes, cifra los tokens del pool)" 1
+fi
+echo "clave presente (${#GUEST_TOKEN_KEY} caracteres)"
+
+# -------------------------------------------------------------------- 3. pool
+step "3/7 guests reclamables"
+RECLAMABLES="$("$PY" - "$DB" <<'PY'
+import sys
+from app.guests.pool import pool_health
+
+health = pool_health(path=sys.argv[1] or None)
+print(int(health.reclamables))
+PY
+)" || stop "no se pudo leer el pool" 1
+echo "reclamables: $RECLAMABLES"
+if [ "$RECLAMABLES" -lt 3 ]; then
+  stop "hacen falta 3 guests reclamables y hay $RECLAMABLES" 1
+fi
+
+# ------------------------------------------------------------------ 4. canario
+step "4/7 canario verde (--wait $CANARY_WAIT)"
+if [ -z "$CANARY_UID" ]; then
+  stop "falta --canary-uid (o LIKES999_CANARY_UID): el canario consume un guest" 1
+fi
+( cd "$ROOT/backend" && "$PY" -m scripts.canary_job --uid "$CANARY_UID" --region "$REGION" --wait "$CANARY_WAIT" ) \
+  || stop "canario rojo: sin evidencia de entrega no se sigue" 3
+
+# ------------------------------------------------------------- 5. pedido seco
+step "5/7 pedido en seco de $AMOUNT"
+"$PY" - "$AMOUNT" "$REGION" <<'PY' || stop "la puerta o las plantillas no estan listas" 1
+import json
+import re
+import sys
+
+from app import boost
+from app.guests import garena
+
+UNFILLED = re.compile(r"\{[a-z_]+\}")
+
+amount = int(sys.argv[1])
+region = sys.argv[2]
+
+ready, why = boost.pool_ready()
+print(f"puerta de entrega: {'abierta' if ready else 'cerrada'} {why}".rstrip())
+if not ready:
+    raise SystemExit(1)
+
+# Render de las plantillas con valores de muestra: ningun socket, ningun token.
+sample = {
+    "access_token": "SAMPLE",
+    "refresh_token": "SAMPLE",
+    "uid": "1" * 9,
+    "region": region,
+    "target_uid": "1" * 9,
+}
+problems = []
+for name in ("refresh", "like", "profile"):
+    endpoint = garena.endpoint(name)
+    if endpoint is None or not endpoint.captured:
+        problems.append(f"{name}: sin capturar")
+        continue
+    try:
+        url = garena.render_template(f"{endpoint.host}{endpoint.path}", sample)
+        body = garena.render_template(endpoint.body, sample)
+        headers = garena.render_template(endpoint.headers, sample)
+    except Exception as exc:  # plantilla rota: se dice y se corta
+        problems.append(f"{name}: {exc}")
+        continue
+    if not url.startswith(("https://", "http://127.0.0.1")):
+        problems.append(f"{name}: host no valido")
+    rendered = json.dumps([url, body, headers])
+    if UNFILLED.search(rendered):
+        problems.append(f"{name}: marcador sin sustituir")
+    print(f"{name}: {endpoint.method} {url.split('?')[0]} ({len(headers)} cabeceras)")
+print(json.dumps({"amount": amount, "region": region, "problemas": problems}))
+raise SystemExit(1 if problems else 0)
+PY
+
+# ------------------------------------------------------------ 6. pedido real
+if [ "$YES" -ne 1 ]; then
+  echo ""
+  echo "paso 6 omitido: no se envio nada. Repite con --yes para el pedido real."
+  exit 0
+fi
+
+step "6/7 pedido real de $AMOUNT"
+ORDER_ID="go-live-$(date -u +%Y%m%dT%H%M%SZ)"
+REPORT="${REPORT:-$ROOT/reports/go-live-$ORDER_ID.json}"
+mkdir -p "$(dirname "$REPORT")"
+"$PY" - "$UID_ARG" "$REGION" "$AMOUNT" "$ORDER_ID" "$REPORT" <<'PY' || stop "el pedido real no se confirmo por contador" 1
+import json
+import sys
+
+from app.guests.adapter import GuestPoolAdapter
+from app.guests.counter import IndependentCounter
+
+uid, region, amount, order_id, report_path = sys.argv[1:6]
+amount = int(amount)
+
+counter = IndependentCounter()
+before = counter.read(uid, region)
+adapter = GuestPoolAdapter(retries=0)
+result = adapter.dispatch(order_id=order_id, uid=uid, region=region, amount=amount)
+after = IndependentCounter().read(uid, region)
+delta = int(after.likes) - int(before.likes)
+
+report = {
+    "order_id": order_id,
+    "uid": uid,
+    "region": region,
+    "solicitados": int(result.solicitados),
+    "entregados": int(result.entregados),
+    "estado_adapter": result.status,
+    "detalle": result.detail,
+    "contador_antes": int(before.likes),
+    "contador_despues": int(after.likes),
+    "delta": delta,
+    "confirmado_por_contador": bool(delta >= int(result.entregados) > 0),
+}
+with open(report_path, "w", encoding="utf-8") as handle:
+    json.dump(report, handle, ensure_ascii=False, indent=2, sort_keys=True)
+print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+
+if result.status != "aceptado" or int(result.entregados) != amount:
+    raise SystemExit(1)
+if delta != amount:
+    raise SystemExit(1)
+PY
+
+# ------------------------------------------------------------------ 7. informe
+step "7/7 informe"
+echo "informe: $REPORT"
+"$PY" - "$REPORT" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as handle:
+    report = json.load(handle)
+print(
+    "entregados {entregados}/{solicitados} · contador {contador_antes} -> "
+    "{contador_despues} (delta {delta}) · confirmado={confirmado_por_contador}".format(**report)
+)
+PY

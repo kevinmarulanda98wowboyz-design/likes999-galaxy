@@ -1,24 +1,13 @@
-"""Integración de Google AdSense en las cinco superficies públicas.
-
-Reglas que estas pruebas fijan:
-
-* el cargador oficial aparece **una sola vez** y solo en ``/galaxy``,
-  ``/galaxy/solicitud``, ``/consulta``, ``/comunidad`` y ``/directorio``;
-* la CSP se ensancha **solo** en esas rutas, y en ninguna otra;
-* ``/ads.txt`` declara el mismo publisher que el cargador;
-* cada espacio manual está apagado por defecto y se enciende por separado;
-* un id de slot mal formado se ignora en vez de pintar un marco vacío.
-"""
+"""AdSense loader placement, CSP and the disabled manual-unit helper."""
 
 from __future__ import annotations
 
-import re
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app import adsense
-from app.config import settings
 from app.main import app
 
 
@@ -27,167 +16,210 @@ def client(temp_db):
     return TestClient(app)
 
 
-@pytest.fixture(autouse=True)
-def _clean_adsense_env(monkeypatch):
+ADSENSE_PAGES = ("/galaxy", "/consulta", "/comunidad", "/directorio")
+EXCLUDED_PAGES = (
+    "/explorar",
+    "/perfiles",
+    "/soporte",
+    "/buscar",
+    "/herramientas",
+    "/v2",
+)
+
+
+def test_every_adsense_page_has_the_exact_loader_once(client):
+    for path in ADSENSE_PAGES:
+        response = client.get(path)
+        assert response.status_code == 200, (path, response.status_code)
+        head = response.text.split("</head>", 1)[0]
+        assert head.count(adsense.ADSENSE_SCRIPT_URL) == 1, path
+        assert f'client={adsense.ADSENSE_CLIENT}' in head, path
+
+
+def test_excluded_and_sensitive_pages_do_not_load_adsense(client):
+    paths = EXCLUDED_PAGES + (
+        "/admin/login",
+        "/cuenta",
+        "/cuenta/entrar",
+        "/planes",
+        "/portal",
+    )
+    for path in paths:
+        response = client.get(path)
+        assert response.status_code == 200, (path, response.status_code)
+        assert adsense.ADSENSE_SCRIPT_URL not in response.text, path
+
+
+def test_csp_only_widens_for_the_five_adsense_pages(client):
+    public = client.get("/galaxy").headers["Content-Security-Policy"]
+    assert "default-src 'none'" in public
+    assert "script-src 'nonce-" in public
+    assert "https://pagead2.googlesyndication.com" in public
+    assert "https://googleads.g.doubleclick.net" in public
+    assert "https://ep1.adtrafficquality.google" in public
+    assert "https://ep2.adtrafficquality.google" in public
+    script_src = public.split("script-src", 1)[1].split(";", 1)[0].split()
+    assert "unsafe-inline" not in script_src
+    assert "https:" not in script_src
+    assert "http:" not in script_src
+
+    for path in EXCLUDED_PAGES + ("/admin/login", "/cuenta", "/planes"):
+        csp = client.get(path).headers["Content-Security-Policy"]
+        assert "pagead2.googlesyndication.com" not in csp, path
+
+
+def test_v2_shell_keeps_its_original_csp_without_adsense(client):
+    response = client.get("/v2")
+    assert response.status_code == 200
+    assert adsense.ADSENSE_SCRIPT_URL not in response.text
+    csp = response.headers["Content-Security-Policy"]
+    assert "default-src 'self'" in csp
+    assert "script-src 'self'" in csp
+    assert "pagead2.googlesyndication.com" not in csp
+    source = (
+        Path(__file__).resolve().parents[2] / "frontend" / "index.html"
+    ).read_text(encoding="utf-8")
+    assert adsense.ADSENSE_SCRIPT_URL not in source
+
+
+def test_ads_txt_names_the_publisher(client):
+    response = client.get("/ads.txt")
+    assert response.status_code == 200
+    assert response.text == "google.com, pub-4628365603985976, DIRECT, f08c47fec0942fa0\n"
+
+
+def test_manual_unit_is_absent_without_a_slot_and_in_flow_with_one():
+    assert adsense.manual_unit_html("") == ""
+    unit = adsense.manual_unit_html("1234567890", nonce="n1")
+    assert 'data-ad-client="ca-pub-4628365603985976"' in unit
+    assert 'data-ad-slot="1234567890"' in unit
+    assert 'nonce="n1"' in unit
+    assert "position:fixed" not in unit
+    assert "z-index" not in unit
+    assert "Publicidad" in unit
+
+
+# --------------------------------------------------------------------------- #
+# Named manual placements (independent, disabled by default)
+# --------------------------------------------------------------------------- #
+def _clear_slots(monkeypatch):
     for env_name in adsense.NAMED_SLOTS.values():
         monkeypatch.delenv(env_name, raising=False)
-    object.__setattr__(settings, "ads_enabled", False)
-    yield
 
 
-PAGES = ["/galaxy", "/consulta", "/comunidad", "/directorio"]
-OTHER_PAGES = ["/privacidad", "/planes", "/portal"]
+def test_named_slots_are_disabled_without_ids(monkeypatch):
+    _clear_slots(monkeypatch)
+    for name in adsense.NAMED_SLOTS:
+        assert adsense.slot_id(name) == ""
+        assert adsense.slot_html(name, nonce="n1") == ""
 
 
-def _nonce_of(response) -> str:
-    csp = response.headers.get("content-security-policy", "")
-    match = re.search(r"'nonce-([A-Za-z0-9_-]+)'", csp)
-    assert match, csp
-    return match.group(1)
+def test_named_slots_are_independent(monkeypatch):
+    _clear_slots(monkeypatch)
+    monkeypatch.setenv("LIKES999_ADSENSE_SLOT_GALAXY_TOP", "1234567890")
+
+    assert 'data-ad-slot="1234567890"' in adsense.slot_html(
+        "griid_galaxy_top", nonce="n1"
+    )
+    for other in adsense.NAMED_SLOTS:
+        if other != "griid_galaxy_top":
+            assert adsense.slot_html(other, nonce="n1") == ""
 
 
-class TestLoader:
-    @pytest.mark.parametrize("path", PAGES)
-    def test_each_public_page_carries_the_loader_once(self, client, path):
-        response = client.get(path)
-        assert response.status_code == 200
-        html = response.text
-        assert html.count("adsbygoogle.js") == 1
-        assert adsense.ADSENSE_CLIENT in html
-        nonce = _nonce_of(response)
-        assert f'nonce="{nonce}"' in html
-
-    def test_the_result_page_carries_the_loader_once(self, client):
-        response = client.post("/galaxy/solicitud", data={})
-        assert "adsbygoogle.js" in response.text
-        assert response.text.count("adsbygoogle.js") == 1
-
-    @pytest.mark.parametrize("path", OTHER_PAGES)
-    def test_other_surfaces_stay_without_the_loader(self, client, path):
-        response = client.get(path)
-        assert "adsbygoogle.js" not in response.text
-
-    def test_the_react_shell_carries_no_manual_units(self, client):
-        # La SPA ya traia el cargador de verificacion en su ``index.html``
-        # (0114466). Lo que esta fase no hace es ponerle unidades: si el shell
-        # se sirve construido, el cargador aparece una vez y ningun ``ins``.
-        for path in ("/", "/v2"):
-            html = client.get(path).text
-            assert html.count("adsbygoogle.js") <= 1
-            assert "data-ad-slot=" not in html
-
-    def test_the_loader_and_the_meta_share_the_publisher(self, client):
-        html = client.get("/galaxy").text
-        assert (
-            '<meta name="google-adsense-account" content="ca-pub-4628365603985976">'
-            in html
-        )
+def test_a_malformed_slot_id_renders_nothing(monkeypatch):
+    _clear_slots(monkeypatch)
+    monkeypatch.setenv("LIKES999_ADSENSE_SLOT_GALAXY_TOP", "not-a-slot")
+    assert adsense.slot_id("griid_galaxy_top") == ""
+    assert adsense.slot_html("griid_galaxy_top", nonce="n1") == ""
 
 
-class TestCsp:
-    def test_the_five_pages_allow_the_adsense_hosts(self, client):
-        for path in PAGES:
-            csp = client.get(path).headers["content-security-policy"]
-            assert "pagead2.googlesyndication.com" in csp
-            assert "googleads.g.doubleclick.net" in csp
-            assert "frame-src" in csp
+def test_galaxy_top_slot_is_only_on_galaxy(monkeypatch, client):
+    _clear_slots(monkeypatch)
+    monkeypatch.setenv("LIKES999_ADSENSE_SLOT_GALAXY_TOP", "1234567890")
 
-    def test_a_page_without_ads_keeps_the_narrow_policy(self, client):
-        # ``/`` sirve la SPA, que ya traia el cargador de verificacion desde
-        # 0114466; la politica estrecha se comprueba en una pagina sin anuncio.
-        csp = client.get("/privacidad").headers["content-security-policy"]
-        assert "googlesyndication" not in csp
-        assert "doubleclick" not in csp
-        assert "frame-src" not in csp
-
-    def test_google_is_only_an_ad_frame_source(self, client):
-        # ``www.google.com`` sirve frames publicitarios, no scripts: no debe
-        # entrar en ``script-src`` ni abrir hosts que AdSense no usa.
-        csp = client.get("/galaxy").headers["content-security-policy"]
-        script_src = csp.split("script-src", 1)[1].split(";", 1)[0]
-        assert "www.google.com" not in script_src
-        assert "www.gstatic.com" not in csp
-        assert "www.google.com" in csp.split("frame-src", 1)[1].split(";", 1)[0]
-
-    def test_the_policy_is_per_response_not_global(self, client):
-        wide = client.get("/galaxy").headers["content-security-policy"]
-        narrow = client.get("/privacidad").headers["content-security-policy"]
-        assert wide != narrow
+    galaxy = client.get("/galaxy").text
+    consulta = client.get("/consulta").text
+    assert 'data-ad-slot="1234567890"' in galaxy
+    assert 'data-ad-slot="1234567890"' not in consulta
+    assert "Publicidad" in galaxy
 
 
-class TestAdsTxt:
-    def test_ads_txt_authorises_the_publisher(self, client):
-        response = client.get("/ads.txt")
-        assert response.status_code == 200
-        assert response.text.strip() == (
-            "google.com, pub-4628365603985976, DIRECT, f08c47fec0942fa0"
-        )
-        assert response.headers["content-type"].startswith("text/plain")
+def test_consulta_footer_slot_is_only_on_consulta(monkeypatch, client):
+    _clear_slots(monkeypatch)
+    monkeypatch.setenv("LIKES999_ADSENSE_SLOT_CONSULTA_FOOTER", "2234567890")
 
-    def test_ads_txt_is_not_a_404(self, client):
-        assert client.get("/ads.txt").status_code != 404
-
-    def test_ads_txt_is_derived_from_the_loader_publisher(self, client):
-        # Una sola fuente del publisher: cambiar ``ADSENSE_CLIENT`` mueve el
-        # cargador, la meta y ``/ads.txt`` a la vez.
-        assert client.get("/ads.txt").text.strip() == adsense.ads_txt_line()
-        assert adsense.ADSENSE_CLIENT.removeprefix("ca-") in adsense.ads_txt_line()
+    galaxy = client.get("/galaxy").text
+    consulta = client.get("/consulta").text
+    assert 'data-ad-slot="2234567890"' in consulta
+    assert 'data-ad-slot="2234567890"' not in galaxy
 
 
-class TestSlots:
-    def test_all_slots_are_off_by_default(self, client):
-        for path in PAGES:
-            html = client.get(path).text
-            assert "adsbygoogle=window.adsbygoogle" not in html
-            assert 'data-ad-slot=' not in html
+def test_comunidad_footer_slot_is_only_on_comunidad(monkeypatch, client):
+    _clear_slots(monkeypatch)
+    monkeypatch.setenv("LIKES999_ADSENSE_SLOT_COMUNIDAD_FOOTER", "3234567890")
 
-    def test_enabling_one_slot_does_not_enable_the_others(self, client, monkeypatch):
-        monkeypatch.setenv("LIKES999_ADSENSE_SLOT_GALAXY_TOP", "1234567890")
-        galaxy = client.get("/galaxy").text
-        consulta = client.get("/consulta").text
-        comunidad = client.get("/comunidad").text
-        assert 'data-ad-slot="1234567890"' in galaxy
-        assert 'data-ad-slot="1234567890"' not in consulta
-        assert 'data-ad-slot="1234567890"' not in comunidad
-
-    def test_each_placement_lands_on_its_own_page(self, client, monkeypatch):
-        monkeypatch.setenv("LIKES999_ADSENSE_SLOT_CONSULTA_FOOTER", "2234567890")
-        monkeypatch.setenv("LIKES999_ADSENSE_SLOT_COMUNIDAD_FOOTER", "3234567890")
-        monkeypatch.setenv("LIKES999_ADSENSE_SLOT_DIRECTORIO_FOOTER", "4234567890")
-        consulta = client.get("/consulta").text
-        comunidad = client.get("/comunidad").text
-        directorio = client.get("/directorio").text
-        assert 'data-ad-slot="2234567890"' in consulta
-        assert 'data-ad-slot="3234567890"' in comunidad
-        assert 'data-ad-slot="4234567890"' in directorio
-        assert 'data-ad-slot="2234567890"' not in comunidad
-        assert 'data-ad-slot="4234567890"' not in consulta
-
-    def test_a_malformed_slot_id_is_ignored(self, client, monkeypatch):
-        for bad in ("abc", "12", "<script>", "123456789012345678901234567890"):
-            monkeypatch.setenv("LIKES999_ADSENSE_SLOT_GALAXY_TOP", bad)
-            html = client.get("/galaxy").text
-            assert 'data-ad-slot=' not in html
-
-    def test_the_unit_is_labelled_and_in_flow(self, client, monkeypatch):
-        monkeypatch.setenv("LIKES999_ADSENSE_SLOT_GALAXY_TOP", "1234567890")
-        html = client.get("/galaxy").text
-        unit = html[html.index('class="adslot adsense-slot"') :]
-        unit = unit[: unit.index("</aside>")]
-        assert "Publicidad" in unit
-        assert "position:fixed" not in unit
-        assert "position:sticky" not in unit
-        assert "z-index" not in unit
+    comunidad = client.get("/comunidad").text
+    galaxy = client.get("/galaxy").text
+    assert 'data-ad-slot="3234567890"' in comunidad
+    assert 'data-ad-slot="3234567890"' not in galaxy
 
 
-class TestHelpers:
-    def test_allowed_paths_are_exact(self):
-        assert adsense.allowed_path("/galaxy")
-        assert adsense.allowed_path("/galaxy/")
-        assert adsense.allowed_path("/consulta")
-        assert not adsense.allowed_path("/galaxy/algo")
-        assert not adsense.allowed_path("/")
+def test_directorio_footer_slot_renders_on_directorio(monkeypatch, client):
+    _clear_slots(monkeypatch)
+    monkeypatch.setenv("LIKES999_ADSENSE_SLOT_DIRECTORIO_FOOTER", "4234567890")
 
-    def test_the_publisher_is_public_not_a_secret(self):
-        assert adsense.ADSENSE_CLIENT.startswith("ca-pub-")
-        assert "?" in adsense.ADSENSE_SCRIPT_URL
+    response = client.get("/directorio")
+    assert response.status_code == 200
+    assert 'data-ad-slot="4234567890"' in response.text
+    assert "Publicidad" in response.text
+
+
+def test_galaxy_result_slot_renders_on_submission_page(monkeypatch):
+    _clear_slots(monkeypatch)
+    monkeypatch.setenv("LIKES999_ADSENSE_SLOT_GALAXY_RESULT", "5234567890")
+
+    from app import galaxy_web
+
+    html = galaxy_web.submission_page(
+        uid="123456789",
+        region="BR",
+        status="solicitado",
+        likes_before=None,
+        likes_after=None,
+        likes_added=None,
+        created_at="2026-01-01T00:00:00",
+        confirmed=False,
+        nonce="n1",
+    )
+    assert 'data-ad-slot="5234567890"' in html
+    assert 'nonce="n1"' in html
+    assert "Publicidad" in html
+    unit = adsense.slot_html("griid_galaxy_result", nonce="n1")
+    assert "position:fixed" not in unit
+    assert "z-index" not in unit
+    assert adsense.ADSENSE_SCRIPT_URL in html
+
+
+def test_galaxy_submission_is_an_adsense_path():
+    assert adsense.allowed_path("/galaxy/solicitud") is True
+
+
+def test_adsense_paths_are_exactly_the_five_placements():
+    assert {path for path in adsense._ADSENSE_PATHS} == {
+        "/galaxy",
+        "/galaxy/solicitud",
+        "/consulta",
+        "/comunidad",
+        "/directorio",
+    }
+    for path in (
+        "/explorar",
+        "/perfiles",
+        "/soporte",
+        "/buscar",
+        "/herramientas",
+        "/v2",
+        "/v2/explorar",
+        "/u/123",
+    ):
+        assert adsense.allowed_path(path) is False, path

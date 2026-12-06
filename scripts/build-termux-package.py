@@ -28,6 +28,7 @@ OUT = DIST / "LIKES999-termux-portal.zip"
 #: the API surface are absent, not merely unreachable.
 APP_MODULES = [
     "app/__init__.py",
+    "app/adsense.py",
     "app/banners.py",
     "app/brand.py",
     "app/chrome.py",

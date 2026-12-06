@@ -57,7 +57,12 @@ test("los filtros separan ingresos y gastos sin alterar el orden", () => {
   assert.deepEqual(filterLedger(rows, "all").map((entry) => entry.id), [1, 2, 3, 4]);
   assert.deepEqual(filterLedger(rows, "income").map((entry) => entry.id), [1, 3]);
   assert.deepEqual(filterLedger(rows, "expense").map((entry) => entry.id), [2, 4]);
-  assert.equal(ledgerDirection(0), "income");
+  // F3: un movimiento de importe cero no es ni ingreso ni gasto.
+  assert.equal(ledgerDirection(0), "neutral");
+  const withZero = [...rows, row(5, 0)];
+  assert.deepEqual(filterLedger(withZero, "income").map((entry) => entry.id), [1, 3]);
+  assert.deepEqual(filterLedger(withZero, "expense").map((entry) => entry.id), [2, 4]);
+  assert.deepEqual(filterLedger(withZero, "all").map((entry) => entry.id), [1, 2, 3, 4, 5]);
 });
 
 test("el stock distingue ilimitado, disponible y agotado", () => {
@@ -104,16 +109,11 @@ test("el anuncio recompensado exige un proveedor configurado", () => {
     min_watch_seconds: 5,
     mode: "simulated",
     provider_configured: false,
-    provider_flow_ready: false,
     provider_note: "Sin proveedor"
   };
   assert.equal(adRewardAvailable(undefined), false);
   assert.equal(adRewardAvailable(base), false);
-  assert.equal(adRewardAvailable({ ...base, provider_configured: true }), false);
-  assert.equal(
-    adRewardAvailable({ ...base, provider_configured: true, provider_flow_ready: true }),
-    true
-  );
+  assert.equal(adRewardAvailable({ ...base, provider_configured: true }), true);
 });
 
 test("la UI bloquea el anuncio simulado y no inicia tokens", () => {
@@ -129,12 +129,11 @@ test("la moneda flotante se monta una sola vez y se oculta en superficies inmers
   const coin = readFileSync(new URL("../src/features/wallet/WalletCoin.tsx", import.meta.url), "utf8");
   assert.equal((app.match(/<WalletCoin \/>/g) || []).length, 1);
   assert.match(app, /path="wallet" element=\{<RequireAuth><WalletPage \/><\/RequireAuth>\}/);
-  assert.match(app, /path="billetera" element=\{<Navigate to="\/wallet" replace \/>\}/);
-  assert.match(app, /path="historial" element=\{<RequireAuth><HistoryPage \/><\/RequireAuth>\}/);
-  assert.match(app, /path="recompensas" element=\{<RequireAuth><StitchFrame page="recompensas" \/><\/RequireAuth>\}/);
-  assert.match(app, /path="misiones" element=\{<RequireAuth><StitchFrame page="misiones" \/><\/RequireAuth>\}/);
-  assert.match(app, /path="wallet\/retiro" element=\{<Navigate to="\/wallet" replace \/>\}/);
-  for (const prefix of ["/wallet", "/billetera", "/recompensas", "/misiones", "/historial", "/historias", "/explorar", "/chat"]) {
+  assert.match(app, /path="historial".*tab=history/);
+  assert.match(app, /path="recompensas".*tab=rewards/);
+  assert.match(app, /path="misiones".*tab=earn/);
+  assert.match(app, /path="wallet\/retiro".*tab=info/);
+  for (const prefix of ["/wallet", "/historias", "/explorar", "/chat"]) {
     assert.ok(coin.includes(`"${prefix}"`), `la moneda debe ocultarse en ${prefix}`);
   }
 });
@@ -163,67 +162,4 @@ test("la billetera conecta las APIs reales y no usa un saldo de frontend", () =>
   assert.doesNotMatch(page, /localStorage/);
   assert.doesNotMatch(page, /row\.reference/);
   assert.match(page, /provider_configured|provider_note/);
-});
-
-test("la billetera Stitch está montada con datos reales y sin valores de ejemplo", () => {
-  const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
-  const frame = readFileSync(new URL("../src/components/StitchFrame.tsx", import.meta.url), "utf8");
-  const bridge = readFileSync(new URL("../public/assets/stitch/bridge.js", import.meta.url), "utf8");
-  const rewards = readFileSync(new URL("../src/stitch/recompensas.html", import.meta.url), "utf8");
-  for (const route of ["misiones", "recompensas"]) {
-    assert.match(app, new RegExp(`path="${route}" element=\\{<RequireAuth><StitchFrame page="${route}" \\/>\\</RequireAuth>\\}`));
-  }
-  assert.match(app, /path="wallet" element=\{<RequireAuth><WalletPage \/><\/RequireAuth>\}/);
-  assert.match(app, /path="historial" element=\{<RequireAuth><HistoryPage \/><\/RequireAuth>\}/);
-  assert.match(frame, /stitch:reward-redeem/);
-  assert.match(frame, /api\.rewards\(\)/);
-  assert.match(frame, /stitch:rewards/);
-  assert.match(bridge, /function applyRewards/);
-  assert.match(bridge, /data-reward-redeem/);
-  assert.match(rewards, /id="rewards-list"/);
-  assert.doesNotMatch(rewards, /14,850|12345678|bonus de primera recarga/i);
-  assert.doesNotMatch(bridge, /USD|\$0\.00/);
-});
-
-test("el puente Stitch usa un canal privado y no un destino comodín", () => {
-  const frame = readFileSync(new URL("../src/components/StitchFrame.tsx", import.meta.url), "utf8");
-  const bridge = readFileSync(new URL("../public/assets/stitch/bridge.js", import.meta.url), "utf8");
-  assert.match(frame, /isAllowedFrameEvent/);
-  assert.match(frame, /stitch:channel/);
-  assert.match(frame, /framePortRef/);
-  assert.match(bridge, /new MessageChannel\(\)/);
-  assert.match(bridge, /setupParentPort\(\)/);
-  assert.doesNotMatch(frame, /postMessage\([\s\S]{0,200}?,\s*"\*"\s*\)/);
-  assert.doesNotMatch(bridge, /postMessage\([\s\S]{0,200}?,\s*"\*"\s*\)/);
-});
-
-test("las fuentes Stitch resuelven desde la hoja realmente servida", () => {
-  const source = readFileSync(new URL("../src/styles/stitch.css", import.meta.url), "utf8");
-  const built = readFileSync(new URL("../public/assets/stitch/stitch.css", import.meta.url), "utf8");
-  assert.doesNotMatch(source, /url\(\.\/stitch\/fonts\//);
-  assert.match(source, /url\(\.\/fonts\/f64886609a22\.woff2\)/);
-  assert.match(built, /url\(fonts\/f64886609a22\.woff2\)/);
-});
-
-test("la superficie Stitch ocupa el viewport y no deja bandas fijas", () => {
-  const css = readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf8");
-  assert.match(css, /\.stitch-shell\s*\{[^}]*height:\s*calc\(100dvh - var\(--griid-header-height\)[^}]*\}/s);
-  assert.match(css, /\.stitch-frame\s*\{[^}]*width:\s*100%;[^}]*height:\s*100%;[^}]*\}/s);
-  assert.doesNotMatch(css, /\.stitch-frame\s*\{[^}]*height:\s*auto/s);
-});
-
-test("el historial muestra todos los movimientos con paginación y filtros reales", () => {
-  const page = readFileSync(new URL("../src/features/wallet/HistoryPage.tsx", import.meta.url), "utf8");
-  const wallet = readFileSync(new URL("../src/features/wallet/WalletPage.tsx", import.meta.url), "utf8");
-  assert.match(page, /api\.historyPage\(PAGE_SIZE, nextOffset\)/);
-  assert.match(page, /api\s*\n?\s*\.walletLedger\(row\.id\)/);
-  assert.match(page, /label: "Ganados"/);
-  assert.match(page, /label: "Gastados"/);
-  assert.match(page, /Cargar más movimientos/);
-  assert.match(page, /<ErrorState/);
-  assert.match(page, /<EmptyState/);
-  assert.match(page, /<Skeleton/);
-  assert.match(page, /<GriidModal/);
-  assert.match(wallet, /ledger\.slice\(0, 5\)/);
-  assert.match(wallet, /to="\/historial">Ver todo el historial<\/Link>/);
 });

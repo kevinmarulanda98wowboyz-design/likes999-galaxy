@@ -34,7 +34,7 @@ Honesty rules the markup and the script both enforce
 
 from __future__ import annotations
 
-from . import chrome
+from . import adsense, chrome
 from .domain import MAX_LIKES_PER_REQUEST
 from .html import esc
 
@@ -69,6 +69,7 @@ def submission_page(
     nickname: str = "",
     requests_today: int = 0,
     requests_limit: int = 0,
+    nonce: str = "",
 ) -> str:
     """Result of a likes request submitted from the premium console.
 
@@ -215,7 +216,11 @@ def submission_page(
         )
 
     return (
-        _head(headline, body_attrs=' data-noir="consulta"')
+        _head(
+            headline,
+            body_attrs=' data-noir="consulta"',
+            include_adsense=True,
+        )
         + _header(active="likes")
         + '<div class="wrap">'
         + '<section class="resultcard">'
@@ -238,11 +243,11 @@ def submission_page(
         + f'<span>Fecha <b>{esc(created_at) or "no disponible"}</b></span>'
         + "</div>"
         + "</section>"
+        + adsense.slot_html("griid_galaxy_result", nonce=nonce)
         + tracking_block
         + '<div class="panel"><a class="btn sec" href="/">Volver al inicio</a> '
         '<a class="btn sec" href="/portal/consulta" style="margin-left:8px">Consultar estado</a>'
         "</div></div>"
-        + chrome.adsense_slot("griid_galaxy_result")
         + _footer()
         + "</body></html>"
     )

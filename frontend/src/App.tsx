@@ -33,9 +33,8 @@ import { RightsPage } from "./griid/pages/Rights";
 import { PostDetailPage } from "./griid/pages/PostDetail";
 import { DesignSystemShowcase } from "./features/design-system/ShowcasePage";
 import { BoostPage } from "./features/boost/BoostPage";
-import { WalletCoin } from "./features/wallet/WalletCoin";
 import { WalletPage } from "./features/wallet/WalletPage";
-import { HistoryPage } from "./features/wallet/HistoryPage";
+import { WalletCoin } from "./features/wallet/WalletCoin";
 import { useSession } from "./lib/session";
 import "./styles/app.css";
 
@@ -126,17 +125,17 @@ export default function App() {
             <Route path="perfil/referidos" element={<StitchFrame page="perfil-referidos" />} />
             <Route path="perfil/referidos/:id" element={<StitchFrame page="detalle-referido" />} />
 
-            <Route path="recompensas" element={<RequireAuth><StitchFrame page="recompensas" /></RequireAuth>} />
-            <Route path="recompensas/catalogo" element={<Navigate to="/recompensas" replace />} />
-            <Route path="misiones" element={<RequireAuth><StitchFrame page="misiones" /></RequireAuth>} />
+            <Route path="recompensas" element={<Navigate to="/wallet?tab=rewards" replace />} />
+            <Route path="recompensas/catalogo" element={<Navigate to="/wallet?tab=rewards" replace />} />
+            <Route path="misiones" element={<Navigate to="/wallet?tab=earn" replace />} />
             <Route path="planes" element={<RedirectWithSearch to="/planes/vip" />} />
             <Route path="planes/vip" element={<ServicesHubPage initialTab="vip" />} />
             <Route path="planes/elite/checkout" element={<StitchFrame page="checkout-elite" />} />
             <Route path="planes/elite/confirmacion" element={<StitchFrame page="pago-vip" />} />
             <Route path="wallet" element={<RequireAuth><WalletPage /></RequireAuth>} />
             <Route path="billetera" element={<Navigate to="/wallet" replace />} />
-            <Route path="wallet/retiro" element={<Navigate to="/wallet" replace />} />
-            <Route path="historial" element={<RequireAuth><HistoryPage /></RequireAuth>} />
+            <Route path="wallet/retiro" element={<Navigate to="/wallet?tab=info" replace />} />
+            <Route path="historial" element={<Navigate to="/wallet?tab=history" replace />} />
             <Route path="notificaciones" element={<RequireAuth><StitchFrame page="notificaciones" /></RequireAuth>} />
             <Route path="notificaciones/centro" element={<RedirectWithSearch to="/notificaciones" />} />
             <Route path="novedades" element={<StitchFrame page="novedades" />} />

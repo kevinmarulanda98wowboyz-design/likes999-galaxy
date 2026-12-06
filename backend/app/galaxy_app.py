@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import chrome
+from . import adsense, chrome
 from .ads import ad_unit_html, ads_ready
 from .banners import official_banner, slot_html, social_bar_html
 from .config import settings
@@ -2221,6 +2221,11 @@ var adCancel=$("ad-cancel");
 # --------------------------------------------------------------------------- #
 # Montaje
 # --------------------------------------------------------------------------- #
+def _slot_block(html: str, *, wrapper: str) -> str:
+    """Wrap a manual ad unit in the page's content width; no unit, no wrapper."""
+    return f'<div class="{wrapper}">{html}</div>' if html else ""
+
+
 def app_shell(
     *,
     nonce: str,
@@ -2244,6 +2249,7 @@ def app_shell(
     social: dict | None = None,
     recent: list[dict] | None = None,
     missions_data: dict | None = None,
+    page: str = "galaxy",
 ) -> str:
     """Devuelve el documento completo de la consola movil (``/``).
 
@@ -2264,13 +2270,6 @@ def app_shell(
         from . import hall_of_fame_page as _hof
 
         hof_video_script = _hof.hall_of_fame_video_script(nonce)
-    # Cada espacio manual pertenece a una sola ruta. El middleware ya apago el
-    # cargador fuera de las cinco permitidas; aqui solo se elige el espacio.
-    path = chrome.active_path()
-    top_slot = chrome.adsense_slot("griid_galaxy_top") if path == "/galaxy" else ""
-    consulta_slot = (
-        chrome.adsense_slot("griid_consulta_footer") if path == "/consulta" else ""
-    )
     return (
         '<!doctype html><html lang="es"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1.0, '
@@ -2286,12 +2285,13 @@ def app_shell(
         'Fire por UID: nombre, nivel, rango BR y CS, region y equipamiento.">'
         '<meta property="og:type" content="website">'
         + chrome.build_meta()
-        + chrome.adsense_head()
         + "<title>GRIID.online — Consola UID</title>"
         # Una sola hoja para todo el sitio: la premium (armazon, paleta,
         # componentes) y encima la de la consola, ya con ambito. Una unica
         # etiqueta <style>, como exige la CSP y como el resto de superficies.
-        f"<style>{chrome.PREMIUM_STYLE}{CONSOLE_CSS}</style></head>"
+        f"<style>{chrome.PREMIUM_STYLE}{CONSOLE_CSS}</style>"
+        + adsense.script_tag(nonce=nonce)
+        + "</head>"
         f'<body data-shell="app" data-noir="home" data-source="{esc(mode)}" '
         f'data-real="{"1" if is_real_source else "0"}" '
         f'data-source-key="{esc(source_key)}" '
@@ -2304,7 +2304,12 @@ def app_shell(
             user=user,
             unread=unread,
         )
-        + top_slot
+        + _slot_block(
+            adsense.slot_html("griid_galaxy_top", nonce=nonce)
+            if page == "galaxy"
+            else "",
+            wrapper="wrap-app",
+        )
         + '<main id="app">'
         # La cinta solo tiene sentido para quien aun no tiene cuenta: a un
         # usuario con sesion invitarlo a registrarse seria un mensaje falso.
@@ -2324,10 +2329,15 @@ def app_shell(
             provider_available=provider_available,
             signed_in=signed_in,
         )
+        + _slot_block(
+            adsense.slot_html("griid_consulta_footer", nonce=nonce)
+            if page == "consulta"
+            else "",
+            wrapper="wrap-app",
+        )
         + "</main>"
         + _tabbar()
         + notice
-        + consulta_slot
         + chrome.footer(tabdock_bar=False)
         + _modals(nonce=nonce)
         + _notif_panel(notifications=notifications, csrf=csrf)

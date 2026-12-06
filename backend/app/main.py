@@ -441,31 +441,35 @@ def _csp_header(nonce: str, *, include_adsense: bool = False) -> str:
     ``img-src`` and ``frame-src``. With ads off — the default — those sets are
     unchanged, so the policy stays ``default-src 'none'`` for every remote host.
 
-    ``include_adsense`` adds the AdSense hosts for the five public pages that
-    carry a manual placement. It is decided per request from the path, never
-    globally: a page without the loader keeps the narrow policy.
+    AdSense is separate from Adsterra. Its loader is only emitted on public
+    content paths, and only those responses get the three Google ad hosts. The
+    nonce still authorises our inline script, so the policy never needs
+    ``unsafe-inline``.
     """
     ad = ads.ad_origins()
-    adsense_csp = adsense.ADSENSE_CSP if include_adsense else {}
+    ad_sources = adsense.ADSENSE_CSP_SOURCES if include_adsense else ()
     img_base = "'self' data: https://cdn.jsdelivr.net"
     connect_base = "'self'"
 
-    def merge(directive: str) -> str:
-        parts = [ad.get(directive, ""), " ".join(adsense_csp.get(directive, ()))]
-        return " ".join(part for part in parts if part).strip()
-
     def src(directive: str, base: str) -> str:
-        extra = merge(directive)
-        return f"{base} {extra}".strip() if extra else base
+        parts = [base]
+        if ad.get(directive):
+            parts.append(ad[directive])
+        if ad_sources and directive in {"script-src", "img-src", "connect-src"}:
+            parts.extend(ad_sources)
+        return " ".join(dict.fromkeys(part for part in parts if part))
 
-    script_extra = merge("script-src")
-    script_part = (" " + script_extra) if script_extra else ""
-    frame_extra = merge("frame-src")
-    frame_part = f"; frame-src {frame_extra}" if frame_extra else ""
+    script_extra = (" " + ad["script-src"]) if ad.get("script-src") else ""
+    if ad_sources:
+        script_extra += " " + " ".join(ad_sources)
+    frame_parts = [ad["frame-src"]] if ad.get("frame-src") else []
+    if ad_sources:
+        frame_parts.extend(ad_sources)
+    frame_part = f"; frame-src {' '.join(dict.fromkeys(frame_parts))}" if frame_parts else ""
 
     return (
         "default-src 'none'; "
-        f"script-src 'nonce-{nonce}'{script_part}; "
+        f"script-src 'nonce-{nonce}'{script_extra}; "
         "style-src 'unsafe-inline'; "
         "font-src 'self'; "
         f"img-src {src('img-src', img_base)}; "
@@ -502,7 +506,6 @@ async def _security_headers(request: Request, call_next):
     include_adsense = bool(
         url is not None and adsense.allowed_path(getattr(url, "path", ""))
     )
-    chrome.set_adsense(include_adsense, nonce)
     # Los ids de los SVG (avatares, insignias) llevan un contador por proceso
     # para no repetirse dentro de una pagina. Se reinicia aqui, en el unico
     # punto por el que pasa toda peticion, para que dos respuestas de la misma
@@ -516,6 +519,7 @@ async def _security_headers(request: Request, call_next):
         if name not in response.headers:
             response.headers[name] = value
     if "Content-Security-Policy" not in response.headers:
+        include_adsense = adsense.allowed_path(getattr(url, "path", "") if url else "")
         response.headers["Content-Security-Policy"] = _csp_header(
             nonce, include_adsense=include_adsense
         )
@@ -573,20 +577,6 @@ def admin_read_guard(
 # --------------------------------------------------------------------------- #
 # Public
 # --------------------------------------------------------------------------- #
-@app.get("/ads.txt", response_class=Response, include_in_schema=False)
-def ads_txt() -> Response:
-    """Authorized digital sellers file for the AdSense publisher account.
-
-    Served by the app, not as a static file, so it cannot drift from the
-    publisher id in ``app.adsense`` and cannot be missed by a deploy that only
-    copies ``backend/``. Google reads this exact line to authorize sellers.
-    """
-    return Response(
-        content=adsense.ads_txt_line() + "\n",
-        media_type="text/plain; charset=utf-8",
-    )
-
-
 @app.get("/robots.txt", response_class=Response, include_in_schema=False)
 def robots_txt() -> Response:
     """Crawler policy for the public site.
@@ -611,6 +601,17 @@ def robots_txt() -> Response:
         "Disallow: /openapi.json\n"
     )
     return Response(content=body, media_type="text/plain; charset=utf-8")
+
+
+@app.get("/ads.txt", response_class=Response, include_in_schema=False)
+def ads_txt() -> Response:
+    """Authorized digital sellers file for the AdSense publisher account."""
+    return Response(
+        content=(
+            "google.com, pub-4628365603985976, DIRECT, f08c47fec0942fa0\n"
+        ),
+        media_type="text/plain; charset=utf-8",
+    )
 
 
 @app.get("/health", response_model=HealthOut)
@@ -3021,6 +3022,7 @@ def public_profile_page(
         galaxy_app.app_shell(
             nonce=getattr(request.state, "csp_nonce", ""),
             user=_user_chip(request, session),
+            page="consulta",
             **_galaxy_uid_form(request),
         )
     )
@@ -3212,6 +3214,7 @@ def profiles_directory(
             csrf=csrf_token(token) if token else "",
             notifications=bell,
             unread=unread,
+            nonce=getattr(getattr(request, "state", None), "csp_nonce", ""),
         )
     )
 
@@ -5136,6 +5139,7 @@ def galaxy_submit_endpoint(
                 created_at="",
                 confirmed=False,
                 rejection_reason=exc.message,
+                nonce=getattr(getattr(request, "state", None), "csp_nonce", ""),
             ),
             status_code=exc.status_code,
         )
@@ -5173,6 +5177,7 @@ def galaxy_submit_endpoint(
             nickname=_nickname_for(row.uid),
             requests_today=public_portal.count_accepted_today(session, row.uid),
             requests_limit=settings.max_requests_per_uid_per_day,
+            nonce=getattr(getattr(request, "state", None), "csp_nonce", ""),
         )
     )
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import {
   api,
   type HistoryPayload,
@@ -38,13 +38,14 @@ import {
 } from "./walletMath";
 import styles from "./Wallet.module.css";
 
-type WalletTab = "overview" | "earn" | "rewards" | "info";
+type WalletTab = "overview" | "earn" | "rewards" | "history" | "info";
 type AdStage = "idle" | "starting" | "playing" | "claiming" | "done" | "error";
 
 const TABS: Array<{ id: WalletTab; label: string }> = [
   { id: "overview", label: "Resumen" },
   { id: "earn", label: "Ganar" },
   { id: "rewards", label: "Recompensas" },
+  { id: "history", label: "Historial" },
   { id: "info", label: "Información" }
 ];
 
@@ -231,7 +232,7 @@ function LedgerList({ rows }: { rows: LedgerRow[] }) {
             </span>
             <div className={styles.ledgerCopy}>
               <strong>{ledgerLabel(row.reason)}</strong>
-              <small>{formatDateTime(row.created_at)} · Saldo: {formatCredits(row.balance_after)} G</small>
+              <small>{formatDateTime(row.created_at)} · Saldo después: {formatCredits(row.balance_after)} G</small>
             </div>
             <strong className={income ? styles.amountIn : neutral ? "" : styles.amountOut}>
               {income ? "+" : ""}{formatCredits(row.amount)} G
@@ -501,7 +502,7 @@ export function WalletPage() {
             <div className={styles.quickGrid}>
               <button type="button" className={styles.quickCard} onClick={() => setTab("earn")}>
                 <span className={styles.quickIcon}><Icon name="play_circle" size={22} /></span>
-                <span><strong>Anuncio recompensado</strong><small>{ad ? (adAvailable ? `${formatCredits(ad.reward_credits)} G · ${ad.remaining_today} restantes hoy` : "No disponible: falta proveedor o reproductor autorizado") : "Consultando disponibilidad…"}</small></span>
+                <span><strong>Anuncio recompensado</strong><small>{ad ? (adAvailable ? `${formatCredits(ad.reward_credits)} G · ${ad.remaining_today} restantes hoy` : "No disponible: falta proveedor autorizado") : "Consultando disponibilidad…"}</small></span>
                 <Icon name="chevron_right" size={18} />
               </button>
               <button type="button" className={styles.quickCard} onClick={() => setTab("earn")}>
@@ -514,20 +515,20 @@ export function WalletPage() {
                 <span><strong>Catálogo de recompensas</strong><small>{rewards ? `${rewards.items.length} disponibles` : "Consultando catálogo…"}</small></span>
                 <Icon name="chevron_right" size={18} />
               </button>
-              <Link className={styles.quickCard} to="/historial">
+              <button type="button" className={styles.quickCard} onClick={() => setTab("history")}>
                 <span className={styles.quickIcon}><Icon name="receipt_long" size={22} /></span>
                 <span><strong>Historial real</strong><small>Ingresos, gastos y solicitudes</small></span>
                 <Icon name="chevron_right" size={18} />
-              </Link>
+              </button>
             </div>
             <div className={styles.sectionHead}>
               <div>
                 <span className={styles.eyebrow}>Actividad</span>
                 <h3>Últimos movimientos</h3>
               </div>
-              <Link className={styles.linkButton} to="/historial">Ver todo el historial</Link>
+              <button type="button" className={styles.linkButton} onClick={() => setTab("history")}>Ver todo</button>
             </div>
-            <LedgerList rows={ledger.slice(0, 5)} />
+            <LedgerList rows={ledger.slice(0, 6)} />
           </section>
         ) : null}
 
@@ -556,7 +557,7 @@ export function WalletPage() {
               </p>
               {ad && !adAvailable ? (
                 <p className={styles.warning} role="status">
-                  La publicidad recompensada todavía no está disponible. No se emiten tokens ni se acreditan créditos hasta que el proveedor y su reproductor estén autorizados y verificados.
+                  La publicidad recompensada todavía no está disponible. No se emiten tokens ni se acreditan créditos hasta que exista un proveedor real autorizado.
                 </p>
               ) : null}
               <div className={styles.adMeta}>
@@ -637,6 +638,42 @@ export function WalletPage() {
             ) : (
               <p className={styles.emptyInline}>Todavía no has canjeado ninguna recompensa.</p>
             )}
+          </section>
+        ) : null}
+
+        {tab === "history" ? (
+          <section className={styles.section} aria-labelledby="wallet-history-title">
+            <div className={styles.sectionHead}>
+              <div>
+                <span className={styles.eyebrow}>Datos del backend</span>
+                <h2 id="wallet-history-title">Historial</h2>
+              </div>
+              <span className={styles.balancePill}>{formatCredits(balance)} G</span>
+            </div>
+            <div className={styles.filterBar} role="group" aria-label="Filtrar movimientos">
+              {(["all", "income", "expense"] as LedgerFilter[]).map((filter) => (
+                <button
+                  key={filter}
+                  type="button"
+                  className={`${styles.filter} ${historyFilter === filter ? styles.filterActive : ""}`.trim()}
+                  onClick={() => setHistoryFilter(filter)}
+                  aria-pressed={historyFilter === filter}
+                >
+                  {filter === "all" ? "Todos" : filter === "income" ? "Ingresos" : "Gastos"}
+                </button>
+              ))}
+            </div>
+            {historyQuery.isError ? (
+              <p className={styles.warning}>No se pudieron cargar las solicitudes; los movimientos del monedero siguen abajo.</p>
+            ) : null}
+            <LedgerList rows={filteredLedger} />
+            <div className={styles.sectionHead}>
+              <div>
+                <span className={styles.eyebrow}>Solicitudes de likes</span>
+                <h3>Actividad de la cuenta</h3>
+              </div>
+            </div>
+            <RequestList history={history} />
           </section>
         ) : null}
 

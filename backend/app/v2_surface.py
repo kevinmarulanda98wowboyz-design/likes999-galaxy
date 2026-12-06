@@ -19,23 +19,18 @@ ROOT = _HERE.parents[1] if (_HERE.parents[1] / "frontend" / "dist").exists() els
 DIST = ROOT / "frontend" / "dist"
 ASSETS = DIST / "assets"
 
-#: Loader oficial de AdSense: verifica la propiedad de ``griid.online``. No se
-#: declara ninguna unidad ni auto-ads, asi que solo se abre el host del loader.
-#: Los hosts de frames publicitarios siguen cerrados.
-ADSENSE_SCRIPT_ORIGIN = "https://pagead2.googlesyndication.com"
-
 V2_CSP = (
     "default-src 'self'; "
-    f"script-src 'self' {ADSENSE_SCRIPT_ORIGIN}; "
+    "script-src 'self'; "
     "style-src 'self' 'unsafe-inline'; "
-    f"img-src 'self' data: blob: {ADSENSE_SCRIPT_ORIGIN}; "
+    "img-src 'self' data: blob:; "
     "font-src 'self'; "
     # El visor reproduce el preview de musica de Uncommon Ear. Se abre solo ese
     # host exacto; el audio no se descarga ni se mezcla en el servidor.
     "media-src 'self' https://media.uncommonear.com; "
-    f"connect-src 'self' {ADSENSE_SCRIPT_ORIGIN}; "
+    "connect-src 'self'; "
     "form-action 'self'; "
-    f"frame-src 'self' {ADSENSE_SCRIPT_ORIGIN}; "
+    "frame-src 'self'; "
     "base-uri 'self'; "
     "frame-ancestors 'none'"
 )

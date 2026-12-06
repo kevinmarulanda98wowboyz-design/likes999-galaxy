@@ -344,8 +344,20 @@ def _send_panel(
     likes = int(settings.send_likes)
     sends = int(user.get("sends_today", 0))
     limit = int(settings.max_sends_per_day)
+    delivery_ready, delivery_why = _delivery_gate()
 
-    if can_send:
+    if not delivery_ready:
+        # T-18: sin entrega posible el boton no invita a pagar nada.
+        action = (
+            '<span class="btn off" role="button" aria-disabled="true">'
+            "Entrega no disponible</span>"
+        )
+        status = (
+            '<p class="dim small" style="margin-top:10px" data-delivery="closed">'
+            f"Entrega no disponible: {esc(_delivery_reason(delivery_why))}. "
+            "No se cobrara ningun credito.</p>"
+        )
+    elif can_send:
         action = (
             '<button class="btn" type="submit">Enviar '
             f"{likes} likes por {cost} creditos</button>"
@@ -413,31 +425,37 @@ def _send_panel(
         "UID. No hace falta elegirla.</p>"
         f'<div style="margin-top:14px">{action}</div></form>'
         + status
-        + _delivery_mode_note()
+        + (_delivery_mode_note() if delivery_ready else "")
         + "</div>"
     )
 
 
-def _delivery_mode_note() -> str:
-    """Dice la verdad sobre la entrega: medida si hay pool, cerrada si no.
-
-    No es un rotulo fijo: depende de la puerta real del pool de medicion.
-    """
+def _delivery_gate() -> tuple[bool, str]:
+    """Puerta de entrega del pool (T-18). Fail-closed si falta cualquier pieza."""
     try:
         from .boost import pool_ready
 
-        allowed, _reason = pool_ready()
+        return pool_ready()
     except Exception:
-        allowed = False
-    if allowed:
-        return (
-            '<p class="dim2 small">Entrega real medida: se lee el contador del '
-            "perfil antes y despues y solo se confirma si sube. Si no sube, se "
-            "devuelven los creditos.</p>"
-        )
+        return (False, "sin_pool")
+
+
+def _delivery_reason(reason: object) -> str:
+    """Motivo legible, compartido con la app de ``/v2``."""
+    try:
+        from .boost import delivery_reason_text
+
+        return delivery_reason_text(reason)
+    except Exception:
+        return "la configuracion de entrega esta incompleta"
+
+
+def _delivery_mode_note() -> str:
+    """Explica la entrega medida. Solo se pinta cuando la puerta esta abierta."""
     return (
-        '<p class="dim2 small">Entrega no disponible: no hay proveedor '
-        "autorizado conectado. Ninguna solicitud se presentara como enviada.</p>"
+        '<p class="dim2 small">Entrega real medida: se lee el contador del '
+        "perfil antes y despues y solo se confirma si sube. Si no sube, se "
+        "devuelven los creditos.</p>"
     )
 
 

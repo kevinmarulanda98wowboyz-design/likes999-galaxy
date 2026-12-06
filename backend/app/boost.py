@@ -76,47 +76,87 @@ def pool_ready() -> tuple[bool, str]:
         return (False, f"sin_pool:{type(exc).__name__}")
 
 
+#: Motivo de la puerta -> frase que el usuario puede entender. Un codigo nuevo
+#: cae en un texto generico: nunca se presenta como si la entrega existiera.
+_REASON_TEXT: dict[str, str] = {
+    "despacho_deshabilitado": "el despacho esta apagado en este servidor",
+    "sin_clave_de_pool": "falta la clave del pool de invitados",
+    "sin_guests": "el pool no tiene cuentas disponibles ahora mismo",
+    "canario_rojo": "la prueba de entrega (canario) no esta en verde",
+    "cortacircuitos": "el pool se detuvo tras varios fallos seguidos",
+    "pool_bajo": "quedan muy pocas cuentas libres para aceptar pedidos",
+}
+
+
+def delivery_reason_text(reason: object) -> str:
+    """Frase legible del motivo de la puerta de entrega.
+
+    ``endpoint_pendiente:like,refresh`` se traduce nombrando lo que falta; el
+    resto sale del diccionario. Un codigo desconocido no se disfraza: se dice
+    que la configuracion esta incompleta.
+    """
+    text = str(reason or "").strip()
+    if text.startswith("endpoint_pendiente:"):
+        missing = ", ".join(p for p in text.split(":", 1)[1].split(",") if p)
+        return f"faltan endpoints por capturar ({missing})"
+    if text.startswith("sin_pool:"):
+        return "el pool de medicion no esta configurado"
+    return _REASON_TEXT.get(text, "la configuracion de entrega esta incompleta")
+
+
 def provider_state() -> dict:
     """What the dispatch gate is configured to do, in plain terms.
 
-    ``real_delivery`` requires both the global dry run off **and** an adapter
-    that the gate would actually let dispatch (``dispatch_allowed``): a name in
-    the settings is not authorization. Even then, a delivery is only shown as
-    confirmed when a measured counter backs it; the UI keeps that distinction
-    and this flag never replaces it.
+    ``real_delivery`` requires the global dry run off **and** a gate that would
+    actually let dispatch (``dispatch_allowed``): a name in the settings is not
+    authorization. ``delivery_ready`` is the stricter flag the UI uses to enable
+    the button: since T-18 nothing is charged when the pool cannot deliver, so
+    the button must not invite a payment that will be refused.
     """
     from . import public_portal
 
     name = str(settings.active_provider or "")
     dry = bool(settings.dry_run)
     authorized = public_portal.has_authorized_provider()
-    pool_ok, _pool_reason = pool_ready()
+    pool_ok, pool_reason = pool_ready()
     real = (not dry) and (authorized or pool_ok)
-    if dry:
-        note = (
-            "Modo simulado: la solicitud se registra y se cobra, pero no se "
-            "envia nada a Free Fire."
-        )
-    elif pool_ok:
+    ready = (not dry) and pool_ok
+
+    if ready:
         note = (
             "Entrega real medida: el pool de medicion despacha y el contador "
             "del perfil se lee antes y despues. Solo se marca confirmada si "
             "sube; si no sube, se devuelven los creditos."
         )
-    elif not authorized:
-        note = (
-            "No hay proveedor autorizado para entregar: la solicitud se "
-            "registra y se cobra, pero no se envia nada a Free Fire."
-        )
-    else:
+        reason = ""
+        delivery_note = ""
+    elif dry:
+        reason = "dry_run"
+        note = "Modo simulado: no se envia nada a Free Fire y no se cobra nada."
+        delivery_note = "Entrega no disponible: el servidor esta en modo simulado."
+    elif authorized:
+        # Hay contrato (camino del dinero), pero nada despacha todavia: el pool
+        # es el unico que entrega, asi que el boton sigue cerrado.
+        reason = str(pool_reason or "sin_pool")
         note = (
             "Proveedor autorizado. La entrega solo se marca confirmada cuando "
-            "el contador medido sube."
+            "el contador medido sube; el pool de medicion aun no puede entregar."
         )
+        delivery_note = f"Entrega no disponible: {delivery_reason_text(reason)}."
+    else:
+        reason = str(pool_reason or "sin_pool")
+        note = (
+            "No hay proveedor autorizado ni pool operativo: la solicitud se "
+            "rechaza sin cobrar creditos."
+        )
+        delivery_note = f"Entrega no disponible: {delivery_reason_text(reason)}."
     return {
         "name": name or "ninguno",
         "dry_run": dry,
         "real_delivery": real,
+        "delivery_ready": ready,
+        "delivery_reason": reason,
+        "delivery_note": delivery_note,
         "note": note,
     }
 
@@ -166,11 +206,13 @@ def send(
         uid=target,
         region=region,
         idempotency_key=idempotency_key,
+        require_delivery=True,
     )
 
 
 __all__ = [
     "HISTORY_LIMIT",
+    "delivery_reason_text",
     "detected_region",
     "pool_ready",
     "provider_state",

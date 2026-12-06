@@ -749,6 +749,9 @@ export type BoostProvider = {
   name: string;
   dry_run: boolean;
   real_delivery: boolean;
+  delivery_ready: boolean;
+  delivery_reason: string;
+  delivery_note: string;
   note: string;
 };
 

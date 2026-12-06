@@ -451,6 +451,7 @@ def send_likes(
     region: object,
     now: dt.datetime | None = None,
     idempotency_key: str = "",
+    require_delivery: bool = False,
 ) -> dict:
     """Execute one free send: charge 50 credits and request 80 likes.
 
@@ -484,6 +485,21 @@ def send_likes(
         if prior is not None and str(prior.actor or "") == f"user:{user.id}":
             return _result_for_request(
                 user, prior, cost=cost, likes=likes, replayed=True
+            )
+
+    if require_delivery:
+        # T-18: la puerta del pool se comprueba DESPUES del replay. Un reintento
+        # con la misma clave devuelve su resultado original aunque la puerta se
+        # haya cerrado; cobrar otra vez es lo unico que no puede pasar.
+        from .boost import delivery_reason_text, pool_ready
+
+        ready, why = pool_ready()
+        if not ready:
+            raise CreditError(
+                "entrega_no_disponible",
+                f"Entrega no disponible: {delivery_reason_text(why)}. "
+                "No se ha cobrado nada.",
+                409,
             )
 
     allowed, reason, remaining = can_send(user, now=moment)

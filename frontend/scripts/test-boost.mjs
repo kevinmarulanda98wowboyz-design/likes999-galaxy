@@ -23,7 +23,15 @@ const baseState = {
   cooldown_remaining: 0,
   can_send: true,
   reason: "",
-  provider: { name: "simulated", dry_run: true, real_delivery: false, note: "" },
+  provider: {
+    name: "ff-guests",
+    dry_run: false,
+    real_delivery: true,
+    delivery_ready: true,
+    delivery_reason: "",
+    delivery_note: "",
+    note: ""
+  },
   history: []
 };
 
@@ -206,4 +214,27 @@ test("a refunded unconfirmed send never reads as a delivery", () => {
   });
   assert.equal(headline.tone, "bad");
   assert.doesNotMatch(headline.title, /^entrega/i);
+});
+
+// T-18: sin entrega no se invita a pagar.
+test("T-18: puerta cerrada bloquea el envío con el motivo del servidor", () => {
+  const closed = {
+    ...baseState,
+    provider: {
+      ...baseState.provider,
+      dry_run: true,
+      real_delivery: false,
+      delivery_ready: false,
+      delivery_reason: "canario_rojo",
+      delivery_note: "Entrega no disponible: la prueba de entrega (canario) no está en verde."
+    }
+  };
+  const verdict = submitBlocked(closed, "123456789");
+  assert.equal(verdict.blocked, true);
+  assert.match(verdict.message, /canario/);
+});
+
+test("T-18: con la puerta abierta el botón no se bloquea", () => {
+  const verdict = submitBlocked(baseState, "123456789");
+  assert.equal(verdict.blocked, false);
 });

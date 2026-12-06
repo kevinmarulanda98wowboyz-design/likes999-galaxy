@@ -48,6 +48,13 @@ export function submitBlocked(
   busy = false
 ): { blocked: boolean; message: string } {
   if (busy) return { blocked: true, message: "" };
+  if (!state.provider.delivery_ready) {
+    // T-18: el servidor rechaza el cobro sin entrega; el botón lo dice antes.
+    return {
+      blocked: true,
+      message: state.provider.delivery_note || "Entrega no disponible ahora mismo."
+    };
+  }
   if (!uidLooksValid(uid)) {
     return { blocked: true, message: "Escribe el UID numérico de tu cuenta Free Fire." };
   }

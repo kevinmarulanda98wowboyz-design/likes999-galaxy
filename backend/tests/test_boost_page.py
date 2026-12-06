@@ -35,6 +35,14 @@ def _restore_send_policy():
         object.__setattr__(settings, key, value)
 
 
+@pytest.fixture(autouse=True)
+def _delivery_open(monkeypatch):
+    """T-18: cobrar exige entrega. Estas pruebas ejercitan el cobro, así que
+    abren la puerta del pool; las que prueban la puerta cerrada la cierran
+    dentro del propio test (su monkeypatch gana al de este fixture)."""
+    monkeypatch.setattr(boost, "pool_ready", lambda: (True, ""))
+
+
 @pytest.fixture()
 def client(temp_db):
     return TestClient(app)
@@ -320,6 +328,7 @@ class TestIsolationAndHonesty:
     def test_a_configured_name_is_not_authorization(self, monkeypatch):
         # Un nombre en la configuracion no autoriza nada: sin un adaptador que
         # ``dispatch_allowed`` acepte, el estado sigue sin entrega real.
+        monkeypatch.setattr(boost, "pool_ready", lambda: (False, "sin_pool"))
         object.__setattr__(settings, "dry_run", False)
         object.__setattr__(settings, "active_provider", "acme-likes")
         state = boost.provider_state()
@@ -334,6 +343,7 @@ class TestIsolationAndHonesty:
         from app import supply
 
         supply.reset_supply_store_for_tests()
+        monkeypatch.setattr(boost, "pool_ready", lambda: (False, "sin_pool"))
         object.__setattr__(settings, "dry_run", False)
         object.__setattr__(settings, "active_provider", "probe-authorized")
 
@@ -358,6 +368,7 @@ class TestIsolationAndHonesty:
         from app import provider_authorization, supply
 
         supply.reset_supply_store_for_tests()
+        monkeypatch.setattr(boost, "pool_ready", lambda: (False, "sin_pool"))
         object.__setattr__(settings, "dry_run", False)
         object.__setattr__(settings, "active_provider", "probe-authorized")
 
@@ -383,7 +394,8 @@ class TestIsolationAndHonesty:
             supply.reset_supply_store_for_tests()
             (state_home / "supply.db").unlink(missing_ok=True)
 
-    def test_simulated_provider_with_dry_run_off_is_still_not_real(self):
+    def test_simulated_provider_with_dry_run_off_is_still_not_real(self, monkeypatch):
+        monkeypatch.setattr(boost, "pool_ready", lambda: (False, "sin_pool"))
         object.__setattr__(settings, "dry_run", False)
         object.__setattr__(settings, "active_provider", "simulated")
         assert boost.provider_state()["real_delivery"] is False

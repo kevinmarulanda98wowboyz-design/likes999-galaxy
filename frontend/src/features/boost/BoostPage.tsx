@@ -173,12 +173,12 @@ export function BoostPage() {
           </p>
         </header>
 
-        {!data.provider.real_delivery ? (
+        {!data.provider.delivery_ready ? (
           <div className={styles.notice} data-testid="boost-provider-notice">
             <Icon name="info" size={18} />
             <div>
-              <strong>Sin entrega real</strong>
-              <p>{data.provider.note}</p>
+              <strong>Entrega no disponible</strong>
+              <p>{data.provider.delivery_note || data.provider.note}</p>
             </div>
           </div>
         ) : (

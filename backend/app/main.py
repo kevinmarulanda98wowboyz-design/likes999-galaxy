@@ -4561,6 +4561,7 @@ def account_send(
             uid=uid,
             region=region,
             idempotency_key=idempotency_key,
+            require_delivery=True,
         )
     except credits.CreditError as exc:
         session.rollback()

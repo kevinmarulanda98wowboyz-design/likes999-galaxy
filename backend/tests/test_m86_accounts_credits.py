@@ -85,6 +85,14 @@ def _enable_ads() -> None:
 
 
 @pytest.fixture()
+def open_delivery(monkeypatch):
+    """T-18: sin puerta abierta el panel no pinta temporizador ni anuncio."""
+    from app import boost as boost_module
+
+    monkeypatch.setattr(boost_module, "pool_ready", lambda: (True, ""))
+
+
+@pytest.fixture()
 def session(temp_db):
     s = db_module.SessionLocal()
     try:
@@ -617,7 +625,9 @@ class TestAccountRoutes:
         body = client.get("/cuenta").text
         assert "a\\u00f1adidos con \\u00e9xito" in body
 
-    def test_the_cooldown_is_where_the_ad_slot_lives(self, client, state_home):
+    def test_the_cooldown_is_where_the_ad_slot_lives(
+        self, client, state_home, open_delivery
+    ):
         """Con el cooldown activo aparece el temporizador y su hueco de anuncio.
 
         El slot de Adsterra esta apagado por defecto, asi que el HTML no debe
@@ -645,7 +655,7 @@ class TestAccountRoutes:
         assert "adslot" not in html
 
     def test_the_cooldown_slot_fills_only_when_the_network_is_configured(
-        self, restore_ads
+        self, restore_ads, open_delivery
     ):
         """Con Adsterra configurado, el hueco de espera lleva una unidad etiquetada."""
         from app import account_page as mod

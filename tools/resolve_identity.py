@@ -26,11 +26,24 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Región y UID numérico del guest (T-27)")
     parser.add_argument("--uid", required=True, help="openId del guest")
     parser.add_argument("--db", default=None, help="ruta de guests.db")
+    parser.add_argument(
+        "--region",
+        default="",
+        help="siembra la region antes de resolver (T-29); usar si el perfil la exige",
+    )
     args = parser.parse_args(argv)
 
     try:
         crypto.key()
+        seed = None
+        if args.region:
+            seed = identity.seed_region(args.uid, args.region, db_path=args.db)
+            if seed.get("estado") not in ("sembrada", "guest_no_encontrado"):
+                print(json.dumps({"siembra": seed}, ensure_ascii=False, indent=2))
+                return 1
         result = identity.resolve(args.uid, db_path=args.db)
+        if seed is not None:
+            result = {"siembra": seed, **result}
     except crypto.MissingKeyError as exc:
         print(json.dumps({"estado": "sin_clave", "motivo": str(exc)}, ensure_ascii=False))
         return 2

@@ -75,7 +75,104 @@ python -m scripts.guests_jobs --all
 planes de `/planes` reparten ese techo 30/30/40 (T-02b). Sin pool, los planes
 prometen 0 likes/día: no se inventa capacidad.
 
-## 6. Lo que falta (PENDIENTE)
+## 5b. Cuánto rinde cada cuenta (T-32)
+
+Un guest entrega **1 like por destino y día**, con un cooldown de **6 h** entre
+usos y un techo de **4 likes al día** (`LIKES_PER_GUEST_DAY`). La cuenta es
+barata pero no infinita: el techo diario de un pedido de 80 likes son 80
+cuentas frescas, no una.
+
+`pool.agotamiento(uid, n=likes_del_pedido)` responde, por región, cuántas
+cuentas quedan **vivas**, cuántas están **frescas** (no han likeado a ese UID) y
+cuántos **pedidos de N** caben hoy (`reclamables // N`). Se muestra en la caja
+«Potenciar cuenta» del perfil y en `GET /api/v2/likes/boost`
+(`pool_agotamiento`). Cuando el número es 0 la frase lo dice; no se pinta una
+capacidad estimada como si fuera disponible.
+
+## 6. Un guest no repite destino
+
+`like_sent` tiene clave primaria `(guest_uid, target_uid)` y no se borra al
+liberar la cuenta: es la garantía contra el doble like, no un registro de
+actividad. Consecuencias prácticas:
+
+* Un pedido nuevo al mismo UID **necesita cuentas que aún no le hayan likeado**.
+* Un guest que ya likeó a ese UID no cuenta como fresco ni como reclamable para
+  él (aunque esté `libre` y sin cooldown).
+* El canario también consume: cada ejecución gasta una cuenta para su UID
+  (`LIKES999_CANARY_UID`). `pool.canary_pair_ok(uid)` dice si queda alguna
+  fresca; `tools/go_live.sh` avisa —sin abortar— cuando no queda ninguna, para
+  que un rojo no se confunda con una entrega rota.
+
+## 6b. UID del canario (tu cuenta)
+
+El canario likea **a tu propio UID** para comprobar que el contador sube. Ese
+UID no va en el repositorio: es un dato de tu cuenta.
+
+```bash
+export LIKES999_CANARY_UID=123456789
+# o, mejor, un fichero ignorado por git:
+printf 'LIKES999_CANARY_UID=%s\n' 123456789 > config/canary.env
+chmod 600 config/canary.env
+bash tools/go_live.sh --uid <destino> --canary-uid-file config/canary.env
+```
+
+* El fichero se lee con `sed` (nunca con `source`) y solo se acepta un valor
+  numérico de 6 a 12 dígitos.
+* **Coste real:** cada ejecución gasta un par `guest→canario`. Con N cuentas,
+  el canario deja de poder probar tras N ejecuciones para ese UID (ver §6). Si
+  puedes, usa una cuenta secundaria como canario y reserva la principal para
+  las entregas reales.
+* El canario mide **un** like: si tu contador cambia por otra causa durante la
+  medición, el resultado puede salir rojo o verde por ruido. No lo ejecutes en
+  paralelo con un pedido real al mismo UID.
+
+## 7. Crear un invitado nuevo en el dispositivo
+
+El dueño crea la cuenta **a mano**, en su teléfono, con la app oficial:
+
+1. Cierra la sesión del invitado actual (o borra los datos de la app) para que
+   la próxima entrada cree una cuenta de invitado nueva.
+2. Entra al juego como invitado y juega unos minutos para que el perfil exista.
+3. Captura el token con `tools/extract_from_backup.py` (backup de HyperOS) o
+   con la captura manual de `docs/garena/CAPTURA.md`.
+4. Importa la fila con `tools/import_guests.py` y resuelve región/UID con
+   `tools/resolve_identity.py --uid <openId>`.
+
+Nada de esto se automatiza: no se resuelven captchas, no se crean cuentas en
+masa y no se elude ningún control del juego.
+
+## 8. Descartar una cuenta quemada
+
+Una cuenta `quemada` tiene credenciales muertas o falló el refresco. No se
+reutiliza.
+
+* Se purga sola: `python -m scripts.guests_jobs --purge` borra las quemadas con
+  más de **7 días** (`store.purge_burned`).
+* Para retirarla antes, borra la fila `guest` de ese `uid` y sus filas de
+  `like_sent` (o reimporta el mismo `uid` con `--force`, que solo se acepta si
+  está quemada).
+* Un guest **no** se quema por una carencia de configuración: si `refresh`
+  está pendiente, el worker lo libera sin destruirlo.
+
+## 9. Cortacircuitos
+
+`dispatch_state` guarda fallos consecutivos y una pausa. **5 fallos seguidos**
+abren el cortacircuitos y pausan el despacho **15 minutos**; un éxito lo
+reinicia a cero. Mientras está abierto, `pool_ready()` devuelve
+`cortacircuitos` y el pedido se acepta sin cobrar.
+
+Cómo se sale:
+
+1. **Esperar** la pausa de 15 minutos; se cierra sola.
+2. Corregir la causa antes de reintentar (endpoint capturado, token bueno,
+   host correcto). Reintentar sin arreglar solo vuelve a abrirlo.
+3. Comprobar con el canario (`scripts.canary_job --wait 30`). Sin canario verde
+   el cobro sigue apagado aunque el cortacircuitos esté cerrado.
+4. Solo si la causa fue un fallo de red puntual y ya está resuelta, se puede
+   limpiar el contador a mano en `dispatch_state` (fila `id=1`). No lo hagas
+   para «pasar» un rojo: eso no es una prueba de entrega.
+
+## 10. Lo que falta (PENDIENTE)
 
 `docs/garena/CAPTURA.md` y `config/garena.yaml` describen la forma de
 `refresh`, `like` y `profile`. Mientras sigan en `pendiente`, el adaptador no

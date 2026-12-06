@@ -2,6 +2,12 @@
 # T-20 — puesta en marcha del pool de medicion, con guardas en orden.
 #
 #   bash tools/go_live.sh --uid 123456789 [--region BR] [--amount 3] [--yes]
+#   bash tools/go_live.sh --uid 123456789 --canary-uid-file config/canary.env
+#
+# El UID del canario tambien puede venir de LIKES999_CANARY_UID o de un fichero
+# ignorado por git (``--canary-uid-file`` / ``LIKES999_CANARY_UID_FILE``) con
+# una linea ``LIKES999_CANARY_UID=<uid>``. No escribas tu UID en un fichero
+# versionado.
 #
 # Pasos (aborta en el primero que falle, con el motivo, sin avanzar):
 #   1. la captura esta completa (tools/capture_check.py)
@@ -28,6 +34,7 @@ AMOUNT=3
 YES=0
 REPORT=""
 CANARY_UID="${LIKES999_CANARY_UID:-}"
+CANARY_UID_FILE="${LIKES999_CANARY_UID_FILE:-}"
 CANARY_WAIT=30
 DB="${LIKES999_GUESTS_DB:-}"
 
@@ -41,6 +48,7 @@ while [ $# -gt 0 ]; do
     --config) CONFIG="${2:-}"; shift 2 ;;
     --db) DB="${2:-}"; shift 2 ;;
     --canary-uid) CANARY_UID="${2:-}"; shift 2 ;;
+    --canary-uid-file) CANARY_UID_FILE="${2:-}"; shift 2 ;;
     --canary-wait) CANARY_WAIT="${2:-}"; shift 2 ;;
     -h|--help) sed -n '2,22p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) echo "opcion desconocida: $1" >&2; exit 2 ;;
@@ -80,6 +88,27 @@ if [ -z "$UID_ARG" ]; then
   exit 2
 fi
 
+# T-31: el UID del canario puede vivir en un fichero ignorado por git. Se lee
+# sin `source`: solo la linea LIKES999_CANARY_UID=..., sin ejecutar nada.
+if [ -z "$CANARY_UID" ] && [ -n "$CANARY_UID_FILE" ]; then
+  CANARY_UID_FILE="$(abspath "$CANARY_UID_FILE")"
+  if [ ! -r "$CANARY_UID_FILE" ]; then
+    echo "no se puede leer --canary-uid-file: $CANARY_UID_FILE" >&2
+    exit 2
+  fi
+  CANARY_UID="$(sed -n 's/^[[:space:]]*LIKES999_CANARY_UID[[:space:]]*=[[:space:]]*//p' \
+    "$CANARY_UID_FILE" | tail -n 1 | tr -d '"' | tr -d "'" | tr -d '[:space:]')"
+fi
+if [ -n "$CANARY_UID" ]; then
+  case "$CANARY_UID" in
+    *[!0-9]*) echo "canary uid invalido: debe ser numerico" >&2; exit 2 ;;
+  esac
+  if [ "${#CANARY_UID}" -lt 6 ] || [ "${#CANARY_UID}" -gt 12 ]; then
+    echo "canary uid invalido: longitud ${#CANARY_UID} (se esperan 6-12 digitos)" >&2
+    exit 2
+  fi
+fi
+
 # ---------------------------------------------------------------- 1. captura
 step "1/7 captura completa"
 "$PY" "$ROOT/tools/capture_check.py" --config "$CONFIG" || stop "la captura no esta completa" 1
@@ -110,6 +139,23 @@ fi
 step "4/7 canario verde (--wait $CANARY_WAIT)"
 if [ -z "$CANARY_UID" ]; then
   stop "falta --canary-uid (o LIKES999_CANARY_UID): el canario consume un guest" 1
+fi
+# T-31: aviso, no aborto. El par guest->canario es permanente; sin cuentas
+# frescas el canario puede fallar por falta de cuenta, no por una entrega rota.
+CANARY_FRESCO="$("$PY" - "$CANARY_UID" "$DB" <<'CANARYCHECK'
+import sys
+from app.guests.pool import canary_pair_ok
+
+print("si" if canary_pair_ok(sys.argv[1], path=sys.argv[2] or None) else "no")
+CANARYCHECK
+)" || CANARY_FRESCO="desconocido"
+if [ "$CANARY_FRESCO" != "si" ]; then
+  echo "" >&2
+  echo "AVISO: el canario $CANARY_UID no tiene guests frescos para su UID." >&2
+  echo "Cada ejecucion quema una cuenta para ese UID y ya no queda ninguna libre." >&2
+  echo "Se continua (no se aborta), pero un rojo puede deberse a falta de cuenta." >&2
+  echo "Crea un invitado nuevo en el dispositivo o purga los quemados (T-32)." >&2
+  echo "" >&2
 fi
 ( cd "$ROOT/backend" && "$PY" -m scripts.canary_job --uid "$CANARY_UID" --region "$REGION" --wait "$CANARY_WAIT" ) \
   || stop "canario rojo: sin evidencia de entrega no se sigue" 3

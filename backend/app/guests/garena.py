@@ -171,12 +171,24 @@ class _Strict(dict):
         raise EndpointTemplateError(f"marcador no permitido: {key}")
 
 
-def render_template(value, values: dict[str, str]):
-    """Fills ``{marker}`` placeholders. Unknown or missing markers fail closed."""
+def render_template(
+    value,
+    values: dict[str, str],
+    *,
+    keep_unfilled: tuple[str, ...] = (),
+):
+    """Fills ``{marker}`` placeholders. Unknown or missing markers fail closed.
+
+    ``keep_unfilled`` (T-29) deja el marcador **literal** cuando su valor está
+    vacío, en vez de sustituirlo por la cadena vacía. Solo se usa para resolver
+    la región de un invitado recién importado: el operador ve ``{region}`` en la
+    petición en lugar de un parámetro vacío que el servidor rechazaría sin
+    explicar por qué. Para cualquier otro endpoint la regla no cambia.
+    """
     if isinstance(value, dict):
-        return {k: render_template(v, values) for k, v in value.items()}
+        return {k: render_template(v, values, keep_unfilled=keep_unfilled) for k, v in value.items()}
     if isinstance(value, list):
-        return [render_template(v, values) for v in value]
+        return [render_template(v, values, keep_unfilled=keep_unfilled) for v in value]
     if not isinstance(value, str):
         return value
     for _, field_name, _, _ in string.Formatter().parse(value):
@@ -184,9 +196,16 @@ def render_template(value, values: dict[str, str]):
             continue
         if field_name not in ALLOWED_MARKERS:
             raise EndpointTemplateError(f"marcador no permitido: {field_name}")
+        if field_name in keep_unfilled and not str(values.get(field_name, "")).strip():
+            continue
         if field_name not in values:
             raise EndpointTemplateError(f"marcador sin valor: {field_name}")
-    return value.format_map(_Strict(values))
+    mapping = dict(values)
+    for name in keep_unfilled:
+        if not str(mapping.get(name, "")).strip():
+            # ``format_map`` convierte ``{{region}}`` en el texto ``{region}``.
+            mapping[name] = "{{" + name + "}}"
+    return value.format_map(_Strict(mapping))
 
 
 @dataclass(frozen=True)
@@ -221,14 +240,20 @@ class GarenaClient:
         self.last_endpoint = None
 
     # -- plumbing ------------------------------------------------------ #
-    def _call(self, name: str, values: dict[str, str]) -> GarenaResponse:
+    def _call(
+        self,
+        name: str,
+        values: dict[str, str],
+        *,
+        keep_unfilled: tuple[str, ...] = (),
+    ) -> GarenaResponse:
         import httpx
 
         ep = endpoint(name, path=self._path)
         self.last_endpoint = ep
         url = f"{ep.host.rstrip('/')}{ep.path}"
-        headers = render_template(ep.headers, values)
-        body = render_template(ep.body, values)
+        headers = render_template(ep.headers, values, keep_unfilled=keep_unfilled)
+        body = render_template(ep.body, values, keep_unfilled=keep_unfilled)
         attempt = 0
         while True:
             try:
@@ -280,8 +305,20 @@ class GarenaClient:
             {"access_token": access_token, "target_uid": target_uid, "region": region},
         )
 
-    def read_profile(self, uid: str, region: str) -> GarenaResponse:
-        return self._call("profile", {"uid": uid, "region": region})
+    def read_profile(
+        self, uid: str, region: str, *, keep_unfilled_region: bool = False
+    ) -> GarenaResponse:
+        """Lee el perfil. Sin región (T-29) el marcador se deja literal.
+
+        ``keep_unfilled_region`` solo tiene efecto con ``region`` vacía: es el
+        caso de una fila recién importada de un backup, donde el perfil es la
+        única fuente de la región. Con región conocida se sustituye siempre.
+        """
+        return self._call(
+            "profile",
+            {"uid": uid, "region": region},
+            keep_unfilled=("region",) if keep_unfilled_region and not str(region).strip() else (),
+        )
 
     def register(self, access_token: str, uid: str, region: str) -> GarenaResponse:
         """Alta/verificacion de la cuenta en el servicio. **No** envia likes."""

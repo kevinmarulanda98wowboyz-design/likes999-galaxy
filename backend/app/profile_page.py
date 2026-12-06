@@ -1042,7 +1042,13 @@ def _plan_card(*, can_send: bool, reason: str, remaining: str) -> str:
 
 
 def _potenciar_card(
-    *, csrf: str, can_send: bool, reason: str, remaining: str, balance: int
+    *,
+    csrf: str,
+    can_send: bool,
+    reason: str,
+    remaining: str,
+    balance: int,
+    pool_line: str = "",
 ) -> str:
     """Caja "Potenciar cuenta": solo el ID, sin preguntar la region.
 
@@ -1079,8 +1085,24 @@ def _potenciar_card(
         f'<div class="potaction">{action}</div></form>'
         f'<p class="pdim potcost">{likes} likes · {cost} creditos · saldo {balance}'
         " · 1/hora, 3 al dia.</p>"
-        "</section>"
+        + (f'<p class="pdim potpool">{esc(pool_line)}</p>' if pool_line else "")
+        + "</section>"
     )
+
+
+def _pool_capacity_line(user: dict) -> str:
+    """Frase de capacidad del pool para el UID guardado (T-30).
+
+    Es un hecho medido del pool, no una promesa: si no hay cuentas frescas lo
+    dice tal cual. Un fallo al leerlo no rompe el perfil; se omite la linea.
+    """
+    try:
+        from .boost import pool_agotamiento
+
+        report = pool_agotamiento(clean_uid(user.get("game_uid", "")))
+        return str(report.get("frase", ""))
+    except Exception:
+        return ""
 
 
 def describe_send_state(can_send: bool, reason: str, remaining: int) -> str:
@@ -1668,6 +1690,7 @@ def profile_page(
             reason=reason,
             remaining=remaining,
             balance=balance,
+            pool_line=_pool_capacity_line(user),
         )
         + _plan_card(can_send=can_send, reason=reason, remaining=remaining)
         + '<section class="pcard">'

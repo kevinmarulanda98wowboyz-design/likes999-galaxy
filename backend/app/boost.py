@@ -161,6 +161,29 @@ def provider_state() -> dict:
     }
 
 
+def pool_agotamiento(uid: object) -> dict:
+    """Capacidad del pool para un UID, en hechos medidos (T-30).
+
+    Solo lectura. Sin pool, o con un pool sin región conocida, devuelve ceros y
+    una frase que lo dice: la capacidad no se estima ni se rellena con un
+    número plausible.
+    """
+    target = str(uid or "").strip()
+    size = int(settings.send_likes)
+    try:
+        from .guests.pool import agotamiento
+
+        return agotamiento(target, n=size)
+    except Exception:
+        return {
+            "target_uid": target,
+            "likes_por_pedido": size,
+            "regiones": {},
+            "pedidos_totales": 0,
+            "frase": "No se pudo leer el pool: la capacidad no se inventa.",
+        }
+
+
 def state(session: Session, user: User) -> dict:
     """Everything the page needs, read from the canonical sources."""
     can, reason, remaining = credits.can_send(user)
@@ -181,6 +204,7 @@ def state(session: Session, user: User) -> dict:
         "can_send": can,
         "reason": reason,
         "provider": provider_state(),
+        "pool_agotamiento": pool_agotamiento(uid),
         "history": history_mod.for_user(session, user, limit=HISTORY_LIMIT),
     }
 
@@ -214,6 +238,7 @@ __all__ = [
     "HISTORY_LIMIT",
     "delivery_reason_text",
     "detected_region",
+    "pool_agotamiento",
     "pool_ready",
     "provider_state",
     "send",

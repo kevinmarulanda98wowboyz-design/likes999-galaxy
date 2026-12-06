@@ -61,7 +61,7 @@ class FakeClient:
         self.error = error
         self.calls = 0
 
-    def read_profile(self, uid, region):
+    def read_profile(self, uid, region, **kwargs):
         self.calls += 1
         if self.pending is not None:
             raise EndpointPending("profile", self.pending)

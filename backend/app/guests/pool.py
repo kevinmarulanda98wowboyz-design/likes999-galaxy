@@ -119,6 +119,178 @@ def pool_health(*, now: dt.datetime | None = None, path: str | Path | None = Non
     )
 
 
+@dataclass(frozen=True)
+class RegionCapacity:
+    """Capacidad de una región para un target concreto (T-30)."""
+
+    vivos: int = 0
+    frescos: int = 0
+    reclamables: int = 0
+    pedidos: int = 0
+
+    def to_dict(self) -> dict:
+        return {
+            "vivos": self.vivos,
+            "frescos": self.frescos,
+            "reclamables": self.reclamables,
+            "pedidos": self.pedidos,
+        }
+
+
+def _readonly(db_path: Path) -> sqlite3.Connection | None:
+    if not db_path.exists():
+        return None
+    try:
+        return sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=5.0)
+    except sqlite3.Error:
+        return None
+
+
+_TABLES = frozenset({"guest", "like_sent", "dispatch_state"})
+
+
+def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    if table not in _TABLES:
+        return set()
+    try:
+        return {str(row[1]) for row in conn.execute(f"PRAGMA table_info({table})")}
+    except sqlite3.Error:
+        return set()
+
+
+def agotamiento(
+    target_uid: object,
+    *,
+    n: int | None = None,
+    now: dt.datetime | None = None,
+    path: str | Path | None = None,
+) -> dict:
+    """Cuántas cuentas frescas quedan por región y cuántos pedidos de ``n`` caben.
+
+    Solo lectura y siempre un hecho medido: ``frescos`` son guests vivos que no
+    han likeado a ``target_uid``; ``reclamables`` exige además estar ``libre``
+    con el cooldown vencido. ``pedidos = reclamables // n``. Sin pool, o con un
+    pool sin región conocida, todo es cero y la frase lo dice: nunca se
+    presenta una capacidad estimada como disponible.
+    """
+    target = str(target_uid or "").strip()
+    size = int(n) if n is not None else _default_request_size()
+    if size <= 0:
+        size = 0
+    db_path = Path(path) if path else guests_db_path()
+    moment = now or _utcnow()
+    counts: dict[str, list[int]] = {}
+
+    conn = _readonly(db_path)
+    if conn is not None:
+        try:
+            columns = _columns(conn, "guest")
+            if "region" in columns:
+                liked: set[str] = set()
+                if target and _columns(conn, "like_sent"):
+                    liked = {
+                        str(row[0])
+                        for row in conn.execute(
+                            "SELECT guest_uid FROM like_sent WHERE target_uid=?",
+                            (target,),
+                        )
+                    }
+                has_cooldown = "cooldown_until" in columns
+                now_iso = moment.astimezone(dt.timezone.utc).isoformat()
+                rows = conn.execute(
+                    "SELECT uid, region, state, cooldown_until FROM guest"
+                    " WHERE state IN ('libre','ocupada','durmiendo')"
+                ).fetchall()
+                for uid, region, state, cooldown in rows:
+                    code = str(region or "").strip()
+                    if not code:
+                        continue
+                    # [vivos, frescos, reclamables]
+                    bucket = counts.setdefault(code, [0, 0, 0])
+                    bucket[0] += 1
+                    fresh = str(uid) not in liked
+                    if fresh:
+                        bucket[1] += 1
+                    if (
+                        fresh
+                        and str(state) == "libre"
+                        and (
+                            not has_cooldown
+                            or not str(cooldown or "").strip()
+                            or str(cooldown) <= now_iso
+                        )
+                    ):
+                        bucket[2] += 1
+        except sqlite3.Error:
+            counts = {}
+        finally:
+            conn.close()
+
+    regiones = {
+        code: RegionCapacity(
+            vivos=values[0],
+            frescos=values[1],
+            reclamables=values[2],
+            pedidos=(values[2] // size) if size else 0,
+        )
+        for code, values in sorted(counts.items())
+    }
+
+    total = sum(item.pedidos for item in regiones.values())
+    return {
+        "target_uid": target,
+        "likes_por_pedido": size,
+        "regiones": {code: item.to_dict() for code, item in sorted(regiones.items())},
+        "pedidos_totales": total,
+        "frase": _agotamiento_text(total, size, bool(regiones)),
+    }
+
+
+def _default_request_size() -> int:
+    try:
+        from ..config import settings
+
+        return max(0, int(settings.send_likes))
+    except Exception:
+        return 0
+
+
+def _agotamiento_text(total: int, size: int, hay_regiones: bool) -> str:
+    if not hay_regiones:
+        return (
+            "El pool no tiene cuentas con region conocida: la solicitud se acepta, "
+            "nunca se confirma."
+        )
+    if total == 0:
+        return (
+            f"Hoy no caben pedidos completos de {size} likes: no quedan cuentas "
+            "frescas reclamables para este UID."
+        )
+    return (
+        f"Hoy caben {total} pedido(s) de {size} likes con las cuentas frescas "
+        "del pool."
+    )
+
+
+def canary_pair_ok(
+    target_uid: object,
+    *,
+    now: dt.datetime | None = None,
+    path: str | Path | None = None,
+) -> bool:
+    """True si algun guest reclamable sigue sin like al UID del canario (T-31).
+
+    El par guest→target es permanente: cada canario quema una cuenta para su
+    UID. Sin cuentas frescas el canario no puede volver a probar nada, y eso se
+    avisa antes de ejecutarlo en vez de descubrirlo con un rojo.
+    """
+    try:
+        report = agotamiento(target_uid, n=1, now=now, path=path)
+    except Exception:
+        return False
+    return any(item["reclamables"] > 0 for item in report["regiones"].values())
+
+
 def _count_reclamables(db_path: Path, moment: dt.datetime) -> int:
     """Guests ``libre`` con cooldown vencido. Lectura pura, sin crear nada."""
     try:
@@ -157,6 +329,9 @@ __all__ = [
     "LIKES_PER_GUEST_DAY",
     "LIVE_STATES",
     "PoolHealth",
+    "RegionCapacity",
+    "agotamiento",
+    "canary_pair_ok",
     "guests_db_path",
     "pool_health",
 ]

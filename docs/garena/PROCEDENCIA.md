@@ -60,3 +60,20 @@ Reglas para rellenar esa tabla:
 
 Si la llamada falla, **no** se escribe la fecha: el endpoint sigue en `repos` y
 el cobro sigue cerrado. Un fallo no se convierte en una verificación.
+
+## Quién escribe `verificado_en` (T-64)
+
+`tools/go_live.sh` lo anota solo, y solo tras un 2xx real:
+
+* `refresh` y `like` se marcan cuando el adaptador devuelve `aceptado`.
+* `profile` se marca cuando la lectura del contador devuelve un entero (esa
+  lectura **es** la llamada real al endpoint).
+* Un `fallido`, `rechazado`, `pendiente` o `error` no escribe nada.
+* La fecha del primer 2xx no se reescribe en corridas posteriores.
+
+El informe separa dos cosas que no son lo mismo: `procedencia` (de dónde salió
+la forma, no cambia) y `endpoints_verificados_al_inicio` (si ya contaba para el
+cobro al empezar). Por eso la primera corrida sobre endpoints `repos` sale con
+`confirmado: false` y `motivo_no_confirmado: endpoint_no_verificado:...` aunque
+el contador haya subido: esa corrida es la que verifica, no la que confirma. La
+segunda, con los endpoints ya verificados, sí puede confirmar.

@@ -193,8 +193,14 @@ UNFILLED = re.compile(r"\{[a-z_]+\}")
 amount = int(sys.argv[1])
 region = sys.argv[2]
 
-ready, why = boost.pool_ready()
-print(f"puerta de entrega: {'abierta' if ready else 'cerrada'} {why}".rstrip())
+# T-64: aqui se pregunta por la puerta de PRUEBA, no por la de cobro. Este
+# script no cobra creditos a nadie: verifica que el pool entrega. La puerta de
+# cobro sigue cerrada mientras los endpoints no esten verificados, y eso es lo
+# que impide que esta corrida se reporte como confirmada.
+ready, why = boost.pool_ready(for_payment=False)
+cobro_ok, cobro_why = boost.pool_ready()
+print(f"puerta de prueba: {'abierta' if ready else 'cerrada'} {why}".rstrip())
+print(f"puerta de cobro: {'abierta' if cobro_ok else 'cerrada'} {cobro_why}".rstrip())
 if not ready:
     raise SystemExit(1)
 
@@ -224,7 +230,11 @@ for name in ("refresh", "like", "profile"):
     rendered = json.dumps([url, body, headers])
     if UNFILLED.search(rendered):
         problems.append(f"{name}: marcador sin sustituir")
-    print(f"{name}: {endpoint.method} {url.split('?')[0]} ({len(headers)} cabeceras)")
+    procedencia = endpoint.procedencia or "desconocida"
+    print(
+        f"{name}: {endpoint.method} {url.split('?')[0]} ({len(headers)} cabeceras) "
+        f"procedencia={procedencia} verificado={'si' if endpoint.verified else 'no'}"
+    )
 print(json.dumps({"amount": amount, "region": region, "problemas": problems}))
 raise SystemExit(1 if problems else 0)
 PY
@@ -240,43 +250,59 @@ step "6/7 pedido real de $AMOUNT"
 ORDER_ID="go-live-$(date -u +%Y%m%dT%H%M%SZ)"
 REPORT="${REPORT:-$ROOT/reports/go-live-$ORDER_ID.json}"
 mkdir -p "$(dirname "$REPORT")"
-"$PY" - "$UID_ARG" "$REGION" "$AMOUNT" "$ORDER_ID" "$REPORT" <<'PY' || stop "el pedido real no se confirmo por contador" 1
+"$PY" - "$UID_ARG" "$REGION" "$AMOUNT" "$ORDER_ID" "$REPORT" <<'PY' || stop "el pedido real no se confirmo" 1
 import json
 import sys
 
+from app.guests import live_report
 from app.guests.adapter import GuestPoolAdapter
 from app.guests.counter import IndependentCounter
 
 uid, region, amount, order_id, report_path = sys.argv[1:6]
 amount = int(amount)
 
+# T-64: la procedencia se toma ANTES del despacho. La corrida que establece la
+# verificacion no puede ademas cobrar: un pedido sobre endpoints sin verificar
+# es una prueba tecnica, aunque el contador suba.
+inicial = live_report.snapshot()
+
 counter = IndependentCounter()
 before = counter.read(uid, region)
+# La lectura del contador ES una llamada real al endpoint profile: si devolvio
+# un entero, el servicio contesto. Se anota aqui, no en el despacho.
+live_report.mark_verified("profile", result_status="aceptado")
 adapter = GuestPoolAdapter(retries=0)
 result = adapter.dispatch(order_id=order_id, uid=uid, region=region, amount=amount)
 after = IndependentCounter().read(uid, region)
-delta = int(after.likes) - int(before.likes)
 
-report = {
-    "order_id": order_id,
-    "uid": uid,
-    "region": region,
-    "solicitados": int(result.solicitados),
-    "entregados": int(result.entregados),
-    "estado_adapter": result.status,
-    "detalle": result.detail,
-    "contador_antes": int(before.likes),
-    "contador_despues": int(after.likes),
-    "delta": delta,
-    "confirmado_por_contador": bool(delta >= int(result.entregados) > 0),
-}
+# Solo un 2xx real anota verificado_en; un rechazo, un error o un timeout no
+# tocan el YAML.
+for name in ("refresh", "like"):
+    live_report.mark_verified(name, result_status=result.status)
+
+report = live_report.build_report(
+    order_id=order_id,
+    uid=uid,
+    region=region,
+    solicitados=result.solicitados,
+    entregados=result.entregados,
+    estado_adapter=result.status,
+    detalle=result.detail,
+    contador_antes=before.likes,
+    contador_despues=after.likes,
+    procedencia_inicial=inicial,
+)
 with open(report_path, "w", encoding="utf-8") as handle:
     json.dump(report, handle, ensure_ascii=False, indent=2, sort_keys=True)
 print(json.dumps(report, ensure_ascii=False, sort_keys=True))
 
 if result.status != "aceptado" or int(result.entregados) != amount:
     raise SystemExit(1)
-if delta != amount:
+if report["motivo_no_confirmado"]:
+    print(
+        "no confirmado: " + report["motivo_no_confirmado"],
+        file=sys.stderr,
+    )
     raise SystemExit(1)
 PY
 
@@ -289,8 +315,17 @@ import sys
 
 with open(sys.argv[1], encoding="utf-8") as handle:
     report = json.load(handle)
+procedencia = report.get("procedencia") or {}
 print(
     "entregados {entregados}/{solicitados} · contador {contador_antes} -> "
-    "{contador_despues} (delta {delta}) · confirmado={confirmado_por_contador}".format(**report)
+    "{contador_despues} (delta {delta}) · confirmado={confirmado}".format(**report)
 )
+print(
+    "procedencia: "
+    + ", ".join(f"{name}={row}" for name, row in sorted(procedencia.items()))
+)
+motivo = report.get("motivo_no_confirmado") or ""
+if motivo:
+    print(f"motivo: {motivo}")
+
 PY

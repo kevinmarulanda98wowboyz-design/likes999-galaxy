@@ -1295,8 +1295,17 @@ python tools/cipher_key_check.py --fixture like_body.bin --key <hex> --iv <hex>
   usa por defecto la puerta de cobro, así que `credits.send_likes` y la UI
   heredan la regla sin cambios propios. `boost.provider_state()` publica
   `test_dispatch_ready`, `endpoints` y `procedencia_warning`.
-  **No** convertir un `repos` en verificado sin una llamada real: la fecha se
-  escribe a mano tras el 2xx, nunca se deduce.
+  **No** convertir un `repos` en verificado sin una llamada real: la fecha la
+  escribe `tools/go_live.sh` (T-64) tras el 2xx, o el operador a mano; nunca se
+  deduce de que la forma este completa.
+- **T-64 — `app/guests/live_report.py`.** `go_live.sh` informa la `procedencia`
+  de cada endpoint usado y anota `verificado_en` **solo** si el despacho
+  devolvio `aceptado` (2xx); un rechazo, un error o un timeout no tocan el
+  YAML. El veredicto se calcula con la procedencia tomada **antes** del
+  despacho: la corrida que establece la verificacion se informa como **no
+  confirmada** aunque el contador suba, porque ese delta podria ser ajeno. El
+  paso 5 pregunta por la puerta de **prueba** (`pool_ready(for_payment=False)`),
+  no por la de cobro: `go_live` no cobra creditos, verifica entrega.
 - **T-58 — no hay alta masiva de invitados por API.** Crear cuentas en serie
   automatizando el registro de Garena es la vía prohibida (reglas 11 y 26). El
   `--dry-run` no la legaliza. El alta legítima es la asistida sobre cuentas que

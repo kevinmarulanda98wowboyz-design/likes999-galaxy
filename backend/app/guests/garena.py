@@ -162,6 +162,11 @@ def _host_allowed(host: str) -> bool:
     return hostname in LOOPBACK_HOSTS
 
 
+def default_path() -> Path:
+    """Ruta del YAML activo (``LIKES999_GARENA_CONFIG`` o ``config/garena.yaml``)."""
+    return _default_path()
+
+
 def _default_path() -> Path:
     override = os.environ.get("LIKES999_GARENA_CONFIG", "").strip()
     if override:
@@ -485,6 +490,7 @@ __all__ = [
     "endpoint",
     "endpoints_status",
     "LOOPBACK_HOSTS",
+    "default_path",
     "load_endpoints",
     "render_template",
     "unverified_endpoints",

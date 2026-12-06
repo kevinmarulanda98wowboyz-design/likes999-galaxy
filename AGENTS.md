@@ -665,6 +665,10 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     revocable (`docs/garena/VOLUNTARIOS.md`); no hay registro automatizado de
     cuentas ni granjas de bots, y no se aceptan credenciales que el voluntario
     no controle. El cuerpo real va cifrado (`app/guests/cipher.py`, T-40).
+    > T-59/T-60: se propuso sustituir "alta manual" por "alta por API" y enmendar
+    > esta regla. **No hay enmienda**: el texto de la enmienda no se recibio y el
+    > agente no la suscribe. La regla sigue vigente tal cual. Debate y objeciones
+    > en `docs/garena/ALTA-POR-API.md`.
 12. La independencia de la lectura se **declara**, nunca se asume. Un transporte
     solo puede reclamar `INDEPENDENT_VERIFICATION` si el operador lo afirma **y**
     la ruta de lectura del contador es distinta de la ruta de envío; si ambas
@@ -764,6 +768,8 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     invitados**; desde T-46b ese pool **es la vía de entrega**, siempre con alta
     manual y consentimiento (no granjas ni registro automatizado). Ver M62B,
     `app/providers/clan_method.py` y `docs/garena/VOLUNTARIOS.md`.
+    > T-59/T-60: misma propuesta de enmienda que la regla 11, mismo resultado:
+    > sin enmienda. Ver `docs/garena/ALTA-POR-API.md`.
 27. Los **resultados de una operacion** se nombran con una sola taxonomia de 8
     estados (`app/result_taxonomy.py`), derivada de los clasificadores reales y
     **nunca** de un segundo clasificador paralelo. Regla dura: un `aceptado` del
@@ -1208,6 +1214,20 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     general: un bloque decorativo degrada **el bloque**, no la superficie. Esto
     no toca la invariante central (el podio solo lee actividad ya medida; no
     confirma ni despacha nada).
+
+## Alta por API (T-59 / T-60)
+
+No existe. `docs/garena/ALTA-POR-API.md` es el ADR de la propuesta: registra el
+hecho alegado (sin verificar), las tres opciones, y las **objeciones del
+agente** a la opcion de generar invitados llamando al registro de Garena. El
+estado es "propuesta, no aprobada": las reglas 11 y 26 siguen vigentes, el alta
+es asistida y `dry_run=true` no cambia. Si el titular decide lo contrario, la
+enmienda la escribe y la firma el, no el agente.
+
+Motivo, en una linea: crear cuentas de un servicio ajeno en serie, con las
+credenciales de su cliente y buscando no ser detectado, es la via que el propio
+encargo de Potenciar cuenta excluyo. Que el transporte sea HTTP plano no la
+convierte en otra cosa.
 
 ## Migrar antes de crear (Fase M120)
 

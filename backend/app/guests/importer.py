@@ -62,7 +62,7 @@ ORIGENES = ("propio", "voluntario", "api")
 REQUIRED = tuple(column for column in COLUMNS if column != "nota")
 
 #: Regiones por defecto del pool. Se amplian con ``LIKES999_GUEST_REGIONS``.
-DEFAULT_REGIONS = ("BR", "SG", "IND", "US", "NA")
+DEFAULT_REGIONS = ("BR", "SG", "IND", "US", "NA", "SAC")
 
 #: ``openId`` de Garena: hexadecimal en la captura real (T-25), pero se admite
 #: cualquier identificador alfanumerico sin separadores.

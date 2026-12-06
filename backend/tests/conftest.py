@@ -99,6 +99,23 @@ def session(temp_db):
 
 
 @pytest.fixture(autouse=True)
+def _clean_ambient_garena_env(monkeypatch):
+    """El pool lee ``os.environ`` directamente; una variable exportada en la
+    terminal del operador (p. ej. ``LIKES999_GARENA_CONFIG`` apuntando a la
+    captura local) cambiaria el resultado de la suite. Cada prueba que necesite
+    una ruta la fija con ``monkeypatch.setenv``."""
+    for name in (
+        "LIKES999_GARENA_CONFIG",
+        "LIKES999_GUESTS_DB",
+        "LIKES999_GUEST_REGIONS",
+        "GUEST_TOKEN_KEY",
+        "GUEST_TOKEN_KEY_VERSION",
+        "GUESTS_DISPATCH_ENABLED",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _restore_settings():
     """Snapshot and restore mutable settings around every test."""
     keys = [

@@ -130,3 +130,50 @@ completa, clave presente, ≥3 guests reclamables, canario verde (`--wait 30`),
 pedido en seco de 3, pedido real de 3 (**solo con `--yes`**) e informe con
 entregados/solicitados y delta del contador. Sin `--yes` no se envía nada.
 No reintenta solo. Cada canario consume un guest de su UID: usa uno dedicado.
+
+## El like no es JSON: `cuerpo: cifrado` (T-39 / T-40)
+
+El like de Free Fire no viaja en JSON. El ecosistema publico arma un mensaje
+protobuf (`LikeProfile`), le aplica PKCS7 y lo cifra en AES-CBC con
+`MAIN_KEY`/`MAIN_IV`. Enviar la plantilla JSON solo consigue un 4xx.
+
+1. **Antes de implementar**, pasa la captura por el analizador:
+
+   ```bash
+   python3 tools/capture_analyze.py --har captura.har --labels etiquetas.txt
+   # etiquetas.txt:  like = /LikeProfile   (una por linea)
+   ```
+
+   Sale `1` si `like` o `refresh` son `opaco` o `json_dinamico`: la captura sola
+   no basta y hay que usar el cifrado.
+
+2. **Declara el endpoint cifrado** en `config/garena.yaml`:
+
+   ```yaml
+   like:
+     estado: capturado
+     host: https://...
+     method: POST
+     path: /LikeProfile
+     cuerpo: cifrado          # en vez de la plantilla JSON
+     response_fields: [transaction_id]
+   ```
+
+3. **Claves en el entorno** (hex, nunca en el repo):
+
+   ```bash
+   export GARENA_MAIN_KEY=...   # 16, 24 o 32 bytes en hex
+   export GARENA_MAIN_IV=...    # 16 bytes en hex
+   ```
+
+   Sin claves, `cipher.like_payload` falla cerrado con `cipher_sin_clave` y **no
+   se abre ningún socket**.
+
+4. **El esquema es provisional.** `app/guests/proto/like_profile.proto` es una
+   hipótesis de trabajo hasta que una captura propia confirme los campos. El
+   test de vector (`tests/test_t40_cipher.py`) fija el contrato del **cifrado**,
+   no el del servicio: si el mensaje real difiere, cambia el `.proto`, regenera
+   la clase y actualiza el vector.
+
+5. **4xx de negocio ≠ credenciales.** Un 4xx que no sea 401/403 devuelve
+   `guest:rechazo` y el invitado vuelve al pool. Solo 401/403 lo quema.

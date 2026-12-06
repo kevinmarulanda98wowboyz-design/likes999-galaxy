@@ -49,6 +49,18 @@ class GarenaAuthError(RuntimeError):
         self.status_code = status_code
 
 
+class GarenaRejectedError(RuntimeError):
+    """4xx de negocio (no 401/403): el servicio rechaza la peticion.
+
+    T-40: este rechazo **no** es una credencial invalida. Quemar al invitado
+    por un 400 convertiria un error de formato en perdida de pool.
+    """
+
+    def __init__(self, message: str, status_code: int | None = None):
+        super().__init__(message)
+        self.status_code = status_code
+
+
 class GarenaTransportError(RuntimeError):
     """Timeout or network failure: the outcome is unknown."""
 
@@ -67,6 +79,8 @@ class Endpoint:
     headers: dict = field(default_factory=dict)
     body: dict = field(default_factory=dict)
     response_fields: tuple[str, ...] = ()
+    #: T-40: ``json`` (plantilla, por defecto) o ``cifrado`` (protobuf+AES).
+    cuerpo: str = "json"
 
     @property
     def captured(self) -> bool:
@@ -147,6 +161,9 @@ def load_endpoints(path: str | Path | None = None) -> dict[str, Endpoint]:
         item = raw.get(name) or {}
         if not isinstance(item, dict):
             raise ValueError(f"endpoints.{name} debe ser un mapa")
+        cuerpo = str(item.get("cuerpo", "json") or "json").strip().lower()
+        if cuerpo not in ("json", "cifrado"):
+            raise ValueError(f"endpoints.{name}.cuerpo debe ser json o cifrado")
         endpoints[name] = Endpoint(
             name=name,
             estado=str(item.get("estado", "pendiente")),
@@ -156,6 +173,7 @@ def load_endpoints(path: str | Path | None = None) -> dict[str, Endpoint]:
             headers=dict(item.get("headers") or {}),
             body=dict(item.get("body") or {}),
             response_fields=tuple(item.get("response_fields") or ()),
+            cuerpo=cuerpo,
         )
     return endpoints
 
@@ -254,6 +272,7 @@ class GarenaClient:
         values: dict[str, str],
         *,
         keep_unfilled: tuple[str, ...] = (),
+        payload_builder=None,
     ) -> GarenaResponse:
         import httpx
 
@@ -262,6 +281,17 @@ class GarenaClient:
         url = f"{ep.host.rstrip('/')}{ep.path}"
         headers = render_template(ep.headers, values, keep_unfilled=keep_unfilled)
         body = render_template(ep.body, values, keep_unfilled=keep_unfilled)
+        encrypted: bytes | None = None
+        if ep.cuerpo == "cifrado":
+            if payload_builder is None:
+                raise EndpointTemplateError(
+                    f"{name}: cuerpo cifrado sin constructor de payload"
+                )
+            encrypted = payload_builder(values)
+            if not isinstance(encrypted, (bytes, bytearray)) or not encrypted:
+                raise EndpointTemplateError(f"{name}: payload cifrado vacio")
+            headers = dict(headers)
+            headers.setdefault("Content-Type", "application/octet-stream")
         attempt = 0
         while True:
             try:
@@ -270,6 +300,10 @@ class GarenaClient:
                 ) as client:
                     if ep.method.upper() == "GET":
                         response = client.get(url, headers=headers, params=body or None)
+                    elif encrypted is not None:
+                        response = client.request(
+                            ep.method.upper(), url, headers=headers, content=encrypted
+                        )
                     else:
                         response = client.request(
                             ep.method.upper(), url, headers=headers, json=body or None
@@ -296,7 +330,7 @@ class GarenaClient:
                     f"{name}: HTTP {response.status_code} tras {attempt + 1} intento(s)"
                 )
             if response.status_code >= 400:
-                raise GarenaAuthError(
+                raise GarenaRejectedError(
                     f"{name}: HTTP {response.status_code}",
                     status_code=response.status_code,
                 )
@@ -314,9 +348,14 @@ class GarenaClient:
         return self._call("refresh", {"refresh_token": refresh_token})
 
     def send_like(self, access_token: str, target_uid: str, region: str) -> GarenaResponse:
+        from . import cipher
+
         return self._call(
             "like",
             {"access_token": access_token, "target_uid": target_uid, "region": region},
+            payload_builder=lambda values: cipher.like_payload(
+                values.get("target_uid", ""), values.get("region", "")
+            ),
         )
 
     def read_profile(
@@ -360,6 +399,7 @@ __all__ = [
     "EndpointTemplateError",
     "GARENA_ENDPOINTS",
     "GarenaAuthError",
+    "GarenaRejectedError",
     "GarenaClient",
     "GarenaResponse",
     "GarenaServerError",

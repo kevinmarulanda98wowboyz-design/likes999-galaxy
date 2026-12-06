@@ -75,6 +75,9 @@ class PoolHealth:
     durmiendo: int = 0
     quemadas_7d: int = 0
     reclamables: int = 0
+    #: T-43: voluntarios que cerraron sesion. Ni vivos ni quemados.
+    revocadas: int = 0
+    voluntarios: int = 0
 
     @property
     def techo_real(self) -> int:
@@ -96,6 +99,8 @@ class PoolHealth:
             "ocupadas": self.ocupadas,
             "durmiendo": self.durmiendo,
             "quemadas_7d": self.quemadas_7d,
+            "revocadas": self.revocadas,
+            "voluntarios": self.voluntarios,
             "reclamables": self.reclamables,
             "no_reclamables": self.no_reclamables,
             "techo_real": self.techo_real,
@@ -122,6 +127,15 @@ def pool_health(*, now: dt.datetime | None = None, path: str | Path | None = Non
             "SELECT COUNT(*) FROM guest WHERE state=? AND last_used_at>=?",
             (BURNED_STATE, cutoff),
         ).fetchone()
+        try:  # T-43: una base anterior a la columna no rompe el informe
+            revocadas = conn.execute(
+                "SELECT COUNT(*) FROM guest WHERE state='revocada'"
+            ).fetchone()
+            voluntarios = conn.execute(
+                "SELECT COUNT(*) FROM guest WHERE origen='voluntario'"
+            ).fetchone()
+        except sqlite3.Error:
+            revocadas = voluntarios = (0,)
     except sqlite3.Error:
         # Sin tabla todavía: el pool no existe. Cero, no excepción.
         return PoolHealth()
@@ -138,6 +152,8 @@ def pool_health(*, now: dt.datetime | None = None, path: str | Path | None = Non
         durmiendo=durmiendo,
         quemadas_7d=int(burned[0] if burned else 0),
         reclamables=_count_reclamables(db_path, moment),
+        revocadas=int(revocadas[0] if revocadas else 0),
+        voluntarios=int(voluntarios[0] if voluntarios else 0),
     )
 
 

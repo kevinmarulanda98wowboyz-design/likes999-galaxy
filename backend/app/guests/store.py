@@ -24,7 +24,7 @@ from pathlib import Path
 from . import crypto
 from .pool import guests_db_path, pair_ttl_hours
 
-GUEST_STATES = ("libre", "ocupada", "durmiendo", "quemada")
+GUEST_STATES = ("libre", "ocupada", "durmiendo", "quemada", "revocada")
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS guest (
@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS guest (
     refresh_token_cifrado TEXT NOT NULL,
     key_version TEXT NOT NULL,
     region TEXT NOT NULL,
-    state TEXT NOT NULL CHECK (state IN ('libre','ocupada','durmiendo','quemada')),
+    state TEXT NOT NULL CHECK (state IN ('libre','ocupada','durmiendo','quemada','revocada')),
     cooldown_until TEXT NOT NULL,
     last_used_at TEXT NOT NULL DEFAULT '',
     creado_en TEXT NOT NULL,
@@ -41,7 +41,10 @@ CREATE TABLE IF NOT EXISTS guest (
     caduca_en TEXT NOT NULL DEFAULT '',
     refresh_caduca_en TEXT NOT NULL DEFAULT '',
     blob_reconstruido INTEGER NOT NULL DEFAULT 0,
-    game_uid TEXT NOT NULL DEFAULT ''
+    game_uid TEXT NOT NULL DEFAULT '',
+    origen TEXT NOT NULL DEFAULT 'propio'
+        CHECK (origen IN ('propio','voluntario','api')),
+    login_ref_cifrado TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS like_sent (
     guest_uid TEXT NOT NULL,
@@ -75,6 +78,10 @@ _GUEST_COLUMNS = (
     ("refresh_caduca_en", "TEXT NOT NULL DEFAULT ''"),
     ("blob_reconstruido", "INTEGER NOT NULL DEFAULT 0"),
     ("game_uid", "TEXT NOT NULL DEFAULT ''"),
+    # T-43: bases anteriores conservan la guarda en codigo (SQLite no puede
+    # anadir un CHECK sin reconstruir la tabla).
+    ("origen", "TEXT NOT NULL DEFAULT 'propio'"),
+    ("login_ref_cifrado", "TEXT NOT NULL DEFAULT ''"),
 )
 
 
@@ -119,6 +126,8 @@ class GuestRow:
     refresh_caduca_en: str = ""
     blob_reconstruido: bool = False
     game_uid: str = ""
+    origen: str = "propio"
+    login_ref_cifrado: str = ""
 
 
 def connect(path: str | Path | None = None, *, create: bool = False) -> sqlite3.Connection:
@@ -143,8 +152,9 @@ def insert_guest(conn: sqlite3.Connection, row: GuestRow) -> None:
     conn.execute(
         "INSERT INTO guest (uid, access_token_cifrado, refresh_token_cifrado,"
         " key_version, region, state, cooldown_until, last_used_at, creado_en,"
-        " token_blob_cifrado, caduca_en, refresh_caduca_en, blob_reconstruido, game_uid)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        " token_blob_cifrado, caduca_en, refresh_caduca_en, blob_reconstruido, game_uid,"
+        " origen, login_ref_cifrado)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (
             row.uid,
             row.access_token_cifrado,
@@ -160,6 +170,8 @@ def insert_guest(conn: sqlite3.Connection, row: GuestRow) -> None:
             row.refresh_caduca_en,
             1 if row.blob_reconstruido else 0,
             row.game_uid,
+            row.origen,
+            row.login_ref_cifrado,
         ),
     )
 
@@ -169,7 +181,7 @@ def replace_guest(conn: sqlite3.Connection, row: GuestRow) -> None:
         "UPDATE guest SET access_token_cifrado=?, refresh_token_cifrado=?,"
         " key_version=?, region=?, state=?, cooldown_until=?, last_used_at=?,"
         " creado_en=?, token_blob_cifrado=?, caduca_en=?, refresh_caduca_en=?,"
-        " blob_reconstruido=?, game_uid=? WHERE uid=?",
+        " blob_reconstruido=?, game_uid=?, origen=?, login_ref_cifrado=? WHERE uid=?",
         (
             row.access_token_cifrado,
             row.refresh_token_cifrado,
@@ -184,6 +196,8 @@ def replace_guest(conn: sqlite3.Connection, row: GuestRow) -> None:
             row.refresh_caduca_en,
             1 if row.blob_reconstruido else 0,
             row.game_uid,
+            row.origen,
+            row.login_ref_cifrado,
             row.uid,
         ),
     )
@@ -199,6 +213,8 @@ def already_liked(conn: sqlite3.Connection, guest_uid: str, target_uid: str) -> 
 
 __all__ = [
     "GUEST_STATES",
+    "mark_revoked",
+    "mask_login_ref",
     "GuestRow",
     "SCHEMA_SQL",
     "acquire_target_lock",
@@ -413,6 +429,24 @@ def release(conn: sqlite3.Connection, guest_uid: str, *, now: dt.datetime) -> No
         "UPDATE guest SET state='libre', last_used_at=? WHERE uid=? AND state='ocupada'",
         (_iso(now), str(guest_uid)),
     )
+
+
+def mark_revoked(conn: sqlite3.Connection, guest_uid: str, *, now: dt.datetime) -> None:
+    """T-43: el voluntario cerro sesion. No esta quemado, esta **revocado**."""
+    conn.execute(
+        "UPDATE guest SET state='revocada', last_used_at=? WHERE uid=?",
+        (_iso(now), str(guest_uid)),
+    )
+
+
+def mask_login_ref(conn: sqlite3.Connection, guest_uid: str) -> str:
+    """Presencia del login_ref sin revelarlo: ``si``/``no``."""
+    row = conn.execute(
+        "SELECT login_ref_cifrado FROM guest WHERE uid=?", (str(guest_uid),)
+    ).fetchone()
+    if row is None:
+        return "no"
+    return "si" if str(row["login_ref_cifrado"] or "").strip() else "no"
 
 
 def mark_burned(conn: sqlite3.Connection, guest_uid: str, *, now: dt.datetime) -> None:

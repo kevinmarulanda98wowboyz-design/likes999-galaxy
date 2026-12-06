@@ -46,7 +46,15 @@ COLUMNS = (
 )
 #: T-26: columnas opcionales. ``token_blob`` es el JSON original de la captura
 #: (T-25); las dos fechas son la caducidad del access y del refresh.
-OPTIONAL_COLUMNS = ("token_blob", "caduca_en", "refresh_caduca_en")
+OPTIONAL_COLUMNS = (
+    "token_blob",
+    "caduca_en",
+    "refresh_caduca_en",
+    # T-43: procedencia y referencia de login del voluntario (se cifra).
+    "origen",
+    "login_ref",
+)
+ORIGENES = ("propio", "voluntario", "api")
 REQUIRED = tuple(column for column in COLUMNS if column != "nota")
 
 #: Regiones por defecto del pool. Se amplian con ``LIKES999_GUEST_REGIONS``.
@@ -144,6 +152,8 @@ def _validate(
             problems.append(f"region_no_permitida:{row['region']}")
     elif not allow_unknown_region:
         problems.append("region_no_permitida:(vacia)")
+    if row.get("origen") and row["origen"] not in ORIGENES:
+        problems.append(f"origen_invalido:{row['origen']}")
     for field in ("access_token", "refresh_token", "huella", "dispositivo"):
         if not row[field]:
             problems.append(f"{field}_vacio")
@@ -164,9 +174,15 @@ def import_csv(
     now: dt.datetime | None = None,
     cooldown_hours: int = 24,
     allow_unknown_region: bool = False,
+    origen: str = "propio",
 ) -> dict:
     """Importa el CSV y devuelve el recuento. Lanza :class:`ImportAbort`."""
+    default_origen = str(origen or "propio").strip().lower()
+    if default_origen not in ORIGENES:
+        raise ImportAbort("origen", f"origen invalido: {default_origen}")
     rows = _read_rows(csv_text)
+    for row in rows:
+        row["origen"] = row.get("origen", "") or default_origen
     if lote:
         labelled = [row for row in rows if row["lote"]]
         if labelled:
@@ -237,6 +253,10 @@ def import_csv(
                     refresh_blob, _ = crypto.encrypt(row["refresh_token"], version=version)
                     blob, reconstruido = _blob_for(row)
                     blob_blob, _ = crypto.encrypt(blob, version=version)
+                    login_ref = str(row.get("login_ref") or "").strip()
+                    login_blob = (
+                        crypto.encrypt(login_ref, version=version)[0] if login_ref else ""
+                    )
                     guest = store.GuestRow(
                         uid=row["uid"],
                         region=row["region"].upper(),
@@ -250,6 +270,8 @@ def import_csv(
                         caduca_en=row.get("caduca_en", ""),
                         refresh_caduca_en=row.get("refresh_caduca_en", ""),
                         blob_reconstruido=reconstruido,
+                        origen=row.get("origen") or default_origen,
+                        login_ref_cifrado=login_blob,
                     )
                     if store.state_of(conn, row["uid"]) == "quemada":
                         store.replace_guest(conn, guest)
@@ -265,6 +287,8 @@ def import_csv(
 
     health = pool_health(now=moment, path=db_path)
     return {
+        "origen": default_origen,
+        "con_login_ref": sum(1 for row in accepted if str(row.get("login_ref") or "").strip()),
         "insertadas": 0 if dry_run else len(accepted),
         "avisadas": warned,
         "rechazadas": len(rejected),

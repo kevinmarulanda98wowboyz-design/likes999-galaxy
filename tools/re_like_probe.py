@@ -45,6 +45,7 @@ from app.guests.counter import CounterUnavailable, NotIndependentRoute  # noqa: 
 from app.guests.garena import (  # noqa: E402
     EndpointPending,
     GarenaAuthError,
+    GarenaRejectedError,
     GarenaClient,
     GarenaServerError,
     GarenaTransportError,
@@ -99,6 +100,8 @@ def classify_error(exc: BaseException) -> str:
     if isinstance(exc, GarenaAuthError):
         code = getattr(exc, "status_code", None)
         return "credenciales" if code in (401, 403) else "limite"
+    if isinstance(exc, GarenaRejectedError):
+        return "limite"
     if isinstance(exc, (GarenaServerError, GarenaTransportError)):
         return "incierto"
     return "error"

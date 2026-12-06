@@ -115,6 +115,12 @@ def _clean_ambient_garena_env(monkeypatch):
         "GUESTS_ORDER_BUDGET_SECONDS",
         "LIKES999_LIKE_PAIR_TTL_HOURS",
         "LIKES999_CANARY_MIN_INTERVAL_MINUTES",
+        "GARENA_MAIN_KEY",
+        "GARENA_MAIN_IV",
+        "GRIID_EXTERNAL_LIKES_URL",
+        "GRIID_EXTERNAL_LIKES_KEY",
+        "GRIID_EXTERNAL_LIKES_DAILY_QUOTA",
+        "GRIID_EXTERNAL_LIKES_UID_QUOTA",
     ):
         monkeypatch.delenv(name, raising=False)
 

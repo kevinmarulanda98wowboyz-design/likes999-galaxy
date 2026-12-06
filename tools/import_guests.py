@@ -35,6 +35,12 @@ def main(argv: list[str] | None = None) -> int:
         help="acepta filas sin region (T-25); se resuelven con T-27",
     )
     parser.add_argument(
+        "--origen",
+        choices=("propio", "voluntario", "api"),
+        default="propio",
+        help="procedencia por defecto (T-43); el CSV puede traer su columna",
+    )
+    parser.add_argument(
         "--cooldown-horas",
         type=int,
         default=24,
@@ -46,6 +52,7 @@ def main(argv: list[str] | None = None) -> int:
         text = Path(args.csv).read_text(encoding="utf-8")
         result = import_csv(
             text,
+            origen=args.origen,
             dry_run=args.dry_run,
             lote=args.lote,
             force=args.force,

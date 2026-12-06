@@ -24,3 +24,8 @@ anyio>=4.0
 
 # FASE 14: verificacion ECDSA de callbacks SSV de Google Ad Manager.
 cryptography>=42
+
+# T-40: mensaje LikeProfile del like (protobuf). Fijado: el runtime 5.x es
+# puro Python, compatible con 3.13, y su API de descriptores es estable. No se
+# instala protoc ni grpcio-tools; la clase se construye desde el descriptor.
+protobuf==5.29.5

@@ -243,3 +243,14 @@ con `pool.autonomia()`.
   que le quedan. `go_live.sh` avisa con menos de 5.
 * `tools/onboard_guest.sh` (una cuenta) y `tools/ingest_backups.sh <carpeta>`
   (lote, dedup por openId). Ver `docs/garena/ALTA-INVITADOS.md`.
+
+### Voluntarios y revocación (T-43)
+
+* `origen` (`propio`, `voluntario`, `api`) viaja en el CSV (opcional) o con
+  `--origen`; el default `propio` mantiene el comportamiento anterior.
+* `login_ref` es opcional, se guarda **cifrado** y solo se informa su presencia
+  (`login_ref: si/no`). Nunca se imprime su valor.
+* Un voluntario que cierra sesión se marca `revocada`: no es reclamable, no
+  cuenta como viva, `purge_burned` no la borra y `pool_health` la informa en
+  `revocadas` (con `voluntarios` como total por procedencia).
+* El mensaje y el consentimiento están en `docs/garena/VOLUNTARIOS.md`.

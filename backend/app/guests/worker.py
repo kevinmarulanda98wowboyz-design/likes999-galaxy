@@ -37,6 +37,7 @@ from .garena import (
     GarenaClient,
     EndpointPending,
     GarenaAuthError,
+    GarenaRejectedError,
     GarenaServerError,
     GarenaTransportError,
 )
@@ -352,7 +353,11 @@ class GuestPoolWorker:
             outcome = self._use_guest(
                 conn, guest_uid, order_id, target, region, moment
             )
-            if outcome.status == "fallido" and outcome.detail.startswith("guest:"):
+            if (
+                outcome.status == "fallido"
+                and outcome.detail.startswith("guest:")
+                and outcome.detail != "guest:rechazo"  # T-40: el guest sigue vivo
+            ):
                 continue  # guest quemado: se intenta otro
             return DispatchOutcome(
                 outcome.status,
@@ -425,6 +430,12 @@ class GuestPoolWorker:
             store.drop_reservation(conn, guest_uid, target)
             store.mark_burned(conn, guest_uid, now=moment)
             return DispatchOutcome("fallido", detail="guest:credenciales")
+        except GarenaRejectedError:
+            # T-40: un 4xx de negocio no es una credencial invalida. El guest
+            # vuelve al pool y el pedido queda fallido con motivo legible.
+            store.drop_reservation(conn, guest_uid, target)
+            store.release(conn, guest_uid, now=moment)
+            return DispatchOutcome("fallido", detail="guest:rechazo")
         except (GarenaTransportError, GarenaServerError) as exc:
             # Pudo haberse enviado: la reserva se queda y el guest se quema.
             store.mark_burned(conn, guest_uid, now=moment)
@@ -460,7 +471,12 @@ class GuestPoolWorker:
             try:
                 self._client.refresh(refresh_token)
                 return True
-            except (GarenaAuthError, GarenaTransportError, GarenaServerError):
+            except (
+                GarenaAuthError,
+                GarenaRejectedError,
+                GarenaTransportError,
+                GarenaServerError,
+            ):
                 continue
         return False
 

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import time
 from dataclasses import dataclass, field
 
@@ -44,8 +45,33 @@ from .garena import (
 MAX_GUESTS_PER_ORDER = 3
 #: Reintentos del refresh por guest (spec T-05: maximo 2).
 MAX_REFRESH_RETRIES = 2
-#: Pausa entre dos likes del mismo pedido (T-11).
+#: Pausa entre dos likes del mismo pedido (T-11). Se ajusta con
+#: ``GUESTS_PAUSE_BETWEEN_SENDS`` (T-37); el valor por defecto no cambia.
 PAUSE_BETWEEN_SENDS = 0.8
+#: Presupuesto de tiempo por pedido (T-37). ``0`` lo desactiva.
+ORDER_BUDGET_SECONDS = 45.0
+
+
+def pause_between_sends() -> float:
+    """Pausa configurada entre envios. Un valor invalido cae al default."""
+    raw = os.environ.get("GUESTS_PAUSE_BETWEEN_SENDS", "").strip()
+    if not raw:
+        return PAUSE_BETWEEN_SENDS
+    try:
+        return max(0.0, float(raw))
+    except (TypeError, ValueError):
+        return PAUSE_BETWEEN_SENDS
+
+
+def order_budget_seconds() -> float:
+    """Presupuesto de tiempo por pedido. Un valor invalido cae al default."""
+    raw = os.environ.get("GUESTS_ORDER_BUDGET_SECONDS", "").strip()
+    if not raw:
+        return ORDER_BUDGET_SECONDS
+    try:
+        return max(0.0, float(raw))
+    except (TypeError, ValueError):
+        return ORDER_BUDGET_SECONDS
 #: T-26: el access token se renueva al 80 % de su vida util (queda el 20 %).
 REFRESH_AT_FRACTION = 0.8
 
@@ -155,16 +181,25 @@ class GuestPoolWorker:
         db_path=None,
         max_guests: int = MAX_GUESTS_PER_ORDER,
         refresh_retries: int = MAX_REFRESH_RETRIES,
-        pause_seconds: float = PAUSE_BETWEEN_SENDS,
+        pause_seconds: float | None = None,
+        budget_seconds: float | None = None,
         sleep=None,
+        clock=None,
     ) -> None:
         # T-16: sin cliente explicito se usa el real (YAML de endpoints).
         self._client = client if client is not None else GarenaClient()
         self._db_path = db_path
         self._max_guests = max(1, int(max_guests))
         self._refresh_retries = max(0, int(refresh_retries))
-        self._pause_seconds = max(0.0, float(pause_seconds))
+        self._pause_seconds = max(
+            0.0, float(pause_between_sends() if pause_seconds is None else pause_seconds)
+        )
+        self._budget_seconds = max(
+            0.0, float(order_budget_seconds() if budget_seconds is None else budget_seconds)
+        )
         self._sleep = sleep or time.sleep
+        # Reloj monotono inyectable: las pruebas no duermen de verdad (T-37).
+        self._clock = clock or time.monotonic
 
     # -- API ----------------------------------------------------------- #
     def dispatch(
@@ -249,9 +284,23 @@ class GuestPoolWorker:
         transactions: list[str] = []
         detail = ""
         status = "aceptado"
+        started = self._clock()
         for index in range(solicitados):
             if index:
+                # T-37: no se empieza un envio que no cabe en el presupuesto.
+                # Se comprueba ANTES de reclamar: no queda reserva colgada.
+                if (
+                    self._budget_seconds > 0
+                    and self._clock() - started + self._pause_seconds > self._budget_seconds
+                ):
+                    detail = "presupuesto_agotado"
+                    status = "parcial"
+                    break
                 self._sleep(self._pause_seconds)
+            elif self._budget_seconds > 0 and self._clock() - started >= self._budget_seconds:
+                detail = "presupuesto_agotado"
+                status = "parcial"
+                break
             outcome = self._dispatch_one(conn, order_id, target, region, moment)
             if outcome.status == "enviado":
                 entregados += 1

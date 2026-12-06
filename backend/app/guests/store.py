@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import crypto
-from .pool import guests_db_path
+from .pool import guests_db_path, pair_ttl_hours
 
 GUEST_STATES = ("libre", "ocupada", "durmiendo", "quemada")
 
@@ -238,6 +238,7 @@ def claim(
     *,
     region: str = "",
     now: dt.datetime,
+    ttl_hours: int | None = None,
 ) -> str | None:
     """Toma un guest libre para ``target_uid`` o devuelve ``None``.
 
@@ -245,16 +246,36 @@ def claim(
     concurrentes no pueden recibir el mismo guest. Filtros: ``state='libre'``,
     cooldown vencido, **sin** fila en ``like_sent`` para ese target (reservada o
     enviada) y **misma region** que el target (T-13).
+
+    T-34: con ``ttl_hours`` (o ``LIKES999_LIKE_PAIR_TTL_HOURS``) mayor que 0, un
+    par ``enviado`` mas viejo que la ventana deja de excluir al guest. Con ``0``
+    (default) el par es permanente, como siempre.
     """
     moment = _iso(now)
-    params: list[object] = [moment, str(target_uid)]
-    sql = (
-        "SELECT uid FROM guest"
-        " WHERE state='libre'"
-        "   AND region != ''"
-        "   AND (cooldown_until = '' OR cooldown_until <= ?)"
-        "   AND uid NOT IN (SELECT guest_uid FROM like_sent WHERE target_uid = ?)"
-    )
+    ttl = pair_ttl_hours(ttl_hours)
+    if ttl > 0:
+        cutoff = _iso(now - dt.timedelta(hours=ttl))
+        params: list[object] = [moment, str(target_uid), cutoff]
+        sql = (
+            "SELECT uid FROM guest"
+            " WHERE state='libre'"
+            "   AND region != ''"
+            "   AND (cooldown_until = '' OR cooldown_until <= ?)"
+            # Una reserva (state != 'enviado') sigue bloqueando siempre: pudo
+            # haberse enviado y no se reenvia sola.
+            "   AND uid NOT IN (SELECT guest_uid FROM like_sent"
+            "                   WHERE target_uid = ?"
+            "                     AND (state != 'enviado' OR sent_at > ?))"
+        )
+    else:
+        params = [moment, str(target_uid)]
+        sql = (
+            "SELECT uid FROM guest"
+            " WHERE state='libre'"
+            "   AND region != ''"
+            "   AND (cooldown_until = '' OR cooldown_until <= ?)"
+            "   AND uid NOT IN (SELECT guest_uid FROM like_sent WHERE target_uid = ?)"
+        )
     if str(region or "").strip():
         sql += "   AND region = ?"
         params.append(str(region).strip().upper())
@@ -283,17 +304,39 @@ def reserve_like(
     order_id: str,
     *,
     now: dt.datetime,
+    ttl_hours: int | None = None,
 ) -> bool:
-    """T-12: reserva el par ANTES de la llamada. ``False`` si ya existia."""
+    """T-12: reserva el par ANTES de la llamada. ``False`` si ya existia.
+
+    T-34: con un TTL mayor que 0, un par ``enviado`` mas viejo que la ventana se
+    reutiliza (UPDATE a ``reservado`` con ``sent_at`` nuevo) en vez de rechazar
+    el envio. Una reserva **nunca** caduca: pudo haberse enviado y se trata como
+    incierta hasta que alguien la resuelva.
+    """
     conn.execute("BEGIN IMMEDIATE")
     try:
         exists = conn.execute(
-            "SELECT 1 FROM like_sent WHERE guest_uid=? AND target_uid=?",
+            "SELECT state, sent_at FROM like_sent WHERE guest_uid=? AND target_uid=?",
             (str(guest_uid), str(target_uid)),
         ).fetchone()
         if exists is not None:
-            conn.execute("ROLLBACK")
-            return False
+            ttl = pair_ttl_hours(ttl_hours)
+            expired = (
+                ttl > 0
+                and str(exists["state"]) == "enviado"
+                and str(exists["sent_at"] or "")
+                <= _iso(now - dt.timedelta(hours=ttl))
+            )
+            if not expired:
+                conn.execute("ROLLBACK")
+                return False
+            conn.execute(
+                "UPDATE like_sent SET state='reservado', sent_at=?, order_id=?"
+                " WHERE guest_uid=? AND target_uid=?",
+                (_iso(now), str(order_id), str(guest_uid), str(target_uid)),
+            )
+            conn.execute("COMMIT")
+            return True
         conn.execute(
             "INSERT INTO like_sent (guest_uid, target_uid, order_id, sent_at, state)"
             " VALUES (?,?,?,?,'reservado')",

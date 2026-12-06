@@ -38,7 +38,15 @@ class EndpointTemplateError(ValueError):
 
 
 class GarenaAuthError(RuntimeError):
-    """401/403: the guest's credentials are no longer valid."""
+    """4xx: credenciales invalidas (401/403) o rechazo de negocio (otro 4xx).
+
+    ``status_code`` permite distinguir "cuenta quemada" de "limite del
+    servicio" sin leer el texto del mensaje (T-33).
+    """
+
+    def __init__(self, message: str, status_code: int | None = None):
+        super().__init__(message)
+        self.status_code = status_code
 
 
 class GarenaTransportError(RuntimeError):
@@ -275,7 +283,10 @@ class GarenaClient:
                     f"{name}: fallo de transporte tras {attempt + 1} intento(s)"
                 ) from exc
             if response.status_code in (401, 403):
-                raise GarenaAuthError(f"{name}: HTTP {response.status_code}")
+                raise GarenaAuthError(
+                    f"{name}: HTTP {response.status_code}",
+                    status_code=response.status_code,
+                )
             if response.status_code >= 500:
                 if attempt < self._retries:
                     attempt += 1
@@ -285,7 +296,10 @@ class GarenaClient:
                     f"{name}: HTTP {response.status_code} tras {attempt + 1} intento(s)"
                 )
             if response.status_code >= 400:
-                raise GarenaAuthError(f"{name}: HTTP {response.status_code}")
+                raise GarenaAuthError(
+                    f"{name}: HTTP {response.status_code}",
+                    status_code=response.status_code,
+                )
             try:
                 data = response.json()
             except ValueError:

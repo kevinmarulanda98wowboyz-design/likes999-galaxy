@@ -312,15 +312,33 @@ class GuestPoolAdapter:
         except sqlite3.Error:
             return []
         try:
-            now_iso = dt.datetime.now(dt.timezone.utc).isoformat()
-            rows = conn.execute(
-                "SELECT uid FROM guest WHERE state='libre'"
-                " AND (cooldown_until='' OR cooldown_until<=?)"
-                " AND region=?"
-                " AND uid NOT IN (SELECT guest_uid FROM like_sent WHERE target_uid=?)"
-                " ORDER BY last_used_at ASC, uid ASC LIMIT ?",
-                (now_iso, str(region).strip().upper(), str(uid), int(limit)),
-            ).fetchall()
+            moment = dt.datetime.now(dt.timezone.utc)
+            now_iso = moment.isoformat()
+            from .pool import pair_ttl_hours
+
+            ttl = pair_ttl_hours()
+            if ttl > 0:
+                # T-34: la vista previa usa la misma ventana que ``claim``.
+                cutoff = (moment - dt.timedelta(hours=ttl)).isoformat()
+                rows = conn.execute(
+                    "SELECT uid FROM guest WHERE state='libre'"
+                    " AND (cooldown_until='' OR cooldown_until<=?)"
+                    " AND region=?"
+                    " AND uid NOT IN (SELECT guest_uid FROM like_sent"
+                    "                 WHERE target_uid=?"
+                    "                   AND (state != 'enviado' OR sent_at > ?))"
+                    " ORDER BY last_used_at ASC, uid ASC LIMIT ?",
+                    (now_iso, str(region).strip().upper(), str(uid), cutoff, int(limit)),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT uid FROM guest WHERE state='libre'"
+                    " AND (cooldown_until='' OR cooldown_until<=?)"
+                    " AND region=?"
+                    " AND uid NOT IN (SELECT guest_uid FROM like_sent WHERE target_uid=?)"
+                    " ORDER BY last_used_at ASC, uid ASC LIMIT ?",
+                    (now_iso, str(region).strip().upper(), str(uid), int(limit)),
+                ).fetchall()
             return [str(row[0]) for row in rows]
         except sqlite3.Error:
             return []

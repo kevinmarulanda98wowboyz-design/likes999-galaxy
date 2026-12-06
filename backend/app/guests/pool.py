@@ -36,6 +36,28 @@ def guests_db_path() -> Path:
 #: Likes por guest y dia con el cooldown de 6 h (24 / 6).
 LIKES_PER_GUEST_DAY = 4
 
+#: T-34: ventana de reutilizacion de un par guest→target, en horas.
+#: ``0`` (default) = el par es permanente, como siempre.
+PAIR_TTL_ENV = "LIKES999_LIKE_PAIR_TTL_HOURS"
+
+
+def pair_ttl_hours(value: int | None = None) -> int:
+    """Horas tras las que un par ``enviado`` puede reutilizarse (T-34).
+
+    ``0`` es el comportamiento historico: el par no caduca nunca. Un valor
+    invalido en el entorno cae a ``0`` en vez de tumbar el despacho.
+    """
+    if value is None:
+        raw = os.environ.get(PAIR_TTL_ENV, "0").strip()
+        try:
+            value = int(raw)
+        except (TypeError, ValueError):
+            value = 0
+    try:
+        return max(0, int(value))
+    except (TypeError, ValueError):
+        return 0
+
 
 @dataclass(frozen=True)
 class PoolHealth:
@@ -164,6 +186,7 @@ def agotamiento(
     n: int | None = None,
     now: dt.datetime | None = None,
     path: str | Path | None = None,
+    ttl_hours: int | None = None,
 ) -> dict:
     """Cuántas cuentas frescas quedan por región y cuántos pedidos de ``n`` caben.
 
@@ -187,14 +210,30 @@ def agotamiento(
             columns = _columns(conn, "guest")
             if "region" in columns:
                 liked: set[str] = set()
+                ttl = pair_ttl_hours(ttl_hours)
                 if target and _columns(conn, "like_sent"):
-                    liked = {
-                        str(row[0])
-                        for row in conn.execute(
-                            "SELECT guest_uid FROM like_sent WHERE target_uid=?",
-                            (target,),
-                        )
-                    }
+                    if ttl > 0:
+                        # T-34: un par ``enviado`` mas viejo que el TTL vuelve a
+                        # contar como libre. Una reserva nunca caduca aqui.
+                        cutoff = (
+                            moment - dt.timedelta(hours=ttl)
+                        ).astimezone(dt.timezone.utc).isoformat()
+                        liked = {
+                            str(row[0])
+                            for row in conn.execute(
+                                "SELECT guest_uid FROM like_sent WHERE target_uid=?"
+                                " AND (state != 'enviado' OR sent_at > ?)",
+                                (target, cutoff),
+                            )
+                        }
+                    else:
+                        liked = {
+                            str(row[0])
+                            for row in conn.execute(
+                                "SELECT guest_uid FROM like_sent WHERE target_uid=?",
+                                (target,),
+                            )
+                        }
                 has_cooldown = "cooldown_until" in columns
                 now_iso = moment.astimezone(dt.timezone.utc).isoformat()
                 rows = conn.execute(
@@ -291,6 +330,110 @@ def canary_pair_ok(
     return any(item["reclamables"] > 0 for item in report["regiones"].values())
 
 
+def canary_cost(
+    target_uid: object,
+    *,
+    now: dt.datetime | None = None,
+    path: str | Path | None = None,
+) -> dict:
+    """Cuanto pool consume el canario de un UID (T-35).
+
+    ``pares_gastados`` son filas de ``like_sent`` contra ese UID (cada canario
+    quema una); ``frescos`` son las cuentas que aun pueden likearte. Con menos
+    de 5 frescos el canario esta cerca de quedarse sin cuentas.
+    """
+    target = str(target_uid or "").strip()
+    report = agotamiento(target, n=1, now=now, path=path)
+    gastados = 0
+    db_path = Path(path) if path else guests_db_path()
+    conn = _readonly(db_path)
+    if conn is not None:
+        try:
+            if _columns(conn, "like_sent"):
+                row = conn.execute(
+                    "SELECT COUNT(*) FROM like_sent WHERE target_uid=?", (target,)
+                ).fetchone()
+                gastados = int(row[0] or 0) if row else 0
+        except sqlite3.Error:
+            gastados = 0
+        finally:
+            conn.close()
+    frescos = sum(item["frescos"] for item in report["regiones"].values())
+    reclamables = sum(item["reclamables"] for item in report["regiones"].values())
+    return {
+        "target_uid": target,
+        "pares_gastados": gastados,
+        "frescos": frescos,
+        "reclamables": reclamables,
+        "aviso": frescos < 5,
+    }
+
+
+def autonomia(
+    volumen_diario: object,
+    *,
+    now: dt.datetime | None = None,
+    path: str | Path | None = None,
+    ttl_hours: int | None = None,
+) -> dict:
+    """Dias que aguanta el pool a un volumen diario (T-36).
+
+    Con TTL ``0`` un guest sirve una vez por target: ``dias = vivos // volumen``.
+    Con TTL ``>0`` la cuenta se reutiliza tras la ventana: si las reclamables
+    cubren el volumen de hoy, el pool es ``sostenible``. Sin pool no se estima:
+    ``0`` dias y estado ``sin_pool``.
+    """
+    try:
+        volumen = int(volumen_diario)
+    except (TypeError, ValueError):
+        volumen = 0
+    if volumen <= 0:
+        return {
+            "volumen_diario": 0,
+            "regiones": {},
+            "estado": "sin_datos",
+            "frase": "Sin volumen configurado no hay autonomia que calcular.",
+        }
+    ttl = pair_ttl_hours(ttl_hours)
+    report = agotamiento("", n=volumen, now=now, path=path, ttl_hours=ttl)
+    regiones: dict[str, dict] = {}
+    for code, item in report["regiones"].items():
+        if ttl > 0 and item["reclamables"] >= volumen:
+            regiones[code] = {"dias": None, "estado": "sostenible"}
+        else:
+            dias = item["vivos"] // volumen
+            regiones[code] = {
+                "dias": dias,
+                "estado": "limitado" if dias else "sin_pool",
+            }
+    total = min((item["dias"] for item in regiones.values() if item["dias"] is not None), default=None)
+    if any(item["estado"] == "sostenible" for item in regiones.values()):
+        total = None
+    elif regiones:
+        total = min((item["dias"] or 0) for item in regiones.values())
+    if not regiones:
+        total = 0
+        frase = "El pool esta vacio: no hay dias que estimar."
+        estado = "sin_pool"
+    elif total is None:
+        frase = f"El pool se sostiene a {volumen} likes/dia con TTL de {ttl} h."
+        estado = "sostenible"
+    elif total <= 0:
+        frase = f"El pool no cubre {volumen} likes/dia: no quedan dias a este ritmo."
+        estado = "sin_pool"
+    else:
+        frase = f"Te quedan {total} dia(s) a {volumen} likes/dia."
+        estado = "limitado"
+    return {
+        "volumen_diario": volumen,
+        "ttl_horas": ttl,
+        "regiones": regiones,
+        "dias": total,
+        "estado": estado,
+        "frase": frase,
+    }
+
+
 def _count_reclamables(db_path: Path, moment: dt.datetime) -> int:
     """Guests ``libre`` con cooldown vencido. Lectura pura, sin crear nada."""
     try:
@@ -328,10 +471,14 @@ __all__ = [
     "BURNED_STATE",
     "LIKES_PER_GUEST_DAY",
     "LIVE_STATES",
+    "PAIR_TTL_ENV",
     "PoolHealth",
     "RegionCapacity",
     "agotamiento",
+    "autonomia",
+    "canary_cost",
     "canary_pair_ok",
     "guests_db_path",
+    "pair_ttl_hours",
     "pool_health",
 ]

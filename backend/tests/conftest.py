@@ -111,6 +111,10 @@ def _clean_ambient_garena_env(monkeypatch):
         "GUEST_TOKEN_KEY",
         "GUEST_TOKEN_KEY_VERSION",
         "GUESTS_DISPATCH_ENABLED",
+        "GUESTS_PAUSE_BETWEEN_SENDS",
+        "GUESTS_ORDER_BUDGET_SECONDS",
+        "LIKES999_LIKE_PAIR_TTL_HOURS",
+        "LIKES999_CANARY_MIN_INTERVAL_MINUTES",
     ):
         monkeypatch.delenv(name, raising=False)
 

@@ -197,3 +197,49 @@ LIKES999_CANARY_UID=<uid propio> LIKES999_CANARY_REGION=BR \
   contrato (`contracted`) **y** canario verde de menos de 24 h.
 
 Cada ejecución consume un guest para ese target (`like_sent` es permanente).
+
+## 11. Capacidad real: medir antes de comprar más teléfonos (T-33 a T-38)
+
+Todo lo de esta sección viene **apagado o igual que antes** salvo que se
+cambie la variable. Los valores por defecto reproducen el comportamiento
+histórico.
+
+| Variable | Default | Qué hace |
+| --- | --- | --- |
+| `LIKES999_LIKE_PAIR_TTL_HOURS` | `0` | `0` = el par guest→target no caduca (histórico). `>0` = un par `enviado` más viejo que N h se puede reutilizar. Una **reserva** nunca caduca. |
+| `LIKES999_CANARY_MIN_INTERVAL_MINUTES` | `360` | Cadencia del job del canario. Si el último verde es más reciente, sale `omitido:intervalo` con código 0 y **no quema** un guest. |
+| `GUESTS_PAUSE_BETWEEN_SENDS` | `0.8` | Pausa entre likes del mismo pedido (antes constante). |
+| `GUESTS_ORDER_BUDGET_SECONDS` | `45` | Presupuesto de tiempo por pedido. Al agotarse: `parcial` + `presupuesto_agotado`, sin reserva colgada. `0` lo desactiva. |
+
+### El probe decisivo: ¿se puede re-likear? (T-33)
+
+`like_sent` gasta un par para siempre. Si el servicio resetea el botón, la
+capacidad pasa de "guests totales" a "guests × 1/día". Eso **no se supone**:
+
+```bash
+python3 tools/re_like_probe.py --arm a --uid <target> --db ~/.likes999/guests.db \
+    --state probe.json --config config/garena.yaml
+# 24 h después, con el mismo pool y el mismo fichero:
+python3 tools/re_like_probe.py --arm b --state probe.json --db ~/.likes999/guests.db
+```
+
+* Brazo A: un guest likea al target y otro a un control.
+* Brazo B: los mismos guests repiten; el primero al **mismo** target (re-like)
+  y el segundo a uno **nuevo** (prueba de que la cuenta sigue viva).
+* `re_like=si` solo con 2xx + contador +1 + 2xx del control. Motivos de un
+  `no`: `credenciales` (401/403), `limite` (4xx), `incierto` (5xx/timeout),
+  `sin_cambio`, `sin_contador`.
+* No escribe en `like_sent` y no imprime tokens: el guest sale enmascarado.
+
+Con `re_like=si`, activa el TTL (24 h) y el pool pasa a sostenerse; con
+`re_like=no`, el techo sigue siendo "una vez por guest" y hay que dimensionar
+con `pool.autonomia()`.
+
+### Autonomía y avisos
+
+* `pool.autonomia(volumen_diario)` → días que aguanta el pool por región, en
+  «Potenciar cuenta» y en `GET /api/v2/likes/boost` (`autonomia`).
+* `pool.canary_cost(uid)` → pares gastados contra el canario y guests frescos
+  que le quedan. `go_live.sh` avisa con menos de 5.
+* `tools/onboard_guest.sh` (una cuenta) y `tools/ingest_backups.sh <carpeta>`
+  (lote, dedup por openId). Ver `docs/garena/ALTA-INVITADOS.md`.

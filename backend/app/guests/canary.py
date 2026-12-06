@@ -14,6 +14,7 @@ y ``evidence_ref`` al propio canario: tolerated **no** enciende el cobro.
 from __future__ import annotations
 
 import datetime as dt
+import os
 import time
 from dataclasses import dataclass
 
@@ -25,6 +26,55 @@ CANARY_PROVIDER_ID = "ff-guests"
 #: Un canario verde mas viejo que esto ya no vale.
 CANARY_MAX_AGE = dt.timedelta(hours=24)
 CLOCK_SKEW = dt.timedelta(minutes=5)
+
+#: T-35: cadencia minima entre canarios, en minutos. Cada ejecucion quema un
+#: par guest→UID del canario, asi que por defecto no se repite antes de 6 h.
+CANARY_MIN_INTERVAL_ENV = "LIKES999_CANARY_MIN_INTERVAL_MINUTES"
+DEFAULT_MIN_INTERVAL_MINUTES = 360
+
+
+def min_interval_minutes(value: int | None = None) -> int:
+    """Cadencia configurada. Un valor invalido cae al default, no a 0."""
+    if value is None:
+        raw = os.environ.get(CANARY_MIN_INTERVAL_ENV, "").strip()
+        try:
+            value = int(raw) if raw else DEFAULT_MIN_INTERVAL_MINUTES
+        except (TypeError, ValueError):
+            value = DEFAULT_MIN_INTERVAL_MINUTES
+    try:
+        return max(0, int(value))
+    except (TypeError, ValueError):
+        return DEFAULT_MIN_INTERVAL_MINUTES
+
+
+def last_green_at() -> dt.datetime | None:
+    """Momento del ultimo canario verde registrado, o ``None``."""
+    try:
+        row = _registration()
+    except Exception:
+        return None
+    if row is None:
+        return None
+    return _parse(row.get("canary_green_at"))
+
+
+def should_run(
+    *, now: dt.datetime | None = None, interval_minutes: int | None = None
+) -> tuple[bool, str]:
+    """``False`` si el ultimo verde es mas reciente que la cadencia (T-35).
+
+    Con cadencia 0 siempre se ejecuta. Sin registro verde, tambien.
+    """
+    interval = min_interval_minutes(interval_minutes)
+    if interval <= 0:
+        return True, ""
+    green = last_green_at()
+    if green is None:
+        return True, ""
+    moment = now or _utcnow()
+    if moment - green < dt.timedelta(minutes=interval):
+        return False, "omitido:intervalo"
+    return True, ""
 
 
 def _utcnow() -> dt.datetime:
@@ -117,7 +167,11 @@ def run_canary(
     wait=None,
     wait_seconds: float = 30.0,
 ) -> CanaryResult:
-    """Ejecuta el canario y deja el registro. Nunca lanza por un rojo."""
+    """Ejecuta el canario y deja el registro. Nunca lanza por un rojo.
+
+    La cadencia (T-35) vive en el **job** (``should_run``), no aqui: esta
+    funcion mide cuando se la llama.
+    """
     moment = now or _utcnow()
     at = moment.astimezone(dt.timezone.utc).isoformat()
     if not str(uid or "").strip() or not str(region or "").strip():
@@ -169,8 +223,13 @@ def run_canary(
 
 __all__ = [
     "CANARY_MAX_AGE",
+    "CANARY_MIN_INTERVAL_ENV",
     "CANARY_PROVIDER_ID",
     "CanaryResult",
+    "DEFAULT_MIN_INTERVAL_MINUTES",
     "canary_green",
+    "last_green_at",
+    "min_interval_minutes",
     "run_canary",
+    "should_run",
 ]

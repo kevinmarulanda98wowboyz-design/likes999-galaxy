@@ -184,6 +184,27 @@ def pool_agotamiento(uid: object) -> dict:
         }
 
 
+def autonomia(uid: object) -> dict:
+    """Dias que aguanta el pool al ritmo de un pedido diario (T-36).
+
+    Solo lectura. El volumen es el tamaño del pedido configurado. Sin pool no
+    se estima: ``0`` dias y estado ``sin_pool``.
+    """
+    size = int(settings.send_likes)
+    try:
+        from .guests.pool import autonomia as _autonomia
+
+        return _autonomia(size)
+    except Exception:
+        return {
+            "volumen_diario": size,
+            "regiones": {},
+            "dias": 0,
+            "estado": "sin_datos",
+            "frase": "No se pudo leer el pool: la autonomia no se inventa.",
+        }
+
+
 def state(session: Session, user: User) -> dict:
     """Everything the page needs, read from the canonical sources."""
     can, reason, remaining = credits.can_send(user)
@@ -205,6 +226,7 @@ def state(session: Session, user: User) -> dict:
         "reason": reason,
         "provider": provider_state(),
         "pool_agotamiento": pool_agotamiento(uid),
+        "autonomia": autonomia(uid),
         "history": history_mod.for_user(session, user, limit=HISTORY_LIMIT),
     }
 
@@ -236,6 +258,7 @@ def send(
 
 __all__ = [
     "HISTORY_LIMIT",
+    "autonomia",
     "delivery_reason_text",
     "detected_region",
     "pool_agotamiento",

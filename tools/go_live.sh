@@ -157,6 +157,24 @@ if [ "$CANARY_FRESCO" != "si" ]; then
   echo "Crea un invitado nuevo en el dispositivo o purga los quemados (T-32)." >&2
   echo "" >&2
 fi
+# T-35: con menos de 5 frescos el canario esta a punto de quedarse sin cuentas.
+CANARY_FRESCOS="$("$PY" - "$CANARY_UID" "$DB" <<'CANARYCOST'
+import sys
+from app.guests.pool import canary_cost
+
+print(int(canary_cost(sys.argv[1], path=sys.argv[2] or None)["frescos"]))
+CANARYCOST
+)" || CANARY_FRESCOS=""
+case "$CANARY_FRESCOS" in
+  ''|*[!0-9]*) CANARY_FRESCOS="" ;;
+esac
+if [ -n "$CANARY_FRESCOS" ] && [ "$CANARY_FRESCOS" -lt 5 ]; then
+  echo "" >&2
+  echo "AVISO: quedan $CANARY_FRESCOS guests frescos para el canario $CANARY_UID (<5)." >&2
+  echo "Cada canario gasta uno; por debajo de 5 el siguiente puede no tener cuenta." >&2
+  echo "Alta invitados nuevos (T-38) antes de la proxima prueba." >&2
+  echo "" >&2
+fi
 ( cd "$ROOT/backend" && "$PY" -m scripts.canary_job --uid "$CANARY_UID" --region "$REGION" --wait "$CANARY_WAIT" ) \
   || stop "canario rojo: sin evidencia de entrega no se sigue" 3
 

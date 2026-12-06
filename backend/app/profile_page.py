@@ -1049,6 +1049,8 @@ def _potenciar_card(
     remaining: str,
     balance: int,
     pool_line: str = "",
+    days_line: str = "",
+    days_bad: bool = False,
 ) -> str:
     """Caja "Potenciar cuenta": solo el ID, sin preguntar la region.
 
@@ -1086,6 +1088,11 @@ def _potenciar_card(
         f'<p class="pdim potcost">{likes} likes · {cost} creditos · saldo {balance}'
         " · 1/hora, 3 al dia.</p>"
         + (f'<p class="pdim potpool">{esc(pool_line)}</p>' if pool_line else "")
+        + (
+            f'<p class="pdim potpool{" warn" if days_bad else ""}">{esc(days_line)}</p>'
+            if days_line
+            else ""
+        )
         + "</section>"
     )
 
@@ -1103,6 +1110,20 @@ def _pool_capacity_line(user: dict) -> str:
         return str(report.get("frase", ""))
     except Exception:
         return ""
+
+
+def _pool_days_line(user: dict) -> tuple[str, bool]:
+    """«Te quedan N dias a este ritmo» (T-36). ``(frase, es_cero)``.
+
+    Se lee del pool real; un fallo omite la linea en vez de romper el perfil.
+    """
+    try:
+        from .boost import autonomia
+
+        report = autonomia(clean_uid(user.get("game_uid", "")))
+        return str(report.get("frase", "")), report.get("estado") == "sin_pool"
+    except Exception:
+        return "", False
 
 
 def describe_send_state(can_send: bool, reason: str, remaining: int) -> str:
@@ -1691,6 +1712,8 @@ def profile_page(
             remaining=remaining,
             balance=balance,
             pool_line=_pool_capacity_line(user),
+            days_line=_pool_days_line(user)[0],
+            days_bad=_pool_days_line(user)[1],
         )
         + _plan_card(can_send=can_send, reason=reason, remaining=remaining)
         + '<section class="pcard">'

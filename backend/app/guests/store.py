@@ -251,6 +251,7 @@ def claim(
     sql = (
         "SELECT uid FROM guest"
         " WHERE state='libre'"
+        "   AND region != ''"
         "   AND (cooldown_until = '' OR cooldown_until <= ?)"
         "   AND uid NOT IN (SELECT guest_uid FROM like_sent WHERE target_uid = ?)"
     )

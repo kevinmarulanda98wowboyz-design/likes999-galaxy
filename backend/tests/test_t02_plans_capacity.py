@@ -81,8 +81,11 @@ class TestPoolFeedsPlans:
 
         db = tmp_path / "guests.db"
         conn = sqlite3.connect(db)
+        # T-27: sin region conocida un guest no es reclamable, asi que la
+        # tabla de la prueba declara la columna y la rellena.
         conn.execute(
             "CREATE TABLE guest (uid TEXT PRIMARY KEY, state TEXT NOT NULL,"
+            " region TEXT NOT NULL DEFAULT '',"
             " last_used_at TEXT NOT NULL DEFAULT '')"
         )
         for uid, state in (
@@ -92,7 +95,10 @@ class TestPoolFeedsPlans:
             ("d", "durmiendo"),
             ("e", "quemada"),
         ):
-            conn.execute("INSERT INTO guest (uid, state) VALUES (?,?)", (uid, state))
+            conn.execute(
+                "INSERT INTO guest (uid, state, region) VALUES (?,?,?)",
+                (uid, state, "BR"),
+            )
         conn.commit()
         conn.close()
 

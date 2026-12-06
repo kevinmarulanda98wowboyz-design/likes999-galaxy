@@ -136,11 +136,15 @@ def _count_reclamables(db_path: Path, moment: dt.datetime) -> int:
                 (moment.astimezone(dt.timezone.utc).isoformat(),),
             ).fetchone()
         except sqlite3.OperationalError:
-            # Esquema sin columna de cooldown (tabla artesanal): un ``libre``
-            # cuenta como reclamable.
-            row = conn.execute(
-                "SELECT COUNT(*) FROM guest WHERE state='libre' AND region != ''"
-            ).fetchone()
+            # Tabla artesanal sin ``cooldown_until``: un ``libre`` cuenta como
+            # reclamable, pero sigue exigiendo region conocida (T-27).
+            try:
+                row = conn.execute(
+                    "SELECT COUNT(*) FROM guest WHERE state='libre' AND region != ''"
+                ).fetchone()
+            except sqlite3.OperationalError:
+                # Sin columna ``region`` no hay region conocida que probar.
+                return 0
         return int(row[0] if row else 0)
     except sqlite3.Error:
         return 0

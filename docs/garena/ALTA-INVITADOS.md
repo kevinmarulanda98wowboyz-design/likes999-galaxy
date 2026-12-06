@@ -81,3 +81,26 @@ python3 -c "from app.guests.pool import canary_cost; print(canary_cost('TU_UID')
 
 Con menos de 5 frescos para el canario, `go_live.sh` avisa: da de alta antes de
 la siguiente prueba.
+
+## Por qué no hay alta masiva por API (T-58)
+
+El alta es manual **a propósito**. Una versión anterior de este plan proponía un
+`tools/guest_provision.py` que creara cuentas invitadas en serie llamando a un
+endpoint de registro, con `--dry-run` y un límite por minuto. No se implementó y
+no se va a implementar:
+
+* Crear cuentas de juego en masa automatizando el protocolo de Garena es
+  justamente lo que los términos del servicio prohíben. El proyecto ya declaró
+  ese camino fuera de alcance (`docs/RESEARCH.md`, reglas de contribución 11 y
+  26 de `AGENTS.md`): nada que dependa de credenciales o sesiones de invitado
+  ajenas se implementa, ni siquiera "para probar".
+* Un `--dry-run` no cambia la naturaleza del código: el mismo módulo, con el
+  flag apagado, crea cuentas. Un interruptor no convierte una vía prohibida en
+  una permitida.
+* La pieza legítima de T-58 ya existe y es la que se usa: el alta asistida
+  (`tools/onboard_guest.sh` + `tools/extract_from_backup.py` +
+  `tools/ingest_backups.sh`) sobre cuentas que el propio operador crea en su
+  dispositivo. Eso alimenta el pool sin automatizar el registro.
+
+Si el pool necesita crecer, la respuesta es más dispositivos y más operadores
+humanos, o un proveedor con contrato. No un generador de cuentas.

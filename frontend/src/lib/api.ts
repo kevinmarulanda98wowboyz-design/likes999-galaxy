@@ -753,6 +753,12 @@ export type BoostChainLayer = {
   cuota: { limite: number; usado: number | null; restante: number | null };
 };
 
+export type BoostEndpointProvenance = {
+  procedencia: string;
+  verificado: boolean;
+  verificado_en: string;
+};
+
 export type BoostProvider = {
   name: string;
   dry_run: boolean;
@@ -762,6 +768,11 @@ export type BoostProvider = {
   delivery_note: string;
   note: string;
   chain?: BoostChainLayer[];
+  /** T-57: la prueba tecnica y el cobro son puertas distintas. */
+  test_dispatch_ready?: boolean;
+  test_dispatch_reason?: string;
+  endpoints?: Record<string, BoostEndpointProvenance>;
+  procedencia_warning?: string;
 };
 
 export type BoostHistoryRow = {

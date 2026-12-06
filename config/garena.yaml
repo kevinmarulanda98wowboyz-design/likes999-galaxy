@@ -9,11 +9,24 @@
 #     {region}, {target_uid}, {password}. Cualquier otro marcador hace fallar
 #     el despacho. {password} solo se usa en `refresh` con modo: credencial.
 #   * Aquí no se escribe ningún token real.
+#
+# T-57 — procedencia: de dónde salió la forma del endpoint.
+#   * capturado     — tráfico propio observado (mitmproxy/HAR).
+#   * repos         — forma pública copiada de repos de referencia. Sirve para
+#                     una prueba, NUNCA para cobrar: la puerta de cobro exige
+#                     que una llamada real lo confirme.
+#   * ""            — sin declarar. Con estado: capturado se hereda como
+#                     capturado (compatibilidad con YAML anteriores a T-57);
+#                     en cualquier otro caso cuenta como no verificado.
+# verificado_en: fecha ISO del primer 2xx real. Se rellena a mano tras la
+#   primera llamada buena; a partir de ahí el endpoint cuenta para el cobro.
 version: 1
 
 endpoints:
   refresh:
     estado: pendiente          # pendiente | capturado
+    procedencia: ""            # capturado | repos | ""
+    verificado_en: ""          # ISO del primer 2xx real
     modo: token                # T-48: token (refreshToken) | credencial (uid+password)
     host: ""                   # PENDIENTE: p. ej. "https://<host-capturado>"
     method: ""                 # PENDIENTE: POST/GET/...
@@ -24,6 +37,8 @@ endpoints:
 
   like:
     estado: pendiente
+    procedencia: ""            # capturado | repos | ""
+    verificado_en: ""          # ISO del primer 2xx real
     host: ""
     method: ""
     path: ""
@@ -33,6 +48,8 @@ endpoints:
 
   profile:
     estado: pendiente
+    procedencia: ""            # capturado | repos | ""
+    verificado_en: ""          # ISO del primer 2xx real
     host: ""
     method: ""
     path: ""
@@ -44,6 +61,8 @@ endpoints:
   # real; su ausencia no bloquea el envio, pero impide validar la cuenta.
   register:
     estado: pendiente
+    procedencia: ""            # capturado | repos | ""
+    verificado_en: ""          # ISO del primer 2xx real
     host: ""
     method: ""
     path: ""

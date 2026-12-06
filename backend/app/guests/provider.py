@@ -66,6 +66,10 @@ class GuestPoolProvider(LikeProvider):
     def gate(self) -> tuple[bool, str]:
         return self._adapter.dispatch_allowed()
 
+    def payment_allowed(self) -> tuple[bool, str]:
+        """Puerta del dinero (T-57): distinta del despacho de prueba."""
+        return self._adapter.payment_allowed()
+
     # -- capacidades declaradas ---------------------------------------- #
     def _routes_independent(self) -> bool:
         """La lectura solo es independiente si su ruta no es la del envio."""

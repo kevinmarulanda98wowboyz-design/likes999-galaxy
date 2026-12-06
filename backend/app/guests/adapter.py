@@ -145,7 +145,19 @@ class GuestPoolAdapter:
         """Puerta de **pedidos nuevos**: kill switch, config, pool y canario."""
         return self._gate(for_new_order=True)
 
-    def _gate(self, *, for_new_order: bool) -> tuple[bool, str]:
+    def payment_allowed(self) -> tuple[bool, str]:
+        """Puerta de **cobro** (T-57): ademas exige endpoints verificados.
+
+        Un endpoint copiado de repos de referencia tiene forma suficiente para
+        una prueba, pero nadie ha comprobado que el servicio lo acepte. Cobrar
+        sobre una suposicion no es aceptable, asi que la puerta de cobro queda
+        cerrada hasta que una llamada real lo confirme (``verificado_en``).
+        """
+        return self._gate(for_new_order=True, for_payment=True)
+
+    def _gate(
+        self, *, for_new_order: bool, for_payment: bool = False
+    ) -> tuple[bool, str]:
         if not dispatch_enabled():
             return False, "despacho_deshabilitado"
         status = garena.endpoints_status(self._endpoints_path)
@@ -156,6 +168,10 @@ class GuestPoolAdapter:
         ]
         if missing:
             return False, "endpoint_pendiente:" + ",".join(missing)
+        if for_payment:
+            unverified = garena.unverified_endpoints(status)
+            if unverified:
+                return False, "endpoint_no_verificado:" + ",".join(unverified)
         if not os.environ.get("GUEST_TOKEN_KEY", "").strip():
             return False, "sin_clave_de_pool"
         health = pool_health(path=self._db_path)

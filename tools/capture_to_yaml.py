@@ -378,7 +378,15 @@ def _quote(value: object) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
-def render_yaml(entries: dict[str, dict]) -> str:
+def render_yaml(entries: dict[str, dict], *, procedencia: str = "capturado") -> str:
+    """T-57: ``procedencia`` etiqueta el origen de la forma.
+
+    ``capturado`` cuando sale de nuestro propio trafico; ``repos`` cuando se
+    copia de repos de referencia (permite prueba, no cobro). En ambos casos
+    ``verificado_en`` nace vacio: solo una llamada real lo rellena.
+    """
+    if procedencia not in ("capturado", "repos"):
+        raise ValueError("procedencia debe ser capturado o repos")
     lines = [
         "# Garena — mapa de endpoints generado por tools/capture_to_yaml.py.",
         "#",
@@ -394,6 +402,8 @@ def render_yaml(entries: dict[str, dict]) -> str:
         if entry is None:
             lines += [
                 "    estado: pendiente",
+                '    procedencia: ""',
+                '    verificado_en: ""',
                 '    host: ""',
                 '    method: ""',
                 '    path: ""',
@@ -403,6 +413,8 @@ def render_yaml(entries: dict[str, dict]) -> str:
             ]
             continue
         lines.append("    estado: capturado")
+        lines.append(f"    procedencia: {_quote(procedencia)}")
+        lines.append('    verificado_en: ""')
         lines.append(f"    host: {_quote(entry['host'])}")
         lines.append(f"    method: {_quote(entry['method'])}")
         lines.append(f"    path: {_quote(entry['path'])}")
@@ -473,6 +485,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--secrets", type=Path, default=DEFAULT_SECRETS)
     parser.add_argument("--dry-run", action="store_true", help="no escribe nada")
+    parser.add_argument(
+        "--procedencia",
+        choices=("capturado", "repos"),
+        default="capturado",
+        help="origen de la forma (T-57): capturado = trafico propio, "
+        "repos = copiado de repos de referencia",
+    )
     args = parser.parse_args(argv)
 
     report = Report()
@@ -491,7 +510,7 @@ def main(argv: list[str] | None = None) -> int:
 
     entries, secrets = build(requests, report)
     problems = validate(entries)
-    yaml_text = render_yaml(entries)
+    yaml_text = render_yaml(entries, procedencia=args.procedencia)
     secrets_text = render_secrets(secrets)
 
     if args.dry_run:

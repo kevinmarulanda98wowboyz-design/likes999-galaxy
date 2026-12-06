@@ -1256,3 +1256,28 @@ python tools/cipher_key_check.py --fixture like_body.bin --key <hex> --iv <hex>
 - **T-50.** El CSV acepta `likes_dia` (techo medido por
   `tools/giver_limit_probe.py`); `pool_health().techo_dia` usa ese valor por
   cuenta (default 4, tope duro 100) en vez del 4 fijo.
+
+## Procedencia de endpoints y diagnóstico de captura (T-56 / T-57)
+
+- **T-56 — `tools/tls_diagnose.py --har <f> | --curl <f>`.** Diagnostica una
+  captura antes de interpretarla: cuenta peticiones completas (método + URL +
+  código) frente a fallidas, agrupa por host y emite
+  `routing_roto` / `tls_bloqueado` / `pinning_probable` / `captura_util`.
+  Salidas `0/1/2`. Nunca imprime URL, cabecera ni token: solo hosts y conteos.
+  Un HAR vacío da `routing_roto` en vez de obligar a adivinar.
+- **T-57 — `capturado` (forma completa) no es `verificado` (llamada real).**
+  `config/garena.yaml` lleva `procedencia` (`capturado` | `repos` | `""`) y
+  `verificado_en` (fecha ISO del primer 2xx). `Endpoint.captured` sigue
+  significando "se puede llamar"; `Endpoint.verified` es la condición del
+  **cobro**. `GuestPoolAdapter.payment_allowed()` rechaza con
+  `endpoint_no_verificado:...` mientras falte verificación;
+  `dispatch_allowed()` (prueba técnica) no la exige. `boost.pool_ready()`
+  usa por defecto la puerta de cobro, así que `credits.send_likes` y la UI
+  heredan la regla sin cambios propios. `boost.provider_state()` publica
+  `test_dispatch_ready`, `endpoints` y `procedencia_warning`.
+  **No** convertir un `repos` en verificado sin una llamada real: la fecha se
+  escribe a mano tras el 2xx, nunca se deduce.
+- **T-58 — no hay alta masiva de invitados por API.** Crear cuentas en serie
+  automatizando el registro de Garena es la vía prohibida (reglas 11 y 26). El
+  `--dry-run` no la legaliza. El alta legítima es la asistida sobre cuentas que
+  el operador crea en su propio dispositivo. Ver `docs/garena/ALTA-INVITADOS.md`.

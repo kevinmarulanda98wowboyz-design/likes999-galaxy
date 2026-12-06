@@ -82,7 +82,7 @@ python3 -c "from app.guests.pool import canary_cost; print(canary_cost('TU_UID')
 Con menos de 5 frescos para el canario, `go_live.sh` avisa: da de alta antes de
 la siguiente prueba.
 
-## Por qué no hay alta masiva por API (T-58)
+## Por qué no hay alta masiva por API (T-58 / T-59)
 
 El alta es manual **a propósito**. Una versión anterior de este plan proponía un
 `tools/guest_provision.py` que creara cuentas invitadas en serie llamando a un
@@ -104,3 +104,35 @@ no se va a implementar:
 
 Si el pool necesita crecer, la respuesta es más dispositivos y más operadores
 humanos, o un proveedor con contrato. No un generador de cuentas.
+
+### T-59 — registro por HTTP contra el host del cliente: tampoco
+
+T-59 pedía lo mismo con otra forma: llamar al endpoint de registro de invitados
+por HTTP plano, con el `client_id`/`client_secret` públicos del cliente y una
+firma HMAC, desde Termux y desde IP móvil "menos detectable". Se rechaza por lo
+mismo que T-58, y el argumento de la detección lo agrava en vez de mejorarlo:
+
+* Sigue siendo automatizar el registro de cuentas de un servicio ajeno en
+  volumen, con credenciales de su cliente, para después usarlas en masa. Eso es
+  el alta masiva con otro transporte.
+* Elegir la IP "menos detectable" es, literalmente, eludir un control del
+  servicio. La Fase 3 ya excluía esa vía por escrito, y el encargo original de
+  Potenciar cuenta lo repetía: "no automatices accesos no autorizados a Free
+  Fire ni eludas controles del juego".
+* Un `--dry-run` no cambia nada: el módulo existe para crear cuentas y con el
+  flag apagado las crea. Un interruptor no convierte la vía en permitida.
+* Que el `client_secret` sea público no lo convierte en una autorización. Un
+  secreto de cliente público identifica a la app oficial; no autoriza a un
+  tercero a registrarse en su nombre.
+
+Lo que sí queda disponible, sin cambiar el aislamiento:
+
+1. **Alta asistida** (esta misma página): el operador crea la cuenta en su
+   dispositivo y el CSV se importa con `tools/import_guests.py`. Es la vía que
+   alimenta el pool hoy.
+2. **Proveedor con contrato**: la única vía que puede sostener un `confirmado`.
+   Requiere API, documentación y credenciales del proveedor; el adaptador ya
+   está preparado y falla cerrado mientras falten.
+3. **Medición y verificación**: el contador del perfil sigue siendo el único
+   oráculo independiente, y el canario (`scripts/canary_job`) comprueba que el
+   pool entrega de verdad antes de cualquier cobro.

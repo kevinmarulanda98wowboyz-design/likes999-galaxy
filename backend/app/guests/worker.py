@@ -32,7 +32,8 @@ import os
 import time
 from dataclasses import dataclass, field
 
-from . import crypto, store
+from . import crypto, garena, store
+from . import refresh as refresh_mod
 from .garena import (
     GarenaClient,
     EndpointPending,
@@ -371,7 +372,8 @@ class GuestPoolWorker:
     def _use_guest(self, conn, guest_uid, order_id, target, region, moment) -> DispatchOutcome:
         row = conn.execute(
             "SELECT access_token_cifrado, refresh_token_cifrado, key_version,"
-            " token_blob_cifrado, caduca_en, creado_en, blob_reconstruido"
+            " token_blob_cifrado, caduca_en, creado_en, blob_reconstruido,"
+            " guest_password"
             " FROM guest WHERE uid=?",
             (guest_uid,),
         ).fetchone()
@@ -399,19 +401,30 @@ class GuestPoolWorker:
         if needs_refresh(
             moment, caduca_en=str(row["caduca_en"] or ""), creado_en=str(row["creado_en"] or "")
         ):
-            if not refresh_token:
-                store.mark_burned(conn, guest_uid, now=moment)
-                return DispatchOutcome("fallido", detail="guest:sin_refresh")
-            try:
-                refreshed = self._refresh(refresh_token)
-            except EndpointPending:
+            outcome = self._renew(guest_uid, row, refresh_token)
+            if outcome.status == refresh_mod.STATUS_CREDENCIAL_AUSENTE:
+                # T-48: la fila no se quema; se completa cuando el voluntario
+                # aporte la contraseña (modo `credencial`).
+                store.mark_revoked(conn, guest_uid, now=moment)
+                return DispatchOutcome("fallido", detail="guest:sin_password")
+            if outcome.status == refresh_mod.STATUS_PENDIENTE:
                 # Sin endpoint de refresco no se usa el token: se devuelve el
                 # guest en vez de quemarlo por una carencia de configuracion.
                 store.release(conn, guest_uid, now=moment)
                 return DispatchOutcome("pendiente", detail="refresh_pendiente")
-            if not refreshed:
+            if not outcome.renewed:
                 store.mark_burned(conn, guest_uid, now=moment)
-                return DispatchOutcome("fallido", detail="guest:refresh_fallido")
+                return DispatchOutcome(
+                    "fallido", detail=outcome.detail or "guest:refresh_fallido"
+                )
+            if outcome.access_token:
+                store.update_tokens(
+                    conn,
+                    guest_uid,
+                    access_token=outcome.access_token,
+                    refresh_token=outcome.refresh_token,
+                )
+                access_token = outcome.access_token
 
         # T-12: la reserva se escribe ANTES de la llamada. Si el proceso muere
         # o la respuesta se pierde, el par queda reservado y no se reenvia.
@@ -466,19 +479,35 @@ class GuestPoolWorker:
         token = str(payload.get("refreshToken") or "").strip()
         return token or None
 
-    def _refresh(self, refresh_token: str) -> bool:
-        for _ in range(self._refresh_retries + 1):
-            try:
-                self._client.refresh(refresh_token)
-                return True
-            except (
-                GarenaAuthError,
-                GarenaRejectedError,
-                GarenaTransportError,
-                GarenaServerError,
-            ):
-                continue
-        return False
+    def _renew(self, guest_uid, row, refresh_token: str) -> "refresh_mod.RefreshOutcome":
+        """T-48: refresco por la estrategia declarada en el YAML."""
+        mode = refresh_mod.mode_of(self._endpoints())
+        password = self._password_of(row) if mode == "credencial" else ""
+        return refresh_mod.renew(
+            self._client,
+            modo=mode,
+            refresh_token=refresh_token,
+            uid=str(guest_uid),
+            password=password,
+            retries=self._refresh_retries,
+        )
+
+    def _endpoints(self):
+        try:
+            return garena.load_endpoints(getattr(self._client, "_path", None))
+        except Exception:
+            return {}
+
+    @staticmethod
+    def _password_of(row) -> str:
+        """Descifra la contraseña del invitado. Un fallo se trata como ausente."""
+        encrypted = str(row["guest_password"] or "")
+        if not encrypted:
+            return ""
+        try:
+            return crypto.decrypt(encrypted, version=row["key_version"])
+        except Exception:
+            return ""
 
 
 __all__ = [

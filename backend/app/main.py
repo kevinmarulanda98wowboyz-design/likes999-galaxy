@@ -247,6 +247,8 @@ def _startup() -> None:
         detail = " | ".join(problems)
         logger.error("Configuracion insegura: %s", detail)
         raise RuntimeError(f"Configuracion insegura para el entorno: {detail}")
+    for warning in settings.limit_warnings():
+        logger.warning("Politica de envios: %s", warning)
 
     try:
         uploads.ensure_uploads_dir()

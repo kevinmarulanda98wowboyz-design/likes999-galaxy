@@ -205,6 +205,16 @@ def autonomia(uid: object) -> dict:
         }
 
 
+def _delivery_chain() -> list[dict]:
+    """T-49: capas de entrega y cuota restante. Un fallo no tumba la pantalla."""
+    try:
+        from .guests import chain
+
+        return chain.layers()
+    except Exception:
+        return []
+
+
 def state(session: Session, user: User) -> dict:
     """Everything the page needs, read from the canonical sources."""
     can, reason, remaining = credits.can_send(user)
@@ -224,7 +234,7 @@ def state(session: Session, user: User) -> dict:
         "cooldown_remaining": remaining,
         "can_send": can,
         "reason": reason,
-        "provider": provider_state(),
+        "provider": {**provider_state(), "chain": _delivery_chain()},
         "pool_agotamiento": pool_agotamiento(uid),
         "autonomia": autonomia(uid),
         "history": history_mod.for_user(session, user, limit=HISTORY_LIMIT),

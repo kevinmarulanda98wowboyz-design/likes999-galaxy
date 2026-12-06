@@ -113,6 +113,36 @@ class ExternalLikesProvider:
     def configured(self) -> bool:
         return not self.closed_reason()
 
+    def quota_status(self, now: dt.datetime | None = None) -> dict:
+        """T-49: cuota restante del dia, para pintarla en la UI.
+
+        Es una **lectura**: no consume cuota. Si no se puede leer, ``restante``
+        es ``None`` (desconocida), nunca 0 ni el limite completo.
+        """
+        day = (now or dt.datetime.now(dt.timezone.utc)).strftime("%Y%m%d")
+        status = {
+            "limite": int(self._daily_quota),
+            "usado": None,
+            "restante": None,
+        }
+        if self._daily_quota <= 0:
+            status["usado"] = 0
+            status["restante"] = 0
+            return status
+        from .. import shared_state
+
+        try:
+            used = shared_state.peek(
+                f"ext:{self.name}:{day}",
+                window_seconds=86400,
+                now=int((now or dt.datetime.now(dt.timezone.utc)).timestamp()),
+            )
+        except Exception:
+            return status
+        status["usado"] = used
+        status["restante"] = max(0, int(self._daily_quota) - used)
+        return status
+
     # -- operacion ----------------------------------------------------- #
     def dispatch(
         self,

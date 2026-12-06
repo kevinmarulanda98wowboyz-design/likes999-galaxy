@@ -18,8 +18,11 @@ GARENA_ENDPOINTS = ("refresh", "like", "profile", "register")
 
 #: Markers a template may use. Anything else is a typo and fails closed.
 ALLOWED_MARKERS = frozenset(
-    {"access_token", "refresh_token", "uid", "region", "target_uid"}
+    {"access_token", "refresh_token", "uid", "region", "target_uid", "password"}
 )
+
+#: T-48: estrategias de refresco declaradas en el YAML.
+REFRESH_MODOS = ("token", "credencial")
 
 
 class EndpointPending(RuntimeError):
@@ -81,6 +84,8 @@ class Endpoint:
     response_fields: tuple[str, ...] = ()
     #: T-40: ``json`` (plantilla, por defecto) o ``cifrado`` (protobuf+AES).
     cuerpo: str = "json"
+    #: T-48: ``token`` (refreshToken) o ``credencial`` (uid + password).
+    modo: str = "token"
 
     @property
     def captured(self) -> bool:
@@ -164,6 +169,9 @@ def load_endpoints(path: str | Path | None = None) -> dict[str, Endpoint]:
         cuerpo = str(item.get("cuerpo", "json") or "json").strip().lower()
         if cuerpo not in ("json", "cifrado"):
             raise ValueError(f"endpoints.{name}.cuerpo debe ser json o cifrado")
+        modo = str(item.get("modo", "token") or "token").strip().lower()
+        if modo not in REFRESH_MODOS:
+            raise ValueError(f"endpoints.{name}.modo debe ser token o credencial")
         endpoints[name] = Endpoint(
             name=name,
             estado=str(item.get("estado", "pendiente")),
@@ -174,6 +182,7 @@ def load_endpoints(path: str | Path | None = None) -> dict[str, Endpoint]:
             body=dict(item.get("body") or {}),
             response_fields=tuple(item.get("response_fields") or ()),
             cuerpo=cuerpo,
+            modo=modo,
         )
     return endpoints
 
@@ -347,6 +356,10 @@ class GarenaClient:
     def refresh(self, refresh_token: str) -> GarenaResponse:
         return self._call("refresh", {"refresh_token": refresh_token})
 
+    def refresh_with_password(self, uid: str, password: str) -> GarenaResponse:
+        """T-48: refresco por credenciales (``refresh.modo: credencial``)."""
+        return self._call("refresh", {"uid": uid, "password": password})
+
     def send_like(self, access_token: str, target_uid: str, region: str) -> GarenaResponse:
         from . import cipher
 
@@ -394,6 +407,7 @@ def endpoints_status(path: str | Path | None = None) -> dict[str, dict]:
 
 __all__ = [
     "ALLOWED_MARKERS",
+    "REFRESH_MODOS",
     "Endpoint",
     "EndpointPending",
     "EndpointTemplateError",

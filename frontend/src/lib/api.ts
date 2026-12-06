@@ -745,6 +745,14 @@ export type BoostPolicy = {
   currency: string;
 };
 
+export type BoostChainLayer = {
+  capa: number;
+  nombre: string;
+  estado: string;
+  motivo: string;
+  cuota: { limite: number; usado: number | null; restante: number | null };
+};
+
 export type BoostProvider = {
   name: string;
   dry_run: boolean;
@@ -753,6 +761,7 @@ export type BoostProvider = {
   delivery_reason: string;
   delivery_note: string;
   note: string;
+  chain?: BoostChainLayer[];
 };
 
 export type BoostHistoryRow = {

@@ -6,13 +6,15 @@
 # Reglas (ver docs/garena/CAPTURA.md):
 #   * host debe ser https y sin credenciales embebidas.
 #   * headers/body son plantillas: {access_token}, {refresh_token}, {uid},
-#     {region}, {target_uid}. Cualquier otro marcador hace fallar el despacho.
+#     {region}, {target_uid}, {password}. Cualquier otro marcador hace fallar
+#     el despacho. {password} solo se usa en `refresh` con modo: credencial.
 #   * Aquí no se escribe ningún token real.
 version: 1
 
 endpoints:
   refresh:
     estado: pendiente          # pendiente | capturado
+    modo: token                # T-48: token (refreshToken) | credencial (uid+password)
     host: ""                   # PENDIENTE: p. ej. "https://<host-capturado>"
     method: ""                 # PENDIENTE: POST/GET/...
     path: ""                   # PENDIENTE

@@ -40,6 +40,22 @@
 }
 
 .notice,
+.chainList {
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  margin: 0 0 var(--griid-space-md);
+  padding: 0;
+  color: var(--griid-on-surface-variant);
+  font-size: var(--griid-fs-label-sm);
+}
+
+.chainList li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--griid-space-sm);
+}
+
 .noticeOk {
   display: flex;
   gap: var(--griid-space-sm);

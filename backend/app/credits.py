@@ -453,7 +453,7 @@ def send_likes(
     idempotency_key: str = "",
     require_delivery: bool = False,
 ) -> dict:
-    """Execute one free send: charge 50 credits and request 80 likes.
+    """Execute one free send: charge the policy cost and request its likes.
 
     The charge and the ``LikeRequest`` row commit together. The provider call
     happens afterwards; only a *definite* provider failure is refunded.

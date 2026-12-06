@@ -898,9 +898,13 @@ class Settings:
         default_factory=lambda: _env_int("LIKES999_SEND_COST_CREDITS", 50)
     )
 
-    #: Likes que entrega un envio. 80 por defecto.
+    #: Likes que entrega un envio. 30 por defecto (T-46a).
+    #:
+    #: 30 x 3 envios = 90 likes por cuenta y dia, por debajo del techo real de
+    #: Garena por destino (100). Con 80 el plan de 3 envios pedia 240: el
+    #: tercer envio del dia no lo puede cubrir ninguna cuenta.
     send_likes: int = field(
-        default_factory=lambda: _env_int("LIKES999_SEND_LIKES", 80)
+        default_factory=lambda: _env_int("LIKES999_SEND_LIKES", 30)
     )
 
     #: Cooldown entre envios gratuitos, en segundos. 1 hora por defecto.
@@ -1019,6 +1023,31 @@ class Settings:
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
+
+    #: Techo real observado de Garena: likes por destino y dia.
+    GARENA_DAILY_LIKES_CAP = 100
+
+    def limit_warnings(self) -> list[str]:
+        """Avisos **no fatales** de la politica de envios.
+
+        El techo real de Garena por destino es ~100 likes/dia. Si el plan
+        promete mas (``send_likes * max_sends_per_day``), el ultimo envio del
+        dia no se puede cubrir: se avisa al arrancar en vez de descubrirlo con
+        un pedido a medias.
+        """
+        try:
+            total = max(0, int(self.send_likes)) * max(0, int(self.max_sends_per_day))
+        except (TypeError, ValueError):
+            return []
+        if total <= self.GARENA_DAILY_LIKES_CAP:
+            return []
+        return [
+            "El plan diario pide "
+            f"{total} likes por cuenta ({self.send_likes} x {self.max_sends_per_day}), "
+            f"por encima del techo real de Garena (~{self.GARENA_DAILY_LIKES_CAP} "
+            "por destino y dia): el ultimo envio del dia no se puede cubrir. "
+            "Baja LIKES999_SEND_LIKES o LIKES999_MAX_SENDS_PER_DAY."
+        ]
 
     def validate_for_environment(self) -> list[str]:
         """Return a list of fatal configuration problems for this environment."""

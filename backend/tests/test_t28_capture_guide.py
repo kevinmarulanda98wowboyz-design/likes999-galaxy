@@ -35,9 +35,16 @@ def text(guide):
     return guide.guide_text()
 
 
-def test_it_names_the_three_endpoints_in_order(guide, text):
-    assert [step["endpoint"] for step in guide.STEPS] == ["profile", "like", "refresh"]
-    for name in ("profile", "like", "refresh"):
+def test_it_names_the_endpoints_in_the_v2_order(guide, text):
+    # T-46: primero el refresco (decide si el backup sirve), luego dos likes
+    # idénticos (para saber si el cifrado lleva nonce) y al final el perfil.
+    assert [step["endpoint"] for step in guide.STEPS] == [
+        "refresh",
+        "like",
+        "like",
+        "profile",
+    ]
+    for name in ("refresh", "like", "profile"):
         assert f". {name}" in text
 
 

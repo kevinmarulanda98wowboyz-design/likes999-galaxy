@@ -634,8 +634,10 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
    cumplir el checklist de `docs/PROVIDERS.md`.
 2. No incrustar secretos en el APK ni en el repo. Las claves de proveedor, si
    existen, van en el backend (variables de entorno).
-3. No almacenar contraseñas de Free Fire ni tokens de terceros. Redactar
-   payloads antes de persistir.
+3. No almacenar contraseñas de cuentas personales ni tokens de terceros.
+   Redactar payloads antes de persistir. Excepción declarada (T-48): si un
+   voluntario cede un **invitado** en modo `credencial`, su contraseña se guarda
+   cifrada (AES-GCM, `guest_password`) y nunca se imprime ni se registra.
 4. Toda operación que cambie estado debe dejar rastro en la tabla de eventos.
 5. Añadir pruebas para cada cambio de comportamiento; no usar mocks de lógica
    propia (sí se permite un proveedor simulado, que es código real).
@@ -656,10 +658,13 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
 10. Parcialidad del *perfil* (faltan secciones) ≠ parcialidad del *contador*.
     Se registran por separado (`partial` vs `fetch_partial`); solo `partial`
     bloquea una confirmación.
-11. La escritura de likes no se autoriza por clave de API sino por token de
-    sesión de cuenta (protocolo `client*.freefiremobile.com/LikeProfile`). Usarlo
-    exige credenciales de terceros → vía prohibida; no implementar adaptadores
-    que dependan de sesiones de invitado.
+11. La escritura de likes se autoriza con un token de sesión de cuenta
+    (protocolo `client*.freefiremobile.com/LikeProfile`). **El pool de invitados
+    ES la vía de entrega**: cada fila es una cuenta de invitado que un
+    voluntario creó y cedió. El alta es **manual** y con consentimiento
+    revocable (`docs/garena/VOLUNTARIOS.md`); no hay registro automatizado de
+    cuentas ni granjas de bots, y no se aceptan credenciales que el voluntario
+    no controle. El cuerpo real va cifrado (`app/guests/cipher.py`, T-40).
 12. La independencia de la lectura se **declara**, nunca se asume. Un transporte
     solo puede reclamar `INDEPENDENT_VERIFICATION` si el operador lo afirma **y**
     la ruta de lectura del contador es distinta de la ruta de envío; si ambas
@@ -755,9 +760,10 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     aporta. Un token de acceso o una credencial de invitado es **apropiacion de
     cuentas**: prohibido. Ver M62B.
 26. El **clan** no habilita ni alimenta likes en la evidencia revisada: es un
-    campo de perfil. Las "muchas cuentas" que si aparecen son un **pool de tokens
-    de invitado**, prohibido por usar credenciales de terceros. Ver M62B,
-    `app/providers/clan_method.py`.
+    campo de perfil. Las "muchas cuentas" que si aparecen son un **pool de
+    invitados**; desde T-46b ese pool **es la vía de entrega**, siempre con alta
+    manual y consentimiento (no granjas ni registro automatizado). Ver M62B,
+    `app/providers/clan_method.py` y `docs/garena/VOLUNTARIOS.md`.
 27. Los **resultados de una operacion** se nombran con una sola taxonomia de 8
     estados (`app/result_taxonomy.py`), derivada de los clasificadores reales y
     **nunca** de un segundo clasificador paralelo. Regla dura: un `aceptado` del
@@ -1216,3 +1222,37 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
   `compare_metadata`: la única diferencia era la FK
   `api_clients.owner_user_id`, preexistente y documentada (SQLite no puede
   añadir una FK sin reconstruir la tabla), ajena a M120.
+
+## Captura, refresco y cadena de entrega (T-46..T-50)
+
+Herramientas de operador (todas offline; ninguna abre red):
+
+```bash
+python tools/capture_guide.py                 # guia v2: refresh -> like x2 -> profile
+python tools/capture_analyze.py --har cap.har --labels etiquetas.txt \
+    --fixture-out like_body.bin               # veredictos y fixture binario
+python tools/cipher_key_check.py --fixture like_body.bin --key <hex> --iv <hex>
+```
+
+- **T-46.** `capture_analyze.py` distingue `json_estatico`, `json_dinamico`,
+  `cifrado_estatico` (dos cuerpos opacos **identicos**: se puede reenviar),
+  `cifrado_dinamico` (nonce dentro del cifrado), `refresh_pide_password` y
+  `opaco` (una sola peticion). `refresh` con `password`/`passwd`/`clave` en
+  cuerpo o query **cierra el camino de backup**: un backup no guarda la
+  contrasena y hace falta Frida.
+- **T-47.** `cipher_key_check.py` da la clave por buena solo si descifra, el
+  relleno PKCS7 cuadra, el protobuf parsea y trae UID destino. Nunca imprime
+  clave, IV ni texto claro.
+- **T-48.** `config/garena.yaml` declara `endpoints.refresh.modo`: `token`
+  (por defecto) o `credencial`. En `credencial` la contrasena del invitado se
+  guarda cifrada en `guest.guest_password` (`import_guests.py --password` /
+  `--password-file`, o columna `password` del CSV). Sin contrasena la fila pasa
+  a `revocada` con `guest:sin_password`, **no** se quema.
+- **T-49.** `GUESTS_DELIVERY_CHAIN` (`pool` por defecto) admite
+  `external,pool`: la API externa primero hasta su cuota y el resto al pool.
+  Sin clave/URL la cadena se reduce a `pool`. Un `incierto` externo **no** se
+  reintenta en el pool y ningun resultado agregado es `confirmado`. El estado
+  de las capas se publica en `boost.state()["provider"]["chain"]`.
+- **T-50.** El CSV acepta `likes_dia` (techo medido por
+  `tools/giver_limit_probe.py`); `pool_health().techo_dia` usa ese valor por
+  cuenta (default 4, tope duro 100) en vez del 4 fijo.

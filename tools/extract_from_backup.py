@@ -227,7 +227,9 @@ def build_rows(tokens: list[dict], *, region: str, lote: str, now: dt.datetime) 
                 "dispositivo": "hyperos-backup",
                 "creado_en": _utc_iso(now),
                 "lote": lote,
-                "nota": f"T-25 {token['key']}",
+                # T-48: un backup guarda tokens, nunca la contraseña. Que la
+                # fila salga sin ella es lo esperado, no un fallo.
+                "nota": f"T-25 {token['key']}; sin_password",
                 "token_blob": json.dumps(payload, ensure_ascii=False, sort_keys=True),
                 "caduca_en": _parse_epoch(payload.get("expiryTimestamp")),
                 "refresh_caduca_en": _parse_epoch(payload.get("refresh_expiry_time")),

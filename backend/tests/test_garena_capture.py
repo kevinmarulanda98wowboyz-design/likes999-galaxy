@@ -83,7 +83,7 @@ class TestCapturedEndpoints:
 
     def test_un_marcador_desconocido_falla(self):
         with pytest.raises(garena.EndpointTemplateError):
-            garena.render_template({"x": "{password}"}, {"password": "p"})
+            garena.render_template({"x": "{cookie}"}, {"cookie": "p"})
 
     def test_un_marcador_sin_valor_falla(self):
         with pytest.raises(garena.EndpointTemplateError):

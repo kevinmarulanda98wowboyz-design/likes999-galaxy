@@ -300,11 +300,11 @@ class TestFreeSend:
         session.commit()
         return user
 
-    def test_a_send_costs_fifty_and_delivers_eighty(self, session, state_home):
+    def test_a_send_costs_fifty_and_delivers_thirty(self, session, state_home):
         user = self._user(session)
         result = credits.send_likes(session, user, uid="123456789", region="BR")
         assert result["cost"] == 50
-        assert result["likes"] == 80
+        assert result["likes"] == 30
         assert user.credits_balance == 50
 
     def test_an_insufficient_balance_is_rejected_with_402(self, session, state_home):
@@ -426,8 +426,8 @@ class TestFreeUserJourney:
         assert reward == 15
         assert user.credits_balance == before + 15
 
-    def test_a_full_day_yields_240_likes(self, session, state_home):
-        """3 envios x 80 likes = 240: el tope diario real del plan gratuito."""
+    def test_a_full_day_stays_under_the_garena_cap(self, session, state_home):
+        """3 envios x 30 likes = 90: por debajo del techo real (~100/dia)."""
         user = self._user(session)
         user.credits_balance = 1000
         session.commit()
@@ -442,7 +442,7 @@ class TestFreeUserJourney:
                 now=base + dt.timedelta(hours=index + 1),
             )
             delivered += result["likes"]
-        assert delivered == 240
+        assert delivered == 90
 
 
 # =========================================================================== #
@@ -598,7 +598,7 @@ class TestAccountRoutes:
         _register(client)
         body = client.get("/cuenta").text
         assert "50 creditos" in body
-        assert "80 likes" in body
+        assert "30 likes" in body
         assert "3 envios al dia" in body
 
     def test_the_login_page_never_confirms_an_account_exists(self, client, state_home):

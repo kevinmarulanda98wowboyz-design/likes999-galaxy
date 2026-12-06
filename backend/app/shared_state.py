@@ -187,3 +187,29 @@ def check_and_increment(
         return True, 0
     retry = window_start + window_seconds - moment
     return False, max(1, retry)
+
+
+def peek(
+    bucket: str,
+    *,
+    window_seconds: int = WINDOW_SECONDS,
+    now: int | None = None,
+) -> int:
+    """Lectura del contador de la ventana actual, **sin incrementarlo**.
+
+    Existe para informar de la cuota restante (T-49). Un fallo de base no debe
+    tumbar la pantalla: se propaga al llamador, que decide (la cadena de
+    despacho trata "sin lectura" como "cuota desconocida", nunca como "hay
+    cuota").
+    """
+    moment = int(time.time()) if now is None else int(now)
+    window_start = (moment // window_seconds) * window_seconds
+    with db_module.SessionLocal() as session:
+        value = session.execute(
+            text(
+                "SELECT count FROM rate_limit_counters"
+                " WHERE bucket = :bucket AND window_start = :window_start"
+            ),
+            {"bucket": bucket, "window_start": window_start},
+        ).scalar()
+    return int(value or 0)

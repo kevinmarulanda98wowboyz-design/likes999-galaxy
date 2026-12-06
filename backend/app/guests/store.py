@@ -44,7 +44,9 @@ CREATE TABLE IF NOT EXISTS guest (
     game_uid TEXT NOT NULL DEFAULT '',
     origen TEXT NOT NULL DEFAULT 'propio'
         CHECK (origen IN ('propio','voluntario','api')),
-    login_ref_cifrado TEXT NOT NULL DEFAULT ''
+    login_ref_cifrado TEXT NOT NULL DEFAULT '',
+    guest_password TEXT NOT NULL DEFAULT '',
+    likes_dia INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS like_sent (
     guest_uid TEXT NOT NULL,
@@ -82,6 +84,10 @@ _GUEST_COLUMNS = (
     # anadir un CHECK sin reconstruir la tabla).
     ("origen", "TEXT NOT NULL DEFAULT 'propio'"),
     ("login_ref_cifrado", "TEXT NOT NULL DEFAULT ''"),
+    # T-48: contraseña del invitado en modo `credencial` (AES-GCM).
+    ("guest_password", "TEXT NOT NULL DEFAULT ''"),
+    # T-50: techo medido por cuenta (0 = sin dato; se usa el default).
+    ("likes_dia", "INTEGER NOT NULL DEFAULT 0"),
 )
 
 
@@ -128,6 +134,8 @@ class GuestRow:
     game_uid: str = ""
     origen: str = "propio"
     login_ref_cifrado: str = ""
+    guest_password: str = ""
+    likes_dia: int = 0
 
 
 def connect(path: str | Path | None = None, *, create: bool = False) -> sqlite3.Connection:
@@ -153,8 +161,8 @@ def insert_guest(conn: sqlite3.Connection, row: GuestRow) -> None:
         "INSERT INTO guest (uid, access_token_cifrado, refresh_token_cifrado,"
         " key_version, region, state, cooldown_until, last_used_at, creado_en,"
         " token_blob_cifrado, caduca_en, refresh_caduca_en, blob_reconstruido, game_uid,"
-        " origen, login_ref_cifrado)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        " origen, login_ref_cifrado, guest_password, likes_dia)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (
             row.uid,
             row.access_token_cifrado,
@@ -172,6 +180,8 @@ def insert_guest(conn: sqlite3.Connection, row: GuestRow) -> None:
             row.game_uid,
             row.origen,
             row.login_ref_cifrado,
+            row.guest_password,
+            int(row.likes_dia or 0),
         ),
     )
 
@@ -181,7 +191,8 @@ def replace_guest(conn: sqlite3.Connection, row: GuestRow) -> None:
         "UPDATE guest SET access_token_cifrado=?, refresh_token_cifrado=?,"
         " key_version=?, region=?, state=?, cooldown_until=?, last_used_at=?,"
         " creado_en=?, token_blob_cifrado=?, caduca_en=?, refresh_caduca_en=?,"
-        " blob_reconstruido=?, game_uid=?, origen=?, login_ref_cifrado=? WHERE uid=?",
+        " blob_reconstruido=?, game_uid=?, origen=?, login_ref_cifrado=?,"
+        " guest_password=?, likes_dia=? WHERE uid=?",
         (
             row.access_token_cifrado,
             row.refresh_token_cifrado,
@@ -198,8 +209,39 @@ def replace_guest(conn: sqlite3.Connection, row: GuestRow) -> None:
             row.game_uid,
             row.origen,
             row.login_ref_cifrado,
+            row.guest_password,
+            int(row.likes_dia or 0),
             row.uid,
         ),
+    )
+
+
+def update_tokens(
+    conn: sqlite3.Connection,
+    guest_uid: str,
+    *,
+    access_token: str,
+    refresh_token: str = "",
+) -> None:
+    """T-48: guarda los tokens que devolvió un refresco por credenciales."""
+    row = conn.execute(
+        "SELECT key_version FROM guest WHERE uid=?", (str(guest_uid),)
+    ).fetchone()
+    if row is None:
+        return
+    version = str(row["key_version"])
+    access_blob, _ = crypto.encrypt(str(access_token), version=version)
+    if str(refresh_token or "").strip():
+        refresh_blob, _ = crypto.encrypt(str(refresh_token), version=version)
+        conn.execute(
+            "UPDATE guest SET access_token_cifrado=?, refresh_token_cifrado=?"
+            " WHERE uid=?",
+            (access_blob, refresh_blob, str(guest_uid)),
+        )
+        return
+    conn.execute(
+        "UPDATE guest SET access_token_cifrado=? WHERE uid=?",
+        (access_blob, str(guest_uid)),
     )
 
 
@@ -215,6 +257,7 @@ __all__ = [
     "GUEST_STATES",
     "mark_revoked",
     "mask_login_ref",
+    "update_tokens",
     "GuestRow",
     "SCHEMA_SQL",
     "acquire_target_lock",

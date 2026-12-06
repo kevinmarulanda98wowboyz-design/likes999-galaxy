@@ -173,6 +173,25 @@ export function BoostPage() {
           </p>
         </header>
 
+        {(data.provider.chain ?? []).length > 1 ? (
+          <ul className={styles.chainList} data-testid="boost-chain">
+            {(data.provider.chain ?? []).map((layer) => (
+              <li key={layer.capa}>
+                <strong>
+                  {layer.capa}. {layer.nombre}
+                </strong>
+                <span>
+                  {layer.estado === "activa"
+                    ? typeof layer.cuota?.restante === "number"
+                      ? `Activa · ${layer.cuota.restante} restantes hoy`
+                      : "Activa"
+                    : `Cerrada${layer.motivo ? `: ${layer.motivo}` : ""}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
         {!data.provider.delivery_ready ? (
           <div className={styles.notice} data-testid="boost-provider-notice">
             <Icon name="info" size={18} />

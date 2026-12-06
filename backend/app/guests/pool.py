@@ -36,6 +36,26 @@ def guests_db_path() -> Path:
 #: Likes por guest y dia con el cooldown de 6 h (24 / 6).
 LIKES_PER_GUEST_DAY = 4
 
+#: T-50: tope duro por cuenta y dia (techo real de Garena por destino).
+MAX_LIKES_PER_GUEST_DAY = 100
+
+
+def per_guest_ceiling(likes_dia: int = 0) -> int:
+    """Techo de likes por cuenta y dia.
+
+    ``likes_dia`` es el valor **medido** por ``tools/giver_limit_probe.py``
+    (T-42). Sin dato (0) se usa el default historico de 4. Un valor medido
+    mayor lo eleva: fijarlo en 4 haria inutil la medicion, que es justo lo que
+    T-50 viene a conectar. El tope duro es el techo de Garena por destino.
+    """
+    try:
+        measured = int(likes_dia)
+    except (TypeError, ValueError):
+        measured = 0
+    if measured <= 0:
+        return LIKES_PER_GUEST_DAY
+    return max(1, min(measured, MAX_LIKES_PER_GUEST_DAY))
+
 #: T-34: ventana de reutilizacion de un par guest→target, en horas.
 #: ``0`` (default) = el par es permanente, como siempre.
 PAIR_TTL_ENV = "LIKES999_LIKE_PAIR_TTL_HOURS"
@@ -78,6 +98,8 @@ class PoolHealth:
     #: T-43: voluntarios que cerraron sesion. Ni vivos ni quemados.
     revocadas: int = 0
     voluntarios: int = 0
+    #: T-50: techo medido de las cuentas reclamables (-1 = sin medicion).
+    techo_dia_medido: int = -1
 
     @property
     def techo_real(self) -> int:
@@ -90,6 +112,8 @@ class PoolHealth:
 
     @property
     def techo_dia(self) -> int:
+        if int(self.techo_dia_medido) >= 0:
+            return int(self.techo_dia_medido)
         return int(self.reclamables) * LIKES_PER_GUEST_DAY
 
     def to_dict(self) -> dict:
@@ -145,15 +169,17 @@ def pool_health(*, now: dt.datetime | None = None, path: str | Path | None = Non
     libres = counts.get("libre", 0)
     ocupadas = counts.get("ocupada", 0)
     durmiendo = counts.get("durmiendo", 0)
+    reclamables, techo = _reclamable_ceiling(db_path, moment)
     return PoolHealth(
         vivas=libres + ocupadas + durmiendo,
         libres=libres,
         ocupadas=ocupadas,
         durmiendo=durmiendo,
         quemadas_7d=int(burned[0] if burned else 0),
-        reclamables=_count_reclamables(db_path, moment),
+        reclamables=reclamables,
         revocadas=int(revocadas[0] if revocadas else 0),
         voluntarios=int(voluntarios[0] if voluntarios else 0),
+        techo_dia_medido=techo,
     )
 
 
@@ -450,6 +476,35 @@ def autonomia(
     }
 
 
+def _reclamable_ceiling(db_path: Path, moment: dt.datetime) -> tuple[int, int]:
+    """``(guests reclamables, techo diario)`` con el ``likes_dia`` de cada uno."""
+    try:
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=5.0)
+    except sqlite3.Error:
+        return 0, 0
+    try:
+        try:
+            rows = conn.execute(
+                "SELECT likes_dia FROM guest WHERE state='libre'"
+                " AND (cooldown_until='' OR cooldown_until<=?) AND region != ''",
+                (moment.astimezone(dt.timezone.utc).isoformat(),),
+            ).fetchall()
+        except sqlite3.OperationalError:
+            # Base artesanal o anterior a T-50: cuenta y default de siempre.
+            try:
+                rows = conn.execute(
+                    "SELECT 0 FROM guest WHERE state='libre' AND region != ''"
+                ).fetchall()
+            except sqlite3.OperationalError:
+                return 0, 0
+        ceiling = sum(per_guest_ceiling(row[0]) for row in rows)
+        return len(rows), ceiling
+    except sqlite3.Error:
+        return 0, 0
+    finally:
+        conn.close()
+
+
 def _count_reclamables(db_path: Path, moment: dt.datetime) -> int:
     """Guests ``libre`` con cooldown vencido. Lectura pura, sin crear nada."""
     try:
@@ -486,6 +541,7 @@ def _count_reclamables(db_path: Path, moment: dt.datetime) -> int:
 __all__ = [
     "BURNED_STATE",
     "LIKES_PER_GUEST_DAY",
+    "MAX_LIKES_PER_GUEST_DAY",
     "LIVE_STATES",
     "PAIR_TTL_ENV",
     "PoolHealth",
@@ -496,5 +552,6 @@ __all__ = [
     "canary_pair_ok",
     "guests_db_path",
     "pair_ttl_hours",
+    "per_guest_ceiling",
     "pool_health",
 ]

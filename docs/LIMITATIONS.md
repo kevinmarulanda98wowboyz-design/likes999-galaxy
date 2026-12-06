@@ -329,8 +329,17 @@
 ## Lo que NO se hará
 
 - No se implementará el envío no autorizado de likes.
-- No se integrarán granjas de cuentas de invitado/bot.
-- No se almacenarán contraseñas de Free Fire ni tokens de terceros.
+- **El pool de invitados ES la vía de entrega.** El alta es **manual** y con
+  consentimiento revocable (ver `docs/garena/VOLUNTARIOS.md`): no hay registro
+  automatizado de cuentas ni granjas de bots.
+- **La capa externa es opcional y nunca confirma** (T-49). Con
+  `GUESTS_DELIVERY_CHAIN=external,pool` la API externa (si está configurada y
+  tiene cuota) va primero y lo que no cubre pasa al pool; sin clave/URL la
+  cadena se reduce a `pool`. Una aceptación externa no es una entrega: el
+  resultado agregado jamás es `confirmado`.
+- No se almacenan contraseñas de cuentas personales ni tokens de terceros. Un
+  voluntario puede ceder la contraseña de su **invitado** en modo `credencial`
+  (T-48): se guarda cifrada con AES-GCM y nunca se imprime ni se registra.
 - No se inventarán endpoints, claves ni resultados.
 - No se automatizarán cuentas personales de Discord para simular un bot
   (automatización de usuario o «self-bot»), ni se extraerán tokens, cookies o

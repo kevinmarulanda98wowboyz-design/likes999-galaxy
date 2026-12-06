@@ -372,3 +372,48 @@ ChatGPT, OpenHands o una sesión nueva sin perder decisiones ni avances.
 
 Revisar `PROJECT_MASTER.md` y `DEVELOPMENT_STATUS.md`, confirmar que el estado
 descrito es correcto y decidir si se commitea el sistema documental en `main`.
+
+### 2026-12-03 — T-46..T-50: cerrar el contrato real antes de capturar cuentas
+
+**Commit base:** `e016832`
+**Rama:** `feat/t0106-release`
+**Despliegue:** no — sin push, sin merge, sin deploy (orden del propietario)
+
+#### Objetivo
+
+Dejar listo el camino a un proveedor real: saber si una captura basta (T-46),
+validar la clave por descifrado (T-47), cerrar el contrato del refresco (T-48),
+encadenar la API externa con el pool (T-49) y conectar el techo medido por
+cuenta (T-50). Sin inventar entregas ni tocar producción.
+
+#### Hecho
+
+- `tools/capture_guide.py` v2: orden refresh → like ×2 → profile; explica
+  Frida y por qué el backup no sirve si el refresco pide contraseña.
+- `tools/capture_analyze.py` v2: `cifrado_estatico`/`cifrado_dinamico`,
+  `refresh_pide_password` y exportación del cuerpo del like a un binario.
+- `tools/cipher_key_check.py`: la clave solo es válida si descifra, el relleno
+  cuadra, el protobuf parsea y trae UID destino. Nunca imprime clave ni claro.
+- `app/guests/refresh.py` + `Endpoint.modo` (`token`/`credencial`): contraseña
+  del invitado cifrada en `guest.guest_password`; sin contraseña la fila pasa a
+  `revocada` con `guest:sin_password`, no se quema.
+- `app/guests/chain.py` + `GUESTS_DELIVERY_CHAIN`: `external,pool`; sin clave se
+  reduce a `pool`; un `incierto` externo no se reintenta; nunca `confirmado`.
+  Estado de capas publicado en `boost.state()["provider"]["chain"]`.
+- `likes_dia` en el CSV y `pool_health().techo_dia` por cuenta (default 4, tope
+  100). Se documenta la desviación: un `min(4, likes_dia)` literal nunca podría
+  elevar el techo, que es el objetivo de T-50.
+- `send_likes` por defecto 30 con validador del techo de Garena (30×3 < 100).
+
+#### Evidencia
+
+- Suite completa: exit 0, sin `FAILED` (`/tmp/suite_t46b.log`).
+- 41 pruebas nuevas en `test_t46`..`test_t50`; T-28 actualizado al orden v2.
+- `bandit_gate.py`: 0 medio/alto, 35 bajos conocidos, exit 0.
+- `npx tsc --noEmit` y `npm run build`: exit 0.
+
+#### Pendiente
+
+- Captura real del voluntario (HAR + clave) y ejecutar las tres herramientas.
+- Proveedor externo autorizado: sin URL/clave, la cadena queda en `pool`.
+- Push/merge/deploy: no autorizados en esta fase.

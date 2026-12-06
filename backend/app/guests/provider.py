@@ -59,6 +59,8 @@ class GuestPoolProvider(LikeProvider):
         #: Ultimo resultado del adaptador, para que el llamador sepa cuantos
         #: likes se entregaron de verdad (nunca se infiere del 2xx).
         self.last_result = None
+        #: T-49: resultado agregado cuando la cadena incluye la API externa.
+        self.last_chain = None
 
     # -- puerta -------------------------------------------------------- #
     def gate(self) -> tuple[bool, str]:
@@ -124,7 +126,7 @@ class GuestPoolProvider(LikeProvider):
                 error_code="dry_run",
                 error_message="Pedido de laboratorio: no se envio nada.",
             )
-        result = self._adapter.dispatch(
+        result = self._dispatch(
             order_id=operation_id or f"op-{uid}",
             uid=uid,
             region=region,
@@ -155,6 +157,27 @@ class GuestPoolProvider(LikeProvider):
                 "detail": result.detail,
             },
         )
+
+
+    def _dispatch(self, *, order_id: str, uid: str, region: str, amount: int):
+        """T-49: respeta ``GUESTS_DELIVERY_CHAIN`` (default: solo pool)."""
+        from .chain import chain_from_env, deliver
+
+        if "external" not in chain_from_env():
+            return self._adapter.dispatch(
+                order_id=order_id, uid=uid, region=region, amount=amount
+            )
+        result = deliver(
+            order_id=order_id,
+            uid=uid,
+            region=region,
+            amount=amount,
+            pool=lambda *, amount: self._adapter.dispatch(
+                order_id=order_id, uid=uid, region=region, amount=amount
+            ),
+        )
+        self.last_chain = result
+        return result
 
 
 __all__ = ["CLEAN_REFUSALS", "GuestPoolProvider"]

@@ -31,7 +31,7 @@ import re
 from pathlib import Path
 
 from . import crypto, store
-from .pool import pool_health
+from .pool import MAX_LIKES_PER_GUEST_DAY, pool_health
 
 COLUMNS = (
     "uid",
@@ -53,6 +53,10 @@ OPTIONAL_COLUMNS = (
     # T-43: procedencia y referencia de login del voluntario (se cifra).
     "origen",
     "login_ref",
+    # T-48: contraseña del invitado (modo `credencial`). Se cifra.
+    "password",
+    # T-50: techo medido por cuenta (T-42). 0 o vacio = sin dato.
+    "likes_dia",
 )
 ORIGENES = ("propio", "voluntario", "api")
 REQUIRED = tuple(column for column in COLUMNS if column != "nota")
@@ -154,6 +158,17 @@ def _validate(
         problems.append("region_no_permitida:(vacia)")
     if row.get("origen") and row["origen"] not in ORIGENES:
         problems.append(f"origen_invalido:{row['origen']}")
+    raw_dia = str(row.get("likes_dia") or "").strip()
+    if raw_dia:
+        try:
+            value = int(raw_dia)
+        except ValueError:
+            problems.append(f"likes_dia_invalido:{raw_dia}")
+        else:
+            if value < 0 or value > MAX_LIKES_PER_GUEST_DAY:
+                problems.append(f"likes_dia_invalido:{raw_dia}")
+    if len(str(row.get("password") or "")) > 256:
+        problems.append("password_demasiado_larga")
     for field in ("access_token", "refresh_token", "huella", "dispositivo"):
         if not row[field]:
             problems.append(f"{field}_vacio")
@@ -175,14 +190,28 @@ def import_csv(
     cooldown_hours: int = 24,
     allow_unknown_region: bool = False,
     origen: str = "propio",
+    password: str = "",
+    likes_dia: int = 0,
 ) -> dict:
     """Importa el CSV y devuelve el recuento. Lanza :class:`ImportAbort`."""
     default_origen = str(origen or "propio").strip().lower()
     if default_origen not in ORIGENES:
         raise ImportAbort("origen", f"origen invalido: {default_origen}")
+    default_password = str(password or "")
+    if len(default_password) > 256:
+        raise ImportAbort("password", "password demasiado larga")
+    try:
+        default_dia = int(likes_dia or 0)
+    except (TypeError, ValueError):
+        raise ImportAbort("likes_dia", "likes_dia debe ser un numero") from None
+    if default_dia < 0 or default_dia > MAX_LIKES_PER_GUEST_DAY:
+        raise ImportAbort("likes_dia", "likes_dia fuera de rango")
     rows = _read_rows(csv_text)
     for row in rows:
         row["origen"] = row.get("origen", "") or default_origen
+        row["password"] = row.get("password", "") or default_password
+        if not str(row.get("likes_dia") or "").strip() and default_dia:
+            row["likes_dia"] = str(default_dia)
     if lote:
         labelled = [row for row in rows if row["lote"]]
         if labelled:
@@ -257,6 +286,12 @@ def import_csv(
                     login_blob = (
                         crypto.encrypt(login_ref, version=version)[0] if login_ref else ""
                     )
+                    guest_password = str(row.get("password") or "")
+                    password_blob = (
+                        crypto.encrypt(guest_password, version=version)[0]
+                        if guest_password
+                        else ""
+                    )
                     guest = store.GuestRow(
                         uid=row["uid"],
                         region=row["region"].upper(),
@@ -272,6 +307,8 @@ def import_csv(
                         blob_reconstruido=reconstruido,
                         origen=row.get("origen") or default_origen,
                         login_ref_cifrado=login_blob,
+                        guest_password=password_blob,
+                        likes_dia=int(str(row.get("likes_dia") or "0").strip() or 0),
                     )
                     if store.state_of(conn, row["uid"]) == "quemada":
                         store.replace_guest(conn, guest)
@@ -289,6 +326,8 @@ def import_csv(
     return {
         "origen": default_origen,
         "con_login_ref": sum(1 for row in accepted if str(row.get("login_ref") or "").strip()),
+        # T-48: cuántas filas traen contraseña. Nunca el valor.
+        "con_password": sum(1 for row in accepted if str(row.get("password") or "").strip()),
         "insertadas": 0 if dry_run else len(accepted),
         "avisadas": warned,
         "rechazadas": len(rejected),

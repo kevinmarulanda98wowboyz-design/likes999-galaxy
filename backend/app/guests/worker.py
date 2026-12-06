@@ -27,6 +27,7 @@ Estados que devuelve un envio:
 from __future__ import annotations
 
 import datetime as dt
+import json
 import time
 from dataclasses import dataclass, field
 
@@ -45,6 +46,41 @@ MAX_GUESTS_PER_ORDER = 3
 MAX_REFRESH_RETRIES = 2
 #: Pausa entre dos likes del mismo pedido (T-11).
 PAUSE_BETWEEN_SENDS = 0.8
+#: T-26: el access token se renueva al 80 % de su vida util (queda el 20 %).
+REFRESH_AT_FRACTION = 0.8
+
+
+def _parse_iso(value: str) -> dt.datetime | None:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        parsed = dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=dt.timezone.utc)
+
+
+def needs_refresh(now: dt.datetime, *, caduca_en: str = "", creado_en: str = "") -> bool:
+    """¿Toca renovar el token? Sin fecha no se adivina: se refresca.
+
+    La ventana se mide desde ``creado_en`` (cuando el pool recibio el token)
+    hasta ``caduca_en``. Al 80 % de esa vida util se renueva aunque el token
+    siga sirviendo: un token que caduca a mitad de un pedido deja el guest
+    quemado sin necesidad.
+    """
+    expiry = _parse_iso(caduca_en)
+    if expiry is None:
+        return True
+    moment = now.astimezone(dt.timezone.utc)
+    if moment >= expiry:
+        return True
+    issued = _parse_iso(creado_en)
+    if issued is None or issued >= expiry:
+        return True
+    lifetime = (expiry - issued).total_seconds()
+    elapsed = (moment - issued).total_seconds()
+    return elapsed >= lifetime * REFRESH_AT_FRACTION
 
 
 @dataclass(frozen=True)
@@ -280,7 +316,8 @@ class GuestPoolWorker:
 
     def _use_guest(self, conn, guest_uid, order_id, target, region, moment) -> DispatchOutcome:
         row = conn.execute(
-            "SELECT access_token_cifrado, refresh_token_cifrado, key_version"
+            "SELECT access_token_cifrado, refresh_token_cifrado, key_version,"
+            " token_blob_cifrado, caduca_en, creado_en, blob_reconstruido"
             " FROM guest WHERE uid=?",
             (guest_uid,),
         ).fetchone()
@@ -298,16 +335,29 @@ class GuestPoolWorker:
             store.mark_burned(conn, guest_uid, now=moment)
             return DispatchOutcome("fallido", detail="guest:token_ilegible")
 
-        try:
-            refreshed = self._refresh(refresh_token)
-        except EndpointPending:
-            # Sin endpoint de refresco no se usa el token: se devuelve el guest
-            # en vez de quemarlo por una carencia de configuracion.
-            store.release(conn, guest_uid, now=moment)
-            return DispatchOutcome("pendiente", detail="refresh_pendiente")
-        if not refreshed:
-            store.mark_burned(conn, guest_uid, now=moment)
-            return DispatchOutcome("fallido", detail="guest:refresh_fallido")
+        # T-26: el blob original manda. Un token capturado puede traer mas
+        # campos que el pool no guarda por separado; el refresh usa el objeto.
+        blob_token = self._refresh_token_from_blob(row)
+        if blob_token is not None:
+            refresh_token = blob_token
+        refresh_token = refresh_token.strip()
+
+        if needs_refresh(
+            moment, caduca_en=str(row["caduca_en"] or ""), creado_en=str(row["creado_en"] or "")
+        ):
+            if not refresh_token:
+                store.mark_burned(conn, guest_uid, now=moment)
+                return DispatchOutcome("fallido", detail="guest:sin_refresh")
+            try:
+                refreshed = self._refresh(refresh_token)
+            except EndpointPending:
+                # Sin endpoint de refresco no se usa el token: se devuelve el
+                # guest en vez de quemarlo por una carencia de configuracion.
+                store.release(conn, guest_uid, now=moment)
+                return DispatchOutcome("pendiente", detail="refresh_pendiente")
+            if not refreshed:
+                store.mark_burned(conn, guest_uid, now=moment)
+                return DispatchOutcome("fallido", detail="guest:refresh_fallido")
 
         # T-12: la reserva se escribe ANTES de la llamada. Si el proceso muere
         # o la respuesta se pierde, el par queda reservado y no se reenvia.
@@ -336,6 +386,26 @@ class GuestPoolWorker:
             "enviado", transaction_id=_transaction_id(response, endpoint)
         )
 
+    @staticmethod
+    def _refresh_token_from_blob(row) -> str | None:
+        """``refreshToken`` del JSON cifrado, si el blob se puede leer.
+
+        Un blob ilegible no invalida el guest: se cae al token de la columna y
+        el refresh decide. Un blob sin ``refreshToken`` devuelve ``None``.
+        """
+        encrypted = str(row["token_blob_cifrado"] or "")
+        if not encrypted:
+            return None
+        try:
+            raw = crypto.decrypt(encrypted, version=row["key_version"])
+            payload = json.loads(raw)
+        except Exception:
+            return None
+        if not isinstance(payload, dict):
+            return None
+        token = str(payload.get("refreshToken") or "").strip()
+        return token or None
+
     def _refresh(self, refresh_token: str) -> bool:
         for _ in range(self._refresh_retries + 1):
             try:
@@ -346,4 +416,11 @@ class GuestPoolWorker:
         return False
 
 
-__all__ = ["DispatchOutcome", "GuestPoolWorker", "MAX_GUESTS_PER_ORDER", "MAX_REFRESH_RETRIES"]
+__all__ = [
+    "DispatchOutcome",
+    "GuestPoolWorker",
+    "MAX_GUESTS_PER_ORDER",
+    "MAX_REFRESH_RETRIES",
+    "REFRESH_AT_FRACTION",
+    "needs_refresh",
+]

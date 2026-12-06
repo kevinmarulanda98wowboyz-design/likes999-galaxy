@@ -120,10 +120,12 @@ class TestValidation:
         assert result["rechazadas"] == 1
         assert "region_no_permitida:XX" in result["rechazos"][0]["problems"]
 
-    def test_uid_no_numerico_se_rechaza(self, tmp_path):
-        result = _import(HEADER + _row(uid="abc"), tmp_path)
+    def test_un_uid_con_separadores_se_rechaza(self, tmp_path):
+        # T-26: el ``openId`` real es hexadecimal y se acepta; lo que no entra
+        # es un identificador con espacios, barras o demasiado corto.
+        result = _import(HEADER + _row(uid="a b/c"), tmp_path)
         assert result["insertadas"] == 0
-        assert "uid_no_numerico" in result["rechazos"][0]["problems"]
+        assert "uid_invalido" in result["rechazos"][0]["problems"]
 
     def test_huella_repetida_en_el_lote_avisa_y_sigue(self, tmp_path):
         result = _import(HEADER + _row() + _row(uid="100000002", huella="h1"), tmp_path)

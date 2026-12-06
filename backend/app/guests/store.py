@@ -36,7 +36,12 @@ CREATE TABLE IF NOT EXISTS guest (
     state TEXT NOT NULL CHECK (state IN ('libre','ocupada','durmiendo','quemada')),
     cooldown_until TEXT NOT NULL,
     last_used_at TEXT NOT NULL DEFAULT '',
-    creado_en TEXT NOT NULL
+    creado_en TEXT NOT NULL,
+    token_blob_cifrado TEXT NOT NULL DEFAULT '',
+    caduca_en TEXT NOT NULL DEFAULT '',
+    refresh_caduca_en TEXT NOT NULL DEFAULT '',
+    blob_reconstruido INTEGER NOT NULL DEFAULT 0,
+    game_uid TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS like_sent (
     guest_uid TEXT NOT NULL,
@@ -62,9 +67,29 @@ CREATE TABLE IF NOT EXISTS dispatch_state (
 """
 
 
+#: Columnas que T-26/T-27 añadieron a ``guest``. Las bases de T-05 no las
+#: tienen y se añaden en sitio: nunca se reescribe una fila.
+_GUEST_COLUMNS = (
+    ("token_blob_cifrado", "TEXT NOT NULL DEFAULT ''"),
+    ("caduca_en", "TEXT NOT NULL DEFAULT ''"),
+    ("refresh_caduca_en", "TEXT NOT NULL DEFAULT ''"),
+    ("blob_reconstruido", "INTEGER NOT NULL DEFAULT 0"),
+    ("game_uid", "TEXT NOT NULL DEFAULT ''"),
+)
+
+
 def ensure_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA_SQL)
     _migrate_like_sent_state(conn)
+    _migrate_guest_columns(conn)
+
+
+def _migrate_guest_columns(conn: sqlite3.Connection) -> None:
+    """T-26/T-27: añade columnas que falten; no-op al repetirse."""
+    columns = {str(row["name"]) for row in conn.execute("PRAGMA table_info(guest)")}
+    for name, ddl in _GUEST_COLUMNS:
+        if name not in columns:
+            conn.execute(f"ALTER TABLE guest ADD COLUMN {name} {ddl}")
 
 
 def _migrate_like_sent_state(conn: sqlite3.Connection) -> None:
@@ -89,6 +114,11 @@ class GuestRow:
     state: str = "libre"
     cooldown_until: str = ""
     last_used_at: str = ""
+    token_blob_cifrado: str = ""
+    caduca_en: str = ""
+    refresh_caduca_en: str = ""
+    blob_reconstruido: bool = False
+    game_uid: str = ""
 
 
 def connect(path: str | Path | None = None, *, create: bool = False) -> sqlite3.Connection:
@@ -104,10 +134,6 @@ def connect(path: str | Path | None = None, *, create: bool = False) -> sqlite3.
     return conn
 
 
-def ensure_schema(conn: sqlite3.Connection) -> None:
-    conn.executescript(SCHEMA_SQL)
-
-
 def state_of(conn: sqlite3.Connection, uid: str) -> str | None:
     row = conn.execute("SELECT state FROM guest WHERE uid = ?", (str(uid),)).fetchone()
     return None if row is None else str(row["state"])
@@ -116,8 +142,9 @@ def state_of(conn: sqlite3.Connection, uid: str) -> str | None:
 def insert_guest(conn: sqlite3.Connection, row: GuestRow) -> None:
     conn.execute(
         "INSERT INTO guest (uid, access_token_cifrado, refresh_token_cifrado,"
-        " key_version, region, state, cooldown_until, last_used_at, creado_en)"
-        " VALUES (?,?,?,?,?,?,?,?,?)",
+        " key_version, region, state, cooldown_until, last_used_at, creado_en,"
+        " token_blob_cifrado, caduca_en, refresh_caduca_en, blob_reconstruido, game_uid)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (
             row.uid,
             row.access_token_cifrado,
@@ -128,6 +155,11 @@ def insert_guest(conn: sqlite3.Connection, row: GuestRow) -> None:
             row.cooldown_until,
             row.last_used_at,
             row.creado_en,
+            row.token_blob_cifrado,
+            row.caduca_en,
+            row.refresh_caduca_en,
+            1 if row.blob_reconstruido else 0,
+            row.game_uid,
         ),
     )
 
@@ -136,7 +168,8 @@ def replace_guest(conn: sqlite3.Connection, row: GuestRow) -> None:
     conn.execute(
         "UPDATE guest SET access_token_cifrado=?, refresh_token_cifrado=?,"
         " key_version=?, region=?, state=?, cooldown_until=?, last_used_at=?,"
-        " creado_en=? WHERE uid=?",
+        " creado_en=?, token_blob_cifrado=?, caduca_en=?, refresh_caduca_en=?,"
+        " blob_reconstruido=?, game_uid=? WHERE uid=?",
         (
             row.access_token_cifrado,
             row.refresh_token_cifrado,
@@ -146,6 +179,11 @@ def replace_guest(conn: sqlite3.Connection, row: GuestRow) -> None:
             row.cooldown_until,
             row.last_used_at,
             row.creado_en,
+            row.token_blob_cifrado,
+            row.caduca_en,
+            row.refresh_caduca_en,
+            1 if row.blob_reconstruido else 0,
+            row.game_uid,
             row.uid,
         ),
     )

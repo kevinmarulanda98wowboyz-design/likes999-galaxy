@@ -129,14 +129,17 @@ def _count_reclamables(db_path: Path, moment: dt.datetime) -> int:
         try:
             row = conn.execute(
                 "SELECT COUNT(*) FROM guest WHERE state='libre'"
-                " AND (cooldown_until='' OR cooldown_until<=?)",
+                " AND (cooldown_until='' OR cooldown_until<=?)"
+                # T-27: sin region conocida no se puede elegir un guest: no
+                # cuenta como reclamable hasta que resolve_identity la rellene.
+                " AND region != ''",
                 (moment.astimezone(dt.timezone.utc).isoformat(),),
             ).fetchone()
         except sqlite3.OperationalError:
             # Esquema sin columna de cooldown (tabla artesanal): un ``libre``
             # cuenta como reclamable.
             row = conn.execute(
-                "SELECT COUNT(*) FROM guest WHERE state='libre'"
+                "SELECT COUNT(*) FROM guest WHERE state='libre' AND region != ''"
             ).fetchone()
         return int(row[0] if row else 0)
     except sqlite3.Error:

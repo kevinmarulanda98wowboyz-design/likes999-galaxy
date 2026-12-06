@@ -25,7 +25,9 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import io
+import json
 import os
+import re
 from pathlib import Path
 
 from . import crypto, store
@@ -42,10 +44,17 @@ COLUMNS = (
     "lote",
     "nota",
 )
+#: T-26: columnas opcionales. ``token_blob`` es el JSON original de la captura
+#: (T-25); las dos fechas son la caducidad del access y del refresh.
+OPTIONAL_COLUMNS = ("token_blob", "caduca_en", "refresh_caduca_en")
 REQUIRED = tuple(column for column in COLUMNS if column != "nota")
 
 #: Regiones por defecto del pool. Se amplian con ``LIKES999_GUEST_REGIONS``.
 DEFAULT_REGIONS = ("BR", "SG", "IND", "US", "NA")
+
+#: ``openId`` de Garena: hexadecimal en la captura real (T-25), pero se admite
+#: cualquier identificador alfanumerico sin separadores.
+_UID_RE = re.compile(r"[A-Za-z0-9_-]{8,64}")
 
 
 class ImportAbort(RuntimeError):
@@ -80,27 +89,61 @@ def _parse_created(value: str) -> str:
 def _read_rows(text: str) -> list[dict[str, str]]:
     reader = csv.DictReader(io.StringIO(text))
     header = tuple(reader.fieldnames or ())
-    if set(header) != set(COLUMNS) or len(header) != len(COLUMNS):
+    allowed = set(COLUMNS) | set(OPTIONAL_COLUMNS)
+    if not set(COLUMNS).issubset(set(header)) or not set(header).issubset(allowed):
         raise ImportAbort(
             "columnas",
-            f"cabecera exacta requerida: {','.join(COLUMNS)} (recibida: {','.join(header)})",
+            f"cabecera requerida: {','.join(COLUMNS)} "
+            f"(opcionales: {','.join(OPTIONAL_COLUMNS)}; recibida: {','.join(header)})",
         )
+    fields = tuple(COLUMNS) + tuple(name for name in OPTIONAL_COLUMNS if name in header)
     rows: list[dict[str, str]] = []
     for raw in reader:
         if not any(str(value or "").strip() for value in raw.values()):
             continue
-        rows.append({key: str(raw.get(key) or "").strip() for key in COLUMNS})
+        rows.append({key: str(raw.get(key) or "").strip() for key in fields})
     if not rows:
         raise ImportAbort("vacio", "el CSV no tiene filas")
     return rows
 
 
-def _validate(row: dict[str, str], regions: frozenset[str]) -> list[str]:
+def _blob_for(row: dict[str, str]) -> tuple[str, bool]:
+    """JSON para el refresh. Si el CSV trae ``token_blob`` se usa tal cual.
+
+    Sin blob se reconstruye con los tres campos que el pool conoce y se marca
+    ``blob_reconstruido``: no se finge que es la captura original.
+    """
+    original = str(row.get("token_blob") or "").strip()
+    if original:
+        try:
+            parsed = json.loads(original)
+        except ValueError as exc:
+            raise ImportAbort("token_blob", f"token_blob no es JSON: {exc}") from exc
+        if not isinstance(parsed, dict):
+            raise ImportAbort("token_blob", "token_blob debe ser un objeto JSON")
+        return json.dumps(parsed, ensure_ascii=False, sort_keys=True), False
+    rebuilt = {
+        "authToken": row["access_token"],
+        "refreshToken": row["refresh_token"],
+        "openId": row["uid"],
+    }
+    return json.dumps(rebuilt, ensure_ascii=False, sort_keys=True), True
+
+
+def _validate(
+    row: dict[str, str], regions: frozenset[str], *, allow_unknown_region: bool = False
+) -> list[str]:
     problems: list[str] = []
-    if not row["uid"].isdigit():
-        problems.append("uid_no_numerico")
-    if row["region"].upper() not in regions:
-        problems.append(f"region_no_permitida:{row['region'] or '(vacia)'}")
+    # T-26: la identidad del invitado es su ``openId``, que en la captura real
+    # es hexadecimal (no numerico). El UID numerico del juego es otro dato y lo
+    # resuelve T-27 desde el perfil; aqui solo se exige un identificador seguro.
+    if not _UID_RE.match(row["uid"]):
+        problems.append("uid_invalido")
+    if row["region"]:
+        if row["region"].upper() not in regions:
+            problems.append(f"region_no_permitida:{row['region']}")
+    elif not allow_unknown_region:
+        problems.append("region_no_permitida:(vacia)")
     for field in ("access_token", "refresh_token", "huella", "dispositivo"):
         if not row[field]:
             problems.append(f"{field}_vacio")
@@ -120,6 +163,7 @@ def import_csv(
     force: bool = False,
     now: dt.datetime | None = None,
     cooldown_hours: int = 24,
+    allow_unknown_region: bool = False,
 ) -> dict:
     """Importa el CSV y devuelve el recuento. Lanza :class:`ImportAbort`."""
     rows = _read_rows(csv_text)
@@ -149,7 +193,7 @@ def import_csv(
     warned = 0
     huellas: dict[str, set[str]] = {}
     for row in rows:
-        problems = _validate(row, regions)
+        problems = _validate(row, regions, allow_unknown_region=allow_unknown_region)
         if problems:
             rejected.append({"uid": row["uid"], "problems": problems})
             continue
@@ -191,6 +235,8 @@ def import_csv(
                 for row in accepted:
                     access_blob, version = crypto.encrypt(row["access_token"])
                     refresh_blob, _ = crypto.encrypt(row["refresh_token"], version=version)
+                    blob, reconstruido = _blob_for(row)
+                    blob_blob, _ = crypto.encrypt(blob, version=version)
                     guest = store.GuestRow(
                         uid=row["uid"],
                         region=row["region"].upper(),
@@ -200,6 +246,10 @@ def import_csv(
                         creado_en=_parse_created(row["creado_en"]),
                         state="libre",
                         cooldown_until=cooldown,
+                        token_blob_cifrado=blob_blob,
+                        caduca_en=row.get("caduca_en", ""),
+                        refresh_caduca_en=row.get("refresh_caduca_en", ""),
+                        blob_reconstruido=reconstruido,
                     )
                     if store.state_of(conn, row["uid"]) == "quemada":
                         store.replace_guest(conn, guest)

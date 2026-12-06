@@ -30,6 +30,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--lote", default="", help="filtra/etiqueta el lote")
     parser.add_argument("--force", action="store_true", help="reimporta solo guests quemados")
     parser.add_argument(
+        "--allow-unknown-region",
+        action="store_true",
+        help="acepta filas sin region (T-25); se resuelven con T-27",
+    )
+    parser.add_argument(
         "--cooldown-horas",
         type=int,
         default=24,
@@ -45,6 +50,7 @@ def main(argv: list[str] | None = None) -> int:
             lote=args.lote,
             force=args.force,
             cooldown_hours=args.cooldown_horas,
+            allow_unknown_region=args.allow_unknown_region,
         )
     except ImportAbort as exc:
         print(json.dumps({"abortado": exc.code, "motivo": exc.message}, ensure_ascii=False))

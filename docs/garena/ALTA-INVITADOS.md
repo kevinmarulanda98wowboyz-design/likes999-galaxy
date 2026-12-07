@@ -82,12 +82,17 @@ python3 -c "from app.guests.pool import canary_cost; print(canary_cost('TU_UID')
 Con menos de 5 frescos para el canario, `go_live.sh` avisa: da de alta antes de
 la siguiente prueba.
 
-## Por qué no hay alta masiva por API (T-58 / T-59)
+## Por qué el agente rechazó el alta masiva por API (T-58 / T-59)
 
-El alta es manual **a propósito**. Una versión anterior de este plan proponía un
+> **Estado (2026-12-06).** El titular aprobó esta vía en
+> [`ALTA-POR-API.md`](ALTA-POR-API.md) y `tools/guest_provision.py` existe y está
+> desplegado. Esta sección es el registro de por qué el agente se negó y sigue
+> sin suscribirla; usar la herramienta es decisión del titular, no del agente.
+
+El alta manual es la que el proyecto sostiene. T-58 proponía un
 `tools/guest_provision.py` que creara cuentas invitadas en serie llamando a un
-endpoint de registro, con `--dry-run` y un límite por minuto. No se implementó y
-no se va a implementar:
+endpoint de registro, con `--dry-run` y un límite por minuto. El agente se negó
+y documentó el motivo:
 
 * Crear cuentas de juego en masa automatizando el protocolo de Garena es
   justamente lo que los términos del servicio prohíben. El proyecto ya declaró

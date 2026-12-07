@@ -92,3 +92,28 @@ class TestFormatting:
             raw = _text(path)
             assert not re.search(r"span_\d+", raw), path
             assert not re.search(r"\]\(https?://", raw), path
+
+
+class TestRefusalDocStaysLinked:
+    """``ALTA-INVITADOS.md`` decia que la herramienta no existia: ya existe.
+
+    La correccion no es borrar la objecion, es decir que la decision cambio y
+    quien la tomo, con el puntero al ADR aprobado.
+    """
+
+    REFUSAL = ROOT / "docs" / "garena" / "ALTA-INVITADOS.md"
+
+    def test_the_refusal_points_to_the_approved_decision(self):
+        flat = _flat(self.REFUSAL)
+        assert "ALTA-POR-API.md" in flat
+        assert "2026-12-06" in flat
+
+    def test_it_no_longer_claims_the_tool_was_never_written(self):
+        flat = _flat(self.REFUSAL)
+        assert "No se implementó y no se va a implementar" not in flat
+        assert "tools/guest_provision.py` existe" in flat
+
+    def test_the_objection_is_not_erased(self):
+        flat = _flat(self.REFUSAL).lower()
+        assert "el agente se negó" in flat
+        assert "sin suscribirla" in flat

@@ -10,6 +10,7 @@ import hmac
 import json
 import os
 import secrets
+import string
 import sys
 import time
 import urllib.error
@@ -39,6 +40,8 @@ DEFAULT_REGISTER_URL = "https://100067.connect.garena.com/oauth/guest/register"
 DEFAULT_GRANT_URL = "https://100067.connect.garena.com/oauth/guest/token/grant"
 DEFAULT_USER_AGENT = "GarenaMSDK/4.0.19P9(Android 13;SM-G991B;es;CO)"
 DEFAULT_PAUSE_SECONDS = 8.0
+REGISTER_FALLBACK = "https://ffmconnect.live.gop.garenanow.com/oauth/guest/register"
+PASSWORD_CHARSET = string.ascii_letters + string.digits + "!@#$%^&*()"
 MIN_PAUSE_SECONDS = 2.0
 
 #: Misma lista que ``backend/app/guests/importer.py``. El generador no importa
@@ -82,10 +85,43 @@ def sign_payload(payload: str, client_secret: str) -> str:
 
 
 def generate_device_identity() -> Tuple[str, str, str]:
-    password = secrets.token_hex(16)
+    raw = "".join(secrets.choice(PASSWORD_CHARSET) for _ in range(64))
+    password = hashlib.sha256(raw.encode("utf-8")).hexdigest().upper()
     huella = hashlib.sha256(secrets.token_bytes(32)).hexdigest()[:32]
     dispositivo = f"android-{secrets.token_hex(8)}"
     return password, huella, dispositivo
+
+
+def _form_headers(params: Dict[str, str], client_secret: str, user_agent: str) -> Dict[str, str]:
+    """Firma sobre el cuerpo EXACTO que se envia: mismo urlencode, mismo orden."""
+    body = urllib.parse.urlencode(params)
+    return {
+        "User-Agent": user_agent,
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Authorization": f"Signature {sign_payload(body, client_secret)}",
+    }
+
+
+def _register(
+    transport: TransportFn,
+    primary_url: str,
+    params: Dict[str, str],
+    client_secret: str,
+    user_agent: str,
+    timeout: float,
+) -> Tuple[int, str]:
+    """Registro con reintento al host de respaldo solo ante 400/404."""
+    status, body = transport(
+        primary_url, params, _form_headers(params, client_secret, user_agent), timeout
+    )
+    if status in (400, 404) and primary_url != REGISTER_FALLBACK:
+        status, body = transport(
+            REGISTER_FALLBACK,
+            params,
+            _form_headers(params, client_secret, user_agent),
+            timeout,
+        )
+    return status, body
 
 
 def _ensure_secure_permissions(path: Path) -> None:
@@ -179,7 +215,7 @@ def provision_one(
     now_iso = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
     if dry_run:
-        fake_uid = f"99{secrets.randbelow(89999999) + 10000000}"
+        fake_uid = "dry" + secrets.token_hex(6)
         return {
             "uid": fake_uid,
             "region": region,
@@ -201,13 +237,9 @@ def provision_one(
         "password": password,
         "source": "2",
     }
-    reg_sig_base = "&".join(f"{k}={reg_params[k]}" for k in sorted(reg_params))
-    reg_headers = {
-        "User-Agent": user_agent,
-        "Content-Type": "application/x-www-form-urlencoded",
-        "Authorization": f"Signature {sign_payload(reg_sig_base, client_secret)}",
-    }
-    status_reg, body_reg = transport(register_url, reg_params, reg_headers, timeout)
+    status_reg, body_reg = _register(
+        transport, register_url, reg_params, client_secret, user_agent, timeout
+    )
     if status_reg < 200 or status_reg >= 300:
         raise RuntimeError(f"guest:register fallo HTTP {status_reg}: {body_reg[:160]}")
 
@@ -216,7 +248,10 @@ def provision_one(
     except json.JSONDecodeError as exc:
         raise RuntimeError("guest:register devolvio JSON invalido") from exc
 
-    uid = str(reg_json.get("uid") or "").strip()
+    data_obj = reg_json.get("data")
+    if not isinstance(data_obj, dict):
+        data_obj = {}
+    uid = str(reg_json.get("uid") or data_obj.get("uid") or "").strip()
     if not uid:
         err = reg_json.get("error") or reg_json.get("msg") or "sin_uid"
         raise RuntimeError(f"guest:register sin uid: {err}")
@@ -227,12 +262,11 @@ def provision_one(
         "password": password,
         "response_type": "token",
         "uid": uid,
+        "client_secret": client_secret,
     }
-    grant_sig_base = "&".join(f"{k}={grant_params[k]}" for k in sorted(grant_params))
     grant_headers = {
         "User-Agent": user_agent,
         "Content-Type": "application/x-www-form-urlencoded",
-        "Authorization": f"Signature {sign_payload(grant_sig_base, client_secret)}",
     }
     status_grant, body_grant = transport(grant_url, grant_params, grant_headers, timeout)
     if status_grant < 200 or status_grant >= 300:
@@ -248,6 +282,9 @@ def provision_one(
     if not access_token:
         err = grant_json.get("error") or grant_json.get("msg") or "sin_access_token"
         raise RuntimeError(f"token:grant sin access_token: {err}")
+    if not refresh_token:
+        refresh_token = access_token
+        nota = (nota + " sin_refresh").strip()
 
     return {
         "uid": uid,
@@ -304,6 +341,8 @@ def main(
 ) -> int:
     args = parse_args(argv)
     out_path = Path(args.out)
+    if args.dry_run and not args.check:
+        out_path = out_path.with_suffix(".dryrun.csv")
 
     if args.check:
         try:

@@ -107,11 +107,23 @@ def _run(env: dict, *args: str, timeout: int = 180) -> subprocess.CompletedProce
 
 class TestGuards:
     def test_a_pending_capture_stops_at_step_one(self, tmp_path):
-        env = _env(tmp_path, ROOT / "config" / "garena.yaml")
+        pending = tmp_path / "pendiente.yaml"
+        pending.write_text(
+            "version: 1\nendpoints:\n  refresh:\n    estado: pendiente\n",
+            encoding="utf-8",
+        )
+        env = _env(tmp_path, pending)
         result = _run(env, "--uid", "777000111")
         assert result.returncode == 1
         assert "DETENIDO en 1/7" in result.stderr
         assert "captura" in result.stderr
+
+    def test_the_repo_config_passes_step_one_and_stops_without_key(self, tmp_path):
+        env = _env(tmp_path, ROOT / "config" / "garena.yaml")
+        result = _run(env, "--uid", "777000111")
+        assert result.returncode == 1
+        assert "DETENIDO en 2/7" in result.stderr
+        assert "GUEST_TOKEN_KEY" in result.stderr
 
     def test_without_the_token_key_it_stops_at_step_two(self, tmp_path, fake_garena):
         env = _env(tmp_path, fake_garena, key=False)

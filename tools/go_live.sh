@@ -211,6 +211,7 @@ sample = {
     "uid": "1" * 9,
     "region": region,
     "target_uid": "1" * 9,
+    "password": "SAMPLE",
 }
 problems = []
 for name in ("refresh", "like", "profile"):

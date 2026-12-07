@@ -205,7 +205,7 @@ def load_endpoints(path: str | Path | None = None) -> dict[str, Endpoint]:
             raise ValueError(f"endpoints.{name} debe ser un mapa")
         cuerpo = str(item.get("cuerpo", "json") or "json").strip().lower()
         if cuerpo not in ("json", "cifrado", "form"):
-            raise ValueError(f"endpoints.{name}.cuerpo debe ser json o cifrado")
+            raise ValueError(f"endpoints.{name}.cuerpo debe ser json, cifrado o form")
         modo = str(item.get("modo", "token") or "token").strip().lower()
         if modo not in REFRESH_MODOS:
             raise ValueError(f"endpoints.{name}.modo debe ser token o credencial")

@@ -216,8 +216,9 @@ class TestCaptureCheck:
         assert code == 0
         assert payload["listo"] is True
 
-    def test_el_yaml_real_sigue_pendiente(self, capsys):
+    def test_el_yaml_real_esta_capturado_pero_no_cobrable(self, capsys):
         code, payload = self._run(ROOT / "config" / "garena.yaml", capsys)
-        assert code == 1
-        assert payload["listo"] is False
-        assert set(payload["pendientes"]) >= {"refresh", "like", "profile"}
+        assert code == 0
+        assert payload["listo"] is True
+        assert payload["cobrable"] is False
+        assert set(payload["sin_verificar"]) >= {"refresh", "like"}

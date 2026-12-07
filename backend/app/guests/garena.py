@@ -204,7 +204,7 @@ def load_endpoints(path: str | Path | None = None) -> dict[str, Endpoint]:
         if not isinstance(item, dict):
             raise ValueError(f"endpoints.{name} debe ser un mapa")
         cuerpo = str(item.get("cuerpo", "json") or "json").strip().lower()
-        if cuerpo not in ("json", "cifrado"):
+        if cuerpo not in ("json", "cifrado", "form"):
             raise ValueError(f"endpoints.{name}.cuerpo debe ser json o cifrado")
         modo = str(item.get("modo", "token") or "token").strip().lower()
         if modo not in REFRESH_MODOS:
@@ -357,6 +357,17 @@ class GarenaClient:
                         response = client.request(
                             ep.method.upper(), url, headers=headers, content=encrypted
                         )
+                    elif ep.cuerpo == "form":
+                        from urllib.parse import urlencode
+
+                        headers = dict(headers)
+                        headers["Content-Type"] = "application/x-www-form-urlencoded"
+                        response = client.request(
+                            ep.method.upper(),
+                            url,
+                            headers=headers,
+                            content=urlencode(body or {}).encode("utf-8"),
+                        )
                     else:
                         response = client.request(
                             ep.method.upper(), url, headers=headers, json=body or None
@@ -424,10 +435,15 @@ class GarenaClient:
         caso de una fila recién importada de un backup, donde el perfil es la
         única fuente de la región. Con región conocida se sustituye siempre.
         """
+        from . import cipher
+
         return self._call(
             "profile",
             {"uid": uid, "region": region},
             keep_unfilled=("region",) if keep_unfilled_region and not str(region).strip() else (),
+            payload_builder=lambda values: cipher.like_payload(
+                values.get("uid", ""), values.get("region", "")
+            ),
         )
 
     def register(self, access_token: str, uid: str, region: str) -> GarenaResponse:

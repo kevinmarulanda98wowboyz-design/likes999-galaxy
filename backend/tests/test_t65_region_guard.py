@@ -35,7 +35,9 @@ def _run(tmp_path, *args, transport=_boom):
         transport=transport,
         sleep_fn=lambda _s: None,
     )
-    return code, out
+    # --dry-run escribe en <out>.dryrun.csv y deja el CSV real intacto.
+    dry = out.with_suffix(".dryrun.csv")
+    return code, (dry if dry.exists() else out)
 
 
 class TestAcceptedRegions:

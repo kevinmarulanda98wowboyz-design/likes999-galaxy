@@ -36,8 +36,8 @@ CSV_COLUMNS = [
 ]
 
 DEFAULT_CLIENT_ID = "100067"
-DEFAULT_REGISTER_URL = "https://100067.connect.garena.com/oauth/guest/register"
-DEFAULT_GRANT_URL = "https://100067.connect.garena.com/oauth/guest/token/grant"
+DEFAULT_REGISTER_URL = "https://100067.connect.garena.com/api/v2/oauth/guest:register"
+DEFAULT_GRANT_URL = "https://ffmconnect.live.gop.garenanow.com/oauth/guest/token/grant"
 DEFAULT_USER_AGENT = "GarenaMSDK/4.0.19P9(Android 13;SM-G991B;es;CO)"
 DEFAULT_PAUSE_SECONDS = 8.0
 REGISTER_FALLBACK = "https://ffmconnect.live.gop.garenanow.com/oauth/guest/register"

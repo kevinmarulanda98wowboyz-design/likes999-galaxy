@@ -74,13 +74,14 @@ def ready_pool(monkeypatch, tmp_path):
 
 
 class TestProvenance:
-    def test_the_default_config_is_pending_and_unverified(self):
+    def test_the_default_config_is_captured_from_repos_and_unverified(self):
         status = garena.endpoints_status()
-        for name in garena.GARENA_ENDPOINTS:
-            assert status[name]["estado"] == "pendiente"
-            assert status[name]["procedencia"] == "desconocida"
+        for name in ("refresh", "like", "profile"):
+            assert status[name]["estado"] == "capturado"
+            assert status[name]["procedencia"] == "repos"
             assert status[name]["verificado_en"] == ""
             assert status[name]["verificado"] is False
+        assert status["register"]["estado"] == "pendiente"
 
     def test_a_repos_endpoint_has_shape_but_is_not_verified(self, tmp_path):
         path = _yaml(tmp_path)

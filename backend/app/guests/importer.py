@@ -62,7 +62,7 @@ ORIGENES = ("propio", "voluntario", "api")
 REQUIRED = tuple(column for column in COLUMNS if column != "nota")
 
 #: Regiones por defecto del pool. Se amplian con ``LIKES999_GUEST_REGIONS``.
-DEFAULT_REGIONS = ("BR", "SG", "IND", "US", "NA")
+DEFAULT_REGIONS = ("BR", "SG", "IND", "US", "NA", "SAC")
 
 #: ``openId`` de Garena: hexadecimal en la captura real (T-25), pero se admite
 #: cualquier identificador alfanumerico sin separadores.
@@ -323,8 +323,16 @@ def import_csv(
             conn.close()
 
     health = pool_health(now=moment, path=db_path)
+    # T-63: un CSV puede mezclar origenes; se informa el recuento real, no el
+    # valor por defecto. ``origen`` se conserva por compatibilidad.
+    origenes: dict[str, int] = {}
+    for row in accepted:
+        key = str(row.get("origen") or default_origen)
+        origenes[key] = origenes.get(key, 0) + 1
     return {
         "origen": default_origen,
+        "origenes": origenes,
+        "reclamables": health.reclamables,
         "con_login_ref": sum(1 for row in accepted if str(row.get("login_ref") or "").strip()),
         # T-48: cuántas filas traen contraseña. Nunca el valor.
         "con_password": sum(1 for row in accepted if str(row.get("password") or "").strip()),

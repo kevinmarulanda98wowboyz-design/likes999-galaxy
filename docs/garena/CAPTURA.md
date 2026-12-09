@@ -177,3 +177,17 @@ protobuf (`LikeProfile`), le aplica PKCS7 y lo cifra en AES-CBC con
 
 5. **4xx de negocio ≠ credenciales.** Un 4xx que no sea 401/403 devuelve
    `guest:rechazo` y el invitado vuelve al pool. Solo 401/403 lo quema.
+
+## Sin root y sin PC: el alcance real de la captura
+
+No hay PC en el flujo y **no se planifica captura con root**. Ese camino queda
+fuera del mapa hasta que el pool entregue por la vía asistida:
+
+* La captura posible sin root es la del propio teléfono (proxy Wi-Fi o
+  `tcpdump` de Termux, limitado al espacio de red de Termux; ver M60/M61).
+* Si el handshake TLS no se abre o solo falla para los hosts de Garena, el
+  diagnóstico lo dice antes de perder tiempo: `tools/tls_diagnose.py --har
+  captura.har`. Un `pinning_probable` significa que por esta vía no hay captura
+  y no se insiste.
+* Mientras no haya captura, la alimentación del pool es el **alta asistida**
+  (`docs/garena/ALTA-INVITADOS.md`), no la automatización del registro.

@@ -661,10 +661,15 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
 11. La escritura de likes se autoriza con un token de sesión de cuenta
     (protocolo `client*.freefiremobile.com/LikeProfile`). **El pool de invitados
     ES la vía de entrega**: cada fila es una cuenta de invitado que un
-    voluntario creó y cedió. El alta es **manual** y con consentimiento
-    revocable (`docs/garena/VOLUNTARIOS.md`); no hay registro automatizado de
-    cuentas ni granjas de bots, y no se aceptan credenciales que el voluntario
-    no controle. El cuerpo real va cifrado (`app/guests/cipher.py`, T-40).
+    voluntario creó y cedió, o que se creó con el alta por API aprobada en
+    T-60 (`tools/guest_provision.py`). El alta manual con consentimiento
+    revocable (`docs/garena/VOLUNTARIOS.md`) sigue siendo la preferente. Siguen
+    prohibidos las granjas, los emuladores y cualquier pool de tokens de
+    invitado ajenos, y no se aceptan credenciales que el voluntario no
+    controle. El cuerpo real va cifrado (`app/guests/cipher.py`, T-40).
+    > Enmienda T-59/T-60 (2026-12-06): el titular aprobó el alta por API
+    > (`docs/garena/ALTA-POR-API.md` §3). El agente no suscribe la enmienda;
+    > objeciones y concesiones en §7 del ADR.
 12. La independencia de la lectura se **declara**, nunca se asume. Un transporte
     solo puede reclamar `INDEPENDENT_VERIFICATION` si el operador lo afirma **y**
     la ruta de lectura del contador es distinta de la ruta de envío; si ambas
@@ -761,9 +766,11 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     cuentas**: prohibido. Ver M62B.
 26. El **clan** no habilita ni alimenta likes en la evidencia revisada: es un
     campo de perfil. Las "muchas cuentas" que si aparecen son un **pool de
-    invitados**; desde T-46b ese pool **es la vía de entrega**, siempre con alta
-    manual y consentimiento (no granjas ni registro automatizado). Ver M62B,
-    `app/providers/clan_method.py` y `docs/garena/VOLUNTARIOS.md`.
+    invitados**; desde T-46b ese pool **es la vía de entrega**, con alta manual
+    y consentimiento o con el alta por API aprobada en T-60 (no granjas ni
+    pools de tokens ajenos). Ver M62B, `app/providers/clan_method.py` y
+    `docs/garena/VOLUNTARIOS.md`.
+    > Enmienda T-59/T-60 (2026-12-06): ver la regla 11 y `docs/garena/ALTA-POR-API.md`.
 27. Los **resultados de una operacion** se nombran con una sola taxonomia de 8
     estados (`app/result_taxonomy.py`), derivada de los clasificadores reales y
     **nunca** de un segundo clasificador paralelo. Regla dura: un `aceptado` del
@@ -1209,6 +1216,27 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     no toca la invariante central (el podio solo lee actividad ya medida; no
     confirma ni despacha nada).
 
+## Alta por API (T-59 / T-60)
+
+**Aprobada por el titular el 2026-12-06** (`docs/garena/ALTA-POR-API.md` §3).
+El ADR registra el hecho alegado (que el agente no pudo verificar), las tres
+opciones, las ocho **objeciones del agente** (§7) y las tres **concesiones**
+que el titular acepta al aprobarla. La herramienta es
+`tools/guest_provision.py`, empaquetada para Termux en
+`packaging/termux/guestgen/`.
+
+Lo que **no** cambia con la aprobación: `authorization=tolerated`, el
+`client_secret` identifica pero no autoriza, nada produce `confirmado` sin
+lectura independiente, los voluntarios siguen siendo preferentes, y
+`dry_run=true` / `provider=simulated` siguen siendo el defecto. El alta por API
+alimenta el **pool de entrega**, no la puerta de cobro: un pedido sobre
+endpoints sin verificar se informa como no confirmado (T-64).
+
+El agente no suscribe la decisión y no mantiene la herramienta: no la
+implementó, no le escribe pruebas y no la usa en las suyas. Sus objeciones
+siguen en §7 del ADR y no se retiran del registro; si la decisión se revisa,
+el punto de partida es ese §7 y no un resumen.
+
 ## Migrar antes de crear (Fase M120)
 
 - **F-M120-1 — `init_db()` corría `create_all` antes que Alembic.** Una
@@ -1256,3 +1284,37 @@ python tools/cipher_key_check.py --fixture like_body.bin --key <hex> --iv <hex>
 - **T-50.** El CSV acepta `likes_dia` (techo medido por
   `tools/giver_limit_probe.py`); `pool_health().techo_dia` usa ese valor por
   cuenta (default 4, tope duro 100) en vez del 4 fijo.
+
+## Procedencia de endpoints y diagnóstico de captura (T-56 / T-57)
+
+- **T-56 — `tools/tls_diagnose.py --har <f> | --curl <f>`.** Diagnostica una
+  captura antes de interpretarla: cuenta peticiones completas (método + URL +
+  código) frente a fallidas, agrupa por host y emite
+  `routing_roto` / `tls_bloqueado` / `pinning_probable` / `captura_util`.
+  Salidas `0/1/2`. Nunca imprime URL, cabecera ni token: solo hosts y conteos.
+  Un HAR vacío da `routing_roto` en vez de obligar a adivinar.
+- **T-57 — `capturado` (forma completa) no es `verificado` (llamada real).**
+  `config/garena.yaml` lleva `procedencia` (`capturado` | `repos` | `""`) y
+  `verificado_en` (fecha ISO del primer 2xx). `Endpoint.captured` sigue
+  significando "se puede llamar"; `Endpoint.verified` es la condición del
+  **cobro**. `GuestPoolAdapter.payment_allowed()` rechaza con
+  `endpoint_no_verificado:...` mientras falte verificación;
+  `dispatch_allowed()` (prueba técnica) no la exige. `boost.pool_ready()`
+  usa por defecto la puerta de cobro, así que `credits.send_likes` y la UI
+  heredan la regla sin cambios propios. `boost.provider_state()` publica
+  `test_dispatch_ready`, `endpoints` y `procedencia_warning`.
+  **No** convertir un `repos` en verificado sin una llamada real: la fecha la
+  escribe `tools/go_live.sh` (T-64) tras el 2xx, o el operador a mano; nunca se
+  deduce de que la forma este completa.
+- **T-64 — `app/guests/live_report.py`.** `go_live.sh` informa la `procedencia`
+  de cada endpoint usado y anota `verificado_en` **solo** si el despacho
+  devolvio `aceptado` (2xx); un rechazo, un error o un timeout no tocan el
+  YAML. El veredicto se calcula con la procedencia tomada **antes** del
+  despacho: la corrida que establece la verificacion se informa como **no
+  confirmada** aunque el contador suba, porque ese delta podria ser ajeno. El
+  paso 5 pregunta por la puerta de **prueba** (`pool_ready(for_payment=False)`),
+  no por la de cobro: `go_live` no cobra creditos, verifica entrega.
+- **T-58 — no hay alta masiva de invitados por API.** Crear cuentas en serie
+  automatizando el registro de Garena es la vía prohibida (reglas 11 y 26). El
+  `--dry-run` no la legaliza. El alta legítima es la asistida sobre cuentas que
+  el operador crea en su propio dispositivo. Ver `docs/garena/ALTA-INVITADOS.md`.

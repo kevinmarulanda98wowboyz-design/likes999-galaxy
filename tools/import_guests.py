@@ -32,6 +32,22 @@ from app.guests import crypto  # noqa: E402
 from app.guests.importer import ImportAbort, import_csv  # noqa: E402
 
 
+def aviso_cooldown(cooldown_hours: int, reclamables: int) -> str:
+    """T-63: avisa cuando el lote entero queda en cooldown y nadie puede usarlo.
+
+    Importar con el cooldown por defecto y un pool vacio deja 0 reclamables: la
+    importacion "funciona" pero no hay nada que despachar. Se dice y se da el
+    comando exacto, en vez de dejar que el operador lo descubra en el canario.
+    """
+    if int(cooldown_hours) <= 0 or int(reclamables) > 0:
+        return ""
+    return (
+        "El pool quedo con 0 invitados reclamables: todos estan en cooldown. "
+        "Para usar este lote ahora, reimporta con: "
+        "python tools/import_guests.py --csv <tu.csv> --cooldown-horas 0"
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Importa guests al pool (T-07)")
     parser.add_argument("--csv", required=True, help="ruta del CSV")
@@ -45,9 +61,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--origen",
-        choices=("propio", "voluntario", "api"),
-        default="propio",
-        help="procedencia por defecto (T-43); el CSV puede traer su columna",
+        choices=("propio", "voluntario", "api", ""),
+        default="",
+        help="procedencia por defecto (T-43); vacio = usa la columna del CSV "
+        "y, si no hay, 'propio' (T-63)",
     )
     parser.add_argument(
         "--password",
@@ -108,6 +125,9 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
         return 2
+    aviso = aviso_cooldown(args.cooldown_horas, int(result.get("reclamables") or 0))
+    if aviso:
+        result["aviso_cooldown"] = aviso
     print(json.dumps(result, ensure_ascii=False, sort_keys=True))
     return 0
 

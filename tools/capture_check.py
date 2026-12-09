@@ -60,12 +60,27 @@ def check(config: Path | None) -> dict:
             if name in REQUIRED:
                 pendientes.append(name)
     listo = not any(item["endpoint"] in REQUIRED for item in faltan)
+    # T-57: "capturado" (forma completa) no es "verificado" (llamada real).
+    procedencia = {
+        name: {
+            "procedencia": ep.procedencia or "desconocida",
+            "verificado_en": ep.verificado_en,
+            "verificado": ep.verified,
+        }
+        for name, ep in endpoints.items()
+    }
+    sin_verificar = [
+        name for name in REQUIRED if not procedencia[name]["verificado"]
+    ]
     return {
         "config": str(config) if config else "config/garena.yaml",
         "listo": listo,
         "faltan": faltan,
         "pendientes": pendientes,
         "requeridos": list(REQUIRED),
+        "procedencia": procedencia,
+        "sin_verificar": sin_verificar,
+        "cobrable": listo and not sin_verificar,
     }
 
 
@@ -84,6 +99,16 @@ def main(argv=None) -> int:
             print("CAPTURA INCOMPLETA. Faltan:")
             for item in result["faltan"]:
                 print(f"  - {item['endpoint']}: {', '.join(item['missing'])}")
+        for name, row in result["procedencia"].items():
+            marca = "verificado" if row["verificado"] else "SIN VERIFICAR"
+            fecha = f" ({row['verificado_en']})" if row["verificado_en"] else ""
+            print(f"  {name}: {row['procedencia']} · {marca}{fecha}")
+        if result["listo"] and result["sin_verificar"]:
+            print(
+                "Cobro cerrado: "
+                + ", ".join(result["sin_verificar"])
+                + " tienen forma pero ninguna llamada real los ha confirmado."
+            )
     return 0 if result["listo"] else 1
 
 

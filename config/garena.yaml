@@ -1,52 +1,98 @@
-# Garena — mapa de endpoints (fuente única del adaptador ff-guests).
-#
-# El cliente lee este archivo; NUNCA hay rutas hardcodeadas en el código.
-# Un endpoint con estado: pendiente no se llama: el adaptador falla cerrado.
-#
-# Reglas (ver docs/garena/CAPTURA.md):
-#   * host debe ser https y sin credenciales embebidas.
-#   * headers/body son plantillas: {access_token}, {refresh_token}, {uid},
-#     {region}, {target_uid}, {password}. Cualquier otro marcador hace fallar
-#     el despacho. {password} solo se usa en `refresh` con modo: credencial.
-#   * Aquí no se escribe ningún token real.
 version: 1
-
 endpoints:
+  login:
+    estado: pendiente
+    procedencia: ''
+    verificado_en: ''
+    cuerpo: cifrado
+    host: https://loginbp.ggblueshark.com
+    method: POST
+    path: ''
+    headers:
+      User-Agent: Dalvik/2.1.0 (Linux; U; Android 13; SM-G991B Build/TP1A.220624.014)
+      Content-Type: application/octet-stream
+      Authorization: Bearer {access_token}
+      X-GA: v1 1
+      ReleaseVersion: OB55
+      X-Unity-Version: 2018.4.11f1
+    body: {}
+    response_fields:
+    - token
+    - lock_region
+    - server_url
+    peticion: POST /MajorLogin
+    cabeceras:
+      Authorization: Bearer {access_token}
+      ReleaseVersion: OB55
+      X-GA: v1 1
+      X-Unity-Version: 2018.4.11f1
+      Content-Type: application/octet-stream
   refresh:
-    estado: pendiente          # pendiente | capturado
-    modo: token                # T-48: token (refreshToken) | credencial (uid+password)
-    host: ""                   # PENDIENTE: p. ej. "https://<host-capturado>"
-    method: ""                 # PENDIENTE: POST/GET/...
-    path: ""                   # PENDIENTE
-    headers: {}                # PENDIENTE: nombres de cabecera (plantillas)
-    body: {}                   # PENDIENTE: campos (plantillas)
-    response_fields: []        # PENDIENTE: p. ej. ["access_token", "expires_in"]
-
+    estado: capturado
+    procedencia: repos
+    verificado_en: ''
+    modo: credencial
+    cuerpo: form
+    host: https://ffmconnect.live.gop.garenanow.com
+    method: POST
+    path: /oauth/guest/token/grant
+    headers:
+      User-Agent: GarenaMSDK/4.0.19P9(Android 13;SM-G991B;es;CO)
+    body:
+      uid: '{uid}'
+      password: '{password}'
+      response_type: token
+      client_type: '2'
+      client_id: '100067'
+      client_secret: 2ee44819e9b4598845141067b281621874d0d5d7af9d8f7e00c1e54715b7d1e3
+    response_fields:
+    - access_token
+    - open_id
+    - refresh_token
   like:
     estado: pendiente
-    host: ""
-    method: ""
-    path: ""
-    headers: {}
+    procedencia: ''
+    verificado_en: ''
+    cuerpo: cifrado
+    host: ''
+    method: POST
+    path: ''
+    headers:
+      User-Agent: Dalvik/2.1.0 (Linux; U; Android 13; SM-G991B Build/TP1A.220624.014)
+      Content-Type: application/octet-stream
+      Authorization: Bearer {access_token}
+      X-GA: v1 1
+      ReleaseVersion: OB55
+      X-Unity-Version: 2018.4.11f1
     body: {}
-    response_fields: []        # PENDIENTE: id de transacción, código de aceptación
-
+    response_fields:
+    - transaction_id
   profile:
     estado: pendiente
-    host: ""
-    method: ""
-    path: ""
-    headers: {}
+    procedencia: ''
+    verificado_en: ''
+    cuerpo: cifrado
+    host: ''
+    method: POST
+    path: ''
+    headers:
+      User-Agent: Dalvik/2.1.0 (Linux; U; Android 13; SM-G991B Build/TP1A.220624.014)
+      Content-Type: application/octet-stream
+      Authorization: Bearer {access_token}
+      X-GA: v1 1
+      ReleaseVersion: OB55
+      X-Unity-Version: 2018.4.11f1
     body: {}
-    response_fields: []        # PENDIENTE: número de likes y uid
-
-  # T-16: alta/verificacion de cuenta. Pendiente hasta capturar el endpoint
-  # real; su ausencia no bloquea el envio, pero impide validar la cuenta.
+    response_fields:
+    - likes
+    - uid
   register:
     estado: pendiente
-    host: ""
-    method: ""
-    path: ""
+    procedencia: ''
+    verificado_en: ''
+    host: ''
+    method: ''
+    path: ''
     headers: {}
     body: {}
     response_fields: []

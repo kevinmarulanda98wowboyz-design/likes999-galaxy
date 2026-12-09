@@ -58,12 +58,16 @@ def detected_region(uid: object) -> str:
     return ""
 
 
-def pool_ready() -> tuple[bool, str]:
+def pool_ready(*, for_payment: bool = True) -> tuple[bool, str]:
     """Whether the measurement pool could dispatch right now (fail-closed).
 
     Es la puerta de *entrega* del modo MEDICION: endpoints capturados, pool con
     guests reclamables y canario verde. El contrato registrado
     (``provider_authorization``) es otra puerta distinta: la del cobro.
+
+    T-57: ``for_payment`` (por defecto) exige ademas que la forma de los
+    endpoints se haya verificado con una llamada real. ``for_payment=False``
+    responde a la pregunta "se puede hacer una prueba?", que es mas laxa.
     """
     try:
         from .guests.adapter import dispatch_enabled
@@ -71,7 +75,10 @@ def pool_ready() -> tuple[bool, str]:
 
         if not dispatch_enabled():
             return (False, "despacho_deshabilitado")
-        return GuestPoolProvider().gate()
+        provider = GuestPoolProvider()
+        if for_payment:
+            return provider.payment_allowed()
+        return provider.gate()
     except Exception as exc:
         return (False, f"sin_pool:{type(exc).__name__}")
 
@@ -101,7 +108,49 @@ def delivery_reason_text(reason: object) -> str:
         return f"faltan endpoints por capturar ({missing})"
     if text.startswith("sin_pool:"):
         return "el pool de medicion no esta configurado"
+    if text.startswith("endpoint_no_verificado:"):
+        missing = ", ".join(p for p in text.split(":", 1)[1].split(",") if p)
+        return (
+            "los endpoints se tomaron de repos y aun no se han verificado "
+            f"con una llamada real ({missing})"
+        )
     return _REASON_TEXT.get(text, "la configuracion de entrega esta incompleta")
+
+
+def _endpoints_summary() -> dict:
+    """Procedencia de cada endpoint, sin tokens (T-57). Un fallo no rompe la UI."""
+    try:
+        from .guests import garena
+
+        status = garena.endpoints_status()
+    except Exception:
+        return {}
+    return {
+        name: {
+            "procedencia": str(row.get("procedencia") or "desconocida"),
+            "verificado": bool(row.get("verificado")),
+            "verificado_en": str(row.get("verificado_en") or ""),
+        }
+        for name, row in status.items()
+    }
+
+
+def _procedencia_warning(endpoints: dict) -> str:
+    """Aviso visible cuando el cobro depende de endpoints sin verificar."""
+    pending = [
+        name
+        for name in ("refresh", "like")
+        if (endpoints.get(name) or {}).get("procedencia") == "repos"
+        and not (endpoints.get(name) or {}).get("verificado")
+    ]
+    if not pending:
+        return ""
+    return (
+        "Endpoints tomados de repos de referencia sin verificar ("
+        + ", ".join(pending)
+        + "): permiten una prueba, no un cobro, hasta que una llamada real los "
+        "confirme."
+    )
 
 
 def provider_state() -> dict:
@@ -112,6 +161,10 @@ def provider_state() -> dict:
     authorization. ``delivery_ready`` is the stricter flag the UI uses to enable
     the button: since T-18 nothing is charged when the pool cannot deliver, so
     the button must not invite a payment that will be refused.
+
+    T-57 separa dos preguntas que antes eran una: ``delivery_ready`` (¿se puede
+    cobrar?) y ``test_dispatch_ready`` (¿se puede probar?). Un endpoint copiado
+    de repos responde que si a la segunda y que no a la primera.
     """
     from . import public_portal
 
@@ -119,6 +172,15 @@ def provider_state() -> dict:
     dry = bool(settings.dry_run)
     authorized = public_portal.has_authorized_provider()
     pool_ok, pool_reason = pool_ready()
+    # T-57: la prueba solo se consulta cuando el cobro se cerro por procedencia;
+    # para cualquier otro motivo la respuesta es la misma y no hace falta.
+    if pool_ok:
+        test_ok, test_reason = True, ""
+    elif str(pool_reason or "").startswith("endpoint_no_verificado"):
+        test_ok, test_reason = pool_ready(for_payment=False)
+    else:
+        test_ok, test_reason = False, str(pool_reason or "")
+    endpoints = _endpoints_summary()
     real = (not dry) and (authorized or pool_ok)
     ready = (not dry) and pool_ok
 
@@ -145,11 +207,18 @@ def provider_state() -> dict:
         delivery_note = f"Entrega no disponible: {delivery_reason_text(reason)}."
     else:
         reason = str(pool_reason or "sin_pool")
-        note = (
-            "No hay proveedor autorizado ni pool operativo: la solicitud se "
-            "rechaza sin cobrar creditos."
-        )
-        delivery_note = f"Entrega no disponible: {delivery_reason_text(reason)}."
+        if test_ok and reason.startswith("endpoint_no_verificado"):
+            note = (
+                "Endpoints sin verificar: el despacho de prueba esta disponible, "
+                "pero no se cobra nada hasta que una llamada real los confirme."
+            )
+            delivery_note = f"Cobro cerrado: {delivery_reason_text(reason)}."
+        else:
+            note = (
+                "No hay proveedor autorizado ni pool operativo: la solicitud se "
+                "rechaza sin cobrar creditos."
+            )
+            delivery_note = f"Entrega no disponible: {delivery_reason_text(reason)}."
     return {
         "name": name or "ninguno",
         "dry_run": dry,
@@ -158,6 +227,11 @@ def provider_state() -> dict:
         "delivery_reason": reason,
         "delivery_note": delivery_note,
         "note": note,
+        # T-57: la prueba tecnica y el cobro son puertas distintas.
+        "test_dispatch_ready": test_ok,
+        "test_dispatch_reason": "" if test_ok else str(test_reason or ""),
+        "endpoints": endpoints,
+        "procedencia_warning": _procedencia_warning(endpoints),
     }
 
 

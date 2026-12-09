@@ -192,6 +192,16 @@ export function BoostPage() {
           </ul>
         ) : null}
 
+        {data.provider.procedencia_warning ? (
+          <div className={styles.notice} data-testid="boost-provenance-warning">
+            <Icon name="info" size={18} />
+            <div>
+              <strong>Endpoints sin verificar</strong>
+              <p>{data.provider.procedencia_warning}</p>
+            </div>
+          </div>
+        ) : null}
+
         {!data.provider.delivery_ready ? (
           <div className={styles.notice} data-testid="boost-provider-notice">
             <Icon name="info" size={18} />

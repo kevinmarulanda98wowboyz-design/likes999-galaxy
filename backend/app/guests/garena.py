@@ -24,6 +24,14 @@ ALLOWED_MARKERS = frozenset(
 #: T-48: estrategias de refresco declaradas en el YAML.
 REFRESH_MODOS = ("token", "credencial")
 
+#: T-57: de donde salio la forma del endpoint. ``capturado`` = trafico propio
+#: observado; ``repos`` = forma publica copiada de repos de referencia, sin
+#: verificar. Un endpoint ``repos`` sirve para prueba, nunca para cobrar.
+PROCEDENCIAS = ("capturado", "repos")
+
+#: Endpoints cuya procedencia decide la puerta de cobro.
+PAYMENT_ENDPOINTS = ("refresh", "like")
+
 
 class EndpointPending(RuntimeError):
     """The endpoint has not been captured yet: nothing may be sent."""
@@ -86,10 +94,34 @@ class Endpoint:
     cuerpo: str = "json"
     #: T-48: ``token`` (refreshToken) o ``credencial`` (uid + password).
     modo: str = "token"
+    #: T-57: ``capturado`` | ``repos`` | "" (sin declarar).
+    procedencia: str = ""
+    #: T-57: fecha ISO del primer 2xx real. Vacio = nunca verificado.
+    verificado_en: str = ""
 
     @property
     def captured(self) -> bool:
         return not self.missing()
+
+    @property
+    def verified(self) -> bool:
+        """Solo un endpoint verificado puede sostener un cobro (T-57).
+
+        Se verifica con una llamada real: o hay ``verificado_en`` con el primer
+        2xx, o se declara ``capturado`` (la forma salio de nuestro trafico).
+        ``repos`` sin fecha **no** verifica.
+
+        Compatibilidad: un YAML capturado antes de T-57 no declara
+        ``procedencia`` y la unica forma de llenarlo entonces era capturar, asi
+        que ``estado: capturado`` sin procedencia se hereda como capturado.
+        Exigir la etiqueta nueva cerraria el cobro de un pool que ya funcionaba.
+        """
+        if str(self.verificado_en or "").strip():
+            return True
+        procedencia = str(self.procedencia or "").strip().lower()
+        if procedencia == "capturado":
+            return True
+        return not procedencia and str(self.estado or "").strip().lower() == "capturado"
 
     def missing(self) -> list[str]:
         """Fields still pending. Empty means the endpoint can be called."""
@@ -130,6 +162,11 @@ def _host_allowed(host: str) -> bool:
     return hostname in LOOPBACK_HOSTS
 
 
+def default_path() -> Path:
+    """Ruta del YAML activo (``LIKES999_GARENA_CONFIG`` o ``config/garena.yaml``)."""
+    return _default_path()
+
+
 def _default_path() -> Path:
     override = os.environ.get("LIKES999_GARENA_CONFIG", "").strip()
     if override:
@@ -167,11 +204,16 @@ def load_endpoints(path: str | Path | None = None) -> dict[str, Endpoint]:
         if not isinstance(item, dict):
             raise ValueError(f"endpoints.{name} debe ser un mapa")
         cuerpo = str(item.get("cuerpo", "json") or "json").strip().lower()
-        if cuerpo not in ("json", "cifrado"):
-            raise ValueError(f"endpoints.{name}.cuerpo debe ser json o cifrado")
+        if cuerpo not in ("json", "cifrado", "form"):
+            raise ValueError(f"endpoints.{name}.cuerpo debe ser json, cifrado o form")
         modo = str(item.get("modo", "token") or "token").strip().lower()
         if modo not in REFRESH_MODOS:
             raise ValueError(f"endpoints.{name}.modo debe ser token o credencial")
+        procedencia = str(item.get("procedencia", "") or "").strip().lower()
+        if procedencia not in PROCEDENCIAS and procedencia:
+            raise ValueError(
+                f"endpoints.{name}.procedencia debe ser capturado, repos o vacio"
+            )
         endpoints[name] = Endpoint(
             name=name,
             estado=str(item.get("estado", "pendiente")),
@@ -183,6 +225,8 @@ def load_endpoints(path: str | Path | None = None) -> dict[str, Endpoint]:
             response_fields=tuple(item.get("response_fields") or ()),
             cuerpo=cuerpo,
             modo=modo,
+            procedencia=procedencia,
+            verificado_en=str(item.get("verificado_en", "") or "").strip(),
         )
     return endpoints
 
@@ -313,6 +357,17 @@ class GarenaClient:
                         response = client.request(
                             ep.method.upper(), url, headers=headers, content=encrypted
                         )
+                    elif ep.cuerpo == "form":
+                        from urllib.parse import urlencode
+
+                        headers = dict(headers)
+                        headers["Content-Type"] = "application/x-www-form-urlencoded"
+                        response = client.request(
+                            ep.method.upper(),
+                            url,
+                            headers=headers,
+                            content=urlencode(body or {}).encode("utf-8"),
+                        )
                     else:
                         response = client.request(
                             ep.method.upper(), url, headers=headers, json=body or None
@@ -372,7 +427,7 @@ class GarenaClient:
         )
 
     def read_profile(
-        self, uid: str, region: str, *, keep_unfilled_region: bool = False
+        self, uid: str, region: str, *, access_token: str = "", keep_unfilled_region: bool = False
     ) -> GarenaResponse:
         """Lee el perfil. Sin región (T-29) el marcador se deja literal.
 
@@ -380,10 +435,15 @@ class GarenaClient:
         caso de una fila recién importada de un backup, donde el perfil es la
         única fuente de la región. Con región conocida se sustituye siempre.
         """
+        from . import cipher
+
         return self._call(
             "profile",
-            {"uid": uid, "region": region},
+            {"uid": uid, "region": region, "access_token": access_token},
             keep_unfilled=("region",) if keep_unfilled_region and not str(region).strip() else (),
+            payload_builder=lambda values: cipher.like_payload(
+                values.get("uid", ""), values.get("region", "")
+            ),
         )
 
     def register(self, access_token: str, uid: str, region: str) -> GarenaResponse:
@@ -395,18 +455,43 @@ class GarenaClient:
 
 
 def endpoints_status(path: str | Path | None = None) -> dict[str, dict]:
-    """Read-only summary for diagnostics (never includes tokens)."""
+    """Read-only summary for diagnostics (never includes tokens).
+
+    ``estado`` dice si la forma esta completa (se puede llamar); ``procedencia``
+    y ``verificado_en`` dicen si esa forma se ha comprobado con una llamada real
+    (T-57). Un endpoint ``repos`` sin verificar es llamable pero no cobrable.
+    """
     result: dict[str, dict] = {}
     for name, ep in load_endpoints(path).items():
         result[name] = {
             "estado": "capturado" if ep.captured else "pendiente",
             "missing": ep.missing(),
+            "procedencia": ep.procedencia or "desconocida",
+            "verificado_en": ep.verificado_en,
+            "verificado": ep.verified,
         }
     return result
 
 
+def unverified_endpoints(
+    status: dict[str, dict], names: tuple[str, ...] = PAYMENT_ENDPOINTS
+) -> list[str]:
+    """Endpoints llamables cuya forma no se ha verificado (T-57).
+
+    Un ``repos`` sin ``verificado_en`` aparece aqui: permite despacho de prueba,
+    nunca un cobro.
+    """
+    return [
+        name
+        for name in names
+        if name in status and not bool(status[name].get("verificado"))
+    ]
+
+
 __all__ = [
     "ALLOWED_MARKERS",
+    "PAYMENT_ENDPOINTS",
+    "PROCEDENCIAS",
     "REFRESH_MODOS",
     "Endpoint",
     "EndpointPending",
@@ -421,6 +506,8 @@ __all__ = [
     "endpoint",
     "endpoints_status",
     "LOOPBACK_HOSTS",
+    "default_path",
     "load_endpoints",
     "render_template",
+    "unverified_endpoints",
 ]

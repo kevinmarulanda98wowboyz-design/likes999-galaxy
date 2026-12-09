@@ -236,6 +236,7 @@ def provision_one(
         "client_type": "2",
         "password": password,
         "source": "2",
+        "client_secret": client_secret,
     }
     status_reg, body_reg = _register(
         transport, register_url, reg_params, client_secret, user_agent, timeout

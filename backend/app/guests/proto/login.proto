@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package app.guests.proto;
+
+message LoginReq {
+  string open_id = 22;
+  string open_id_type = 23;
+  string login_token = 29;
+  string orign_platform_type = 99;
+}
+
+message LoginRes {
+  string lock_region = 2;
+  string token = 8;
+  string server_url = 10;
+}

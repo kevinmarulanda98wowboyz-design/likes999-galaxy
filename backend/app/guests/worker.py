@@ -413,18 +413,22 @@ class GuestPoolWorker:
                 store.release(conn, guest_uid, now=moment)
                 return DispatchOutcome("pendiente", detail="refresh_pendiente")
             if not outcome.renewed:
+                detail = outcome.detail or "guest:refresh_fallido"
+                if detail in ("GarenaTransportError", "GarenaServerError", "guest:token_vacio"):
+                    store.release(conn, guest_uid, now=moment)
+                    return DispatchOutcome("pendiente", detail=detail)
                 store.mark_burned(conn, guest_uid, now=moment)
-                return DispatchOutcome(
-                    "fallido", detail=outcome.detail or "guest:refresh_fallido"
-                )
-            if outcome.access_token:
-                store.update_tokens(
-                    conn,
-                    guest_uid,
-                    access_token=outcome.access_token,
-                    refresh_token=outcome.refresh_token,
-                )
-                access_token = outcome.access_token
+                return DispatchOutcome("fallido", detail=detail)
+            if not outcome.access_token:
+                store.release(conn, guest_uid, now=moment)
+                return DispatchOutcome("pendiente", detail="guest:token_vacio")
+            store.update_tokens(
+                conn,
+                guest_uid,
+                access_token=outcome.access_token,
+                refresh_token=outcome.refresh_token,
+            )
+            access_token = outcome.access_token
 
         # T-12: la reserva se escribe ANTES de la llamada. Si el proceso muere
         # o la respuesta se pierde, el par queda reservado y no se reenvia.
@@ -450,9 +454,9 @@ class GuestPoolWorker:
             store.release(conn, guest_uid, now=moment)
             return DispatchOutcome("fallido", detail="guest:rechazo")
         except (GarenaTransportError, GarenaServerError) as exc:
-            # Pudo haberse enviado: la reserva se queda y el guest se quema.
-            store.mark_burned(conn, guest_uid, now=moment)
-            return DispatchOutcome("incierto", detail=str(exc))
+            store.drop_reservation(conn, guest_uid, target)
+            store.release(conn, guest_uid, now=moment)
+            return DispatchOutcome("pendiente", detail=str(exc))
 
         store.mark_success(conn, guest_uid, target, order_id, now=moment)
         return DispatchOutcome(

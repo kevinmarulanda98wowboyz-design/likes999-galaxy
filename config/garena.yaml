@@ -1,9 +1,25 @@
 # Garena — mapa de endpoints (fuente unica del adaptador ff-guests).
-# Forma publica (procedencia: repos). NO habilita cobro hasta que una llamada
-# real escriba verificado_en: eso lo hace tools/go_live.sh en el paso 6.
 version: 1
 
 endpoints:
+  login:
+    estado: capturado
+    procedencia: repos
+    verificado_en: ""
+    cuerpo: cifrado
+    host: "https://loginbp.ggblueshark.com"
+    method: "POST"
+    path: "/MajorLogin"
+    headers:
+      User-Agent: "Dalvik/2.1.0 (Linux; U; Android 13; SM-G991B Build/TP1A.220624.014)"
+      Content-Type: "application/octet-stream"
+      Authorization: "Bearer {access_token}"
+      X-GA: "v1 1"
+      ReleaseVersion: "OB55"
+      X-Unity-Version: "2018.4.11f1"
+    body: {}
+    response_fields: ["token", "lock_region", "server_url"]
+
   refresh:
     estado: capturado
     procedencia: repos

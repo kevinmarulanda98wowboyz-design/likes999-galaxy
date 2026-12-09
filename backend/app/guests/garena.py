@@ -14,11 +14,22 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-GARENA_ENDPOINTS = ("refresh", "like", "profile", "register")
+GARENA_ENDPOINTS = ("login", "refresh", "like", "profile", "register")
 
 #: Markers a template may use. Anything else is a typo and fails closed.
 ALLOWED_MARKERS = frozenset(
-    {"access_token", "refresh_token", "uid", "region", "target_uid", "password"}
+    {
+        "access_token",
+        "refresh_token",
+        "uid",
+        "region",
+        "target_uid",
+        "password",
+        "open_id",
+        "open_id_type",
+        "login_token",
+        "orign_platform_type",
+    }
 )
 
 #: T-48: estrategias de refresco declaradas en el YAML.
@@ -326,12 +337,15 @@ class GarenaClient:
         *,
         keep_unfilled: tuple[str, ...] = (),
         payload_builder=None,
+        base_url: str = "",
     ) -> GarenaResponse:
         import httpx
 
         ep = endpoint(name, path=self._path)
         self.last_endpoint = ep
-        url = f"{ep.host.rstrip('/')}{ep.path}"
+        host = (base_url or ep.host or "").rstrip("/")
+        ep_path = ep.path if str(ep.path or "").startswith("/") else f"/{ep.path or ''}"
+        url = f"{host}{ep_path}"
         headers = render_template(ep.headers, values, keep_unfilled=keep_unfilled)
         body = render_template(ep.body, values, keep_unfilled=keep_unfilled)
         encrypted: bytes | None = None
@@ -415,19 +429,28 @@ class GarenaClient:
         """T-48: refresco por credenciales (``refresh.modo: credencial``)."""
         return self._call("refresh", {"uid": uid, "password": password})
 
-    def send_like(self, access_token: str, target_uid: str, region: str) -> GarenaResponse:
+    def send_like(
+        self, access_token: str, target_uid: str, region: str, *, base_url: str = ""
+    ) -> GarenaResponse:
         from . import cipher
 
         return self._call(
             "like",
             {"access_token": access_token, "target_uid": target_uid, "region": region},
+            base_url=base_url,
             payload_builder=lambda values: cipher.like_payload(
                 values.get("target_uid", ""), values.get("region", "")
             ),
         )
 
     def read_profile(
-        self, uid: str, region: str, *, keep_unfilled_region: bool = False
+        self,
+        uid: str,
+        region: str,
+        *,
+        access_token: str = "",
+        keep_unfilled_region: bool = False,
+        base_url: str = "",
     ) -> GarenaResponse:
         """Lee el perfil. Sin región (T-29) el marcador se deja literal.
 
@@ -439,7 +462,8 @@ class GarenaClient:
 
         return self._call(
             "profile",
-            {"uid": uid, "region": region},
+            {"uid": uid, "region": region, "access_token": access_token},
+            base_url=base_url,
             keep_unfilled=("region",) if keep_unfilled_region and not str(region).strip() else (),
             payload_builder=lambda values: cipher.like_payload(
                 values.get("uid", ""), values.get("region", "")
@@ -452,6 +476,63 @@ class GarenaClient:
             "register",
             {"access_token": access_token, "uid": uid, "region": region},
         )
+
+    def major_login(
+        self,
+        *,
+        open_id: str,
+        login_token: str,
+        access_token: str = "",
+        open_id_type: str = "4",
+        platform_type: str = "4",
+    ):
+        import httpx
+        from . import login
+
+        try:
+            ep = endpoint("login", path=self._path)
+        except Exception as exc:
+            raise login.LoginConfigError(f"endpoint login no usable: {exc}") from exc
+
+        self.last_endpoint = ep
+        body = login.build_login_request(
+            open_id=open_id,
+            login_token=login_token,
+            open_id_type=open_id_type,
+            platform_type=platform_type,
+        )
+        host = (ep.host or "").rstrip("/")
+        ep_path = ep.path if str(ep.path or "").startswith("/") else f"/{ep.path or ''}"
+        url = f"{host}{ep_path}"
+        ctx = {
+            "open_id": open_id,
+            "open_id_type": str(open_id_type),
+            "login_token": login_token,
+            "orign_platform_type": str(platform_type),
+            "access_token": access_token or login_token,
+        }
+        headers = render_template(ep.headers, ctx)
+        headers = dict(headers or {})
+        headers.setdefault("Content-Type", "application/octet-stream")
+
+        try:
+            with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
+                response = client.request(
+                    (ep.method or "POST").upper(), url, headers=headers, content=body
+                )
+        except (httpx.TimeoutException, httpx.TransportError) as exc:
+            raise login.LoginTransientError(f"transporte MajorLogin: {exc}") from exc
+
+        if response.status_code in (401, 403):
+            raise login.LoginAuthError(f"MajorLogin HTTP {response.status_code}")
+        if response.status_code >= 500 or response.status_code == 429:
+            raise login.LoginTransientError(f"MajorLogin HTTP {response.status_code}")
+        if response.status_code != 200:
+            raise login.LoginTransientError(
+                f"MajorLogin HTTP {response.status_code}: {response.content[:120]!r}"
+            )
+        return login.parse_login_response(response.content)
+
 
 
 def endpoints_status(path: str | Path | None = None) -> dict[str, dict]:

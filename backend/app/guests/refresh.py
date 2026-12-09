@@ -104,18 +104,31 @@ def renew(
         ) as exc:
             return RefreshOutcome(STATUS_FALLIDO, detail=type(exc).__name__)
         data = getattr(response, "data", {}) or {}
+        new_access = _token_from(data, _ACCESS_KEYS)
+        new_refresh = _token_from(data, _REFRESH_KEYS)
+        if not new_access:
+            return RefreshOutcome(STATUS_FALLIDO, detail="guest:token_vacio")
         return RefreshOutcome(
             STATUS_RENOVADO,
-            access_token=_token_from(data, _ACCESS_KEYS),
-            refresh_token=_token_from(data, _REFRESH_KEYS),
+            access_token=new_access,
+            refresh_token=new_refresh,
         )
 
     if not str(refresh_token or "").strip():
         return RefreshOutcome(STATUS_FALLIDO, detail="guest:sin_refresh")
     for _ in range(max(0, int(retries)) + 1):
         try:
-            client.refresh(refresh_token)
-            return RefreshOutcome(STATUS_RENOVADO)
+            response = client.refresh(refresh_token)
+            data = getattr(response, "data", {}) or {}
+            new_access = _token_from(data, _ACCESS_KEYS)
+            new_refresh = _token_from(data, _REFRESH_KEYS)
+            if not new_access:
+                return RefreshOutcome(STATUS_FALLIDO, detail="guest:token_vacio")
+            return RefreshOutcome(
+                STATUS_RENOVADO,
+                access_token=new_access,
+                refresh_token=new_refresh,
+            )
         except garena.EndpointPending:
             return RefreshOutcome(STATUS_PENDIENTE, detail="refresh_pendiente")
         except (

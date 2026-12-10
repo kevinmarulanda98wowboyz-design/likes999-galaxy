@@ -15,6 +15,9 @@ endpoints:
       X-GA: v1 1
       ReleaseVersion: OB55
       X-Unity-Version: 2018.4.11f1
+      # MajorLogin exige X-GA-SV: 1 (MajorRegister usa unix time). Sin esta
+      # cabecera el host responde 400 SignError1.
+      X-GA-SV: '1'
     body: {}
     response_fields:
     - token

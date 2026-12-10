@@ -120,9 +120,10 @@ def main():
         )
         if before is not None:
             print("likes antes:", register.decode_likes(before.raw))
+
         original = cipher.build_message
         cipher.build_message = lambda uid, region, *, count=1, now=None: register.encode_fields(
-            {1: [int(uid)], 2: [str(region).encode()]}
+            {1: [str(region).encode()]}
         )
         try:
             _call("like", lambda: client.send_like(jwt, a.like_uid, region))

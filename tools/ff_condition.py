@@ -77,6 +77,8 @@ def main():
     p.add_argument("--read-uid", default="")
     p.add_argument("--wire", default="2i4", choices=["1i2", "1s2", "2i4", "2s4"])
     p.add_argument("--wait", type=int, default=60)
+    p.add_argument("--like-self", action="store_true")
+    p.add_argument("--read-self", action="store_true")
     a = p.parse_args()
     region = a.region.upper()
 
@@ -137,13 +139,14 @@ def main():
     ok = r is not None and r.status_code == 200
     print("CONDICIONADA" if ok else "NO CONDICIONADA")
 
-    if ok and a.like_uid:
+    if ok and (a.like_uid or a.like_self):
         import time
 
         from app.guests import cipher, register
 
+        target_uid = str(ses.account_id) if a.like_self else a.like_uid
         before = _call(
-            "perfil target", lambda: client.read_profile(a.like_uid, region, access_token=jwt)
+            "perfil target", lambda: client.read_profile(target_uid, region, access_token=jwt)
         )
         if before is not None:
             print("likes antes:", register.decode_likes(before.raw))
@@ -163,25 +166,26 @@ def main():
         original = cipher.build_message
         cipher.build_message = _msg
         try:
-            _call("like", lambda: client.send_like(jwt, a.like_uid, region))
+            _call("like", lambda: client.send_like(jwt, target_uid, region))
         finally:
             cipher.build_message = original
         time.sleep(a.wait)
         after = _call(
-            "perfil target", lambda: client.read_profile(a.like_uid, region, access_token=jwt)
+            "perfil target", lambda: client.read_profile(target_uid, region, access_token=jwt)
         )
         if after is not None:
             print("likes despues:", register.decode_likes(after.raw))
 
-    if ok and a.read_uid:
+    if ok and (a.read_uid or a.read_self):
         from app.guests import register
 
         def _fmt(v):
             return v if isinstance(v, int) else v[:12]
 
+        read_uid = str(ses.account_id) if a.read_self else a.read_uid
         r = _call(
             "perfil target",
-            lambda: client.read_profile(a.read_uid, region, access_token=jwt),
+            lambda: client.read_profile(read_uid, region, access_token=jwt),
         )
         if r is not None:
             print("READ likes:", register.decode_likes(r.raw))

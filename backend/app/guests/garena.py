@@ -539,8 +539,16 @@ class GarenaClient:
             # Es host-wide: se detecta antes del mapeo de estado.
             if raw[:9] == b"SignError":
                 raise login.LoginSignError(raw.decode("ascii", "replace"))
-            if status in (401, 403):
-                raise login.LoginAuthError(f"MajorLogin HTTP {status}")
+            # El OAuth token del guest caducó/está revocado: es por cuenta,
+            # no host-wide, así que el pool debe quemarla e iterar.
+            auth_codes = (
+                b"BR_GOP_TOKEN_AUTH_FAILED",
+                b"BR_GOP_TOKEN_EXPIRED",
+                b"BR_TOKEN_AUTH_FAILED",
+            )
+            if status in (401, 403) or any(raw.startswith(c) for c in auth_codes):
+                code = raw[:60].decode("ascii", "replace").strip()
+                raise login.LoginAuthError(f"MajorLogin HTTP {status}: {code}")
             if status in (408, 425, 429) or status >= 500:
                 if attempt < self._retries:
                     attempt += 1

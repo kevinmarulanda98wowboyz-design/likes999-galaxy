@@ -45,6 +45,29 @@ def _fields(raw):
     return {}
 
 
+def _target_region(raw, fallback):
+    from app.guests.register import decode_fields
+
+    if not raw:
+        return fallback
+    for off in range(0, min(len(raw), 160)):
+        try:
+            fields = decode_fields(raw[off:])
+        except ValueError:
+            continue
+        basic = fields.get(1)
+        if not basic or not isinstance(basic[0], (bytes, bytearray)):
+            continue
+        try:
+            inner = decode_fields(bytes(basic[0]))
+        except ValueError:
+            continue
+        reg = inner.get(5)
+        if reg and isinstance(reg[0], (bytes, bytearray)) and reg[0]:
+            return bytes(reg[0]).decode("utf-8", "replace").upper()
+    return fallback
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--token", required=True)
@@ -52,6 +75,8 @@ def main():
     p.add_argument("--region", default="US")
     p.add_argument("--like-uid", default="")
     p.add_argument("--read-uid", default="")
+    p.add_argument("--wire", default="2i4", choices=["1i2", "1s2", "2i4", "2s4"])
+    p.add_argument("--wait", type=int, default=60)
     a = p.parse_args()
     region = a.region.upper()
 
@@ -120,21 +145,28 @@ def main():
         before = _call(
             "perfil target", lambda: client.read_profile(a.like_uid, region, access_token=jwt)
         )
-        inner = {}
         if before is not None:
-            f = register.decode_fields(before.raw)
-            if f.get(1) and isinstance(f[1][0], bytes):
-                inner = register.decode_fields(f[1][0])
             print("likes antes:", register.decode_likes(before.raw))
+        target_region = _target_region(before.raw if before is not None else b"", region)
+        print(f"target_region={target_region!r} wire={a.wire}")
+
+        def _msg(uid, _region, *, count=1, now=None):
+            reg = target_region.encode()
+            if a.wire == "1i2":
+                return register.encode_fields({1: [int(uid)], 2: [reg]})
+            if a.wire == "1s2":
+                return register.encode_fields({1: [str(uid).encode()], 2: [reg]})
+            if a.wire == "2i4":
+                return register.encode_fields({2: [int(uid)], 4: [reg]})
+            return register.encode_fields({2: [str(uid).encode()], 4: [reg]})
+
         original = cipher.build_message
-        cipher.build_message = lambda uid, region, *, count=1, now=None: register.encode_fields(
-            {1: [int(uid)], 2: [lock_region.encode()]}
-        )
+        cipher.build_message = _msg
         try:
             _call("like", lambda: client.send_like(jwt, a.like_uid, region))
         finally:
             cipher.build_message = original
-        time.sleep(5)
+        time.sleep(a.wait)
         after = _call(
             "perfil target", lambda: client.read_profile(a.like_uid, region, access_token=jwt)
         )

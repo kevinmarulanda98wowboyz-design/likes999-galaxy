@@ -535,6 +535,10 @@ class GarenaClient:
 
             status = response.status_code
             raw = response.content
+            # El gate de firma/version llega como 400 con cuerpo ``SignErrorN``.
+            # Es host-wide: se detecta antes del mapeo de estado.
+            if raw[:9] == b"SignError":
+                raise login.LoginSignError(raw.decode("ascii", "replace"))
             if status in (401, 403):
                 raise login.LoginAuthError(f"MajorLogin HTTP {status}")
             if status in (408, 425, 429) or status >= 500:
@@ -547,8 +551,6 @@ class GarenaClient:
                 raise login.LoginTransientError(
                     f"MajorLogin HTTP {status}: {raw[:120]!r}"
                 )
-            if raw[:9] == b"SignError":
-                raise login.LoginSignError(raw.decode("ascii", "replace"))
             return login.parse_login_response(raw)
 
 

@@ -115,8 +115,11 @@ def main():
 
         from app.guests import cipher, register
 
-        before = client.read_profile(a.like_uid, region, access_token=jwt)
-        print("likes antes:", register.decode_likes(before.raw))
+        before = _call(
+            "perfil target", lambda: client.read_profile(a.like_uid, region, access_token=jwt)
+        )
+        if before is not None:
+            print("likes antes:", register.decode_likes(before.raw))
         original = cipher.build_message
         cipher.build_message = lambda uid, region, *, count=1, now=None: register.encode_fields(
             {1: [int(uid)], 2: [str(region).encode()]}
@@ -126,8 +129,11 @@ def main():
         finally:
             cipher.build_message = original
         time.sleep(5)
-        after = client.read_profile(a.like_uid, region, access_token=jwt)
-        print("likes despues:", register.decode_likes(after.raw))
+        after = _call(
+            "perfil target", lambda: client.read_profile(a.like_uid, region, access_token=jwt)
+        )
+        if after is not None:
+            print("likes despues:", register.decode_likes(after.raw))
 
     return 0 if ok else 4
 

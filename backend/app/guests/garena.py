@@ -14,7 +14,16 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-GARENA_ENDPOINTS = ("login", "refresh", "like", "profile", "register")
+GARENA_ENDPOINTS = (
+    "login",
+    "refresh",
+    "like",
+    "profile",
+    "register",
+    "choose_region",
+    "logindata",
+    "update_profile",
+)
 
 #: Markers a template may use. Anything else is a typo and fails closed.
 ALLOWED_MARKERS = frozenset(
@@ -468,6 +477,36 @@ class GarenaClient:
             payload_builder=lambda values: cipher.profile_payload(
                 values.get("uid", "")
             ),
+        )
+
+    def choose_region(self, access_token: str, region: str) -> GarenaResponse:
+        from . import cipher, register
+
+        body = register.encode_fields({1: [str(region).encode()]})
+        return self._call(
+            "choose_region",
+            {"access_token": access_token, "region": region},
+            payload_builder=lambda values: cipher.encrypt(body),
+        )
+
+    def logindata(self, access_token: str, region: str = "") -> GarenaResponse:
+        from . import cipher, register
+
+        body = register.encode_fields({1: [str(region).encode()]}) if region else b""
+        return self._call(
+            "logindata",
+            {"access_token": access_token, "region": region},
+            payload_builder=lambda values: cipher.encrypt(body),
+        )
+
+    def update_profile(self, access_token: str, nickname: str) -> GarenaResponse:
+        from . import cipher, register
+
+        body = register.encode_fields({1: [str(nickname).encode()]})
+        return self._call(
+            "update_profile",
+            {"access_token": access_token, "nickname": nickname},
+            payload_builder=lambda values: cipher.encrypt(body),
         )
 
     def register(self, access_token: str, uid: str, region: str) -> GarenaResponse:

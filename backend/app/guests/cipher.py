@@ -101,6 +101,14 @@ def decrypt_cbc(ciphertext: bytes, key: bytes, iv: bytes) -> bytes:
     return pkcs7_unpad(decryptor.update(ciphertext) + decryptor.finalize())
 
 
+def encrypt(plaintext: bytes) -> bytes:
+    """Cifra con la clave/IV del entorno (falla cerrado si faltan)."""
+    key, iv = main_key(), main_iv()
+    if key is None or iv is None:
+        raise CipherNotConfigured()
+    return encrypt_cbc(plaintext, key, iv)
+
+
 def build_message(
     target_uid: str,
     region: str,

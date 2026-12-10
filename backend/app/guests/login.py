@@ -33,6 +33,7 @@ class LoginSession:
     token: str
     server_url: str = ""
     account_id: str = ""
+    lock_region: str = ""
 
 
 def _varint(value: int) -> bytes:
@@ -122,6 +123,7 @@ def parse_login_response(raw: bytes) -> LoginSession:
                 token=str(res.token),
                 server_url=str(res.server_url),
                 account_id=account_id,
+                lock_region=str(res.lock_region),
             )
 
     text = raw.decode("utf-8", errors="ignore").strip()

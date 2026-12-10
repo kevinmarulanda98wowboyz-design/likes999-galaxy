@@ -91,6 +91,60 @@ endpoints:
     response_fields:
     - likes
     - uid
+  choose_region:
+    estado: capturado
+    procedencia: repos
+    verificado_en: ''
+    cuerpo: cifrado
+    host: https://client.us.freefiremobile.com
+    method: POST
+    path: /ChooseRegion
+    headers:
+      User-Agent: Dalvik/2.1.0 (Linux; U; Android 13; SM-G991B Build/TP1A.220624.014)
+      Content-Type: application/octet-stream
+      Authorization: Bearer {access_token}
+      X-GA: v1 1
+      ReleaseVersion: OB55
+      X-Unity-Version: 2018.4.11f1
+    body: {}
+    response_fields:
+    - lock_region
+  logindata:
+    estado: capturado
+    procedencia: repos
+    verificado_en: ''
+    cuerpo: cifrado
+    host: https://client.us.freefiremobile.com
+    method: POST
+    path: /GetLoginData
+    headers:
+      User-Agent: Dalvik/2.1.0 (Linux; U; Android 13; SM-G991B Build/TP1A.220624.014)
+      Content-Type: application/octet-stream
+      Authorization: Bearer {access_token}
+      X-GA: v1 1
+      ReleaseVersion: OB55
+      X-Unity-Version: 2018.4.11f1
+    body: {}
+    response_fields:
+    - account_id
+  update_profile:
+    estado: capturado
+    procedencia: repos
+    verificado_en: ''
+    cuerpo: cifrado
+    host: https://client.us.freefiremobile.com
+    method: POST
+    path: /UpdatePlayerProfile
+    headers:
+      User-Agent: Dalvik/2.1.0 (Linux; U; Android 13; SM-G991B Build/TP1A.220624.014)
+      Content-Type: application/octet-stream
+      Authorization: Bearer {access_token}
+      X-GA: v1 1
+      ReleaseVersion: OB55
+      X-Unity-Version: 2018.4.11f1
+    body: {}
+    response_fields:
+    - nickname
   register:
     estado: capturado
     procedencia: repos

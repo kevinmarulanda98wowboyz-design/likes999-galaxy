@@ -1,0 +1,136 @@
+"""Materializa un guest en el shard: ChooseRegion -> GetLoginData -> perfil -> nick."""
+
+import argparse
+import random
+import string
+import sys
+
+from app.guests.garena import (
+    GarenaAuthError,
+    GarenaClient,
+    GarenaRejectedError,
+    GarenaServerError,
+    GarenaTransportError,
+)
+
+
+def _nick():
+    return "ff" + "".join(random.choices(string.ascii_lowercase + string.digits, k=7))
+
+
+def _call(label, fn):
+    try:
+        r = fn()
+        print(f"{label} -> {r.status_code} len={len(r.raw)}")
+        return r
+    except GarenaRejectedError as exc:
+        print(f"{label} -> {exc.status_code}")
+    except GarenaAuthError as exc:
+        print(f"{label} -> {exc.status_code} (auth)")
+    except (GarenaServerError, GarenaTransportError) as exc:
+        print(f"{label} -> error ({exc})")
+    return None
+
+
+def _fields(raw):
+    from app.guests.register import decode_fields
+
+    for off in range(0, min(len(raw), 32)):
+        try:
+            fields = decode_fields(raw[off:])
+            if fields:
+                return fields
+        except ValueError:
+            continue
+    return {}
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--token", required=True)
+    p.add_argument("--open-id", required=True)
+    p.add_argument("--region", default="US")
+    p.add_argument("--like-uid", default="")
+    a = p.parse_args()
+    region = a.region.upper()
+
+    client = GarenaClient()
+    ses = client.major_login(open_id=a.open_id, login_token=a.token, access_token=a.token)
+    print(
+        f"login ok | lock_region={ses.lock_region!r} | "
+        f"server_url={ses.server_url} | account_id={ses.account_id!r}"
+    )
+    jwt = ses.token
+    client.base_url = ses.server_url
+
+    if (
+        ses.lock_region
+        and ses.lock_region.upper() != region
+        and ses.lock_region.upper() not in {"NA", "US", "SAC"}
+    ):
+        r = _call("choose_region", lambda: client.choose_region(jwt, region))
+        if r is None:
+            return 2
+        ses = client.major_login(open_id=a.open_id, login_token=a.token, access_token=a.token)
+        print(f"relogin lock_region={ses.lock_region!r}")
+        jwt = ses.token
+        client.base_url = ses.server_url
+
+    login_data = None
+    for label, reg in (("vacio", ""), ("region", region)):
+        r = _call(f"logindata[{label}]", lambda reg=reg: client.logindata(jwt, reg))
+        if r is not None and r.status_code == 200:
+            login_data = r
+            break
+    else:
+        return 3
+
+    if not ses.account_id:
+        ids = _fields(login_data.raw).get(1)
+        if ids and isinstance(ids[0], int):
+            ses = type(ses)(
+                token=ses.token,
+                server_url=ses.server_url,
+                account_id=str(ids[0]),
+                lock_region=ses.lock_region,
+            )
+            print(f"account_id desde logindata: {ses.account_id}")
+    if not ses.account_id:
+        print("NO CONDICIONADA (sin account_id)")
+        return 4
+
+    def perfil():
+        return client.read_profile(str(ses.account_id), region, access_token=jwt)
+
+    r = _call("perfil propio", perfil)
+    if r is None or r.status_code != 200:
+        _call("update_profile", lambda: client.update_profile(jwt, _nick()))
+        r = _call("perfil propio tras nick", perfil)
+
+    ok = r is not None and r.status_code == 200
+    print("CONDICIONADA" if ok else "NO CONDICIONADA")
+
+    if ok and a.like_uid:
+        import time
+
+        from app.guests import cipher, register
+
+        before = client.read_profile(a.like_uid, region, access_token=jwt)
+        print("likes antes:", register.decode_likes(before.raw))
+        original = cipher.build_message
+        cipher.build_message = lambda uid, region, *, count=1, now=None: register.encode_fields(
+            {1: [int(uid)], 2: [str(region).encode()]}
+        )
+        try:
+            _call("like", lambda: client.send_like(jwt, a.like_uid, region))
+        finally:
+            cipher.build_message = original
+        time.sleep(5)
+        after = client.read_profile(a.like_uid, region, access_token=jwt)
+        print("likes despues:", register.decode_likes(after.raw))
+
+    return 0 if ok else 4
+
+
+if __name__ == "__main__":
+    sys.exit(main())

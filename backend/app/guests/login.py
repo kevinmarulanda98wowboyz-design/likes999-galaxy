@@ -32,6 +32,7 @@ class LoginSignError(LoginTransientError):
 class LoginSession:
     token: str
     server_url: str = ""
+    account_id: str = ""
 
 
 def _varint(value: int) -> bytes:
@@ -108,7 +109,20 @@ def parse_login_response(raw: bytes) -> LoginSession:
         except Exception:
             continue
         if _is_jwt(res.token):
-            return LoginSession(token=str(res.token), server_url=str(res.server_url))
+            account_id = ""
+            try:
+                from app.guests.register import decode_fields
+
+                ids = decode_fields(raw[offset:]).get(1)
+                if ids and isinstance(ids[0], int):
+                    account_id = str(ids[0])
+            except Exception:
+                account_id = ""
+            return LoginSession(
+                token=str(res.token),
+                server_url=str(res.server_url),
+                account_id=account_id,
+            )
 
     text = raw.decode("utf-8", errors="ignore").strip()
     raise LoginAuthError(f"Respuesta sin JWT de MajorLogin: {text[:60]}")

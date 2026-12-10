@@ -92,7 +92,7 @@ def test_version_en_yaml():
 
 
 def test_decode_likes():
-    inner = register.encode_fields({1: [123], 7: [99]})
+    inner = register.encode_fields({1: [123], 21: [99]})
     raw = register.encode_fields({1: [inner], 2: [b"x"]})
     assert register.decode_likes(raw) == 99
     assert register.decode_likes(b"\x00\x00" + raw) == 99

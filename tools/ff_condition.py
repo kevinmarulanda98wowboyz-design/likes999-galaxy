@@ -51,6 +51,7 @@ def main():
     p.add_argument("--open-id", required=True)
     p.add_argument("--region", default="US")
     p.add_argument("--like-uid", default="")
+    p.add_argument("--read-uid", default="")
     a = p.parse_args()
     region = a.region.upper()
 
@@ -118,12 +119,15 @@ def main():
         before = _call(
             "perfil target", lambda: client.read_profile(a.like_uid, region, access_token=jwt)
         )
+        inner = {}
         if before is not None:
+            f = register.decode_fields(before.raw)
+            if f.get(1) and isinstance(f[1][0], bytes):
+                inner = register.decode_fields(f[1][0])
             print("likes antes:", register.decode_likes(before.raw))
-
         original = cipher.build_message
         cipher.build_message = lambda uid, region, *, count=1, now=None: register.encode_fields(
-            {1: [str(region).encode()]}
+            {2: [int(uid)], 4: [str(region).encode()]}
         )
         try:
             _call("like", lambda: client.send_like(jwt, a.like_uid, region))
@@ -135,6 +139,28 @@ def main():
         )
         if after is not None:
             print("likes despues:", register.decode_likes(after.raw))
+
+    if ok and a.read_uid:
+        from app.guests import register
+
+        def _fmt(v):
+            return v if isinstance(v, int) else v[:12]
+
+        r = _call(
+            "perfil target",
+            lambda: client.read_profile(a.read_uid, region, access_token=jwt),
+        )
+        if r is not None:
+            print("READ likes:", register.decode_likes(r.raw))
+            f = register.decode_fields(r.raw)
+            print("READ top:", {k: [_fmt(x) for x in v] for k, v in f.items()})
+            inner = f.get(1)
+            if inner and isinstance(inner[0], bytes):
+                try:
+                    fi = register.decode_fields(inner[0])
+                    print("READ inner:", {k: [_fmt(x) for x in v] for k, v in fi.items()})
+                except ValueError:
+                    pass
 
     return 0 if ok else 4
 

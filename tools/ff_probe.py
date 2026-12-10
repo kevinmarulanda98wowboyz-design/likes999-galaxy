@@ -4,6 +4,7 @@ import argparse
 import csv
 import os
 import sys
+import time
 from pathlib import Path
 
 from app.guests import garena, login, register
@@ -223,6 +224,14 @@ def main(argv: list[str] | None = None) -> int:
 
     like = client.send_like(jwt, target_uid, region)
     print(f"like: {like.status_code} {like.data}")
+    like_raw = getattr(like, "raw", b"")
+    if like_raw:
+        try:
+            fields = register.decode_fields(like_raw)
+            print(f"like fields: {dict(list(fields.items())[:8])}")
+        except ValueError:
+            print(f"like raw: {like_raw[:80]!r}")
+        time.sleep(5)
     after = client.read_profile(target_uid, region, access_token=jwt)
     likes_after = register.decode_likes(getattr(after, "raw", b""))
     if likes_before is not None and likes_after is not None:

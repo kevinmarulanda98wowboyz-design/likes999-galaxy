@@ -138,6 +138,40 @@ def like_payload(
     return encrypt_cbc(plaintext, use_key, use_iv)
 
 
+def _varint(value: int) -> bytes:
+    out = bytearray()
+    while True:
+        byte = value & 0x7F
+        value >>= 7
+        if value:
+            out.append(byte | 0x80)
+        else:
+            out.append(byte)
+            return bytes(out)
+
+
+def profile_payload(
+    uid: str,
+    *,
+    key: bytes | None = None,
+    iv: bytes | None = None,
+) -> bytes:
+    """Bytes cifrados para ``GetPlayerPersonalShow`` (1=uid, 2=7, 3=1)."""
+    use_key = key if key is not None else main_key()
+    use_iv = iv if iv is not None else main_iv()
+    if use_key is None or use_iv is None:
+        raise CipherNotConfigured()
+    target = int(str(uid).strip())
+    plaintext = b"".join(
+        (
+            _varint((1 << 3) | 0) + _varint(target),
+            _varint((2 << 3) | 0) + _varint(7),
+            _varint((3 << 3) | 0) + _varint(1),
+        )
+    )
+    return encrypt_cbc(plaintext, use_key, use_iv)
+
+
 __all__ = [
     "CipherNotConfigured",
     "build_message",
@@ -149,4 +183,5 @@ __all__ = [
     "main_key",
     "pkcs7_pad",
     "pkcs7_unpad",
+    "profile_payload",
 ]

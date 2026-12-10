@@ -1,5 +1,11 @@
 """Plantilla de huella OB55 usada por MajorRegister (wire publico)."""
 
+import os
+import random
+import uuid
+
+from . import version
+
 OB55_DEVICE_BLOB_HEX = (
     "1a13323032352d31312d32362030313a35313a32382209667265652066697265"
     "28013a07312e3133322e314232416e64726f6964204f532039202f204150492d"
@@ -31,3 +37,33 @@ OB55_DEVICE_BLOB_HEX = (
     "7148374bf805e7e4068806019006019a060134a2060134b2062213521146500e"
     "590349510e460900115843395f005b510f685b560a6107576d0f0366"
 )
+
+
+MODELS = ("OnePlus A5010", "SM-G991B", "Pixel 6", "Redmi Note 11", "M2101K7AG")
+BUILDS = (
+    "Android OS 9 / API-28 (PI/rel.cjw.20220518.114133)",
+    "Android OS 13 / API-33 (TKQ1.221220.001)",
+    "Android OS 12 / API-31 (SP1A.210812.016)",
+)
+DENSITIES = ("240", "320", "420", "480")
+
+
+def seed_from_env() -> str:
+    return os.environ.get("SEED") or os.urandom(8).hex()
+
+
+def randomize(
+    fields: dict[int, list[int | bytes]], seed: str | None = None
+) -> dict[int, list[int | bytes]]:
+    """Huella por ejecución: android_id, modelo, build y densidad.
+
+    Con ``SEED`` fijo el resultado es reproducible; sin él, ``os.urandom``.
+    """
+    rng = random.Random(seed or seed_from_env())
+    fields[57] = [rng.getrandbits(128).to_bytes(16, "big").hex().encode()]
+    fields[25] = [rng.choice(MODELS).encode()]
+    fields[8] = [rng.choice(BUILDS).encode()]
+    fields[14] = [rng.choice(DENSITIES).encode()]
+    fields[7] = [version.GAME_VERSION.encode()]
+    fields[19] = [f"Google|{uuid.UUID(int=rng.getrandbits(128))}".encode()]
+    return fields

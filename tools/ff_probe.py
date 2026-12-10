@@ -57,6 +57,11 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--nickname", default="", help="Nickname 4-12 para MajorRegister"
     )
+    parser.add_argument(
+        "--emit-csv",
+        action="store_true",
+        help="imprime uid,token,refresh,open_id,region en una linea",
+    )
     return parser.parse_args(argv)
 
 
@@ -104,10 +109,7 @@ def _run_register(args: argparse.Namespace) -> int:
 
     from app.guests import oauth
 
-    secret = os.environ.get("GARENA_CLIENT_SECRET", "").strip()
-    if not secret:
-        print("register: CONFIG (falta GARENA_CLIENT_SECRET)")
-        return 2
+    secret = os.environ.get("GARENA_CLIENT_SECRET", "").strip() or None
     region = (args.region or "US").strip().upper()
     nickname = (args.nickname or "").strip() or (
         "P" + str(secrets.randbelow(9000000) + 1000000)
@@ -146,6 +148,19 @@ def _run_register(args: argparse.Namespace) -> int:
     except login.LoginTransientError as exc:
         print(f"register: TRANSITORIO ({exc})")
         return 4
+    if args.emit_csv:
+        print(
+            ",".join(
+                [
+                    str(uid),
+                    fresh.access_token,
+                    fresh.refresh_token or "",
+                    fresh.open_id,
+                    region,
+                ]
+            )
+        )
+        return 0
     print(f"register: OK; login: OK jwt_len={len(session.token)}")
     return 0
 
@@ -186,6 +201,8 @@ def main(argv: list[str] | None = None) -> int:
         return 4
 
     print(f"login ok | server_url={ses.server_url}")
+    if ses.server_url:
+        client.base_url = ses.server_url
     jwt = ses.token
 
     try:

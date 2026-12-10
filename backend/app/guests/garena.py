@@ -336,6 +336,8 @@ class GarenaClient:
         self._transport = transport
         #: Ultimo endpoint usado (para leer su ``response_fields``).
         self.last_endpoint = None
+        #: Host del ``server_url`` del login; si vacio, el del YAML.
+        self.base_url = ""
 
     # -- plumbing ------------------------------------------------------ #
     def _call(
@@ -350,7 +352,8 @@ class GarenaClient:
 
         ep = endpoint(name, path=self._path)
         self.last_endpoint = ep
-        url = f"{ep.host.rstrip('/')}{ep.path}"
+        host = (self.base_url or ep.host).rstrip("/")
+        url = f"{host}{ep.path}"
         headers = render_template(ep.headers, values, keep_unfilled=keep_unfilled)
         body = render_template(ep.body, values, keep_unfilled=keep_unfilled)
         encrypted: bytes | None = None
@@ -460,8 +463,8 @@ class GarenaClient:
             "profile",
             {"uid": uid, "region": region, "access_token": access_token},
             keep_unfilled=("region",) if keep_unfilled_region and not str(region).strip() else (),
-            payload_builder=lambda values: cipher.like_payload(
-                values.get("uid", ""), values.get("region", "")
+            payload_builder=lambda values: cipher.profile_payload(
+                values.get("uid", "")
             ),
         )
 

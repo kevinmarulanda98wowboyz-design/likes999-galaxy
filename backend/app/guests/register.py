@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import uuid
-
-from .device_blob import OB55_DEVICE_BLOB_HEX
+from . import version
+from .device_blob import OB55_DEVICE_BLOB_HEX, randomize
 
 #: Stream de XOR que el cliente aplica al open_id en el campo 14.
 _XOR_STREAM = bytes(
@@ -15,9 +14,7 @@ _XOR_STREAM = bytes(
     ]
 )
 
-REGISTER_USER_AGENT = (
-    "UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)"
-)
+REGISTER_USER_AGENT = version.UA_REGISTER
 
 
 def xor_open_id(open_id: str) -> bytes:
@@ -99,10 +96,12 @@ def build_register_payload(
     nickname: str,
     region: str,
     ip: str = "",
+    seed: str | None = None,
     device_blob_hex: str = OB55_DEVICE_BLOB_HEX,
 ) -> bytes:
     """Payload de MajorRegister: huella OB55 + overrides del guest."""
     fields = decode_fields(bytes.fromhex(device_blob_hex))
+    randomize(fields, seed)
     fields[1] = [nickname.encode("utf-8")]
     fields[2] = [access_token.encode("utf-8")]
     fields[3] = [open_id.encode("utf-8")]
@@ -113,7 +112,6 @@ def build_register_payload(
     fields[14] = [xor_open_id(open_id)]
     fields[15] = [region.encode("utf-8")]
     fields[16] = [1]
-    fields[19] = [f"Google|{uuid.uuid4()}".encode("utf-8")]
     fields[20] = [ip.encode("utf-8")]
     fields[22] = [open_id.encode("utf-8")]
     fields[23] = [b"4"]

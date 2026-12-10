@@ -81,7 +81,10 @@ class TestProvenance:
             assert status[name]["procedencia"] == "repos"
             assert status[name]["verificado_en"] == ""
             assert status[name]["verificado"] is False
-        assert status["register"]["estado"] == "pendiente"
+        assert status["register"]["estado"] == "capturado"
+        assert status["register"]["procedencia"] == "repos"
+        assert status["register"]["verificado_en"] == "2026-12-10"
+        assert status["register"]["verificado"] is True
 
     def test_a_repos_endpoint_has_shape_but_is_not_verified(self, tmp_path):
         path = _yaml(tmp_path)

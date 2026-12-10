@@ -55,13 +55,13 @@ endpoints:
     - open_id
     - refresh_token
   like:
-    estado: pendiente
-    procedencia: ''
+    estado: capturado
+    procedencia: repos
     verificado_en: ''
     cuerpo: cifrado
-    host: ''
+    host: https://client.us.freefiremobile.com
     method: POST
-    path: ''
+    path: /LikeProfile
     headers:
       User-Agent: Dalvik/2.1.0 (Linux; U; Android 13; SM-G991B Build/TP1A.220624.014)
       Content-Type: application/octet-stream
@@ -73,13 +73,13 @@ endpoints:
     response_fields:
     - transaction_id
   profile:
-    estado: pendiente
-    procedencia: ''
+    estado: capturado
+    procedencia: repos
     verificado_en: ''
     cuerpo: cifrado
-    host: ''
+    host: https://client.us.freefiremobile.com
     method: POST
-    path: ''
+    path: /GetPlayerPersonalShow
     headers:
       User-Agent: Dalvik/2.1.0 (Linux; U; Android 13; SM-G991B Build/TP1A.220624.014)
       Content-Type: application/octet-stream

@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import hmac
 import json
+import os
 import secrets
 import urllib.error
 import urllib.parse
@@ -19,6 +20,10 @@ REGISTER_JSON_URL = "https://100067.connect.garena.com/api/v2/oauth/guest:regist
 REGISTER_FORM_URL = "https://ffmconnect.live.gop.garenanow.com/oauth/guest/register"
 GRANT_URL = "https://ffmconnect.live.gop.garenanow.com/oauth/guest/token/grant"
 PASSWORD_CHARSET = "0123456789abcdefghijklmnopqrstuvwxyz!@#$%^&*()"
+#: Client secret publico de la app 100067; override por ``GARENA_CLIENT_SECRET``.
+DEFAULT_CLIENT_SECRET = (
+    "2ee44819e9b4598845141067b281621874d0d5d7af9d8f7e00c1e54715b7d1e3"
+)
 
 Transport = Callable[[str, bytes, dict[str, str]], tuple[int, bytes]]
 
@@ -72,17 +77,32 @@ def _uid_from(body: bytes) -> str:
     return str((data.get("data") or {}).get("uid") or data.get("uid") or "").strip()
 
 
+def _secret(value: str | None) -> str:
+    if value is not None:
+        secret = value.strip()
+        if not secret:
+            raise OAuthConfigError("falta client_secret")
+    else:
+        secret = (
+            os.environ.get("GARENA_CLIENT_SECRET") or DEFAULT_CLIENT_SECRET
+        ).strip()
+    if len(secret) != 64:
+        raise OAuthConfigError(
+            f"GARENA_CLIENT_SECRET debe tener 64 chars, tiene {len(secret)}"
+        )
+    return secret
+
+
 def register_guest(
     *,
-    client_secret: str,
+    client_secret: str | None = None,
     client_id: str = CLIENT_ID,
     password: str | None = None,
     transport: Transport = urllib_transport,
     user_agent: str = USER_AGENT,
 ) -> tuple[str, str]:
     """Alta de invitado OAuth. Devuelve ``(uid, password)``."""
-    if not client_secret:
-        raise OAuthConfigError("falta client_secret")
+    client_secret = _secret(client_secret)
     password = password or make_password()
     payload = json.dumps(
         {"app_id": int(client_id), "client_type": 2, "password": password, "source": 2},
@@ -128,14 +148,13 @@ def grant_token(
     *,
     uid: str,
     password: str,
-    client_secret: str,
+    client_secret: str | None = None,
     client_id: str = CLIENT_ID,
     transport: Transport = urllib_transport,
     user_agent: str = USER_AGENT,
 ) -> GuestToken:
     """Canjea ``uid``/``password`` por un access_token GOP."""
-    if not client_secret:
-        raise OAuthConfigError("falta client_secret")
+    client_secret = _secret(client_secret)
     form = urllib.parse.urlencode(
         {
             "uid": str(uid),

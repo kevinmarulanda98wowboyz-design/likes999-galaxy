@@ -62,3 +62,30 @@ def test_register_mapea_estado():
         client.major_register(
             open_id="o", access_token="t", nickname="Nick1", region="US"
         )
+
+
+def test_seed_reproducible():
+    def payload(seed):
+        return register.build_register_payload(
+            open_id="o", access_token="t", nickname="N", region="US", seed=seed
+        )
+
+    a = register.decode_fields(payload("s1"))
+    b = register.decode_fields(payload("s1"))
+    c = register.decode_fields(payload("s2"))
+    assert a[57] == b[57]
+    assert a[57] != c[57]
+
+
+def test_version_en_yaml():
+    from pathlib import Path
+
+    from app.guests import version
+
+    yaml_text = (
+        Path(__file__).resolve().parents[2] / "config" / "garena.yaml"
+    ).read_text(encoding="utf-8")
+    assert version.RELEASE in yaml_text
+    assert version.UNITY in yaml_text
+    assert version.UA_LOGIN in yaml_text
+    assert version.UA_REGISTER in yaml_text

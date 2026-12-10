@@ -17,7 +17,7 @@ def test_register_firma_y_uid():
         return 200, json.dumps({"data": {"uid": 123}}).encode()
 
     uid, password = oauth.register_guest(
-        client_secret="s", password="P", transport=transport
+        client_secret="s" * 64, password="P", transport=transport
     )
     assert uid == "123" and password == "P"
     url, data, headers = calls[0]
@@ -38,7 +38,7 @@ def test_grant_devuelve_token():
         ).encode()
 
     token = oauth.grant_token(
-        uid="1", password="p", client_secret="s", transport=transport
+        uid="1", password="p", client_secret="s" * 64, transport=transport
     )
     assert token.access_token == "a"
     assert token.open_id == "o"
@@ -51,7 +51,7 @@ def test_grant_error_es_oauth():
 
     with pytest.raises(oauth.OAuthError):
         oauth.grant_token(
-            uid="1", password="p", client_secret="s", transport=transport
+            uid="1", password="p", client_secret="s" * 64, transport=transport
         )
 
 

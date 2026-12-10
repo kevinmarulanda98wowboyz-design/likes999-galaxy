@@ -92,12 +92,25 @@ endpoints:
     - likes
     - uid
   register:
-    estado: pendiente
-    procedencia: ''
-    verificado_en: ''
-    host: ''
-    method: ''
-    path: ''
-    headers: {}
+    estado: capturado
+    procedencia: repos
+    verificado_en: '2026-12-10'
+    cuerpo: cifrado
+    host: https://loginbp.ggblueshark.com
+    method: POST
+    path: /MajorRegister
+    headers:
+      User-Agent: UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)
+      Accept: '*/*'
+      Accept-Encoding: gzip
+      Authorization: Bearer {access_token}
+      Connection: Keep-Alive
+      Content-Type: application/x-www-form-urlencoded
+      X-GA: v1 1
+      # MajorRegister usa unix time; MajorLogin usa '1'.
+      X-GA-SV: '{timestamp}'
+      X-Unity-Version: 2018.4.11f1
+      ReleaseVersion: OB55
     body: {}
-    response_fields: []
+    response_fields:
+    - ok

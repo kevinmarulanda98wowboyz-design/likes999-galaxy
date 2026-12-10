@@ -30,6 +30,7 @@ ALLOWED_MARKERS = frozenset(
         "login_token",
         "orign_platform_type",
         "origin_platform_type",  # alias tolerado; el canónico es sin 'i'
+        "timestamp",
     }
 )
 
@@ -560,6 +561,93 @@ class GarenaClient:
                     f"MajorLogin HTTP {status}: {raw[:120]!r}"
                 )
             return login.parse_login_response(raw)
+
+    def register_available(self) -> bool:
+        """¿El endpoint ``register`` está capturado y es llamable?"""
+        try:
+            endpoint("register", path=self._path)
+        except (EndpointPending, EndpointTemplateError, KeyError):
+            return False
+        return True
+
+    def major_register(
+        self,
+        *,
+        open_id: str,
+        access_token: str,
+        nickname: str,
+        region: str,
+        ip: str = "",
+    ) -> None:
+        """MajorRegister: crea la cuenta de juego del guest OAuth.
+
+        Debe llamarse una vez por guest nuevo; después MajorLogin devuelve JWT.
+        """
+        from . import cipher, login, register
+
+        try:
+            ep = endpoint("register", path=self._path)
+        except (EndpointPending, EndpointTemplateError, KeyError) as exc:
+            raise login.LoginConfigError(f"endpoint register no usable: {exc}") from exc
+
+        key, iv = cipher.main_key(), cipher.main_iv()
+        if key is None or iv is None:
+            raise login.LoginConfigError("faltan claves AES para MajorRegister")
+
+        payload = register.build_register_payload(
+            open_id=open_id,
+            access_token=access_token,
+            nickname=nickname,
+            region=region,
+            ip=ip,
+        )
+        body = cipher.encrypt_cbc(payload, key, iv)
+        values = {
+            "access_token": str(access_token),
+            "open_id": str(open_id),
+            "region": str(region),
+            "timestamp": str(int(time.time())),
+        }
+        url = f"{ep.host.rstrip('/')}{ep.path}"
+        headers = dict(render_template(ep.headers, values))
+
+        import httpx
+
+        attempt = 0
+        while True:
+            try:
+                with httpx.Client(
+                    timeout=self._timeout, transport=self._transport
+                ) as client:
+                    response = client.request(
+                        ep.method.upper(), url, headers=headers, content=body
+                    )
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                if attempt < self._retries:
+                    attempt += 1
+                    time.sleep(0.05 * attempt)
+                    continue
+                raise login.LoginTransientError(
+                    f"MajorRegister transporte: {exc}"
+                ) from exc
+
+            status = response.status_code
+            raw = response.content
+            if status == 200:
+                return
+            if raw[:9] == b"SignError":
+                raise login.LoginSignError(raw.decode("ascii", "replace"))
+            if status in (401, 403):
+                raise login.LoginAuthError(f"MajorRegister HTTP {status}")
+            if status in (408, 425, 429) or status >= 500:
+                if attempt < self._retries:
+                    attempt += 1
+                    time.sleep(0.05 * attempt)
+                    continue
+                raise login.LoginTransientError(f"MajorRegister HTTP {status}")
+            raise login.LoginTransientError(
+                f"MajorRegister HTTP {status}: {raw[:120]!r}"
+            )
 
 
 def endpoints_status(path: str | Path | None = None) -> dict[str, dict]:

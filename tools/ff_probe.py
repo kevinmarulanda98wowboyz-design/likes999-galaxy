@@ -49,6 +49,14 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--region", default="", help="Región objetivo, p.ej. US (modo directo)"
     )
+    parser.add_argument(
+        "--register",
+        action="store_true",
+        help="Alta completa: guest OAuth + MajorRegister + MajorLogin",
+    )
+    parser.add_argument(
+        "--nickname", default="", help="Nickname 4-12 para MajorRegister"
+    )
     return parser.parse_args(argv)
 
 
@@ -91,10 +99,64 @@ def _resolve_credentials(
     return open_id, token, args.uid or args.target_uid or "", region
 
 
+def _run_register(args: argparse.Namespace) -> int:
+    import secrets
+
+    from app.guests import oauth
+
+    secret = os.environ.get("GARENA_CLIENT_SECRET", "").strip()
+    if not secret:
+        print("register: CONFIG (falta GARENA_CLIENT_SECRET)")
+        return 2
+    region = (args.region or "US").strip().upper()
+    nickname = (args.nickname or "").strip() or (
+        "P" + str(secrets.randbelow(9000000) + 1000000)
+    )
+    client = garena.GarenaClient()
+    try:
+        uid, password = oauth.register_guest(client_secret=secret)
+        token = oauth.grant_token(uid=uid, password=password, client_secret=secret)
+        client.major_register(
+            open_id=token.open_id,
+            access_token=token.access_token,
+            nickname=nickname,
+            region=region,
+        )
+        fresh = oauth.grant_token(uid=uid, password=password, client_secret=secret)
+        session = client.major_login(
+            open_id=fresh.open_id,
+            login_token=fresh.access_token,
+            access_token=fresh.access_token,
+        )
+    except oauth.OAuthConfigError as exc:
+        print(f"register: CONFIG ({exc})")
+        return 2
+    except oauth.OAuthError as exc:
+        print(f"register: OAUTH ({exc})")
+        return 3
+    except login.LoginConfigError as exc:
+        print(f"register: CONFIG ({exc})")
+        return 2
+    except login.LoginAuthError as exc:
+        print(f"register: AUTH ({exc})")
+        return 3
+    except login.LoginSignError as exc:
+        print(f"register: FIRMA ({exc})")
+        return 4
+    except login.LoginTransientError as exc:
+        print(f"register: TRANSITORIO ({exc})")
+        return 4
+    print(f"register: OK; login: OK jwt_len={len(session.token)}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     _load_env()
 
     args = _parse_args(argv)
+
+    if args.register:
+        return _run_register(args)
 
     resolved = _resolve_credentials(args)
     if resolved is None:

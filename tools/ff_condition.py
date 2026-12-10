@@ -77,6 +77,7 @@ def main():
         jwt = ses.token
         client.base_url = ses.server_url
 
+    lock_region = (ses.lock_region or region).upper()
     login_data = None
     for label, reg in (("vacio", ""), ("region", region)):
         r = _call(f"logindata[{label}]", lambda reg=reg: client.logindata(jwt, reg))
@@ -127,7 +128,7 @@ def main():
             print("likes antes:", register.decode_likes(before.raw))
         original = cipher.build_message
         cipher.build_message = lambda uid, region, *, count=1, now=None: register.encode_fields(
-            {2: [int(uid)], 4: [str(region).encode()]}
+            {1: [int(uid)], 2: [lock_region.encode()]}
         )
         try:
             _call("like", lambda: client.send_like(jwt, a.like_uid, region))

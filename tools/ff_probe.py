@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from app.guests import garena, login
+from app.guests import garena, login, register
 
 
 def _load_env() -> None:
@@ -102,6 +102,10 @@ def _resolve_credentials(
     ).strip()
     region = args.region or str(row.get("region") or "").strip()
     return open_id, token, args.uid or args.target_uid or "", region
+
+
+def _likes(value: int | None) -> str:
+    return "?" if value is None else str(value)
 
 
 def _run_register(args: argparse.Namespace) -> int:
@@ -205,9 +209,11 @@ def main(argv: list[str] | None = None) -> int:
         client.base_url = ses.server_url
     jwt = ses.token
 
+    likes_before = None
     try:
         before = client.read_profile(target_uid, region, access_token=jwt)
-        print(f"profile antes: {before.status_code} {before.data}")
+        likes_before = register.decode_likes(getattr(before, "raw", b""))
+        print(f"profile antes: {before.status_code} likes={_likes(likes_before)}")
     except Exception as exc:  # noqa: BLE001 - la sonda reporta, no revienta
         print(f"profile antes: ERROR ({exc})")
 
@@ -218,7 +224,16 @@ def main(argv: list[str] | None = None) -> int:
     like = client.send_like(jwt, target_uid, region)
     print(f"like: {like.status_code} {like.data}")
     after = client.read_profile(target_uid, region, access_token=jwt)
-    print(f"profile despues: {after.status_code} {after.data}")
+    likes_after = register.decode_likes(getattr(after, "raw", b""))
+    if likes_before is not None and likes_after is not None:
+        print(
+            f"profile despues: {after.status_code} likes={likes_after} "
+            f"delta={likes_after - likes_before:+d}"
+        )
+    else:
+        print(
+            f"profile despues: {after.status_code} likes={_likes(likes_after)} delta=?"
+        )
     return 0
 
 

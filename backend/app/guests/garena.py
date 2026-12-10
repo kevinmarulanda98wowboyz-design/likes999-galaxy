@@ -310,6 +310,7 @@ def render_template(
 class GarenaResponse:
     status_code: int
     data: dict
+    raw: bytes = b""
 
     def field(self, name: str, default=None):
         return self.data.get(name, default)
@@ -427,6 +428,7 @@ class GarenaClient:
             return GarenaResponse(
                 status_code=response.status_code,
                 data=data if isinstance(data, dict) else {"value": data},
+                raw=response.content,
             )
 
     # -- operations ---------------------------------------------------- #

@@ -74,6 +74,28 @@ def decode_fields(buf: bytes) -> dict[int, list[int | bytes]]:
     return fields
 
 
+def decode_likes(raw: bytes) -> int | None:
+    """Extrae ``likes`` del perfil: campo 7 de la info basica (campo 1)."""
+    if not raw:
+        return None
+    for offset in range(0, min(len(raw), 160)):
+        try:
+            fields = decode_fields(raw[offset:])
+        except ValueError:
+            continue
+        basic = fields.get(1)
+        if not basic or not isinstance(basic[0], (bytes, bytearray)):
+            continue
+        try:
+            inner = decode_fields(bytes(basic[0]))
+        except ValueError:
+            continue
+        likes = inner.get(7)
+        if likes and isinstance(likes[0], int):
+            return int(likes[0])
+    return None
+
+
 def encode_fields(fields: dict[int, list[int | bytes]]) -> bytes:
     out = bytearray()
     for field in sorted(fields):

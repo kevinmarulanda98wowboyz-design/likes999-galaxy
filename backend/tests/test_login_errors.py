@@ -59,7 +59,8 @@ def test_prefijo_singerror_es_firma():
 
 
 def test_respuesta_valida_devuelve_sesion():
-    raw = login_pb2.LoginRes(token="jwt", server_url="https://srv").SerializeToString()
+    jwt = "eyJ" + "a" * 60
+    raw = login_pb2.LoginRes(token=jwt, server_url="https://srv").SerializeToString()
     ses = login.parse_login_response(raw)
-    assert ses.token == "jwt"
+    assert ses.token == jwt
     assert ses.server_url == "https://srv"

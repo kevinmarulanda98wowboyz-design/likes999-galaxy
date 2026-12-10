@@ -34,6 +34,40 @@ class LoginSession:
     server_url: str = ""
 
 
+def _varint(value: int) -> bytes:
+    value = int(value)
+    out = bytearray()
+    while value > 0x7F:
+        out.append((value & 0x7F) | 0x80)
+        value >>= 7
+    out.append(value)
+    return bytes(out)
+
+
+def _field_bytes(field: int, value: str) -> bytes:
+    data = str(value).encode("utf-8")
+    return _varint((field << 3) | 2) + _varint(len(data)) + data
+
+
+def encode_login_payload(
+    open_id: str,
+    login_token: str,
+    open_id_type: str = PLATFORM_VALUE,
+    platform_type: str | None = None,
+) -> bytes:
+    """Wire exacto de MajorLogin: campos 22, 23, 29, 77 y 99."""
+    platform = str(platform_type or PLATFORM_VALUE)
+    return b"".join(
+        [
+            _field_bytes(22, open_id),
+            _field_bytes(23, open_id_type),
+            _field_bytes(29, login_token),
+            _field_bytes(77, platform),
+            _field_bytes(99, platform),
+        ]
+    )
+
+
 def build_login_request(
     open_id: str,
     login_token: str,
@@ -48,29 +82,13 @@ def build_login_request(
         raise LoginConfigError(
             f"Faltan {KEY_ENV}/{IV_ENV} o tienen longitud invalida"
         )
-
-    payload = (
-        f"open_id={open_id}|open_id_type={open_id_type}|"
-        f"login_token={login_token}|{PLATFORM_MARKER}={platform_type or PLATFORM_VALUE}"
-    ).encode("utf-8")
-
-    try:
-        from app.guests.proto import login_pb2
-
-        req = login_pb2.LoginReq(
-            open_id=str(open_id),
-            open_id_type=str(open_id_type),
-            login_token=str(login_token),
-            orign_platform_type=str(platform_type or PLATFORM_VALUE),
-        )
-        raw = req.SerializeToString()
-        if raw:
-            payload = raw
-    except Exception:
-        pass
-
+    payload = encode_login_payload(open_id, login_token, open_id_type, platform_type)
     # ``cuerpo: cifrado``: protobuf -> PKCS7 -> AES-CBC, igual que el like.
     return cipher.encrypt_cbc(payload, key, iv)
+
+
+def _is_jwt(value: str) -> bool:
+    return bool(value) and len(value) > 40 and value[:3] == "eyJ"
 
 
 def parse_login_response(raw: bytes) -> LoginSession:
@@ -78,19 +96,19 @@ def parse_login_response(raw: bytes) -> LoginSession:
         raise LoginAuthError("Respuesta vacía de MajorLogin")
     if raw[:9] == b"SignError":
         raise LoginSignError(raw.decode("ascii", "replace"))
-    try:
-        from app.guests.proto import login_pb2
 
+    from app.guests.proto import login_pb2
+
+    # La respuesta real llega enmarcada: se prueba el mensaje directo y
+    # desplazamientos pequeños hasta hallar el JWT (campo 8, prefijo ``eyJ``).
+    for offset in range(0, min(len(raw), 512) + 1):
         res = login_pb2.LoginRes()
-        res.ParseFromString(raw)
-        token = getattr(res, "token", "") or getattr(res, "access_token", "")
-        server_url = getattr(res, "server_url", "") or getattr(res, "base_url", "")
-        if token:
-            return LoginSession(token=str(token), server_url=str(server_url))
-    except Exception:
-        pass
+        try:
+            res.ParseFromString(raw[offset:])
+        except Exception:
+            continue
+        if _is_jwt(res.token):
+            return LoginSession(token=str(res.token), server_url=str(res.server_url))
 
     text = raw.decode("utf-8", errors="ignore").strip()
-    if not text:
-        raise LoginAuthError("Token ausente en respuesta de MajorLogin")
-    return LoginSession(token=text, server_url="")
+    raise LoginAuthError(f"Respuesta sin JWT de MajorLogin: {text[:60]}")

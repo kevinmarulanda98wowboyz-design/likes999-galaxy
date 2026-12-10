@@ -8,6 +8,8 @@ import pytest
 from app.guests import garena, login
 from app.guests.proto import login_pb2
 
+JWT = "eyJ" + "a" * 60
+
 
 @pytest.fixture(autouse=True)
 def _env(monkeypatch):
@@ -55,13 +57,23 @@ def test_singerror_en_400_tambien_es_firma():
         _client(handler).major_login(open_id="1", login_token="t")
 
 
+def test_gop_token_failed_es_auth_por_cuenta():
+    """Token OAuth caducado: es por cuenta (quema), no host-wide."""
+
+    def handler(_request):
+        return httpx.Response(400, content=b"BR_GOP_TOKEN_AUTH_FAILED\n")
+
+    with pytest.raises(login.LoginAuthError):
+        _client(handler).major_login(open_id="1", login_token="t")
+
+
 def test_envia_x_ga_sv_uno():
     """MajorLogin exige ``X-GA-SV: 1``; sin ella el host da SignError1."""
     seen = {}
 
     def handler(request):
         seen["x-ga-sv"] = request.headers.get("X-GA-SV")
-        payload = login_pb2.LoginRes(token="j", server_url="s").SerializeToString()
+        payload = login_pb2.LoginRes(token=JWT, server_url="s").SerializeToString()
         return httpx.Response(200, content=payload)
 
     _client(handler).major_login(open_id="1", login_token="t")
@@ -69,11 +81,40 @@ def test_envia_x_ga_sv_uno():
 
 
 def test_ok_parsea_sesion():
-    payload = login_pb2.LoginRes(token="jwt-1", server_url="https://srv").SerializeToString()
+    payload = login_pb2.LoginRes(token=JWT, server_url="https://srv").SerializeToString()
 
     def handler(_request):
         return httpx.Response(200, content=payload)
 
     ses = _client(handler).major_login(open_id="1", login_token="t")
-    assert ses.token == "jwt-1"
+    assert ses.token == JWT
     assert ses.server_url == "https://srv"
+
+
+def test_respuesta_enmarcada_con_prefijo():
+    payload = b"\x00" + login_pb2.LoginRes(
+        token=JWT, server_url="https://srv"
+    ).SerializeToString()
+
+    def handler(_request):
+        return httpx.Response(200, content=payload)
+
+    ses = _client(handler).major_login(open_id="1", login_token="t")
+    assert ses.token == JWT
+
+
+def test_payload_lleva_campo_77():
+    from app.guests import cipher
+
+    seen = {}
+
+    def handler(request):
+        seen["plain"] = cipher.decrypt_cbc(
+            request.content, cipher.main_key(), cipher.main_iv()
+        )
+        return httpx.Response(
+            200, content=login_pb2.LoginRes(token=JWT).SerializeToString()
+        )
+
+    _client(handler).major_login(open_id="1", login_token="t")
+    assert b"\xea\x04\x01\x34" in seen["plain"]

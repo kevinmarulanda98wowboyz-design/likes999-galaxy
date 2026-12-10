@@ -9,9 +9,11 @@ endpoints:
     method: POST
     path: /MajorLogin
     headers:
-      User-Agent: Dalvik/2.1.0 (Linux; U; Android 13; SM-G991B Build/TP1A.220624.014)
-      Content-Type: application/octet-stream
-      Authorization: Bearer {access_token}
+      User-Agent: Dalvik/2.1.0 (Linux; U; Android 13; A063 Build/TKQ1.221220.001)
+      Content-Type: application/x-www-form-urlencoded
+      Accept-Encoding: gzip
+      # MajorLogin usa ``Bearer`` SIN token: el token va en el campo 29.
+      Authorization: Bearer
       X-GA: v1 1
       ReleaseVersion: OB55
       X-Unity-Version: 2018.4.11f1

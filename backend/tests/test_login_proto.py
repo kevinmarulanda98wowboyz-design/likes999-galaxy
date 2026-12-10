@@ -17,3 +17,9 @@ def test_field_numbers():
 def test_attr_is_canonical():
     assert hasattr(login_pb2.LoginReq(), "orign_platform_type")
     assert not hasattr(login_pb2.LoginReq(), "origin_platform_type")
+
+
+def test_payload_incluye_campos_77_y_99():
+    raw = login.encode_login_payload("1", "t")
+    assert b"\xea\x04\x01\x34" in raw  # campo 77 = "4"
+    assert b"\x9a\x06\x01\x34" in raw  # campo 99 = "4"

@@ -14,11 +14,23 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-GARENA_ENDPOINTS = ("refresh", "like", "profile", "register")
+GARENA_ENDPOINTS = ("login", "refresh", "like", "profile", "register")
 
 #: Markers a template may use. Anything else is a typo and fails closed.
 ALLOWED_MARKERS = frozenset(
-    {"access_token", "refresh_token", "uid", "region", "target_uid", "password"}
+    {
+        "access_token",
+        "refresh_token",
+        "uid",
+        "region",
+        "target_uid",
+        "password",
+        "open_id",
+        "open_id_type",
+        "login_token",
+        "orign_platform_type",
+        "origin_platform_type",  # alias tolerado; el canónico es sin 'i'
+    }
 )
 
 #: T-48: estrategias de refresco declaradas en el YAML.
@@ -171,8 +183,14 @@ def _default_path() -> Path:
     override = os.environ.get("LIKES999_GARENA_CONFIG", "").strip()
     if override:
         return Path(override)
-    # backend/app/guests/garena.py -> repo root / config / garena.yaml
-    return Path(__file__).resolve().parents[3] / "config" / "garena.yaml"
+    here = Path(__file__).resolve()
+    # repo layout:  backend/app/guests/garena.py -> parents[3]/config
+    # image layout: /app/app/guests/garena.py      -> parents[2]/config
+    for base in (here.parents[3], here.parents[2]):
+        candidate = base / "config" / "garena.yaml"
+        if candidate.exists():
+            return candidate
+    return here.parents[3] / "config" / "garena.yaml"
 
 
 def _load_yaml(path: Path) -> dict:
@@ -452,6 +470,86 @@ class GarenaClient:
             "register",
             {"access_token": access_token, "uid": uid, "region": region},
         )
+
+    def login_available(self) -> bool:
+        """¿El endpoint ``login`` está capturado y es llamable?"""
+        try:
+            endpoint("login", path=self._path)
+        except (EndpointPending, EndpointTemplateError, KeyError):
+            return False
+        return True
+
+    def major_login(
+        self,
+        *,
+        open_id: str,
+        login_token: str,
+        access_token: str = "",
+    ) -> "login.LoginSession":
+        """MajorLogin: cambia ``login_token`` por un JWT de sesión.
+
+        La respuesta es protobuf (o ``SignError``), no JSON, así que no pasa por
+        :meth:`_call`. 401/403 son credenciales; 408/425/429/5xx son
+        transitorios (nunca queman la cuenta); ``SignError`` es de firma
+        (host-wide). Un endpoint ``login`` pendiente es ``LoginConfigError``.
+        """
+        from . import login
+
+        try:
+            ep = endpoint("login", path=self._path)
+        except (EndpointPending, EndpointTemplateError, KeyError) as exc:
+            raise login.LoginConfigError(f"endpoint login no usable: {exc}") from exc
+
+        body = login.build_login_request(open_id=open_id, login_token=login_token)
+        values = {
+            "open_id": str(open_id),
+            "open_id_type": login.PLATFORM_VALUE,
+            "login_token": str(login_token),
+            login.PLATFORM_MARKER: login.PLATFORM_VALUE,
+            "origin_platform_type": login.PLATFORM_VALUE,
+            "access_token": access_token or login_token,
+        }
+        url = f"{ep.host.rstrip('/')}{ep.path}"
+        headers = dict(render_template(ep.headers, values))
+        headers.setdefault("Content-Type", "application/octet-stream")
+
+        import httpx
+
+        attempt = 0
+        while True:
+            try:
+                with httpx.Client(
+                    timeout=self._timeout, transport=self._transport
+                ) as client:
+                    response = client.request(
+                        ep.method.upper(), url, headers=headers, content=body
+                    )
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                if attempt < self._retries:
+                    attempt += 1
+                    time.sleep(0.05 * attempt)
+                    continue
+                raise login.LoginTransientError(
+                    f"MajorLogin transporte: {exc}"
+                ) from exc
+
+            status = response.status_code
+            raw = response.content
+            if status in (401, 403):
+                raise login.LoginAuthError(f"MajorLogin HTTP {status}")
+            if status in (408, 425, 429) or status >= 500:
+                if attempt < self._retries:
+                    attempt += 1
+                    time.sleep(0.05 * attempt)
+                    continue
+                raise login.LoginTransientError(f"MajorLogin HTTP {status}")
+            if status != 200:
+                raise login.LoginTransientError(
+                    f"MajorLogin HTTP {status}: {raw[:120]!r}"
+                )
+            if raw[:9] == b"SignError":
+                raise login.LoginSignError(raw.decode("ascii", "replace"))
+            return login.parse_login_response(raw)
 
 
 def endpoints_status(path: str | Path | None = None) -> dict[str, dict]:

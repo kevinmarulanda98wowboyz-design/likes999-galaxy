@@ -1,13 +1,13 @@
 version: 1
 endpoints:
   login:
-    estado: pendiente
-    procedencia: ''
+    estado: capturado
+    procedencia: repos
     verificado_en: ''
     cuerpo: cifrado
     host: https://loginbp.ggblueshark.com
     method: POST
-    path: ''
+    path: /MajorLogin
     headers:
       User-Agent: Dalvik/2.1.0 (Linux; U; Android 13; SM-G991B Build/TP1A.220624.014)
       Content-Type: application/octet-stream

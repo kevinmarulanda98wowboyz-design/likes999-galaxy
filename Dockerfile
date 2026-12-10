@@ -31,6 +31,14 @@ COPY backend/catalog ./catalog
 COPY backend/alembic.ini ./alembic.ini
 COPY backend/alembic ./alembic
 
+# Sonda de diagnóstico de credenciales, invocada como
+# ``PYTHONPATH=/app python /app/tools/ff_probe.py``. Solo se copia este script.
+COPY tools/ff_probe.py ./tools/ff_probe.py
+
+# Mapa de endpoints de Garena (sin secretos: usa el marcador {access_token}).
+# Sin este fichero la sonda no encuentra ``login`` y responde CONFIG.
+COPY config ./config
+
 RUN useradd --create-home --uid 10001 appuser \
     && mkdir -p /data \
     && chown -R appuser:appuser /app /data

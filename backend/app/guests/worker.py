@@ -32,7 +32,7 @@ import os
 import time
 from dataclasses import dataclass, field
 
-from . import crypto, garena, store
+from . import crypto, garena, login, store
 from . import refresh as refresh_mod
 from .garena import (
     GarenaClient,
@@ -369,6 +369,34 @@ class GuestPoolWorker:
             )
         return DispatchOutcome("fallido", detail="guests_agotados", guests_tried=tried)
 
+    def _session(self, guest_uid: str, login_token: str) -> tuple[str, str, str]:
+        """MajorLogin previo: ``(jwt, server_url, motivo)``.
+
+        ``("", "", "")`` = sin login (endpoint ``login`` pendiente o cliente sin
+        MajorLogin): se mantiene el flujo actual con el token OAuth. Un fallo
+        host-wide devuelve un motivo ``login:*`` que NO quema al guest; solo
+        ``login:auth`` es por cuenta.
+        """
+        # Se mira la clase, no la instancia: un mock devuelve un atributo para
+        # cualquier nombre y dispararía un login falso en las pruebas.
+        if not callable(getattr(type(self._client), "major_login", None)):
+            return "", "", ""
+        try:
+            ses = self._client.major_login(
+                open_id=str(guest_uid),
+                login_token=login_token,
+                access_token=login_token,
+            )
+        except login.LoginConfigError:
+            return "", "", ""
+        except login.LoginSignError as exc:
+            return "", "", f"login:firma ({exc})"
+        except login.LoginTransientError as exc:
+            return "", "", f"login:transitorio ({exc})"
+        except login.LoginAuthError as exc:
+            return "", "", f"login:auth ({exc})"
+        return ses.token, ses.server_url, ""
+
     def _use_guest(self, conn, guest_uid, order_id, target, region, moment) -> DispatchOutcome:
         row = conn.execute(
             "SELECT access_token_cifrado, refresh_token_cifrado, key_version,"
@@ -430,6 +458,18 @@ class GuestPoolWorker:
             )
             access_token = outcome.access_token
 
+        # MajorLogin: cambia el token OAuth por un JWT de sesión si el endpoint
+        # `login` está capturado. Sin login se usa el token actual. Un fallo
+        # host-wide (firma/transitorio) no quema al guest; `auth` sí (por cuenta).
+        jwt, _server_url, motivo = self._session(guest_uid, access_token)
+        if motivo.startswith("login:auth"):
+            store.mark_burned(conn, guest_uid, now=moment)
+            return DispatchOutcome("fallido", detail="guest:credenciales")
+        if motivo:
+            store.release(conn, guest_uid, now=moment)
+            return DispatchOutcome("pendiente", detail=motivo)
+        send_token = jwt or access_token
+
         # T-12: la reserva se escribe ANTES de la llamada. Si el proceso muere
         # o la respuesta se pierde, el par queda reservado y no se reenvia.
         if not store.reserve_like(conn, guest_uid, target, order_id, now=moment):
@@ -437,7 +477,7 @@ class GuestPoolWorker:
             return DispatchOutcome("fallido", detail="guest:ya_reservado")
 
         try:
-            response = self._client.send_like(access_token, target, region)
+            response = self._client.send_like(send_token, target, region)
             endpoint = getattr(self._client, "last_endpoint", None)
         except EndpointPending:
             store.drop_reservation(conn, guest_uid, target)

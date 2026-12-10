@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 
 KEY_ENV = "GARENA_MAIN_KEY"
@@ -41,10 +40,14 @@ def build_login_request(
     open_id_type: str = PLATFORM_VALUE,
     platform_type: str | None = None,
 ) -> bytes:
-    key = os.getenv(KEY_ENV, "").strip()
-    iv = os.getenv(IV_ENV, "").strip()
-    if not key or not iv:
-        raise LoginConfigError(f"Faltan variables de entorno {KEY_ENV} o {IV_ENV}")
+    from . import cipher
+
+    key = cipher.main_key()
+    iv = cipher.main_iv()
+    if key is None or iv is None:
+        raise LoginConfigError(
+            f"Faltan {KEY_ENV}/{IV_ENV} o tienen longitud invalida"
+        )
 
     payload = (
         f"open_id={open_id}|open_id_type={open_id_type}|"
@@ -66,10 +69,8 @@ def build_login_request(
     except Exception:
         pass
 
-    pad_len = 16 - (len(payload) % 16)
-    if pad_len == 0:
-        pad_len = 16
-    return payload + bytes([pad_len]) * pad_len
+    # ``cuerpo: cifrado``: protobuf -> PKCS7 -> AES-CBC, igual que el like.
+    return cipher.encrypt_cbc(payload, key, iv)
 
 
 def parse_login_response(raw: bytes) -> LoginSession:

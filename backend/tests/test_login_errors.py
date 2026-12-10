@@ -20,6 +20,24 @@ def test_roundtrip_padded_to_block():
     assert body
 
 
+def test_cuerpo_cifrado_roundtrip():
+    from app.guests import cipher
+
+    body = login.build_login_request(open_id="9", login_token="abc")
+    plain = cipher.decrypt_cbc(body, cipher.main_key(), cipher.main_iv())
+    req = login_pb2.LoginReq()
+    req.ParseFromString(plain)
+    assert req.open_id == "9"
+    assert req.login_token == "abc"
+    assert req.orign_platform_type == login.PLATFORM_VALUE
+
+
+def test_el_cuerpo_no_viaja_en_claro():
+    body = login.build_login_request(open_id="9", login_token="secreto")
+    assert b"secreto" not in body
+    assert b"login_token" not in body
+
+
 def test_sin_claves_es_config(monkeypatch):
     monkeypatch.delenv("GARENA_MAIN_KEY", raising=False)
     with pytest.raises(login.LoginConfigError):

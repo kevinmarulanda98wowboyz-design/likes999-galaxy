@@ -70,8 +70,10 @@ def _target_region(raw, fallback):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--token", required=True)
-    p.add_argument("--open-id", required=True)
+    p.add_argument("--token", default="")
+    p.add_argument("--open-id", default="")
+    p.add_argument("--uid", default="")
+    p.add_argument("--password", default="")
     p.add_argument("--region", default="US")
     p.add_argument("--like-uid", default="")
     p.add_argument("--read-uid", default="")
@@ -81,9 +83,18 @@ def main():
     p.add_argument("--read-self", action="store_true")
     a = p.parse_args()
     region = a.region.upper()
+    if a.password:
+        from app.guests import oauth
+
+        tok = oauth.grant_token(uid=a.uid, password=a.password)
+        open_id, token = tok.open_id, tok.access_token
+    else:
+        open_id, token = open_id, token
+    if not open_id or not token:
+        p.error("faltan credenciales: --token/--open-id o --uid/--password")
 
     client = GarenaClient()
-    ses = client.major_login(open_id=a.open_id, login_token=a.token, access_token=a.token)
+    ses = client.major_login(open_id=open_id, login_token=token, access_token=token)
     print(
         f"login ok | lock_region={ses.lock_region!r} | "
         f"server_url={ses.server_url} | account_id={ses.account_id!r}"
@@ -99,7 +110,7 @@ def main():
         r = _call("choose_region", lambda: client.choose_region(jwt, region))
         if r is None:
             return 2
-        ses = client.major_login(open_id=a.open_id, login_token=a.token, access_token=a.token)
+        ses = client.major_login(open_id=open_id, login_token=token, access_token=token)
         print(f"relogin lock_region={ses.lock_region!r}")
         jwt = ses.token
         client.base_url = ses.server_url

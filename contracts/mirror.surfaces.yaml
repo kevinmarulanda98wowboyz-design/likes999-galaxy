@@ -6,11 +6,17 @@ superficies:
     procedencia: pendiente
     habilitado_cobro: false
     evidencia: []
+    limite_dia: 20
+    region_soportada: [US, BR, SAC, NA]
   - nombre: chat_comando_like
     procedencia: pendiente
     habilitado_cobro: false
     evidencia: []
+    limite_dia: 20
+    region_soportada: [US, BR, SAC, NA]
   - nombre: discord_comando_like
     procedencia: pendiente
     habilitado_cobro: false
     evidencia: []
+    limite_dia: 20
+    region_soportada: [US, BR, SAC, NA]

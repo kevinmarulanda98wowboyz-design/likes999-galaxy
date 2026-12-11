@@ -10,6 +10,10 @@ bash packaging/termux/farm/make_bundle.sh
 # genera ff_farm_termux.zip
 ```
 
+> Ejecútalo **donde esté el `.env` con `GARENA_MAIN_KEY`/`GARENA_MAIN_IV`** (el VPS).
+> El script inyecta las claves AES en el `config.env` del zip; sin ellas el bundle no cifra.
+> El zip contiene esas claves: **no lo compartas**.
+
 ## 2. Pasar el zip al móvil
 
 Cópialo por USB, Drive, Telegram, etc. a la carpeta `Download` del teléfono.

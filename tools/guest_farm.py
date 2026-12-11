@@ -113,31 +113,12 @@ def _canary_likes(client, ses, canary, region):
     return register.decode_likes(r.raw), r.raw
 
 
-def _target_region(raw, fallback):
-    try:
-        f = register.decode_fields(raw)
-        if f.get(1) and isinstance(f[1][0], bytes):
-            inner = register.decode_fields(f[1][0])
-            r5 = inner.get(5)
-            if r5 and isinstance(r5[0], (bytes, bytearray)) and r5[0]:
-                return bytes(r5[0]).decode("utf-8", "replace").upper()
-    except (ValueError, AttributeError):
-        pass
-    return fallback
-
-
 def _like(client, ses, canary, region):
-    before, raw = _canary_likes(client, ses, canary, region)
+    # send_like ya construye el cuerpo con cipher.like_payload (protobuf LikeProfile).
+    before, _ = _canary_likes(client, ses, canary, region)
     if before is None:
         return None
-    tr = _target_region(raw, region)
-    body = register.encode_fields({2: [int(canary)], 4: [tr.encode()]})
-    original = cipher.build_message
-    cipher.build_message = lambda u, rg, *, count=1, now=None: body
-    try:
-        client.send_like(ses.token, canary, region)
-    finally:
-        cipher.build_message = original
+    client.send_like(ses.token, canary, region)
     return before
 
 

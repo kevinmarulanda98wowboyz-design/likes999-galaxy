@@ -7,7 +7,12 @@
 #   bash run.sh --history
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DATA="${FF_FARM_DIR:-$HOME/ff_farm_data}"
+set -a
+if [ -f "$HERE/config.env" ]; then . "$HERE/config.env"; fi
+if [ -f "$DATA/config.env" ]; then . "$DATA/config.env"; fi
+set +a
 export PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}"
 export LIKES999_GARENA_CONFIG="${LIKES999_GARENA_CONFIG:-$HERE/config/garena.yaml}"
-export FF_FARM_DIR="${FF_FARM_DIR:-$HOME/ff_farm_data}"
+export FF_FARM_DIR="$DATA"
 exec python "$HERE/guest_farm.py" "$@"

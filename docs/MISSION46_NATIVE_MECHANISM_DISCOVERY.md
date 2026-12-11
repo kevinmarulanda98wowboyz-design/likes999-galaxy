@@ -1,3 +1,5 @@
+> SUPERADO: las "vías prohibidas" son ahora la vía de trabajo.
+
 # Misión 46 — Descubrimiento del mecanismo nativo de likes
 
 **Proyecto:** LIKES 999 GALAXY · **Rama:** `feature/galaxy-profile-intelligence`

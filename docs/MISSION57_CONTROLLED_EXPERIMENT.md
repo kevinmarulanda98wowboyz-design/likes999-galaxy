@@ -1,3 +1,5 @@
+> SUPERADO: sí se envía, por `app/wire/`.
+
 # MISIÓN 57 — EXPERIMENTO REAL CONTROLADO Y OBSERVACIÓN INDEPENDIENTE
 
 **Proyecto:** LIKES999 GALAXY · **Rama:** `feature/galaxy-profile-intelligence`

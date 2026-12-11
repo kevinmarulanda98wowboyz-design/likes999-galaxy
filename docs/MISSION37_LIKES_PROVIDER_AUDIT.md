@@ -1,3 +1,5 @@
+> SUPERADO 2026-12-11: "DESCARTAR" aplica solo a la vía de pago con autorización escrita. La vía por observación queda abierta (ADR-0007).
+
 # Misión 37 — LIKES PROVIDER AUDIT
 
 **Proyecto:** LIKES999 GALAXY · backend v0.4.0 · APK 0.4.0 / versionCode 4

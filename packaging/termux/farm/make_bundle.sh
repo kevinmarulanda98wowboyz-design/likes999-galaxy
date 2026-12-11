@@ -21,6 +21,8 @@ cp "$REPO_ROOT/tools/guest_farm.py" "$TMP/guest_farm.py"
 cp "$REPO_ROOT/packaging/termux/farm/install.sh" "$TMP/install.sh"
 cp "$REPO_ROOT/packaging/termux/farm/run.sh" "$TMP/run.sh"
 cp "$REPO_ROOT/packaging/termux/farm/README.md" "$TMP/README.md"
+cp "$REPO_ROOT/packaging/termux/farm/daily.sh" "$TMP/daily.sh"
+cp "$REPO_ROOT/packaging/termux/farm/setup_daily.sh" "$TMP/setup_daily.sh"
 
 rm -f "$OUT"
 python3 - "$TMP" "$OUT" <<'PY'

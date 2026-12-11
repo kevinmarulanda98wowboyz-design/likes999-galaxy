@@ -47,20 +47,35 @@ bash run.sh --history
 
 Los datos quedan en `~/ff_farm_data/` (`farm.csv`, `eligibility.json`, `ledger.json`).
 
-## 5. Diario automático
+## 5. Diario automático (un solo comando)
 
-Termux no trae cron. Opciones:
+```bash
+bash setup_daily.sh
+```
 
-- **Bucle simple** (mantén el teléfono despierto):
-  ```bash
-  termux-wake-lock
-  nohup bash -c 'while true; do bash ~/ff_farm/run.sh --probe --canary 449151906 111111111 222222222 --min-level 0 --wait 30 >> ~/ff_farm_data/daily.log 2>&1; sleep 86400; done' &
-  ```
-- **termux-job-scheduler** (requiere la app Termux:Tasker o `termux-job-scheduler`):
-  ```bash
-  pkg install -y termux-job-scheduler
-  termux-job-scheduler --period-ms 86400000 --script ~/ff_farm/run.sh
-  ```
+Esto:
+1. crea `~/ff_farm_data/config.env` (edítalo con tus canarios),
+2. programa `daily.sh` cada 24 h con **termux-job-scheduler** (corre aunque Termux esté cerrado),
+3. si no hay JobScheduler, deja un **bucle de respaldo** con `termux-wake-lock`.
+
+`daily.sh` hace todo en una corrida: **crea** las cuentas que falten, **lista** nivel/XP,
+**sondea** con los canarios y muestra el **historial**. Log en `~/ff_farm_data/daily.log`.
+
+Ver/forzar:
+```bash
+termux-job-scheduler --pending      # ver el job
+bash ~/ff_farm/daily.sh             # forzar una corrida ahora
+tail -f ~/ff_farm_data/daily.log    # ver progreso
+```
+
+> Edita `~/ff_farm_data/config.env` antes de dejarlo correr:
+> ```bash
+> FF_CANARIES="449151906 111111111 222222222"
+> FF_ACCOUNTS_TARGET="10"
+> FF_REGION="US"
+> FF_PROBE_WAIT="30"
+> FF_CREATE_PAUSE="3"
+> ```
 
 ## Avisos
 

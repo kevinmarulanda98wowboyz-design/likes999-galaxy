@@ -1,0 +1,4 @@
+curl -i -s -X POST "https://example.invalid/api/like" \
+  -H "Authorization: Bearer $jwt" \
+  -H "Content-Type: application/json" \
+  --data "{\"uid\":\"0\"}"

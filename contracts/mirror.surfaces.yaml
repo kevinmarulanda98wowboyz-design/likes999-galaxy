@@ -1,0 +1,16 @@
+version: 1
+procedencia_por_defecto: pendiente
+env_prefix: MIRROR_
+superficies:
+  - nombre: entrega_web_principal
+    procedencia: pendiente
+    habilitado_cobro: false
+    evidencia: []
+  - nombre: chat_comando_like
+    procedencia: pendiente
+    habilitado_cobro: false
+    evidencia: []
+  - nombre: discord_comando_like
+    procedencia: pendiente
+    habilitado_cobro: false
+    evidencia: []

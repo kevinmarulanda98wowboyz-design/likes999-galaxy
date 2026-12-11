@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Corrida diaria todo-en-uno: crea cuentas si faltan, lista, sondea con canarios y muestra historial.
 set -uo pipefail
+[ -n "${PREFIX:-}" ] && export PATH="$PREFIX/bin:$PATH"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DATA="${FF_FARM_DIR:-$HOME/ff_farm_data}"
 mkdir -p "$DATA"

@@ -1,0 +1,10 @@
+syntax = "proto3";
+
+// NOTA: "orign_platform_type" (sin la segunda "i") es el deletreo del
+// descriptor de Garena. En el cable solo cuenta el número de campo (99).
+message LoginReq {
+  string open_id = 22;
+  string open_id_type = 23;
+  string login_token = 29;
+  string orign_platform_type = 99;
+}

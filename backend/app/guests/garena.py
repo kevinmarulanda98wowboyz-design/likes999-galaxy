@@ -427,7 +427,7 @@ class GarenaClient:
         )
 
     def read_profile(
-        self, uid: str, region: str, *, keep_unfilled_region: bool = False
+        self, uid: str, region: str, *, access_token: str = "", keep_unfilled_region: bool = False
     ) -> GarenaResponse:
         """Lee el perfil. Sin región (T-29) el marcador se deja literal.
 
@@ -439,7 +439,7 @@ class GarenaClient:
 
         return self._call(
             "profile",
-            {"uid": uid, "region": region},
+            {"uid": uid, "region": region, "access_token": access_token},
             keep_unfilled=("region",) if keep_unfilled_region and not str(region).strip() else (),
             payload_builder=lambda values: cipher.like_payload(
                 values.get("uid", ""), values.get("region", "")

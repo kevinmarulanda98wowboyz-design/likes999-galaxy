@@ -59,7 +59,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
-SP_PREFIXES = ("apps/com.dti.freefire/sp/", "apps/com.garena.msdk/sp/")
+SP_PREFIXES = ("apps/com.dts.freefireth/sp/", "apps/com.dti.freefire/sp/", "apps/com.garena.msdk/sp/")
 GUEST_TOKEN_KEYS = ("com.garena.msdk.guest_token", "com.garena.msdk.token")
 
 CSV_COLUMNS = (

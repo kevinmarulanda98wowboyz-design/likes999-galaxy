@@ -3,15 +3,11 @@
 Plataforma de **gestión, validación y auditoría** de solicitudes de likes de
 Free Fire por UID, con foco en LATAM/Brasil.
 
-> **Estado.** El proyecto envía por una capa de transporte propia con contratos locales (ADR-0007). Garena no publica API oficial: el contrato se documenta por observación del tráfico del propio cliente. Ver `docs/wire/PROVENANCE.md`.
-> ningún servicio de venta de likes. La funcionalidad de envío está
-> deliberadamente desactivada porque opera mediante contratos locales en contracts/ y verificación por observación (ADR-0007)
-> de Garena, ni un proveedor cuyas condiciones de uso permitan esta integración.
-> Ver `docs/RESEARCH.md` para el informe completo y el bloqueo técnico.
->
-> El sistema sí está completo y probado en todo lo demás: validación, límites,
-> deduplicación, auditoría, panel de administración, API y app Android. Está
-> preparado para enchufar un proveedor legítimo el día que exista uno.
+> **Estado.** El proyecto envía por una capa de transporte propia con contratos
+> locales (`contracts/`) y verificación por observación (ADR-0007). Garena no
+> publica API oficial. Cada superficie declara procedencia y evidencia; sin
+> `observado` con evidencia y delta medido, no se cobra.
+> Ver `docs/wire/PROVENANCE.md` y `docs/wire/EVIDENCE.md`.
 
 ## Explorador de perfiles y catálogo (GALAXY)
 

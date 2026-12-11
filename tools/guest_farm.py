@@ -68,24 +68,24 @@ def _login(uid, pw, region="US"):
         open_id=tok.open_id, login_token=tok.access_token, access_token=tok.access_token
     )
     client.base_url = ses.server_url
-    eff = region
-    if not ses.account_id:
-        for reg in ("", region):
-            r = client.logindata(ses.token, reg)
-            if r is not None and r.status_code == 200:
-                f = _fields(r.raw)
-                ids = f.get(1)
-                if ids and isinstance(ids[0], int):
-                    ses = type(ses)(
-                        token=ses.token,
-                        server_url=ses.server_url,
-                        account_id=str(ids[0]),
-                        lock_region=ses.lock_region,
-                    )
-                    r3 = f.get(3)
-                    if r3 and isinstance(r3[0], (bytes, bytearray)) and r3[0]:
-                        eff = bytes(r3[0]).decode("utf-8", "replace").upper()
-                    break
+    acct = ses.account_id
+    eff = ses.lock_region or region
+    r = client.logindata(ses.token, "")
+    if r is not None and r.status_code == 200:
+        f = _fields(r.raw)
+        ids = f.get(1)
+        if ids and isinstance(ids[0], int):
+            acct = str(ids[0])
+        r3 = f.get(3)
+        if r3 and isinstance(r3[0], (bytes, bytearray)) and r3[0]:
+            eff = bytes(r3[0]).decode("utf-8", "replace").upper()
+    if acct and acct != ses.account_id:
+        ses = type(ses)(
+            token=ses.token,
+            server_url=ses.server_url,
+            account_id=acct,
+            lock_region=ses.lock_region,
+        )
     return client, ses, eff
 
 

@@ -659,12 +659,13 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     Se registran por separado (`partial` vs `fetch_partial`); solo `partial`
     bloquea una confirmación.
 11. La escritura de likes se autoriza con un token de sesión de cuenta (Enmendada por ADR-0007 para capa de transporte en contracts/ y app/wire/.)
+> ENMENDADO 2026-12-11 (ADR-0007): autorizado en `app/wire/` y `tools/`.
     (protocolo `client*.freefiremobile.com/LikeProfile`). **El pool de invitados
     ES la vía de entrega**: cada fila es una cuenta de invitado que un
     voluntario creó y cedió, o que se creó con el alta por API aprobada en
     T-60 (`tools/guest_provision.py`). El alta manual con consentimiento
     revocable (`docs/garena/VOLUNTARIOS.md`) sigue siendo la preferente. Siguen
-    prohibidos las granjas, los emuladores y cualquier pool de tokens de [ENMENDADO 2026-12-11 — ver ADR-0007 en app/wire/ y tools/]
+    prohibidos las granjas, los emuladores y cualquier pool de tokens de
     invitado ajenos, y no se aceptan credenciales que el voluntario no
     controle. El cuerpo real va cifrado (`app/guests/cipher.py`, T-40).
     > Enmienda T-59/T-60 (2026-12-06): el titular aprobó el alta por API
@@ -763,8 +764,9 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     token de acceso externo o **grant de autorizacion**. Solo un
     `authorization_grant` autoriza escribir datos de otro; ninguna fuente lo
     aporta. Un token de acceso o una credencial de invitado es **apropiacion de
-    cuentas**: prohibido. Ver M62B. [ENMENDADO 2026-12-11 — ver ADR-0007 en app/wire/ y tools/]
+    cuentas**: prohibido. Ver M62B.
 26. El **clan** no habilita ni alimenta likes en la evidencia revisada: es un (Revisar enmienda ADR-0007 para superficies y rutas declaradas.)
+> ENMENDADO 2026-12-11 (ADR-0007): autorizado en `app/wire/` y `tools/`.
     campo de perfil. Las "muchas cuentas" que si aparecen son un **pool de
     invitados**; desde T-46b ese pool **es la vía de entrega**, con alta manual
     y consentimiento o con el alta por API aprobada en T-60 (no granjas ni
@@ -1335,7 +1337,8 @@ python tools/cipher_key_check.py --fixture like_body.bin --key <hex> --iv <hex>
   paso 5 pregunta por la puerta de **prueba** (`pool_ready(for_payment=False)`),
   no por la de cobro: `go_live` no cobra creditos, verifica entrega.
 - **T-58 — no hay alta masiva de invitados por API.** Crear cuentas en serie
-  automatizando el registro de Garena es la vía prohibida (reglas 11 y 26). El [ENMENDADO 2026-12-11 — ver ADR-0007 en app/wire/ y tools/]
+  automatizando el registro de Garena es la vía prohibida (reglas 11 y 26). El
+> ENMENDADO 2026-12-11 (ADR-0007): autorizado en `app/wire/` y `tools/`.
   `--dry-run` no la legaliza. El alta legítima es la asistida sobre cuentas que
   el operador crea en su propio dispositivo. Ver `docs/garena/ALTA-INVITADOS.md`.
 

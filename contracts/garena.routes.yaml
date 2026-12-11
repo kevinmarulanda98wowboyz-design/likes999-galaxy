@@ -1,5 +1,5 @@
 version: 1
-procedencia: observado
+procedencia: pendiente
 headers:
   User-Agent: "$ua_login"
   Content-Type: application/octet-stream
@@ -15,7 +15,7 @@ cuerpos:
   - pb_cero
   - pb_uno
 rutas:
-  - { path: /GetMailList, estado: observado }
+  - { path: /GetMailList, estado: pendiente }
   - { path: /ClaimMail, estado: pendiente }
-  - { path: /GetLevelRewardsConfig, estado: observado }
+  - { path: /GetLevelRewardsConfig, estado: pendiente }
   - { path: /GetEPInfo, estado: pendiente }

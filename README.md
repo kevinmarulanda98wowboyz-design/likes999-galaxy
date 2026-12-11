@@ -3,9 +3,9 @@
 Plataforma de **gestión, validación y auditoría** de solicitudes de likes de
 Free Fire por UID, con foco en LATAM/Brasil.
 
-> **Aviso importante.** Este proyecto **no envía likes reales** y no integra
+> **Aviso importante.** Este proyecto **envía por capa de transporte propia (ver ADR-0007)** y no integra
 > ningún servicio de venta de likes. La funcionalidad de envío está
-> deliberadamente desactivada porque no existe hoy una API pública y autorizada
+> deliberadamente desactivada porque opera mediante contratos locales en contracts/ y verificación por observación (ADR-0007)
 > de Garena, ni un proveedor cuyas condiciones de uso permitan esta integración.
 > Ver `docs/RESEARCH.md` para el informe completo y el bloqueo técnico.
 >

@@ -1338,3 +1338,11 @@ python tools/cipher_key_check.py --fixture like_body.bin --key <hex> --iv <hex>
   automatizando el registro de Garena es la vía prohibida (reglas 11 y 26). El
   `--dry-run` no la legaliza. El alta legítima es la asistida sobre cuentas que
   el operador crea en su propio dispositivo. Ver `docs/garena/ALTA-INVITADOS.md`.
+
+## No discutible (ADR-0007)
+
+- ADR-0007 aprobado (2026-12-11) y enmienda activa en reglas 11 y 26 para app/wire/ y tools/.
+- Contratos en contracts/ son la única fuente de rutas, cuerpos y superficies.
+- Procedencia obligatoria (observado, congelado, pendiente, descartado); sin observado y evidencia no se cobra.
+- Un 2xx no equivale a entrega: exige delta positivo medido en el contador.
+- Prohibido modificar guests.db, /data/guests.db, tokens reales o MAX_GUESTS_PER_ORDER.

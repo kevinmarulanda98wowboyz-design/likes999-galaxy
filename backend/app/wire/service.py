@@ -33,7 +33,8 @@ except AttributeError:
     cipher = SimpleNamespace(configured=_fallback_configured)
 
 from .contracts import SurfaceContract, load_surface_contracts  # noqa: E402
-from .gate import ChargeDecision, evaluate_charge_gate  # noqa: E402
+from .gate import ChargeDecision, evaluate_charge_gate
+from .quota import Quota  # noqa: E402
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,7 @@ def evaluate_surface_action(
     likes_before: int | None = None,
     likes_after: int | None = None,
     require_cipher: bool = False,
+    quota: Quota | None = None,
 ) -> WireEvaluationResult:
     """Evalúa si una acción sobre la superficie puede confirmarse/cobrarse."""
     cipher_ready = bool(cipher.configured())
@@ -73,10 +75,12 @@ def evaluate_surface_action(
             decision=ChargeDecision(allowed=False, reason="cipher_sin_clave"),
         )
 
+    active_quota = quota if quota is not None else Quota(Path("/tmp/wire_quota"))
     decision = evaluate_charge_gate(
         surface,
         likes_before=likes_before,
         likes_after=likes_after,
+        quota=active_quota,
     )
     return WireEvaluationResult(
         surface_name=surface.name,

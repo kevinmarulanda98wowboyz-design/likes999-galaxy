@@ -658,7 +658,7 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
 10. Parcialidad del *perfil* (faltan secciones) ≠ parcialidad del *contador*.
     Se registran por separado (`partial` vs `fetch_partial`); solo `partial`
     bloquea una confirmación.
-11. La escritura de likes se autoriza con un token de sesión de cuenta
+11. La escritura de likes se autoriza con un token de sesión de cuenta (Enmendada por ADR-0007 para capa de transporte en contracts/ y app/wire/.)
     (protocolo `client*.freefiremobile.com/LikeProfile`). **El pool de invitados
     ES la vía de entrega**: cada fila es una cuenta de invitado que un
     voluntario creó y cedió, o que se creó con el alta por API aprobada en
@@ -764,7 +764,7 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     `authorization_grant` autoriza escribir datos de otro; ninguna fuente lo
     aporta. Un token de acceso o una credencial de invitado es **apropiacion de
     cuentas**: prohibido. Ver M62B.
-26. El **clan** no habilita ni alimenta likes en la evidencia revisada: es un
+26. El **clan** no habilita ni alimenta likes en la evidencia revisada: es un (Revisar enmienda ADR-0007 para superficies y rutas declaradas.)
     campo de perfil. Las "muchas cuentas" que si aparecen son un **pool de
     invitados**; desde T-46b ese pool **es la vía de entrega**, con alta manual
     y consentimiento o con el alta por API aprobada en T-60 (no granjas ni

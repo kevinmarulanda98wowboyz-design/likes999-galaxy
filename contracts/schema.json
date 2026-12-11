@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WireContractSchema",
+  "type": "object",
+  "required": ["version", "procedencia"],
+  "properties": {
+    "version": { "type": "integer", "minimum": 1 },
+    "procedencia": {
+      "type": "string",
+      "enum": ["observado", "congelado", "pendiente", "descartado"]
+    },
+    "rutas": { "type": "array" },
+    "superficies": { "type": "array" }
+  }
+}

@@ -34,7 +34,7 @@ Ninguna de las dos es una integración autorizada. Por tanto:
   visualización** completo y probado, con el envío **desactivado** y un
   **adaptador simulado** para pruebas. La arquitectura de adaptadores permite
   enchufar un proveedor real si algún día aparece uno con ToS compatibles.
-- El envío real contra Garena o contra revendedores de likes **no se implementa
+- El envío real contra Garena o contra revendedores de likes **bloqueo superado por ADR-0007 (condicionado a contrato y evidencia)
   y no se recomienda**, por riesgo de baneo para los UIDs implicados y por
   vulneración de los Términos de Servicio del juego.
 

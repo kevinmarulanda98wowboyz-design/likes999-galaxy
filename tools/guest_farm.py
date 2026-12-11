@@ -178,7 +178,9 @@ def cmd_list(a):
 def cmd_probe(a):
     state = _load(STATE, {})
     ledger = _load(LEDGER, {})
-    print("uid\tlevel\txp\tcanary_before\tcanary_after\tdelta\telegible")
+    canaries = [c.strip() for c in a.canary if c.strip()]
+    today = time.strftime("%Y-%m-%d")
+    print("uid\tlevel\txp\tcanary\tbefore\tafter\tdelta\telegible")
     for uid, pw, region in _accounts():
         if a.uid and uid != a.uid:
             continue
@@ -187,28 +189,38 @@ def cmd_probe(a):
             region = eff
             lv, xp = _self_level(client, ses, region)
             if lv is not None and lv < a.min_level:
-                print(f"{uid}\t{lv}\t{xp}\t-\t-\t-\tskip(<{a.min_level})")
+                print(f"{uid}\t{lv}\t{xp}\t-\t-\t-\t-\tskip(<{a.min_level})")
                 continue
-            pair = f"{uid}->{a.canary}"
-            if pair in ledger:
-                print(f"{uid}\t{lv}\t{xp}\t-\t-\t-\tskip(par usado)")
+            chosen = next((c for c in canaries if f"{uid}->{c}" not in ledger), None)
+            if chosen is None:
+                print(f"{uid}\t{lv}\t{xp}\t-\t-\t-\t-\tskip(sin canario libre)")
                 continue
-            before = _like(client, ses, a.canary, region)
+            before = _like(client, ses, chosen, region)
             if before is None:
-                print(f"{uid}\t{lv}\t{xp}\t-\t-\t-\tERR(canario)")
+                print(f"{uid}\t{lv}\t{xp}\t{chosen}\t-\t-\t-\tERR(canario)")
                 continue
             time.sleep(a.wait)
-            after, _ = _canary_likes(client, ses, a.canary, region)
+            after, _ = _canary_likes(client, ses, chosen, region)
             delta = (after - before) if (after is not None and before is not None) else None
             elig = bool(delta and delta > 0)
-            ledger[pair] = int(time.time())
-            state[uid] = {
-                "level": lv,
-                "xp": xp,
-                "eligible": elig,
-                "probe_at": int(time.time()),
-            }
-            print(f"{uid}\t{lv}\t{xp}\t{before}\t{after}\t{delta}\t{'SI' if elig else 'no'}")
+            now = int(time.time())
+            ledger[f"{uid}->{chosen}"] = now
+            entry = state.setdefault(uid, {})
+            entry.update({"level": lv, "xp": xp, "eligible": elig, "probe_at": now})
+            entry.setdefault("history", []).append(
+                {
+                    "date": today,
+                    "canary": chosen,
+                    "before": before,
+                    "after": after,
+                    "delta": delta,
+                    "eligible": elig,
+                }
+            )
+            print(
+                f"{uid}\t{lv}\t{xp}\t{chosen}\t{before}\t{after}\t{delta}\t"
+                f"{'SI' if elig else 'no'}"
+            )
         except Exception as exc:
             print(f"{uid}\tERR\t{exc}")
     _save(STATE, state)
@@ -232,14 +244,29 @@ def cmd_threshold(a):
     )
 
 
+def cmd_history(a):
+    state = _load(STATE, {})
+    for uid, v in sorted(state.items()):
+        print(
+            f"\n{uid}\tlevel={v.get('level')}\txp={v.get('xp')}\t"
+            f"ultimo={'SI' if v.get('eligible') else 'no'}"
+        )
+        for h in v.get("history", []):
+            print(
+                f"  {h.get('date')}\tcanary={h.get('canary')}\tdelta={h.get('delta')}\t"
+                f"{'SI' if h.get('eligible') else 'no'}"
+            )
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--create", type=int, default=0)
     p.add_argument("--list", action="store_true")
     p.add_argument("--probe", action="store_true")
     p.add_argument("--threshold", action="store_true")
+    p.add_argument("--history", action="store_true")
     p.add_argument("--uid", default="")
-    p.add_argument("--canary", default="")
+    p.add_argument("--canary", nargs="+", default=[])
     p.add_argument("--region", default="US")
     p.add_argument("--min-level", type=int, default=0)
     p.add_argument("--wait", type=int, default=40)
@@ -255,6 +282,8 @@ def main():
         cmd_probe(a)
     elif a.threshold:
         cmd_threshold(a)
+    elif a.history:
+        cmd_history(a)
     else:
         p.print_help()
 

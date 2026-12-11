@@ -1,0 +1,71 @@
+# guest_farm para Termux (IP residencial)
+
+Corre la granja/sonda de **tus propias cuentas** desde el móvil, para que el tráfico salga
+por tu **IP residencial** y no por el VPS (datacenter = bans).
+
+## 1. Crear el bundle (en tu PC o VPS, desde el repo)
+
+```bash
+bash packaging/termux/farm/make_bundle.sh
+# genera ff_farm_termux.zip
+```
+
+## 2. Pasar el zip al móvil
+
+Cópialo por USB, Drive, Telegram, etc. a la carpeta `Download` del teléfono.
+
+## 3. Instalar en Termux
+
+Instala Termux desde **F-Droid** (no Play Store). Luego:
+
+```bash
+pkg update -y && pkg install -y python unzip
+termux-setup-storage
+cd ~/storage/downloads        # o donde esté el zip
+unzip -o ff_farm_termux.zip -d ~/ff_farm
+cd ~/ff_farm
+bash install.sh
+```
+
+`install.sh` instala `pycryptodome httpx pyyaml protobuf` y verifica imports.
+
+## 4. Usar
+
+```bash
+# crear cuentas propias (uid+password)
+bash run.sh --create 10 --region US --pause 3
+
+# ver nivel/XP
+bash run.sh --list
+
+# sonda diaria con 3-4 canarios tuyos (rota automáticamente)
+bash run.sh --probe --canary 449151906 111111111 222222222 --min-level 0 --wait 30
+
+# ver evolución día a día
+bash run.sh --history
+```
+
+Los datos quedan en `~/ff_farm_data/` (`farm.csv`, `eligibility.json`, `ledger.json`).
+
+## 5. Diario automático
+
+Termux no trae cron. Opciones:
+
+- **Bucle simple** (mantén el teléfono despierto):
+  ```bash
+  termux-wake-lock
+  nohup bash -c 'while true; do bash ~/ff_farm/run.sh --probe --canary 449151906 111111111 222222222 --min-level 0 --wait 30 >> ~/ff_farm_data/daily.log 2>&1; sleep 86400; done' &
+  ```
+- **termux-job-scheduler** (requiere la app Termux:Tasker o `termux-job-scheduler`):
+  ```bash
+  pkg install -y termux-job-scheduler
+  termux-job-scheduler --period-ms 86400000 --script ~/ff_farm/run.sh
+  ```
+
+## Avisos
+
+- **IP residencial**: por eso se corre en el móvil. No lo corras desde el VPS.
+- **Guests nivel 1–2**: el login diario rara vez llega al umbral; esto prueba la **antigüedad**.
+- **1 like por par de por vida**: usa **3–4 canarios**; el tool rota y no repite par.
+- **Protection Bypass**: 1 login por cuenta por corrida; espera entre corridas.
+- **Solo cuentas tuyas**: no metas credenciales de terceros.

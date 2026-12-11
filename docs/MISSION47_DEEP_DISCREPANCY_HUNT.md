@@ -1,3 +1,5 @@
+> SUPERADO: "vía prohibida" del token de invitado ya no aplica; ver ADR-0007.
+
 # Misión 47 — Deep discrepancy hunt & counter validation
 
 **Proyecto:** LIKES 999 GALAXY · **Rama:** `feature/galaxy-profile-intelligence`

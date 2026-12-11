@@ -1,3 +1,5 @@
+> ACTUALIZAR: el bot ya traduce a despacho real cuando hay contrato observado.
+
 # Integración con WhatsApp: comando `/like UID`
 
 Diseño de la interfaz de chat para LIKES 999. El bot **no envía likes**: traduce

@@ -1,5 +1,8 @@
 version: 1
-procedencia: pendiente
+procedencia: congelado
+evidence: []
+limite_dia: 20
+region_soportada: [US, BR, SAC, NA]
 headers:
   User-Agent: "$ua_login"
   Content-Type: application/octet-stream

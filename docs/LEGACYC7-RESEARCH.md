@@ -1,3 +1,5 @@
+> SUPERADO: "sigue prohibido integrarlo" → autorizado por ADR-0007.
+
 # Investigación: "LegacyC7" / "Legacy7"
 
 **Fecha de consulta:** 2026-10-27

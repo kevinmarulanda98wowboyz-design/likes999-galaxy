@@ -1,3 +1,5 @@
+> SUPERADO: credenciales incrustadas de invitado ya se usan.
+
 # MISIÓN 55 — LIKES999 MASTER RESEARCH, BUTTON TRACE & CONTROLLED EXPERIMENT
 
 **Proyecto:** LIKES999 GALAXY · **Rama:** `feature/galaxy-profile-intelligence`

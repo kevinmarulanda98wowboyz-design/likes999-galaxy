@@ -1,3 +1,5 @@
+> SUPERADO: ver ADR-0007 y `docs/wire/`.
+
 # LIKES 999 — Informe técnico de investigación
 
 **Fecha de este informe:** 2026-10-27

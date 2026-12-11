@@ -1237,6 +1237,26 @@ implementó, no le escribe pruebas y no la usa en las suyas. Sus objeciones
 siguen en §7 del ADR y no se retiran del registro; si la decisión se revisa,
 el punto de partida es ese §7 y no un resumen.
 
+## Capa de transporte (ADR-0007, aprobado 2026-12-11)
+
+Las reglas 11 y 26 se enmiendan: la automatización de superficies no oficiales
+queda **autorizada** dentro de `backend/app/wire/` (`app/wire/`) y `tools/`, con
+estas condiciones (`docs/adr/ADR-0007-capa-transporte.md`):
+
+1. El contrato se lee de `contracts/`; nunca se hardcodea.
+2. La procedencia se declara (`observado`, `congelado`, `pendiente`). Sin
+   `observado` y evidencia medible (`likes_before < likes_after`), el transporte
+   no cobra ni confirma.
+3. Si una superficie cambia, el contrato se marca `pendiente`; no se parchea a
+   ciegas ni se adivinan campos.
+4. No se guardan credenciales de terceros; el cifrado de payload exige
+   `GARENA_MAIN_KEY` y `GARENA_MAIN_IV` configurados (`fail-closed`).
+5. Se conserva el flujo de ramas `dev` -> PR -> CI verde -> `main` (regla 67),
+   sin tocar `guests.db`, `/data/guests.db`, tokens reales ni
+   `MAX_GUESTS_PER_ORDER`.
+
+Un agente que implemente aquí **no debe re-litigar** la decisión: está en el ADR-0007.
+
 ## Migrar antes de crear (Fase M120)
 
 - **F-M120-1 — `init_db()` corría `create_all` antes que Alembic.** Una

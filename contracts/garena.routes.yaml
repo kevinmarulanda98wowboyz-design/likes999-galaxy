@@ -1,0 +1,21 @@
+version: 1
+procedencia: observado
+headers:
+  User-Agent: "$ua_login"
+  Content-Type: application/octet-stream
+  Authorization: "Bearer $jwt"
+  X-GA: "v1 1"
+  X-GA-SV: "1"
+  ReleaseVersion: "OB55"
+  X-Unity-Version: "2018.4.11f1"
+cuerpos:
+  - vacio
+  - pb_vacio
+  - pb_uid
+  - pb_cero
+  - pb_uno
+rutas:
+  - { path: /GetMailList, estado: observado }
+  - { path: /ClaimMail, estado: pendiente }
+  - { path: /GetLevelRewardsConfig, estado: observado }
+  - { path: /GetEPInfo, estado: pendiente }

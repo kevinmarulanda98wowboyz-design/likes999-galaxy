@@ -1,3 +1,5 @@
-# Esquema de Contratos (ADR-0007)
+# Esquema de Contratos `wire` (ADR-0007)
 
-Los contratos en \`contracts/*.yaml\` deben declarar \`version\` y \`procedencia\` (\`observado\`, \`congelado\`, \`pendiente\`, \`descartado\`), y validarse contra \`contracts/schema.json\`.
+- **Procedencias válidas:** `observado`, `congelado`, `pendiente`, `descartado`.
+- **Puerta (`gate.py`):** exige `procedencia == "observado"`, `habilitado_cobro == true`, `evidencia` no vacía, `limite_dia > 0`, cupo restante en `Quota` y región dentro de `region_soportada` (cuando se declare).
+- **Evidencia:** cada captura requiere `request.curl`, `response.txt` (2xx real) y `meta.yaml` con `sha256`.

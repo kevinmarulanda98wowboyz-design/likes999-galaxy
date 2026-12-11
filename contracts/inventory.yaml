@@ -1,0 +1,9 @@
+version: 1
+updated_at: 2026-12-11
+candidates:
+  - slug: hyperlikesff
+    host: ""
+    metodo: POST
+    url: ""
+    estado: pendiente
+    notas: "Capturar host y URL reales en request.curl con respuesta 2xx antes de promover."

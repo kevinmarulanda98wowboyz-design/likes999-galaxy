@@ -14,7 +14,7 @@ def evaluate_charge_gate(
     *,
     likes_before: int | None = None,
     likes_after: int | None = None,
-    quota: Quota | None = None,
+    quota: Quota,
     region: str | None = None,
 ) -> ChargeDecision:
     if surface.provenance != "observado":
@@ -29,7 +29,7 @@ def evaluate_charge_gate(
         return ChargeDecision(False, "delta_insuficiente")
     if not surface.limite_dia:
         return ChargeDecision(False, "sin_limite_declarado")
-    if quota is not None and quota.remaining(surface.name, surface.limite_dia) == 0:
+    if quota.remaining(surface.name, surface.limite_dia) == 0:
         return ChargeDecision(False, "limite_dia_alcanzado")
     if surface.region_soportada:
         if not region or region.strip().upper() not in [r.upper() for r in surface.region_soportada]:

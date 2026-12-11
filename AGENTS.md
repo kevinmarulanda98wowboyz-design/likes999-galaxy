@@ -658,7 +658,8 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
 10. Parcialidad del *perfil* (faltan secciones) ≠ parcialidad del *contador*.
     Se registran por separado (`partial` vs `fetch_partial`); solo `partial`
     bloquea una confirmación.
-11. La escritura de likes se autoriza con un token de sesión de cuenta (Enmendada por ADR-0007 para capa de transporte en contracts/ y app/wire/.)
+11. La escritura de likes se autoriza con un token de sesión de cuenta
+    (protocolo `client*.freefiremobile.com/LikeProfile`). **El pool de invitados
 > ENMENDADO 2026-12-11 (ADR-0007): autorizado en `app/wire/` y `tools/`.
     (protocolo `client*.freefiremobile.com/LikeProfile`). **El pool de invitados
     ES la vía de entrega**: cada fila es una cuenta de invitado que un
@@ -765,7 +766,7 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     `authorization_grant` autoriza escribir datos de otro; ninguna fuente lo
     aporta. Un token de acceso o una credencial de invitado es **apropiacion de
     cuentas**: prohibido. Ver M62B.
-26. El **clan** no habilita ni alimenta likes en la evidencia revisada: es un (Revisar enmienda ADR-0007 para superficies y rutas declaradas.)
+26. El **clan** no habilita ni alimenta likes en la evidencia revisada: es un
 > ENMENDADO 2026-12-11 (ADR-0007): autorizado en `app/wire/` y `tools/`.
     campo de perfil. Las "muchas cuentas" que si aparecen son un **pool de
     invitados**; desde T-46b ese pool **es la vía de entrega**, con alta manual
@@ -1338,7 +1339,6 @@ python tools/cipher_key_check.py --fixture like_body.bin --key <hex> --iv <hex>
   no por la de cobro: `go_live` no cobra creditos, verifica entrega.
 - **T-58 — no hay alta masiva de invitados por API.** Crear cuentas en serie
   automatizando el registro de Garena es la vía prohibida (reglas 11 y 26). El
-> ENMENDADO 2026-12-11 (ADR-0007): autorizado en `app/wire/` y `tools/`.
   `--dry-run` no la legaliza. El alta legítima es la asistida sobre cuentas que
   el operador crea en su propio dispositivo. Ver `docs/garena/ALTA-INVITADOS.md`.
 

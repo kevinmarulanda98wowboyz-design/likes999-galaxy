@@ -74,8 +74,11 @@ Todos los endpoints de vinculación exigen sesión GRIID y CSRF.
 {"refresh_token": "<refresh_token de Supabase>"}
 ```
 
-Supabase valida y rota el token. Se guarda **el nuevo**; si Supabase no rota, se
-conserva el entrante. Respuesta `{"ok": true, "rotado": true}`. Errores:
+También acepta el JSON completo de `localStorage` (`sb-…-auth-token`); el
+backend extrae `refresh_token` antes de canjearlo. Supabase puede emitir
+refresh tokens opacos de 12 caracteres, así que el mínimo es 8, no 20. Supabase
+valida y rota el token. Se guarda **el nuevo**; si Supabase no rota, se conserva
+el entrante. Respuesta `{"ok": true, "rotado": true}`. Errores:
 `400 refresh_invalido`, `429 limite_intentos`, `503 sin_anon_key`.
 
 `POST /api/v1/public/like/link/google` acepta un `id_token` de Google:

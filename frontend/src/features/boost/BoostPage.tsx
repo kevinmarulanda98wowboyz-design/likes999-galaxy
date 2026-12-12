@@ -232,17 +232,17 @@ function PublicLikeCard() {
                     likesffx.com/auth
                   </a>{" "}
                   con Google. Abre DevTools → Application → Local Storage → la
-                  clave <code>sb-…-auth-token</code> y copia su{" "}
-                  <code>refresh_token</code>.
+                  clave <code>sb-…-auth-token</code> y copia el valor completo
+                  (o solo su <code>refresh_token</code>).
                 </p>
                 <label className={styles.field}>
-                  <span>Token de sesión</span>
+                  <span>Token o sesión de likesffx</span>
                   <input
                     className={styles.input}
                     type="password"
                     autoComplete="off"
                     spellCheck={false}
-                    placeholder="refresh_token"
+                    placeholder="refresh_token o JSON de sb-…-auth-token"
                     value={token}
                     onChange={(event) => setToken(event.target.value)}
                   />

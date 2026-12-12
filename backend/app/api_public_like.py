@@ -15,6 +15,7 @@ en memoria del proceso.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import logging
 import os
 import threading
@@ -63,8 +64,8 @@ class LinkIn(BaseModel):
 
 
 class RefreshIn(BaseModel):
-    # Supabase puede emitir refresh tokens opacos de 12 caracteres; no son JWT.
-    refresh_token: str = Field(min_length=8, max_length=8192)
+    # Acepta el refresh opaco o el JSON completo de ``sb-…-auth-token``.
+    refresh_token: str = Field(min_length=8, max_length=16384)
 
 
 class GoogleIn(BaseModel):
@@ -91,6 +92,33 @@ def _user_creds() -> UserCreds:
         return UserCreds.from_env()
     except UserCredsError as exc:
         raise _error(503, exc.code or "creds_error") from exc
+
+
+def _refresh_value(raw: str) -> str:
+    """Extrae el refresh de un token pegado o del JSON de localStorage."""
+    value = str(raw or "").strip()
+    if not value.startswith("{"):
+        return value
+    try:
+        payload = json.loads(value)
+    except ValueError:
+        return value
+    if not isinstance(payload, dict):
+        return value
+    direct = payload.get("refresh_token")
+    if isinstance(direct, str) and direct.strip():
+        return direct.strip()
+    for key, nested in payload.items():
+        if not str(key).endswith("-auth-token") or not isinstance(nested, str):
+            continue
+        try:
+            session = json.loads(nested)
+        except ValueError:
+            continue
+        token = session.get("refresh_token") if isinstance(session, dict) else None
+        if isinstance(token, str) and token.strip():
+            return token.strip()
+    return value
 
 
 def _auth_grant(
@@ -377,14 +405,17 @@ def link_refresh(
     anon = public["anon_key"]
     if not anon:
         raise _error(503, "sin_anon_key")
+    token = _refresh_value(body.refresh_token)
+    if len(token) < 8:
+        raise _error(400, "refresh_invalido")
     status, payload = _auth_grant(
         "refresh_token",
-        {"refresh_token": body.refresh_token},
+        {"refresh_token": token},
         anon,
         public["supabase_url"],
     )
     _raise_grant_error(status, "refresh_invalido")
-    rotated = _save_session(auth, payload, body.refresh_token)
+    rotated = _save_session(auth, payload, token)
     return {
         "ok": True,
         "vinculado": True,

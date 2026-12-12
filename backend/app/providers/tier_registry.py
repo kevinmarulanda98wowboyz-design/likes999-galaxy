@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -183,10 +184,25 @@ def _build_likeff(
     missing.extend(_garena_meter_missing(env))
     if missing:
         return None, tuple(missing)
+    vault = _vault(env)
+    try:
+        device_id = vault.get_device_id("likeff")
+    except Exception:
+        # Sin LIKES999_WIRE_VAULT_KEY el vault usa una clave efimera: no se
+        # puede leer lo que escribio otro proceso. Se usa uno nuevo.
+        device_id = ""
+    if not device_id:
+        device_id = uuid.uuid4().hex
+        persisted = True
+        try:
+            vault.put_device_id("likeff", device_id)
+        except Exception:
+            persisted = False
     adapter = LikeFFAdapter(
         anon,
         measure,
         authorization_reference=spec.authorization_reference,
+        device_id=device_id,
     )
     return adapter, ()
 

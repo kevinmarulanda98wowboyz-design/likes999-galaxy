@@ -148,3 +148,20 @@ def test_likeff_requires_garena_baseline_before_writing():
         assert res.status == "sin_baseline"
 
     asyncio.run(_run())
+
+
+def test_likeff_device_id_persists_in_vault(tmp_path):
+    from cryptography.fernet import Fernet
+
+    from app.providers.tier_registry import build_entries
+
+    env = {
+        "LIKESFF_LIKEOFF_ANON": "anon-no-real",
+        "GARENA_MAIN_KEY": "dummy",
+        "GARENA_MAIN_IV": "dummy",
+        "LIKES999_WIRE_VAULT_KEY": Fernet.generate_key().decode("ascii"),
+        "LIKES999_WIRE_VAULT": str(tmp_path / "vault.json"),
+    }
+    first = next(e for e in build_entries(env=env) if e.spec.name == "likeff")
+    second = next(e for e in build_entries(env=env) if e.spec.name == "likeff")
+    assert first.adapter._provider.device_id == second.adapter._provider.device_id

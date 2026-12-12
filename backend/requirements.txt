@@ -29,3 +29,6 @@ cryptography>=42
 # puro Python, compatible con 3.13, y su API de descriptores es estable. No se
 # instala protoc ni grpcio-tools; la clase se construye desde el descriptor.
 protobuf==5.29.5
+
+# likesffx usa curl_cffi con impersonate=chrome para el transporte.
+curl_cffi>=0.7

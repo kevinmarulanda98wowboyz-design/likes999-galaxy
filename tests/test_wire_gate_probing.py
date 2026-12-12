@@ -47,6 +47,11 @@ class WireGateProbingTests(unittest.TestCase):
         self.assertFalse(decision.allowed)
         self.assertEqual(decision.reason, "sin_host_url")
 
+    def test_dispatch_requires_quota(self) -> None:
+        decision = allow_dispatch(_surface(), region="US")
+        self.assertFalse(decision.allowed)
+        self.assertEqual(decision.reason, "sin_quota")
+
     def test_dispatch_requires_region_and_limit(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             quota = self._quota(tmp)
@@ -85,10 +90,21 @@ class WireGateProbingTests(unittest.TestCase):
                 allow_charge(with_ev, region="US", quota=quota, delta=1).allowed
             )
 
-    def test_charge_accepts_before_after(self) -> None:
+    def test_charge_requires_billing_enabled(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             decision = allow_charge(
                 _surface(provenance="observado", evidence=("ev",)),
+                region="US",
+                quota=self._quota(tmp),
+                delta=5,
+            )
+        self.assertFalse(decision.allowed)
+        self.assertEqual(decision.reason, "cobro_deshabilitado")
+
+    def test_charge_accepts_before_after(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            decision = allow_charge(
+                _surface(provenance="observado", billing_enabled=True, evidence=("ev",)),
                 region="US",
                 quota=self._quota(tmp),
                 likes_before=10,

@@ -133,8 +133,9 @@ class LikeFFAdapter:
         measure: MeasureFn | None,
         *,
         authorization_reference: str = "",
+        device_id: str = "",
     ) -> None:
-        self._provider = LikeFFProvider(anon_key)
+        self._provider = LikeFFProvider(anon_key, device_id=device_id or None)
         self._measure = measure
         self.authorization_reference = authorization_reference
 

@@ -66,6 +66,7 @@ class WireVault:
             data = {}
         data.setdefault("turnstile", [])
         data.setdefault("refresh_tokens", {})
+        data.setdefault("device_ids", {})
         return data
 
     def _save(self) -> None:
@@ -155,6 +156,19 @@ class WireVault:
     def get_refresh_token(self, name: str) -> str:
         with self._lock:
             value = self._data["refresh_tokens"].get(str(name or "").strip(), "")
+        return self._dec(value) if value else ""
+
+    def put_device_id(self, name: str, device_id: str) -> None:
+        name = str(name or "").strip()
+        if not name or not str(device_id or "").strip():
+            raise ValueError("name y device_id son obligatorios")
+        with self._lock:
+            self._data["device_ids"][name] = self._enc(str(device_id))
+            self._save()
+
+    def get_device_id(self, name: str) -> str:
+        with self._lock:
+            value = self._data["device_ids"].get(str(name or "").strip(), "")
         return self._dec(value) if value else ""
 
 

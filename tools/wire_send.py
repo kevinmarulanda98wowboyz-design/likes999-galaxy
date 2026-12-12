@@ -18,12 +18,14 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 from app.guests import garena, login, register
 from app.providers.tier_registry import build_entries
 from app.wire.contracts import load_surface_contracts
 from app.wire.gate import allow_dispatch
+from app.wire.quota import Quota
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONTRACT = os.path.join(REPO_ROOT, "contracts", "mirror.surfaces.yaml")
@@ -31,7 +33,7 @@ CONTRACT = os.path.join(REPO_ROOT, "contracts", "mirror.surfaces.yaml")
 
 def _args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--provider", required=True, help="limitelike, likesff o likesffx")
+    parser.add_argument("--provider", required=True, help="likeff, limitelike, likesff o likesffx")
     parser.add_argument("--uid", default=os.environ.get("WIRE_UID", ""))
     parser.add_argument("--region", default=os.environ.get("WIRE_REGION", "US"))
     parser.add_argument("--token", default=os.environ.get("WIRE_ACCESS_TOKEN", ""))
@@ -90,7 +92,13 @@ def main() -> int:
     except (OSError, StopIteration):
         print(f"superficie no declarada: {args.provider}", file=sys.stderr)
         return 2
-    gate = allow_dispatch(surface, mode=args.mode, region=region)
+    state_home = os.environ.get("LIKES999_STATE_HOME") or tempfile.gettempdir()
+    gate = allow_dispatch(
+        surface,
+        mode=args.mode,
+        region=region,
+        quota=Quota(Path(state_home) / "wire-quota"),
+    )
     if not gate.allowed:
         print(f"despacho bloqueado: {gate.reason}", file=sys.stderr)
         return 4

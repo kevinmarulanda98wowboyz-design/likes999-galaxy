@@ -51,7 +51,9 @@ def allow_dispatch(
         return ChargeDecision(False, "region_no_soportada")
     if not surface.limite_dia:
         return ChargeDecision(False, "sin_limite_declarado")
-    if quota is not None and quota.remaining(surface.name, surface.limite_dia) == 0:
+    if quota is None:
+        return ChargeDecision(False, "sin_quota")
+    if quota.remaining(surface.name, surface.limite_dia) == 0:
         return ChargeDecision(False, "limite_dia_alcanzado")
     if surface.auth != "none":
         if vault is None or not vault.valid(surface.auth, surface.name):
@@ -80,6 +82,8 @@ def allow_charge(
         return dispatch
     if surface.provenance != "observado":
         return ChargeDecision(False, f"procedencia_{surface.provenance}")
+    if not surface.billing_enabled:
+        return ChargeDecision(False, "cobro_deshabilitado")
     if not surface.evidence:
         return ChargeDecision(False, "sin_evidencia")
     if delta is None and likes_before is not None and likes_after is not None:
@@ -119,7 +123,9 @@ def evaluate_charge_gate(
         return ChargeDecision(False, "delta_insuficiente")
     if not surface.limite_dia:
         return ChargeDecision(False, "sin_limite_declarado")
-    if quota is not None and quota.remaining(surface.name, surface.limite_dia) == 0:
+    if quota is None:
+        return ChargeDecision(False, "sin_quota")
+    if quota.remaining(surface.name, surface.limite_dia) == 0:
         return ChargeDecision(False, "limite_dia_alcanzado")
     if surface.region_soportada:
         if not region or region.strip().upper() not in [

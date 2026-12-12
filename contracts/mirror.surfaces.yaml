@@ -38,6 +38,6 @@ superficies:
     metodo: POST
     url: https://likesffx.com/api/likes/send
     evidencia: []
-    limite_dia: 20
+    limite_dia: 1
     region_soportada: [US, BR, SAC, NA]
     requiere: [LIKESFFX_SUPABASE_ANON_KEY, LIKESFFX_REFRESH_TOKEN, LIKESFFX_TURNSTILE_TOKEN]

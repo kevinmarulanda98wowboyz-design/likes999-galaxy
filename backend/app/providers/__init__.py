@@ -40,6 +40,7 @@ from .native import (
 )
 from .profile import (
     FAILED_STATUSES,
+    MeterProfileResolver,
     OfflineCatalogResolver,
     ProfileResolver,
     ProfileResult,
@@ -282,19 +283,23 @@ def reset_resolvers_for_tests() -> None:
     _RESOLVERS.clear()
     register_resolver(OfflineCatalogResolver())
     register_resolver(RemoteProfileResolver())
+    register_resolver(MeterProfileResolver())
 
 
 # Default resolver registry: offline catalog is active unless configured
 # otherwise. The remote resolver is present but unconfigured, so it reports
-# INDETERMINADA rather than making any network call.
+# INDETERMINADA rather than making any network call. The meter resolver only
+# reads an existing ``~/.ff_meter.json``.
 register_resolver(OfflineCatalogResolver())
 register_resolver(RemoteProfileResolver())
+register_resolver(MeterProfileResolver())
 
 __all__ = [
     "CounterReading",
     "DispatchResult",
     "FAILED_STATUSES",
     "LikeProvider",
+    "MeterProfileResolver",
     "OfflineCatalogResolver",
     "ProfileResolver",
     "ProfileResult",

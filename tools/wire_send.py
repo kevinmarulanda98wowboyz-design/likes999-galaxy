@@ -46,7 +46,7 @@ def _args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--refresh-meter",
         action="store_true",
-        help="Acuna un medidor nuevo antes de enviar (requiere GARENA_MAIN_KEY/IV)",
+        help="Deshabilitado por T-58: importa un medidor existente con --from-curl",
     )
     parser.add_argument("--dry-run", action="store_true", help="Valida sin enviar ni medir")
     parser.add_argument(

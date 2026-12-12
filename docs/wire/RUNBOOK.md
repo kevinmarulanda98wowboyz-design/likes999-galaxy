@@ -84,9 +84,18 @@ PYTHONPATH=backend python tools/wire_send.py --provider likesffx \
 ```
 
 `wire_send.py` también lee `~/.ff_meter.json` cuando faltan
-`WIRE_ACCESS_TOKEN`/`WIRE_OPEN_ID`. `--refresh-meter` acuña un medidor nuevo
-antes del envío; `--dry-run` valida superficie, puerta y credenciales sin
-enviar ni medir.
+`WIRE_ACCESS_TOKEN`/`WIRE_OPEN_ID`. `--refresh-meter` está deshabilitado por
+T-58: no crea invitados. Importa un medidor existente con
+`tools/harvest/meter.py --from-curl` o coloca el JSON en `~/.ff_meter.json`.
+`--dry-run` valida superficie, puerta y credenciales sin enviar ni medir.
+
+### Resolver `meter` para la API
+
+Con `LIKES999_PROFILE_RESOLVER=meter`, `POST /api/providers/tiers/route` mide
+con el medidor existente (`~/.ff_meter.json` o `LIKES999_METER_FILE`) usando la
+región solicitada. El resolver solo lee: no llama a `oauth.register_guest`, no
+crea invitados y no resuelve Turnstile. Si falta el token, la región o el
+contador, devuelve `None` y el adaptador falla cerrado.
 
 El token de Turnstile no se genera ni se evade desde este repositorio: debe
 venir de una sesión legítima del titular de la cuenta. Los envíos reales solo

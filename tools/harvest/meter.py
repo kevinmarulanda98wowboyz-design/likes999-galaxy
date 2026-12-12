@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Acuna un token de medidor con un guest propio y lo guarda 0600.
+"""Importa un token de medidor existente y lo guarda 0600.
 
 Uso:
-    PYTHONPATH=backend python tools/harvest/meter.py --region US --out ~/.ff_meter.json
     PYTHONPATH=backend python tools/harvest/meter.py --from-curl cap.txt --out ~/.ff_meter.json
 
-Requiere GARENA_CLIENT_SECRET, GARENA_MAIN_KEY y GARENA_MAIN_IV. El token se
-usa solo para leer el perfil publico antes y despues del like; no se imprime.
+T-58: este modulo NO registra invitados. El medidor debe venir de una sesion
+ya existente (captura de curl o ``~/.ff_meter.json``). El token se usa solo
+para leer el perfil publico antes y despues del like; no se imprime.
 """
 from __future__ import annotations
 
@@ -21,9 +21,6 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT / "backend") not in sys.path:
     sys.path.insert(0, str(ROOT / "backend"))
 
-from app.guests import oauth  # noqa: E402
-from app.guests.garena import GarenaClient  # noqa: E402
-
 
 def from_curl(text: str) -> dict:
     token = re.search(r"Bearer\s+(eyJ[A-Za-z0-9_.-]{40,})", text)
@@ -33,22 +30,15 @@ def from_curl(text: str) -> dict:
 
 
 def mint(region: str) -> dict:
-    uid, password = oauth.register_guest()
-    token = oauth.grant_token(uid=uid, password=password)
-    client = GarenaClient()
-    session = client.major_login(
-        open_id=token.open_id,
-        login_token=token.access_token,
-        access_token=token.access_token,
+    """Deshabilitado por T-58: el medidor no crea invitados.
+
+    Se conserva el nombre para que los llamadores fallen con un mensaje claro
+    en vez de intentar registrar cuentas automaticamente.
+    """
+    raise SystemExit(
+        "T-58: meter no registra invitados. Usa --from-curl con una sesion "
+        "existente o un ~/.ff_meter.json ya acunado."
     )
-    return {
-        "uid": uid,
-        "password": password,
-        "access_token": session.token,
-        "open_id": token.open_id,
-        "server_url": session.server_url,
-        "region": (session.lock_region or region).upper(),
-    }
 
 
 def main() -> int:

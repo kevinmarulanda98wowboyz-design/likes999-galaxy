@@ -401,8 +401,16 @@ def resolver_measure(uid: str, region: str) -> int | None:
     """
     from . import active_resolver
 
+    resolver = active_resolver()
+    likes_for = getattr(resolver, "likes_for", None)
+    if callable(likes_for):
+        try:
+            likes = likes_for(str(uid), str(region))
+        except Exception:
+            return None
+        return int(likes) if likes is not None else None
     try:
-        result = active_resolver().resolve(str(uid))
+        result = resolver.resolve(str(uid))
     except Exception:
         return None
     if not result.likes_verified or result.likes is None:

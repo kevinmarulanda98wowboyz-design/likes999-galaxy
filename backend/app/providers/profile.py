@@ -26,10 +26,16 @@ Design rules enforced here
 from __future__ import annotations
 
 import abc
+import json
+import os
 from dataclasses import dataclass, field
 from enum import Enum
+from pathlib import Path
+from typing import Callable
 
 from .region_map import group_is_ambiguous, regions_in_group
+
+DEFAULT_METER_PATH = Path.home() / ".ff_meter.json"
 
 
 class ResolutionStatus(str, Enum):
@@ -229,6 +235,114 @@ class OfflineCatalogResolver(ProfileResolver):
             detail=f"Perfil encontrado en el cluster '{cluster.lower()}'.",
             likes_verified=True,
             raw={"cluster": cluster},
+        )
+
+
+def load_meter(path: str | Path | None = None) -> dict:
+    """Carga el medidor existente; nunca crea cuentas ni imprime el token."""
+    raw = str(path or os.environ.get("LIKES999_METER_FILE") or DEFAULT_METER_PATH).strip()
+    try:
+        data = json.loads(Path(raw).expanduser().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def meter_likes(
+    uid: str,
+    region: str,
+    *,
+    meter_path: str | Path | None = None,
+    client_factory: Callable[[], object] | None = None,
+) -> int | None:
+    """Lee likes con un token de medidor ya existente.
+
+    No llama a ``oauth.register_guest`` ni crea invitados. Si falta el token,
+    el login falla o el perfil no trae contador, devuelve ``None`` para que el
+    llamador falle cerrado.
+    """
+    meter = load_meter(meter_path)
+    token = str(meter.get("access_token") or "").strip()
+    open_id = str(meter.get("open_id") or "").strip()
+    if not token or not open_id:
+        return None
+
+    from ..guests import garena, register
+
+    client = client_factory() if client_factory is not None else garena.GarenaClient()
+    server_url = str(meter.get("server_url") or "").strip()
+    if server_url:
+        client.base_url = server_url
+    try:
+        session = client.major_login(
+            open_id=open_id,
+            login_token=token,
+            access_token=token,
+        )
+        response = client.read_profile(str(uid), str(region), access_token=session.token)
+    except Exception:
+        return None
+    return register.decode_likes(getattr(response, "raw", b""))
+
+
+class MeterProfileResolver(ProfileResolver):
+    """Resolver de solo lectura sobre ``~/.ff_meter.json``.
+
+    Reutiliza el token del medidor; no registra invitados ni resuelve captchas.
+    ``likes_for`` permite al pipeline medir la región solicitada, aunque el
+    medidor se haya acuñado en otra.
+    """
+
+    key = "meter"
+    display_name = "Medidor Garena (token existente)"
+    version = "1.0.0"
+    supports_region_detection = False
+    is_remote = True
+    is_authoritative = False
+
+    def __init__(
+        self,
+        meter_path: str | Path | None = None,
+        *,
+        client_factory: Callable[[], object] | None = None,
+    ) -> None:
+        self._meter_path = meter_path
+        self._client_factory = client_factory
+
+    def likes_for(self, uid: str, region: str) -> int | None:
+        return meter_likes(
+            uid,
+            region,
+            meter_path=self._meter_path,
+            client_factory=self._client_factory,
+        )
+
+    def resolve(self, uid: str) -> ProfileResult:
+        meter = load_meter(self._meter_path)
+        region = str(meter.get("region") or "").strip().upper()
+        if not region:
+            return ProfileResult(
+                uid=uid,
+                status=ResolutionStatus.INDETERMINADA,
+                source=f"{self.key}:{self.version}",
+                detail="El medidor no declara region.",
+            )
+        likes = self.likes_for(uid, region)
+        if likes is None:
+            return ProfileResult(
+                uid=uid,
+                status=ResolutionStatus.INDETERMINADA,
+                source=f"{self.key}:{self.version}",
+                detail="El medidor no pudo leer el perfil.",
+            )
+        return ProfileResult(
+            uid=uid,
+            status=ResolutionStatus.RESUELTA,
+            region=region,
+            likes=likes,
+            source=f"{self.key}:{self.version}",
+            detail="Contador leido con el medidor Garena.",
+            likes_verified=True,
         )
 
 

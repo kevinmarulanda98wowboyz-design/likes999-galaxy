@@ -1,6 +1,62 @@
 # RUNBOOK — Capa de Transporte (ADR-0007)
 
 Documento operativo para la capa de transporte y superficies no oficiales bajo ADR-0007.
+
 - Sin credenciales de terceros; el operador aporta UID y región.
 - Sin estado `observado` y evidencia registrada, no se habilita cobro ni confirmación.
 - Cambios de superficie pasan a `pendiente` antes de cualquier nueva promoción.
+- Tier B usa la credencial del usuario final; Tier C exige la clave del tercero.
+- Un 2xx **no** confirma. Solo un delta medido en un contador independiente.
+
+## Uso Tier B con baseline/delta propio
+
+Con una credencial Garena propia (token y open_id del usuario), el CLI mide el
+perfil antes y después y solo devuelve `ok` si `likes_after > likes_before`:
+
+```bash
+WIRE_ACCESS_TOKEN='<TOKEN_REDACTADO>' WIRE_OPEN_ID='<OPEN_ID>' \
+  WIRE_UID=449151906 WIRE_REGION=US \
+  PYTHONPATH=backend python tools/wire_send.py --provider limitelike
+```
+
+El code de LimiteLike se pasa en `LIMITELIKE_CODE`; para `likesff` y `likesffx`
+se usan sus variables de `.env.example`. Sin medidor Garena
+(`GARENA_MAIN_KEY`/`GARENA_MAIN_IV`) el comando falla cerrado y no envía. La API equivalente es
+`POST /api/providers/tiers/route` con `{uid, region, operation_id}`.
+
+## Verificación de `hyperlikesff` (UID 449151906, US)
+
+La clave y el token nunca se escriben en el repositorio. Use los marcadores
+`<TOKEN_REDACTADO>`, `{access_token}`, `{refresh_token}`, `{uid}`, `{region}`,
+`{target_uid}`.
+
+1. **Baseline independiente** (lectura del perfil, sin enviar like). Con una
+   sesión propia de Garena:
+   ```bash
+   PYTHONPATH=backend:. python tools/ff_probe.py \
+     --token '<TOKEN_REDACTADO>' --open-id '<OPEN_ID>' \
+     --uid 449151906 --region US --dry
+   ```
+   Anote `profile antes: ... likes=<N>`.
+2. **Llamada real 2xx** al proveedor Tier C:
+   ```bash
+   curl -sS -o /tmp/hyperlikesff.json -w '%{http_code}\n' \
+     'https://hyperlikesff.com/api/v1/like?key=<TOKEN_REDACTADO>&target=449151906&region=US'
+   ```
+   Guarde el código y el JSON **sin** la clave; `likes_antes`/`likes_despues`
+   de la respuesta son solo `reported`, no confirmación.
+3. **Después independiente** (misma sesión, 5-30 s después):
+   ```bash
+   PYTHONPATH=backend:. python tools/ff_probe.py \
+     --token '<TOKEN_REDACTADO>' --open-id '<OPEN_ID>' \
+     --uid 449151906 --region US --dry
+   ```
+   Anote `profile despues: ... likes=<M>`.
+4. **Promoción:** solo si el paso 2 devolvió `2xx` **y** `M > N`. Entonces
+   registre `verificado_en` y el delta en
+   `docs/wire/evidence/hyperlikesff/2026-12-11/README.md` y `meta.yaml`.
+   `config/garena.yaml` gobierna los endpoints de Garena, no este proveedor:
+   no lo use para fingir una verificación de hyperlikesff. Si más adelante se
+   añade una fila de proveedor, exija `procedencia: observado` y
+   `verificado_en` no vacío. Si `M == N`, `M < N` o falta el `2xx`, deje
+   `verificado_en: ""` y el cobro sigue bloqueado.

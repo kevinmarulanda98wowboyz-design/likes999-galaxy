@@ -1,11 +1,21 @@
 """Cargador y validador de contratos de transporte (ADR-0007)."""
 from __future__ import annotations
+
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-VALID_PROVENANCE = ("observado", "congelado", "pendiente")
+VALID_PROVENANCE = ("observado", "congelado", "probing", "pendiente", "descartado")
+VALID_AUTH = (
+    "none",
+    "firebase_idtoken",
+    "firebase_idtoken_user",
+    "supabase_jwt",
+    "garena_code",
+)
+VALID_TITULARIDAD = ("propietario", "operador", "tercero")
 Q = chr(39) + chr(34)
+
 
 @dataclass(frozen=True)
 class SurfaceContract:
@@ -15,9 +25,23 @@ class SurfaceContract:
     evidence: tuple[str, ...] = field(default_factory=tuple)
     limite_dia: int | None = None
     region_soportada: tuple[str, ...] = field(default_factory=tuple)
+    host: str = ""
+    url: str = ""
+    method: str = ""
+    auth: str = "none"
+    titularidad: str = "tercero"
+    sha256: tuple[str, ...] = field(default_factory=tuple)
 
     def can_charge(self) -> bool:
-        return bool(self.provenance == "observado" and self.billing_enabled and self.evidence and self.limite_dia)
+        return bool(
+            self.provenance == "observado"
+            and self.billing_enabled
+            and self.evidence
+            and self.limite_dia
+            and self.host
+            and self.url
+        )
+
 
 def _split_list(val: str) -> list[str]:
     s = val.strip()
@@ -27,8 +51,14 @@ def _split_list(val: str) -> list[str]:
     c = s.strip(Q)
     return [c] if c else []
 
+
 def _parse_surfaces_yaml(raw_text: str) -> dict[str, Any]:
-    data: dict[str, Any] = {"version": 1, "procedencia_por_defecto": "pendiente", "env_prefix": "MIRROR_", "superficies": []}
+    data: dict[str, Any] = {
+        "version": 1,
+        "procedencia_por_defecto": "pendiente",
+        "env_prefix": "MIRROR_",
+        "superficies": [],
+    }
     cur: dict[str, Any] | None = None
     lst: str | None = None
     for raw_line in raw_text.splitlines():
@@ -43,17 +73,35 @@ def _parse_surfaces_yaml(raw_text: str) -> dict[str, Any]:
             data[k] = int(v) if v.isdigit() else v
         elif indent == 0 and st == "superficies:":
             cur, lst = None, None
-        elif st.startswith("- nombre:"):
-            cur = {"nombre": st.split(":", 1)[1].strip().strip(Q), "procedencia": data.get("procedencia_por_defecto", "pendiente"), "habilitado_cobro": False, "evidencia": [], "limite_dia": None, "region_soportada": []}
+        elif st.startswith("- nombre:") or st.startswith("- name:"):
+            _, _, value = st[2:].partition(":")
+            cur = {
+                "name": value.strip().strip(Q),
+                "host": "",
+                "url": "",
+                "method": "",
+                "auth": "none",
+                "titularidad": "tercero",
+                "procedencia": data.get("procedencia_por_defecto", "pendiente"),
+                "habilitado_cobro": False,
+                "evidencia": [],
+                "sha256": [],
+                "limite_dia": None,
+                "region_soportada": [],
+            }
             data["superficies"].append(cur)
             lst = None
         elif cur is not None:
             if st in ("evidencia: []", "evidence: []"):
                 cur["evidencia"], lst = [], None
+            elif st == "sha256: []":
+                cur["sha256"], lst = [], None
             elif st in ("region_soportada: []", "regions: []"):
                 cur["region_soportada"], lst = [], None
             elif st in ("evidencia:", "evidence:"):
                 cur["evidencia"], lst = [], "evidencia"
+            elif st == "sha256:":
+                cur["sha256"], lst = [], "sha256"
             elif st in ("region_soportada:", "regions:"):
                 cur["region_soportada"], lst = [], "region_soportada"
             elif lst is not None and st.startswith("- "):
@@ -65,10 +113,15 @@ def _parse_surfaces_yaml(raw_text: str) -> dict[str, Any]:
                 k, v = [p.strip() for p in st.split(":", 1)]
                 if k in ("region_soportada", "regions") and v.startswith("["):
                     cur["region_soportada"] = _split_list(v)
+                elif k == "sha256" and v.startswith("["):
+                    cur["sha256"] = _split_list(v)
                 else:
                     vc = v.strip(Q)
-                    cur[k] = vc.lower() == "true" if vc.lower() in ("true", "false") else (int(vc) if vc.isdigit() else vc)
+                    cur[k] = vc.lower() == "true" if vc.lower() in ("true", "false") else (
+                        int(vc) if vc.isdigit() else vc
+                    )
     return data
+
 
 def load_surface_contracts(contract_path: Path) -> list[SurfaceContract]:
     if not contract_path.exists():
@@ -77,6 +130,7 @@ def load_surface_contracts(contract_path: Path) -> list[SurfaceContract]:
     loaded: dict[str, Any]
     try:
         import yaml  # type: ignore[import-not-found]
+
         y = yaml.safe_load(raw)
         loaded = y if isinstance(y, dict) else _parse_surfaces_yaml(raw)
     except Exception:
@@ -109,5 +163,31 @@ def load_surface_contracts(contract_path: Path) -> list[SurfaceContract]:
         regs = _split_list(rr) if isinstance(rr, str) else [str(r).strip().upper() for r in rr if str(r).strip()]
         if prov == "observado" and not ev:
             enabled = False
-        out.append(SurfaceContract(name=name, provenance=prov, billing_enabled=enabled, evidence=ev, limite_dia=lim, region_soportada=tuple(dict.fromkeys(regs))))
+        sha_raw = item.get("sha256") or []
+        if isinstance(sha_raw, str):
+            sha_raw = [sha_raw]
+        sha = tuple(str(x).strip() for x in sha_raw if str(x).strip())
+        auth = str(item.get("auth") or "none").strip().lower()
+        if auth not in VALID_AUTH:
+            auth = "none"
+        titularidad = str(item.get("titularidad") or "tercero").strip().lower()
+        if titularidad not in VALID_TITULARIDAD:
+            titularidad = "tercero"
+        method = str(item.get("method") or item.get("metodo") or "").strip().upper()
+        out.append(
+            SurfaceContract(
+                name=name,
+                provenance=prov,
+                billing_enabled=enabled,
+                evidence=ev,
+                limite_dia=lim,
+                region_soportada=tuple(dict.fromkeys(regs)),
+                host=str(item.get("host") or "").strip(),
+                url=str(item.get("url") or "").strip(),
+                method=method,
+                auth=auth,
+                titularidad=titularidad,
+                sha256=sha,
+            )
+        )
     return out

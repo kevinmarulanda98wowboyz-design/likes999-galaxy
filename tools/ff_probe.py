@@ -63,6 +63,16 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="imprime uid,token,refresh,open_id,region en una linea",
     )
+    parser.add_argument(
+        "--evidence-root",
+        default="",
+        help="si se indica, guarda request/response/meta de la sonda bajo esta raíz",
+    )
+    parser.add_argument(
+        "--surface",
+        default="",
+        help="nombre de superficie para la evidencia (p.ej. native)",
+    )
     return parser.parse_args(argv)
 
 
@@ -234,15 +244,46 @@ def main(argv: list[str] | None = None) -> int:
         time.sleep(5)
     after = client.read_profile(target_uid, region, access_token=jwt)
     likes_after = register.decode_likes(getattr(after, "raw", b""))
+    delta = (
+        likes_after - likes_before
+        if likes_before is not None and likes_after is not None
+        else None
+    )
     if likes_before is not None and likes_after is not None:
         print(
             f"profile despues: {after.status_code} likes={likes_after} "
-            f"delta={likes_after - likes_before:+d}"
+            f"delta={delta:+d}"
         )
     else:
         print(
             f"profile despues: {after.status_code} likes={_likes(likes_after)} delta=?"
         )
+
+    if args.evidence_root:
+        if not args.surface:
+            print("--evidence-root requiere --surface", file=sys.stderr)
+            return 2
+        from app.wire.evidence import record
+
+        request = (
+            "curl -sS -X POST '<URL_REDACTADA>' "
+            "-H 'Authorization: Bearer <TOKEN_REDACTADO>' "
+            f"--data 'target_uid={target_uid}&region={region}'"
+        )
+        response = (
+            f"HTTP {like.status_code}\n{like.data}\n"
+            f"likes_before={_likes(likes_before)}\nlikes_after={_likes(likes_after)}"
+        )
+        record(
+            args.evidence_root,
+            args.surface,
+            request=request,
+            status=like.status_code,
+            response=response,
+            region=region,
+            delta=delta,
+        )
+        print(f"evidencia: {args.evidence_root}/{args.surface}")
     return 0
 
 

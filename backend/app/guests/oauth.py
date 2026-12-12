@@ -20,10 +20,8 @@ REGISTER_JSON_URL = "https://100067.connect.garena.com/api/v2/oauth/guest:regist
 REGISTER_FORM_URL = "https://ffmconnect.live.gop.garenanow.com/oauth/guest/register"
 GRANT_URL = "https://ffmconnect.live.gop.garenanow.com/oauth/guest/token/grant"
 PASSWORD_CHARSET = "0123456789abcdefghijklmnopqrstuvwxyz!@#$%^&*()"
-#: Client secret publico de la app 100067; override por ``GARENA_CLIENT_SECRET``.
-DEFAULT_CLIENT_SECRET = (
-    "2ee44819e9b4598845141067b281621874d0d5d7af9d8f7e00c1e54715b7d1e3"
-)
+#: Sin secreto embebido: se exige ``GARENA_CLIENT_SECRET`` en el entorno.
+DEFAULT_CLIENT_SECRET = ""
 
 Transport = Callable[[str, bytes, dict[str, str]], tuple[int, bytes]]
 
@@ -59,8 +57,10 @@ def urllib_transport(
     url: str, data: bytes, headers: dict[str, str], timeout: float = 25.0
 ) -> tuple[int, bytes]:
     request = urllib.request.Request(url, data=data, headers=headers, method="POST")
+    if urllib.parse.urlsplit(url).scheme != "https":
+        raise ValueError("oauth transport exige https")
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310
             body = response.read()
             if "gzip" in response.headers.get("Content-Encoding", ""):
                 body = gzip.decompress(body)

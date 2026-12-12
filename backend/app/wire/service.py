@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import os
 import sys
+import tempfile
 from types import SimpleNamespace
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -33,7 +34,7 @@ except AttributeError:
     cipher = SimpleNamespace(configured=_fallback_configured)
 
 from .contracts import SurfaceContract, load_surface_contracts  # noqa: E402
-from .gate import ChargeDecision, evaluate_charge_gate
+from .gate import ChargeDecision, allow_charge, allow_dispatch
 from .quota import Quota  # noqa: E402
 
 
@@ -62,8 +63,11 @@ def evaluate_surface_action(
     likes_after: int | None = None,
     require_cipher: bool = False,
     quota: Quota | None = None,
+    mode: str = "live",
+    region: str | None = None,
+    vault: object | None = None,
 ) -> WireEvaluationResult:
-    """Evalúa si una acción sobre la superficie puede confirmarse/cobrarse."""
+    """Evalúa despacho (``probing``) o cobro (``live``) de una superficie."""
     cipher_ready = bool(cipher.configured())
     surface = get_surface_by_name(contract_path, surface_name)
 
@@ -75,13 +79,26 @@ def evaluate_surface_action(
             decision=ChargeDecision(allowed=False, reason="cipher_sin_clave"),
         )
 
-    active_quota = quota if quota is not None else Quota(Path("/tmp/wire_quota"))
-    decision = evaluate_charge_gate(
-        surface,
-        likes_before=likes_before,
-        likes_after=likes_after,
-        quota=active_quota,
-    )
+    active_quota = quota if quota is not None else Quota(Path(tempfile.gettempdir()) / "wire_quota")
+    if str(mode).strip().lower() in ("probing", "probe", "sonda"):
+        decision = allow_dispatch(
+            surface,
+            mode=mode,
+            quota=active_quota,
+            region=region,
+            vault=vault,
+            likes_before=likes_before,
+            likes_after=likes_after,
+        )
+    else:
+        decision = allow_charge(
+            surface,
+            likes_before=likes_before,
+            likes_after=likes_after,
+            quota=active_quota,
+            region=region,
+            vault=vault,
+        )
     return WireEvaluationResult(
         surface_name=surface.name,
         provenance=surface.provenance,

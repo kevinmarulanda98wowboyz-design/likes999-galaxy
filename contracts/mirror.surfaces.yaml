@@ -1,22 +1,43 @@
 version: 1
 procedencia_por_defecto: pendiente
-env_prefix: MIRROR_
 superficies:
-  - nombre: entrega_web_principal
+  - nombre: likesff
     procedencia: pendiente
     habilitado_cobro: false
+    host: likesff.app
+    metodo: GET
+    url: https://likesff.app/api/LIKE-SITE
     evidencia: []
     limite_dia: 20
     region_soportada: [US, BR, SAC, NA]
-  - nombre: chat_comando_like
+    requiere: [LIKESFF_REFRESH_TOKEN, LIKESFF_WEB_API_KEY]
+  - nombre: limitelike
     procedencia: pendiente
     habilitado_cobro: false
+    host: limitelike.app
+    metodo: POST
+    url: https://limitelike.app/api/enviar
     evidencia: []
     limite_dia: 20
     region_soportada: [US, BR, SAC, NA]
-  - nombre: discord_comando_like
+    requiere: [LIMITELIKE_CODE]
+  - nombre: likeff
     procedencia: pendiente
     habilitado_cobro: false
+    host: lalcekeemliomyugxfvx.supabase.co
+    metodo: POST
+    url: https://lalcekeemliomyugxfvx.supabase.co/functions/v1/free-likes-claim
     evidencia: []
     limite_dia: 20
     region_soportada: [US, BR, SAC, NA]
+    requiere: [LIKESFF_LIKEOFF_ANON]
+  - nombre: likesffx
+    procedencia: pendiente
+    habilitado_cobro: false
+    host: likesffx.com
+    metodo: POST
+    url: https://likesffx.com/api/likes/send
+    evidencia: []
+    limite_dia: 20
+    region_soportada: [US, BR, SAC, NA]
+    requiere: [LIKESFFX_SUPABASE_ANON_KEY, LIKESFFX_REFRESH_TOKEN, LIKESFFX_TURNSTILE_TOKEN]

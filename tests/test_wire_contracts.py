@@ -15,6 +15,7 @@ class WireContractsTests(unittest.TestCase):
     def test_default_pending_and_no_charge(self) -> None:
         surfaces = load_surface_contracts(MIRROR_CONTRACT)
         self.assertGreater(len(surfaces), 0)
+        self.assertTrue({"likesff", "limitelike", "likeff", "likesffx"} <= {s.name for s in surfaces})
         for surface in surfaces:
             self.assertEqual(surface.provenance, "pendiente")
             self.assertFalse(surface.can_charge())

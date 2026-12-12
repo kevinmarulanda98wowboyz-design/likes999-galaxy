@@ -23,3 +23,8 @@ def test_payload_incluye_campos_77_y_99():
     raw = login.encode_login_payload("1", "t")
     assert b"\xea\x04\x01\x34" in raw  # campo 77 = "4"
     assert b"\x9a\x06\x01\x34" in raw  # campo 99 = "4"
+
+
+def test_payload_permite_probar_open_id_type():
+    raw = login.encode_login_payload("1", "t", open_id_type="1")
+    assert b"\xba\x01\x01\x31" in raw  # campo 23 = "1"

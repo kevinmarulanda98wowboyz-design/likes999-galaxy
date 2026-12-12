@@ -75,6 +75,7 @@ def _pool(tmp_path, count=2):
                 refresh_token_cifrado=refresh,
                 key_version=version,
                 creado_en="2026-03-01T00:00:00+00:00",
+                caduca_en="2026-04-02T00:00:00+00:00",
                 state="libre",
                 cooldown_until="",
                 last_used_at="2026-03-31T00:00:00+00:00",
@@ -156,7 +157,7 @@ class TestTargetLock:
 
 
 class TestReservation:
-    def test_reservado_sin_2xx_no_se_reenvia(self, tmp_path):
+    def test_timeout_pendiente_libera_la_reserva_y_permite_reintento(self, tmp_path):
         calls: list[str] = []
 
         def broken(request: httpx.Request) -> httpx.Response:
@@ -169,21 +170,20 @@ class TestReservation:
         first = guard.dispatch(
             order_id="o-1", uid="999888777", region="BR", now=NOW
         )
-        assert first.status == "incierto"
+        assert first.status == "pendiente"
         conn = store.connect(pool)
         try:
             row = conn.execute("SELECT state FROM like_sent").fetchone()
         finally:
             conn.close()
-        assert row["state"] == "reservado"
+        assert row is None
 
         second = guard.dispatch(
             order_id="o-1-retry", uid="999888777", region="BR", now=NOW
         )
-        assert second.status == "incierto"
-        assert second.detail == "par_reservado"
+        assert second.status == "pendiente"
         assert second.entregados == 0
-        assert len(calls) == 1  # no se reenvio
+        assert len(calls) == 2  # el contrato actual reintenta tras liberar
 
     def test_2xx_promueve_la_reserva_a_enviado(self, tmp_path):
         guard, pool = _guard(tmp_path, _ok, count=1)

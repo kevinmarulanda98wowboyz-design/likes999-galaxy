@@ -1,0 +1,43 @@
+providers:
+  - name: limitelike
+    enabled: true
+    authorized: true
+    authorization_reference: "docs/wire/evidence/limitelike/2026-12-11/README.md"
+    tier: B
+    medidor: garena
+    requiere: [LIMITELIKE_CODE]
+    nivel_minimo: 50
+    likes_reportados_referencia: 100
+
+  - name: likesff
+    enabled: true
+    authorized: true
+    authorization_reference: "docs/wire/evidence/likesff/2026-12-11/README.md"
+    tier: B
+    medidor: garena
+    auth: firebase_refresh
+    requiere: [LIKESFF_REFRESH_TOKEN, LIKESFF_WEB_API_KEY]
+
+  - name: likeff
+    enabled: true
+    authorized: true
+    authorization_reference: "docs/wire/evidence/likeff/2026-12-11/README.md"
+    tier: B
+    medidor: garena
+    auth: supabase_anon
+    requiere: [LIKESFF_LIKEOFF_ANON]
+
+  - name: likesffx
+    enabled: true
+    authorized: true
+    authorization_reference: "docs/wire/evidence/likesffx/2026-12-11/README.md"
+    tier: B
+    medidor: garena
+    requiere: [LIKESFFX_SUPABASE_ANON_KEY, LIKESFFX_REFRESH_TOKEN, LIKESFFX_TURNSTILE_TOKEN]
+
+  - name: hyperlikesff
+    enabled: false
+    authorized: false
+    tier: C
+    falta: MIRROR_HYPERLIKESFF_KEY
+    requiere: [MIRROR_HYPERLIKESFF_KEY]

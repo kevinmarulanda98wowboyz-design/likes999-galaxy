@@ -83,6 +83,7 @@ from .plans import get_plan
 from . import public_portal
 from . import views
 from .supply import api as supply_api
+from .providers import api as providers_api
 from .config import settings
 from .db import ApiClient, AuditEvent, CreditLedger, LikeRequest, User, get_session, init_db
 from .dependencies import authenticated_client, licensed_client_context
@@ -213,6 +214,7 @@ app.include_router(webhook_router)
 # GRIID 2.0: API JSON aditiva. Las rutas HTML existentes no se modifican.
 app.include_router(api_v2.router)
 app.include_router(supply_api.router)
+app.include_router(providers_api.router)
 v2_surface.install(app)
 
 # M75: recursos graficos del tema de la consola (emblema, portadas e

@@ -1,9 +1,33 @@
 version: 1
 updated_at: 2026-12-11
 candidates:
-  - slug: hyperlikesff
-    host: ""
-    metodo: POST
-    url: ""
+  - slug: likesff
+    host: likesff.app
+    metodo: GET
+    url: https://likesff.app/api/LIKE-SITE
     estado: pendiente
-    notas: "Capturar host y URL reales en request.curl con respuesta 2xx antes de promover."
+    notas: "Contrato observado; falta captura 2xx y delta Garena antes de promover."
+  - slug: limitelike
+    host: limitelike.app
+    metodo: POST
+    url: https://limitelike.app/api/enviar
+    estado: pendiente
+    notas: "Code SSO de un solo uso; falta baseline/delta real."
+  - slug: likeff
+    host: lalcekeemliomyugxfvx.supabase.co
+    metodo: POST
+    url: https://lalcekeemliomyugxfvx.supabase.co/functions/v1/free-likes-claim
+    estado: pendiente
+    notas: "Anon key del usuario final; free_disabled es estado, no delta."
+  - slug: likesffx
+    host: likesffx.com
+    metodo: POST
+    url: https://likesffx.com/api/likes/send
+    estado: pendiente
+    notas: "Turnstile + Supabase; contrato frágil, sin verificación end-to-end."
+  - slug: hyperlikesff
+    host: hyperlikesff.com
+    metodo: GET
+    url: https://hyperlikesff.com/api/v1/like
+    estado: pendiente
+    notas: "Tier C; la evidencia actual es placeholder y no hay clave autorizada."

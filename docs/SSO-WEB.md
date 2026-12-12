@@ -1,0 +1,121 @@
+# SSO web: code -> token en nuestro backend
+
+Fecha: 2026-12-11. Estado: helper local; `app_id` `100067` y redirect
+`gop100067://auth/` confirmados. Falta un `code` real fresco para decidir si el
+exchange y `MajorLogin` son viables. El `client_secret` es público del cliente
+FF: se trata como configuración, no como secreto privado.
+
+## Objetivo
+
+Que el titular autorice su cuenta en **nuestra** web y que el `code` se canjee
+en **nuestro backend**. El navegador nunca recibe `access_token` ni
+`refresh_token`; solo una cookie de sesión.
+
+## Requisitos que no se pueden inventar
+
+1. `app_id` del cliente Garena.
+2. `redirect_uri` exacto registrado para ese `app_id`.
+3. `client_secret` del cliente, solo en el servidor.
+4. Consentimiento del titular y cuenta nivel 50+.
+5. Revisión de términos de Garena: el `client_secret` del APK identifica a la
+   app, no autoriza automatización ni exime de sus reglas.
+
+## Antes de SSO
+
+Si la cuenta tiene contraseña de Garena, usa el password grant existente
+(`backend/app/guests/oauth.py:grant_token`). SSO es para cuentas vinculadas solo
+a Facebook/Google sin contraseña; no es el canal primario.
+
+## Dos modos
+
+### A. Pegar la URL (sin dominio propio)
+
+- `redirect_uri` es el scheme de la app (`gop100067://auth/`).
+- El usuario autoriza, copia la URL de retorno y la pega en nuestra web.
+- El backend extrae `code`, lo canjea una vez y lo descarta.
+- Ventaja: no hace falta dominio ni callback público.
+- Límite: depende de que el navegador muestre la URL de retorno; no es un
+  callback automático.
+- Mejor variante: `auth_url(..., json_mode=True)` añade `format=json`; Garena
+  devuelve el `code` en el cuerpo y se evita el redirect `gop100067://auth/`.
+  El usuario pega el JSON y `extract_code` lo acepta.
+
+### B. Callback HTTPS (requiere registrar el redirect)
+
+- `redirect_uri` es `https://<dominio>/auth/garena/callback`.
+- `/auth/garena/start` genera `state` y redirige a Garena.
+- `/auth/garena/callback` valida `state`, canjea el `code` y crea sesión.
+- Ventaja: flujo automático.
+- Límite: Garena debe aceptar ese redirect para el `app_id`; no se puede
+  cambiar a nuestro dominio por voluntad propia.
+
+## Flujo servidor
+
+```text
+GET  /auth/garena/start
+  -> state aleatorio, cookie HttpOnly/SameSite=Lax
+  -> 302 a auth_url(app_id, redirect_uri, state)
+
+GET/POST /auth/garena/callback
+  -> valida state
+  -> exchange(code)  # una vez; no se loguea
+  -> guarda refresh_token cifrado por cuenta
+  -> cookie de sesión; redirige a la app
+```
+
+El `code` no se guarda, no se imprime y no se manda a un tercero. El
+`refresh_token` se cifra en disco y se puede revocar.
+
+## Después del token
+
+- Compuerta de nivel (`LIKES_NIVEL_MINIMO`, por defecto 50).
+- `GetPlayerPersonalShow` antes y después; sin delta no hay éxito.
+- Un like por par `(emisor, target)` con ledger.
+- Presupuesto diario y jitter; refresh antes de cada lote.
+- `NOT_VIP` o flag apagado es estado de cuenta, no bug de wire.
+
+## Extracción del APK
+
+Solo inspección estática; no se ejecuta el APK.
+
+1. `unzip -l` para ver `AndroidManifest.xml`, `classes*.dex`, `assets/`,
+   `lib/*/libil2cpp.so` y `global-metadata.dat`.
+2. `strings`/`grep` sobre el manifiesto y las librerías:
+   - `app_id`, `client_id`, `client_secret`
+   - `redirect_uri`, `garena://`, `sso.garena.com`
+   - `100067` u otro id de cliente
+3. Confirmar que el `redirect_uri` pertenece al mismo `app_id`; un code de otro
+   cliente no se puede canjear (`invalid_grant`).
+4. No subir el APK a servicios de terceros; se inspecciona localmente.
+
+## Sonda de decisión
+
+El `code` vive minutos y es de un solo uso. Capturarlo con `Preserve log` en
+DevTools y pasarlo por stdin, nunca por el historial:
+
+```bash
+export GARENA_CLIENT_SECRET='<TOKEN_REDACTADO>'
+export GARENA_SSO_APP_ID=100067
+export GARENA_SSO_REDIRECT='gop100067://auth/'
+PYTHONPATH=backend python tools/sso_probe.py
+```
+
+Si el exchange devuelve `access_token`, `tools/sso_probe.py` muestra solo
+`_keys` (nombres de campos), no valores. Después, con el token ya canjeado:
+
+```bash
+SSO_TOKEN='<TOKEN_REDACTADO>' SSO_UID='<UID>' \
+  PYTHONPATH=backend python tools/sso_login_probe.py
+```
+
+`open_id_type=4` es el valor de invitado. La sonda prueba 1..5 y se detiene en
+el primer JWT. Si los cinco tipos fallan con `BR_GOP_TOKEN_AUTH_FAILED`, el SSO
+no alimenta `MajorLogin` y se documenta como descartado; si todos dan
+`LoginConfigError`, falta endpoint/clave, no es el tipo.
+
+## Pendiente
+
+- Recibir un `code` fresco de una cuenta propia.
+- Decidir con la sonda si SSO es viable; si no, usar LimiteLike con su code.
+- Implementar `/auth/garena/start` y `/auth/garena/callback` con `state`.
+- Probar con una cuenta propia y medir el delta real.

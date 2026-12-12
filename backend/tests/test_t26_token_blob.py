@@ -93,7 +93,7 @@ class FakeClient:
             from app.guests.garena import GarenaAuthError
 
             raise GarenaAuthError("refresh 401")
-        return True
+        return type("R", (), {"data": {"access_token": "NEW-ACCESS"}})()
 
     def send_like(self, access_token, target_uid, region):
         self.send_calls += 1
@@ -195,17 +195,23 @@ class TestWorker:
         assert client.refresh_calls == 0
         assert client.send_calls == 1
 
-    def test_the_blob_refresh_token_is_the_one_used(self, db):
+    def test_the_blob_refresh_token_is_the_one_used(self, db, tmp_path):
         _, conn = db
         blob = json.dumps({"refreshToken": "REFRESH-del-blob", "openId": "100000001"})
         _guest(conn, blob=blob, refresh_token="REFRESH-columna", caduca_en="2026-03-01T11:00:00+00:00")
         client = FakeClient()
+        token_config = tmp_path / "garena-token.yaml"
+        token_config.write_text(
+            "version: 1\nendpoints:\n  refresh:\n    estado: capturado\n    modo: token\n",
+            encoding="utf-8",
+        )
+        client._path = token_config
         worker.GuestPoolWorker(client=client, db_path=db[0]).dispatch(
             order_id="o", target_uid="999", region="BR", now=NOW
         )
         assert client.refresh_tokens == ["REFRESH-del-blob"]
 
-    def test_an_expired_token_without_refresh_is_burned(self, db):
+    def test_an_expired_token_without_refresh_is_revoked(self, db):
         _, conn = db
         _guest(
             conn,
@@ -219,7 +225,22 @@ class TestWorker:
         )
         assert out.status == "fallido"
         assert out.detail == "guests_agotados"
-        assert store.state_of(conn, "100000001") == "quemada"
+        assert store.state_of(conn, "100000001") == "revocada"
+
+    def test_credential_mode_without_password_uses_the_refresh_token(self, db):
+        _, conn = db
+        _guest(
+            conn,
+            caduca_en="2026-03-01T11:00:00+00:00",
+            creado="2026-03-01T00:00:00+00:00",
+        )
+        client = FakeClient()
+        out = worker.GuestPoolWorker(client=client, db_path=db[0]).dispatch(
+            order_id="o", target_uid="999", region="BR", now=NOW
+        )
+        assert client.refresh_tokens == ["REFRESH-columna"]
+        assert out.status == "enviado"
+        assert client.send_calls == 1
 
     def test_a_failed_refresh_burns_the_guest(self, db):
         _, conn = db

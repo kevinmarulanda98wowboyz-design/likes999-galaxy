@@ -4285,7 +4285,7 @@ def tabdock() -> str:
     return bottom_nav(active=_tabdock_active_key())
 
 
-def footer(*, tabdock_bar: bool = True) -> str:
+def footer(*, tabdock_bar: bool = True, note: str | None = None) -> str:
     """Pie compacto: dos renglones como maximo en cualquier ancho.
 
     Antes eran tres bloques apilados (barra social, tarjeta alta del
@@ -4297,7 +4297,15 @@ def footer(*, tabdock_bar: bool = True) -> str:
     ``tabdock_bar=False`` omite la barra cuando la pagina ya la ha montado en
     otro punto del documento. La barra es una sola: no hay una version de
     consola y otra publica que puedan convivir.
+
+    ``note`` sustituye la nota legal por HTML ya escapado. Sirve para paginas
+    cuyo estado real no es "envio simulado", como el envio publico con medidor.
     """
+    note_html = note or (
+        "Envio simulado mientras la puerta de despacho este cerrada. "
+        "Free Fire LATAM y Brasil. "
+        '<a href="/herramientas">Herramientas</a>'
+    )
     return (
         '<footer class="foot"><div class="footin">'
         '<div class="footrow">'
@@ -4305,9 +4313,7 @@ def footer(*, tabdock_bar: bool = True) -> str:
         + developer_html()
         + social_bar_html()
         + "</div>"
-        '<p class="footnote">Envio simulado mientras la puerta de despacho este '
-        'cerrada. Free Fire LATAM y Brasil. '
-        '<a href="/herramientas">Herramientas</a></p>'
+        f'<p class="footnote">{note_html}</p>'
         f'<p class="footcopy">{BRAND.copyright_line}</p>'
         "</div></footer>"
         + (tabdock() if tabdock_bar else "")

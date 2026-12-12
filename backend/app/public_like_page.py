@@ -117,7 +117,12 @@ def page(*, nonce: str, sitekey: str = SITEKEY) -> str:
         + '<button class="btn vio" id="go" type="submit" disabled>Recibir like</button>'
         '<p class="plk-out dim" id="out" role="status" aria-live="polite"></p>'
         "</form></div></div></main>"
-        + chrome.footer(tabdock_bar=False)
+        + chrome.footer(
+            tabdock_bar=False,
+            note="El envío solo se confirma si el medidor observa el like. "
+            "Si falta la credencial operadora o el medidor, la respuesta lo dice. "
+            "Free Fire LATAM y Brasil.",
+        )
         + '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" '
         'async defer></script>'
         + f'<script nonce="{esc(nonce)}">{script}</script>'

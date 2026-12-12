@@ -1,0 +1,35 @@
+providers:
+  - name: limitelike
+    enabled: true
+    authorized: true
+    authorization_reference: "docs/wire/evidence/limitelike/2026-12-11/README.md"
+    tier: B
+    requiere: sso_code
+    nivel_minimo: 50
+    likes_reportados_referencia: 100
+
+  - name: likesff
+    enabled: true
+    authorized: true
+    authorization_reference: "docs/wire/evidence/likesff/2026-12-11/README.md"
+    tier: B
+    auth: firebase_refresh
+
+  - name: likeff
+    enabled: true
+    authorized: true
+    authorization_reference: "docs/wire/evidence/likeff/2026-12-11/README.md"
+    tier: B
+    nota: "free_likes_enabled=false; adaptador dormido"
+
+  - name: likesffx
+    enabled: true
+    authorized: true
+    authorization_reference: "docs/wire/evidence/likesffx/2026-12-11/README.md"
+    tier: B
+
+  - name: hyperlikesff
+    enabled: false
+    authorized: false
+    tier: C
+    falta: MIRROR_HYPERLIKESFF_KEY

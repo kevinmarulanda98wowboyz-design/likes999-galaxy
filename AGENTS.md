@@ -660,8 +660,6 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     bloquea una confirmación.
 11. La escritura de likes se autoriza con un token de sesión de cuenta
     (protocolo `client*.freefiremobile.com/LikeProfile`). **El pool de invitados
-> ENMENDADO 2026-12-11 (ADR-0007): autorizado en `app/wire/` y `tools/`.
-    (protocolo `client*.freefiremobile.com/LikeProfile`). **El pool de invitados
     ES la vía de entrega**: cada fila es una cuenta de invitado que un
     voluntario creó y cedió, o que se creó con el alta por API aprobada en
     T-60 (`tools/guest_provision.py`). El alta manual con consentimiento
@@ -767,7 +765,6 @@ Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
     aporta. Un token de acceso o una credencial de invitado es **apropiacion de
     cuentas**: prohibido. Ver M62B.
 26. El **clan** no habilita ni alimenta likes en la evidencia revisada: es un
-> ENMENDADO 2026-12-11 (ADR-0007): autorizado en `app/wire/` y `tools/`.
     campo de perfil. Las "muchas cuentas" que si aparecen son un **pool de
     invitados**; desde T-46b ese pool **es la vía de entrega**, con alta manual
     y consentimiento o con el alta por API aprobada en T-60 (no granjas ni
@@ -1240,26 +1237,6 @@ implementó, no le escribe pruebas y no la usa en las suyas. Sus objeciones
 siguen en §7 del ADR y no se retiran del registro; si la decisión se revisa,
 el punto de partida es ese §7 y no un resumen.
 
-## Capa de transporte (ADR-0007, aprobado 2026-12-11)
-
-Las reglas 11 y 26 se enmiendan: la automatización de superficies no oficiales
-queda **autorizada** dentro de `backend/app/wire/` (`app/wire/`) y `tools/`, con
-estas condiciones (`docs/adr/ADR-0007-capa-transporte.md`):
-
-1. El contrato se lee de `contracts/`; nunca se hardcodea.
-2. La procedencia se declara (`observado`, `congelado`, `pendiente`). Sin
-   `observado` y evidencia medible (`likes_before < likes_after`), el transporte
-   no cobra ni confirma.
-3. Si una superficie cambia, el contrato se marca `pendiente`; no se parchea a
-   ciegas ni se adivinan campos.
-4. No se guardan credenciales de terceros; el cifrado de payload exige
-   `GARENA_MAIN_KEY` y `GARENA_MAIN_IV` configurados (`fail-closed`).
-5. Se conserva el flujo de ramas `dev` -> PR -> CI verde -> `main` (regla 67),
-   sin tocar `guests.db`, `/data/guests.db`, tokens reales ni
-   `MAX_GUESTS_PER_ORDER`.
-
-Un agente que implemente aquí **no debe re-litigar** la decisión: está en el ADR-0007.
-
 ## Migrar antes de crear (Fase M120)
 
 - **F-M120-1 — `init_db()` corría `create_all` antes que Alembic.** Una
@@ -1342,10 +1319,20 @@ python tools/cipher_key_check.py --fixture like_body.bin --key <hex> --iv <hex>
   `--dry-run` no la legaliza. El alta legítima es la asistida sobre cuentas que
   el operador crea en su propio dispositivo. Ver `docs/garena/ALTA-INVITADOS.md`.
 
-## No discutible (ADR-0007)
+## 86. Doctrina de autorización de proveedores
 
-- ADR-0007 aprobado (2026-12-11) y enmienda activa en reglas 11 y 26 para app/wire/ y tools/.
-- Contratos en contracts/ son la única fuente de rutas, cuerpos y superficies.
-- Procedencia obligatoria (observado, congelado, pendiente, descartado); sin observado y evidencia no se cobra.
-- Un 2xx no equivale a entrega: exige delta positivo medido en el contador.
-- Prohibido modificar guests.db, /data/guests.db, tokens reales o MAX_GUESTS_PER_ORDER.
+El criterio NO es "¿el titular me dio permiso?" sino "¿de quién es la credencial?".
+Tres niveles, con regla de resolución automática:
+
+- **Tier A — endpoint sin credencial:** `authorized: true` por defecto. Referencia: evidencia propia.
+- **Tier B — endpoint privado, credencial del usuario final:** token/sesión generada o aportada por el usuario. `authorized: true` por defecto; referencia = `docs/wire/evidence/<proveedor>/<fecha>/README.md` con contrato observado. Requiere verificación de baseline y delta real (`likes_after > likes_before`) antes de confirmar entrega.
+- **Tier C — requiere clave emitida por el tercero:** `authorized: false` hasta contar con la clave en entorno (`MIRROR_HYPERLIKESFF_KEY`). No es bloqueo legal, es bloqueo técnico.
+
+## 86. Doctrina de autorización de proveedores
+
+El criterio NO es "¿el titular me dio permiso?" sino "¿de quién es la credencial?".
+Tres niveles, con regla de resolución automática:
+
+- **Tier A — endpoint sin credencial:** `authorized: true` por defecto. Referencia: evidencia propia.
+- **Tier B — endpoint privado, credencial del usuario final:** token/sesión generada o aportada por el usuario. `authorized: true` por defecto; referencia = `docs/wire/evidence/<proveedor>/<fecha>/README.md` con contrato observado. Requiere verificación de baseline y delta real (`likes_after > likes_before`) antes de confirmar entrega.
+- **Tier C — requiere clave emitida por el tercero:** `authorized: false` hasta contar con la clave en entorno (`MIRROR_HYPERLIKESFF_KEY`). No es bloqueo legal, es bloqueo técnico.

@@ -127,17 +127,18 @@ class TestWorker:
         conn.commit()
         return conn
 
-    def test_a_row_without_password_is_revoked_not_burned(self, tmp_path, monkeypatch):
+    def test_a_row_without_password_uses_the_refresh_token(self, tmp_path, monkeypatch):
         from app.guests.worker import GuestPoolWorker
 
         path = tmp_path / "guests.db"
         conn = self._row(path)
-        worker = GuestPoolWorker(client=_Client(), db_path=path)
+        client = _Client()
+        worker = GuestPoolWorker(client=client, db_path=path)
         monkeypatch.setattr(worker, "_endpoints", lambda: _endpoints("credencial"))
         outcome = worker._use_guest(conn, "g0001", "order-1", "999999999", "BR", NOW)
-        assert outcome.status == "fallido"
-        assert outcome.detail == "guest:sin_password"
-        assert store.state_of(conn, "g0001") == "revocada"
+        assert outcome.status == "enviado"
+        assert client.calls[0] == ("token", "REFRESH")
+        assert store.state_of(conn, "g0001") != "revocada"
 
     def test_a_row_with_password_refreshes_and_persists_the_token(
         self, tmp_path, monkeypatch

@@ -6,9 +6,10 @@ cerrado. La credencial operadora (refresh token de likesffx) vive solo en el
 entorno del servidor; el token Turnstile lo aporta el navegador en cada envío y
 nunca se guarda.
 
-Deduplicación: un UID puede recibir como máximo un envío confirmado por día UTC.
-El contador se apoya en ``rate_limit_counters`` (persistente y atómico), no en
-memoria del proceso.
+Deduplicación: un UID puede recibir como máximo un envío confirmado por ciclo
+de likesffx. El ciclo reinicia a las 13:00 de America/Sao_Paulo, no a medianoche
+UTC. El contador se apoya en ``rate_limit_counters`` (persistente y atómico), no
+en memoria del proceso.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import threading
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -32,6 +34,8 @@ router = APIRouter(prefix="/api/public", tags=["public"])
 SURFACE = "likesffx"
 DAY_SECONDS = 86_400
 REGIONS = ("US", "BR", "SAC", "NA")
+BRT = ZoneInfo("America/Sao_Paulo")
+CYCLE_RESET_HOUR = 13
 
 #: Un mismo UID no puede tener dos envíos en vuelo en este proceso. El estado
 #: persistente (``rate_limit_counters``) cubre reinicios y otros workers; este
@@ -63,12 +67,31 @@ def _uid_bucket(uid: str) -> str:
     return f"public-like:uid:{uid}"
 
 
-def _seconds_to_utc_midnight(now: dt.datetime | None = None) -> int:
-    moment = now or dt.datetime.now(dt.timezone.utc)
-    tomorrow = (moment + dt.timedelta(days=1)).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
-    return max(1, int((tomorrow - moment).total_seconds()))
+def _cycle_start(moment: dt.datetime | None = None) -> dt.datetime:
+    """Inicio del ciclo de likesffx que contiene ``moment`` (13:00 BRT)."""
+    current = moment or dt.datetime.now(dt.timezone.utc)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=dt.timezone.utc)
+    local = current.astimezone(BRT)
+    start = local.replace(hour=CYCLE_RESET_HOUR, minute=0, second=0, microsecond=0)
+    if local < start:
+        start -= dt.timedelta(days=1)
+    return start
+
+
+def _cycle_start_epoch(moment: dt.datetime | None = None) -> int:
+    return int(_cycle_start(moment).timestamp())
+
+
+def _cycle_day(moment: dt.datetime | None = None) -> str:
+    """Día del ciclo, con el mismo formato que usa ``Quota`` y ``DailyDedup``."""
+    return _cycle_start(moment).astimezone(BRT).strftime("%Y-%m-%d")
+
+
+def _seconds_to_cycle_reset(now: dt.datetime | None = None) -> int:
+    current = now or dt.datetime.now(dt.timezone.utc)
+    next_reset = _cycle_start(current) + dt.timedelta(days=1)
+    return max(1, int((next_reset - current).total_seconds()))
 
 
 def _error(status_code: int, code: str, **extra: object) -> HTTPException:
@@ -76,15 +99,22 @@ def _error(status_code: int, code: str, **extra: object) -> HTTPException:
     detail.update(extra)
     headers = None
     if status_code == 409:
-        retry = _seconds_to_utc_midnight()
+        retry = _seconds_to_cycle_reset()
         detail["retry_after"] = retry
         headers = {"Retry-After": str(retry)}
     return HTTPException(status_code=status_code, detail=detail, headers=headers)
 
 
-def _already_seen(uid: str) -> bool:
+def _already_seen(uid: str, cycle_start: int) -> bool:
     try:
-        return peek(_uid_bucket(uid), window_seconds=DAY_SECONDS) > 0
+        return (
+            peek(
+                _uid_bucket(uid),
+                window_seconds=DAY_SECONDS,
+                window_start=cycle_start,
+            )
+            > 0
+        )
     except Exception:
         # Sin lectura del contador no se puede afirmar que sea duplicado; el
         # candado en proceso y el dedup del pipeline siguen protegiendo.
@@ -106,11 +136,12 @@ def public_like(body: LikeIn, request: Request) -> dict:
             headers={"Retry-After": str(retry)},
         )
 
-    if _already_seen(body.uid):
+    cycle_start = _cycle_start_epoch()
+    cycle_day = _cycle_day()
+    if _already_seen(body.uid, cycle_start):
         raise _error(409, "duplicado_hoy", uid=body.uid)
 
-    day = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
-    key = (body.uid, day)
+    key = (body.uid, cycle_start)
     with _inflight_lock:
         if key in _inflight:
             raise _error(409, "duplicado_hoy", uid=body.uid)
@@ -133,6 +164,8 @@ def public_like(body: LikeIn, request: Request) -> dict:
             mode="probing",
             surface=SURFACE,
             turnstile=body.turnstile_token,
+            quota_today=cycle_day,
+            dedup_day_fn=_cycle_day,
         )
         status = str(result.get("status") or "")
 
@@ -142,7 +175,10 @@ def public_like(body: LikeIn, request: Request) -> dict:
                 raise _error(502, "sin_delta", status=status)
             try:
                 check_and_increment(
-                    _uid_bucket(body.uid), 1, window_seconds=DAY_SECONDS
+                    _uid_bucket(body.uid),
+                    1,
+                    window_seconds=DAY_SECONDS,
+                    window_start=cycle_start,
                 )
             except Exception:
                 logger.warning(

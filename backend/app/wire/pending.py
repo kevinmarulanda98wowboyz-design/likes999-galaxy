@@ -12,7 +12,7 @@ import json
 import threading
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 from .windows import WindowSchedule
 
@@ -145,18 +145,30 @@ class PendingQueue:
 
 
 class DailyDedup:
-    """Marca ``(uid, superficie, día UTC)`` ya despachados."""
+    """Marca ``(uid, superficie, día)`` ya despachados.
 
-    def __init__(self, path: str | Path, *, clock=None, keep_days: int = 3) -> None:
+    El día es UTC por defecto. Un llamador puede aportar ``day_fn`` cuando el
+    proveedor reinicia su ciclo a otra hora (likesffx lo hace a las 13:00 BRT).
+    """
+
+    def __init__(
+        self,
+        path: str | Path,
+        *,
+        clock=None,
+        day_fn: Callable[[dt.datetime], str] | None = None,
+        keep_days: int = 3,
+    ) -> None:
         self.path = Path(path)
         self._clock = clock or _utcnow
+        self._day = day_fn or _day
         self.keep_days = max(1, int(keep_days))
         self._lock = threading.RLock()
         self._data: dict[str, Any] = _load(self.path)
         self._data.setdefault("seen", {})
 
     def _key(self, uid: str, surface: str, moment: dt.datetime) -> str:
-        return f"{_day(moment)}|{str(uid or '').strip()}|{str(surface or '').strip()}"
+        return f"{self._day(moment)}|{str(uid or '').strip()}|{str(surface or '').strip()}"
 
     def seen(
         self,
@@ -184,7 +196,7 @@ class DailyDedup:
         entry = {
             "uid": str(uid or "").strip(),
             "surface": str(surface or "").strip(),
-            "day": _day(moment),
+            "day": self._day(moment),
             "status": str(status or ""),
             "evidence_ref": str(evidence_ref or ""),
             "at": moment.astimezone(dt.timezone.utc).isoformat(),
@@ -196,7 +208,7 @@ class DailyDedup:
         return dict(entry)
 
     def _prune(self, moment: dt.datetime) -> None:
-        cutoff = _day(moment - dt.timedelta(days=self.keep_days))
+        cutoff = self._day(moment - dt.timedelta(days=self.keep_days))
         seen = self._data.get("seen", {})
         if not isinstance(seen, dict):
             self._data["seen"] = {}

@@ -47,6 +47,10 @@ logger = logging.getLogger(__name__)
 #: process agrees on the same window boundaries without coordination.
 WINDOW_SECONDS = 3600
 
+#: Longest window any caller uses. Rows must survive at least this long, not
+#: just one default window, or daily counters would be pruned after an hour.
+MAX_WINDOW_SECONDS = 86_400
+
 #: Minimum seconds between two pruning sweeps in one process.
 PRUNE_INTERVAL_SECONDS = 300
 
@@ -75,7 +79,7 @@ def _maybe_prune(now: float) -> None:
                 text(
                     "DELETE FROM rate_limit_counters WHERE window_start < :cutoff"
                 ),
-                {"cutoff": int(now) - WINDOW_SECONDS},
+                {"cutoff": int(now) - MAX_WINDOW_SECONDS},
             )
             session.commit()
     except Exception:  # pragma: no cover - defensive; a failed sweep is harmless
@@ -148,6 +152,7 @@ def check_and_increment(
     *,
     window_seconds: int = WINDOW_SECONDS,
     now: int | None = None,
+    window_start: int | None = None,
 ) -> tuple[bool, int]:
     """Atomically count one hit in ``bucket`` and report whether it is allowed.
 
@@ -157,6 +162,8 @@ def check_and_increment(
 
     ``now`` (Unix seconds) is injectable so tests can advance the clock
     deterministically instead of sleeping. Production always uses the wall clock.
+    ``window_start`` overrides the epoch-aligned boundary for callers whose day
+    does not start at UTC midnight (for example, likesffx resets at 13:00 BRT).
 
     Raises whatever the database raises: the caller owns the fallback policy.
     """
@@ -164,7 +171,10 @@ def check_and_increment(
         return True, 0
 
     moment = int(time.time()) if now is None else int(now)
-    window_start = (moment // window_seconds) * window_seconds
+    if window_start is None:
+        window_start = (moment // window_seconds) * window_seconds
+    else:
+        window_start = int(window_start)
     with db_module.SessionLocal() as session:
         count = session.execute(
             text(
@@ -194,16 +204,20 @@ def peek(
     *,
     window_seconds: int = WINDOW_SECONDS,
     now: int | None = None,
+    window_start: int | None = None,
 ) -> int:
     """Lectura del contador de la ventana actual, **sin incrementarlo**.
 
     Existe para informar de la cuota restante (T-49). Un fallo de base no debe
     tumbar la pantalla: se propaga al llamador, que decide (la cadena de
     despacho trata "sin lectura" como "cuota desconocida", nunca como "hay
-    cuota").
+    cuota"). ``window_start`` permite ventanas que no empiezan a medianoche UTC.
     """
     moment = int(time.time()) if now is None else int(now)
-    window_start = (moment // window_seconds) * window_seconds
+    if window_start is None:
+        window_start = (moment // window_seconds) * window_seconds
+    else:
+        window_start = int(window_start)
     with db_module.SessionLocal() as session:
         value = session.execute(
             text(

@@ -26,7 +26,7 @@ Respuestas:
 | --- | --- | --- |
 | 200 | — | `{"ok": true, "measured": N}` con `N > 0` |
 | 400 | `region_no_soportada` | Región fuera de US/BR/SAC/NA |
-| 409 | `duplicado_hoy` | Ese UID ya tuvo un envío confirmado hoy (UTC) |
+| 409 | `duplicado_hoy` | Ese UID ya tuvo un envío confirmado en el ciclo actual |
 | 429 | `limite_ip` | Demasiadas escrituras públicas desde la misma IP |
 | 502 | `sin_delta`, `sin_baseline`, `cloudflare_403`… | El proveedor no confirmó entrega |
 | 503 | `sin_adaptador`, `sin_auth`, `ventana_cerrada`… | Falta credencial, medidor o ventana |
@@ -36,13 +36,16 @@ Un 2xx del proveedor por sí solo **no** confirma nada.
 
 ## Deduplicación
 
-- Por UID y día UTC: contador persistente en `rate_limit_counters` con ventana
-  de 86 400 s (alineada a medianoche UTC). No se pierde al reiniciar.
+- Por UID y ciclo de likesffx: contador persistente en `rate_limit_counters`
+  con ventana de 86 400 s que empieza a las **13:00 de America/Sao_Paulo**, no a
+  medianoche UTC. No se pierde al reiniciar.
 - Por IP: `check_public_write`, ventana de una hora.
 - En proceso: un candado evita dos peticiones simultáneas del mismo UID.
 
 El contador de UID se marca **solo después** de un `ok` medido, así que un fallo
-de credencial o de medidor no bloquea el reintento.
+de credencial o de medidor no bloquea el reintento. El `Quota` del pipeline y el
+`DailyDedup` reciben el mismo día de ciclo para no bloquear tres horas de más ni
+liberar tres horas antes.
 
 ## Variables
 
@@ -70,6 +73,26 @@ Si falta `LIKES999_WIRE_VAULT_KEY`, la clave se genera una vez y se guarda en
 `<vault>.key` con permisos `0600`. Así el refresh token rotado sigue siendo
 legible tras un reinicio. En producción conviene fijar la clave por entorno y
 mantener el vault en un volumen persistente.
+
+### Cuenta operadora
+
+`tools/harvest/likesffx_login.py` crea o autentica la cuenta por la API de
+Supabase y guarda email, contraseña y refresh token en un archivo `0600`. La
+clave pública se lee de `--key`, de `LIKESFFX_SUPABASE_ANON_KEY` o del KeyPool.
+
+```bash
+set -a; . .vps/.env; set +a
+python tools/harvest/likesffx_login.py \
+  --email operador@dominio.tld --password '<secreto>' \
+  --out ~/.ff_likesffx.json \
+  --vault /srv/likes999-galaxy/data/wire/vault.json
+```
+
+El archivo local guarda email, contraseña y refresh token con permisos `0600`;
+el vault guarda solo el refresh token cifrado, que es lo que lee el adaptador.
+Si `--signup` no devuelve sesión, la cuenta quedó pendiente de confirmación por
+email. Confírmala y vuelve a ejecutar el login sin `--signup`. No se debe pegar
+el par email/contraseña en el repositorio.
 
 ## Por qué el `dry_run` global no gobierna este endpoint
 

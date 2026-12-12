@@ -8,6 +8,7 @@ router exige baseline y delta medidos.
 
 from __future__ import annotations
 
+import datetime as dt
 import os
 import tempfile
 import uuid
@@ -547,8 +548,10 @@ class TierRegistry:
         windows: WindowSchedule | None = None,
         state_dir: str | Path | None = None,
         quota: Quota | None = None,
+        quota_today: str | None = None,
         vault: WireVault | None = None,
         clock=None,
+        dedup_day_fn: Callable[[dt.datetime], str] | None = None,
     ) -> WirePipeline:
         return WirePipeline(
             self,
@@ -556,8 +559,10 @@ class TierRegistry:
             windows=windows,
             state_dir=state_dir,
             quota=quota,
+            quota_today=quota_today,
             vault=vault,
             clock=clock,
+            dedup_day_fn=dedup_day_fn,
         )
 
     def route(
@@ -569,8 +574,12 @@ class TierRegistry:
         mode: str = "probing",
         surface: str = "",
         turnstile: str = "",
+        quota_today: str | None = None,
+        dedup_day_fn: Callable[[dt.datetime], str] | None = None,
     ) -> dict:
-        return self.pipeline().dispatch(
+        return self.pipeline(
+            quota_today=quota_today, dedup_day_fn=dedup_day_fn
+        ).dispatch(
             uid,
             region,
             operation_id=operation_id,

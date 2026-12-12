@@ -83,6 +83,21 @@ PYTHONPATH=backend python tools/wire_send.py --provider likesffx \
   --uid <UID_PROPIO> --region US --dry-run
 ```
 
+La cuenta operadora se obtiene por la API de Supabase Auth, sin DevTools:
+
+```bash
+set -a; . .vps/.env; set +a
+python tools/harvest/likesffx_login.py \
+  --email <EMAIL_OPERADOR> --password '<SECRETO>' \
+  --out ~/.ff_likesffx.json \
+  --vault /srv/likes999-galaxy/data/wire/vault.json
+```
+
+Guarda email, contraseña y refresh token con permisos `0600`; no los imprime.
+El vault recibe solo el refresh token cifrado y es lo que lee el adaptador. Si
+la cuenta es nueva y Supabase exige confirmar el email, `--signup` no devuelve
+sesión: confirma el correo y repite sin `--signup`.
+
 `wire_send.py` también lee `~/.ff_meter.json` cuando faltan
 `WIRE_ACCESS_TOKEN`/`WIRE_OPEN_ID`. `--refresh-meter` está deshabilitado por
 T-58: no crea invitados. Importa un medidor existente con

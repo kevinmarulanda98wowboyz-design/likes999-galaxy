@@ -20,7 +20,7 @@ import os
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Callable, Protocol
 
 from .contracts import SurfaceContract, load_surface_contracts
 from .evidence import EvidenceError, record
@@ -63,10 +63,12 @@ class WirePipeline:
         windows: WindowSchedule | None = None,
         state_dir: str | Path | None = None,
         quota: Quota | None = None,
+        quota_today: str | None = None,
         vault: Any | None = None,
         router: WireRouter | None = None,
         evidence_root: str | Path | None = None,
         clock=None,
+        dedup_day_fn: Callable[[dt.datetime], str] | None = None,
         cooldown_seconds: int = 24 * 60 * 60,
     ) -> None:
         self.registry = registry
@@ -82,10 +84,12 @@ class WirePipeline:
             or str(Path(tempfile.gettempdir()) / "likes999-wire")
         )
         self.state_dir = root
-        self.quota = quota or Quota(root / "quota")
+        self.quota = quota or Quota(root / "quota", today=quota_today)
         self.vault = vault
         self.queue = PendingQueue(root / "pending.json", clock=self._clock)
-        self.dedup = DailyDedup(root / "dedup.json", clock=self._clock)
+        self.dedup = DailyDedup(
+            root / "dedup.json", clock=self._clock, day_fn=dedup_day_fn
+        )
         self.evidence_root = Path(
             evidence_root or os.environ.get(EVIDENCE_ENV) or (root / "evidence")
         )

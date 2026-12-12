@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import datetime as dt
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -86,6 +88,8 @@ def test_send_uses_client_token_and_marks_uid_for_the_day(client, monkeypatch):
     assert registry.calls[0]["turnstile"] == TOKEN
     assert registry.calls[0]["mode"] == "probing"
     assert registry.calls[0]["surface"] == "likesffx"
+    assert registry.calls[0]["quota_today"] == api_public_like._cycle_day()
+    assert registry.calls[0]["dedup_day_fn"] is api_public_like._cycle_day
 
     second = client.post(
         "/api/v1/public/like",
@@ -146,3 +150,16 @@ def test_invalid_input_is_rejected_before_any_send(client, monkeypatch, payload)
     response = client.post("/api/v1/public/like", json=payload)
     assert response.status_code in (400, 422)
     assert registry.calls == []
+
+
+def test_cycle_resets_at_13_brt_not_utc_midnight():
+    before = dt.datetime(2026, 12, 13, 12, 59, tzinfo=api_public_like.BRT)
+    after = dt.datetime(2026, 12, 13, 13, 0, tzinfo=api_public_like.BRT)
+
+    assert api_public_like._cycle_day(before) == "2026-12-12"
+    assert api_public_like._cycle_day(after) == "2026-12-13"
+    assert api_public_like._cycle_start_epoch(before) == int(
+        dt.datetime(2026, 12, 12, 13, 0, tzinfo=api_public_like.BRT).timestamp()
+    )
+    assert api_public_like._seconds_to_cycle_reset(before) == 60
+    assert api_public_like._seconds_to_cycle_reset(after) == 86_400

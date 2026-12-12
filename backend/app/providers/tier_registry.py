@@ -18,7 +18,7 @@ import yaml
 from cryptography.fernet import Fernet
 
 from ..wire.adapters.likesffx import SITEKEY, LikesFFXAdapter
-from ..wire.adapters.tier_b import LimiteLikeAdapter, LikesFFAdapter
+from ..wire.adapters.tier_b import LikeFFAdapter, LimiteLikeAdapter, LikesFFAdapter
 from ..wire.idempotency import IdempotencyStore
 from ..wire.router import RouterState, TransportAdapter, WireRouter
 from ..wire.vault import WireVault
@@ -116,6 +116,16 @@ def _vault(env: dict[str, str]) -> WireVault:
     return WireVault(path or None, key=key)
 
 
+def _garena_meter_missing(env: dict[str, str]) -> tuple[str, ...]:
+    """El medidor es Garena: sin sus claves de perfil no hay veredicto."""
+    if not (
+        str(env.get("GARENA_MAIN_KEY") or "").strip()
+        and str(env.get("GARENA_MAIN_IV") or "").strip()
+    ):
+        return ("medidor_garena",)
+    return ()
+
+
 def _build_likesff(
     spec: ProviderSpec, env: dict[str, str], measure: MeasureFn | None
 ) -> tuple[TransportAdapter | None, tuple[str, ...]]:
@@ -131,8 +141,7 @@ def _build_likesff(
         )
         if not value
     )
-    if measure is None:
-        missing += ("medidor_independiente",)
+    missing += _garena_meter_missing(env)
     if missing:
         return None, missing
     adapter = LikesFFAdapter(
@@ -149,12 +158,29 @@ def _build_limitelike(
 ) -> tuple[TransportAdapter | None, tuple[str, ...]]:
     code = str(env.get("LIMITELIKE_CODE") or "").strip()
     missing = () if code else ("LIMITELIKE_CODE",)
-    if measure is None:
-        missing += ("medidor_independiente",)
+    missing += _garena_meter_missing(env)
     if missing:
         return None, missing
     adapter = LimiteLikeAdapter(
         lambda: code,
+        measure,
+        authorization_reference=spec.authorization_reference,
+    )
+    return adapter, ()
+
+
+def _build_likeff(
+    spec: ProviderSpec, env: dict[str, str], measure: MeasureFn | None
+) -> tuple[TransportAdapter | None, tuple[str, ...]]:
+    anon = str(env.get("LIKESFF_LIKEOFF_ANON") or "").strip()
+    missing: list[str] = []
+    if not anon:
+        missing.append("LIKESFF_LIKEOFF_ANON")
+    missing.extend(_garena_meter_missing(env))
+    if missing:
+        return None, tuple(missing)
+    adapter = LikeFFAdapter(
+        anon,
         measure,
         authorization_reference=spec.authorization_reference,
     )
@@ -174,8 +200,7 @@ def _build_likesffx(
         missing.append("LIKESFFX_REFRESH_TOKEN")
     if not turnstile:
         missing.append("LIKESFFX_TURNSTILE_TOKEN")
-    if measure is None:
-        missing.append("medidor_independiente")
+    missing.extend(_garena_meter_missing(env))
     if missing:
         return None, tuple(missing)
 
@@ -206,6 +231,7 @@ def build_entries(
     active_env = dict(os.environ if env is None else env)
     entries: list[TierEntry] = []
     builders = {
+        "likeff": _build_likeff,
         "likesff": _build_likesff,
         "limitelike": _build_limitelike,
         "likesffx": _build_likesffx,

@@ -23,8 +23,10 @@ EXCLUDED_PAGES = (
     "/soporte",
     "/buscar",
     "/herramientas",
-    "/v2",
 )
+V2_BUILT = (
+    Path(__file__).resolve().parents[2] / "frontend" / "dist" / "index.html"
+).exists()
 
 
 def test_every_adsense_page_has_the_exact_loader_once(client):
@@ -68,6 +70,10 @@ def test_csp_only_widens_for_the_five_adsense_pages(client):
         assert "pagead2.googlesyndication.com" not in csp, path
 
 
+@pytest.mark.skipif(
+    not V2_BUILT,
+    reason="frontend/dist no compilado; /v2 responde 503 sin upstream local",
+)
 def test_v2_shell_keeps_its_original_csp_without_adsense(client):
     response = client.get("/v2")
     assert response.status_code == 200

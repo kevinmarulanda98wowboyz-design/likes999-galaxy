@@ -80,7 +80,7 @@ providers:
     authorized: true
     authorization_reference: "docs/wire/evidence/likeff/2026-12-11/README.md"
     tier: B
-    nota: "free_likes_enabled=false; adaptador dormido"
+    auth: supabase_anon
   - name: likesffx
     enabled: true
     authorized: true
@@ -95,7 +95,20 @@ providers:
 
 La autorización Tier B no enciende el cobro: `ready_provider_names()` lista los
 candidatos habilitados por doctrina, mientras `ready_adapters()` sigue vacío si
-faltan credenciales o el medidor independiente.
+faltan credenciales o el medidor Garena (`GARENA_MAIN_KEY` + `GARENA_MAIN_IV`).
+
+### Medidor y estados (doctrina)
+
+**El medidor es Garena, no el proveedor.** `GetPlayerPersonalShow` leído con
+nuestro JWT es la medición independiente. El proveedor reporta; Garena dicta:
+`likes_antes`/`likes_despues` del proveedor son datos, y el veredicto solo sale
+del perfil (`likes_after > likes_before`).
+
+- `NOT_VIP` y `free_disabled` son **estado de cuenta/plan**, no fallo de wire.
+- Un `2xx` del proveedor no confirma entrega; sin delta medido el resultado es
+  `no_confirmado`.
+- **Tier B no espera permiso, espera credencial.** `missing` solo debe nombrar
+  la credencial que falta o `medidor_garena`; nunca `medidor_independiente`.
 
 ## Adaptadores y contratos observados
 
@@ -105,6 +118,7 @@ faltan credenciales o el medidor independiente.
 | `GarenaClient` | Garena | `config/garena.yaml`; `register` con 2xx real | 2026-12-10 | `register` verificado; resto capturado/repos |
 | `sso.py` (helper) | Garena SSO | `auth_url` → code → exchange | 2026-12-11 | `app_id` 100067 y redirect `gop100067://auth/` confirmados; `exchange` devuelve `_keys`; falta code real |
 | — | `limitelike` | `/api/verificar` + `/api/enviar` + job | 2026-12-11 | Tier B autorizado; contrato de frontend; falta baseline/delta real |
+| `LikeFFProvider` | `likeff` | `POST /functions/v1/free-likes-claim` con `{player_id, device_id}` | 2026-12-11 | adaptador mínimo; el delta lo dicta Garena |
 | — | `likesff.app` | `/api/LIKE-SITE` | 2026-12-11 | Tier B autorizado; `NOT_VIP`; sin delta |
 | — | `hyperlikesff` | `/api/v1/like` | 2026-12-11 | Tier C; falta `MIRROR_HYPERLIKESFF_KEY` |
 

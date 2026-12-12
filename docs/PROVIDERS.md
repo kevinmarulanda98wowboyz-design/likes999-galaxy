@@ -108,9 +108,9 @@ cumplir **todos** estos puntos, documentados y revisados:
 
 La lista histórica no es la puerta actual. El registro operativo de
 `config/providers.yaml` ya declara cuatro Tier B (`limitelike`, `likesff`,
-`likeff`, `likesffx`) con credencial del usuario y evidencia; `likeff` sigue
-dormido y ninguno confirma cobro sin baseline/delta. `hyperlikesff` sigue Tier C
-por falta de `MIRROR_HYPERLIKESFF_KEY`.
+`likeff`, `likesffx`) con credencial del usuario y evidencia; `likeff` ya tiene
+adaptador mínimo y ninguno confirma cobro sin baseline/delta medido por Garena.
+`hyperlikesff` sigue Tier C por falta de `MIRROR_HYPERLIKESFF_KEY`.
 
 ## Cómo se hace cumplir el contrato (Fase 3)
 

@@ -2,6 +2,7 @@ import asyncio
 from pathlib import Path
 
 from app.providers.firebase_token import get_id_token, clear_token_cache
+from app.providers.likeff import LikeFFProvider
 from app.providers.likesff import LikesFFProvider
 from app.providers.limitelike import LimiteLikeProvider
 
@@ -94,5 +95,56 @@ def test_limitelike_missing_code_and_delta():
         assert res.status == "ok"
         assert res.likes_before == 24411
         assert res.likes_after == 24511
+
+    asyncio.run(_run())
+
+
+def test_likeff_minimal_contract_and_garena_delta():
+    async def _run():
+        calls = []
+
+        async def fake_post(url, payload, headers):
+            calls.append((url, payload, headers))
+            return 200, {"status": "accepted"}
+
+        measures = iter([100, 110])
+        prov = LikeFFProvider(
+            "anon-no-real",
+            post_fn=fake_post,
+            device_id="device-test",
+        )
+        res = await prov.send(
+            "449151906", "US", measure=lambda uid, region: next(measures)
+        )
+        assert res.status == "ok"
+        assert res.likes_before == 100
+        assert res.likes_after == 110
+        assert calls[0][0].endswith("/functions/v1/free-likes-claim")
+        assert calls[0][1] == {"player_id": "449151906", "device_id": "device-test"}
+
+    asyncio.run(_run())
+
+
+def test_likeff_free_disabled_is_state_not_failure():
+    async def _run():
+        async def fake_post(url, payload, headers):
+            return 200, {"status": "failed", "message": "free_disabled"}
+
+        prov = LikeFFProvider("anon-no-real", post_fn=fake_post)
+        res = await prov.send("449151906", "US", baseline=100)
+        assert res.status == "rejected"
+        assert res.reason == "free_disabled"
+
+    asyncio.run(_run())
+
+
+def test_likeff_requires_garena_baseline_before_writing():
+    async def _run():
+        async def fake_post(url, payload, headers):
+            raise AssertionError("no debe enviar sin baseline")
+
+        prov = LikeFFProvider("anon-no-real", post_fn=fake_post)
+        res = await prov.send("449151906", "US")
+        assert res.status == "sin_baseline"
 
     asyncio.run(_run())

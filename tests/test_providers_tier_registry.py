@@ -12,11 +12,12 @@ def test_config_has_tier_b_and_tier_c():
         assert specs[name].tier == "B"
         assert specs[name].authorized is True
         assert specs[name].authorization_reference.startswith("docs/wire/evidence/")
+        assert specs[name].raw["medidor"] == "garena"
     assert specs["hyperlikesff"].tier == "C"
     assert specs["hyperlikesff"].authorized is False
 
 
-def test_tier_b_requires_credentials_and_independent_measure():
+def test_tier_b_requires_credentials_and_garena_meter():
     entries = {
         entry.spec.name: entry
         for entry in build_entries(env={}, measure=lambda uid, region: 1)
@@ -28,6 +29,21 @@ def test_tier_b_requires_credentials_and_independent_measure():
     assert not entries["likesffx"].ready
     assert "LIKESFFX_TURNSTILE_TOKEN" in entries["likesffx"].missing
 
+    credentials_only = {
+        entry.spec.name: entry
+        for entry in build_entries(
+            env={
+                "LIKESFF_REFRESH_TOKEN": "refresh-no-real",
+                "LIKESFF_WEB_API_KEY": "key-no-real",
+                "LIMITELIKE_CODE": "code-no-real",
+                "LIKESFF_LIKEOFF_ANON": "anon-no-real",
+            },
+            measure=lambda uid, region: 1,
+        )
+    }
+    assert "medidor_garena" in credentials_only["likesff"].missing
+    assert "medidor_garena" in credentials_only["limitelike"].missing
+
 
 def test_tier_b_ready_with_credentials_and_measure():
     entries = {
@@ -37,14 +53,19 @@ def test_tier_b_ready_with_credentials_and_measure():
                 "LIKESFF_REFRESH_TOKEN": "refresh-no-real",
                 "LIKESFF_WEB_API_KEY": "key-no-real",
                 "LIMITELIKE_CODE": "code-no-real",
+                "LIKESFF_LIKEOFF_ANON": "anon-no-real",
+                "GARENA_MAIN_KEY": "00" * 16,
+                "GARENA_MAIN_IV": "11" * 16,
             },
             measure=lambda uid, region: 1,
         )
     }
     assert entries["likesff"].ready
     assert entries["limitelike"].ready
+    assert entries["likeff"].ready
     assert entries["likesff"].adapter.authorization_reference.endswith("README.md")
     assert entries["limitelike"].adapter.authorization_reference.endswith("README.md")
+    assert entries["likeff"].adapter.authorization_reference.endswith("README.md")
 
 
 def test_ready_provider_names_reflects_rule_86():
@@ -56,7 +77,7 @@ def test_ready_provider_names_reflects_rule_86():
     assert registry.ready_adapters() == []
 
 
-def test_tier_c_is_never_ready_and_likeff_has_no_adapter():
+def test_tier_c_is_never_ready_and_likeff_requires_its_anon_key():
     entries = {
         entry.spec.name: entry
         for entry in build_entries(env={}, measure=lambda uid, region: 1)
@@ -64,7 +85,8 @@ def test_tier_c_is_never_ready_and_likeff_has_no_adapter():
     assert not entries["hyperlikesff"].ready
     assert "tier_c" in entries["hyperlikesff"].missing
     assert not entries["likeff"].ready
-    assert "adaptador_no_implementado" in entries["likeff"].missing
+    assert "LIKESFF_LIKEOFF_ANON" in entries["likeff"].missing
+    assert "medidor_garena" in entries["likeff"].missing
 
 
 def test_empty_registry_fails_closed_without_network():
@@ -90,6 +112,9 @@ def test_likesff_adapter_maps_measured_delta():
     assert result.evidence_ref == "op-test"
 
 
-def test_likesff_adapter_without_measure_is_not_healthy():
+def test_likesff_adapter_without_measure_is_ready_but_refuses_send():
     adapter = LikesFFAdapter("refresh", "key", None)
-    assert adapter.health() is False
+    assert adapter.health() is True
+    result = adapter.send("449151906", "US")
+    assert result.status == "rejected"
+    assert result.error_code == "sin_medidor"

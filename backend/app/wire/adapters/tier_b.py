@@ -1,8 +1,8 @@
 """Adaptadores Tier B para el router wire.
 
-``likesff`` y ``limitelike`` son async; el router existente es síncrono. Este
-módulo los envuelve sin ocultar el resultado: solo ``ok`` cuando hay baseline y
-delta medidos por el callback independiente.
+``likesff``, ``limitelike`` y ``likeff`` son async; el router existente es
+síncrono. Este módulo los envuelve sin ocultar el resultado: solo ``ok`` cuando
+Garena mide baseline y delta. El proveedor reporta; Garena dicta.
 """
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 from typing import Callable
 
+from ...providers.likeff import LikeFFProvider
 from ...providers.likesff import LikesFFProvider
 from ...providers.limitelike import LimiteLikeProvider
 from ..router import AdapterResult
@@ -54,14 +55,14 @@ class LikesFFAdapter:
         self.authorization_reference = authorization_reference
 
     def health(self) -> bool:
-        return bool(self._provider.is_ready() and self._measure is not None)
+        # La credencial decide si el adaptador existe; el medidor se exige al
+        # enviar. Así el registro no confunde "falta token" con "falta Garena".
+        return self._provider.is_ready()
 
     def send(self, uid: str, region: str, *, operation_id: str = "") -> AdapterResult:
         if self._measure is None:
             return AdapterResult(status="rejected", error_code="sin_medidor")
-        result = _run(
-            self._provider.send(uid, region, measure=self._measure)
-        )
+        result = _run(self._provider.send(uid, region, measure=self._measure))
         measured = _measured(result.likes_before, result.likes_after)
         return AdapterResult(
             reported=result.reported,
@@ -98,14 +99,14 @@ class LimiteLikeAdapter:
         self.authorization_reference = authorization_reference
 
     def health(self) -> bool:
-        return bool(self._provider.is_ready() and self._measure is not None)
+        # La credencial decide si el adaptador existe; el medidor se exige al
+        # enviar. Así el registro no confunde "falta token" con "falta Garena".
+        return self._provider.is_ready()
 
     def send(self, uid: str, region: str, *, operation_id: str = "") -> AdapterResult:
         if self._measure is None:
             return AdapterResult(status="rejected", error_code="sin_medidor")
-        result = _run(
-            self._provider.send(uid, region, measure=self._measure)
-        )
+        result = _run(self._provider.send(uid, region, measure=self._measure))
         measured = _measured(result.likes_before, result.likes_after)
         return AdapterResult(
             reported=result.reported,
@@ -117,4 +118,42 @@ class LimiteLikeAdapter:
         )
 
 
-__all__ = ["LikesFFAdapter", "LimiteLikeAdapter"]
+class LikeFFAdapter:
+    name = "likeff"
+    cost = 1
+    regions: tuple[str, ...] = ("BR", "US", "NA", "SAC")
+    limite_dia = 1
+    tier = "B"
+    authorized = True
+    performs_real_side_effects = True
+
+    def __init__(
+        self,
+        anon_key: str,
+        measure: MeasureFn | None,
+        *,
+        authorization_reference: str = "",
+    ) -> None:
+        self._provider = LikeFFProvider(anon_key)
+        self._measure = measure
+        self.authorization_reference = authorization_reference
+
+    def health(self) -> bool:
+        return self._provider.is_ready()
+
+    def send(self, uid: str, region: str, *, operation_id: str = "") -> AdapterResult:
+        if self._measure is None:
+            return AdapterResult(status="rejected", error_code="sin_medidor")
+        result = _run(self._provider.send(uid, region, measure=self._measure))
+        measured = _measured(result.likes_before, result.likes_after)
+        return AdapterResult(
+            reported=result.reported,
+            measured=measured,
+            evidence_ref=operation_id,
+            status=result.status,
+            error_code="" if result.status == "ok" else result.reason,
+            retryable=result.status == "rejected" and _retryable_reason(result.reason),
+        )
+
+
+__all__ = ["LikeFFAdapter", "LikesFFAdapter", "LimiteLikeAdapter"]

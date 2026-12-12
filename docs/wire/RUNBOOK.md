@@ -20,8 +20,8 @@ WIRE_ACCESS_TOKEN='<TOKEN_REDACTADO>' WIRE_OPEN_ID='<OPEN_ID>' \
 ```
 
 El code de LimiteLike se pasa en `LIMITELIKE_CODE`; para `likesff` y `likesffx`
-se usan sus variables de `.env.example`. Sin medidor independiente el comando
-falla cerrado y no envía. La API equivalente es
+se usan sus variables de `.env.example`. Sin medidor Garena
+(`GARENA_MAIN_KEY`/`GARENA_MAIN_IV`) el comando falla cerrado y no envía. La API equivalente es
 `POST /api/providers/tiers/route` con `{uid, region, operation_id}`.
 
 ## Verificación de `hyperlikesff` (UID 449151906, US)

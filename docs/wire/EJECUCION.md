@@ -1,28 +1,31 @@
 # Ejecución (6 pasos, sin decisiones)
 
-1. Claves AES
-   grep -hE '^GARENA_MAIN_(KEY|IV)=' /srv/likes999-galaxy/.vps/.env
-   # si vacío: ver docs/wire/CLAVES.md (candidatos + verificación)
-2. Verificar claves
-   PYTHONPATH=backend python tools/cipher_key_check.py
-3. Medidor
-   PYTHONPATH=backend python tools/harvest/meter.py --region US --out ~/.ff_meter.json
-4. Pool
-   python tools/harvest/keypool.py add likesffx '<sb_publishable_...>'
+1. Claves AES (en el VPS donde vive .vps/.env; no imprimir secretos en logs públicos)
+   test -f /srv/likes999-galaxy/.vps/.env && echo "env_ok" || echo "sin_vps_env"
+2. Verificar claves (requiere --fixture o --har, --key y --iv)
+   PYTHONPATH=backend python3 tools/cipher_key_check.py \
+     --fixture tests/fixtures/garena_login.bin \
+     --key "${GARENA_MAIN_KEY:?falta GARENA_MAIN_KEY}" \
+     --iv "${GARENA_MAIN_IV:?falta GARENA_MAIN_IV}"
+3. Medidor (sin crear invitados; usando sesión existente vía --from-curl o ~/.ff_meter.json)
+   PYTHONPATH=backend python3 tools/harvest/meter.py \
+     --from-curl "${METER_CURL_FILE:?falta METER_CURL_FILE}" --region US --out ~/.ff_meter.json
+4. Pool (constante pública sb_publishable_...)
+   python3 tools/harvest/keypool.py add likesffx "${LIKESFFX_PUBLISHABLE_KEY:?falta key}"
 5. Puerta (no gasta)
-   python tools/harvest/switch_probe.py --surface likesffx --uid <UID_US> --region US --dry-run
-6. Envío
-   TT=$(python tools/harvest/turnstile.py https://likesffx.com/app)
-   LIKESFFX_TURNSTILE_TOKEN=$TT PYTHONPATH=backend python tools/wire_send.py \
-     --provider likesffx --mode probing --uid <UID_US> --region US
+   python3 tools/harvest/switch_probe.py --surface likesffx --uid "${UID_US:?falta UID_US}" --region US --dry-run
+6. Envío (en entorno con navegador/sesión real y UID concreto)
+   TT=$(python3 tools/harvest/turnstile.py https://likesffx.com/app)
+   LIKESFFX_TURNSTILE_TOKEN="$TT" PYTHONPATH=backend python3 tools/wire_send.py \
+     --provider likesffx --mode probing --uid "${UID_US:?falta UID_US}" --region US
 
 ## Salidas esperadas
-- paso 2: `ok` o el par correcto
+- paso 2: `ok`
 - paso 5: `acepta` | `exige_vip` | `cerrado`
 - paso 6: `{"status":"ok","measured":N}` con N>0
 
 ## Si falla
 - `sin_baseline` → paso 3 (medidor), no el proveedor
-- `cloudflare_403` → token viejo, repetir paso 6
-- `free_disabled` → interruptor de ellos
-- `missing: [...]` → falta ese valor del pool
+- `cloudflare_403` → token viejo o falta sesión de navegador, repetir paso 6
+- `free_disabled` → interruptor del sitio
+- `missing: [...]` → falta ese valor en `~/.ff_keys.json`

@@ -49,22 +49,27 @@ de credencial o de medidor no bloquea el reintento.
 ```dotenv
 LIKESFFX_SUPABASE_ANON_KEY=...
 LIKESFFX_REFRESH_TOKEN=...        # cuenta operadora; rota en cada uso
-LIKES999_WIRE_VAULT_KEY=...       # Fernet estable, obligatorio en producción
+LIKESFFX_ACCOUNT=likesffx         # identidad para el cupo por cuenta
+LIKES999_WIRE_VAULT_KEY=...       # Fernet estable; recomendado en producción
 LIKES999_WIRE_VAULT=/data/wire/vault.json
 LIKES999_WIRE_IDEMPOTENCY=/data/wire/idem.json
 LIKES999_WIRE_STATE_DIR=/data/wire/state
 LIKES999_WIRE_EVIDENCE_DIR=/data/wire/evidence
+LIKES999_KEYPOOL=/data/wire/keys.json
+LIKES999_METER_FILE=/data/wire/meter.json
 GARENA_MAIN_KEY=...
 GARENA_MAIN_IV=...
 LIKES999_PROFILE_RESOLVER=meter   # o un resolver con lectura real
 ```
 
 `LIKESFFX_TURNSTILE_TOKEN` es solo una semilla para la CLI; el endpoint público
-no la necesita.
+no la necesita. La `anon key` pública se lee del KeyPool; el refresh token de la
+cuenta operadora se lee del entorno o del vault.
 
-Sin `LIKES999_WIRE_VAULT_KEY` se usa una clave efímera por proceso: el refresh
-token rotado se pierde y el segundo envío falla. En producción la clave y la
-ruta del vault deben ser estables y persistentes.
+Si falta `LIKES999_WIRE_VAULT_KEY`, la clave se genera una vez y se guarda en
+`<vault>.key` con permisos `0600`. Así el refresh token rotado sigue siendo
+legible tras un reinicio. En producción conviene fijar la clave por entorno y
+mantener el vault en un volumen persistente.
 
 ## Por qué el `dry_run` global no gobierna este endpoint
 
@@ -87,14 +92,16 @@ rechaza, con razón.
 
 ## Limitaciones conocidas (2026-12-12)
 
-- El VPS no tiene hoy `LIKESFFX_*` ni un medidor válido en el contenedor. El
-  endpoint queda desplegado y honesto: responde `sin_adaptador` o `sin_auth`
-  hasta que el operador aporte esas credenciales. No se inventó ninguna.
-- `limite_dia: 1` se aplica por superficie/adaptador, no por cuenta. Con una
-  sola cuenta operadora hay **un despacho al día**; el dedup por UID es una
-  segunda barrera, no un multiplicador. Para atender a más usuarios hay que
-  añadir cuentas operadoras y rotarlas en el registro (no implementado).
-- El medidor de `tools/harvest/meter.py` solo importa una sesión con
-  `--from-curl` (T-58); el importador deja `open_id` vacío y `meter_likes` lo
-  exige. Hasta corregir eso, el medidor no puede confirmar el delta y el
-  endpoint falla cerrado con `sin_baseline`.
+- El VPS no tiene hoy `LIKESFFX_SUPABASE_ANON_KEY` ni `LIKESFFX_REFRESH_TOKEN`,
+  y `/data/wire/meter.json` aún no existe. El endpoint queda desplegado y
+  honesto: responde `sin_adaptador` con la lista de variables faltantes hasta
+  que el operador aporte esas credenciales. No se inventó ninguna.
+- `limite_dia: 1` se aplica por `superficie:cuenta` cuando el adaptador declara
+  `LIKESFFX_ACCOUNT`. Con una sola cuenta operadora sigue habiendo **un
+  despacho al día**; el dedup por UID es una segunda barrera, no un
+  multiplicador. Para atender a más usuarios hay que añadir cuentas operadoras y
+  rotarlas en el registro (no implementado).
+- `tools/harvest/meter.py --from-curl` ya extrae el host y `meter_likes` acepta
+  un JWT de sesión sin `open_id`. `mint()` sigue deshabilitado por T-58: el
+  medidor no registra invitados. Sin un `meter.json` válido el delta no se puede
+  confirmar y el endpoint falla cerrado con `sin_baseline`.

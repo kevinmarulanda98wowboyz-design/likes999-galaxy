@@ -47,6 +47,15 @@ def test_tier_b_ready_with_credentials_and_measure():
     assert entries["limitelike"].adapter.authorization_reference.endswith("README.md")
 
 
+def test_ready_provider_names_reflects_rule_86():
+    registry = TierRegistry.from_config(env={}, measure=None)
+    names = registry.ready_provider_names()
+    assert names == ["limitelike", "likesff", "likeff", "likesffx"]
+    assert "hyperlikesff" not in names
+    # Doctrina no equivale a credenciales: el despacho sigue cerrado.
+    assert registry.ready_adapters() == []
+
+
 def test_tier_c_is_never_ready_and_likeff_has_no_adapter():
     entries = {
         entry.spec.name: entry

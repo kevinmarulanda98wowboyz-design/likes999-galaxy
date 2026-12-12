@@ -446,7 +446,15 @@ class GarenaClient:
 
     def refresh_with_password(self, uid: str, password: str) -> GarenaResponse:
         """T-48: refresco por credenciales (``refresh.modo: credencial``)."""
-        return self._call("refresh", {"uid": uid, "password": password})
+        import os
+
+        secret = str(os.environ.get("GARENA_CLIENT_SECRET") or "").strip()
+        if not secret:
+            raise EndpointTemplateError("refresh: falta GARENA_CLIENT_SECRET")
+        return self._call(
+            "refresh",
+            {"uid": uid, "password": password, "client_secret": secret},
+        )
 
     def send_like(self, access_token: str, target_uid: str, region: str) -> GarenaResponse:
         from . import cipher
@@ -530,6 +538,7 @@ class GarenaClient:
         open_id: str,
         login_token: str,
         access_token: str = "",
+        open_id_type: str | None = None,
     ) -> "login.LoginSession":
         """MajorLogin: cambia ``login_token`` por un JWT de sesión.
 
@@ -545,13 +554,16 @@ class GarenaClient:
         except (EndpointPending, EndpointTemplateError, KeyError) as exc:
             raise login.LoginConfigError(f"endpoint login no usable: {exc}") from exc
 
-        body = login.build_login_request(open_id=open_id, login_token=login_token)
+        type_value = str(open_id_type or login.PLATFORM_VALUE)
+        body = login.build_login_request(
+            open_id=open_id, login_token=login_token, open_id_type=type_value
+        )
         values = {
             "open_id": str(open_id),
-            "open_id_type": login.PLATFORM_VALUE,
+            "open_id_type": type_value,
             "login_token": str(login_token),
-            login.PLATFORM_MARKER: login.PLATFORM_VALUE,
-            "origin_platform_type": login.PLATFORM_VALUE,
+            login.PLATFORM_MARKER: type_value,
+            "origin_platform_type": type_value,
             "access_token": access_token or login_token,
         }
         url = f"{ep.host.rstrip('/')}{ep.path}"

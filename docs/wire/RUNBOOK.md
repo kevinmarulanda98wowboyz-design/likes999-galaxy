@@ -8,6 +8,22 @@ Documento operativo para la capa de transporte y superficies no oficiales bajo A
 - Tier B usa la credencial del usuario final; Tier C exige la clave del tercero.
 - Un 2xx **no** confirma. Solo un delta medido en un contador independiente.
 
+## Uso Tier B con baseline/delta propio
+
+Con una credencial Garena propia (token y open_id del usuario), el CLI mide el
+perfil antes y después y solo devuelve `ok` si `likes_after > likes_before`:
+
+```bash
+WIRE_ACCESS_TOKEN='<TOKEN_REDACTADO>' WIRE_OPEN_ID='<OPEN_ID>' \
+  WIRE_UID=449151906 WIRE_REGION=US \
+  PYTHONPATH=backend python tools/wire_send.py --provider limitelike
+```
+
+El code de LimiteLike se pasa en `LIMITELIKE_CODE`; para `likesff` y `likesffx`
+se usan sus variables de `.env.example`. Sin medidor independiente el comando
+falla cerrado y no envía. La API equivalente es
+`POST /api/providers/tiers/route` con `{uid, region, operation_id}`.
+
 ## Verificación de `hyperlikesff` (UID 449151906, US)
 
 La clave y el token nunca se escriben en el repositorio. Use los marcadores

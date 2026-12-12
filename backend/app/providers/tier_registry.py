@@ -280,6 +280,21 @@ class TierRegistry:
                 return entry
         return None
 
+    def ready_provider_names(self) -> list[str]:
+        """Proveedores habilitados por doctrina (Tier A/B autorizados).
+
+        Es la lista de candidatos que la Regla 86 permite construir; no
+        certifica credenciales ni delta. Para despacho real se usa
+        :meth:`ready_adapters`, que sigue fallando cerrado sin medidor.
+        """
+        return [
+            entry.spec.name
+            for entry in self.entries
+            if entry.spec.enabled
+            and entry.spec.authorized
+            and entry.spec.tier in ("A", "B")
+        ]
+
     def ready_adapters(self) -> list[TransportAdapter]:
         return [entry.adapter for entry in self.entries if entry.ready and entry.adapter]
 

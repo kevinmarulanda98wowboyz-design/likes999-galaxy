@@ -118,3 +118,20 @@ def test_payload_lleva_campo_77():
 
     _client(handler).major_login(open_id="1", login_token="t")
     assert b"\xea\x04\x01\x34" in seen["plain"]
+
+
+def test_open_id_type_configurable():
+    from app.guests import cipher
+
+    seen = {}
+
+    def handler(request):
+        seen["plain"] = cipher.decrypt_cbc(
+            request.content, cipher.main_key(), cipher.main_iv()
+        )
+        return httpx.Response(
+            200, content=login_pb2.LoginRes(token=JWT).SerializeToString()
+        )
+
+    _client(handler).major_login(open_id="1", login_token="t", open_id_type="1")
+    assert b"\xba\x01\x01\x31" in seen["plain"]

@@ -106,9 +106,11 @@ cumplir **todos** estos puntos, documentados y revisados:
 4. Que no dependa de cuentas de terceros ni de granjas de cuentas-bot.
 5. Un mecanismo de **lectura** del contador para poder verificar (antes/después).
 
-Hoy **ningún** candidato de la lista cumple el conjunto. Por eso el registro de
-proveedores (`backend/app/providers/__init__.py`) contiene únicamente
-`simulated`.
+La lista histórica no es la puerta actual. El registro operativo de
+`config/providers.yaml` ya declara cuatro Tier B (`limitelike`, `likesff`,
+`likeff`, `likesffx`) con credencial del usuario y evidencia; `likeff` sigue
+dormido y ninguno confirma cobro sin baseline/delta. `hyperlikesff` sigue Tier C
+por falta de `MIRROR_HYPERLIKESFF_KEY`.
 
 ## Cómo se hace cumplir el contrato (Fase 3)
 

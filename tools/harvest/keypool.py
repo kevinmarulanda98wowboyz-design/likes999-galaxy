@@ -42,6 +42,12 @@ def main(argv: list[str] | None = None) -> int:
     put.add_argument("--value-file", default="")
     put.add_argument("--source", default="")
 
+    add = sub.add_parser("add", help="Alias corto de put para claves públicas")
+    add.add_argument("provider")
+    add.add_argument("value")
+    add.add_argument("--kind", default="anon_key")
+    add.add_argument("--source", default="")
+
     get = sub.add_parser("get", help="Lee una clave (enmascarada por defecto)")
     get.add_argument("--provider", required=True)
     get.add_argument("--kind", required=True)
@@ -78,6 +84,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.value_file:
             value = Path(args.value_file).read_text(encoding="utf-8").strip()
         record = pool.put(args.provider, args.kind, value, source=args.source)
+        print(json.dumps(record.masked(), ensure_ascii=False))
+        return 0
+    if args.command == "add":
+        record = pool.put(args.provider, args.kind, args.value, source=args.source)
         print(json.dumps(record.masked(), ensure_ascii=False))
         return 0
     if args.command == "get":

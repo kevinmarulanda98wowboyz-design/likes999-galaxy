@@ -49,6 +49,25 @@ cualquier ruta dentro del repositorio. Los valores completos de una extracción
 solo se escriben en `drafts/` (ignorado por git). Nunca copie tokens de
 refresco, códigos de proveedor ni sesiones al pool.
 
+En Supabase, `sb_publishable_...` sustituye a la anon key y se envía en el
+header `apikey`. El adaptador la toma del pool como `anon_key`; no hace falta
+pedirla como variable de entorno. `wire_send.py` carga el pool por defecto:
+
+```bash
+python tools/harvest/keypool.py add likesffx 'sb_publishable_...'
+PYTHONPATH=backend python tools/wire_send.py --provider likesffx \
+  --uid <UID_PROPIO> --region US --dry-run
+```
+
+`wire_send.py` también lee `~/.ff_meter.json` cuando faltan
+`WIRE_ACCESS_TOKEN`/`WIRE_OPEN_ID`. `--refresh-meter` acuña un medidor nuevo
+antes del envío; `--dry-run` valida superficie, puerta y credenciales sin
+enviar ni medir.
+
+El token de Turnstile no se genera ni se evade desde este repositorio: debe
+venir de una sesión legítima del titular de la cuenta. Los envíos reales solo
+se permiten con una cuenta propia o con autorización escrita del proveedor.
+
 `config/wire_windows.yaml` define franjas por superficie. Una superficie sin
 configuración se considera abierta para no romper el comportamiento previo; una
 superficie con `cerrada: true` nunca despacha.

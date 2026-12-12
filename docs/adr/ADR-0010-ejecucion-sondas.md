@@ -18,10 +18,24 @@ Estado: aprobado. Fecha: 2026-12-12. Enmienda: T-58, invariante Turnstile.
 ## Enmienda 2026-12-12 — el visitante aporta el captcha
 - `POST /api/v1/public/like` acepta el token Turnstile del navegador del
   visitante y lo pasa tal cual al adaptador. El servidor no resuelve captchas.
-- El servidor usa **una** cuenta operadora (`LIKESFFX_REFRESH_TOKEN`); no hay
-  una cuenta por visitante.
+- El servidor usa **una** cuenta operadora (`LIKESFFX_REFRESH_TOKEN`) como
+  fallback; no hay una cuenta operadora por visitante.
 - El dedup por UID sigue el ciclo de likesffx (13:00 America/Sao_Paulo), no el
   día UTC.
 - `tools/harvest/likesffx_login.py` obtiene el refresh token por Supabase Auth
   con email/contraseña. Si Supabase exige confirmación, la cuenta no sirve hasta
   que el operador confirme el email.
+
+## Enmienda 2026-12-12 — credencial del usuario
+- Un usuario registrado puede vincular **su** cuenta de likesffx desde
+  `Potenciar cuenta`. El backend canjea email/contraseña una vez y guarda solo
+  el refresh token cifrado en `wire_user_creds`; la contraseña no se persiste.
+- El cupo se separa por `likesffx:user:<id>`. Así `limite_dia: 1` es un envío
+  por usuario y ciclo, no un envío global.
+- La cuenta operadora queda como fallback configurable
+  (`LIKES999_PUBLIC_LIKE_FALLBACK=operador|denegar`). `cola` no está implementado.
+- La rotación del refresh token se persiste en la misma operación, bajo un
+  candado por usuario. Dos `401` consecutivos dejan la fila en `needs_relink`.
+- Sigue sin haber solvers: cada usuario resuelve su propio Turnstile.
+- No se toca `guests.db` ni `MAX_GUESTS_PER_ORDER`; la tabla nueva vive en
+  `LIKES999_USER_CREDS_DB`.

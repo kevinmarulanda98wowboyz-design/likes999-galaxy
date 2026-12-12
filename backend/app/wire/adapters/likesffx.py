@@ -109,15 +109,21 @@ class LikesFFXAdapter:
         measure: Callable[[str, str], int | None] | None = None,
         send_url: str | None = None,
         account: str = "",
+        refresh_sink: Callable[[str], None] | None = None,
+        vault_key: str = "likesffx",
     ) -> None:
         self.supabase_url = supabase_url.rstrip("/")
         self.anon_key = str(anon_key or "").strip()
         self.refresh_token = str(refresh_token or "").strip()
-        #: Identidad de la cuenta operadora para el cupo por cuenta. Vacío
-        #: conserva el cupo histórico por superficie.
+        #: Identidad de la cuenta para el cupo por cuenta. Vacío conserva el
+        #: cupo histórico por superficie.
         self.account = str(account or "").strip()
+        #: Destino de la rotación. Las credenciales de usuario viven en su
+        #: propia tabla cifrada, no en el vault compartido del operador.
+        self.refresh_sink = refresh_sink
+        self.vault_key = str(vault_key or "likesffx")
         if not self.refresh_token and vault is not None:
-            self.refresh_token = vault.get_refresh_token("likesffx")
+            self.refresh_token = vault.get_refresh_token(self.vault_key)
         self.transport = transport or _curl_transport
         self.vault = vault
         self.sitekey = sitekey
@@ -208,8 +214,10 @@ class LikesFFXAdapter:
         new_refresh = str(tokens.get("refresh_token") or "").strip()
         if new_refresh:
             self.refresh_token = new_refresh
-            if self.vault is not None:
-                self.vault.put_refresh_token("likesffx", new_refresh)
+            if self.refresh_sink is not None:
+                self.refresh_sink(new_refresh)
+            elif self.vault is not None:
+                self.vault.put_refresh_token(self.vault_key, new_refresh)
 
         token = client_token
         if not token:

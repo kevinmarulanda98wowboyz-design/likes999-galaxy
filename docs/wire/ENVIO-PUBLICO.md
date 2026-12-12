@@ -3,13 +3,22 @@
 ## Qué hace
 
 El visitante escribe su UID, elige la región y resuelve su propio Turnstile en
-el navegador. El backend usa **una sola cuenta operadora** (el refresh token de
-likesffx que vive en el entorno del servidor) para ejecutar el envío. El token
-Turnstile viaja en el cuerpo de la petición, se usa una vez y **no se guarda** en
-el vault ni en disco.
+el navegador. El token Turnstile viaja en el cuerpo de la petición, se usa una
+vez y **no se guarda** en el vault ni en disco.
 
-No hay N cuentas ni N refresh tokens. Si la comunidad crece, se rota la cuenta
-operadora; el widget no cambia.
+Hay dos formas de ejecutar el envío:
+
+1. **Cuenta vinculada (recomendada).** El usuario registrado pega una vez el
+   correo y la contraseña de **su** cuenta de likesffx en `Potenciar cuenta`. El
+   backend canjea esas credenciales por una sesión de Supabase y guarda **solo
+   el refresh token cifrado** en `wire_user_creds`; la contraseña no se guarda.
+   El cupo pasa a ser del usuario (`likesffx:user:<id>`), no del servidor.
+2. **Fallback operador.** Si el usuario no vinculó su cuenta y la política lo
+   permite, se usa la cuenta operadora del servidor. Esa cuenta sigue teniendo
+   `limite_dia: 1`, así que solo cubre un despacho por ciclo.
+
+El registro en GRIID no crea cupo en likesffx. Lo que crea cupo propio es
+vincular una cuenta del proveedor.
 
 ## Contrato
 
@@ -27,12 +36,36 @@ Respuestas:
 | 200 | — | `{"ok": true, "measured": N}` con `N > 0` |
 | 400 | `region_no_soportada` | Región fuera de US/BR/SAC/NA |
 | 409 | `duplicado_hoy` | Ese UID ya tuvo un envío confirmado en el ciclo actual |
+| 409 | `relink_requerido` | La credencial del usuario caducó; debe vincular de nuevo |
 | 429 | `limite_ip` | Demasiadas escrituras públicas desde la misma IP |
 | 502 | `sin_delta`, `sin_baseline`, `cloudflare_403`… | El proveedor no confirmó entrega |
 | 503 | `sin_adaptador`, `sin_auth`, `ventana_cerrada`… | Falta credencial, medidor o ventana |
+| 503 | `sin_cuenta_vinculada` | Fallback `denegar` y el usuario no vinculó cuenta |
+| 401 | `sin_sesion` | Fallback `denegar` y la petición es anónima |
 
 Un `200` exige que el medidor independiente observe `likes_after > likes_before`.
 Un 2xx del proveedor por sí solo **no** confirma nada.
+
+### Vincular la cuenta del usuario
+
+`POST /api/v1/public/like/link` exige sesión GRIID y CSRF:
+
+```json
+{"email": "usuario@dominio.tld", "password": "<contraseña del proveedor>"}
+```
+
+Respuesta `{"ok": true, "vinculado": true, "provider": "likesffx"}`. El backend
+no devuelve ni registra la contraseña; solo persiste el refresh token cifrado.
+Errores: `400 credencial_invalida`, `429 limite_intentos`, `503 sin_anon_key`.
+
+`GET /api/v1/public/like/status` exige sesión y devuelve:
+
+```json
+{"vinculado": true, "estado": "activo", "relink_requerido": false,
+ "fallback": "operador", "fallback_operador": true, "fallback_implementado": true}
+```
+
+Estados: `activo`, `sin_cuenta`, `needs_relink`, `revocado`.
 
 ## Deduplicación
 
@@ -55,6 +88,9 @@ LIKESFFX_REFRESH_TOKEN=...        # cuenta operadora; rota en cada uso
 LIKESFFX_ACCOUNT=likesffx         # identidad para el cupo por cuenta
 LIKES999_WIRE_VAULT_KEY=...       # Fernet estable; recomendado en producción
 LIKES999_WIRE_VAULT=/data/wire/vault.json
+LIKES999_USER_CREDS_DB=/data/wire/user_creds.db
+LIKES999_USER_CREDS_KEY=...       # opcional; si falta usa la clave del vault
+LIKES999_PUBLIC_LIKE_FALLBACK=operador  # operador | denegar
 LIKES999_WIRE_IDEMPOTENCY=/data/wire/idem.json
 LIKES999_WIRE_STATE_DIR=/data/wire/state
 LIKES999_WIRE_EVIDENCE_DIR=/data/wire/evidence
@@ -94,6 +130,28 @@ Si `--signup` no devuelve sesión, la cuenta quedó pendiente de confirmación p
 email. Confírmala y vuelve a ejecutar el login sin `--signup`. No se debe pegar
 el par email/contraseña en el repositorio.
 
+### Credenciales por usuario
+
+La tabla `wire_user_creds` vive en `LIKES999_USER_CREDS_DB` (por defecto
+`/data/wire/user_creds.db`), separada de `guests.db` y de la base principal. El
+refresh token se cifra con Fernet usando `LIKES999_USER_CREDS_KEY` o, si no
+existe, `LIKES999_WIRE_VAULT_KEY` / `<vault>.key`.
+
+- La contraseña del proveedor se usa una vez para el canje y se descarta.
+- Cada usuario tiene como máximo una cuenta por proveedor (`user_id`,
+  `provider`).
+- El cupo se separa por `likesffx:user:<id>`; no compite con
+  `likesffx:operador`.
+- La rotación de Supabase se escribe en la misma transacción lógica del envío,
+  bajo un candado por usuario. Si el proveedor responde `401` dos veces, la fila
+  pasa a `needs_relink` y `/like` responde `409 relink_requerido` hasta que el
+  usuario vuelva a vincular.
+- `LIKES999_PUBLIC_LIKE_FALLBACK=operador` (defecto): quien no vinculó usa la
+  cuenta operadora. `denegar`: solo usuarios vinculados; un anónimo recibe
+  `401 sin_sesion` y un usuario sin cuenta `503 sin_cuenta_vinculada`.
+  `cola` está declarado pero **no implementado**; el endpoint responde
+  `503 cola_no_implementada` en vez de fingir una cola.
+
 ## Por qué el `dry_run` global no gobierna este endpoint
 
 `LIKES999_DRY_RUN` protege el pipeline histórico (`submit_request`, worker y
@@ -107,6 +165,9 @@ rechaza, con razón.
 
 - La sitekey de Turnstile es pública; el secreto de la cuenta operadora no.
 - El token del visitante no se registra en logs ni se devuelve en la respuesta.
+- La contraseña del proveedor no se guarda ni se registra; solo el refresh token
+  cifrado. La base `wire_user_creds` se crea con permisos `0600`.
+- `/like/link` exige sesión y CSRF; además tiene límite de intentos por IP.
 - La CSP de `/recibir-like` abre solo `https://challenges.cloudflare.com`; el
   resto de páginas conserva `default-src 'none'`.
 - Un UID solo recibe un envío confirmado al día. El límite por IP es independiente.
@@ -115,20 +176,26 @@ rechaza, con razón.
 
 ## Limitaciones conocidas (2026-12-12)
 
-- El VPS no tiene hoy `LIKESFFX_SUPABASE_ANON_KEY` ni `LIKESFFX_REFRESH_TOKEN`,
-  y `/data/wire/meter.json` aún no existe. El endpoint queda desplegado y
-  honesto: responde `sin_adaptador` con la lista de variables faltantes hasta
-  que el operador aporte esas credenciales. No se inventó ninguna.
-- `limite_dia: 1` se aplica por `superficie:cuenta` cuando el adaptador declara
-  `LIKESFFX_ACCOUNT`. Con una sola cuenta operadora sigue habiendo **un
-  despacho al día**; el dedup por UID es una segunda barrera, no un
-  multiplicador. Para atender a más usuarios hay que añadir cuentas operadoras y
-  rotarlas en el registro (no implementado).
-- El registro en GRIID **no** crea cupo en likesffx. Cualquier visitante puede
-  abrir `/recibir-like`, pero el envío consume el cupo de la cuenta operadora.
-  Con una sola cuenta, el primero que despacha agota el día; los demás reciben
-  `limite_dia_alcanzado` (503). Para 30 usuarios/día hacen falta 30 cuentas
-  operadoras o un proveedor con más cupo.
+- El VPS no tiene hoy `LIKESFFX_REFRESH_TOKEN` de operador ni
+  `/data/wire/meter.json`. La `anon key` pública sí está en el KeyPool. Sin
+  medidor, un envío de usuario vinculado llega al proveedor pero no puede
+  confirmarse (`sin_baseline`); sin refresh de operador, el fallback responde
+  `sin_adaptador`. No se inventó ninguna credencial.
+- `limite_dia: 1` se aplica por `superficie:cuenta`. La cuenta operadora sigue
+  teniendo **un despacho al día**; el dedup por UID es una segunda barrera, no
+  un multiplicador. Para más capacidad sin vincular usuarios habría que añadir
+  cuentas operadoras y rotarlas (no implementado).
+- El registro en GRIID **no** crea cupo en likesffx. Lo crea vincular una cuenta
+  del proveedor. Sin vincular, el envío consume el cupo de la cuenta operadora y
+  el primero que despacha agota el día; los demás reciben
+  `limite_dia_alcanzado` (503).
+- Cada usuario puede vincular una sola cuenta por proveedor. Un usuario con
+  varias cuentas requeriría una clave `(user_id, provider, alias)` y no está
+  implementado.
+- El candado de rotación es por proceso. Con varios workers sobre el mismo
+  usuario, dos refresh simultáneos pueden competir; para producción multi-worker
+  hay que mover el candado a la base o a un lock distribuido.
+- `fallback=cola` no está implementado: devuelve `503 cola_no_implementada`.
 - `tools/harvest/meter.py --from-curl` ya extrae el host y `meter_likes` acepta
   un JWT de sesión sin `open_id`. `mint()` sigue deshabilitado por T-58: el
   medidor no registra invitados. Sin un `meter.json` válido el delta no se puede

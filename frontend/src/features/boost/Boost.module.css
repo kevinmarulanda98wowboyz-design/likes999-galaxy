@@ -331,3 +331,30 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+.steps {
+  display: grid;
+  gap: var(--griid-space-xs);
+  margin: 0 0 var(--griid-space-md);
+  padding-left: 1.25rem;
+  color: var(--griid-on-surface-variant);
+  font-size: var(--griid-fs-body-sm);
+  line-height: var(--griid-lh-body-sm);
+}
+
+.steps a {
+  color: var(--griid-primary);
+  text-decoration: underline;
+}
+
+.linkForm {
+  display: grid;
+  gap: var(--griid-space-sm);
+}
+
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--griid-space-sm);
+}

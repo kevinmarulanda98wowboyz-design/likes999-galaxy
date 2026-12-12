@@ -5,12 +5,14 @@ from __future__ import annotations
 import datetime as dt
 
 import pytest
+from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
 from app import api_public_like
 from app.db import init_db
 from app.main import app
 from app.wire.adapters.likesffx import SITEKEY
+from app.wire.user_vault import STATUS_RELINK, UserCreds
 
 TOKEN = "turnstile-token-de-prueba-123456"
 
@@ -31,6 +33,7 @@ class FakeRegistry:
         }
         self.entry = entry or FakeEntry()
         self.calls: list[dict] = []
+        self.init_kwargs: dict = {}
 
     def get(self, name: str):
         return self.entry
@@ -48,11 +51,49 @@ def client(temp_db):
 
 
 def _install(monkeypatch, registry: FakeRegistry) -> None:
+    def from_env(cls, **kwargs):
+        registry.init_kwargs = kwargs
+        return registry
+
     monkeypatch.setattr(
-        api_public_like.TierRegistry,
-        "from_env",
-        classmethod(lambda cls, **kwargs: registry),
+        api_public_like.TierRegistry, "from_env", classmethod(from_env)
     )
+
+
+@pytest.fixture()
+def user_creds(tmp_path, monkeypatch):
+    path = tmp_path / "user_creds.db"
+    monkeypatch.setenv("LIKES999_USER_CREDS_DB", str(path))
+    monkeypatch.setenv("LIKES999_USER_CREDS_KEY", Fernet.generate_key().decode())
+    monkeypatch.setenv("LIKESFFX_SUPABASE_ANON_KEY", "anon-de-prueba")
+    yield path
+
+
+def _register(client: TestClient, email: str = "likes@example.com") -> dict:
+    response = client.post(
+        "/api/v2/auth/register",
+        json={
+            "email": email,
+            "password": "clave-segura-123",
+            "display_name": "Likes",
+        },
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _link(client: TestClient, account: dict, monkeypatch, refresh: str = "refresh-1") -> None:
+    monkeypatch.setattr(
+        api_public_like,
+        "_password_grant",
+        lambda *args, **kwargs: (200, {"refresh_token": refresh}),
+    )
+    response = client.post(
+        "/api/v1/public/like/link",
+        json={"email": "operador@example.com", "password": "secreto"},
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert response.status_code == 200, response.text
 
 
 def test_page_embeds_turnstile_and_opens_only_that_host(client):
@@ -166,3 +207,130 @@ def test_cycle_resets_at_13_brt_not_utc_midnight():
     )
     assert api_public_like._seconds_to_cycle_reset(before) == 60
     assert api_public_like._seconds_to_cycle_reset(after) == 86_400
+
+
+def test_link_requires_session_and_csrf(client, user_creds):
+    anonymous = client.post(
+        "/api/v1/public/like/link",
+        json={"email": "a@b.co", "password": "x"},
+    )
+    assert anonymous.status_code == 401
+
+    account = _register(client)
+    no_csrf = client.post(
+        "/api/v1/public/like/link",
+        json={"email": "a@b.co", "password": "x"},
+    )
+    assert no_csrf.status_code == 403
+    assert no_csrf.json()["detail"]["code"] == "csrf"
+
+
+def test_link_stores_only_the_encrypted_refresh(client, user_creds, monkeypatch):
+    account = _register(client)
+    _link(client, account, monkeypatch, refresh="refresh-secreto-123")
+
+    creds = UserCreds()
+    assert creds.get(account["user"]["id"], "likesffx") == "refresh-secreto-123"
+    raw = user_creds.read_bytes()
+    assert b"refresh-secreto-123" not in raw
+    assert b"secreto" not in raw
+
+    status = client.get("/api/v1/public/like/status")
+    assert status.status_code == 200
+    assert status.json()["vinculado"] is True
+    assert status.json()["estado"] == "activo"
+
+
+def test_link_rejects_invalid_credentials_without_storing(client, user_creds, monkeypatch):
+    account = _register(client)
+    monkeypatch.setattr(
+        api_public_like,
+        "_password_grant",
+        lambda *args, **kwargs: (400, {"msg": "invalid"}),
+    )
+    response = client.post(
+        "/api/v1/public/like/link",
+        json={"email": "operador@example.com", "password": "mala"},
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"]["error"] == "credencial_invalida"
+    assert UserCreds().get(account["user"]["id"], "likesffx") is None
+
+
+def test_status_requires_session(client, user_creds):
+    assert client.get("/api/v1/public/like/status").status_code == 401
+
+
+def test_linked_user_uses_own_refresh_and_quota(client, user_creds, monkeypatch):
+    account = _register(client)
+    _link(client, account, monkeypatch, refresh="refresh-usuario")
+    registry = FakeRegistry()
+    _install(monkeypatch, registry)
+
+    response = client.post(
+        "/api/v1/public/like",
+        json={"uid": "123456789", "region": "US", "turnstile_token": TOKEN},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["cuenta"] == "usuario"
+    assert registry.init_kwargs["likesffx_refresh"] == "refresh-usuario"
+    assert registry.init_kwargs["likesffx_account"] == f"user:{account['user']['id']}"
+    assert callable(registry.init_kwargs["likesffx_refresh_sink"])
+
+    sink = registry.init_kwargs["likesffx_refresh_sink"]
+    sink("refresh-rotado")
+    assert UserCreds().get(account["user"]["id"], "likesffx") == "refresh-rotado"
+
+
+def test_unlinked_user_falls_back_to_operator(client, user_creds, monkeypatch):
+    _register(client)
+    registry = FakeRegistry()
+    _install(monkeypatch, registry)
+
+    response = client.post(
+        "/api/v1/public/like",
+        json={"uid": "123456789", "region": "US", "turnstile_token": TOKEN},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["cuenta"] == "operador"
+    assert "likesffx_refresh" not in registry.init_kwargs
+
+
+def test_fallback_denegar_blocks_unlinked_and_anonymous(client, user_creds, monkeypatch):
+    monkeypatch.setenv("LIKES999_PUBLIC_LIKE_FALLBACK", "denegar")
+    _register(client)
+    registry = FakeRegistry()
+    _install(monkeypatch, registry)
+
+    unlinked = client.post(
+        "/api/v1/public/like",
+        json={"uid": "123456789", "region": "US", "turnstile_token": TOKEN},
+    )
+    assert unlinked.status_code == 503
+    assert unlinked.json()["detail"]["error"] == "sin_cuenta_vinculada"
+
+    client.cookies.clear()
+    anonymous = client.post(
+        "/api/v1/public/like",
+        json={"uid": "123456789", "region": "US", "turnstile_token": TOKEN},
+    )
+    assert anonymous.status_code == 401
+    assert anonymous.json()["detail"]["error"] == "sin_sesion"
+    assert registry.calls == []
+
+
+def test_relink_required_blocks_the_send(client, user_creds, monkeypatch):
+    account = _register(client)
+    _link(client, account, monkeypatch)
+    UserCreds().mark(account["user"]["id"], "likesffx", STATUS_RELINK)
+    registry = FakeRegistry()
+    _install(monkeypatch, registry)
+
+    response = client.post(
+        "/api/v1/public/like",
+        json={"uid": "123456789", "region": "US", "turnstile_token": TOKEN},
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"]["error"] == "relink_requerido"
+    assert registry.calls == []

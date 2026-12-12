@@ -16,16 +16,21 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import os
 import threading
+from contextlib import nullcontext
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, Request
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from .api_v2 import Auth, auth_required, csrf_required, optional_user
 from .config import settings
-from .providers.tier_registry import TierRegistry
-from .ratelimit import check_public_write
+from .providers.tier_registry import TierRegistry, likesffx_public_config
+from .ratelimit import check_login_attempt, check_public_write
 from .shared_state import check_and_increment, peek
+from .wire.user_vault import STATUS_RELINK, UserCreds, UserCredsError
 
 logger = logging.getLogger("likes999.public_like")
 
@@ -48,6 +53,47 @@ class LikeIn(BaseModel):
     uid: str = Field(min_length=5, max_length=14, pattern=r"^\d+$")
     region: str = Field(default="US", max_length=3)
     turnstile_token: str = Field(min_length=20, max_length=4096)
+
+
+class LinkIn(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    password: str = Field(min_length=1, max_length=256)
+
+
+FALLBACK_ENV = "LIKES999_PUBLIC_LIKE_FALLBACK"
+FALLBACKS = ("operador", "denegar", "cola")
+
+
+def _fallback_policy() -> str:
+    value = str(os.environ.get(FALLBACK_ENV, "operador") or "").strip().lower()
+    return value if value in FALLBACKS else "operador"
+
+
+def _user_creds() -> UserCreds:
+    try:
+        return UserCreds.from_env()
+    except UserCredsError as exc:
+        raise _error(503, exc.code or "creds_error") from exc
+
+
+def _password_grant(
+    email: str, password: str, anon_key: str, supabase_url: str
+) -> tuple[int, dict]:
+    """Canjea email/contraseña por una sesión de Supabase. No persiste nada."""
+    try:
+        response = httpx.post(
+            f"{supabase_url.rstrip('/')}/auth/v1/token?grant_type=password",
+            headers={"apikey": anon_key, "Content-Type": "application/json"},
+            json={"email": email, "password": password},
+            timeout=30,
+        )
+    except httpx.HTTPError:
+        return 0, {}
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = {}
+    return response.status_code, payload if isinstance(payload, dict) else {}
 
 
 def _client_ip(request: Request) -> str:
@@ -122,8 +168,69 @@ def _already_seen(uid: str, cycle_start: int) -> bool:
         return False
 
 
+@router.post("/like/link")
+def link_like(
+    body: LinkIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+) -> dict:
+    """Vincula la cuenta del proveedor del usuario. Solo guarda el refresh."""
+    allowed, retry = check_login_attempt(_client_ip(request))
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail={"error": "limite_intentos", "retry_after": retry},
+            headers={"Retry-After": str(retry)},
+        )
+    email = str(body.email or "").strip().lower()
+    if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
+        raise _error(400, "email_invalido")
+    public = likesffx_public_config()
+    anon = public["anon_key"]
+    if not anon:
+        raise _error(503, "sin_anon_key")
+    status, payload = _password_grant(
+        email, body.password, anon, public["supabase_url"]
+    )
+    if status == 0:
+        raise _error(502, "proveedor_no_disponible")
+    if status == 429:
+        raise _error(429, "proveedor_ocupado")
+    if status >= 500:
+        raise _error(502, "proveedor_error")
+    if status != 200:
+        # No se devuelve el cuerpo del proveedor: puede incluir detalles de la
+        # cuenta y no aporta nada al usuario.
+        raise _error(400, "credencial_invalida")
+    refresh = str(payload.get("refresh_token") or "").strip()
+    if not refresh:
+        raise _error(502, "sin_refresh")
+    creds = _user_creds()
+    creds.put(auth.user.id, SURFACE, refresh)
+    return {"ok": True, "vinculado": True, "provider": SURFACE}
+
+
+@router.get("/like/status")
+def like_status(auth: Auth = Depends(auth_required)) -> dict:
+    creds = _user_creds()
+    state = creds.status(auth.user.id, SURFACE)
+    policy = _fallback_policy()
+    return {
+        "vinculado": state == "activo",
+        "estado": state,
+        "relink_requerido": state == STATUS_RELINK,
+        "fallback": policy,
+        "fallback_operador": policy == "operador",
+        "fallback_implementado": policy != "cola",
+    }
+
+
 @router.post("/like")
-def public_like(body: LikeIn, request: Request) -> dict:
+def public_like(
+    body: LikeIn,
+    request: Request,
+    auth: Auth | None = Depends(optional_user),
+) -> dict:
     region = str(body.region or "").strip().upper()
     if region not in REGIONS:
         raise _error(400, "region_no_soportada", region=region)
@@ -141,38 +248,106 @@ def public_like(body: LikeIn, request: Request) -> dict:
     if _already_seen(body.uid, cycle_start):
         raise _error(409, "duplicado_hoy", uid=body.uid)
 
+    policy = _fallback_policy()
+    user_id = int(auth.user.id) if auth is not None else None
+    creds: UserCreds | None = None
+    linked = False
+    if user_id is not None:
+        creds = _user_creds()
+        state = creds.status(user_id, SURFACE)
+        if state not in ("activo", "sin_cuenta"):
+            raise _error(409, "relink_requerido", estado=state)
+        linked = state == "activo"
+        if not linked and policy == "denegar":
+            raise _error(503, "sin_cuenta_vinculada")
+    elif policy == "denegar":
+        raise _error(401, "sin_sesion")
+    if not linked and policy == "cola":
+        raise _error(503, "cola_no_implementada")
+
     key = (body.uid, cycle_start)
     with _inflight_lock:
         if key in _inflight:
             raise _error(409, "duplicado_hoy", uid=body.uid)
         _inflight.add(key)
 
+    refresh = ""
+    credito = "operador"
     try:
-        try:
-            registry = TierRegistry.from_env()
-        except Exception as exc:  # configuración incompleta no es un 500 mudo
-            logger.warning("Registro wire no construible: %s", type(exc).__name__)
-            raise _error(503, "config_incompleta", reason=type(exc).__name__)
-        entry = registry.get(SURFACE)
-        if entry is None or entry.adapter is None:
-            missing = list(entry.missing) if entry is not None else ["registro"]
-            raise _error(503, "sin_adaptador", surface=SURFACE, missing=missing)
-
-        result = registry.route(
-            body.uid,
-            region,
-            mode="probing",
-            surface=SURFACE,
-            turnstile=body.turnstile_token,
-            quota_today=cycle_day,
-            dedup_day_fn=_cycle_day,
+        lock_ctx = (
+            creds.lock(user_id, SURFACE)
+            if linked and creds is not None and user_id is not None
+            else nullcontext()
         )
+        try:
+            # El token se lee dentro del candado: dos envíos del mismo usuario
+            # no pueden usar el refresh anterior después de que el primero rote.
+            with lock_ctx:
+                account = ""
+                if linked and creds is not None and user_id is not None:
+                    refresh = creds.get(user_id, SURFACE) or ""
+                    if refresh:
+                        account = f"user:{user_id}"
+                    elif policy == "denegar":
+                        raise _error(503, "sin_cuenta_vinculada")
+                    elif policy == "cola":
+                        raise _error(503, "cola_no_implementada")
+                credito = "usuario" if refresh else "operador"
+                registry_kwargs: dict[str, object] = {}
+                if refresh and creds is not None and user_id is not None:
+                    registry_kwargs = {
+                        "likesffx_refresh": refresh,
+                        "likesffx_account": account,
+                        "likesffx_refresh_sink": (
+                            lambda new_refresh, uid=user_id: creds.rotate(
+                                uid, SURFACE, new_refresh
+                            )
+                        ),
+                    }
+                registry = TierRegistry.from_env(**registry_kwargs)
+                entry = registry.get(SURFACE)
+                if entry is None or entry.adapter is None:
+                    missing = list(entry.missing) if entry is not None else ["registro"]
+                    raise _error(
+                        503,
+                        "sin_adaptador",
+                        surface=SURFACE,
+                        missing=missing,
+                        cuenta=credito,
+                    )
+                result = registry.route(
+                    body.uid,
+                    region,
+                    mode="probing",
+                    surface=SURFACE,
+                    turnstile=body.turnstile_token,
+                    quota_today=cycle_day,
+                    dedup_day_fn=_cycle_day,
+                )
+        except HTTPException:
+            raise
+        except Exception as exc:  # credencial/DB rota no es un 500 mudo
+            logger.warning("Registro wire no construible: %s", type(exc).__name__)
+            raise _error(
+                503, "config_incompleta", reason=type(exc).__name__, cuenta=credito
+            )
+
         status = str(result.get("status") or "")
+        code = str(result.get("error_code") or "")
+        if refresh and creds is not None and user_id is not None:
+            if status == "ok":
+                creds.touch(user_id, SURFACE)
+            elif "auth_401" in code:
+                state = creds.fail(user_id, SURFACE, code)
+                if state == STATUS_RELINK:
+                    raise _error(409, "relink_requerido")
+            else:
+                creds.touch(user_id, SURFACE)
 
         if status == "ok":
             measured = result.get("measured")
             if not isinstance(measured, int) or measured <= 0:
-                raise _error(502, "sin_delta", status=status)
+                raise _error(502, "sin_delta", status=status, cuenta=credito)
             try:
                 check_and_increment(
                     _uid_bucket(body.uid),
@@ -189,6 +364,7 @@ def public_like(body: LikeIn, request: Request) -> dict:
                 "measured": measured,
                 "reported": result.get("reported"),
                 "surface": SURFACE,
+                "cuenta": credito,
                 "operation_id": str(result.get("operation_id") or ""),
             }
 
@@ -196,22 +372,27 @@ def public_like(body: LikeIn, request: Request) -> dict:
             raise _error(409, "duplicado_hoy", uid=body.uid)
         if status in {"en_cola", "ventana_cerrada"}:
             raise _error(
-                503, "ventana_cerrada", next_open=result.get("next_open")
+                503,
+                "ventana_cerrada",
+                next_open=result.get("next_open"),
+                cuenta=credito,
             )
         if status == "bloqueado_por_puerta":
             raise _error(
                 503,
                 str(result.get("error_code") or "bloqueado_por_puerta"),
                 surface=SURFACE,
+                cuenta=credito,
             )
         if status in {"sin_adaptador", "sin_adaptador_disponible"}:
-            raise _error(503, "sin_adaptador", surface=SURFACE)
+            raise _error(503, "sin_adaptador", surface=SURFACE, cuenta=credito)
 
-        code = str(result.get("error_code") or status or "error")
-        raise _error(502, code, status=status)
+        raise _error(
+            502, code or status or "error", status=status, cuenta=credito
+        )
     finally:
         with _inflight_lock:
             _inflight.discard(key)
 
 
-__all__ = ["router", "LikeIn", "SURFACE"]
+__all__ = ["router", "LikeIn", "LinkIn", "SURFACE"]

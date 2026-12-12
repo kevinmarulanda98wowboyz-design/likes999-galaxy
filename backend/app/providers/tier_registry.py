@@ -188,6 +188,38 @@ def _public_key(pool: KeyPool | None, provider: str, *kinds: str) -> str:
     return ""
 
 
+def likesffx_public_config(
+    env: dict[str, str] | None = None,
+    keypool: KeyPool | None = None,
+) -> dict[str, str]:
+    """Datos públicos de likesffx, disponibles aunque falte la cuenta operadora.
+
+    El endpoint de vinculación necesita la anon key antes de que exista un
+    refresh token. No devuelve ni lee secretos.
+    """
+    active_env = dict(os.environ if env is None else env)
+    pool = keypool
+    if pool is None:
+        pool = _keypool(active_env, use_default=True)
+    return {
+        "anon_key": str(
+            active_env.get("LIKESFFX_SUPABASE_ANON_KEY")
+            or _public_key(pool, "likesffx", "anon_key", "supabase_jwt")
+            or ""
+        ).strip(),
+        "supabase_url": str(
+            active_env.get("LIKESFFX_SUPABASE_URL")
+            or _public_key(pool, "likesffx", "supabase_url")
+            or SUPABASE_URL_DEFAULT
+        ).strip(),
+        "sitekey": str(
+            active_env.get("LIKESFFX_TURNSTILE_SITEKEY")
+            or _public_key(pool, "likesffx", "turnstile_sitekey")
+            or SITEKEY
+        ).strip(),
+    }
+
+
 def _optional_vault(env: dict[str, str]) -> WireVault | None:
     key = str(env.get("LIKES999_WIRE_VAULT_KEY") or "").strip()
     path = str(env.get("LIKES999_WIRE_VAULT") or "").strip()
@@ -330,30 +362,31 @@ def _build_likesffx(
     env: dict[str, str],
     measure: MeasureFn | None,
     pool: KeyPool | None = None,
+    *,
+    refresh_override: str | None = None,
+    account_override: str | None = None,
+    refresh_sink: Callable[[str], None] | None = None,
 ) -> tuple[TransportAdapter | None, tuple[str, ...]]:
-    anon = str(
-        env.get("LIKESFFX_SUPABASE_ANON_KEY")
-        or _public_key(pool, "likesffx", "anon_key", "supabase_jwt")
-        or ""
-    ).strip()
-    supabase_url = str(
-        env.get("LIKESFFX_SUPABASE_URL")
-        or _public_key(pool, "likesffx", "supabase_url")
-        or SUPABASE_URL_DEFAULT
-    ).strip()
-    sitekey = str(
-        env.get("LIKESFFX_TURNSTILE_SITEKEY")
-        or _public_key(pool, "likesffx", "turnstile_sitekey")
-        or SITEKEY
-    ).strip()
+    public = likesffx_public_config(env, pool)
+    anon = public["anon_key"]
+    supabase_url = public["supabase_url"]
+    sitekey = public["sitekey"]
     vault = _vault(env)
-    # Un refresh token de Supabase rota en cada uso. Si el vault ya tiene uno
-    # guardado, es el vigente; el de entorno solo sirve como semilla inicial.
-    try:
-        stored_refresh = vault.get_refresh_token("likesffx")
-    except Exception:
-        stored_refresh = ""
-    refresh = stored_refresh or str(env.get("LIKESFFX_REFRESH_TOKEN") or "").strip()
+    use_override = refresh_override is not None
+    if use_override:
+        # Credencial del usuario: no se mezcla con la del operador ni se
+        # escribe en el vault compartido.
+        refresh = str(refresh_override or "").strip()
+    else:
+        # Un refresh token de Supabase rota en cada uso. Si el vault ya tiene
+        # uno guardado, es el vigente; el de entorno solo es semilla inicial.
+        try:
+            stored_refresh = vault.get_refresh_token("likesffx")
+        except Exception:
+            stored_refresh = ""
+        refresh = stored_refresh or str(
+            env.get("LIKESFFX_REFRESH_TOKEN") or ""
+        ).strip()
     turnstile = str(env.get("LIKESFFX_TURNSTILE_TOKEN") or "").strip()
     missing: list[str] = []
     if not anon:
@@ -364,15 +397,20 @@ def _build_likesffx(
     if missing:
         return None, tuple(missing)
 
-    if refresh:
+    if refresh and not use_override:
         vault.put_refresh_token("likesffx", refresh)
-    if turnstile:
+    if turnstile and not use_override:
         # Semilla para la CLI. El endpoint público aporta el suyo por envío.
         vault.put_turnstile(sitekey, turnstile)
     idem_path = str(env.get("LIKES999_WIRE_IDEMPOTENCY") or "").strip()
     idem = IdempotencyStore(
         idem_path or str(Path(tempfile.gettempdir()) / "likes999-wire-idem.json")
     )
+    account = str(
+        account_override
+        if account_override is not None
+        else env.get("LIKESFFX_ACCOUNT") or ""
+    ).strip()
     adapter = LikesFFXAdapter(
         supabase_url=supabase_url,
         anon_key=anon,
@@ -381,7 +419,8 @@ def _build_likesffx(
         sitekey=sitekey,
         idempotency=idem,
         measure=measure,
-        account=str(env.get("LIKESFFX_ACCOUNT") or "").strip(),
+        account=account,
+        refresh_sink=refresh_sink,
     )
     adapter.authorization_reference = spec.authorization_reference
     return adapter, ()
@@ -394,6 +433,9 @@ def build_entries(
     measure: MeasureFn | None = None,
     keypool: KeyPool | None = None,
     use_keypool: bool | None = None,
+    likesffx_refresh: str | None = None,
+    likesffx_account: str | None = None,
+    likesffx_refresh_sink: Callable[[str], None] | None = None,
 ) -> list[TierEntry]:
     active_env = dict(os.environ if env is None else env)
     pool = keypool
@@ -428,7 +470,18 @@ def build_entries(
         if builder is None:
             entries.append(TierEntry(spec, None, ("adaptador_no_implementado",)))
             continue
-        adapter, missing = builder(spec, active_env, measure, pool)
+        if spec.name == "likesffx":
+            adapter, missing = _build_likesffx(
+                spec,
+                active_env,
+                measure,
+                pool,
+                refresh_override=likesffx_refresh,
+                account_override=likesffx_account,
+                refresh_sink=likesffx_refresh_sink,
+            )
+        else:
+            adapter, missing = builder(spec, active_env, measure, pool)
         entries.append(TierEntry(spec, adapter, missing))
     return entries
 
@@ -472,12 +525,16 @@ class TierRegistry:
         config_path: str | Path | None = None,
         keypool: KeyPool | None = None,
         use_keypool: bool | None = None,
+        likesffx_refresh: str | None = None,
+        likesffx_account: str | None = None,
+        likesffx_refresh_sink: Callable[[str], None] | None = None,
     ) -> "TierRegistry":
         """Construye el registro leyendo ``os.environ``.
 
         El medidor por defecto es el resolver de perfiles activo: un envío sin
         lectura independiente del contador queda en ``sin_baseline``, nunca se
-        declara entregado.
+        declara entregado. ``likesffx_refresh`` permite usar la credencial de
+        un usuario en vez de la cuenta operadora; el sink persiste la rotación.
         """
         return cls.from_config(
             config_path=config_path,
@@ -485,6 +542,9 @@ class TierRegistry:
             measure=measure or resolver_measure,
             keypool=keypool,
             use_keypool=use_keypool,
+            likesffx_refresh=likesffx_refresh,
+            likesffx_account=likesffx_account,
+            likesffx_refresh_sink=likesffx_refresh_sink,
         )
 
     @classmethod
@@ -496,6 +556,9 @@ class TierRegistry:
         measure: MeasureFn | None = None,
         keypool: KeyPool | None = None,
         use_keypool: bool | None = None,
+        likesffx_refresh: str | None = None,
+        likesffx_account: str | None = None,
+        likesffx_refresh_sink: Callable[[str], None] | None = None,
     ) -> "TierRegistry":
         return cls(
             build_entries(
@@ -504,6 +567,9 @@ class TierRegistry:
                 measure=measure,
                 keypool=keypool,
                 use_keypool=use_keypool,
+                likesffx_refresh=likesffx_refresh,
+                likesffx_account=likesffx_account,
+                likesffx_refresh_sink=likesffx_refresh_sink,
             )
         )
 

@@ -98,6 +98,25 @@ El vault recibe solo el refresh token cifrado y es lo que lee el adaptador. Si
 la cuenta es nueva y Supabase exige confirmar el email, `--signup` no devuelve
 sesión: confirma el correo y repite sin `--signup`.
 
+### Credenciales de usuarios
+
+Los usuarios registrados vinculan su propia cuenta desde
+`/v2/perfil/potenciador`. El backend llama a Supabase Auth con su email/contraseña
+una vez y guarda solo el refresh token cifrado en
+`LIKES999_USER_CREDS_DB` (por defecto `/data/wire/user_creds.db`). La contraseña
+no se persiste ni se registra.
+
+```dotenv
+LIKES999_USER_CREDS_DB=/data/wire/user_creds.db
+LIKES999_USER_CREDS_KEY=...       # opcional; si falta usa la del vault
+LIKES999_PUBLIC_LIKE_FALLBACK=operador  # operador | denegar
+```
+
+`operador` permite que quien no vinculó use la cuenta del servidor (un envío
+por ciclo). `denegar` exige vinculación. `cola` no está implementado. Si el
+proveedor invalida el refresh dos veces, la fila pasa a `needs_relink` y el
+usuario debe volver a vincular.
+
 `wire_send.py` también lee `~/.ff_meter.json` cuando faltan
 `WIRE_ACCESS_TOKEN`/`WIRE_OPEN_ID`. `--refresh-meter` está deshabilitado por
 T-58: no crea invitados. Importa un medidor existente con

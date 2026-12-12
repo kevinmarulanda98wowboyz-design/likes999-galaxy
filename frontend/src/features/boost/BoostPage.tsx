@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, api, type BoostResult } from "../../lib/api";
+import {
+  ApiError,
+  api,
+  BACKEND_ORIGIN,
+  NATIVE_APP,
+  type BoostResult
+} from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
@@ -41,6 +47,157 @@ function errorMessage(error: unknown): string {
     return "No se pudo conectar con el servidor. Revisa tu conexión y vuelve a intentarlo.";
   }
   return message;
+}
+
+function PublicLikeCard() {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["public-like-status"],
+    queryFn: api.publicLikeStatus,
+    retry: false
+  });
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+  const [formError, setFormError] = useState("");
+
+  const linked = Boolean(data?.vinculado);
+  const needsRelink = Boolean(
+    data?.relink_requerido || data?.estado === "needs_relink" || data?.estado === "revocado"
+  );
+
+  async function link() {
+    if (!email.trim() || !password) {
+      setFormError("Escribe el correo y la contraseña de tu cuenta de likesffx.");
+      return;
+    }
+    setBusy(true);
+    setFormError("");
+    try {
+      await api.publicLikeLink({ email: email.trim(), password });
+      setPassword("");
+      setShowForm(false);
+      await queryClient.invalidateQueries({ queryKey: ["public-like-status"] });
+      toast.push("Cuenta de likesffx vinculada. Tu cupo ya es tuyo.", "success");
+    } catch (err) {
+      setFormError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <GriidCard className={styles.card} data-testid="public-like-card">
+      <div className={styles.cardHead}>
+        <h2>Recibir un like</h2>
+        <GriidBadge tone={linked ? "gold" : needsRelink ? "danger" : "neutral"}>
+          {linked ? "Cuenta vinculada" : needsRelink ? "Vincular de nuevo" : "Sin vincular"}
+        </GriidBadge>
+      </div>
+      {isLoading ? (
+        <GriidSkeleton height={96} />
+      ) : isError || !data ? (
+        <div>
+          <p className={styles.hint}>No se pudo consultar el estado de vinculación.</p>
+          <GriidButton variant="secondary" size="sm" onClick={() => void refetch()}>
+            Reintentar
+          </GriidButton>
+        </div>
+      ) : (
+        <>
+          <ol className={styles.steps}>
+            <li>
+              Crea una cuenta gratis en{" "}
+              <a href="https://likesffx.com/auth" target="_blank" rel="noopener noreferrer">
+                likesffx
+              </a>{" "}
+              y confirma tu correo.
+            </li>
+            <li>
+              Pega tus datos una vez. Solo guardamos la sesión cifrada del
+              proveedor, nunca tu contraseña.
+            </li>
+            <li>Envía tu like cuando quieras: tu cupo es independiente del de los demás.</li>
+          </ol>
+
+          {linked && !showForm ? (
+            <div className={styles.cardActions}>
+              <a
+                className={styles.link}
+                href={NATIVE_APP ? `${BACKEND_ORIGIN}/recibir-like` : "/recibir-like"}
+              >
+                Recibir like ahora
+                <Icon name="chevron_right" size={16} />
+              </a>
+              <GriidButton variant="ghost" size="sm" onClick={() => setShowForm(true)}>
+                Cambiar cuenta
+              </GriidButton>
+            </div>
+          ) : (
+            <div className={styles.linkForm}>
+              {needsRelink ? (
+                <p className={styles.error} role="alert">
+                  La sesión del proveedor caducó. Vuelve a vincular tu cuenta.
+                </p>
+              ) : null}
+              <label className={styles.field}>
+                <span>Correo de likesffx</span>
+                <input
+                  className={styles.input}
+                  type="email"
+                  autoComplete="username"
+                  placeholder="tu@correo.com"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                />
+              </label>
+              <label className={styles.field}>
+                <span>Contraseña de likesffx</span>
+                <input
+                  className={styles.input}
+                  type="password"
+                  autoComplete="current-password"
+                  placeholder="Tu contraseña"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+              </label>
+              <div className={styles.cardActions}>
+                <GriidButton loading={busy} onClick={() => void link()}>
+                  Vincular cuenta
+                </GriidButton>
+                {linked ? (
+                  <GriidButton
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setShowForm(false);
+                      setFormError("");
+                    }}
+                  >
+                    Cancelar
+                  </GriidButton>
+                ) : null}
+              </div>
+            </div>
+          )}
+          {formError ? (
+            <p className={styles.error} role="alert">
+              {formError}
+            </p>
+          ) : null}
+          {data.fallback_operador ? (
+            <p className={styles.hint}>
+              Si no vinculas, el envío usa la cuenta operadora y compite por su
+              cupo diario.
+            </p>
+          ) : null}
+        </>
+      )}
+    </GriidCard>
+  );
 }
 
 export function BoostPage() {
@@ -172,6 +329,8 @@ export function BoostPage() {
             los límites los decide el servidor.
           </p>
         </header>
+
+        <PublicLikeCard />
 
         {(data.provider.chain ?? []).length > 1 ? (
           <ul className={styles.chainList} data-testid="boost-chain">

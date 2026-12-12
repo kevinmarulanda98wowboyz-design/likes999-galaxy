@@ -802,6 +802,15 @@ export type BoostState = {
   history: BoostHistoryRow[];
 };
 
+export type PublicLikeStatus = {
+  vinculado: boolean;
+  estado: "activo" | "needs_relink" | "revocado" | "sin_cuenta";
+  relink_requerido: boolean;
+  fallback: "operador" | "denegar" | "cola";
+  fallback_operador: boolean;
+  fallback_implementado: boolean;
+};
+
 export type BoostResult = {
   accepted: boolean;
   uid: string;
@@ -977,6 +986,13 @@ export const api = {
   boostState: () => apiRequest<BoostState>("/likes/boost"),
   boostSend: (body: { uid: string; idempotency_key: string }) =>
     apiRequest<BoostSendPayload>("/likes/boost", json(body)),
+  publicLikeStatus: () =>
+    apiRequest<PublicLikeStatus>("/api/v1/public/like/status", { root: true }),
+  publicLikeLink: (body: { email: string; password: string }) =>
+    apiRequest<{ ok: boolean; vinculado: boolean; provider: string }>(
+      "/api/v1/public/like/link",
+      { ...json(body), root: true }
+    ),
   rewardedAdAvailability: () => apiRequest<RewardedAdAvailability>("/ads/rewarded/availability"),
   rewardedAdSession: () => apiRequest<RewardedAdSession>("/ads/rewarded/session", json({ csrf_token: getCsrf() })),
   rewardedAdStatus: (transactionId: string, provider?: string) => {

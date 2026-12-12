@@ -261,6 +261,7 @@ class WireRouter:
         *,
         operation_id: str = "",
         only: str | None = None,
+        turnstile: str = "",
     ) -> dict:
         uid = str(uid or "").strip()
         region = str(region or "").strip().upper()
@@ -292,7 +293,10 @@ class WireRouter:
 
         for adapter in available:
             try:
-                result = adapter.send(uid, region, operation_id=op_id)
+                kwargs = {"operation_id": op_id}
+                if turnstile and getattr(adapter, "accepts_turnstile", False):
+                    kwargs["turnstile"] = turnstile
+                result = adapter.send(uid, region, **kwargs)
             except Exception as exc:  # un adaptador roto no tumba el router
                 result = AdapterResult(
                     status="retryable",

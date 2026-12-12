@@ -39,7 +39,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import accounts
+from . import api_public_like
 from . import api_v2
+from . import public_like_page
 from . import v2_surface
 from .banners import DEVELOPER
 from .brand import BRAND
@@ -213,6 +215,7 @@ app.include_router(webhook_router)
 
 # GRIID 2.0: API JSON aditiva. Las rutas HTML existentes no se modifican.
 app.include_router(api_v2.router)
+app.include_router(api_public_like.router)
 app.include_router(supply_api.router)
 app.include_router(providers_api.router)
 v2_surface.install(app)
@@ -429,7 +432,12 @@ _SECURITY_HEADERS = {
 }
 
 
-def _csp_header(nonce: str, *, include_adsense: bool = False) -> str:
+TURNSTILE_ORIGIN = "https://challenges.cloudflare.com"
+
+
+def _csp_header(
+    nonce: str, *, include_adsense: bool = False, turnstile: bool = False
+) -> str:
     """Content-Security-Policy for one response.
 
     ``script-src 'nonce-...'`` lets the one inline script of the public page run
@@ -437,6 +445,10 @@ def _csp_header(nonce: str, *, include_adsense: bool = False) -> str:
     response's nonce executes. ``connect-src 'self'`` allows the page's ``fetch``
     to reach our own API and nothing else. ``img-src`` allows our origin, inline
     data URIs and the documented public icon CDN — no other remote host.
+
+    ``turnstile`` opens exactly one extra host (Cloudflare's challenge widget)
+    and only for the page that embeds it. Every other response keeps the closed
+    policy.
 
     When the operator has opted into third-party ads (``LIKES999_ADS_ENABLED``),
     ``app.ads`` contributes the single ad host to ``script-src``, ``connect-src``,
@@ -464,10 +476,17 @@ def _csp_header(nonce: str, *, include_adsense: bool = False) -> str:
     script_extra = (" " + ad["script-src"]) if ad.get("script-src") else ""
     if ad_sources:
         script_extra += " " + " ".join(ad_sources)
+    if turnstile:
+        script_extra += " " + TURNSTILE_ORIGIN
     frame_parts = [ad["frame-src"]] if ad.get("frame-src") else []
     if ad_sources:
         frame_parts.extend(ad_sources)
+    if turnstile:
+        frame_parts.append(TURNSTILE_ORIGIN)
     frame_part = f"; frame-src {' '.join(dict.fromkeys(frame_parts))}" if frame_parts else ""
+    connect = src("connect-src", connect_base)
+    if turnstile:
+        connect = " ".join(dict.fromkeys((connect, TURNSTILE_ORIGIN)))
 
     return (
         "default-src 'none'; "
@@ -476,7 +495,7 @@ def _csp_header(nonce: str, *, include_adsense: bool = False) -> str:
         "font-src 'self'; "
         f"img-src {src('img-src', img_base)}; "
         "media-src 'self'; "
-        f"connect-src {src('connect-src', connect_base)}; "
+        f"connect-src {connect}; "
         "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
         + frame_part
     )
@@ -523,7 +542,9 @@ async def _security_headers(request: Request, call_next):
     if "Content-Security-Policy" not in response.headers:
         include_adsense = adsense.allowed_path(getattr(url, "path", "") if url else "")
         response.headers["Content-Security-Policy"] = _csp_header(
-            nonce, include_adsense=include_adsense
+            nonce,
+            include_adsense=include_adsense,
+            turnstile=bool(url is not None and url.path == "/recibir-like"),
         )
 
     # HTML is never cached. Every page carries a per-response CSP nonce, so a
@@ -3026,6 +3047,24 @@ def public_profile_page(
             user=_user_chip(request, session),
             page="consulta",
             **_galaxy_uid_form(request),
+        )
+    )
+
+
+@app.get("/recibir-like", response_class=HTMLResponse)
+def public_like_endpoint(request: Request) -> HTMLResponse:
+    """Página pública del envío: el visitante resuelve su propio Turnstile.
+
+    El envío real depende de la credencial operadora del servidor y del
+    medidor; si faltan, la página y ``/api/public/like`` lo dicen. No hay un
+    botón que simule una entrega.
+    """
+    limited = _public_limit(request, write=False)
+    if limited is not None:
+        return limited
+    return HTMLResponse(
+        public_like_page.page(
+            nonce=getattr(request.state, "csp_nonce", ""),
         )
     )
 

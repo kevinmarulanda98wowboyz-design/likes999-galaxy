@@ -207,6 +207,33 @@ class LikesFFXAdapterTests(unittest.TestCase):
         self.assertEqual(result.error_code, "sin_turnstile")
         self.assertEqual(transport.calls, [])
 
+    def test_client_turnstile_is_used_without_touching_the_vault(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        vault = WireVault(Path(tmp.name) / "vault.json", key=Fernet.generate_key().decode())
+        vault.put_refresh_token("likesffx", "refresh-1")
+        transport = FakeTransport(
+            [
+                (200, '{"access_token":"access-1","refresh_token":"refresh-2"}'),
+                (200, '{"likes":220}'),
+            ]
+        )
+        measures = iter([100, 200])
+        adapter = LikesFFXAdapter(
+            anon_key="anon-key",
+            supabase_url=SUPABASE_URL,
+            transport=transport,
+            vault=vault,
+            measure=lambda uid, region: next(measures),
+        )
+        result = adapter.send(
+            "8587184740", "US", operation_id="op-client", turnstile="client-token"
+        )
+        self.assertEqual(result.status, "ok")
+        self.assertEqual(transport.calls[1][3]["turnstileToken"], "client-token")
+        # El token del navegador no se encola ni se reutiliza.
+        self.assertEqual(vault.queue_size(SITEKEY), 0)
+
     def test_missing_anon_or_refresh_fails_closed(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

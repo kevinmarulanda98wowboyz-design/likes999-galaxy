@@ -34,7 +34,10 @@ providers:
     tier: B
     medidor: garena
     limite_dia: 1
-    requiere: [LIKESFFX_SUPABASE_ANON_KEY, LIKESFFX_REFRESH_TOKEN, LIKESFFX_TURNSTILE_TOKEN]
+    # El Turnstile lo aporta el navegador en cada envío (ADR-0010). La CLI
+    # puede sembrarlo con LIKESFFX_TURNSTILE_TOKEN, pero no es obligatorio para
+    # construir el adaptador.
+    requiere: [LIKESFFX_SUPABASE_ANON_KEY, LIKESFFX_REFRESH_TOKEN]
 
   - name: hyperlikesff
     enabled: false

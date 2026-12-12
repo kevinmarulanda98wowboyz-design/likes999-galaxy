@@ -31,6 +31,16 @@
 - paso 5: `acepta` | `exige_vip` | `cerrado`
 - paso 6: `{"status":"ok","measured":N}` con N>0
 
+## Envío desde la web
+
+`/recibir-like` sirve el widget Turnstile y `POST /api/public/like` usa la
+sesión operadora del servidor. El token lo aporta el navegador y no se guarda.
+Detalle, variables y contrato: `docs/wire/ENVIO-PUBLICO.md`.
+
+El `dry_run` global no gobierna esta ruta: la capa `wire` tiene sus propias
+puertas y solo confirma con delta medido. No pongas `LIKES999_DRY_RUN=false`
+con `LIKES999_PROVIDER=simulated`; el arranque lo rechaza.
+
 ## Si falla
 - `sin_baseline` → paso 3 (medidor), no el proveedor
 - `cloudflare_403` → token viejo o falta sesión de navegador, repetir paso 6

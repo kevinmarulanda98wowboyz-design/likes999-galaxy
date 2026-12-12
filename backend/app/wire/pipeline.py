@@ -235,6 +235,7 @@ class WirePipeline:
         surface: str = "",
         now: dt.datetime | None = None,
         queue_if_closed: bool = True,
+        turnstile: str = "",
     ) -> dict[str, Any]:
         uid = str(uid or "").strip()
         region = str(region or "").strip().upper()
@@ -313,7 +314,9 @@ class WirePipeline:
                 "discarded": {},
             }
 
-        result = self.router.send(uid, region, operation_id=op_id, only=name)
+        result = self.router.send(
+            uid, region, operation_id=op_id, only=name, turnstile=turnstile
+        )
         status = str(result.get("status") or "")
         attempts = result.get("attempts") or []
         charge: ChargeDecision | None = None

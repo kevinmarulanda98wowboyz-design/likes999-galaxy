@@ -92,6 +92,9 @@ class LikesFFXAdapter:
     authorized = True
     performs_real_side_effects = True
     authorization_reference = ""
+    #: El token Turnstile puede venir del navegador del usuario en cada envío.
+    #: Cuando se aporta así no se guarda en el vault ni se reutiliza.
+    accepts_turnstile = True
 
     def __init__(
         self,
@@ -160,7 +163,14 @@ class LikesFFXAdapter:
             return None
         return value if isinstance(value, int) else None
 
-    def send(self, uid: str, region: str, *, operation_id: str = "") -> AdapterResult:
+    def send(
+        self,
+        uid: str,
+        region: str,
+        *,
+        operation_id: str = "",
+        turnstile: str = "",
+    ) -> AdapterResult:
         op_id = str(operation_id or "").strip() or f"likesffx-{uuid.uuid4().hex}"
         cached = self._cached(op_id)
         if cached is not None:
@@ -173,7 +183,10 @@ class LikesFFXAdapter:
             return AdapterResult(status="rejected", error_code="sin_supabase_url")
         if not self.send_url:
             return AdapterResult(status="rejected", error_code="sin_endpoint_contrato")
-        if self.vault is None or self.vault.queue_size(self.sitekey) <= 0:
+        client_token = str(turnstile or "").strip()
+        if not client_token and (
+            self.vault is None or self.vault.queue_size(self.sitekey) <= 0
+        ):
             return AdapterResult(status="retryable", retryable=True, error_code="sin_turnstile")
 
         status, body = self.transport(
@@ -194,8 +207,14 @@ class LikesFFXAdapter:
             if self.vault is not None:
                 self.vault.put_refresh_token("likesffx", new_refresh)
 
-        turnstile = self.vault.pop_turnstile(self.sitekey) if self.vault is not None else None
-        if not turnstile:
+        token = client_token
+        if not token:
+            token = (
+                self.vault.pop_turnstile(self.sitekey)
+                if self.vault is not None
+                else None
+            )
+        if not token:
             return AdapterResult(status="retryable", retryable=True, error_code="sin_turnstile")
 
         before = self._measure(uid, region)
@@ -205,7 +224,7 @@ class LikesFFXAdapter:
             "POST",
             self.send_url,
             {"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"},
-            {"uid": uid, "operationId": op_id, "turnstileToken": turnstile},
+            {"uid": uid, "operationId": op_id, "turnstileToken": token},
         )
         after = self._measure(uid, region)
         if after is None:

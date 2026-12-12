@@ -27,7 +27,10 @@ def test_tier_b_requires_credentials_and_garena_meter():
     assert not entries["limitelike"].ready
     assert "LIMITELIKE_CODE" in entries["limitelike"].missing
     assert not entries["likesffx"].ready
-    assert "LIKESFFX_TURNSTILE_TOKEN" in entries["likesffx"].missing
+    assert "LIKESFFX_SUPABASE_ANON_KEY" in entries["likesffx"].missing
+    assert "LIKESFFX_REFRESH_TOKEN" in entries["likesffx"].missing
+    # El Turnstile ya no es una credencial de arranque: lo aporta el navegador.
+    assert "LIKESFFX_TURNSTILE_TOKEN" not in entries["likesffx"].missing
 
     credentials_only = {
         entry.spec.name: entry

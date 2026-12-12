@@ -1,0 +1,128 @@
+"""Página pública ``/recibir-like``: un UID, un captcha y una respuesta honesta.
+
+No promete una entrega: el navegador resuelve el Turnstile y el backend decide
+con la sesión operadora y el medidor independiente. Si falta la credencial, la
+página y el endpoint lo dicen en vez de simular un envío.
+"""
+
+from __future__ import annotations
+
+from . import chrome
+from .brand import BRAND
+from .html import esc
+from .wire.adapters.likesffx import SITEKEY
+
+REGIONS = ("US", "BR", "SAC", "NA")
+
+_EXTRA_CSS = """
+.plk{max-width:560px}
+.plk .field select{width:100%;padding:16px;border-radius:14px;border:1px solid var(--line2);
+ background:var(--nav-item);color:var(--txt);font:inherit}
+.plk .cf-turnstile{margin:16px 0 6px}
+.plk .btn{width:100%}
+.plk-out{min-height:24px;margin:14px 0 0;font-size:13px;line-height:1.5}
+.plk-note{margin:0 0 16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);
+ background:rgba(255,255,255,.03);font-size:12.5px;line-height:1.55;color:var(--dim)}
+.plk-note b{color:var(--txt)}
+"""
+
+
+def _options() -> str:
+    return "".join(
+        f'<option value="{esc(region)}">{esc(region)}</option>' for region in REGIONS
+    )
+
+
+def page(*, nonce: str, sitekey: str = SITEKEY) -> str:
+    widget = (
+        f'<div class="cf-turnstile" data-sitekey="{esc(sitekey)}" '
+        'data-callback="onTT" data-expired-callback="onTTExpired"></div>'
+        if sitekey
+        else '<p class="plk-note">El captcha no está configurado en este '
+        "servidor; el envío permanece cerrado.</p>"
+    )
+    script = f"""
+(function () {{
+  var go = document.getElementById("go");
+  var out = document.getElementById("out");
+  var form = document.getElementById("ff");
+  var token = "";
+  window.onTT = function (value) {{ token = value || ""; go.disabled = !token; }};
+  window.onTTExpired = function () {{ token = ""; go.disabled = true; }};
+  form.addEventListener("submit", async function (event) {{
+    event.preventDefault();
+    if (!token) return;
+    go.disabled = true;
+    out.textContent = "Enviando…";
+    try {{
+      var response = await fetch("/api/v1/public/like", {{
+        method: "POST",
+        headers: {{ "Content-Type": "application/json" }},
+        body: JSON.stringify({{
+          uid: document.getElementById("uid").value.trim(),
+          region: document.getElementById("region").value,
+          turnstile_token: token
+        }})
+      }});
+      var payload = await response.json().catch(function () {{ return {{}}; }});
+      var detail = payload.detail || {{}};
+      if (response.ok && payload.ok) {{
+        out.textContent = "Listo: " + payload.measured + " like(s) medidos.";
+      }} else {{
+        var code = detail.error || detail || ("HTTP " + response.status);
+        out.textContent = "No se envió: " + code;
+      }}
+    }} catch (error) {{
+      out.textContent = "No se pudo conectar con el servidor.";
+    }}
+    if (window.turnstile) {{ window.turnstile.reset(); }}
+    token = "";
+    go.disabled = true;
+  }});
+}})();
+"""
+
+    return (
+        chrome.head(
+            f"{BRAND.full_name} — Recibir like",
+            body_attrs=' class="gx-feed" data-noir="recibir-like"',
+            description="Envía un like a un UID de Free Fire resolviendo tu propio captcha.",
+            extra_css=_EXTRA_CSS,
+        )
+        + chrome.header(active="", search=False)
+        + '<main class="wrap"><div class="authwrap plk"><div class="authcard">'
+        '<div class="authhero">'
+        '<span class="authbadge"><span class="ai" aria-hidden="true">'
+        + chrome.icon("heart")
+        + "</span>Like público</span>"
+        "<h1>Recibe un like</h1>"
+        "<p>Escribe tu UID y resuelve el captcha en tu navegador. El envío lo "
+        "hace una cuenta operadora del servicio; el contador se comprueba antes "
+        "y después con el medidor, así que la respuesta nunca inventa una "
+        "entrega.</p>"
+        "</div>"
+        '<p class="plk-note">Un UID puede recibir <b>un envío confirmado por día '
+        "UTC</b>. Si el segundo intento llega el mismo día, el servidor responde "
+        "<b>409 duplicado_hoy</b>. Si falta la credencial operadora o el medidor, "
+        "el envío queda cerrado y la página lo muestra; no se simula nada.</p>"
+        '<form id="ff" class="authform" autocomplete="off" novalidate>'
+        '<div class="authgrid">'
+        '<div class="field"><label for="uid">UID de Free Fire</label>'
+        '<input id="uid" name="uid" inputmode="numeric" pattern="[0-9]{5,14}" '
+        'required placeholder="123456789"></div>'
+        '<div class="field"><label for="region">Región</label>'
+        f'<select id="region" name="region">{_options()}</select></div>'
+        "</div>"
+        + widget
+        + '<button class="btn vio" id="go" type="submit" disabled>Recibir like</button>'
+        '<p class="plk-out dim" id="out" role="status" aria-live="polite"></p>'
+        "</form></div></div></main>"
+        + chrome.footer(tabdock_bar=False)
+        + '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" '
+        'async defer></script>'
+        + f'<script nonce="{esc(nonce)}">{script}</script>'
+        + "</body></html>"
+    )
+
+
+__all__ = ["page", "REGIONS"]

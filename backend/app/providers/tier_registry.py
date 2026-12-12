@@ -304,32 +304,39 @@ def _build_likesffx(
         or _public_key(pool, "likesffx", "anon_key", "supabase_jwt")
         or ""
     ).strip()
-    refresh = str(env.get("LIKESFFX_REFRESH_TOKEN") or "").strip()
-    turnstile = str(env.get("LIKESFFX_TURNSTILE_TOKEN") or "").strip()
     supabase_url = str(
         env.get("LIKESFFX_SUPABASE_URL")
         or _public_key(pool, "likesffx", "supabase_url")
         or SUPABASE_URL_DEFAULT
     ).strip()
-    missing: list[str] = []
-    if not anon:
-        missing.append("LIKESFFX_SUPABASE_ANON_KEY")
-    if not refresh:
-        missing.append("LIKESFFX_REFRESH_TOKEN")
-    if not turnstile:
-        missing.append("LIKESFFX_TURNSTILE_TOKEN")
-    missing.extend(_garena_meter_missing(env))
-    if missing:
-        return None, tuple(missing)
-
     sitekey = str(
         env.get("LIKESFFX_TURNSTILE_SITEKEY")
         or _public_key(pool, "likesffx", "turnstile_sitekey")
         or SITEKEY
     ).strip()
     vault = _vault(env)
-    vault.put_refresh_token("likesffx", refresh)
-    vault.put_turnstile(sitekey, turnstile)
+    # Un refresh token de Supabase rota en cada uso. Si el vault ya tiene uno
+    # guardado, es el vigente; el de entorno solo sirve como semilla inicial.
+    try:
+        stored_refresh = vault.get_refresh_token("likesffx")
+    except Exception:
+        stored_refresh = ""
+    refresh = stored_refresh or str(env.get("LIKESFFX_REFRESH_TOKEN") or "").strip()
+    turnstile = str(env.get("LIKESFFX_TURNSTILE_TOKEN") or "").strip()
+    missing: list[str] = []
+    if not anon:
+        missing.append("LIKESFFX_SUPABASE_ANON_KEY")
+    if not refresh:
+        missing.append("LIKESFFX_REFRESH_TOKEN")
+    missing.extend(_garena_meter_missing(env))
+    if missing:
+        return None, tuple(missing)
+
+    if refresh:
+        vault.put_refresh_token("likesffx", refresh)
+    if turnstile:
+        # Semilla para la CLI. El endpoint público aporta el suyo por envío.
+        vault.put_turnstile(sitekey, turnstile)
     idem_path = str(env.get("LIKES999_WIRE_IDEMPOTENCY") or "").strip()
     idem = IdempotencyStore(
         idem_path or str(Path(tempfile.gettempdir()) / "likes999-wire-idem.json")
@@ -425,6 +432,29 @@ class TierRegistry:
         self.entries = entries
 
     @classmethod
+    def from_env(
+        cls,
+        *,
+        measure: MeasureFn | None = None,
+        config_path: str | Path | None = None,
+        keypool: KeyPool | None = None,
+        use_keypool: bool | None = None,
+    ) -> "TierRegistry":
+        """Construye el registro leyendo ``os.environ``.
+
+        El medidor por defecto es el resolver de perfiles activo: un envío sin
+        lectura independiente del contador queda en ``sin_baseline``, nunca se
+        declara entregado.
+        """
+        return cls.from_config(
+            config_path=config_path,
+            env=None,
+            measure=measure or resolver_measure,
+            keypool=keypool,
+            use_keypool=use_keypool,
+        )
+
+    @classmethod
     def from_config(
         cls,
         *,
@@ -506,6 +536,7 @@ class TierRegistry:
         operation_id: str = "",
         mode: str = "probing",
         surface: str = "",
+        turnstile: str = "",
     ) -> dict:
         return self.pipeline().dispatch(
             uid,
@@ -513,6 +544,7 @@ class TierRegistry:
             operation_id=operation_id,
             mode=mode,
             surface=surface,
+            turnstile=turnstile,
         )
 
 

@@ -63,7 +63,8 @@ class LinkIn(BaseModel):
 
 
 class RefreshIn(BaseModel):
-    refresh_token: str = Field(min_length=20, max_length=8192)
+    # Supabase puede emitir refresh tokens opacos de 12 caracteres; no son JWT.
+    refresh_token: str = Field(min_length=8, max_length=8192)
 
 
 class GoogleIn(BaseModel):

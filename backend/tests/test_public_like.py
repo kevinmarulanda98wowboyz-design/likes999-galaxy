@@ -372,6 +372,25 @@ def test_link_refresh_stores_the_rotated_token(client, user_creds, monkeypatch):
     )
 
 
+def test_link_refresh_accepts_short_opaque_token(client, user_creds, monkeypatch):
+    account = _register(client)
+    calls: list[tuple[str, dict]] = []
+
+    def grant(grant_type, body, anon, supabase_url):
+        calls.append((grant_type, body))
+        return 200, {"refresh_token": "rotado123456"}
+
+    monkeypatch.setattr(api_public_like, "_auth_grant", grant)
+    response = client.post(
+        "/api/v1/public/like/link/refresh",
+        json={"refresh_token": "abc123def456"},
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert response.status_code == 200, response.text
+    assert calls == [("refresh_token", {"refresh_token": "abc123def456"})]
+    assert UserCreds().get(account["user"]["id"], "likesffx") == "rotado123456"
+
+
 def test_link_refresh_rejects_invalid_token_without_storing(client, user_creds, monkeypatch):
     account = _register(client)
     monkeypatch.setattr(

@@ -66,6 +66,11 @@ def user_creds(tmp_path, monkeypatch):
     monkeypatch.setenv("LIKES999_USER_CREDS_DB", str(path))
     monkeypatch.setenv("LIKES999_USER_CREDS_KEY", Fernet.generate_key().decode())
     monkeypatch.setenv("LIKESFFX_SUPABASE_ANON_KEY", "anon-de-prueba")
+    monkeypatch.setattr(
+        api_public_like,
+        "_google_redirect_state",
+        lambda public: {"redirigible": True, "motivo": ""},
+    )
     yield path
 
 
@@ -334,3 +339,78 @@ def test_relink_required_blocks_the_send(client, user_creds, monkeypatch):
     assert response.status_code == 409
     assert response.json()["detail"]["error"] == "relink_requerido"
     assert registry.calls == []
+
+
+def test_link_refresh_stores_the_rotated_token(client, user_creds, monkeypatch):
+    account = _register(client)
+    calls: list[tuple[str, dict]] = []
+
+    def grant(grant_type, body, anon, supabase_url):
+        calls.append((grant_type, body))
+        return 200, {"refresh_token": "refresh-rotado-123"}
+
+    monkeypatch.setattr(api_public_like, "_auth_grant", grant)
+    response = client.post(
+        "/api/v1/public/like/link/refresh",
+        json={"refresh_token": "refresh-entrante-123"},
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["rotado"] is True
+    assert calls == [("refresh_token", {"refresh_token": "refresh-entrante-123"})]
+    assert (
+        UserCreds().get(account["user"]["id"], "likesffx") == "refresh-rotado-123"
+    )
+
+
+def test_link_refresh_rejects_invalid_token_without_storing(client, user_creds, monkeypatch):
+    account = _register(client)
+    monkeypatch.setattr(
+        api_public_like, "_auth_grant", lambda *args, **kwargs: (400, {"error": "bad"})
+    )
+    response = client.post(
+        "/api/v1/public/like/link/refresh",
+        json={"refresh_token": "refresh-invalido-123"},
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"]["error"] == "refresh_invalido"
+    assert UserCreds().get(account["user"]["id"], "likesffx") is None
+
+
+def test_link_google_uses_id_token_grant(client, user_creds, monkeypatch):
+    account = _register(client)
+    calls: list[tuple[str, dict]] = []
+
+    def grant(grant_type, body, anon, supabase_url):
+        calls.append((grant_type, body))
+        return 200, {"refresh_token": "refresh-google-123"}
+
+    monkeypatch.setattr(api_public_like, "_auth_grant", grant)
+    response = client.post(
+        "/api/v1/public/like/link/google",
+        json={"id_token": "google-id-token-de-prueba-123"},
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert response.status_code == 200, response.text
+    assert calls == [
+        ("id_token", {"provider": "google", "id_token": "google-id-token-de-prueba-123"})
+    ]
+    assert (
+        UserCreds().get(account["user"]["id"], "likesffx") == "refresh-google-123"
+    )
+
+
+def test_status_reports_google_redirect_capability(client, user_creds, monkeypatch):
+    account = _register(client)
+    monkeypatch.setattr(
+        api_public_like,
+        "_google_redirect_state",
+        lambda public: {"redirigible": False, "motivo": "missing_oauth_secret"},
+    )
+    response = client.get("/api/v1/public/like/status")
+    assert response.status_code == 200
+    google = response.json()["google"]
+    assert google["redirigible"] is False
+    assert google["motivo"] == "missing_oauth_secret"
+    assert "/auth/v1/authorize" in google["authorize_url"]

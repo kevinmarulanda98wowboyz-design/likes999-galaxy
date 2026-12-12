@@ -8,17 +8,35 @@ vez y **no se guarda** en el vault ni en disco.
 
 Hay dos formas de ejecutar el envío:
 
-1. **Cuenta vinculada (recomendada).** El usuario registrado pega una vez el
-   correo y la contraseña de **su** cuenta de likesffx en `Potenciar cuenta`. El
-   backend canjea esas credenciales por una sesión de Supabase y guarda **solo
-   el refresh token cifrado** en `wire_user_creds`; la contraseña no se guarda.
-   El cupo pasa a ser del usuario (`likesffx:user:<id>`), no del servidor.
+1. **Cuenta vinculada (recomendada).** El usuario registrado vincula **su**
+   cuenta de likesffx una vez. El backend guarda **solo el refresh token
+   cifrado** en `wire_user_creds`; nunca la contraseña. El cupo pasa a ser del
+   usuario (`likesffx:user:<id>`), no del servidor.
 2. **Fallback operador.** Si el usuario no vinculó su cuenta y la política lo
    permite, se usa la cuenta operadora del servidor. Esa cuenta sigue teniendo
    `limite_dia: 1`, así que solo cubre un despacho por ciclo.
 
 El registro en GRIID no crea cupo en likesffx. Lo que crea cupo propio es
 vincular una cuenta del proveedor.
+
+### Cómo se vincula hoy
+
+El correo transaccional del proyecto de Supabase no está entregando
+confirmaciones (`mailer_autoconfirm=false`). El camino que no depende de ese
+correo es Google:
+
+- **Google por redirección de Supabase.** Si el proyecto tiene configurado el
+  client ID y el secreto OAuth de Google, `Potenciar cuenta` muestra
+  `Vincular con Google`. El retorno es `/v2/vincular/retorno`, que canjea el
+  `refresh_token` del hash y limpia la URL.
+- **Google ya iniciado en likesffx.** El usuario entra a `likesffx.com/auth` con
+  Google, copia `refresh_token` desde el Local Storage (`sb-…-auth-token`) y lo
+  pega en `Potenciar cuenta`. Es el plan B que siempre funciona.
+- **`id_token` de Google.** `POST /like/link/google` acepta un `id_token` y lo
+  canjea con Supabase (`grant_type=id_token`). Está listo para cuando GRIID
+  tenga un cliente Google que emita ese token; hoy no hay cliente configurado.
+
+El backend no registra ni devuelve el refresh token ni el `id_token`.
 
 ## Contrato
 
@@ -48,22 +66,47 @@ Un 2xx del proveedor por sí solo **no** confirma nada.
 
 ### Vincular la cuenta del usuario
 
-`POST /api/v1/public/like/link` exige sesión GRIID y CSRF:
+Todos los endpoints de vinculación exigen sesión GRIID y CSRF.
+
+`POST /api/v1/public/like/link/refresh` es el sink universal:
+
+```json
+{"refresh_token": "<refresh_token de Supabase>"}
+```
+
+Supabase valida y rota el token. Se guarda **el nuevo**; si Supabase no rota, se
+conserva el entrante. Respuesta `{"ok": true, "rotado": true}`. Errores:
+`400 refresh_invalido`, `429 limite_intentos`, `503 sin_anon_key`.
+
+`POST /api/v1/public/like/link/google` acepta un `id_token` de Google:
+
+```json
+{"id_token": "<id_token de Google>"}
+```
+
+Se canjea con `grant_type=id_token&provider=google`. Errores:
+`400 google_no_habilitado`, `429 limite_intentos`, `503 sin_anon_key`.
+
+`POST /api/v1/public/like/link` sigue disponible para cuentas con contraseña:
 
 ```json
 {"email": "usuario@dominio.tld", "password": "<contraseña del proveedor>"}
 ```
 
-Respuesta `{"ok": true, "vinculado": true, "provider": "likesffx"}`. El backend
-no devuelve ni registra la contraseña; solo persiste el refresh token cifrado.
-Errores: `400 credencial_invalida`, `429 limite_intentos`, `503 sin_anon_key`.
-
 `GET /api/v1/public/like/status` exige sesión y devuelve:
 
 ```json
 {"vinculado": true, "estado": "activo", "relink_requerido": false,
- "fallback": "operador", "fallback_operador": true, "fallback_implementado": true}
+ "fallback": "operador", "fallback_operador": true, "fallback_implementado": true,
+ "google": {"redirigible": false, "motivo": "missing_oauth_secret",
+            "authorize_url": "https://…/auth/v1/authorize?provider=google&apikey=…"}}
 ```
+
+`google.redirigible` es `true` solo si Supabase puede iniciar el OAuth de Google
+(se comprueba sin seguir la redirección). `motivo` explica el fallo; hoy en
+producción es `missing_oauth_secret` porque el proyecto tiene `external.google`
+activo pero le falta el secreto OAuth. `authorize_url` es pública: la UI le
+añade `redirect_to`.
 
 Estados: `activo`, `sin_cuenta`, `needs_relink`, `revocado`.
 
@@ -91,6 +134,7 @@ LIKES999_WIRE_VAULT=/data/wire/vault.json
 LIKES999_USER_CREDS_DB=/data/wire/user_creds.db
 LIKES999_USER_CREDS_KEY=...       # opcional; si falta usa la clave del vault
 LIKES999_PUBLIC_LIKE_FALLBACK=operador  # operador | denegar
+LIKES999_PUBLIC_BASE_URL=https://griid.online  # redirect_to de Google
 LIKES999_WIRE_IDEMPOTENCY=/data/wire/idem.json
 LIKES999_WIRE_STATE_DIR=/data/wire/state
 LIKES999_WIRE_EVIDENCE_DIR=/data/wire/evidence
@@ -137,7 +181,8 @@ La tabla `wire_user_creds` vive en `LIKES999_USER_CREDS_DB` (por defecto
 refresh token se cifra con Fernet usando `LIKES999_USER_CREDS_KEY` o, si no
 existe, `LIKES999_WIRE_VAULT_KEY` / `<vault>.key`.
 
-- La contraseña del proveedor se usa una vez para el canje y se descarta.
+- El refresh token se obtiene por Google o por el token pegado; la contraseña
+  solo existe en el endpoint legado y se usa una vez, sin persistirse.
 - Cada usuario tiene como máximo una cuenta por proveedor (`user_id`,
   `provider`).
 - El cupo se separa por `likesffx:user:<id>`; no compite con
@@ -167,7 +212,10 @@ rechaza, con razón.
 - El token del visitante no se registra en logs ni se devuelve en la respuesta.
 - La contraseña del proveedor no se guarda ni se registra; solo el refresh token
   cifrado. La base `wire_user_creds` se crea con permisos `0600`.
-- `/like/link` exige sesión y CSRF; además tiene límite de intentos por IP.
+- El `refresh_token` del hash se limpia con `history.replaceState` antes de
+  canjearlo; nunca se escribe en logs ni en la URL final.
+- `/like/link`, `/like/link/refresh` y `/like/link/google` exigen sesión y CSRF;
+  además tienen límite de intentos por IP.
 - La CSP de `/recibir-like` abre solo `https://challenges.cloudflare.com`; el
   resto de páginas conserva `default-src 'none'`.
 - Un UID solo recibe un envío confirmado al día. El límite por IP es independiente.
@@ -181,6 +229,16 @@ rechaza, con razón.
   medidor, un envío de usuario vinculado llega al proveedor pero no puede
   confirmarse (`sin_baseline`); sin refresh de operador, el fallback responde
   `sin_adaptador`. No se inventó ninguna credencial.
+- El proyecto de Supabase de likesffx tiene `external.google=true` y
+  `mailer_autoconfirm=false`, pero `/auth/v1/authorize?provider=google` responde
+  `400 validation_failed: missing OAuth secret`. Por eso el botón de Google
+  aparece deshabilitado con ese motivo y el camino operativo hoy es pegar el
+  `refresh_token` de una sesión de Google ya abierta en `likesffx.com/auth`.
+  Para habilitar la redirección hay que cargar el client ID y el secreto OAuth
+  de Google en el panel de Supabase; no se pueden inventar.
+- GRIID no tiene `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, así que su flujo
+  Google de `/cuenta/google` está apagado. El endpoint `/like/link/google`
+  queda listo para un `id_token`, pero hoy no hay cliente que lo emita.
 - `limite_dia: 1` se aplica por `superficie:cuenta`. La cuenta operadora sigue
   teniendo **un despacho al día**; el dedup por UID es una segunda barrera, no
   un multiplicador. Para más capacidad sin vincular usuarios habría que añadir

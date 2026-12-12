@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ApiError,
@@ -52,13 +52,14 @@ function errorMessage(error: unknown): string {
 function PublicLikeCard() {
   const toast = useToast();
   const queryClient = useQueryClient();
+  const [params] = useSearchParams();
+  const announced = useRef(false);
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["public-like-status"],
     queryFn: api.publicLikeStatus,
     retry: false
   });
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [formError, setFormError] = useState("");
@@ -67,17 +68,27 @@ function PublicLikeCard() {
   const needsRelink = Boolean(
     data?.relink_requerido || data?.estado === "needs_relink" || data?.estado === "revocado"
   );
+  const google = data?.google;
+  const googleAvailable = Boolean(google?.authorize_url) && google?.redirigible !== false;
 
-  async function link() {
-    if (!email.trim() || !password) {
-      setFormError("Escribe el correo y la contraseña de tu cuenta de likesffx.");
+  useEffect(() => {
+    if (announced.current || params.get("vinculado") !== "1") return;
+    announced.current = true;
+    toast.push("Cuenta de likesffx vinculada. Tu cupo ya es tuyo.", "success");
+    void queryClient.invalidateQueries({ queryKey: ["public-like-status"] });
+  }, [params, queryClient, toast]);
+
+  async function linkToken() {
+    const value = token.trim();
+    if (!value) {
+      setFormError("Pega el refresh_token de tu sesión de likesffx.");
       return;
     }
     setBusy(true);
     setFormError("");
     try {
-      await api.publicLikeLink({ email: email.trim(), password });
-      setPassword("");
+      await api.publicLikeLinkRefresh(value);
+      setToken("");
       setShowForm(false);
       await queryClient.invalidateQueries({ queryKey: ["public-like-status"] });
       toast.push("Cuenta de likesffx vinculada. Tu cupo ya es tuyo.", "success");
@@ -86,6 +97,21 @@ function PublicLikeCard() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function startGoogle() {
+    if (!google?.authorize_url || google.redirigible === false) {
+      setFormError("Google no está disponible en este proyecto. Usa el token de sesión.");
+      return;
+    }
+    if (NATIVE_APP) {
+      setFormError("En la app usa el token de sesión; Google se abre en la web.");
+      return;
+    }
+    const redirectTo = `${window.location.origin}/v2/vincular/retorno`;
+    window.location.assign(
+      `${google.authorize_url}&redirect_to=${encodeURIComponent(redirectTo)}`
+    );
   }
 
   return (
@@ -109,15 +135,15 @@ function PublicLikeCard() {
         <>
           <ol className={styles.steps}>
             <li>
-              Crea una cuenta gratis en{" "}
+              Entra a{" "}
               <a href="https://likesffx.com/auth" target="_blank" rel="noopener noreferrer">
-                likesffx
+                likesffx.com/auth
               </a>{" "}
-              y confirma tu correo.
+              con tu cuenta de Google.
             </li>
             <li>
-              Pega tus datos una vez. Solo guardamos la sesión cifrada del
-              proveedor, nunca tu contraseña.
+              Vuelve aquí y vincula esa sesión con Google o pegando el token.
+              Solo guardamos el refresh token cifrado, nunca tu contraseña.
             </li>
             <li>Envía tu like cuando quieras: tu cupo es independiente del de los demás.</li>
           </ol>
@@ -142,45 +168,65 @@ function PublicLikeCard() {
                   La sesión del proveedor caducó. Vuelve a vincular tu cuenta.
                 </p>
               ) : null}
-              <label className={styles.field}>
-                <span>Correo de likesffx</span>
-                <input
-                  className={styles.input}
-                  type="email"
-                  autoComplete="username"
-                  placeholder="tu@correo.com"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                />
-              </label>
-              <label className={styles.field}>
-                <span>Contraseña de likesffx</span>
-                <input
-                  className={styles.input}
-                  type="password"
-                  autoComplete="current-password"
-                  placeholder="Tu contraseña"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                />
-              </label>
               <div className={styles.cardActions}>
-                <GriidButton loading={busy} onClick={() => void link()}>
-                  Vincular cuenta
+                <GriidButton
+                  onClick={startGoogle}
+                  disabled={!googleAvailable}
+                  title={
+                    google?.redirigible === false
+                      ? `Google no disponible (${google.motivo || "sin configurar"})`
+                      : undefined
+                  }
+                >
+                  Vincular con Google
                 </GriidButton>
-                {linked ? (
-                  <GriidButton
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setShowForm(false);
-                      setFormError("");
-                    }}
-                  >
-                    Cancelar
-                  </GriidButton>
-                ) : null}
               </div>
+              {google?.redirigible === false ? (
+                <p className={styles.hint}>
+                  Google no está disponible en el proyecto de likesffx
+                  {google.motivo ? ` (${google.motivo})` : ""}. Usa el token de
+                  sesión de abajo.
+                </p>
+              ) : null}
+              <details
+                className={styles.tokenDetails}
+                open={google?.redirigible === false ? true : undefined}
+              >
+                <summary>Ya entré a likesffx: pegar token</summary>
+                <p className={styles.hint}>
+                  En likesffx.com/auth abre DevTools → Application → Local
+                  Storage → la clave <code>sb-…-auth-token</code> y copia el
+                  valor de <code>refresh_token</code>.
+                </p>
+                <label className={styles.field}>
+                  <span>Token de sesión</span>
+                  <input
+                    className={styles.input}
+                    type="password"
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="refresh_token"
+                    value={token}
+                    onChange={(event) => setToken(event.target.value)}
+                  />
+                </label>
+                <GriidButton variant="secondary" loading={busy} onClick={() => void linkToken()}>
+                  Vincular token
+                </GriidButton>
+              </details>
+              {linked ? (
+                <GriidButton
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setShowForm(false);
+                    setFormError("");
+                    setToken("");
+                  }}
+                >
+                  Cancelar
+                </GriidButton>
+              ) : null}
             </div>
           )}
           {formError ? (

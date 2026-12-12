@@ -18,7 +18,9 @@ import datetime as dt
 import logging
 import os
 import threading
+import time
 from contextlib import nullcontext
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -60,8 +62,19 @@ class LinkIn(BaseModel):
     password: str = Field(min_length=1, max_length=256)
 
 
+class RefreshIn(BaseModel):
+    refresh_token: str = Field(min_length=20, max_length=8192)
+
+
+class GoogleIn(BaseModel):
+    id_token: str = Field(min_length=20, max_length=8192)
+
+
 FALLBACK_ENV = "LIKES999_PUBLIC_LIKE_FALLBACK"
 FALLBACKS = ("operador", "denegar", "cola")
+GOOGLE_CACHE_SECONDS = 300
+_google_cache: tuple[float, dict[str, object]] = (0.0, {})
+_google_lock = threading.Lock()
 
 
 def _fallback_policy() -> str:
@@ -76,15 +89,16 @@ def _user_creds() -> UserCreds:
         raise _error(503, exc.code or "creds_error") from exc
 
 
-def _password_grant(
-    email: str, password: str, anon_key: str, supabase_url: str
+def _auth_grant(
+    grant_type: str, body: dict[str, str], anon_key: str, supabase_url: str
 ) -> tuple[int, dict]:
-    """Canjea email/contraseña por una sesión de Supabase. No persiste nada."""
+    """Canjea una credencial por una sesión de Supabase. No persiste nada."""
     try:
         response = httpx.post(
-            f"{supabase_url.rstrip('/')}/auth/v1/token?grant_type=password",
+            f"{supabase_url.rstrip('/')}/auth/v1/token",
+            params={"grant_type": grant_type},
             headers={"apikey": anon_key, "Content-Type": "application/json"},
-            json={"email": email, "password": password},
+            json=body,
             timeout=30,
         )
     except httpx.HTTPError:
@@ -94,6 +108,118 @@ def _password_grant(
     except ValueError:
         payload = {}
     return response.status_code, payload if isinstance(payload, dict) else {}
+
+
+def _password_grant(
+    email: str, password: str, anon_key: str, supabase_url: str
+) -> tuple[int, dict]:
+    """Compatibilidad con el canje email/contraseña anterior."""
+    return _auth_grant(
+        "password",
+        {"email": email, "password": password},
+        anon_key,
+        supabase_url,
+    )
+
+
+def _raise_grant_error(status: int, invalid_code: str) -> None:
+    if status == 0:
+        raise _error(502, "proveedor_no_disponible")
+    if status == 429:
+        raise _error(429, "proveedor_ocupado")
+    if status >= 500:
+        raise _error(502, "proveedor_error")
+    if status != 200:
+        # El cuerpo del proveedor puede contener datos de la cuenta. El código
+        # propio basta para decidir el siguiente paso.
+        raise _error(400, invalid_code)
+
+
+def _guard_link(request: Request) -> None:
+    allowed, retry = check_login_attempt(_client_ip(request))
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail={"error": "limite_intentos", "retry_after": retry},
+            headers={"Retry-After": str(retry)},
+        )
+
+
+def _save_session(auth: Auth, payload: dict, incoming: str = "") -> bool:
+    """Guarda el refresh rotado; si Supabase no rotó, conserva el entrante."""
+    new_refresh = str(payload.get("refresh_token") or "").strip()
+    refresh = new_refresh or str(incoming or "").strip()
+    if not refresh:
+        raise _error(502, "sin_refresh")
+    _user_creds().put(auth.user.id, SURFACE, refresh)
+    return bool(new_refresh)
+
+
+def _google_redirect_state(public: dict[str, str]) -> dict[str, object]:
+    """Comprueba si Supabase puede iniciar el OAuth de Google.
+
+    Un proyecto puede tener ``external.google=true`` y aun así fallar al
+    autorizar porque le falta el secreto OAuth. La comprobación no sigue la
+    redirección: solo mira si Supabase responde con un destino.
+    """
+    global _google_cache
+    anon = public["anon_key"]
+    base = public["supabase_url"].rstrip("/")
+    if not anon:
+        return {"redirigible": False, "motivo": "sin_anon_key"}
+    now = time.time()
+    with _google_lock:
+        cached_at, cached = _google_cache
+        if cached and now - cached_at < GOOGLE_CACHE_SECONDS:
+            return dict(cached)
+    redirect_to = (
+        f"{settings.google_redirect_base or 'https://griid.online'}"
+        "/v2/vincular/retorno"
+    )
+    try:
+        response = httpx.get(
+            f"{base}/auth/v1/authorize",
+            params={
+                "provider": "google",
+                "redirect_to": redirect_to,
+                "apikey": anon,
+            },
+            follow_redirects=False,
+            timeout=5,
+        )
+    except httpx.HTTPError:
+        state = {"redirigible": None, "motivo": "proveedor_no_disponible"}
+        with _google_lock:
+            _google_cache = (now, dict(state))
+        return state
+    if response.status_code in (301, 302, 303, 307, 308):
+        state: dict[str, object] = {"redirigible": True, "motivo": ""}
+    else:
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = {}
+        code = ""
+        if isinstance(payload, dict):
+            raw = str(
+                payload.get("msg")
+                or payload.get("error_description")
+                or payload.get("error_code")
+                or payload.get("error")
+                or ""
+            )
+            code = (
+                "missing_oauth_secret"
+                if "missing oauth secret" in raw.lower()
+                else raw
+            )
+        state = {
+            "redirigible": False,
+            "motivo": code or f"http_{response.status_code}",
+        }
+    with _google_lock:
+        _google_cache = (now, dict(state))
+    return state
 
 
 def _client_ip(request: Request) -> str:
@@ -174,14 +300,8 @@ def link_like(
     request: Request,
     auth: Auth = Depends(csrf_required),
 ) -> dict:
-    """Vincula la cuenta del proveedor del usuario. Solo guarda el refresh."""
-    allowed, retry = check_login_attempt(_client_ip(request))
-    if not allowed:
-        raise HTTPException(
-            status_code=429,
-            detail={"error": "limite_intentos", "retry_after": retry},
-            headers={"Retry-After": str(retry)},
-        )
+    """Compatibilidad: vincula con email/contraseña del proveedor."""
+    _guard_link(request)
     email = str(body.email or "").strip().lower()
     if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
         raise _error(400, "email_invalido")
@@ -192,21 +312,59 @@ def link_like(
     status, payload = _password_grant(
         email, body.password, anon, public["supabase_url"]
     )
-    if status == 0:
-        raise _error(502, "proveedor_no_disponible")
-    if status == 429:
-        raise _error(429, "proveedor_ocupado")
-    if status >= 500:
-        raise _error(502, "proveedor_error")
-    if status != 200:
-        # No se devuelve el cuerpo del proveedor: puede incluir detalles de la
-        # cuenta y no aporta nada al usuario.
-        raise _error(400, "credencial_invalida")
-    refresh = str(payload.get("refresh_token") or "").strip()
-    if not refresh:
-        raise _error(502, "sin_refresh")
-    creds = _user_creds()
-    creds.put(auth.user.id, SURFACE, refresh)
+    _raise_grant_error(status, "credencial_invalida")
+    _save_session(auth, payload)
+    return {"ok": True, "vinculado": True, "provider": SURFACE}
+
+
+@router.post("/like/link/refresh")
+def link_refresh(
+    body: RefreshIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+) -> dict:
+    """Canjea y guarda un refresh token del proveedor (Google, pegado o web)."""
+    _guard_link(request)
+    public = likesffx_public_config()
+    anon = public["anon_key"]
+    if not anon:
+        raise _error(503, "sin_anon_key")
+    status, payload = _auth_grant(
+        "refresh_token",
+        {"refresh_token": body.refresh_token},
+        anon,
+        public["supabase_url"],
+    )
+    _raise_grant_error(status, "refresh_invalido")
+    rotated = _save_session(auth, payload, body.refresh_token)
+    return {
+        "ok": True,
+        "vinculado": True,
+        "provider": SURFACE,
+        "rotado": rotated,
+    }
+
+
+@router.post("/like/link/google")
+def link_google(
+    body: GoogleIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+) -> dict:
+    """Canjea un id_token de Google por una sesión de likesffx."""
+    _guard_link(request)
+    public = likesffx_public_config()
+    anon = public["anon_key"]
+    if not anon:
+        raise _error(503, "sin_anon_key")
+    status, payload = _auth_grant(
+        "id_token",
+        {"provider": "google", "id_token": body.id_token},
+        anon,
+        public["supabase_url"],
+    )
+    _raise_grant_error(status, "google_no_habilitado")
+    _save_session(auth, payload)
     return {"ok": True, "vinculado": True, "provider": SURFACE}
 
 
@@ -215,6 +373,15 @@ def like_status(auth: Auth = Depends(auth_required)) -> dict:
     creds = _user_creds()
     state = creds.status(auth.user.id, SURFACE)
     policy = _fallback_policy()
+    public = likesffx_public_config()
+    google_state = _google_redirect_state(public)
+    anon = public["anon_key"]
+    authorize_url = ""
+    if anon:
+        authorize_url = (
+            f"{public['supabase_url'].rstrip('/')}/auth/v1/authorize"
+            f"?provider=google&apikey={quote(anon, safe='')}"
+        )
     return {
         "vinculado": state == "activo",
         "estado": state,
@@ -222,6 +389,11 @@ def like_status(auth: Auth = Depends(auth_required)) -> dict:
         "fallback": policy,
         "fallback_operador": policy == "operador",
         "fallback_implementado": policy != "cola",
+        "google": {
+            "redirigible": google_state.get("redirigible"),
+            "motivo": google_state.get("motivo", ""),
+            "authorize_url": authorize_url,
+        },
     }
 
 
@@ -395,4 +567,4 @@ def public_like(
             _inflight.discard(key)
 
 
-__all__ = ["router", "LikeIn", "LinkIn", "SURFACE"]
+__all__ = ["router", "LikeIn", "LinkIn", "RefreshIn", "GoogleIn", "SURFACE"]

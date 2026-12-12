@@ -802,6 +802,12 @@ export type BoostState = {
   history: BoostHistoryRow[];
 };
 
+export type PublicLikeGoogle = {
+  redirigible: boolean | null;
+  motivo: string;
+  authorize_url: string;
+};
+
 export type PublicLikeStatus = {
   vinculado: boolean;
   estado: "activo" | "needs_relink" | "revocado" | "sin_cuenta";
@@ -809,6 +815,7 @@ export type PublicLikeStatus = {
   fallback: "operador" | "denegar" | "cola";
   fallback_operador: boolean;
   fallback_implementado: boolean;
+  google?: PublicLikeGoogle;
 };
 
 export type BoostResult = {
@@ -992,6 +999,16 @@ export const api = {
     apiRequest<{ ok: boolean; vinculado: boolean; provider: string }>(
       "/api/v1/public/like/link",
       { ...json(body), root: true }
+    ),
+  publicLikeLinkRefresh: (refresh_token: string) =>
+    apiRequest<{ ok: boolean; vinculado: boolean; provider: string; rotado: boolean }>(
+      "/api/v1/public/like/link/refresh",
+      { ...json({ refresh_token }), root: true }
+    ),
+  publicLikeLinkGoogle: (id_token: string) =>
+    apiRequest<{ ok: boolean; vinculado: boolean; provider: string }>(
+      "/api/v1/public/like/link/google",
+      { ...json({ id_token }), root: true }
     ),
   rewardedAdAvailability: () => apiRequest<RewardedAdAvailability>("/ads/rewarded/availability"),
   rewardedAdSession: () => apiRequest<RewardedAdSession>("/ads/rewarded/session", json({ csrf_token: getCsrf() })),

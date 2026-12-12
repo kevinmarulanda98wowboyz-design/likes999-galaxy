@@ -39,3 +39,16 @@ Estado: aprobado. Fecha: 2026-12-12. Enmienda: T-58, invariante Turnstile.
 - Sigue sin haber solvers: cada usuario resuelve su propio Turnstile.
 - No se toca `guests.db` ni `MAX_GUESTS_PER_ORDER`; la tabla nueva vive en
   `LIKES999_USER_CREDS_DB`.
+
+## Enmienda 2026-12-12 — Google como fuente del refresh
+- El correo de confirmación de Supabase no entrega (`mailer_autoconfirm=false`);
+  el camino operativo es una sesión de Google ya abierta en likesffx.
+- `POST /api/v1/public/like/link/refresh` valida y guarda el refresh rotado.
+  `/like/link/google` acepta un `id_token` (`grant_type=id_token`). La UI
+  ofrece Google por redirección y el pegado manual del token.
+- El diagnóstico real del proyecto es `external.google=true` pero
+  `/auth/v1/authorize?provider=google` responde `missing OAuth secret`. No se
+  inventó un cliente ni un secreto; el botón queda deshabilitado y el pegado
+  del token sigue disponible.
+- El `refresh_token` del hash se borra de la URL antes del canje y nunca se
+  registra en logs.

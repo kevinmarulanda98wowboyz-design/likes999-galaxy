@@ -352,6 +352,27 @@
   gap: var(--griid-space-sm);
 }
 
+.tokenDetails {
+  display: grid;
+  gap: var(--griid-space-sm);
+  padding: var(--griid-space-sm) 0;
+  border-top: 1px solid var(--griid-outline-variant);
+}
+
+.tokenDetails summary {
+  cursor: pointer;
+  color: var(--griid-primary);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-lg);
+  font-weight: 700;
+}
+
+.tokenDetails code {
+  font-family: var(--griid-font-mono, monospace);
+  font-size: 0.9em;
+  color: var(--griid-on-surface);
+}
+
 .cardActions {
   display: flex;
   flex-wrap: wrap;

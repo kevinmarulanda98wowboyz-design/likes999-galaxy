@@ -101,16 +101,33 @@ sesión: confirma el correo y repite sin `--signup`.
 ### Credenciales de usuarios
 
 Los usuarios registrados vinculan su propia cuenta desde
-`/v2/perfil/potenciador`. El backend llama a Supabase Auth con su email/contraseña
-una vez y guarda solo el refresh token cifrado en
-`LIKES999_USER_CREDS_DB` (por defecto `/data/wire/user_creds.db`). La contraseña
-no se persiste ni se registra.
+`/v2/perfil/potenciador`. El backend valida el refresh token contra Supabase y
+guarda solo el token cifrado en `LIKES999_USER_CREDS_DB` (por defecto
+`/data/wire/user_creds.db`). Nunca persiste contraseñas.
 
 ```dotenv
 LIKES999_USER_CREDS_DB=/data/wire/user_creds.db
 LIKES999_USER_CREDS_KEY=...       # opcional; si falta usa la del vault
 LIKES999_PUBLIC_LIKE_FALLBACK=operador  # operador | denegar
+LIKES999_PUBLIC_BASE_URL=https://griid.online  # redirect_to de Google
 ```
+
+Tres caminos de vinculación:
+
+1. `Vincular con Google` usa `/auth/v1/authorize` de Supabase y vuelve a
+   `/v2/vincular/retorno`, que canjea el `refresh_token` del hash.
+2. `Ya entré a likesffx: pegar token` acepta el `refresh_token` copiado del
+   Local Storage de `likesffx.com/auth`.
+3. `POST /like/link/google` acepta un `id_token` de Google y lo canjea con
+   Supabase (`grant_type=id_token`).
+
+El 2026-12-12 el proyecto de Supabase responde
+`400 validation_failed: missing OAuth secret` al iniciar el OAuth de Google,
+aunque `external.google=true`. El botón queda deshabilitado con ese motivo; el
+camino 2 funciona sin configuración adicional. Para habilitar el camino 1 hay
+que cargar client ID y secreto OAuth de Google en Supabase. GRIID tampoco tiene
+`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, así que el camino 3 espera un cliente
+Google que emita el `id_token`.
 
 `operador` permite que quien no vinculó use la cuenta del servidor (un envío
 por ciclo). `denegar` exige vinculación. `cola` no está implementado. Si el

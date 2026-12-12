@@ -99,7 +99,9 @@ Se canjea con `grant_type=id_token&provider=google`. Errores:
 {"vinculado": true, "estado": "activo", "relink_requerido": false,
  "fallback": "operador", "fallback_operador": true, "fallback_implementado": true,
  "google": {"redirigible": false, "motivo": "missing_oauth_secret",
-            "authorize_url": "https://…/auth/v1/authorize?provider=google&apikey=…"}}
+            "authorize_url": "https://…/auth/v1/authorize?provider=google&apikey=…"},
+ "mailer": {"email_habilitado": true, "autoconfirm": false,
+            "estado": "configurado_sin_verificar"}}
 ```
 
 `google.redirigible` es `true` solo si Supabase puede iniciar el OAuth de Google
@@ -107,6 +109,11 @@ Se canjea con `grant_type=id_token&provider=google`. Errores:
 producción es `missing_oauth_secret` porque el proyecto tiene `external.google`
 activo pero le falta el secreto OAuth. `authorize_url` es pública: la UI le
 añade `redirect_to`.
+
+`mailer` lee `/auth/v1/settings` sin enviar correo: `email_habilitado` sale de
+`external.email`, `autoconfirm` de `mailer_autoconfirm` y `estado` queda en
+`configurado_sin_verificar`. No confirma entrega; la UI muestra el email como
+último recurso, marcado «solo si te llegó el correo».
 
 Estados: `activo`, `sin_cuenta`, `needs_relink`, `revocado`.
 
@@ -239,6 +246,15 @@ rechaza, con razón.
 - GRIID no tiene `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, así que su flujo
   Google de `/cuenta/google` está apagado. El endpoint `/like/link/google`
   queda listo para un `id_token`, pero hoy no hay cliente que lo emita.
+- La prueba de entrega del mailer no se pudo completar: `/auth/v1/otp` con un
+  correo inexistente responde `422 otp_disabled` («Signups not allowed for otp»),
+  y no hay buzón ni consentimiento para probar con una cuenta real. `/settings`
+  confirma `external.email=true` y `mailer_autoconfirm=false`; el estado queda
+  como `configurado_sin_verificar`.
+- La prueba de `grant_type=id_token` tampoco se pudo completar: con un token
+  falso Supabase responde `400 Bad ID token`, lo que solo demuestra que el
+  endpoint existe. Falta un `id_token` real o el `aud` del cliente que usa
+  likesffx para saber si un token de otro cliente pasaría la validación.
 - `limite_dia: 1` se aplica por `superficie:cuenta`. La cuenta operadora sigue
   teniendo **un despacho al día**; el dedup por UID es una segunda barrera, no
   un multiplicador. Para más capacidad sin vincular usuarios habría que añadir

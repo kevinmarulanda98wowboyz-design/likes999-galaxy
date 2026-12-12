@@ -85,8 +85,16 @@ rechaza, con razón.
 - Si falta cualquier pieza, el endpoint responde cerrado con el nombre de la
   variable que falta; nunca simula una entrega.
 
-## Limitación conocida (2026-12-12)
+## Limitaciones conocidas (2026-12-12)
 
-El VPS no tiene hoy `LIKESFFX_*` ni un medidor válido en el contenedor. El
-endpoint queda desplegado y honesto: responde `sin_adaptador` o `sin_auth`
-hasta que el operador aporte esas credenciales. No se inventó ninguna.
+- El VPS no tiene hoy `LIKESFFX_*` ni un medidor válido en el contenedor. El
+  endpoint queda desplegado y honesto: responde `sin_adaptador` o `sin_auth`
+  hasta que el operador aporte esas credenciales. No se inventó ninguna.
+- `limite_dia: 1` se aplica por superficie/adaptador, no por cuenta. Con una
+  sola cuenta operadora hay **un despacho al día**; el dedup por UID es una
+  segunda barrera, no un multiplicador. Para atender a más usuarios hay que
+  añadir cuentas operadoras y rotarlas en el registro (no implementado).
+- El medidor de `tools/harvest/meter.py` solo importa una sesión con
+  `--from-curl` (T-58); el importador deja `open_id` vacío y `meter_likes` lo
+  exige. Hasta corregir eso, el medidor no puede confirmar el delta y el
+  endpoint falla cerrado con `sin_baseline`.

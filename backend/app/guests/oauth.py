@@ -57,8 +57,10 @@ def urllib_transport(
     url: str, data: bytes, headers: dict[str, str], timeout: float = 25.0
 ) -> tuple[int, bytes]:
     request = urllib.request.Request(url, data=data, headers=headers, method="POST")
+    if urllib.parse.urlsplit(url).scheme != "https":
+        raise ValueError("oauth transport exige https")
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310
             body = response.read()
             if "gzip" in response.headers.get("Content-Encoding", ""):
                 body = gzip.decompress(body)

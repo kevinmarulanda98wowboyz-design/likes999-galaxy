@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import os
 import sys
+import tempfile
 from types import SimpleNamespace
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -75,7 +76,7 @@ def evaluate_surface_action(
             decision=ChargeDecision(allowed=False, reason="cipher_sin_clave"),
         )
 
-    active_quota = quota if quota is not None else Quota(Path("/tmp/wire_quota"))
+    active_quota = quota if quota is not None else Quota(Path(tempfile.gettempdir()) / "wire_quota")
     decision = evaluate_charge_gate(
         surface,
         likes_before=likes_before,

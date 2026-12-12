@@ -77,6 +77,16 @@ KNOWN_LOW = {
     # detected as a password because of the word "TEXT"; it is schema, not a
     # credential.
     ("B105", "backend/app/task_queue.py"),
+    # B105 en oauth/sso: el charset de contrasenas invitadas, el valor vacio
+    # deliberado y una URL publica se detectan por nombre, no son secretos.
+    ("B105", "backend/app/guests/oauth.py"),
+    ("B105", "backend/app/guests/sso.py"),
+    # B112: el parser recorre offsets pequenos hasta encontrar el JWT; un offset
+    # invalido es esperado y no debe abortar la busqueda.
+    ("B112", "backend/app/guests/login.py"),
+    # B311: la huella de dispositivo usa un PRNG sembrado para ser reproducible
+    # en pruebas; no protege secretos ni decide autenticacion.
+    ("B311", "backend/app/guests/device_blob.py"),
 }
 
 #: MEDIUM findings that are knowingly accepted, with the reason. Kept tiny: a

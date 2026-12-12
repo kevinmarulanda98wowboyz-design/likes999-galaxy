@@ -67,8 +67,10 @@ def _urllib_transport(
     url: str, data: bytes, headers: dict[str, str], timeout: float = 20.0
 ) -> tuple[int, bytes]:
     request = urllib.request.Request(url, data=data, headers=headers, method="POST")
+    if urllib.parse.urlsplit(url).scheme != "https":
+        raise ValueError("sso transport exige https")
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310
             return int(response.status), response.read()
     except urllib.error.HTTPError as exc:
         return int(exc.code), (exc.read() if exc.fp else b"")

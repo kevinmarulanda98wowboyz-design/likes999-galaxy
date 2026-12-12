@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import tempfile
 import threading
 import uuid
 from pathlib import Path
@@ -51,7 +52,7 @@ class WireVault:
             self._fernet = Fernet(raw_key)
         except (ValueError, TypeError) as exc:
             raise VaultKeyMissing("vault_clave_invalida") from exc
-        self.path = Path(path or os.environ.get(PATH_ENV, "/tmp/wire_vault/vault.json"))
+        self.path = Path(path or os.environ.get(PATH_ENV, str(Path(tempfile.gettempdir()) / "wire_vault" / "vault.json")))
         self._clock = clock or _utcnow
         self._lock = threading.RLock()
         self._data: dict[str, Any] = self._load()

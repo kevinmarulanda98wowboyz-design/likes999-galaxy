@@ -93,7 +93,7 @@ class FakeClient:
             from app.guests.garena import GarenaAuthError
 
             raise GarenaAuthError("refresh 401")
-        return True
+        return type("R", (), {"data": {"access_token": "NEW-ACCESS"}})()
 
     def send_like(self, access_token, target_uid, region):
         self.send_calls += 1
@@ -227,6 +227,21 @@ class TestWorker:
         assert out.detail == "guests_agotados"
         assert store.state_of(conn, "100000001") == "revocada"
 
+    def test_credential_mode_without_password_uses_the_refresh_token(self, db):
+        _, conn = db
+        _guest(
+            conn,
+            caduca_en="2026-03-01T11:00:00+00:00",
+            creado="2026-03-01T00:00:00+00:00",
+        )
+        client = FakeClient()
+        out = worker.GuestPoolWorker(client=client, db_path=db[0]).dispatch(
+            order_id="o", target_uid="999", region="BR", now=NOW
+        )
+        assert client.refresh_tokens == ["REFRESH-columna"]
+        assert out.status == "enviado"
+        assert client.send_calls == 1
+
     def test_a_failed_refresh_burns_the_guest(self, db):
         _, conn = db
         _guest(conn, caduca_en="2026-03-01T11:00:00+00:00", creado="2026-03-01T00:00:00+00:00")
@@ -238,7 +253,7 @@ class TestWorker:
         # agotado y el guest queda quemado.
         assert out.status == "fallido"
         assert out.detail == "guests_agotados"
-        assert store.state_of(conn, "100000001") == "revocada"
+        assert store.state_of(conn, "100000001") == "quemada"
 
 
 class TestMigration:

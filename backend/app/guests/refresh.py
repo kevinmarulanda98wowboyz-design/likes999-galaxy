@@ -11,7 +11,8 @@ El YAML declara una de dos estrategias en ``endpoints.refresh.modo``:
     la contraseña del invitado cedida por el voluntario. Se guarda cifrada
     (AES-GCM) en ``guest.guest_password`` y **nunca** se imprime.
 
-Una fila en modo ``credencial`` sin contraseña no se quema: pasa a
+Una fila en modo ``credencial`` sin contraseña pero con ``refreshToken`` cae
+al modo ``token``. Sin ninguna de las dos credenciales no se quema: pasa a
 ``revocada`` con motivo ``guest:sin_password``, porque se puede completar más
 tarde sin volver a pedir el token.
 """
@@ -88,6 +89,16 @@ def renew(
     modo = str(modo or DEFAULT_MODE).strip().lower()
     if modo not in MODOS:
         modo = DEFAULT_MODE
+
+    # Un guest con refresh token pero sin contraseña puede seguir el camino
+    # historico de token. Solo se conserva ``credencial`` cuando no hay
+    # ninguna de las dos credenciales, para no revocar una fila recuperable.
+    if (
+        modo == "credencial"
+        and not str(password or "").strip()
+        and str(refresh_token or "").strip()
+    ):
+        modo = "token"
 
     if modo == "credencial":
         if not str(password or "").strip():

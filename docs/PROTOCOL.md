@@ -113,6 +113,12 @@ del perfil (`likes_after > likes_before`).
   `no_confirmado`.
 - **Tier B no espera permiso, espera credencial.** `missing` solo debe nombrar
   la credencial que falta o `medidor_garena`; nunca `medidor_independiente`.
+- Un `refresh.modo: credencial` sin contraseña pero con `refreshToken` cae al
+  modo `token`; solo queda `revocada` si no hay ninguna de las dos credenciales.
+- Un `2xx` aislado no verifica: el verificador exige baseline estable y
+  `delta > 0`; `tools/tier_b_verify.py` sale `0` solo en ese caso.
+- Tier C no se activa leyendo el JavaScript del panel: la clave de un tercero
+  exige autorización escrita y se guarda fuera del repositorio.
 
 ## Adaptadores y contratos observados
 

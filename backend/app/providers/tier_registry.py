@@ -23,7 +23,11 @@ from ..wire.idempotency import IdempotencyStore
 from ..wire.router import RouterState, TransportAdapter, WireRouter
 from ..wire.vault import WireVault
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+_MODULE = Path(__file__).resolve()
+# repo: backend/app/providers/... -> parents[3]; image: /app/app/providers/... -> parents[2]
+REPO_ROOT = _MODULE.parents[3]
+if not (REPO_ROOT / "config" / "providers.yaml").exists():
+    REPO_ROOT = _MODULE.parents[2]
 DEFAULT_CONFIG = REPO_ROOT / "config" / "providers.yaml"
 VALID_TIERS = ("A", "B", "C")
 MeasureFn = Callable[[str, str], int | None]

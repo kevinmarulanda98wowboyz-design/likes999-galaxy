@@ -3,8 +3,15 @@
 1. Claves AES (en el VPS donde vive .vps/.env; no imprimir secretos en logs públicos)
    test -f /srv/likes999-galaxy/.vps/.env && echo "env_ok" || echo "sin_vps_env"
 2. Verificar claves (requiere --fixture o --har, --key y --iv)
+   # El fixture de un like real no se versiona. Genera uno con:
+   #   python3 tools/capture_analyze.py --har captura.har \
+   #     --labels etiquetas.txt --fixture-out tests/fixtures/like_body.bin
+   LIKE_FIXTURE="${LIKE_FIXTURE:-tests/fixtures/like_body.bin}"
+   test -f "$LIKE_FIXTURE" || {
+     echo "falta $LIKE_FIXTURE (genera el fixture desde una captura real)"; exit 2;
+   }
    PYTHONPATH=backend python3 tools/cipher_key_check.py \
-     --fixture tests/fixtures/garena_login.bin \
+     --fixture "$LIKE_FIXTURE" \
      --key "${GARENA_MAIN_KEY:?falta GARENA_MAIN_KEY}" \
      --iv "${GARENA_MAIN_IV:?falta GARENA_MAIN_IV}"
 3. Medidor (sin crear invitados; usando sesión existente vía --from-curl o ~/.ff_meter.json)
@@ -20,7 +27,7 @@
      --provider likesffx --mode probing --uid "${UID_US:?falta UID_US}" --region US
 
 ## Salidas esperadas
-- paso 2: `ok`
+- paso 2: `{"veredicto":"clave_valida"}`
 - paso 5: `acepta` | `exige_vip` | `cerrado`
 - paso 6: `{"status":"ok","measured":N}` con N>0
 

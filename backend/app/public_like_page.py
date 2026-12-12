@@ -69,8 +69,8 @@ def page(*, nonce: str, sitekey: str = SITEKEY) -> str:
       if (response.ok && payload.ok) {{
         out.textContent = "Listo: " + payload.measured + " like(s) medidos.";
       }} else {{
-        var code = detail.error || detail || ("HTTP " + response.status);
-        out.textContent = "No se envió: " + code;
+        var code = detail.error || (Array.isArray(detail) ? "datos_invalidos" : detail);
+        out.textContent = "No se envió: " + (code || ("HTTP " + response.status));
       }}
     }} catch (error) {{
       out.textContent = "No se pudo conectar con el servidor.";
@@ -105,7 +105,7 @@ def page(*, nonce: str, sitekey: str = SITEKEY) -> str:
         "UTC</b>. Si el segundo intento llega el mismo día, el servidor responde "
         "<b>409 duplicado_hoy</b>. Si falta la credencial operadora o el medidor, "
         "el envío queda cerrado y la página lo muestra; no se simula nada.</p>"
-        '<form id="ff" class="authform" autocomplete="off" novalidate>'
+        '<form id="ff" class="authform" autocomplete="off">'
         '<div class="authgrid">'
         '<div class="field"><label for="uid">UID de Free Fire</label>'
         '<input id="uid" name="uid" inputmode="numeric" pattern="[0-9]{5,14}" '

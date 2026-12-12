@@ -233,10 +233,19 @@ class WireRouter:
             return "cooldown_uid"
         return ""
 
-    def ordered(self, uid: str, region: str) -> tuple[list[TransportAdapter], dict[str, str]]:
+    def ordered(
+        self,
+        uid: str,
+        region: str,
+        *,
+        only: str | None = None,
+    ) -> tuple[list[TransportAdapter], dict[str, str]]:
         available: list[TransportAdapter] = []
         discarded: dict[str, str] = {}
+        target = str(only or "").strip()
         for adapter in self.adapters:
+            if target and adapter.name != target:
+                continue
             reason = self.discard_reason(adapter, uid, region)
             if reason:
                 discarded[adapter.name] = reason
@@ -245,7 +254,14 @@ class WireRouter:
         available.sort(key=lambda a: (int(a.cost), -self.state.fidelity(a.name)))
         return available, discarded
 
-    def send(self, uid: str, region: str, *, operation_id: str = "") -> dict:
+    def send(
+        self,
+        uid: str,
+        region: str,
+        *,
+        operation_id: str = "",
+        only: str | None = None,
+    ) -> dict:
         uid = str(uid or "").strip()
         region = str(region or "").strip().upper()
         op_id = str(operation_id or "").strip() or f"wire-{uuid.uuid4().hex}"
@@ -260,7 +276,7 @@ class WireRouter:
                 "discarded": {},
             }
 
-        available, discarded = self.ordered(uid, region)
+        available, discarded = self.ordered(uid, region, only=only)
         attempts: list[dict] = []
         if not available:
             return {
@@ -268,6 +284,7 @@ class WireRouter:
                 "reported": None,
                 "evidence_ref": "",
                 "error_code": "sin_adaptador",
+                "http_status": None,
                 "operation_id": op_id,
                 "attempts": attempts,
                 "discarded": discarded,
@@ -311,6 +328,9 @@ class WireRouter:
                 "reported": result.reported,
                 "measured": result.measured,
                 "evidence_ref": result.evidence_ref,
+                "error_code": result.error_code,
+                "http_status": result.http_status,
+                "retryable": result.retryable,
                 "adapter": adapter.name,
                 "fidelity": fidelity if fidelity is not None else self.state.fidelity(adapter.name),
                 "operation_id": op_id,
@@ -323,6 +343,7 @@ class WireRouter:
             "reported": None,
             "evidence_ref": "",
             "error_code": "todos_reintentables",
+            "http_status": None,
             "operation_id": op_id,
             "attempts": attempts,
             "discarded": discarded,

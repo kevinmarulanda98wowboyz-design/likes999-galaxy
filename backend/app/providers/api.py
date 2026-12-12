@@ -31,8 +31,16 @@ def route_tier(
     if not uid or not region:
         raise HTTPException(status_code=422, detail="uid y region son obligatorios")
     operation_id = str(payload.get("operation_id") or "").strip()
+    mode = str(payload.get("mode") or "probing").strip()
+    surface = str(payload.get("surface") or "").strip()
     registry = TierRegistry.from_config(measure=resolver_measure)
-    return registry.route(uid, region, operation_id=operation_id)
+    return registry.route(
+        uid,
+        region,
+        operation_id=operation_id,
+        mode=mode,
+        surface=surface,
+    )
 
 
 __all__ = ["router"]

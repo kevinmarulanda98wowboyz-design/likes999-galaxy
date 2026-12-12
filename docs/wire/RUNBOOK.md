@@ -22,7 +22,36 @@ WIRE_ACCESS_TOKEN='<TOKEN_REDACTADO>' WIRE_OPEN_ID='<OPEN_ID>' \
 El code de LimiteLike se pasa en `LIMITELIKE_CODE`; para `likesff` y `likesffx`
 se usan sus variables de `.env.example`. Sin medidor Garena
 (`GARENA_MAIN_KEY`/`GARENA_MAIN_IV`) el comando falla cerrado y no envía. La API equivalente es
-`POST /api/providers/tiers/route` con `{uid, region, operation_id}`.
+`POST /api/providers/tiers/route` con `{uid, region, operation_id, mode?, surface?}`.
+
+## Pipeline integrado, KeyPool y ventanas
+
+El router principal (`TierRegistry.route` → `WirePipeline.dispatch`) aplica en
+orden: deduplicación `(uid, superficie, día)`, ventana horaria, puerta
+`allow_dispatch`, envío por el adaptador y puerta `allow_charge` sobre el delta
+medido. Si todas las superficies están cerradas, la solicitud queda en
+`pending.json`; `drain()` la reenvía cuando abre la siguiente ventana.
+
+```bash
+# Estado de ventanas y cola pendiente (no envía likes)
+python3 tools/harvest/window_watch.py --json
+
+# Extracción de constantes públicas (HTML/JS del navegador)
+python3 tools/harvest/bundle.py --keypool
+
+# KeyPool local, permisos 0600, fuera del repositorio
+python3 tools/harvest/keypool.py summary
+```
+
+`~/.ff_keys.json` guarda las claves públicas halladas (`anon_key`,
+`firebase_key`, `turnstile_sitekey`, `supabase_url`, rutas). El pool rechaza
+cualquier ruta dentro del repositorio. Los valores completos de una extracción
+solo se escriben en `drafts/` (ignorado por git). Nunca copie tokens de
+refresco, códigos de proveedor ni sesiones al pool.
+
+`config/wire_windows.yaml` define franjas por superficie. Una superficie sin
+configuración se considera abierta para no romper el comportamiento previo; una
+superficie con `cerrada: true` nunca despacha.
 
 ## Verificación de `hyperlikesff` (UID 449151906, US)
 

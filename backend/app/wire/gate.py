@@ -90,6 +90,11 @@ def allow_charge(
         delta = likes_after - likes_before
     if delta is None or delta <= 0:
         return ChargeDecision(False, "sin_delta")
+    # ``can_charge`` vuelve a comprobar el contrato completo. Es redundante con
+    # las condiciones anteriores, pero cierra la puerta si mañana se añade un
+    # campo nuevo a la definición de "cobrable".
+    if not surface.can_charge():
+        return ChargeDecision(False, "contrato_no_cobrable")
     return ChargeDecision(True, "cobro")
 
 

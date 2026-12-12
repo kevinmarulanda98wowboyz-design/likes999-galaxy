@@ -6,6 +6,7 @@ Garena con ``GetPlayerPersonalShow`` antes y después; sin delta no hay ``ok``.
 
 from __future__ import annotations
 
+import os
 import uuid
 from typing import Any, Awaitable, Callable
 
@@ -51,7 +52,8 @@ class LikeFFProvider:
         device_id: str | None = None,
     ) -> None:
         self.anon_key = str(anon_key or "").strip()
-        self.device_id = str(device_id or uuid.uuid4())
+        configured = str(os.environ.get("LIKESFF_LIKEOFF_DEVICE_ID") or "").strip()
+        self.device_id = str(device_id or configured or uuid.uuid4())
         self._post = post_fn
 
     def is_ready(self) -> bool:

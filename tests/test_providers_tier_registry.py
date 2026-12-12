@@ -68,6 +68,33 @@ def test_tier_b_ready_with_credentials_and_measure():
     assert entries["likeff"].adapter.authorization_reference.endswith("README.md")
 
 
+def test_likeff_device_id_persists_without_vault(tmp_path):
+    env = {
+        "LIKESFF_LIKEOFF_ANON": "anon-no-real",
+        "GARENA_MAIN_KEY": "00" * 16,
+        "GARENA_MAIN_IV": "11" * 16,
+        "LIKES999_LIKEOFF_DEVICE_FILE": str(tmp_path / "likeff-device"),
+    }
+    first = {
+        entry.spec.name: entry
+        for entry in build_entries(env=env, measure=lambda uid, region: 1)
+    }["likeff"].adapter
+    second = {
+        entry.spec.name: entry
+        for entry in build_entries(env=env, measure=lambda uid, region: 1)
+    }["likeff"].adapter
+    assert first._provider.device_id == second._provider.device_id
+
+    rotated = {
+        entry.spec.name: entry
+        for entry in build_entries(
+            env={**env, "LIKESFF_LIKEOFF_ROTATE_DEVICE": "1"},
+            measure=lambda uid, region: 1,
+        )
+    }["likeff"].adapter
+    assert rotated._provider.device_id != first._provider.device_id
+
+
 def test_ready_provider_names_reflects_rule_86():
     registry = TierRegistry.from_config(env={}, measure=None)
     names = registry.ready_provider_names()

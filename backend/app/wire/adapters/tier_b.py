@@ -8,6 +8,8 @@ Garena mide baseline y delta. El proveedor reporta; Garena dicta.
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import uuid
 from typing import Callable
 
 from ...providers.likeff import LikeFFProvider
@@ -134,8 +136,22 @@ class LikeFFAdapter:
         *,
         authorization_reference: str = "",
         device_id: str = "",
+        vault: object | None = None,
+        rotate_device_id: bool = False,
     ) -> None:
-        self._provider = LikeFFProvider(anon_key, device_id=device_id or None)
+        persisted = ""
+        if vault is not None:
+            try:
+                persisted = str(vault.get_device_id("likeff") or "")  # type: ignore[attr-defined]
+            except Exception:
+                persisted = ""
+        current = str(device_id or persisted or "").strip()
+        if rotate_device_id or not current:
+            current = uuid.uuid4().hex
+            if vault is not None:
+                with contextlib.suppress(Exception):
+                    vault.put_device_id("likeff", current)  # type: ignore[attr-defined]
+        self._provider = LikeFFProvider(anon_key, device_id=current or None)
         self._measure = measure
         self.authorization_reference = authorization_reference
 

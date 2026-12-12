@@ -18,11 +18,16 @@ from typing import Any, Callable
 import yaml
 from cryptography.fernet import Fernet
 
-from ..wire.adapters.likesffx import SITEKEY, LikesFFXAdapter
+from ..wire.adapters.likesffx import SITEKEY, SUPABASE_URL_DEFAULT, LikesFFXAdapter
 from ..wire.adapters.tier_b import LikeFFAdapter, LimiteLikeAdapter, LikesFFAdapter
 from ..wire.idempotency import IdempotencyStore
+from ..wire.keypool import DEFAULT_PATH as KEYPOOL_DEFAULT_PATH
+from ..wire.keypool import KeyPool, KeyPoolError
+from ..wire.pipeline import WirePipeline
+from ..wire.quota import Quota
 from ..wire.router import RouterState, TransportAdapter, WireRouter
 from ..wire.vault import WireVault
+from ..wire.windows import WindowSchedule
 
 _MODULE = Path(__file__).resolve()
 # repo: backend/app/providers/... -> parents[3]; image: /app/app/providers/... -> parents[2]
@@ -131,12 +136,79 @@ def _garena_meter_missing(env: dict[str, str]) -> tuple[str, ...]:
     return ()
 
 
+def _keypool(env: dict[str, str], *, use_default: bool) -> KeyPool | None:
+    """Pool de claves públicas. En tests el entorno es explícito y no se lee."""
+    raw = str(env.get("LIKES999_KEYPOOL") or env.get("FF_KEYS") or "").strip()
+    if not raw and not use_default:
+        return None
+    try:
+        return KeyPool(raw or KEYPOOL_DEFAULT_PATH)
+    except KeyPoolError:
+        return None
+
+
+def _public_key(pool: KeyPool | None, provider: str, *kinds: str) -> str:
+    if pool is None:
+        return ""
+    for kind in kinds:
+        value = pool.get(provider, kind)
+        if value:
+            return value
+    return ""
+
+
+def _optional_vault(env: dict[str, str]) -> WireVault | None:
+    key = str(env.get("LIKES999_WIRE_VAULT_KEY") or "").strip()
+    if not key:
+        return None
+    try:
+        return _vault(env)
+    except Exception:
+        return None
+
+
+def _likeff_device_file(env: dict[str, str]) -> Path:
+    raw = str(env.get("LIKES999_LIKEOFF_DEVICE_FILE") or "").strip()
+    return Path(raw).expanduser() if raw else Path.home() / ".ff_likeff_device"
+
+
+def _persistent_likeff_device(env: dict[str, str], *, rotate: bool) -> str:
+    """``device_id`` estable entre corridas cuando no hay vault configurado."""
+    path = _likeff_device_file(env)
+    current = ""
+    if not rotate:
+        try:
+            current = path.read_text(encoding="utf-8").strip()
+        except OSError:
+            current = ""
+    if current:
+        return current
+    value = uuid.uuid4().hex
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + ".tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(value)
+        tmp.replace(path)
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    return value
+
+
 def _build_likesff(
-    spec: ProviderSpec, env: dict[str, str], measure: MeasureFn | None
+    spec: ProviderSpec,
+    env: dict[str, str],
+    measure: MeasureFn | None,
+    pool: KeyPool | None = None,
 ) -> tuple[TransportAdapter | None, tuple[str, ...]]:
     refresh = str(env.get("LIKESFF_REFRESH_TOKEN") or "").strip()
     web_key = str(
-        env.get("LIKESFF_WEB_API_KEY") or env.get("LIKESFF_WEB_KEY") or ""
+        env.get("LIKESFF_WEB_API_KEY")
+        or env.get("LIKESFF_WEB_KEY")
+        or _public_key(pool, "likesff", "firebase_key")
+        or ""
     ).strip()
     missing = tuple(
         name
@@ -159,7 +231,10 @@ def _build_likesff(
 
 
 def _build_limitelike(
-    spec: ProviderSpec, env: dict[str, str], measure: MeasureFn | None
+    spec: ProviderSpec,
+    env: dict[str, str],
+    measure: MeasureFn | None,
+    pool: KeyPool | None = None,
 ) -> tuple[TransportAdapter | None, tuple[str, ...]]:
     code = str(env.get("LIMITELIKE_CODE") or "").strip()
     missing = () if code else ("LIMITELIKE_CODE",)
@@ -175,42 +250,60 @@ def _build_limitelike(
 
 
 def _build_likeff(
-    spec: ProviderSpec, env: dict[str, str], measure: MeasureFn | None
+    spec: ProviderSpec,
+    env: dict[str, str],
+    measure: MeasureFn | None,
+    pool: KeyPool | None = None,
 ) -> tuple[TransportAdapter | None, tuple[str, ...]]:
-    anon = str(env.get("LIKESFF_LIKEOFF_ANON") or "").strip()
+    anon = str(
+        env.get("LIKESFF_LIKEOFF_ANON")
+        or _public_key(pool, "likeff", "anon_key", "supabase_jwt")
+        or ""
+    ).strip()
     missing: list[str] = []
     if not anon:
         missing.append("LIKESFF_LIKEOFF_ANON")
     missing.extend(_garena_meter_missing(env))
     if missing:
         return None, tuple(missing)
-    vault = _vault(env)
-    try:
-        device_id = vault.get_device_id("likeff")
-    except Exception:
-        # Sin LIKES999_WIRE_VAULT_KEY el vault usa una clave efimera: no se
-        # puede leer lo que escribio otro proceso. Se usa uno nuevo.
-        device_id = ""
-    if not device_id:
-        device_id = uuid.uuid4().hex
-        persisted = True
+    vault = _optional_vault(env)
+    rotate = str(env.get("LIKESFF_LIKEOFF_ROTATE_DEVICE") or "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "si",
+        "sí",
+    )
+    device_id = ""
+    if vault is not None:
         try:
-            vault.put_device_id("likeff", device_id)
+            device_id = vault.get_device_id("likeff")
         except Exception:
-            persisted = False
+            device_id = ""
+    if vault is None:
+        device_id = _persistent_likeff_device(env, rotate=rotate)
     adapter = LikeFFAdapter(
         anon,
         measure,
         authorization_reference=spec.authorization_reference,
         device_id=device_id,
+        vault=vault,
+        rotate_device_id=rotate and vault is not None,
     )
     return adapter, ()
 
 
 def _build_likesffx(
-    spec: ProviderSpec, env: dict[str, str], measure: MeasureFn | None
+    spec: ProviderSpec,
+    env: dict[str, str],
+    measure: MeasureFn | None,
+    pool: KeyPool | None = None,
 ) -> tuple[TransportAdapter | None, tuple[str, ...]]:
-    anon = str(env.get("LIKESFFX_SUPABASE_ANON_KEY") or "").strip()
+    anon = str(
+        env.get("LIKESFFX_SUPABASE_ANON_KEY")
+        or _public_key(pool, "likesffx", "anon_key", "supabase_jwt")
+        or ""
+    ).strip()
     refresh = str(env.get("LIKESFFX_REFRESH_TOKEN") or "").strip()
     turnstile = str(env.get("LIKESFFX_TURNSTILE_TOKEN") or "").strip()
     missing: list[str] = []
@@ -224,17 +317,29 @@ def _build_likesffx(
     if missing:
         return None, tuple(missing)
 
+    supabase_url = str(
+        env.get("LIKESFFX_SUPABASE_URL")
+        or _public_key(pool, "likesffx", "supabase_url")
+        or ""
+    ).strip()
+    sitekey = str(
+        env.get("LIKESFFX_TURNSTILE_SITEKEY")
+        or _public_key(pool, "likesffx", "turnstile_sitekey")
+        or SITEKEY
+    ).strip()
     vault = _vault(env)
     vault.put_refresh_token("likesffx", refresh)
-    vault.put_turnstile(SITEKEY, turnstile)
+    vault.put_turnstile(sitekey, turnstile)
     idem_path = str(env.get("LIKES999_WIRE_IDEMPOTENCY") or "").strip()
     idem = IdempotencyStore(
         idem_path or str(Path(tempfile.gettempdir()) / "likes999-wire-idem.json")
     )
     adapter = LikesFFXAdapter(
+        supabase_url=supabase_url or SUPABASE_URL_DEFAULT,
         anon_key=anon,
         refresh_token=refresh,
         vault=vault,
+        sitekey=sitekey,
         idempotency=idem,
         measure=measure,
     )
@@ -247,8 +352,13 @@ def build_entries(
     config_path: str | Path | None = None,
     env: dict[str, str] | None = None,
     measure: MeasureFn | None = None,
+    keypool: KeyPool | None = None,
+    use_keypool: bool | None = None,
 ) -> list[TierEntry]:
     active_env = dict(os.environ if env is None else env)
+    pool = keypool
+    if pool is None and (env is None if use_keypool is None else use_keypool):
+        pool = _keypool(active_env, use_default=True)
     entries: list[TierEntry] = []
     builders = {
         "likeff": _build_likeff,
@@ -278,7 +388,7 @@ def build_entries(
         if builder is None:
             entries.append(TierEntry(spec, None, ("adaptador_no_implementado",)))
             continue
-        adapter, missing = builder(spec, active_env, measure)
+        adapter, missing = builder(spec, active_env, measure, pool)
         entries.append(TierEntry(spec, adapter, missing))
     return entries
 
@@ -313,8 +423,18 @@ class TierRegistry:
         config_path: str | Path | None = None,
         env: dict[str, str] | None = None,
         measure: MeasureFn | None = None,
+        keypool: KeyPool | None = None,
+        use_keypool: bool | None = None,
     ) -> "TierRegistry":
-        return cls(build_entries(config_path=config_path, env=env, measure=measure))
+        return cls(
+            build_entries(
+                config_path=config_path,
+                env=env,
+                measure=measure,
+                keypool=keypool,
+                use_keypool=use_keypool,
+            )
+        )
 
     def describe(self) -> list[dict[str, Any]]:
         return [entry.describe() for entry in self.entries]
@@ -350,8 +470,42 @@ class TierRegistry:
         )
         return WireRouter(self.ready_adapters(), RouterState(path))
 
-    def route(self, uid: str, region: str, *, operation_id: str = "") -> dict:
-        return self.router().send(uid, region, operation_id=operation_id)
+    def pipeline(
+        self,
+        *,
+        contract_path: str | Path | None = None,
+        windows: WindowSchedule | None = None,
+        state_dir: str | Path | None = None,
+        quota: Quota | None = None,
+        vault: WireVault | None = None,
+        clock=None,
+    ) -> WirePipeline:
+        return WirePipeline(
+            self,
+            contract_path=contract_path,
+            windows=windows,
+            state_dir=state_dir,
+            quota=quota,
+            vault=vault,
+            clock=clock,
+        )
+
+    def route(
+        self,
+        uid: str,
+        region: str,
+        *,
+        operation_id: str = "",
+        mode: str = "probing",
+        surface: str = "",
+    ) -> dict:
+        return self.pipeline().dispatch(
+            uid,
+            region,
+            operation_id=operation_id,
+            mode=mode,
+            surface=surface,
+        )
 
 
 __all__ = [

@@ -25,7 +25,7 @@ PATS = {
     "firebase_key": re.compile(r"AIza[0-9A-Za-z_-]{35}"),
     "supabase_url": re.compile(r"https://[a-z]{20}\.supabase\.co"),
     "worker": re.compile(r"https://[A-Za-z0-9.-]+\.workers\.dev[^\"'\s]*"),
-    "turnstile": re.compile(r"0x4AAAAAAA[A-Za-z0-9_-]{10,}"),
+    "turnstile": re.compile(r"0x4AAAAAA[A-Za-z0-9_-]{10,}"),
     "fn_path": re.compile(r"functions/v1/[a-z0-9-]+"),
 }
 

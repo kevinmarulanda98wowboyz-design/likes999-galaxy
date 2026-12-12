@@ -33,6 +33,7 @@ providers:
     authorization_reference: "docs/wire/evidence/likesffx/2026-12-11/README.md"
     tier: B
     medidor: garena
+    limite_dia: 1
     requiere: [LIKESFFX_SUPABASE_ANON_KEY, LIKESFFX_REFRESH_TOKEN, LIKESFFX_TURNSTILE_TOKEN]
 
   - name: hyperlikesff

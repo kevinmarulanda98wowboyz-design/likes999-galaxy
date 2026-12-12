@@ -39,6 +39,14 @@ config/garena.secrets.yaml
 .agent_tmp/
 .openhands/
 
+# Harvest drafts (contienen valores públicos completos; nunca versionar)
+drafts/
+
+# KeyPool local (por defecto vive en ~/.ff_keys.json, fuera del repo)
+ff_keys.json
+.ff_keys.json
+*.ff_keys.json
+
 # OS
 .DS_Store
 

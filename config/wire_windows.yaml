@@ -1,0 +1,36 @@
+# Ventanas horarias de las superficies de transporte (ADR-0007/0008).
+# Una superficie ausente aquí se considera abierta todo el día.
+#
+# Cada franja usa la zona indicada y días ISO (0=lunes, 6=domingo).
+# Una franja con inicio > fin cruza la medianoche.
+version: 1
+por_defecto:
+  zona: UTC
+ventanas:
+  likeff:
+    zona: UTC
+    franjas:
+      - dias: [0, 1, 2, 3, 4, 5, 6]
+        inicio: "00:00"
+        fin: "23:59"
+  likesff:
+    zona: UTC
+    franjas:
+      - dias: [0, 1, 2, 3, 4, 5, 6]
+        inicio: "00:00"
+        fin: "23:59"
+  limitelike:
+    zona: UTC
+    franjas:
+      - dias: [0, 1, 2, 3, 4, 5, 6]
+        inicio: "00:00"
+        fin: "23:59"
+  likesffx:
+    zona: UTC
+    franjas:
+      - dias: [0, 1, 2, 3, 4, 5, 6]
+        inicio: "00:00"
+        fin: "23:59"
+  hyperlikesff:
+    zona: UTC
+    cerrada: true

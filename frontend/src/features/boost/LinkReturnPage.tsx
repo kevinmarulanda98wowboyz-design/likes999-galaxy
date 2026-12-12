@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, api } from "../../lib/api";
+import { useSession } from "../../lib/session";
 import { GriidAppShell, GriidButton, GriidCard } from "../../design-system";
 import styles from "./LinkReturnPage.module.css";
 
@@ -8,27 +9,40 @@ type Phase = "working" | "error";
 
 export function LinkReturnPage() {
   const navigate = useNavigate();
+  const { loading, csrf } = useSession();
   const [phase, setPhase] = useState<Phase>("working");
   const [message, setMessage] = useState("Estamos vinculando tu cuenta de likesffx…");
+  const tokenRef = useRef<string | null>(null);
+  const providerErrorRef = useRef("");
   const ran = useRef(false);
 
   useEffect(() => {
-    if (ran.current) return;
-    ran.current = true;
-
+    if (tokenRef.current !== null) return;
     const hash = new URLSearchParams(window.location.hash.slice(1));
-    const token = hash.get("refresh_token") || "";
-    const providerError = hash.get("error_description") || hash.get("error") || "";
+    tokenRef.current = hash.get("refresh_token") || "";
+    providerErrorRef.current =
+      hash.get("error_description") || hash.get("error") || "";
     // El token nunca se queda en el historial ni se registra.
     window.history.replaceState(null, "", "/v2/vincular/retorno");
+  }, []);
 
+  useEffect(() => {
+    if (loading || ran.current) return;
+    ran.current = true;
+
+    const token = tokenRef.current || "";
     if (!token) {
       setPhase("error");
       setMessage(
-        providerError
-          ? `Google devolvió: ${providerError}`
+        providerErrorRef.current
+          ? `Google devolvió: ${providerErrorRef.current}`
           : "El enlace no trajo una sesión de likesffx. Vuelve a intentarlo."
       );
+      return;
+    }
+    if (!csrf) {
+      setPhase("error");
+      setMessage("Tu sesión de GRIID no está activa. Inicia sesión y vuelve a vincular.");
       return;
     }
 
@@ -47,7 +61,7 @@ export function LinkReturnPage() {
           );
         }
       });
-  }, [navigate]);
+  }, [loading, csrf, navigate]);
 
   return (
     <GriidAppShell headerVariant="stack" title="Vincular cuenta" showBottomNav={false}>

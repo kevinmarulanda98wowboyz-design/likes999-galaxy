@@ -255,6 +255,12 @@ rechaza, con razón.
   falso Supabase responde `400 Bad ID token`, lo que solo demuestra que el
   endpoint existe. Falta un `id_token` real o el `aud` del cliente que usa
   likesffx para saber si un token de otro cliente pasaría la validación.
+- Un `TOKEN_SESION` real de likesffx reveló que su `refresh_token` es opaco y
+  mide 12 caracteres, no un JWT. El validador pedía mínimo 20 y lo rechazaba
+  antes de llamar a Supabase; corregido a mínimo 8 con prueba de regresión. El
+  token aportado era del 2026-12-11 y Supabase ya responde
+  `refresh_token_not_found`, así que hace falta una sesión fresca para probar
+  el canje completo.
 - `limite_dia: 1` se aplica por `superficie:cuenta`. La cuenta operadora sigue
   teniendo **un despacho al día**; el dedup por UID es una segunda barrera, no
   un multiplicador. Para más capacidad sin vincular usuarios habría que añadir

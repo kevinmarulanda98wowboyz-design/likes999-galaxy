@@ -81,8 +81,16 @@ def test_limitelike_missing_code_and_delta():
         async def fake_get(url, params, headers):
             return 200, {"likes_antes": 24411, "likes_despues": 24511}
 
-        prov = LimiteLikeProvider(lambda: "code_prueba_no_real", post_fn=fake_post, get_fn=fake_get)
-        res = await prov.send("449151906")
+        measures = iter([24411, 24511])
+        prov = LimiteLikeProvider(
+            lambda: "code_prueba_no_real",
+            post_fn=fake_post,
+            get_fn=fake_get,
+            poll_attempts=1,
+        )
+        res = await prov.send(
+            "449151906", measure=lambda uid, region: next(measures)
+        )
         assert res.status == "ok"
         assert res.likes_before == 24411
         assert res.likes_after == 24511

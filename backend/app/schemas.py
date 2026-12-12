@@ -100,6 +100,21 @@ class ProviderOut(BaseModel):
     requires_player_password: bool = False
 
 
+class TierProviderOut(BaseModel):
+    """Vista de un proveedor Tier A/B/C leida de ``config/providers.yaml``."""
+
+    name: str
+    tier: str
+    enabled: bool
+    authorized: bool
+    authorization_reference: str
+    ready: bool
+    missing: list[str]
+    transport: str
+    regions: list[str]
+    limite_dia: int
+
+
 class ResolveRequestIn(BaseModel):
     """The only input the end user is meant to provide: a UID."""
 

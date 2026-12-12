@@ -1,11 +1,13 @@
 """Resuelve y cachea ID tokens de Firebase a partir del refresh token del usuario."""
+
 from __future__ import annotations
 
 import time
-from typing import Callable, Awaitable
+from typing import Awaitable, Callable
+
 import httpx
 
-_CACHE: dict[str, tuple[str, float]] = {}
+_CACHE: dict[tuple[str, str], tuple[str, float]] = {}
 TokenPostFn = Callable[[str, dict[str, str]], Awaitable[dict]]
 
 
@@ -27,14 +29,19 @@ async def get_id_token(
         raise ValueError("Falta refresh_token o web_key")
 
     now = clock()
-    cached = _CACHE.get(refresh_token)
+    cache_key = (refresh_token, web_key)
+    cached = _CACHE.get(cache_key)
     if cached and cached[1] > now:
         return cached[0]
 
     url = f"https://securetoken.googleapis.com/v1/token?key={web_key}"
-    payload = await post_fn(url, {"grant_type": "refresh_token", "refresh_token": refresh_token})
-    token = payload["id_token"]
-    _CACHE[refresh_token] = (token, now + ttl_seconds)
+    payload = await post_fn(
+        url, {"grant_type": "refresh_token", "refresh_token": refresh_token}
+    )
+    token = str(payload.get("id_token") or "").strip()
+    if not token:
+        raise ValueError("Firebase no devolvio id_token")
+    _CACHE[cache_key] = (token, now + ttl_seconds)
     return token
 
 

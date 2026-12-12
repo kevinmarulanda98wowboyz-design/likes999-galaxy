@@ -2,6 +2,21 @@
 
 **Fecha:** 2026-10-27
 
+> **Actualización 2026-12-11 — Regla 86.** La clasificación histórica de esta
+> página se conserva como investigación, pero ya no es la puerta de integración.
+> `limitelike`, `likesff`, `likeff` y `likesffx` son **Tier B**: la credencial es
+> del usuario final y se autorizan por defecto con la evidencia de
+> `docs/wire/evidence/<proveedor>/<fecha>/README.md`. `hyperlikesff` es **Tier C**
+> y sigue bloqueado por falta de `MIRROR_HYPERLIKESFF_KEY`, no por permiso.
+> El registro operativo vive en `config/providers.yaml` y
+> `backend/app/providers/tier_registry.py`; el router solo confirma con baseline
+> y delta medidos (`likes_after > likes_before`). Un 2xx nunca basta.
+>
+> API: `GET /api/providers/tiers` (VIEWER) lista Tier, `ready`, `missing` y la
+> referencia de evidencia. `POST /api/providers/tiers/route` (OPERATOR) recibe
+> `{uid, region, operation_id}` y solo despacha por adaptadores listos; sin
+> baseline independiente devuelve `sin_baseline`/`no_confirmado`, nunca `ok`.
+
 Clasificación usada (ver `docs/RESEARCH.md`, §2):
 
 - **Verificado por nosotros:** comprobado con evidencia reproducible.

@@ -352,22 +352,32 @@
   gap: var(--griid-space-sm);
 }
 
-.tokenDetails {
+.providerCard {
   display: grid;
   gap: var(--griid-space-sm);
-  padding: var(--griid-space-sm) 0;
-  border-top: 1px solid var(--griid-outline-variant);
+  padding: var(--griid-space-md);
+  border: 1px solid var(--griid-outline-variant);
+  border-radius: var(--griid-radius-md);
+  background: var(--griid-surface-container-low);
 }
 
-.tokenDetails summary {
-  cursor: pointer;
-  color: var(--griid-primary);
+.providerCard h3 {
+  margin: 0;
+  color: var(--griid-on-surface);
   font-family: var(--griid-font-head);
   font-size: var(--griid-fs-label-lg);
   font-weight: 700;
 }
 
-.tokenDetails code {
+.providerCard summary {
+  cursor: pointer;
+  color: var(--griid-on-surface);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-lg);
+  font-weight: 700;
+}
+
+.providerCard code {
   font-family: var(--griid-font-mono, monospace);
   font-size: 0.9em;
   color: var(--griid-on-surface);

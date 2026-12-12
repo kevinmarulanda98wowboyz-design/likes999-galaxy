@@ -75,6 +75,9 @@ FALLBACKS = ("operador", "denegar", "cola")
 GOOGLE_CACHE_SECONDS = 300
 _google_cache: tuple[float, dict[str, object]] = (0.0, {})
 _google_lock = threading.Lock()
+MAILER_CACHE_SECONDS = 300
+_mailer_cache: tuple[float, dict[str, object]] = (0.0, {})
+_mailer_lock = threading.Lock()
 
 
 def _fallback_policy() -> str:
@@ -219,6 +222,50 @@ def _google_redirect_state(public: dict[str, str]) -> dict[str, object]:
         }
     with _google_lock:
         _google_cache = (now, dict(state))
+    return state
+
+
+def _mailer_state(public: dict[str, str]) -> dict[str, object]:
+    """Lee la configuración pública del mailer; no envía ningún correo."""
+    global _mailer_cache
+    anon = public["anon_key"]
+    base = public["supabase_url"].rstrip("/")
+    if not anon:
+        return {
+            "email_habilitado": False,
+            "autoconfirm": None,
+            "estado": "sin_anon_key",
+        }
+    now = time.time()
+    with _mailer_lock:
+        cached_at, cached = _mailer_cache
+        if cached and now - cached_at < MAILER_CACHE_SECONDS:
+            return dict(cached)
+    try:
+        response = httpx.get(
+            f"{base}/auth/v1/settings",
+            params={"apikey": anon},
+            timeout=5,
+        )
+        payload = response.json()
+    except (httpx.HTTPError, ValueError):
+        state: dict[str, object] = {
+            "email_habilitado": None,
+            "autoconfirm": None,
+            "estado": "no_disponible",
+        }
+    else:
+        external = payload.get("external") if isinstance(payload, dict) else {}
+        email = bool((external or {}).get("email"))
+        state = {
+            "email_habilitado": email,
+            "autoconfirm": bool(payload.get("mailer_autoconfirm"))
+            if isinstance(payload, dict)
+            else None,
+            "estado": "configurado_sin_verificar" if email else "email_deshabilitado",
+        }
+    with _mailer_lock:
+        _mailer_cache = (now, dict(state))
     return state
 
 
@@ -375,6 +422,7 @@ def like_status(auth: Auth = Depends(auth_required)) -> dict:
     policy = _fallback_policy()
     public = likesffx_public_config()
     google_state = _google_redirect_state(public)
+    mailer_state = _mailer_state(public)
     anon = public["anon_key"]
     authorize_url = ""
     if anon:
@@ -394,6 +442,7 @@ def like_status(auth: Auth = Depends(auth_required)) -> dict:
             "motivo": google_state.get("motivo", ""),
             "authorize_url": authorize_url,
         },
+        "mailer": mailer_state,
     }
 
 

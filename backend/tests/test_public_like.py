@@ -71,6 +71,15 @@ def user_creds(tmp_path, monkeypatch):
         "_google_redirect_state",
         lambda public: {"redirigible": True, "motivo": ""},
     )
+    monkeypatch.setattr(
+        api_public_like,
+        "_mailer_state",
+        lambda public: {
+            "email_habilitado": True,
+            "autoconfirm": False,
+            "estado": "configurado_sin_verificar",
+        },
+    )
     yield path
 
 
@@ -414,3 +423,8 @@ def test_status_reports_google_redirect_capability(client, user_creds, monkeypat
     assert google["redirigible"] is False
     assert google["motivo"] == "missing_oauth_secret"
     assert "/auth/v1/authorize" in google["authorize_url"]
+    assert response.json()["mailer"] == {
+        "email_habilitado": True,
+        "autoconfirm": False,
+        "estado": "configurado_sin_verificar",
+    }

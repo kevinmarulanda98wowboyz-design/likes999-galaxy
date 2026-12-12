@@ -808,6 +808,12 @@ export type PublicLikeGoogle = {
   authorize_url: string;
 };
 
+export type PublicLikeMailer = {
+  email_habilitado: boolean | null;
+  autoconfirm: boolean | null;
+  estado: string;
+};
+
 export type PublicLikeStatus = {
   vinculado: boolean;
   estado: "activo" | "needs_relink" | "revocado" | "sin_cuenta";
@@ -816,6 +822,7 @@ export type PublicLikeStatus = {
   fallback_operador: boolean;
   fallback_implementado: boolean;
   google?: PublicLikeGoogle;
+  mailer?: PublicLikeMailer;
 };
 
 export type BoostResult = {

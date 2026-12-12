@@ -60,7 +60,10 @@ function PublicLikeCard() {
     retry: false
   });
   const [token, setToken] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [emailBusy, setEmailBusy] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [formError, setFormError] = useState("");
 
@@ -70,6 +73,8 @@ function PublicLikeCard() {
   );
   const google = data?.google;
   const googleAvailable = Boolean(google?.authorize_url) && google?.redirigible !== false;
+  const mailer = data?.mailer;
+  const emailAvailable = mailer?.email_habilitado !== false;
 
   useEffect(() => {
     if (announced.current || params.get("vinculado") !== "1") return;
@@ -96,6 +101,26 @@ function PublicLikeCard() {
       setFormError(errorMessage(err));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function linkEmail() {
+    if (!email.trim() || !password) {
+      setFormError("Escribe el correo y la contraseña de tu cuenta de likesffx.");
+      return;
+    }
+    setEmailBusy(true);
+    setFormError("");
+    try {
+      await api.publicLikeLink({ email: email.trim(), password });
+      setPassword("");
+      setShowForm(false);
+      await queryClient.invalidateQueries({ queryKey: ["public-like-status"] });
+      toast.push("Cuenta de likesffx vinculada. Tu cupo ya es tuyo.", "success");
+    } catch (error) {
+      setFormError(errorMessage(error));
+    } finally {
+      setEmailBusy(false);
     }
   }
 
@@ -168,7 +193,13 @@ function PublicLikeCard() {
                   La sesión del proveedor caducó. Vuelve a vincular tu cuenta.
                 </p>
               ) : null}
-              <div className={styles.cardActions}>
+
+              <section className={styles.providerCard}>
+                <h3>1. Google</h3>
+                <p className={styles.hint}>
+                  Entra con tu cuenta de Google. Si el proyecto de likesffx tiene
+                  el OAuth configurado, vuelves aquí con la sesión lista.
+                </p>
                 <GriidButton
                   onClick={startGoogle}
                   disabled={!googleAvailable}
@@ -180,23 +211,29 @@ function PublicLikeCard() {
                 >
                   Vincular con Google
                 </GriidButton>
-              </div>
-              {google?.redirigible === false ? (
+                {google?.redirigible === false ? (
+                  <p className={styles.hint}>
+                    Google no está disponible en el proyecto de likesffx
+                    {google.motivo ? ` (${google.motivo})` : ""}. Usa el token o
+                    el correo de abajo.
+                  </p>
+                ) : null}
+              </section>
+
+              <section className={styles.providerCard}>
+                <h3>2. Pegar token</h3>
                 <p className={styles.hint}>
-                  Google no está disponible en el proyecto de likesffx
-                  {google.motivo ? ` (${google.motivo})` : ""}. Usa el token de
-                  sesión de abajo.
-                </p>
-              ) : null}
-              <details
-                className={styles.tokenDetails}
-                open={google?.redirigible === false ? true : undefined}
-              >
-                <summary>Ya entré a likesffx: pegar token</summary>
-                <p className={styles.hint}>
-                  En likesffx.com/auth abre DevTools → Application → Local
-                  Storage → la clave <code>sb-…-auth-token</code> y copia el
-                  valor de <code>refresh_token</code>.
+                  Entra a{" "}
+                  <a
+                    href="https://likesffx.com/auth"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    likesffx.com/auth
+                  </a>{" "}
+                  con Google. Abre DevTools → Application → Local Storage → la
+                  clave <code>sb-…-auth-token</code> y copia su{" "}
+                  <code>refresh_token</code>.
                 </p>
                 <label className={styles.field}>
                   <span>Token de sesión</span>
@@ -210,10 +247,72 @@ function PublicLikeCard() {
                     onChange={(event) => setToken(event.target.value)}
                   />
                 </label>
-                <GriidButton variant="secondary" loading={busy} onClick={() => void linkToken()}>
+                <GriidButton
+                  variant="secondary"
+                  loading={busy}
+                  onClick={() => void linkToken()}
+                >
                   Vincular token
                 </GriidButton>
+              </section>
+
+              <details className={styles.providerCard}>
+                <summary>
+                  <strong>3. Email</strong>{" "}
+                  <span className={styles.hint}>solo si te llegó el correo</span>
+                </summary>
+                <p className={styles.hint}>
+                  Si confirmaste el correo de likesffx, usa tu correo y contraseña.
+                  Este camino no funciona si el correo de confirmación nunca llegó.
+                </p>
+                <label className={styles.field}>
+                  <span>Correo de likesffx</span>
+                  <input
+                    className={styles.input}
+                    type="email"
+                    autoComplete="username"
+                    placeholder="tu@correo.com"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                  />
+                </label>
+                <label className={styles.field}>
+                  <span>Contraseña de likesffx</span>
+                  <input
+                    className={styles.input}
+                    type="password"
+                    autoComplete="current-password"
+                    placeholder="Tu contraseña"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                </label>
+                <GriidButton
+                  variant="secondary"
+                  loading={emailBusy}
+                  disabled={!emailAvailable}
+                  onClick={() => void linkEmail()}
+                >
+                  Vincular con email
+                </GriidButton>
+                {mailer?.email_habilitado === false ? (
+                  <p className={styles.hint}>
+                    El proveedor tiene el email deshabilitado.
+                  </p>
+                ) : null}
+                {mailer?.autoconfirm === false ? (
+                  <p className={styles.hint}>
+                    El proveedor exige confirmar el correo. Si no te llegó, usa
+                    Google o el token.
+                  </p>
+                ) : null}
+                {mailer?.estado === "no_disponible" ? (
+                  <p className={styles.hint}>
+                    No se pudo consultar el mailer del proveedor.
+                  </p>
+                ) : null}
               </details>
+
               {linked ? (
                 <GriidButton
                   variant="ghost"
@@ -222,6 +321,7 @@ function PublicLikeCard() {
                     setShowForm(false);
                     setFormError("");
                     setToken("");
+                    setPassword("");
                   }}
                 >
                   Cancelar

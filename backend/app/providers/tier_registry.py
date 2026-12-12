@@ -18,7 +18,7 @@ from typing import Any, Callable
 import yaml
 from cryptography.fernet import Fernet
 
-from ..wire.adapters.likesffx import SITEKEY, LikesFFXAdapter
+from ..wire.adapters.likesffx import SITEKEY, SUPABASE_URL_DEFAULT, LikesFFXAdapter
 from ..wire.adapters.tier_b import LikeFFAdapter, LimiteLikeAdapter, LikesFFAdapter
 from ..wire.idempotency import IdempotencyStore
 from ..wire.keypool import DEFAULT_PATH as KEYPOOL_DEFAULT_PATH
@@ -309,7 +309,7 @@ def _build_likesffx(
     supabase_url = str(
         env.get("LIKESFFX_SUPABASE_URL")
         or _public_key(pool, "likesffx", "supabase_url")
-        or ""
+        or SUPABASE_URL_DEFAULT
     ).strip()
     missing: list[str] = []
     if not anon:
@@ -318,8 +318,6 @@ def _build_likesffx(
         missing.append("LIKESFFX_REFRESH_TOKEN")
     if not turnstile:
         missing.append("LIKESFFX_TURNSTILE_TOKEN")
-    if not supabase_url:
-        missing.append("LIKESFFX_SUPABASE_URL")
     missing.extend(_garena_meter_missing(env))
     if missing:
         return None, tuple(missing)

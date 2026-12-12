@@ -67,10 +67,11 @@ python3 tools/harvest/consts.py https://likesffx.com
 `switch_probe.py` devuelve `4` si `allow_dispatch` bloquea, `1` si falla la red
 y `0` cuando hay respuesta HTTP o `--dry-run`.
 
-El adaptador `likesffx` no trae host de Supabase por defecto: exige
-`LIKESFFX_SUPABASE_URL` o la clave pública `supabase_url` del KeyPool. El
-endpoint de envío se resuelve del contrato; `LIKESFFX_SEND_URL` solo existe como
-override explícito para pruebas.
+El adaptador `likesffx` usa el host público de Supabase
+`https://fuaxlyohbkicivbdillj.supabase.co` por defecto. `LIKESFFX_SUPABASE_URL`
+o la clave pública `supabase_url` del KeyPool lo sobrescriben. El endpoint de
+envío se resuelve del contrato; `LIKESFFX_SEND_URL` solo existe como override
+explícito para pruebas.
 
 En Supabase, `sb_publishable_...` sustituye a la anon key y se envía en el
 header `apikey`. El adaptador la toma del pool como `anon_key`; no hace falta

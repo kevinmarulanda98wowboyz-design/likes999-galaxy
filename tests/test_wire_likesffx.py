@@ -11,7 +11,7 @@ from unittest import mock
 
 from cryptography.fernet import Fernet
 
-from backend.app.wire.adapters.likesffx import SITEKEY, LikesFFXAdapter
+from backend.app.wire.adapters.likesffx import SITEKEY, SUPABASE_URL_DEFAULT, LikesFFXAdapter
 from backend.app.wire.idempotency import IdempotencyStore
 from backend.app.wire.vault import WireVault
 
@@ -233,6 +233,19 @@ class LikesFFXAdapterTests(unittest.TestCase):
         self.assertEqual(vault.get_refresh_token("likesffx"), "refresh-env")
         raw = (Path(tmp.name) / "vault.json").read_text(encoding="utf-8")
         self.assertNotIn("refresh-env", raw)
+
+    def test_supabase_url_defaults_to_public_host(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        vault = WireVault(Path(tmp.name) / "vault.json", key=Fernet.generate_key().decode())
+        env = {
+            "LIKESFFX_SUPABASE_ANON_KEY": "anon-env",
+            "LIKESFFX_REFRESH_TOKEN": "refresh-env",
+        }
+        with mock.patch.dict(os.environ, env, clear=True):
+            adapter = LikesFFXAdapter.from_env(transport=FakeTransport([]), vault=vault)
+        self.assertEqual(adapter.supabase_url, SUPABASE_URL_DEFAULT)
+        self.assertEqual(SUPABASE_URL_DEFAULT, SUPABASE_URL)
 
     def test_idempotency_store_persists(self) -> None:
         tmp = tempfile.TemporaryDirectory()

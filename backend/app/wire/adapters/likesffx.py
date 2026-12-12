@@ -14,6 +14,10 @@ from ..router import AdapterResult
 from ..vault import WireVault
 
 SITEKEY = "0x4AAAAAAGbjJYgLKi_4VJ-W"
+# Host publico de autenticacion (no es una credencial). El endpoint de envio
+# sigue saliendo del contrato; este valor solo evita exigir el host como si
+# fuera un secreto.
+SUPABASE_URL_DEFAULT = "https://fuaxlyohbkicivbdillj.supabase.co"
 
 
 def _repo_root() -> Path:
@@ -92,7 +96,7 @@ class LikesFFXAdapter:
     def __init__(
         self,
         *,
-        supabase_url: str = "",
+        supabase_url: str = SUPABASE_URL_DEFAULT,
         anon_key: str = "",
         refresh_token: str = "",
         transport: Transport | None = None,
@@ -249,7 +253,7 @@ class LikesFFXAdapter:
         measure: Callable[[str, str], int | None] | None = None,
     ) -> "LikesFFXAdapter":
         anon = os.environ.get("LIKESFFX_SUPABASE_ANON_KEY", "").strip()
-        url = os.environ.get("LIKESFFX_SUPABASE_URL", "").strip()
+        url = os.environ.get("LIKESFFX_SUPABASE_URL", SUPABASE_URL_DEFAULT).strip()
         refresh = os.environ.get("LIKESFFX_REFRESH_TOKEN", "").strip()
         if not refresh and vault is not None:
             refresh = vault.get_refresh_token("likesffx")
@@ -267,4 +271,4 @@ class LikesFFXAdapter:
         )
 
 
-__all__ = ["LikesFFXAdapter", "SEND_URL", "SITEKEY"]
+__all__ = ["LikesFFXAdapter", "SEND_URL", "SITEKEY", "SUPABASE_URL_DEFAULT"]

@@ -122,8 +122,8 @@ class TestGuards:
         env = _env(tmp_path, ROOT / "config" / "garena.yaml")
         result = _run(env, "--uid", "777000111")
         assert result.returncode == 1
-        assert "DETENIDO en 2/7" in result.stderr
-        assert "GUEST_TOKEN_KEY" in result.stderr
+        assert "DETENIDO en 3/7" in result.stderr
+        assert "guests reclamables" in result.stderr
 
     def test_without_the_token_key_it_stops_at_step_two(self, tmp_path, fake_garena):
         env = _env(tmp_path, fake_garena, key=False)

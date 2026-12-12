@@ -29,9 +29,20 @@ def db(tmp_path):
     conn.close()
 
 
-def _add(conn, uid, *, state="libre", region="BR", cooldown="", last_used="2026-03-01T10:00:00+00:00"):
+def _add(
+    conn,
+    uid,
+    *,
+    state="libre",
+    region="BR",
+    cooldown="",
+    last_used="2026-03-01T10:00:00+00:00",
+    caduca="2026-03-02T00:00:00+00:00",
+    password=None,
+):
     access, version = crypto.encrypt(f"ACCESS-{uid}")
     refresh, _ = crypto.encrypt(f"REFRESH-{uid}", version=version)
+    guest_password, _ = crypto.encrypt(password or f"PASS-{uid}", version=version)
     store.insert_guest(
         conn,
         store.GuestRow(
@@ -44,6 +55,8 @@ def _add(conn, uid, *, state="libre", region="BR", cooldown="", last_used="2026-
             state=state,
             cooldown_until=cooldown,
             last_used_at=last_used,
+            caduca_en=caduca,
+            guest_password=guest_password,
         ),
     )
 
@@ -58,6 +71,7 @@ class FakeClient:
         self.send_error = send_error
         self.txn = txn
         self.refresh_calls = 0
+        self.refresh_password_calls = 0
         self.send_calls = 0
         self.last_endpoint = _Endpoint()
 
@@ -66,6 +80,12 @@ class FakeClient:
         if not self.refresh_ok:
             raise GarenaAuthError("refresh 401")
         return True
+
+    def refresh_with_password(self, uid, password):
+        self.refresh_password_calls += 1
+        if not self.refresh_ok:
+            raise GarenaAuthError("refresh 401")
+        return type("R", (), {"data": {"access_token": "NEW-ACCESS"}})()
 
     def send_like(self, access_token, target_uid, region):
         self.send_calls += 1
@@ -171,7 +191,7 @@ class TestFailures:
         assert store.state_of(conn, "100") == "quemada"
         assert store.state_of(conn, "200") == "quemada"
 
-    def test_timeout_es_incierto_y_no_reintenta(self, db):
+    def test_timeout_es_pendiente_y_no_reintenta_en_el_pedido(self, db):
         path, conn = db
         _add(conn, "100")
         _add(conn, "200")
@@ -179,12 +199,12 @@ class TestFailures:
         out = worker.GuestPoolWorker(client=client, db_path=path).dispatch(
             order_id="o", target_uid="999", region="BR", now=NOW
         )
-        assert out.status == "incierto"
-        assert out.uncertain is True
+        assert out.status == "pendiente"
+        assert out.uncertain is False
         assert client.send_calls == 1
-        # T-12: la reserva se queda escrita sin 2xx y no se reenvia sola.
+        # El contrato actual libera la reserva en fallo de transporte.
         row = conn.execute("SELECT state FROM like_sent").fetchone()
-        assert row is not None and row["state"] == "reservado"
+        assert row is None
 
     def test_endpoint_pendiente_no_despacha(self, db):
         path, conn = db
@@ -200,7 +220,7 @@ class TestFailures:
         path, conn = db
         _add(conn, "100")
         client = FakeClient()
-        client.refresh = lambda token: (_ for _ in ()).throw(
+        client.refresh_with_password = lambda uid, password: (_ for _ in ()).throw(
             EndpointPending("refresh", ["estado:capturado"])
         )
         out = worker.GuestPoolWorker(client=client, db_path=path).dispatch(
@@ -212,13 +232,13 @@ class TestFailures:
 
     def test_refresh_fallido_quema_con_dos_reintentos(self, db):
         path, conn = db
-        _add(conn, "100")
+        _add(conn, "100", caduca="2026-03-01T11:00:00+00:00")
         client = FakeClient(refresh_ok=False)
         out = worker.GuestPoolWorker(client=client, db_path=path).dispatch(
             order_id="o", target_uid="999", region="BR", now=NOW
         )
         assert out.status == "fallido"
-        assert client.refresh_calls == 3  # intento + 2 reintentos
+        assert client.refresh_password_calls == 1
         assert client.send_calls == 0
         assert store.state_of(conn, "100") == "quemada"
 

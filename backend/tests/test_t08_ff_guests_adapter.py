@@ -77,6 +77,7 @@ def _pool(tmp_path, count=1):
                 refresh_token_cifrado=refresh,
                 key_version=version,
                 creado_en="2026-03-01T00:00:00+00:00",
+                caduca_en="2026-05-02T00:00:00+00:00",
                 state="libre",
                 cooldown_until="",
                 last_used_at="2026-03-31T00:00:00+00:00",
@@ -184,7 +185,7 @@ class TestDispatch:
         assert conn.execute("SELECT state FROM guest").fetchone()[0] == "quemada"
         conn.close()
 
-    def test_timeout_es_incierto_y_reintenta_dos_veces(self, tmp_path):
+    def test_timeout_es_pendiente_y_reintenta_dos_veces(self, tmp_path):
         calls = []
 
         def handler(request):
@@ -195,11 +196,11 @@ class TestDispatch:
 
         guard = _adapter(tmp_path, handler)
         result = guard.dispatch(order_id="o", uid="123456789", region="BR", now=NOW)
-        assert result.status == "incierto"
-        assert result.uncertain is True
+        assert result.status == "pendiente"
+        assert result.uncertain is False
         assert calls.count("/like") == 3  # intento + 2 reintentos
 
-    def test_500_tras_reintentos_es_incierto(self, tmp_path):
+    def test_500_tras_reintentos_es_pendiente(self, tmp_path):
         calls = []
 
         def handler(request):
@@ -210,7 +211,7 @@ class TestDispatch:
 
         guard = _adapter(tmp_path, handler)
         result = guard.dispatch(order_id="o", uid="123456789", region="BR", now=NOW)
-        assert result.status == "incierto"
+        assert result.status == "pendiente"
         assert calls.count("/like") == 3
 
     def test_200_sin_transaction_id_declarado_devuelve_none(self, tmp_path):

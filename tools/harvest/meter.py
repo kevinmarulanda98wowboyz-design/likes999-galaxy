@@ -26,7 +26,14 @@ def from_curl(text: str) -> dict:
     token = re.search(r"Bearer\s+(eyJ[A-Za-z0-9_.-]{40,})", text)
     if not token:
         raise SystemExit("sin Authorization Bearer eyJ...")
-    return {"access_token": token.group(1), "open_id": "", "server_url": "", "region": ""}
+    host = re.search(r"https://([a-z0-9.-]*freefiremobile\.com)", text, re.IGNORECASE)
+    return {
+        "access_token": token.group(1),
+        "open_id": "",
+        "server_url": f"https://{host.group(1)}" if host else "",
+        "region": "",
+        "kind": "jwt",
+    }
 
 
 def mint(region: str) -> dict:

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from .contracts import SurfaceContract
-from .quota import Quota
+from .quota import Quota, quota_key
 
 
 class AuthVault(Protocol):
@@ -35,6 +35,7 @@ def allow_dispatch(
     region: str | None = None,
     quota: Quota | None = None,
     vault: AuthVault | None = None,
+    account: str = "",
     **_ignored: object,
 ) -> ChargeDecision:
     """Permite ejecutar una sonda sin evidencia previa ni delta.
@@ -53,7 +54,7 @@ def allow_dispatch(
         return ChargeDecision(False, "sin_limite_declarado")
     if quota is None:
         return ChargeDecision(False, "sin_quota")
-    if quota.remaining(surface.name, surface.limite_dia) == 0:
+    if quota.remaining(quota_key(surface.name, account), surface.limite_dia) == 0:
         return ChargeDecision(False, "limite_dia_alcanzado")
     if surface.auth != "none":
         if vault is None or not vault.valid(surface.auth, surface.name):
@@ -72,11 +73,12 @@ def allow_charge(
     likes_before: int | None = None,
     likes_after: int | None = None,
     vault: AuthVault | None = None,
+    account: str = "",
     **_ignored: object,
 ) -> ChargeDecision:
     """Permite cobrar solo con observado + evidencia + delta medido > 0."""
     dispatch = allow_dispatch(
-        surface, region=region, quota=quota, vault=vault
+        surface, region=region, quota=quota, vault=vault, account=account
     )
     if not dispatch.allowed:
         return dispatch
@@ -106,6 +108,7 @@ def evaluate_charge_gate(
     quota: Quota | None = None,
     region: str | None = None,
     vault: AuthVault | None = None,
+    account: str = "",
 ) -> ChargeDecision:
     """Compatibilidad con la puerta histórica de cobro.
 
@@ -130,7 +133,7 @@ def evaluate_charge_gate(
         return ChargeDecision(False, "sin_limite_declarado")
     if quota is None:
         return ChargeDecision(False, "sin_quota")
-    if quota.remaining(surface.name, surface.limite_dia) == 0:
+    if quota.remaining(quota_key(surface.name, account), surface.limite_dia) == 0:
         return ChargeDecision(False, "limite_dia_alcanzado")
     if surface.region_soportada:
         if not region or region.strip().upper() not in [

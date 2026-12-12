@@ -5,6 +5,17 @@ import json
 from pathlib import Path
 
 
+def quota_key(name: str, account: str = "") -> str:
+    """Clave de cupo: superficie, o superficie:cuenta si hay cuenta.
+
+    ``limite_dia`` lo aplica el proveedor por cuenta operadora. Sin cuenta
+    explícita se conserva la clave histórica por superficie.
+    """
+    base = str(name or "").strip()
+    account = str(account or "").strip()
+    return f"{base}:{account}" if account else base
+
+
 class Quota:
     def __init__(self, root: str | Path, today: str | None = None) -> None:
         self.root = Path(root)

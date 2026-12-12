@@ -17,11 +17,19 @@ LATER = dt.datetime(2026, 12, 15, 12, 0, tzinfo=dt.timezone.utc)  # martes
 
 
 class FakeAdapter:
-    def __init__(self, name: str, *, result: AdapterResult | None = None, limit: int = 5) -> None:
+    def __init__(
+        self,
+        name: str,
+        *,
+        result: AdapterResult | None = None,
+        limit: int = 5,
+        account: str = "",
+    ) -> None:
         self.name = name
         self.cost = 1
         self.regions = ("US",)
         self.limite_dia = limit
+        self.account = account
         self.tier = "B"
         self.authorized = True
         self.authorization_reference = "docs/wire/evidence/x/README.md"
@@ -155,6 +163,19 @@ class WirePipelineTests(unittest.TestCase):
         self.assertEqual(blocked["status"], "bloqueado_por_puerta")
         self.assertEqual(blocked["error_code"], "limite_dia_alcanzado")
         self.assertEqual(alpha.calls, [])
+
+    def test_quota_is_per_adapter_account(self) -> None:
+        pipeline, alpha, _beta, _root = self._pipeline(alpha_limit=1)
+        alpha.account = "cuenta-a"
+        pipeline.quota.consume("alpha:cuenta-a")
+        blocked = pipeline.dispatch("u7", "US", surface="alpha")
+        self.assertEqual(blocked["error_code"], "limite_dia_alcanzado")
+        self.assertEqual(alpha.calls, [])
+
+        alpha.account = "cuenta-b"
+        allowed = pipeline.dispatch("u8", "US", surface="alpha")
+        self.assertEqual(allowed["status"], "ok")
+        self.assertEqual(len(alpha.calls), 1)
 
     def test_charge_only_after_observed_evidence_and_positive_delta(self) -> None:
         pipeline, _alpha, _beta, _root = self._pipeline(

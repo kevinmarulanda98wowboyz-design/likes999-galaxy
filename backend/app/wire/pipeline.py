@@ -26,7 +26,7 @@ from .contracts import SurfaceContract, load_surface_contracts
 from .evidence import EvidenceError, record
 from .gate import ChargeDecision, allow_charge, allow_dispatch
 from .pending import DailyDedup, PendingQueue
-from .quota import Quota
+from .quota import Quota, quota_key
 from .router import RouterState, TransportAdapter, WireRouter
 from .windows import REPO_ROOT, WindowSchedule
 
@@ -262,6 +262,7 @@ class WirePipeline:
 
         surface_contract = selection.surface
         name = surface_contract.name
+        account = str(getattr(selection.adapter, "account", "") or "").strip()
         duplicate = self.dedup.seen(uid, name, now=moment)
         if duplicate is not None:
             return {
@@ -302,6 +303,7 @@ class WirePipeline:
             region=region,
             quota=self.quota,
             vault=self.vault,
+            account=account,
         )
         if not gate.allowed:
             return {
@@ -329,9 +331,10 @@ class WirePipeline:
                 quota=self.quota,
                 delta=delta,
                 vault=self.vault,
+                account=account,
             )
         if attempts:
-            self.quota.consume(name)
+            self.quota.consume(quota_key(name, account))
         evidence = self._capture_evidence(surface_contract, result, region=region)
         if status in TERMINAL_STATUSES:
             self.dedup.mark(

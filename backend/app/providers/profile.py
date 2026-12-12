@@ -264,7 +264,7 @@ def meter_likes(
     meter = load_meter(meter_path)
     token = str(meter.get("access_token") or "").strip()
     open_id = str(meter.get("open_id") or "").strip()
-    if not token or not open_id:
+    if not token:
         return None
 
     from ..guests import garena, register
@@ -273,6 +273,18 @@ def meter_likes(
     server_url = str(meter.get("server_url") or "").strip()
     if server_url:
         client.base_url = server_url
+
+    # Un JWT de sesión ya sirve para leer el perfil; open_id solo hace falta
+    # para canjearlo en major_login.
+    if not open_id:
+        if not server_url:
+            return None
+        try:
+            response = client.read_profile(str(uid), str(region), access_token=token)
+        except Exception:
+            return None
+        return register.decode_likes(getattr(response, "raw", b""))
+
     try:
         session = client.major_login(
             open_id=open_id,

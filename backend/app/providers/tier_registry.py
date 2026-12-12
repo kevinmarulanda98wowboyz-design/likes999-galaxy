@@ -118,12 +118,42 @@ def load_specs(path: str | Path | None = None) -> list[ProviderSpec]:
 
 
 def _vault(env: dict[str, str]) -> WireVault:
-    key = str(env.get("LIKES999_WIRE_VAULT_KEY") or "").strip()
+    """Vault con clave persistente.
+
+    Sin ``LIKES999_WIRE_VAULT_KEY`` la clave se guarda junto al vault (0600).
+    Un refresh token de Supabase rota en cada uso: si la clave cambiara en cada
+    reinicio, el token guardado sería ilegible y el adaptador volvería a
+    ``sin_adaptador``.
+    """
     path = str(env.get("LIKES999_WIRE_VAULT") or "").strip()
+    if not path:
+        path = str(Path(tempfile.gettempdir()) / "likes999-wire-vault.json")
+    key = str(env.get("LIKES999_WIRE_VAULT_KEY") or "").strip()
     if not key:
-        key = Fernet.generate_key().decode("ascii")
-        path = path or str(Path(tempfile.gettempdir()) / "likes999-wire-vault.json")
-    return WireVault(path or None, key=key)
+        keyfile = Path(path).with_suffix(".key")
+        try:
+            key = keyfile.read_text(encoding="utf-8").strip()
+        except OSError:
+            key = ""
+        if not key:
+            key = Fernet.generate_key().decode("ascii")
+            try:
+                keyfile.parent.mkdir(parents=True, exist_ok=True)
+                fd = os.open(keyfile, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            except FileExistsError:
+                key = keyfile.read_text(encoding="utf-8").strip()
+            except OSError:
+                # Sin disco escribible no se puede prometer persistencia; la
+                # clave vive solo en este proceso y el fallo se verá al reiniciar.
+                pass
+            else:
+                with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                    handle.write(key)
+                try:
+                    os.chmod(keyfile, 0o600)
+                except OSError:
+                    pass
+    return WireVault(path, key=key)
 
 
 def _garena_meter_missing(env: dict[str, str]) -> tuple[str, ...]:
@@ -159,7 +189,8 @@ def _public_key(pool: KeyPool | None, provider: str, *kinds: str) -> str:
 
 def _optional_vault(env: dict[str, str]) -> WireVault | None:
     key = str(env.get("LIKES999_WIRE_VAULT_KEY") or "").strip()
-    if not key:
+    path = str(env.get("LIKES999_WIRE_VAULT") or "").strip()
+    if not key and not path:
         return None
     try:
         return _vault(env)
@@ -349,6 +380,7 @@ def _build_likesffx(
         sitekey=sitekey,
         idempotency=idem,
         measure=measure,
+        account=str(env.get("LIKESFFX_ACCOUNT") or "").strip(),
     )
     adapter.authorization_reference = spec.authorization_reference
     return adapter, ()

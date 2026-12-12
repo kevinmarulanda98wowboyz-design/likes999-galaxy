@@ -64,6 +64,19 @@ class WireGateProbingTests(unittest.TestCase):
                 "sin_limite_declarado",
             )
 
+    def test_quota_is_per_account(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            quota = self._quota(tmp)
+            quota.consume("hyperlikesff:cuenta-a")
+            blocked = allow_dispatch(
+                _surface(limite_dia=1), region="US", quota=quota, account="cuenta-a"
+            )
+            self.assertEqual(blocked.reason, "limite_dia_alcanzado")
+            other = allow_dispatch(
+                _surface(limite_dia=1), region="US", quota=quota, account="cuenta-b"
+            )
+            self.assertTrue(other.allowed)
+
     def test_charge_requires_observed_evidence_and_delta(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             quota = self._quota(tmp)

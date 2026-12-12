@@ -64,6 +64,35 @@ class MeterResolverTests(unittest.TestCase):
             with mock.patch.dict(os.environ, {"LIKES999_METER_FILE": str(path)}, clear=False):
                 self.assertEqual(load_meter()["region"], "BR")
 
+    def test_jwt_meter_reads_without_open_id(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._meter(tmp, open_id="")
+            client = FakeMeterClient(likes=42)
+            likes = meter_likes(
+                "8587184740",
+                "US",
+                meter_path=path,
+                client_factory=lambda: client,
+            )
+            self.assertEqual(likes, 42)
+            self.assertEqual(client.base_url, "https://garena.example")
+            self.assertEqual(
+                client.calls, [("read", "8587184740", "US", "token-existente")]
+            )
+
+    def test_from_curl_extracts_jwt_and_public_host(self) -> None:
+        from tools.harvest.meter import from_curl
+
+        jwt = "eyJ" + "a" * 60
+        data = from_curl(
+            f'curl -H "Authorization: Bearer {jwt}" '
+            "https://prod.freefiremobile.com/api/profile"
+        )
+        self.assertEqual(data["access_token"], jwt)
+        self.assertEqual(data["open_id"], "")
+        self.assertEqual(data["server_url"], "https://prod.freefiremobile.com")
+        self.assertEqual(data["kind"], "jwt")
+
     def test_meter_likes_uses_existing_token_and_never_registers_guest(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = self._meter(tmp)

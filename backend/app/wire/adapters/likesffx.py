@@ -108,10 +108,14 @@ class LikesFFXAdapter:
         idempotency: IdempotencyStore | None = None,
         measure: Callable[[str, str], int | None] | None = None,
         send_url: str | None = None,
+        account: str = "",
     ) -> None:
         self.supabase_url = supabase_url.rstrip("/")
         self.anon_key = str(anon_key or "").strip()
         self.refresh_token = str(refresh_token or "").strip()
+        #: Identidad de la cuenta operadora para el cupo por cuenta. Vacío
+        #: conserva el cupo histórico por superficie.
+        self.account = str(account or "").strip()
         if not self.refresh_token and vault is not None:
             self.refresh_token = vault.get_refresh_token("likesffx")
         self.transport = transport or _curl_transport
@@ -287,6 +291,7 @@ class LikesFFXAdapter:
             idempotency=idempotency,
             measure=measure,
             send_url=os.environ.get("LIKESFFX_SEND_URL", "").strip() or None,
+            account=os.environ.get("LIKESFFX_ACCOUNT", "").strip(),
         )
 
 

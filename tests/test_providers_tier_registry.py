@@ -98,6 +98,31 @@ def test_likeff_device_id_persists_without_vault(tmp_path):
     assert rotated._provider.device_id != first._provider.device_id
 
 
+def test_vault_key_persists_next_to_vault_without_env(tmp_path):
+    env = {
+        "LIKES999_WIRE_VAULT": str(tmp_path / "vault.json"),
+        "LIKESFFX_SUPABASE_ANON_KEY": "anon-no-real",
+        "LIKESFFX_REFRESH_TOKEN": "refresh-no-real",
+        "GARENA_MAIN_KEY": "00" * 16,
+        "GARENA_MAIN_IV": "11" * 16,
+    }
+    first = {
+        entry.spec.name: entry
+        for entry in build_entries(env=env, measure=lambda uid, region: 1)
+    }["likesffx"].adapter
+    first.vault.put_refresh_token("likesffx", "rotated-token")
+
+    second = {
+        entry.spec.name: entry
+        for entry in build_entries(env=env, measure=lambda uid, region: 1)
+    }["likesffx"].adapter
+    assert second.refresh_token == "rotated-token"
+    assert second.vault.get_refresh_token("likesffx") == "rotated-token"
+    keyfile = tmp_path / "vault.key"
+    assert keyfile.is_file()
+    assert (keyfile.stat().st_mode & 0o777) == 0o600
+
+
 def test_ready_provider_names_reflects_rule_86():
     registry = TierRegistry.from_config(env={}, measure=None)
     names = registry.ready_provider_names()

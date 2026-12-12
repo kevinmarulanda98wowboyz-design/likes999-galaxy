@@ -1327,3 +1327,14 @@ Tres niveles, con regla de resolución automática:
 - **Tier A — endpoint sin credencial:** `authorized: true` por defecto. Referencia: evidencia propia.
 - **Tier B — endpoint privado, credencial del usuario final:** token/sesión generada o aportada por el usuario. `authorized: true` por defecto; referencia = `docs/wire/evidence/<proveedor>/<fecha>/README.md` con contrato observado. Requiere verificación de baseline y delta real (`likes_after > likes_before`) antes de confirmar entrega.
 - **Tier C — requiere clave emitida por el tercero:** `authorized: false` hasta contar con la clave en entorno (`MIRROR_HYPERLIKESFF_KEY`). No es bloqueo legal, es bloqueo técnico.
+
+## Modo sonda (ADR-0008)
+
+1. Capturar NO requiere evidencia previa. La evidencia es el resultado de capturar.
+2. `allow_dispatch` no exige `observado` ni `delta`. `allow_charge` sí.
+3. `probing` habilita ejecución y prohíbe cobro. Es el estado de trabajo.
+4. Si el gate dice `procedencia_pendiente` al probar, es un bug: se prueba con
+   `allow_dispatch`, no con `allow_charge`.
+5. No confundir `enabled` de `providers.yaml` con permiso de cobro.
+6. Un fallo de credencial se reporta como `falta_credencial`, no como bloqueo
+   de diseño. Sin credencial no hay envío: eso no invalida la implementación.

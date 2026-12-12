@@ -43,6 +43,7 @@ class WireServiceTests(unittest.TestCase):
             likes_before=10,
             likes_after=25,
             require_cipher=False,
+            region="US",
         )
         self.assertFalse(res.decision.allowed)
         self.assertEqual(res.decision.reason, "procedencia_pendiente")

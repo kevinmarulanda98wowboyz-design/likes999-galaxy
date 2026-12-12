@@ -6,7 +6,7 @@
     "version": { "type": "integer", "minimum": 1 },
     "procedencia_por_defecto": {
       "type": "string",
-      "enum": ["observado", "congelado", "pendiente", "descartado"]
+      "enum": ["observado", "congelado", "probing", "pendiente", "descartado"]
     },
     "superficies": {
       "type": "array",
@@ -17,7 +17,7 @@
           "nombre": { "type": "string", "minLength": 1 },
           "procedencia": {
             "type": "string",
-            "enum": ["observado", "congelado", "pendiente", "descartado"]
+            "enum": ["observado", "congelado", "probing", "pendiente", "descartado"]
           },
           "habilitado_cobro": { "type": "boolean" },
           "evidencia": { "type": "array", "items": { "type": "string" } },

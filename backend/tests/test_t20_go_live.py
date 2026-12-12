@@ -69,6 +69,7 @@ def _env(tmp_path: Path, config: Path, *, key: bool = True, db: Path | None = No
         "PYTHONPATH": str(ROOT / "backend"),
         "LIKES999_GARENA_CONFIG": str(config),
         "LIKES999_GUESTS_DB": str(db or tmp_path / "guests.db"),
+        "LIKES999_STATE_HOME": str(tmp_path / "state"),
         "LIKES999_GUEST_REGIONS": "BR",
         "GUEST_TOKEN_KEY_VERSION": "1",
     }

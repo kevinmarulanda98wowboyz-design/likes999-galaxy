@@ -1,26 +1,116 @@
-"""Puerta de cobro y confirmación para capa de transporte (ADR-0007)."""
+"""Dos puertas para la capa de transporte (ADR-0007/0008).
+
+``allow_dispatch`` es la puerta de prueba/ejecución. No exige evidencia ni
+delta: la evidencia solo puede existir después de ejecutar. ``allow_charge`` es
+la puerta de cobro: exige contrato observado, evidencia enlazada y delta > 0.
+"""
 from __future__ import annotations
+
 from dataclasses import dataclass
+from typing import Protocol
+
 from .contracts import SurfaceContract
 from .quota import Quota
+
+
+class AuthVault(Protocol):
+    def valid(self, auth: str, surface: str) -> bool: ...
+
+    def expired(self, auth: str, surface: str) -> bool: ...
+
 
 @dataclass(frozen=True)
 class ChargeDecision:
     allowed: bool
     reason: str
 
+
+#: Alias de compatibilidad con la documentación de ADR-0008.
+Decision = ChargeDecision
+
+
+def allow_dispatch(
+    surface: SurfaceContract,
+    *,
+    region: str | None = None,
+    quota: Quota | None = None,
+    vault: AuthVault | None = None,
+    **_ignored: object,
+) -> ChargeDecision:
+    """Permite ejecutar una sonda sin evidencia previa ni delta.
+
+    Exige endpoint, región soportada, límite declarado y cupo disponible. La
+    procedencia ``pendiente`` o ``probing`` no bloquea: es precisamente el
+    estado de trabajo que produce la evidencia.
+    """
+    if not surface.host or not surface.url:
+        return ChargeDecision(False, "sin_host_url")
+    if not surface.region_soportada or not region or region.strip().upper() not in [
+        r.upper() for r in surface.region_soportada
+    ]:
+        return ChargeDecision(False, "region_no_soportada")
+    if not surface.limite_dia:
+        return ChargeDecision(False, "sin_limite_declarado")
+    if quota is not None and quota.remaining(surface.name, surface.limite_dia) == 0:
+        return ChargeDecision(False, "limite_dia_alcanzado")
+    if surface.auth != "none":
+        if vault is None or not vault.valid(surface.auth, surface.name):
+            return ChargeDecision(False, "sin_auth")
+        if vault.expired(surface.auth, surface.name):
+            return ChargeDecision(False, "token_caducado")
+    return ChargeDecision(True, "sonda")
+
+
+def allow_charge(
+    surface: SurfaceContract,
+    *,
+    region: str | None = None,
+    quota: Quota | None = None,
+    delta: int | None = None,
+    likes_before: int | None = None,
+    likes_after: int | None = None,
+    vault: AuthVault | None = None,
+    **_ignored: object,
+) -> ChargeDecision:
+    """Permite cobrar solo con observado + evidencia + delta medido > 0."""
+    dispatch = allow_dispatch(
+        surface, region=region, quota=quota, vault=vault
+    )
+    if not dispatch.allowed:
+        return dispatch
+    if surface.provenance != "observado":
+        return ChargeDecision(False, f"procedencia_{surface.provenance}")
+    if not surface.evidence:
+        return ChargeDecision(False, "sin_evidencia")
+    if delta is None and likes_before is not None and likes_after is not None:
+        delta = likes_after - likes_before
+    if delta is None or delta <= 0:
+        return ChargeDecision(False, "sin_delta")
+    return ChargeDecision(True, "cobro")
+
+
 def evaluate_charge_gate(
     surface: SurfaceContract,
     *,
     likes_before: int | None = None,
     likes_after: int | None = None,
-    quota: Quota,
+    quota: Quota | None = None,
     region: str | None = None,
+    vault: AuthVault | None = None,
 ) -> ChargeDecision:
+    """Compatibilidad con la puerta histórica de cobro.
+
+    Se mantiene para llamadores antiguos; la API nueva es ``allow_charge``.
+    """
     if surface.provenance != "observado":
         return ChargeDecision(False, f"procedencia_{surface.provenance}")
     if not surface.billing_enabled:
         return ChargeDecision(False, "cobro_deshabilitado")
+    if surface.auth != "none":
+        if vault is None or not vault.valid(surface.auth, surface.name):
+            return ChargeDecision(False, "sin_auth")
+        if vault.expired(surface.auth, surface.name):
+            return ChargeDecision(False, "token_caducado")
     if not surface.evidence:
         return ChargeDecision(False, "sin_evidencia")
     if likes_before is None or likes_after is None:
@@ -29,9 +119,21 @@ def evaluate_charge_gate(
         return ChargeDecision(False, "delta_insuficiente")
     if not surface.limite_dia:
         return ChargeDecision(False, "sin_limite_declarado")
-    if quota.remaining(surface.name, surface.limite_dia) == 0:
+    if quota is not None and quota.remaining(surface.name, surface.limite_dia) == 0:
         return ChargeDecision(False, "limite_dia_alcanzado")
     if surface.region_soportada:
-        if not region or region.strip().upper() not in [r.upper() for r in surface.region_soportada]:
+        if not region or region.strip().upper() not in [
+            r.upper() for r in surface.region_soportada
+        ]:
             return ChargeDecision(False, "region_no_soportada")
     return ChargeDecision(True, "ok")
+
+
+__all__ = [
+    "AuthVault",
+    "ChargeDecision",
+    "Decision",
+    "allow_charge",
+    "allow_dispatch",
+    "evaluate_charge_gate",
+]

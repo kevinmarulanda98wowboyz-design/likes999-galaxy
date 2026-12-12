@@ -18,9 +18,15 @@ import argparse
 import json
 import os
 import sys
+from pathlib import Path
 
 from app.guests import garena, login, register
 from app.providers.tier_registry import build_entries
+from app.wire.contracts import load_surface_contracts
+from app.wire.gate import allow_dispatch
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CONTRACT = os.path.join(REPO_ROOT, "contracts", "mirror.surfaces.yaml")
 
 
 def _args() -> argparse.Namespace:
@@ -32,6 +38,12 @@ def _args() -> argparse.Namespace:
     parser.add_argument("--open-id", default=os.environ.get("WIRE_OPEN_ID", ""))
     parser.add_argument("--open-id-type", default=os.environ.get("WIRE_OPEN_ID_TYPE", "4"))
     parser.add_argument("--operation-id", default="")
+    parser.add_argument(
+        "--mode",
+        default=os.environ.get("WIRE_MODE", "live"),
+        choices=("live", "probing"),
+        help="probing permite sondear sin evidencia ni delta; live exige contrato observado",
+    )
     return parser.parse_args()
 
 
@@ -70,6 +82,18 @@ def main() -> int:
     if not args.token or not args.open_id:
         print("faltan --token y --open-id para medir el perfil", file=sys.stderr)
         return 2
+
+    try:
+        surface = next(
+            item for item in load_surface_contracts(Path(CONTRACT)) if item.name == args.provider
+        )
+    except (OSError, StopIteration):
+        print(f"superficie no declarada: {args.provider}", file=sys.stderr)
+        return 2
+    gate = allow_dispatch(surface, mode=args.mode, region=region)
+    if not gate.allowed:
+        print(f"despacho bloqueado: {gate.reason}", file=sys.stderr)
+        return 4
 
     measure = _measure_from_garena(args.token, args.open_id, args.open_id_type)
     entries = build_entries(env=dict(os.environ), measure=measure)

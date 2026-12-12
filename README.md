@@ -7,6 +7,9 @@ Free Fire por UID, con foco en LATAM/Brasil.
 > locales (`contracts/`) y verificación por observación (ADR-0007). Garena no
 > publica API oficial. Cada superficie declara procedencia y evidencia; sin
 > `observado` con evidencia y delta medido, no se cobra.
+>
+> Las superficies en `probing` se pueden ejecutar sin evidencia; el cobro exige
+> `observado` + evidencia + delta medido. Ver ADR-0008.
 > Ver `docs/wire/PROVENANCE.md` y `docs/wire/EVIDENCE.md`.
 
 ## Explorador de perfiles y catálogo (GALAXY)

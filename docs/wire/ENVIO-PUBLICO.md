@@ -264,6 +264,11 @@ rechaza, con razón.
   token aportado era del 2026-12-11 y Supabase ya responde
   `refresh_token_not_found`, así que hace falta una sesión fresca para probar
   el canje completo.
+- El canje real se verificó el 2026-12-12 con una sesión Google fresca:
+  `POST /like/link/refresh` devolvió `200`, `rotado: true`, y
+  `GET /like/status` quedó en `vinculado: true`, `estado: activo`. El token de
+  prueba se rotó al canjearlo; para vincular una cuenta real hay que capturar
+  una sesión nueva. La vía `id_token` sigue sin probar con un token real.
 - `limite_dia: 1` se aplica por `superficie:cuenta`. La cuenta operadora sigue
   teniendo **un despacho al día**; el dedup por UID es una segunda barrera, no
   un multiplicador. Para más capacidad sin vincular usuarios habría que añadir

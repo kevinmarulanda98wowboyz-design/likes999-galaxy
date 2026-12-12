@@ -7,9 +7,10 @@ from typing import Any, Awaitable, Callable
 
 import httpx
 
+from .contract_endpoints import surface_origin
 from .likesff import MeasureFn, SendResult
 
-BASE_URL = "https://limitelike.app"
+BASE_URL = surface_origin("limitelike")
 DEFAULT_HEADERS = {
     "Content-Type": "application/json",
     "X-Requested-With": "LimiteLike",
@@ -65,11 +66,12 @@ class LimiteLikeProvider:
         self._get_code = get_code
         self._post = post_fn
         self._get = get_fn
+        self.base_url = BASE_URL
         self._poll_attempts = max(1, int(poll_attempts))
         self._poll_interval = max(0.0, float(poll_interval))
 
     def is_ready(self) -> bool:
-        return bool(self._get_code())
+        return bool(self._get_code() and self.base_url)
 
     def _measure(self, uid: str, region: str, measure: MeasureFn | None) -> int | None:
         if measure is None:
@@ -99,7 +101,7 @@ class LimiteLikeProvider:
             return SendResult("sin_baseline", "sin baseline independiente")
 
         v_status, _ = await self._post(
-            f"{BASE_URL}/api/verificar",
+            f"{self.base_url}/api/verificar",
             {"code": code, "ref": "", "device": "api"},
             DEFAULT_HEADERS,
         )
@@ -107,7 +109,7 @@ class LimiteLikeProvider:
             return SendResult("rejected", f"verificar {v_status}", likes_before=before)
 
         j_status, j_data = await self._post(
-            f"{BASE_URL}/api/enviar",
+            f"{self.base_url}/api/enviar",
             {"target_uid": uid},
             DEFAULT_HEADERS,
         )
@@ -122,7 +124,7 @@ class LimiteLikeProvider:
             if attempt:
                 await asyncio.sleep(self._poll_interval)
             s_status, s_data = await self._get(
-                f"{BASE_URL}/api/enviar/job",
+                f"{self.base_url}/api/enviar/job",
                 {"id": j_data["job"]},
                 DEFAULT_HEADERS,
             )

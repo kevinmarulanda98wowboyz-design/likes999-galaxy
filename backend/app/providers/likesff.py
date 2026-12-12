@@ -7,9 +7,10 @@ from typing import Any, Awaitable, Callable
 
 import httpx
 
+from .contract_endpoints import surface_origin
 from .firebase_token import get_id_token
 
-BASE_URL = "https://likesff.app"
+BASE_URL = surface_origin("likesff")
 
 
 @dataclass
@@ -57,13 +58,14 @@ class LikesFFProvider:
         self.refresh_token = refresh_token
         self.web_key = web_key
         self._get = get_fn
+        self.base_url = BASE_URL
 
     def is_ready(self) -> bool:
-        return bool(self.refresh_token and self.web_key)
+        return bool(self.refresh_token and self.web_key and self.base_url)
 
     async def _baseline(self, uid: str, region: str) -> int | None:
         status, data = await self._get(
-            f"{BASE_URL}/api/INFO", {"id": uid, "region": region}, {}
+            f"{self.base_url}/api/INFO", {"id": uid, "region": region}, {}
         )
         if status != 200:
             return None
@@ -100,11 +102,11 @@ class LikesFFProvider:
             return SendResult("rejected", "firebase sin id_token", likes_before=before)
 
         status_send, send_data = await self._get(
-            f"{BASE_URL}/api/LIKE-SITE",
+            f"{self.base_url}/api/LIKE-SITE",
             {"id": uid, "region": region},
             {
                 "x-firebase-token": token,
-                "Origin": BASE_URL,
+                "Origin": self.base_url,
                 "X-Requested-With": "likesff",
             },
         )

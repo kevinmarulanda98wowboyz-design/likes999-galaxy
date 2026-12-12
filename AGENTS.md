@@ -628,6 +628,28 @@ python scripts/serve-dist.py build 12000
 Requiere JDK 17+ y `ANDROID_HOME` con platform 35 y build-tools 35.0.0.
 `android/local.properties` (no versionado) apunta a `sdk.dir`.
 
+## Capa wire y herramientas de harvest (ADR-0007/0008)
+
+- `contracts/mirror.surfaces.yaml` es la **única** fuente de host, URL, método,
+  regiones y límite de las superficies de despacho. Los adaptadores Tier B
+  resuelven su origen desde el contrato; las URLs de autenticación (Supabase,
+  Firebase) se pasan por entorno o KeyPool y fallan cerradas si faltan. Ninguna
+  sonda operativa mantiene su propia copia de los endpoints de despacho.
+- `backend/app/wire/` reúne contratos, puertas, router, evidencia, cuota,
+  ventanas, cola, KeyPool y `WirePipeline`. `backend/app/providers/tier_registry.py`
+  construye los adaptadores Tier A/B y expone `pipeline()`/`route()`.
+- `POST /api/providers/tiers/route` y `tools/wire_send.py` son las dos entradas
+  de despacho. `tools/harvest/bundle.py` extrae constantes públicas;
+  `tools/harvest/consts.py` es un wrapper de compatibilidad sobre él;
+  `tools/harvest/switch_probe.py` sondea el interruptor leyendo el contrato y
+  pasando por `allow_dispatch`. `tools/harvest/window_watch.py` informa ventanas
+  y cola sin enviar nada.
+- `tools/harvest/keypool.py` y `~/.ff_keys.json` guardan solo claves públicas
+  fuera del repositorio. Nunca tokens de refresco, códigos de proveedor ni
+  sesiones.
+- El detalle operativo está en `docs/wire/RUNBOOK.md`; las reglas de captura,
+  uso y cobro en `docs/wire/LEGAL.md` y `docs/adr/ADR-0008-modo-sonda.md`.
+
 ## Reglas de contribución
 
 1. No añadir adaptadores de proveedores no autorizados. Un proveedor real debe

@@ -18,7 +18,7 @@ from typing import Any, Callable
 import yaml
 from cryptography.fernet import Fernet
 
-from ..wire.adapters.likesffx import SITEKEY, SUPABASE_URL_DEFAULT, LikesFFXAdapter
+from ..wire.adapters.likesffx import SITEKEY, LikesFFXAdapter
 from ..wire.adapters.tier_b import LikeFFAdapter, LimiteLikeAdapter, LikesFFAdapter
 from ..wire.idempotency import IdempotencyStore
 from ..wire.keypool import DEFAULT_PATH as KEYPOOL_DEFAULT_PATH
@@ -306,6 +306,11 @@ def _build_likesffx(
     ).strip()
     refresh = str(env.get("LIKESFFX_REFRESH_TOKEN") or "").strip()
     turnstile = str(env.get("LIKESFFX_TURNSTILE_TOKEN") or "").strip()
+    supabase_url = str(
+        env.get("LIKESFFX_SUPABASE_URL")
+        or _public_key(pool, "likesffx", "supabase_url")
+        or ""
+    ).strip()
     missing: list[str] = []
     if not anon:
         missing.append("LIKESFFX_SUPABASE_ANON_KEY")
@@ -313,15 +318,12 @@ def _build_likesffx(
         missing.append("LIKESFFX_REFRESH_TOKEN")
     if not turnstile:
         missing.append("LIKESFFX_TURNSTILE_TOKEN")
+    if not supabase_url:
+        missing.append("LIKESFFX_SUPABASE_URL")
     missing.extend(_garena_meter_missing(env))
     if missing:
         return None, tuple(missing)
 
-    supabase_url = str(
-        env.get("LIKESFFX_SUPABASE_URL")
-        or _public_key(pool, "likesffx", "supabase_url")
-        or ""
-    ).strip()
     sitekey = str(
         env.get("LIKESFFX_TURNSTILE_SITEKEY")
         or _public_key(pool, "likesffx", "turnstile_sitekey")
@@ -335,7 +337,7 @@ def _build_likesffx(
         idem_path or str(Path(tempfile.gettempdir()) / "likes999-wire-idem.json")
     )
     adapter = LikesFFXAdapter(
-        supabase_url=supabase_url or SUPABASE_URL_DEFAULT,
+        supabase_url=supabase_url,
         anon_key=anon,
         refresh_token=refresh,
         vault=vault,

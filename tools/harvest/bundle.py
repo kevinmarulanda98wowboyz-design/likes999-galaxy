@@ -24,6 +24,11 @@ from pathlib import Path
 from typing import Callable
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from backend.app.wire.keypool import KeyPool, mask  # noqa: E402
+
 DRAFTS_ROOT = REPO_ROOT / "drafts"
 DEFAULT_URLS = (
     "https://likeff.app",
@@ -66,17 +71,13 @@ def _now() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
 
 
-def mask(value: str) -> str:
-    text = str(value or "")
-    if not text:
-        return ""
-    if len(text) <= 8:
-        return "***"
-    return f"{text[:4]}…{text[-4:]}"
-
-
-def fetch(url: str, *, timeout: float = 25.0) -> tuple[int, str]:
-    request = urllib.request.Request(url, headers={"User-Agent": UA})
+def fetch(
+    url: str,
+    *,
+    timeout: float = 25.0,
+    headers: dict[str, str] | None = None,
+) -> tuple[int, str]:
+    request = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310
             body = response.read(MAX_BYTES)
@@ -219,11 +220,7 @@ def import_to_keypool(report: dict, pool) -> dict:
     return {"imported": imported, "provider": provider}
 
 
-def _load_keypool(path: str | None):
-    if str(REPO_ROOT) not in sys.path:
-        sys.path.insert(0, str(REPO_ROOT))
-    from backend.app.wire.keypool import KeyPool  # noqa: E402
-
+def _load_keypool(path: str | None) -> KeyPool:
     return KeyPool(path or None)
 
 

@@ -5,15 +5,37 @@ from __future__ import annotations
 import json
 import os
 import uuid
+from pathlib import Path
 from typing import Callable
 
+from ..contracts import load_surface_contracts
 from ..idempotency import IdempotencyStore
 from ..router import AdapterResult
 from ..vault import WireVault
 
 SITEKEY = "0x4AAAAAAGbjJYgLKi_4VJ-W"
-SUPABASE_URL_DEFAULT = "https://fuaxlyohbkicivbdillj.supabase.co"
-SEND_URL = "https://likesffx.com/api/likes/send"
+
+
+def _repo_root() -> Path:
+    module = Path(__file__).resolve()
+    for parent in module.parents:
+        if (parent / "contracts" / "mirror.surfaces.yaml").exists():
+            return parent
+    return module.parents[4]
+
+
+def _contract_send_url(name: str = "likesffx") -> str:
+    path = _repo_root() / "contracts" / "mirror.surfaces.yaml"
+    try:
+        for surface in load_surface_contracts(path):
+            if surface.name == name:
+                return surface.url
+    except Exception:
+        return ""
+    return ""
+
+
+SEND_URL = _contract_send_url()
 Transport = Callable[[str, str, dict[str, str], dict | None], tuple[int, str]]
 
 
@@ -70,7 +92,7 @@ class LikesFFXAdapter:
     def __init__(
         self,
         *,
-        supabase_url: str = SUPABASE_URL_DEFAULT,
+        supabase_url: str = "",
         anon_key: str = "",
         refresh_token: str = "",
         transport: Transport | None = None,
@@ -78,6 +100,7 @@ class LikesFFXAdapter:
         sitekey: str = SITEKEY,
         idempotency: IdempotencyStore | None = None,
         measure: Callable[[str, str], int | None] | None = None,
+        send_url: str | None = None,
     ) -> None:
         self.supabase_url = supabase_url.rstrip("/")
         self.anon_key = str(anon_key or "").strip()
@@ -89,9 +112,10 @@ class LikesFFXAdapter:
         self.sitekey = sitekey
         self.idempotency = idempotency
         self.measure = measure
+        self.send_url = str(send_url or SEND_URL).strip()
 
     def health(self) -> bool:
-        return bool(self.anon_key and self.refresh_token)
+        return bool(self.anon_key and self.refresh_token and self.supabase_url and self.send_url)
 
     def _cached(self, operation_id: str) -> AdapterResult | None:
         if self.idempotency is None:
@@ -141,6 +165,10 @@ class LikesFFXAdapter:
             return AdapterResult(status="rejected", error_code="sin_anon_key")
         if not self.refresh_token:
             return AdapterResult(status="rejected", error_code="sin_refresh_token")
+        if not self.supabase_url:
+            return AdapterResult(status="rejected", error_code="sin_supabase_url")
+        if not self.send_url:
+            return AdapterResult(status="rejected", error_code="sin_endpoint_contrato")
         if self.vault is None or self.vault.queue_size(self.sitekey) <= 0:
             return AdapterResult(status="retryable", retryable=True, error_code="sin_turnstile")
 
@@ -171,7 +199,7 @@ class LikesFFXAdapter:
             return AdapterResult(status="rejected", error_code="sin_baseline")
         status, body = self.transport(
             "POST",
-            SEND_URL,
+            self.send_url,
             {"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"},
             {"uid": uid, "operationId": op_id, "turnstileToken": turnstile},
         )
@@ -221,7 +249,7 @@ class LikesFFXAdapter:
         measure: Callable[[str, str], int | None] | None = None,
     ) -> "LikesFFXAdapter":
         anon = os.environ.get("LIKESFFX_SUPABASE_ANON_KEY", "").strip()
-        url = os.environ.get("LIKESFFX_SUPABASE_URL", SUPABASE_URL_DEFAULT).strip()
+        url = os.environ.get("LIKESFFX_SUPABASE_URL", "").strip()
         refresh = os.environ.get("LIKESFFX_REFRESH_TOKEN", "").strip()
         if not refresh and vault is not None:
             refresh = vault.get_refresh_token("likesffx")
@@ -235,7 +263,8 @@ class LikesFFXAdapter:
             vault=vault,
             idempotency=idempotency,
             measure=measure,
+            send_url=os.environ.get("LIKESFFX_SEND_URL", "").strip() or None,
         )
 
 
-__all__ = ["LikesFFXAdapter", "SITEKEY", "SUPABASE_URL_DEFAULT"]
+__all__ = ["LikesFFXAdapter", "SEND_URL", "SITEKEY"]

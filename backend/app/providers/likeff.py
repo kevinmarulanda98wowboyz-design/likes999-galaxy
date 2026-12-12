@@ -12,9 +12,10 @@ from typing import Any, Awaitable, Callable
 
 import httpx
 
+from .contract_endpoints import surface_origin
 from .likesff import SendResult
 
-BASE_URL = "https://lalcekeemliomyugxfvx.supabase.co"
+BASE_URL = surface_origin("likeff")
 ANON_ENV = "LIKESFF_LIKEOFF_ANON"
 
 PostJsonFn = Callable[
@@ -55,9 +56,10 @@ class LikeFFProvider:
         configured = str(os.environ.get("LIKESFF_LIKEOFF_DEVICE_ID") or "").strip()
         self.device_id = str(device_id or configured or uuid.uuid4())
         self._post = post_fn
+        self.base_url = BASE_URL
 
     def is_ready(self) -> bool:
-        return bool(self.anon_key)
+        return bool(self.anon_key and self.base_url)
 
     async def send(
         self,
@@ -80,7 +82,7 @@ class LikeFFProvider:
             return SendResult("sin_baseline", "medidor sin baseline")
 
         status, data = await self._post(
-            f"{BASE_URL}/functions/v1/free-likes-claim",
+            f"{self.base_url}/functions/v1/free-likes-claim",
             {"player_id": uid, "device_id": self.device_id},
             {
                 "apikey": self.anon_key,

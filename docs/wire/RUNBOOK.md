@@ -49,6 +49,29 @@ cualquier ruta dentro del repositorio. Los valores completos de una extracción
 solo se escriben en `drafts/` (ignorado por git). Nunca copie tokens de
 refresco, códigos de proveedor ni sesiones al pool.
 
+`tools/harvest/consts.py` es un wrapper de compatibilidad sobre
+`tools/harvest/bundle.py`: conserva el reporte y la validación de Supabase, pero
+la extracción y el `fetch` viven en un solo módulo. `tools/harvest/switch_probe.py`
+tampoco declara endpoints propios: lee `contracts/mirror.surfaces.yaml` y pasa
+por `allow_dispatch` antes de enviar. No mide delta ni promueve evidencia.
+
+```bash
+# Sonda de interruptor: método/URL desde el contrato y cupo del pipeline
+python3 tools/harvest/switch_probe.py --surface likeff --uid <UID_PROPIO> \
+  --region US --dry-run
+
+# Wrapper histórico de constantes (misma extracción que bundle.py)
+python3 tools/harvest/consts.py https://likesffx.com
+```
+
+`switch_probe.py` devuelve `4` si `allow_dispatch` bloquea, `1` si falla la red
+y `0` cuando hay respuesta HTTP o `--dry-run`.
+
+El adaptador `likesffx` no trae host de Supabase por defecto: exige
+`LIKESFFX_SUPABASE_URL` o la clave pública `supabase_url` del KeyPool. El
+endpoint de envío se resuelve del contrato; `LIKESFFX_SEND_URL` solo existe como
+override explícito para pruebas.
+
 En Supabase, `sb_publishable_...` sustituye a la anon key y se envía en el
 header `apikey`. El adaptador la toma del pool como `anon_key`; no hace falta
 pedirla como variable de entorno. `wire_send.py` carga el pool por defecto:

@@ -10,7 +10,8 @@ Free Fire por UID, con foco en LATAM/Brasil.
 >
 > Las superficies en `probing` se pueden ejecutar sin evidencia; el cobro exige
 > `observado` + evidencia + delta medido. Ver ADR-0008.
-> Ver `docs/wire/PROVENANCE.md` y `docs/wire/EVIDENCE.md`.
+> Ver `docs/wire/PROVENANCE.md`, `docs/wire/EVIDENCE.md` y el flujo operativo
+> en `docs/wire/RUNBOOK.md`.
 
 ## Explorador de perfiles y catálogo (GALAXY)
 

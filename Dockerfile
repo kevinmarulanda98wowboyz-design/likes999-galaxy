@@ -39,6 +39,10 @@ COPY tools/ff_probe.py ./tools/ff_probe.py
 # Sin este fichero la sonda no encuentra ``login`` y responde CONFIG.
 COPY config ./config
 
+# Contratos de transporte (ADR-0007). WirePipeline y LikesFFXAdapter los leen
+# en tiempo de ejecucion; sin ellos el despacho falla cerrado.
+COPY contracts ./contracts
+
 RUN useradd --create-home --uid 10001 appuser \
     && mkdir -p /data \
     && chown -R appuser:appuser /app /data

@@ -11,11 +11,12 @@ from unittest import mock
 
 from cryptography.fernet import Fernet
 
-from backend.app.wire.adapters.likesffx import SITEKEY, SUPABASE_URL_DEFAULT, LikesFFXAdapter
+from backend.app.wire.adapters.likesffx import SITEKEY, LikesFFXAdapter
 from backend.app.wire.idempotency import IdempotencyStore
 from backend.app.wire.vault import WireVault
 
 NOW = dt.datetime(2026, 12, 11, 12, 0, tzinfo=dt.timezone.utc)
+SUPABASE_URL = "https://fuaxlyohbkicivbdillj.supabase.co"
 
 
 class FakeTransport:
@@ -55,6 +56,7 @@ class LikesFFXAdapterTests(unittest.TestCase):
         measures = iter([100, 200, 300, 400])
         adapter = LikesFFXAdapter(
             anon_key="anon-key",
+            supabase_url=SUPABASE_URL,
             transport=transport,
             vault=self.vault,
             idempotency=self.idem,
@@ -105,6 +107,7 @@ class LikesFFXAdapterTests(unittest.TestCase):
         )
         adapter = LikesFFXAdapter(
             anon_key="anon-key",
+            supabase_url=SUPABASE_URL,
             transport=transport,
             vault=self.vault,
             idempotency=self.idem,
@@ -128,6 +131,7 @@ class LikesFFXAdapterTests(unittest.TestCase):
         )
         adapter = LikesFFXAdapter(
             anon_key="anon-key",
+            supabase_url=SUPABASE_URL,
             transport=transport,
             vault=self.vault,
             idempotency=self.idem,
@@ -150,6 +154,7 @@ class LikesFFXAdapterTests(unittest.TestCase):
         measures = iter([100, None])
         adapter = LikesFFXAdapter(
             anon_key="anon-key",
+            supabase_url=SUPABASE_URL,
             transport=transport,
             vault=self.vault,
             idempotency=self.idem,
@@ -173,6 +178,7 @@ class LikesFFXAdapterTests(unittest.TestCase):
         measures = iter([100, 100])
         adapter = LikesFFXAdapter(
             anon_key="anon-key",
+            supabase_url=SUPABASE_URL,
             transport=transport,
             vault=self.vault,
             idempotency=self.idem,
@@ -190,7 +196,12 @@ class LikesFFXAdapterTests(unittest.TestCase):
         vault = WireVault(Path(tmp.name) / "vault.json", key=Fernet.generate_key().decode())
         vault.put_refresh_token("likesffx", "refresh-1")
         transport = FakeTransport([])
-        adapter = LikesFFXAdapter(anon_key="anon-key", transport=transport, vault=vault)
+        adapter = LikesFFXAdapter(
+            anon_key="anon-key",
+            supabase_url=SUPABASE_URL,
+            transport=transport,
+            vault=vault,
+        )
         result = adapter.send("8587184740", "US", operation_id="op-x")
         self.assertTrue(result.retryable)
         self.assertEqual(result.error_code, "sin_turnstile")
@@ -212,7 +223,7 @@ class LikesFFXAdapterTests(unittest.TestCase):
         vault = WireVault(Path(tmp.name) / "vault.json", key=Fernet.generate_key().decode())
         env = {
             "LIKESFFX_SUPABASE_ANON_KEY": "anon-env",
-            "LIKESFFX_SUPABASE_URL": SUPABASE_URL_DEFAULT,
+            "LIKESFFX_SUPABASE_URL": SUPABASE_URL,
             "LIKESFFX_REFRESH_TOKEN": "refresh-env",
         }
         with mock.patch.dict(os.environ, env, clear=False):

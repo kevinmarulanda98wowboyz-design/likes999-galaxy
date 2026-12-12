@@ -314,7 +314,7 @@ export function ServicesHubPage({ initialTab = "vip" }: { initialTab?: ServicesT
                 <div>
                   <span className={styles.eyebrow}>Servicios de Likes</span>
                   <h2>Capacidad real por plan</h2>
-                  <p>La capacidad diaria de Likes depende de tu plan. El portal y la API ReAPI son los canales reales de solicitud.</p>
+                  <p>La capacidad diaria de Likes depende de tu plan. También puedes pedir un like público con tu propio captcha; no necesitas una cuenta de likesffx.</p>
                 </div>
               </div>
               {plansQuery.isLoading ? (
@@ -333,12 +333,13 @@ export function ServicesHubPage({ initialTab = "vip" }: { initialTab?: ServicesT
                 </div>
               )}
               <div className={styles.actions}>
-                <a className={styles.primaryLink} href="/portal">Abrir portal de solicitudes<Icon name="open_in_new" size={16} /></a>
+                <a className={styles.primaryLink} href="/recibir-like">Recibir un like ahora<Icon name="favorite" size={16} filled /></a>
+                <a className={styles.secondaryLink} href="/portal">Portal de solicitudes</a>
                 <Link to="/api-reventa" className={styles.secondaryLink}>Gestionar por API ReAPI</Link>
               </div>
               <div className={styles.note}>
                 <Icon name="info" size={18} />
-                <span>No se simulan entregas ni pedidos exitosos. El estado real se consulta en el portal o en el panel ReAPI.</span>
+                <span>El envío público usa una cuenta operadora del servidor; tú solo resuelves tu captcha. Un UID puede recibir un envío confirmado por ciclo de likesffx (13:00 BRT). No se simulan entregas.</span>
               </div>
             </GriidCard>
           </section>

@@ -124,6 +124,11 @@ rechaza, con razón.
   despacho al día**; el dedup por UID es una segunda barrera, no un
   multiplicador. Para atender a más usuarios hay que añadir cuentas operadoras y
   rotarlas en el registro (no implementado).
+- El registro en GRIID **no** crea cupo en likesffx. Cualquier visitante puede
+  abrir `/recibir-like`, pero el envío consume el cupo de la cuenta operadora.
+  Con una sola cuenta, el primero que despacha agota el día; los demás reciben
+  `limite_dia_alcanzado` (503). Para 30 usuarios/día hacen falta 30 cuentas
+  operadoras o un proveedor con más cupo.
 - `tools/harvest/meter.py --from-curl` ya extrae el host y `meter_likes` acepta
   un JWT de sesión sin `open_id`. `mint()` sigue deshabilitado por T-58: el
   medidor no registra invitados. Sin un `meter.json` válido el delta no se puede

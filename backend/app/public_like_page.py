@@ -101,10 +101,14 @@ def page(*, nonce: str, sitekey: str = SITEKEY) -> str:
         "y después con el medidor, así que la respuesta nunca inventa una "
         "entrega.</p>"
         "</div>"
-        '<p class="plk-note">Un UID puede recibir <b>un envío confirmado por día '
-        "UTC</b>. Si el segundo intento llega el mismo día, el servidor responde "
-        "<b>409 duplicado_hoy</b>. Si falta la credencial operadora o el medidor, "
-        "el envío queda cerrado y la página lo muestra; no se simula nada.</p>"
+        '<p class="plk-note">Un UID puede recibir <b>un envío confirmado por ciclo '
+        "de likesffx</b> (reinicia a las 13:00 de America/Sao_Paulo). Si el "
+        "segundo intento llega en el mismo ciclo, el servidor responde "
+        "<b>409 duplicado_hoy</b>. El cupo es de la <b>cuenta operadora</b>, no "
+        "de tu cuenta GRIID: si se agota, la respuesta es "
+        "<b>limite_dia_alcanzado</b>. Si falta la credencial operadora o el "
+        "medidor, el envío queda cerrado y la página lo muestra; no se simula "
+        "nada.</p>"
         '<form id="ff" class="authform" autocomplete="off">'
         '<div class="authgrid">'
         '<div class="field"><label for="uid">UID de Free Fire</label>'

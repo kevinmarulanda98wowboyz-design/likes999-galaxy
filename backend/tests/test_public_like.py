@@ -62,6 +62,9 @@ def test_page_embeds_turnstile_and_opens_only_that_host(client):
     assert "challenges.cloudflare.com/turnstile/v0/api.js" in response.text
     assert "Envio simulado" not in response.text
     assert "solo se confirma si el medidor observa" in response.text
+    assert "13:00 de America/Sao_Paulo" in response.text
+    assert "cuenta operadora" in response.text
+    assert "día UTC" not in response.text
     csp = response.headers["Content-Security-Policy"]
     assert "https://challenges.cloudflare.com" in csp
     assert "default-src 'none'" in csp

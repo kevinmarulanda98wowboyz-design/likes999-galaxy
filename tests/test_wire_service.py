@@ -27,7 +27,7 @@ class WireServiceTests(unittest.TestCase):
         with mock.patch.dict(os.environ, clean_env, clear=True):
             res = evaluate_surface_action(
                 MIRROR_CONTRACT,
-                "entrega_web_principal",
+                "likesff",
                 likes_before=10,
                 likes_after=20,
                 require_cipher=True,
@@ -39,7 +39,7 @@ class WireServiceTests(unittest.TestCase):
     def test_pending_surface_cannot_charge_even_with_delta(self) -> None:
         res = evaluate_surface_action(
             MIRROR_CONTRACT,
-            "entrega_web_principal",
+            "likesff",
             likes_before=10,
             likes_after=25,
             require_cipher=False,

@@ -67,6 +67,7 @@ providers:
     authorized: true
     authorization_reference: "docs/wire/evidence/limitelike/2026-12-11/README.md"
     tier: B
+    medidor: garena
     requiere: sso_code
     nivel_minimo: 50
   - name: likesff
@@ -74,18 +75,21 @@ providers:
     authorized: true
     authorization_reference: "docs/wire/evidence/likesff/2026-12-11/README.md"
     tier: B
+    medidor: garena
     auth: firebase_refresh
   - name: likeff
     enabled: true
     authorized: true
     authorization_reference: "docs/wire/evidence/likeff/2026-12-11/README.md"
     tier: B
+    medidor: garena
     auth: supabase_anon
   - name: likesffx
     enabled: true
     authorized: true
     authorization_reference: "docs/wire/evidence/likesffx/2026-12-11/README.md"
     tier: B
+    medidor: garena
   - name: hyperlikesff
     enabled: false
     authorized: false

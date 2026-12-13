@@ -21,6 +21,7 @@ export type GriidHeaderProps = {
   onWallet?: () => void;
   onSupport?: () => void;
   onSearch?: (query: string) => void;
+  onSearchOpen?: () => void;
   onPrefetch?: (target: "home" | "notifications" | "messages" | "profile") => void;
   actions?: ReactNode;
   className?: string;
@@ -46,6 +47,7 @@ export function GriidHeader({
   onWallet,
   onSupport,
   onSearch,
+  onSearchOpen,
   onPrefetch,
   actions,
   className = "",
@@ -207,7 +209,13 @@ export function GriidHeader({
             <button
               type="button"
               className={`${styles.action} ${styles.searchToggle} ${searchOpen ? styles.actionActive : ""}`.trim()}
-              onClick={() => setSearchOpen((current) => !current)}
+              onClick={() => {
+                if (window.matchMedia("(max-width: 719px)").matches) {
+                  onSearchOpen?.();
+                  return;
+                }
+                setSearchOpen((current) => !current);
+              }}
               aria-label={searchOpen ? "Cerrar búsqueda" : "Abrir búsqueda"}
               aria-expanded={searchOpen}
               aria-controls="griid-header-search"

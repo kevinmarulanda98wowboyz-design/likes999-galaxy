@@ -137,7 +137,8 @@ export function GriidAppShell({
       onSettings={() => navigate(user ? "/ajustes" : "/entrar?next=%2Fajustes")}
       onWallet={() => navigate(user ? "/wallet" : "/entrar?next=%2Fwallet")}
       onSupport={() => navigate("/soporte")}
-      onSearch={(query) => navigate(`/explorar/buscar?q=${encodeURIComponent(query)}`)}
+      onSearch={(query) => navigate(`/buscar?q=${encodeURIComponent(query)}`)}
+      onSearchOpen={() => navigate("/buscar")}
       onPrefetch={(target) => {
         if (target === "home") prefetchRoute("/");
         else if (target === "notifications") prefetchRoute("/notificaciones");

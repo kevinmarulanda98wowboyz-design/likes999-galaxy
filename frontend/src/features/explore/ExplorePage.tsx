@@ -371,7 +371,7 @@ export function ExplorePage({ initialFilter = "todos" }: { initialFilter?: Explo
             <span className={styles.eyebrow}>Descubre GRIID</span>
             <h1 className={styles.title}>Explorar</h1>
           </div>
-          <Link to="/explorar/buscar" className={styles.headAction} aria-label="Abrir búsqueda">
+          <Link to="/buscar" className={styles.headAction} aria-label="Abrir búsqueda">
             <Icon name="search" size={20} />
           </Link>
         </header>

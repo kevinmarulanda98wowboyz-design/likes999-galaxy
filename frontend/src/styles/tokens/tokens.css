@@ -238,7 +238,7 @@ html {
   --griid-glow-gold: 0 0 0 1px rgba(180, 83, 9, 0.3);
   --griid-glow-violet: 0 0 0 1px rgba(109, 40, 217, 0.24);
   --griid-glow-cyan: 0 0 0 1px rgba(14, 116, 144, 0.24);
-  --griid-chrome-bg: rgba(255, 255, 255, 0.94);
+  --griid-chrome-bg: rgba(240, 242, 245, 0.94);
   --griid-chrome-border: #e4e6eb;
   --griid-state-hover: rgba(0, 0, 0, 0.05);
   --griid-state-pressed: rgba(0, 0, 0, 0.09);

@@ -97,13 +97,14 @@
 
 .wordmark {
   overflow: hidden;
-  color: var(--griid-on-surface);
+  color: var(--griid-primary);
   font-family: var(--griid-font-head);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-size: var(--griid-fs-headline-sm);
+  font-weight: 800;
+  letter-spacing: -0.01em;
   line-height: 1;
   text-overflow: ellipsis;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -633,13 +634,21 @@
 
 
 @media (max-width: 599px) {
+  .identity {
+    flex: 1 1 auto;
+    gap: 8px;
+  }
+
   .brand {
+    display: flex;
+  }
+
+  .tagline {
     display: none;
   }
 
-  .identity {
-    flex: 0 0 auto;
-    gap: 0;
+  .wordmark {
+    font-size: var(--griid-fs-label-lg);
   }
 
   .searchOpen {

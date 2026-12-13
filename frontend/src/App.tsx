@@ -13,6 +13,7 @@ import { rememberReferral } from "./lib/referral";
 
 const AdminPage = lazy(() => import("./features/admin/AdminPage").then((m) => ({ default: m.AdminPage })));
 const VideoExplorePage = lazy(() => import("./features/explore/VideoExplorePage").then((m) => ({ default: m.VideoExplorePage })));
+const SearchPage = lazy(() => import("./features/search/SearchPage").then((m) => ({ default: m.SearchPage })));
 const CommunityPage = lazy(() => import("./features/community/CommunityPage").then((m) => ({ default: m.CommunityPage })));
 const CreateChooserPage = lazy(() => import("./features/create/CreateChooserPage").then((m) => ({ default: m.CreateChooserPage })));
 const ProfilePage = lazy(() => import("./features/profile/ProfilePage").then((m) => ({ default: m.ProfilePage })));
@@ -152,7 +153,7 @@ export default function App() {
             <Route path="comunidad/personas" element={<RedirectWithSearch to="/directorio" />} />
             <Route path="historias" element={<StoriesPage />} />
             <Route path="explorar" element={<VideoExplorePage />} />
-            <Route path="explorar/buscar" element={<VideoExplorePage />} />
+            <Route path="explorar/buscar" element={<RedirectWithSearch to="/buscar" />} />
             <Route path="explorar/publicaciones" element={<Navigate to="/explorar" replace />} />
             <Route path="explorar/videos" element={<VideoExplorePage />} />
             <Route path="explorar/videos/:id/comentarios" element={<StitchFrame page="explorar-comentarios" />} />
@@ -248,7 +249,7 @@ export default function App() {
             <Route path="monedas" element={<RedirectWithSearch to="/wallet" />} />
             <Route path="cuenta/feed" element={<RedirectWithSearch to="/comunidad" />} />
             <Route path="cuenta/perfil" element={<RedirectWithSearch to="/cuenta" />} />
-            <Route path="buscar" element={<RedirectWithSearch to="/explorar/buscar" />} />
+            <Route path="buscar" element={<SearchPage />} />
             <Route path="videos" element={<RedirectWithSearch to="/explorar/videos" />} />
             <Route path="publicaciones" element={<RedirectWithSearch to="/explorar/publicaciones" />} />
             <Route path="*" element={<Shell><NotFoundPage /></Shell>} />

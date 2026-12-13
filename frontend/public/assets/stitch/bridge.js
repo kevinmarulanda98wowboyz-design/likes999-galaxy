@@ -738,6 +738,8 @@
     list.innerHTML = "";
     items.slice(0, 12).forEach(function (item) {
       var node = template.cloneNode(true);
+      node.hidden = false;
+      node.removeAttribute("hidden");
       var actor = item.actor || {};
       var avatar = node.querySelector("img[alt]");
       if (avatar && actor.avatarUrl) avatar.src = actor.avatarUrl;
@@ -2187,6 +2189,13 @@
 
     if (data.type === "stitch:stories") renderStories(data.items);
     if (data.type === "stitch:notifications") applyNotifications(data.items, data.unread);
+    if (data.type === "stitch:notifications-error") {
+      var notificationsList = document.getElementById("notificationsList");
+      if (notificationsList) {
+        notificationsList.innerHTML =
+          '<div class="rounded-xl bg-surface-container-low p-6 text-center text-on-surface-variant font-body-md text-body-md">No se pudieron cargar las notificaciones.</div>';
+      }
+    }
     if (data.type === "stitch:chat-loading") setChatState("Cargando mensajes...");
     if (data.type === "stitch:chat-error") setChatState(data.message || "No se pudo cargar la conversación.", true);
     if (data.type === "stitch:chat") applyChatMessages(data);

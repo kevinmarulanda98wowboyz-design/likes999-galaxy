@@ -970,7 +970,13 @@ export function StitchFrame({ page }: { page: StitchPage }) {
               })),
             });
         })
-        .catch(() => undefined);
+        .catch((reason) => {
+          if (!active) return;
+          postChat({
+              type: "stitch:notifications-error",
+              message: reason instanceof Error ? reason.message : "No se pudieron cargar las notificaciones.",
+            });
+        });
     }
     return () => {
       active = false;

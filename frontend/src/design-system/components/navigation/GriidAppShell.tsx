@@ -105,6 +105,7 @@ export function GriidAppShell({
 
   return (
     <div className={`${styles.shell} ${immersive ? styles.shellImmersive : ""} ${className}`.trim()}>
+      <a className={styles.skipLink} href="#griid-main">Saltar al contenido</a>
       {fixedHeader && header ? (
         <>
           <div ref={headerHostRef} className={styles.headerHost}>{header}</div>
@@ -133,7 +134,7 @@ export function GriidAppShell({
             ))}
           </aside>
         ) : null}
-        <main className={`${styles.main} ${showBottomNav ? "" : styles.mainWithoutNav} ${bare ? styles.mainBare : ""} ${navHidden ? styles.mainNavHidden : ""} ${immersive ? styles.mainImmersive : ""} ${contentClassName}`.trim()}>
+        <main id="griid-main" tabIndex={-1} className={`${styles.main} ${showBottomNav ? "" : styles.mainWithoutNav} ${bare ? styles.mainBare : ""} ${navHidden ? styles.mainNavHidden : ""} ${immersive ? styles.mainImmersive : ""} ${contentClassName}`.trim()}>
           {children}
         </main>
       </div>

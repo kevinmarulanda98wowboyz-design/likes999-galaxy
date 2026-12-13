@@ -17,6 +17,7 @@ Security posture
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import re
 import secrets
 from dataclasses import dataclass
@@ -54,6 +55,7 @@ from .db import (
     PostLike,
     PostSave,
     PostShare,
+    PostView,
     RewardItem,
     RewardRedemption,
     SocialPost,
@@ -673,6 +675,7 @@ def _post_card(session: Session, post: SocialPost | dict, viewer: User | None) -
         data = post.to_dict()
         post_id = int(post.id)
         user_id = int(post.user_id)
+    data["views"] = int(data.get("views") or data.get("view_count") or 0)
     author = session.get(User, user_id)
     data["author"] = data.get("author") or (
         _public_user(author) if author else _actor_card(session, None)
@@ -1759,6 +1762,52 @@ def post_detail(
     if post is None or post.deleted_at is not None:
         raise _error("no_encontrada", "Esa publicacion no existe.", 404)
     return {"post": _post_card(session, post, auth.user if auth else None)}
+
+
+@router.post("/posts/{post_id}/view")
+def view_post(
+    post_id: int,
+    request: Request,
+    auth: Auth | None = Depends(optional_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Cuenta una reproduccion unica por visitante y publicacion.
+
+    El cliente no envia el total: solo pide registrar que vio la publicacion.
+    La respuesta devuelve el contador real, incluso cuando la visita ya estaba
+    contada. Para anonimos se usa un hash de IP y user-agent, sin guardar la IP.
+    """
+    _limit(request, "post_view", 240)
+    post = session.get(SocialPost, int(post_id))
+    if post is None or post.deleted_at is not None:
+        raise _error("no_encontrada", "Esa publicacion no existe.", 404)
+    if auth is not None:
+        viewer_key = f"u:{auth.user.id}"
+        user_id: int | None = int(auth.user.id)
+    else:
+        user_agent = request.headers.get("user-agent", "")
+        digest = hashlib.sha256(
+            f"{_client_ip(request)}|{user_agent}".encode("utf-8")
+        ).hexdigest()[:40]
+        viewer_key = f"a:{digest}"
+        user_id = None
+    exists = session.execute(
+        select(PostView.id).where(
+            PostView.post_id == int(post.id),
+            PostView.viewer_key == viewer_key,
+        )
+    ).scalar_one_or_none()
+    if exists is not None:
+        return {"views": int(post.view_count or 0), "counted": False}
+    session.add(PostView(post_id=int(post.id), viewer_key=viewer_key, user_id=user_id))
+    post.view_count = int(post.view_count or 0) + 1
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        current = session.get(SocialPost, int(post.id))
+        return {"views": int(current.view_count or 0) if current else 0, "counted": False}
+    return {"views": int(post.view_count or 0), "counted": True}
 
 
 @router.post("/posts", status_code=201)

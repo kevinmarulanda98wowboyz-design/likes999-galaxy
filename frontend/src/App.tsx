@@ -1,42 +1,54 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useLayoutEffect, useRef, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { StitchFrame } from "./components/StitchFrame";
 import { GriidAppShell, activeFromPath } from "./design-system";
 import { AppProviders } from "./app/providers/AppProviders";
 import { AppErrorBoundary } from "./app/errors/AppErrorBoundary";
 import { RequireAuth } from "./app/guards/RouteGuards";
-import { AdminPage } from "./features/admin/AdminPage";
 import { HomePage } from "./features/home/HomePage";
-import { VideoExplorePage } from "./features/explore/VideoExplorePage";
-import { CommunityPage } from "./features/community/CommunityPage";
-import { CreateChooserPage } from "./features/create/CreateChooserPage";
-import { ProfilePage, ProfileConnectionsPage } from "./features/profile/ProfilePage";
-import { EditProfilePage } from "./features/profile/EditProfilePage";
-import { StoriesPage } from "./features/stories/StoriesPage";
-import { StoryPicker } from "./features/stories/StoryPicker";
-import { StoryStudio } from "./features/stories/StoryStudio";
-import { SettingsPage } from "./features/settings/SettingsPage";
-import { ServicesHubPage } from "./features/services/ServicesHubPage";
-import { MessagesPage, SpaceChatPage } from "./features/messages/MessagesPage";
-import { SpacesDirectoryPage } from "./features/spaces/SpacesDirectoryPage";
-import { SpaceDetailPage } from "./features/spaces/SpaceDetailPage";
-import { SpaceAdminPage } from "./features/spaces/SpaceAdminPage";
-import { CreateSpacePage } from "./features/spaces/CreateSpacePage";
-import { TournamentsDirectoryPage } from "./features/tournaments/TournamentsDirectoryPage";
-import { TournamentDetailPage } from "./features/tournaments/TournamentDetailPage";
-import { TournamentRegisterPage } from "./features/tournaments/TournamentRegisterPage";
-import { TournamentLobbyPage } from "./features/tournaments/TournamentLobbyPage";
-import { NotFoundPage } from "./features/not-found/NotFoundPage";
 import { AuthPage, NewPasswordScreen, PasswordResetSuccessScreen, VerifyCodeScreen } from "./pages/Auth";
-import { CreatePage } from "./griid/pages/Create";
-import { RightsPage } from "./griid/pages/Rights";
-import { PostDetailPage } from "./griid/pages/PostDetail";
-import { DesignSystemShowcase } from "./features/design-system/ShowcasePage";
-import { BoostPage } from "./features/boost/BoostPage";
-import { WalletPage } from "./features/wallet/WalletPage";
+import { NotFoundPage } from "./features/not-found/NotFoundPage";
 import { WalletCoin } from "./features/wallet/WalletCoin";
+
+const AdminPage = lazy(() => import("./features/admin/AdminPage").then((m) => ({ default: m.AdminPage })));
+const VideoExplorePage = lazy(() => import("./features/explore/VideoExplorePage").then((m) => ({ default: m.VideoExplorePage })));
+const CommunityPage = lazy(() => import("./features/community/CommunityPage").then((m) => ({ default: m.CommunityPage })));
+const CreateChooserPage = lazy(() => import("./features/create/CreateChooserPage").then((m) => ({ default: m.CreateChooserPage })));
+const ProfilePage = lazy(() => import("./features/profile/ProfilePage").then((m) => ({ default: m.ProfilePage })));
+const ProfileConnectionsPage = lazy(() => import("./features/profile/ProfilePage").then((m) => ({ default: m.ProfileConnectionsPage })));
+const EditProfilePage = lazy(() => import("./features/profile/EditProfilePage").then((m) => ({ default: m.EditProfilePage })));
+const StoriesPage = lazy(() => import("./features/stories/StoriesPage").then((m) => ({ default: m.StoriesPage })));
+const StoryPicker = lazy(() => import("./features/stories/StoryPicker").then((m) => ({ default: m.StoryPicker })));
+const StoryStudio = lazy(() => import("./features/stories/StoryStudio").then((m) => ({ default: m.StoryStudio })));
+const SettingsPage = lazy(() => import("./features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const ServicesHubPage = lazy(() => import("./features/services/ServicesHubPage").then((m) => ({ default: m.ServicesHubPage })));
+const MessagesPage = lazy(() => import("./features/messages/MessagesPage").then((m) => ({ default: m.MessagesPage })));
+const SpaceChatPage = lazy(() => import("./features/messages/MessagesPage").then((m) => ({ default: m.SpaceChatPage })));
+const SpacesDirectoryPage = lazy(() => import("./features/spaces/SpacesDirectoryPage").then((m) => ({ default: m.SpacesDirectoryPage })));
+const SpaceDetailPage = lazy(() => import("./features/spaces/SpaceDetailPage").then((m) => ({ default: m.SpaceDetailPage })));
+const SpaceAdminPage = lazy(() => import("./features/spaces/SpaceAdminPage").then((m) => ({ default: m.SpaceAdminPage })));
+const CreateSpacePage = lazy(() => import("./features/spaces/CreateSpacePage").then((m) => ({ default: m.CreateSpacePage })));
+const TournamentsDirectoryPage = lazy(() => import("./features/tournaments/TournamentsDirectoryPage").then((m) => ({ default: m.TournamentsDirectoryPage })));
+const TournamentDetailPage = lazy(() => import("./features/tournaments/TournamentDetailPage").then((m) => ({ default: m.TournamentDetailPage })));
+const TournamentRegisterPage = lazy(() => import("./features/tournaments/TournamentRegisterPage").then((m) => ({ default: m.TournamentRegisterPage })));
+const TournamentLobbyPage = lazy(() => import("./features/tournaments/TournamentLobbyPage").then((m) => ({ default: m.TournamentLobbyPage })));
+const CreatePage = lazy(() => import("./griid/pages/Create").then((m) => ({ default: m.CreatePage })));
+const RightsPage = lazy(() => import("./griid/pages/Rights").then((m) => ({ default: m.RightsPage })));
+const PostDetailPage = lazy(() => import("./griid/pages/PostDetail").then((m) => ({ default: m.PostDetailPage })));
+const DesignSystemShowcase = lazy(() => import("./features/design-system/ShowcasePage").then((m) => ({ default: m.DesignSystemShowcase })));
+const BoostPage = lazy(() => import("./features/boost/BoostPage").then((m) => ({ default: m.BoostPage })));
+const WalletPage = lazy(() => import("./features/wallet/WalletPage").then((m) => ({ default: m.WalletPage })));
 import { useSession } from "./lib/session";
 import "./styles/app.css";
+
+function RouteFallback() {
+  const location = useLocation();
+  return (
+    <GriidAppShell active={activeFromPath(location.pathname)}>
+      <div className="route-fallback" role="status" aria-live="polite">Cargando sección…</div>
+    </GriidAppShell>
+  );
+}
 
 function Shell({ children }: { children: ReactNode }) {
   const location = useLocation();
@@ -97,7 +109,8 @@ export default function App() {
         <AppErrorBoundary>
           <ScrollRestoration />
           <WalletCoin />
-          <Routes>
+          <Suspense fallback={<RouteFallback />}>
+            <Routes>
             <Route path="entrar" element={<AuthPage />} />
             <Route path="registro" element={<AuthPage />} />
             <Route path="recuperar" element={<AuthPage />} />
@@ -211,7 +224,8 @@ export default function App() {
             <Route path="videos" element={<RedirectWithSearch to="/explorar/videos" />} />
             <Route path="publicaciones" element={<RedirectWithSearch to="/explorar/publicaciones" />} />
             <Route path="*" element={<Shell><NotFoundPage /></Shell>} />
-          </Routes>
+            </Routes>
+          </Suspense>
         </AppErrorBoundary>
       </AppProviders>
     </BrowserRouter>

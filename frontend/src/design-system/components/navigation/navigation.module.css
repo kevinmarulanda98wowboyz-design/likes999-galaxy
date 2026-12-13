@@ -786,3 +786,22 @@
 .bodyImmersive .desktopRail {
   display: none;
 }
+
+.skipLink {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 200;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--griid-primary);
+  color: var(--griid-on-primary);
+  font-family: var(--griid-font-head);
+  font-weight: 800;
+  transform: translateY(-160%);
+  transition: transform .15s ease;
+}
+
+.skipLink:focus-visible {
+  transform: translateY(0);
+}

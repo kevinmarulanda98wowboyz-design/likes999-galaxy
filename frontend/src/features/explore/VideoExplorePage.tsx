@@ -50,6 +50,7 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
   const [muted, setMuted] = useState(true);
   const [local, setLocal] = useState<Record<number, Post>>({});
   const [liking, setLiking] = useState<number | null>(null);
+  const viewedRef = useRef(new Set<number>());
   const { user } = useSession();
   const { openComments } = useSocial();
   const { push } = useToast();
@@ -101,6 +102,24 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
   const update = (post: Post) => {
     setLocal((value) => ({ ...value, [post.id]: post }));
   };
+
+  const activePost = items[current];
+  useEffect(() => {
+    if (!activePost || viewedRef.current.has(activePost.id)) return;
+    const timer = window.setTimeout(() => {
+      viewedRef.current.add(activePost.id);
+      void api.viewPost(activePost.id)
+        .then((result) => {
+          if (result.views <= 0) return;
+          setLocal((value) => ({
+            ...value,
+            [activePost.id]: { ...(value[activePost.id] ?? activePost), views: result.views }
+          }));
+        })
+        .catch(() => undefined);
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [activePost?.id]);
 
   const onScroll = (event: UIEvent<HTMLDivElement>) => {
     const height = event.currentTarget.clientHeight;
@@ -280,6 +299,12 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
                       >
                         <Icon name="share" size={25} />
                       </button>
+                      {typeof post.views === "number" && post.views > 0 ? (
+                        <span className={styles.viewStat} aria-label={`${post.views} reproducciones`}>
+                          <Icon name="visibility" size={24} />
+                          <span>{formatCount(post.views)}</span>
+                        </span>
+                      ) : null}
                     </div>
 
                     <div className={styles.copy} data-testid="video-copy">
@@ -289,6 +314,9 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
                       {post.body ? <p>{post.body}</p> : null}
                       <span className={styles.meta}>
                         {formatCount(post.likes)} me gusta · {formatCount(post.comments_count)} comentarios
+                        {typeof post.views === "number" && post.views > 0
+                          ? ` · ${formatCount(post.views)} reproducciones`
+                          : ""}
                       </span>
                     </div>
                   </div>

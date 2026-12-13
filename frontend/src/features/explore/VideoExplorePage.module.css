@@ -279,6 +279,18 @@
   line-height: 0;
 }
 
+.viewStat {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  min-width: 42px;
+  color: var(--griid-on-media);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, .45);
+}
+
 .action {
   display: flex;
   width: 48px;
@@ -454,7 +466,19 @@
     gap: var(--griid-space-xs);
   }
 
-  .action {
+  .viewStat {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  min-width: 42px;
+  color: var(--griid-on-media);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, .45);
+}
+
+.action {
     width: 44px;
   }
 

@@ -613,6 +613,9 @@ class SocialPost(Base):
     clip_week: Mapped[str] = mapped_column(String(8), default="", index=True)
     #: Ganador de su semana de clips. Lo marca el cierre semanal, una sola vez.
     clip_winner: Mapped[bool] = mapped_column(default=False, index=True)
+    #: Reproducciones contadas de forma unica por visitante. Se incrementa con
+    #: la fila de ``post_views``; nunca lo escribe el cliente.
+    view_count: Mapped[int] = mapped_column(Integer, default=0)
 
     # --- M105: moderacion --- #
     #: Archivo por moderacion: la publicacion sigue existiendo (y siendo
@@ -648,6 +651,7 @@ class SocialPost(Base):
             "clip_poster_url": self.clip_poster_url or "",
             "clip_week": self.clip_week or "",
             "clip_winner": bool(self.clip_winner),
+            "views": int(self.view_count or 0),
             "rights_declared_at": (
                 self.rights_declared_at.isoformat() if self.rights_declared_at else None
             ),
@@ -861,6 +865,32 @@ class PostShare(Base):
     )
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow
+    )
+
+
+class PostView(Base):
+    """Una reproduccion contada de una publicacion (M130).
+
+    La pareja ``(post_id, viewer_key)`` es unica: recargar el feed no infla el
+    contador. Para una cuenta, la clave es ``u:<id>``; para un visitante, un
+    hash de IP y user-agent, sin guardar la IP cruda.
+    """
+
+    __tablename__ = "post_views"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("social_posts.id"), index=True)
+    viewer_key: Mapped[str] = mapped_column(String(80), index=True)
+    #: ``NULL`` cuando la reproduccion es anonima.
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), index=True, nullable=True
+    )
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+    __table_args__ = (
+        Index("uq_post_views_viewer", "post_id", "viewer_key", unique=True),
     )
 
 
@@ -2386,6 +2416,8 @@ _SOCIAL_POST_COLUMNS: dict[str, str] = {
     "archived_by_id": "INTEGER",
     #: Motivo declarado del archivado.
     "archived_reason": "VARCHAR(200) DEFAULT ''",
+    # --- M130: reproducciones verificadas --- #
+    "view_count": "INTEGER NOT NULL DEFAULT 0",
 }
 
 
@@ -2462,7 +2494,7 @@ def _migrate_post_engagement_tables() -> None:
     names = set(inspector.get_table_names())
     # ``Base.metadata.create_all`` ya las habra creado en una base nueva; aqui
     # solo se cubre el caso de una base que ya existia antes de esta mision.
-    for table in (PostSave.__table__, PostShare.__table__):
+    for table in (PostSave.__table__, PostShare.__table__, PostView.__table__):
         if table.name not in names:
             table.create(bind=_engine, checkfirst=True)
             logger.info("Migracion M101: creada tabla %s", table.name)

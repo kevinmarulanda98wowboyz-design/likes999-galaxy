@@ -55,6 +55,7 @@ export type Post = {
   clip_seconds?: number;
   likes: number;
   comments_count: number;
+  views?: number;
   my_reaction: string;
   reactions?: ReactionCount[];
   saved: boolean;
@@ -995,6 +996,7 @@ export const api = {
   likedPosts: () => apiRequest<{ items: Array<Record<string, unknown>> }>("/me/likes"),
   savePost: (id: number) => apiRequest<{ state: unknown }>(`/posts/${id}/save`, { method: "POST" }),
   sharePost: (id: number) => apiRequest<{ ok: boolean }>(`/posts/${id}/share`, { method: "POST" }),
+  viewPost: (id: number) => apiRequest<{ views: number; counted: boolean }>(`/posts/${id}/view`, { method: "POST" }),
   comments: (id: number) => apiRequest<{ items: Comment[] }>(`/posts/${id}/comments`),
   comment: (id: number, body: string) => apiRequest<{ comment: number }>(`/posts/${id}/comments`, json({ body })),
   deleteComment: (id: number) => apiRequest<{ ok: boolean }>(`/comments/${id}`, { method: "DELETE" }),

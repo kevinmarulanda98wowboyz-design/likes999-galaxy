@@ -45,6 +45,10 @@
   --griid-outline: #a08e7a;
   --griid-outline-variant: #534434;
   --griid-on-background: #e5e1e4;
+  --griid-line: rgba(255, 255, 255, 0.085);
+  --griid-line-strong: rgba(255, 255, 255, 0.15);
+  --griid-accent-soft: rgba(245, 158, 11, 0.14);
+  --griid-gold-soft: rgba(255, 193, 116, 0.12);
 
   /* Type */
   --griid-font-head: "Manrope", system-ui, sans-serif;
@@ -211,7 +215,7 @@
 }
 
 .material-symbols-outlined {
-  font-family: "Material Symbols Outlined" !important;
+  font-family: "Material Symbols Outlined";
   font-weight: normal;
   font-style: normal;
   font-size: 24px;

@@ -35,8 +35,17 @@ class SsoHelperTests(unittest.TestCase):
         default_query = urllib.parse.parse_qs(
             urllib.parse.urlparse(default_url).query
         )
-        self.assertEqual(default_query["app_id"], ["100067"])
-        self.assertEqual(default_query["redirect_uri"], ["gop100067://auth/"])
+        self.assertEqual(default_query["client_id"], ["100067"])
+        self.assertEqual(default_query["platform"], ["4"])
+        self.assertEqual(default_query["all_platforms"], ["1"])
+        self.assertEqual(
+            default_query["redirect_uri"],
+            [
+                "https://api.ff.garena.co.id/auth/auth/callback_n"
+                "?site=https://api-discountstore.kiosgamer.gameid.garena.co.id"
+                "/oauth/callback_redirect/"
+            ],
+        )
         env = {
             "GARENA_SSO_APP_ID": "app-1",
             "GARENA_SSO_REDIRECT": "garena://callback",
@@ -45,15 +54,11 @@ class SsoHelperTests(unittest.TestCase):
         with mock.patch.dict(os.environ, env, clear=True):
             url = sso.auth_url("state-1")
         query = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
-        self.assertEqual(query["app_id"], ["app-1"])
+        self.assertEqual(query["client_id"], ["app-1"])
         self.assertEqual(query["redirect_uri"], ["garena://callback"])
         self.assertEqual(query["response_type"], ["code"])
-        self.assertEqual(query["state"], ["state-1"])
-        self.assertEqual(query["format"], ["json"])
-
-        with mock.patch.dict(os.environ, env, clear=True):
-            plain = sso.auth_url("state-1", json_mode=False)
-        self.assertNotIn("format=", plain)
+        self.assertNotIn("state", query)
+        self.assertNotIn("format", query)
 
     def test_exchange_requires_secret(self) -> None:
         with mock.patch.dict(os.environ, {}, clear=True):

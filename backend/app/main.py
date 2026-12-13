@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hmac
+import html
 import ipaddress
 import logging
 import os
@@ -3069,12 +3070,40 @@ def public_profile_page(
 
 @app.get("/sso/start")
 def sso_start() -> RedirectResponse:
-    """Redirige al login de Garena; el callback se pega en /recibir-like."""
-    import secrets
-
+    """Redirige al login universal de Garena; el code vuelve a /sso/callback."""
     from .guests import sso
 
-    return RedirectResponse(sso.auth_url(secrets.token_urlsafe(16)), status_code=302)
+    return RedirectResponse(sso.auth_url(""), status_code=302)
+
+
+@app.get("/sso/callback", response_class=HTMLResponse, include_in_schema=False)
+def sso_callback(request: Request, code: str = "") -> HTMLResponse:
+    """Página de retorno del relay de Garena.
+
+    No consume el code: el operador lo pega en Potenciar cuenta para que el
+    canje ocurra desde su sesión autenticada. Mostrar la URL es necesario porque
+    el redirect final es una página del navegador, no un deep link.
+    """
+    if not code.strip():
+        body = (
+            "<h1>Garena no devolvió un code</h1>"
+            "<p>Vuelve a <a href=\"/sso/start\">conectar mi cuenta</a> e inténtalo de nuevo.</p>"
+        )
+    else:
+        full = html.escape(str(request.url))
+        body = (
+            "<h1>Cuenta autorizada</h1>"
+            "<p>Copia esta dirección completa y pégala en "
+            "<a href=\"/v2/perfil/potenciador\">Potenciar cuenta</a>.</p>"
+            f"<input value=\"{full}\" readonly style=\"width:100%\">"
+            "<p>El code es de un solo uso. No lo compartas.</p>"
+        )
+    return HTMLResponse(
+        "<!doctype html><html lang=\"es\"><meta charset=\"utf-8\">"
+        "<meta name=\"robots\" content=\"noindex\">"
+        f"<title>Garena · GRIID</title><body>{body}</body></html>",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/recibir-like", response_class=HTMLResponse)

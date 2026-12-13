@@ -16,9 +16,19 @@ import urllib.request
 from typing import Callable, Sequence
 
 DEFAULT_APP_ID = "100067"
-DEFAULT_REDIRECT = "gop100067://auth/"
-DEFAULT_AUTH_URL = "https://sso.garena.com/universal/login"
-DEFAULT_TOKEN_URL = "https://sso.garena.com/api/oauth/token"
+#: Garena exige ``platform`` en el login universal. Sin él responde
+#: "invalid platform"; el flujo de Free Fire usa la plataforma 4 con todas las
+#: opciones visibles. El relay de Garena devuelve el code a nuestro callback.
+DEFAULT_AUTH_URL = "https://auth.garena.com/universal/oauth"
+DEFAULT_TOKEN_URL = "https://100067.connect.garena.com/oauth/token"
+DEFAULT_PLATFORM = "4"
+#: El relay de Garena solo acepta ``site`` de su lista blanca. Este callback
+#: de Garena deja el code en la barra de direcciones para copiarlo.
+DEFAULT_REDIRECT = (
+    "https://api.ff.garena.co.id/auth/auth/callback_n"
+    "?site=https://api-discountstore.kiosgamer.gameid.garena.co.id"
+    "/oauth/callback_redirect/"
+)
 #: Rutas observadas en builds de Garena; se prueban en orden hasta que una
 #: devuelva ``access_token``. No se promete que sigan vigentes.
 AUTH_CANDIDATES = (
@@ -57,10 +67,18 @@ def _app_id(value: str | None) -> str:
     return str(value or os.environ.get("GARENA_SSO_APP_ID") or DEFAULT_APP_ID).strip()
 
 
-def _redirect(value: str | None) -> str:
-    return str(
-        value or os.environ.get("GARENA_SSO_REDIRECT") or DEFAULT_REDIRECT
-    ).strip()
+def _redirect(value: str | None = None) -> str:
+    configured = str(os.environ.get("GARENA_SSO_REDIRECT") or "").strip()
+    if value:
+        return str(value).strip()
+    if configured:
+        return configured
+    return DEFAULT_REDIRECT
+
+
+def redirect_uri(value: str | None = None) -> str:
+    """Return the exact ``redirect_uri`` used in both auth and token exchange."""
+    return _redirect(value)
 
 
 def _urllib_transport(
@@ -82,21 +100,24 @@ def auth_url(
     app_id: str | None = None,
     redirect_uri: str | None = None,
     base_url: str | None = None,
-    json_mode: bool = True,
+    json_mode: bool = False,
 ) -> str:
-    """Build the Garena authorization URL. ``state`` must be caller-generated.
+    """Build the Garena authorization URL.
 
-    ``json_mode`` pide ``format=json`` para que el code llegue en el cuerpo y
-    no en un redirect ``gop100067://`` que el navegador puede perder.
+    ``state`` se acepta por compatibilidad, pero este flujo no lo envía: el
+    login universal de Garena responde "unknown error" cuando lo recibe.
+    ``json_mode`` añade ``format=json`` solo para clientes que lo necesiten.
     """
     app = _app_id(app_id)
     redirect = _redirect(redirect_uri)
     base = str(base_url or os.environ.get("GARENA_SSO_AUTH_URL") or DEFAULT_AUTH_URL).strip()
     params = {
-        "app_id": app,
+        "platform": str(os.environ.get("GARENA_SSO_PLATFORM") or DEFAULT_PLATFORM),
+        "all_platforms": "1",
+        "client_id": app,
         "redirect_uri": redirect,
         "response_type": "code",
-        "state": str(state),
+        "locale": "en-SG",
     }
     if json_mode:
         params["format"] = "json"
@@ -234,6 +255,7 @@ __all__ = [
     "TOKEN_CANDIDATES",
     "DEFAULT_APP_ID",
     "DEFAULT_REDIRECT",
+    "redirect_uri",
     "DEFAULT_AUTH_URL",
     "DEFAULT_TOKEN_URL",
     "DEFAULT_NIVEL_MINIMO",

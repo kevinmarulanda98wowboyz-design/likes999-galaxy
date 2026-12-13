@@ -105,3 +105,21 @@ def test_guest_link_uses_uid_password_and_platform_one(monkeypatch):
     assert session.jwt == "guest-jwt"
     assert session.platform_type == "1"
     assert session.refresh_token == "guest-refresh"
+
+
+def test_https_callback_uses_the_configured_redirect(monkeypatch):
+    calls: list[tuple[str, dict]] = []
+    redirect = "https://api.ff.garena.co.id/auth/auth/callback_n?site=https://griid.online/sso/callback"
+
+    def post(url, form, headers=None):
+        calls.append((url, form))
+        return {"access_token": "access", "open_id": "open", "platform": "3"}
+
+    _fake_login(monkeypatch)
+    monkeypatch.setenv("GARENA_SSO_REDIRECT", redirect)
+    monkeypatch.setattr(garena_link, "_post_form", post)
+    garena_link.link_from_callback(
+        "https://griid.online/sso/callback?code=abc&app_id=100067"
+    )
+    assert calls[0][1]["redirect_uri"] == redirect
+    assert calls[0][1]["code"] == "abc"

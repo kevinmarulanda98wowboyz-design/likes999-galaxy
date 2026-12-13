@@ -184,7 +184,13 @@ def link_from_callback(raw: str) -> GarenaSession:
             code = sso.extract_code(value)
         except ValueError as exc:
             raise GarenaLinkError("code_ausente") from exc
-        redirect = _redirect_from(value)
+        # El login universal usa un redirect fijo (relay de Garena); el code
+        # pegado ya viene de vuelta a nuestro callback y no conserva la query
+        # original, así que el canje debe repetir el redirect configurado.
+        if value.startswith("gop100067://"):
+            redirect = _redirect_from(value)
+        else:
+            redirect = sso.redirect_uri()
     tokens = _exchange_code(code, redirect)
     access = str(tokens.get("access_token") or "").strip()
     open_id = str(tokens.get("open_id") or "").strip()

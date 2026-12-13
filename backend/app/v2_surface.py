@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 _HERE = Path(__file__).resolve()
@@ -38,7 +38,7 @@ V2_CSP = (
 router = APIRouter()
 
 
-def _shell() -> HTMLResponse:
+def _shell() -> Response:
     index = DIST / "index.html"
     if not index.exists():
         return HTMLResponse(
@@ -48,19 +48,19 @@ def _shell() -> HTMLResponse:
             status_code=503,
             headers={"Content-Security-Policy": V2_CSP, "Cache-Control": "no-store"},
         )
-    response = FileResponse(index)
+    response = FileResponse(index, media_type="text/html")
     response.headers["Content-Security-Policy"] = V2_CSP
     response.headers["Cache-Control"] = "no-store"
     return response
 
 
 @router.get("/v2", include_in_schema=False)
-def v2_root() -> HTMLResponse:
+def v2_root() -> Response:
     return _shell()
 
 
 @router.get("/v2/{path:path}", include_in_schema=False)
-def v2_catch_all(path: str) -> HTMLResponse:
+def v2_catch_all(path: str) -> Response:
     # ``assets`` is mounted before this route; anything else is a client route.
     return _shell()
 

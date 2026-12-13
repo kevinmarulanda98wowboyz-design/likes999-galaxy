@@ -205,6 +205,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
   const framePortRef = useRef<MessagePort | null>(null);
   const [ready, setReady] = useState(false);
   const [rawDoc, setRawDoc] = useState("");
+  const [frameReady, setFrameReady] = useState(false);
   const [profile, setProfile] = useState<User | null>(null);
   const [profileView, setProfileView] = useState<Awaited<ReturnType<typeof api.profile>> | null>(null);
   const [profileEdit, setProfileEdit] = useState<"avatar" | "cover" | null>(null);
@@ -227,6 +228,10 @@ export function StitchFrame({ page }: { page: StitchPage }) {
       framePortRef.current = null;
     };
   }, [page]);
+
+  useEffect(() => {
+    setFrameReady(false);
+  }, [rawDoc, theme]);
 
   const themedDoc = useMemo(() => {
     const edgeCss = `
@@ -1070,19 +1075,22 @@ export function StitchFrame({ page }: { page: StitchPage }) {
   }, [ready, user, profile, profileView, page, postChat]);
 
   const frame = (
-    <div className={`stitch-shell${wide ? " is-wide" : ""}`}>
+    <div className={`stitch-shell${wide ? " is-wide" : ""}`} aria-busy={!frameReady}>
       {rawDoc ? (
         <iframe
           ref={frameRef}
           className="stitch-frame"
           title={`GRIID 2.0 ${page}`}
           srcDoc={themedDoc}
+          style={{ visibility: frameReady ? "visible" : "hidden" }}
+          onLoad={() => setFrameReady(true)}
         />
-      ) : (
-        <div className="stitch-loading" role="status" style={{ display: "grid", minHeight: "55vh", placeItems: "center", color: "var(--griid-on-surface-variant)" }}>
+      ) : null}
+      {!frameReady ? (
+        <div className="stitch-loading" role="status">
           Cargando sección…
         </div>
-      )}
+      ) : null}
       {profileEdit ? (
         <ProfileImageDialog
           kind={profileEdit}

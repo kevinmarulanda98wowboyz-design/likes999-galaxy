@@ -754,10 +754,21 @@ h3 { font-size: 1.05rem; }
 }
 
 .stitch-shell {
+  position: relative;
   height: calc(100dvh - var(--griid-header-height) - var(--griid-bottom-nav-height) - env(safe-area-inset-bottom, 0px));
   min-height: 0;
   background: var(--griid-surface);
   display: block;
+}
+.stitch-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  min-height: 55vh;
+  color: var(--griid-on-surface-variant);
+  background: var(--griid-surface);
+  z-index: 1;
 }
 .stitch-frame {
   display: block;

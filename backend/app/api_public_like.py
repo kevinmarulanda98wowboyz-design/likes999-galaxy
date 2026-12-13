@@ -552,8 +552,16 @@ def link_sso(
         raise _error(409, "cuenta_ya_en_pool", alias=owner["alias"])
     existing = creds.list_user_accounts(auth.user.id, "garena")
     same_uid = next((item for item in existing if item["uid"] == session.uid), None)
-    if same_uid is not None and same_uid["alias"] != alias:
-        raise _error(409, "cuenta_ya_vinculada", alias=same_uid["alias"])
+    if same_uid is not None:
+        return {
+            "ok": True,
+            "vinculado": True,
+            "uid": session.uid,
+            "region": region or session.region,
+            "platform": session.platform,
+            "alias": same_uid["alias"],
+            "already": True,
+        }
     same_alias = next((item for item in existing if item["alias"] == alias), None)
     if same_alias is not None and same_alias["uid"] != session.uid:
         raise _error(409, "alias_ocupado", alias=alias)

@@ -33,7 +33,6 @@ import { RightsPage } from "./griid/pages/Rights";
 import { PostDetailPage } from "./griid/pages/PostDetail";
 import { DesignSystemShowcase } from "./features/design-system/ShowcasePage";
 import { BoostPage } from "./features/boost/BoostPage";
-import { LinkReturnPage } from "./features/boost/LinkReturnPage";
 import { WalletPage } from "./features/wallet/WalletPage";
 import { WalletCoin } from "./features/wallet/WalletCoin";
 import { useSession } from "./lib/session";
@@ -123,7 +122,6 @@ export default function App() {
             <Route path="directorio" element={<StitchFrame page="directorio" />} />
             <Route path="directorio/ranking" element={<StitchFrame page="directorio-ranking" />} />
             <Route path="perfil/potenciador" element={<RequireAuth><BoostPage /></RequireAuth>} />
-            <Route path="vincular/retorno" element={<LinkReturnPage />} />
             <Route path="perfil/referidos" element={<StitchFrame page="perfil-referidos" />} />
             <Route path="perfil/referidos/:id" element={<StitchFrame page="detalle-referido" />} />
 

@@ -12,7 +12,6 @@ from fastapi.testclient import TestClient
 from app import api_public_like
 from app.db import init_db
 from app.main import app
-from app.wire.adapters.likesffx import SITEKEY
 from app.wire.user_vault import STATUS_RELINK, UserCreds
 
 TOKEN = "turnstile-token-de-prueba-123456"
@@ -111,25 +110,10 @@ def _link(client: TestClient, account: dict, monkeypatch, refresh: str = "refres
     assert response.status_code == 200, response.text
 
 
-def test_page_embeds_turnstile_and_opens_only_that_host(client):
-    response = client.get("/recibir-like")
-    assert response.status_code == 200
-    assert SITEKEY in response.text
-    assert "challenges.cloudflare.com/turnstile/v0/api.js" in response.text
-    assert "render=explicit" in response.text
-    assert "onTurnstileLoad" in response.text
-    assert '"error-callback": window.onTTError' in response.text
-    assert "110200" in response.text
-    assert "400020" in response.text
-    assert 'id="captcha"' in response.text
-    assert "Envio simulado" not in response.text
-    assert "solo se confirma si el medidor observa" in response.text
-    assert "13:00 de America/Sao_Paulo" in response.text
-    assert "cuenta operadora" in response.text
-    assert "día UTC" not in response.text
-    csp = response.headers["Content-Security-Policy"]
-    assert "https://challenges.cloudflare.com" in csp
-    assert "default-src 'none'" in csp
+def test_legacy_public_page_redirects_to_boost(client):
+    response = client.get("/recibir-like", follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers["location"] == "/v2/perfil/potenciador"
 
     other = client.get("/consulta")
     assert other.status_code == 200

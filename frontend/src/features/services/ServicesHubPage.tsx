@@ -314,7 +314,7 @@ export function ServicesHubPage({ initialTab = "vip" }: { initialTab?: ServicesT
                 <div>
                   <span className={styles.eyebrow}>Servicios de Likes</span>
                   <h2>Capacidad real por plan</h2>
-                  <p>La capacidad diaria de Likes depende de tu plan. También puedes pedir un like público con tu propio captcha; no necesitas una cuenta de likesffx.</p>
+                  <p>La capacidad diaria de Likes depende de las cuentas Garena vinculadas al pool. Todo se gestiona desde Potenciar cuenta.</p>
                 </div>
               </div>
               {plansQuery.isLoading ? (
@@ -333,13 +333,11 @@ export function ServicesHubPage({ initialTab = "vip" }: { initialTab?: ServicesT
                 </div>
               )}
               <div className={styles.actions}>
-                <a className={styles.primaryLink} href="/recibir-like">Recibir un like ahora<Icon name="favorite" size={16} filled /></a>
-                <a className={styles.secondaryLink} href="/portal">Portal de solicitudes</a>
-                <Link to="/api-reventa" className={styles.secondaryLink}>Gestionar por API ReAPI</Link>
+                <Link to="/perfil/potenciador" className={styles.primaryLink}>Potenciar mi cuenta<Icon name="favorite" size={16} filled /></Link>
               </div>
               <div className={styles.note}>
                 <Icon name="info" size={18} />
-                <span>El envío público usa una cuenta operadora del servidor; tú solo resuelves tu captcha. Un UID puede recibir un envío confirmado por ciclo de likesffx (13:00 BRT). No se simulan entregas.</span>
+                <span>El pool usa cuentas de Garena vinculadas. Cada cuenta suma capacidad y da un like por perfil al día. No se simulan entregas.</span>
               </div>
             </GriidCard>
           </section>

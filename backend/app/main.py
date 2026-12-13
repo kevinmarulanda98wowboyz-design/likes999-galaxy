@@ -42,7 +42,6 @@ from sqlalchemy.orm import Session
 from . import accounts
 from . import api_public_like
 from . import api_v2
-from . import public_like_page
 from . import v2_surface
 from .banners import DEVELOPER
 from .brand import BRAND
@@ -560,7 +559,6 @@ async def _security_headers(request: Request, call_next):
         response.headers["Content-Security-Policy"] = _csp_header(
             nonce,
             include_adsense=include_adsense,
-            turnstile=bool(url is not None and url.path == "/recibir-like"),
         )
 
     # HTML is never cached. Every page carries a per-response CSP nonce, so a
@@ -3075,22 +3073,10 @@ def sso_start() -> RedirectResponse:
     return RedirectResponse(sso.auth_url(""), status_code=302)
 
 
-@app.get("/recibir-like", response_class=HTMLResponse)
-def public_like_endpoint(request: Request) -> HTMLResponse:
-    """Página pública del envío: el visitante resuelve su propio Turnstile.
-
-    El envío real depende de la credencial operadora del servidor y del
-    medidor; si faltan, la página y ``/api/public/like`` lo dicen. No hay un
-    botón que simule una entrega.
-    """
-    limited = _public_limit(request, write=False)
-    if limited is not None:
-        return limited
-    return HTMLResponse(
-        public_like_page.page(
-            nonce=getattr(request.state, "csp_nonce", ""),
-        )
-    )
+@app.get("/recibir-like")
+def public_like_endpoint() -> RedirectResponse:
+    """La página pública antigua se retiró; todo se hace en Potenciar cuenta."""
+    return RedirectResponse("/v2/perfil/potenciador", status_code=302)
 
 
 @app.get("/planes", response_class=HTMLResponse)

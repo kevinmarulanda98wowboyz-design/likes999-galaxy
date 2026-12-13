@@ -826,3 +826,10 @@ class TestSessionsPage:
         body = client.get("/cuenta/sesiones").text
         assert 'action="/cuenta/salir"' in body
         assert 'name="csrf_token"' in body
+
+
+def test_daily_missions_cover_at_least_two_sends():
+    from app import missions
+
+    daily = sum(m.credits for m in missions.MISSIONS if m.category == "diaria")
+    assert daily >= 2 * int(settings.send_cost_credits)

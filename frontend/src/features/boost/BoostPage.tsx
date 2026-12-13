@@ -922,6 +922,10 @@ export function BoostPage() {
               {data.sends_today}/{policy.max_per_day} hoy
             </span>
           </div>
+          <p className={styles.hint}>
+            Con tus créditos puedes hacer hasta {policy.max_per_day} envíos hoy.
+            Cada envío debe ir a un UID distinto; el mismo UID espera 24 horas.
+          </p>
           <dl className={styles.stats}>
             <div>
               <dt>Likes por solicitud</dt>

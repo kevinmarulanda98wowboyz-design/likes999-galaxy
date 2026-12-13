@@ -598,22 +598,22 @@ export function ProfilePage() {
           open={photoSheet !== null}
           onClose={() => setPhotoSheet(null)}
           title={photoSheet === "avatar" ? "Foto del perfil" : "Foto de portada"}
-          description="Elige cómo quieres actualizarla."
+          compact
         >
           <div className={styles.photoSheetActions}>
             <button type="button" className={styles.photoSheetAction} onClick={choosePhoto}>
               <span className={styles.photoSheetIcon}><Icon name="photo_library" size={22} /></span>
-              <span className={styles.photoSheetCopy}><strong>Elegir foto</strong><small>Desde la galería del dispositivo</small></span>
+              <span className={styles.photoSheetCopy}><strong>Elegir foto</strong></span>
               <Icon name="chevron_right" size={20} />
             </button>
             <button type="button" className={styles.photoSheetAction} onClick={choosePhoto}>
               <span className={styles.photoSheetIcon}><Icon name="upload" size={22} /></span>
-              <span className={styles.photoSheetCopy}><strong>Subir foto</strong><small>Desde tus archivos</small></span>
+              <span className={styles.photoSheetCopy}><strong>Subir foto</strong></span>
               <Icon name="chevron_right" size={20} />
             </button>
             <button type="button" className={styles.photoSheetAction} onClick={() => photoSheet && viewPhoto(photoSheet)}>
               <span className={styles.photoSheetIcon}><Icon name="visibility" size={22} /></span>
-              <span className={styles.photoSheetCopy}><strong>Ver foto</strong><small>Pantalla completa</small></span>
+              <span className={styles.photoSheetCopy}><strong>Ver foto</strong></span>
               <Icon name="chevron_right" size={20} />
             </button>
             <button type="button" className={styles.photoSheetCancel} onClick={() => setPhotoSheet(null)}>Cancelar</button>

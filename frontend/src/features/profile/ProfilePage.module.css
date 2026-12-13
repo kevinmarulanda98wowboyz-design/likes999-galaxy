@@ -1186,17 +1186,17 @@
 .photoSheetActions {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
 .photoSheetAction {
   display: flex;
   width: 100%;
   align-items: center;
-  gap: 12px;
-  padding: 10px 8px;
+  gap: 10px;
+  padding: 6px;
   border: 0;
-  border-radius: var(--griid-radius-md);
+  border-radius: var(--griid-radius-sm);
   background: transparent;
   color: var(--griid-on-surface);
   text-align: left;
@@ -1210,9 +1210,9 @@
 
 .photoSheetIcon {
   display: grid;
-  width: 42px;
-  height: 42px;
-  flex: 0 0 42px;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
   place-items: center;
   border-radius: 50%;
   background: var(--griid-surface-container);
@@ -1223,19 +1223,11 @@
   display: flex;
   min-width: 0;
   flex: 1;
-  flex-direction: column;
-  gap: 2px;
 }
 
 .photoSheetCopy strong {
   font-family: var(--griid-font-head);
-  font-size: var(--griid-fs-body-md);
-}
-
-.photoSheetCopy small {
-  color: var(--griid-on-surface-variant);
-  font-family: var(--griid-font-body);
-  font-size: var(--griid-fs-label-sm);
+  font-size: var(--griid-fs-body-sm);
 }
 
 .photoSheetAction > :global(.material-symbols-outlined) {
@@ -1243,14 +1235,14 @@
 }
 
 .photoSheetCancel {
-  margin-top: 6px;
-  padding: 13px 8px 4px;
+  margin-top: 2px;
+  padding: 9px 6px 2px;
   border: 0;
   border-top: 1px solid var(--griid-border-subtle);
   background: transparent;
   color: var(--griid-on-surface-variant);
   font-family: var(--griid-font-head);
-  font-size: var(--griid-fs-body-md);
+  font-size: var(--griid-fs-body-sm);
   cursor: pointer;
 }
 

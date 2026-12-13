@@ -13,6 +13,7 @@ export type GriidBottomSheetProps = {
   closeOnBackdrop?: boolean;
   onBeforeClose?: () => boolean;
   expandable?: boolean;
+  compact?: boolean;
   className?: string;
 };
 
@@ -35,6 +36,7 @@ export function GriidBottomSheet({
   closeOnBackdrop = true,
   onBeforeClose,
   expandable = false,
+  compact = false,
   className = ""
 }: GriidBottomSheetProps) {
   const titleId = useId();
@@ -202,7 +204,7 @@ export function GriidBottomSheet({
     >
       <div
         ref={sheetRef}
-        className={`${styles.sheet} ${expandable ? styles.sheetExpandable : ""} ${expanded ? styles.sheetExpanded : ""} ${closing ? styles.sheetClosing : ""} ${className}`.trim()}
+        className={`${styles.sheet} ${compact ? styles.sheetCompact : ""} ${expandable ? styles.sheetExpandable : ""} ${expanded ? styles.sheetExpanded : ""} ${closing ? styles.sheetClosing : ""} ${className}`.trim()}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}

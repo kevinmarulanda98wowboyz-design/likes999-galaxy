@@ -212,6 +212,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
   useEffect(() => {
     setReady(false);
     setRawDoc("");
+    setFrameReady(false);
     const loader = PAGE_LOADERS[page];
     if (!loader) return;
     let active = true;

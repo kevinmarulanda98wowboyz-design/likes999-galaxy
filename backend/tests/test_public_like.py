@@ -114,7 +114,7 @@ def test_error_response_carries_a_human_message():
     exc = api_public_like._error(409, "cuenta_ya_vinculada", alias="kevin-ff")
     assert exc.status_code == 409
     assert exc.detail["error"] == "cuenta_ya_vinculada"
-    assert exc.detail["message"] == "Esa cuenta ya esta vinculada a tu perfil."
+    assert exc.detail["message"] == "Esa cuenta ya está vinculada a tu perfil."
     assert exc.detail["alias"] == "kevin-ff"
 
 

@@ -367,23 +367,23 @@ def _seconds_to_cycle_reset(now: dt.datetime | None = None) -> int:
 
 
 _ERROR_MESSAGES: dict[str, str] = {
-    "cuenta_ya_vinculada": "Esa cuenta ya esta vinculada a tu perfil.",
-    "cuenta_ya_en_pool": "Esa cuenta ya esta en el pool.",
-    "alias_ocupado": "Ese nombre de cuenta ya esta en uso.",
+    "cuenta_ya_vinculada": "Esa cuenta ya está vinculada a tu perfil.",
+    "cuenta_ya_en_pool": "Esa cuenta ya está en el pool.",
+    "alias_ocupado": "Ese nombre de cuenta ya está en uso.",
     "vincula_tu_cuenta": "Primero vincula una cuenta de Garena.",
     "sin_cuentas_disponibles": "No hay cuentas disponibles para ese UID hoy.",
     "par_usado_hoy": "Esa cuenta ya dio like a ese UID hoy.",
     "tu_cuenta_no_puede_likearse": (
-        "No puedes pedir likes para la misma cuenta que los envia."
+        "No puedes pedir likes para la misma cuenta que los envía."
     ),
-    "pool_no_disponible": "El pool no esta disponible en este momento.",
-    "creditos_insuficientes": "No tienes creditos suficientes para este pedido.",
-    "nivel_bajo": "La cuenta no alcanza el nivel minimo para dar likes.",
-    "guest_rechazado": "Garena rechazo la cuenta de invitado.",
-    "guest_invalido": "Los datos de la cuenta de invitado no son validos.",
-    "email_deshabilitado": "El acceso por email esta deshabilitado.",
-    "google_no_habilitado": "Google no esta habilitado en el proveedor.",
-    "limite_ip": "Demasiados intentos desde esta conexion. Espera un momento.",
+    "pool_no_disponible": "El pool no está disponible en este momento.",
+    "creditos_insuficientes": "No tienes créditos suficientes para este pedido.",
+    "nivel_bajo": "La cuenta no alcanza el nivel mínimo para dar likes.",
+    "guest_rechazado": "Garena rechazó la cuenta de invitado.",
+    "guest_invalido": "Los datos de la cuenta de invitado no son válidos.",
+    "email_deshabilitado": "El acceso por email está deshabilitado.",
+    "google_no_habilitado": "Google no está habilitado en el proveedor.",
+    "limite_ip": "Demasiados intentos desde esta conexión. Espera un momento.",
 }
 
 

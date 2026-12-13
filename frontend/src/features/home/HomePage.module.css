@@ -606,16 +606,26 @@
 }
 
 .pullIndicator {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+  display: grid;
+  place-items: center;
   overflow: hidden;
-  color: var(--griid-on-surface-variant);
-  font-family: var(--griid-font-head);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+}
+
+.pullSpinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--griid-outline-variant);
+  border-top-color: var(--griid-primary);
+  border-radius: 50%;
+  transition: transform 80ms linear;
+}
+
+.pullSpinnerActive {
+  animation: griidPullSpin 700ms linear infinite;
+}
+
+@keyframes griidPullSpin {
+  to { transform: rotate(360deg); }
 }
 
 

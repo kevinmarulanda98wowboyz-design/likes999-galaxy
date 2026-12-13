@@ -341,6 +341,7 @@ function HomeSkeleton() {
 export function HomePage() {
   const { user, loading: sessionLoading } = useSession();
   const { data, isLoading, isError, error, refetch } = useHomeQuery();
+  const [refreshing, setRefreshing] = useState(false);
   const tournamentsQuery = useQuery({
     queryKey: ["tournaments", "home"],
     queryFn: () => api.tournaments(),
@@ -440,7 +441,11 @@ export function HomePage() {
       start.y = null;
       pullRef.current = 0;
       setPull(0);
-      if (shouldRefresh) void refetch();
+      if (shouldRefresh) {
+        setRefreshing(true);
+        const minimumVisible = new Promise((resolve) => window.setTimeout(resolve, 450));
+        void Promise.allSettled([refetch(), minimumVisible]).then(() => setRefreshing(false));
+      }
     };
     window.addEventListener("touchstart", onStart, { passive: true });
     window.addEventListener("touchmove", onMove, { passive: false });
@@ -476,9 +481,17 @@ export function HomePage() {
 
   return (
     <GriidAppShell active="inicio" headerVariant="hub">
-      <div className={styles.pullIndicator} style={{ height: pull }} aria-hidden={pull === 0}>
-        <Icon name="arrow_downward" size={16} style={{ transform: pull >= 56 ? "rotate(180deg)" : undefined }} />
-        <span>{pull >= 56 ? "Suelta para actualizar" : "Desliza para actualizar"}</span>
+      <div
+        className={styles.pullIndicator}
+        style={{ height: refreshing ? 40 : pull }}
+        role="status"
+        aria-label={refreshing ? "Actualizando" : undefined}
+        aria-hidden={refreshing ? undefined : pull === 0}
+      >
+        <span
+          className={`${styles.pullSpinner} ${refreshing ? styles.pullSpinnerActive : ""}`.trim()}
+          style={refreshing ? undefined : { transform: `rotate(${Math.min(300, pull * 5)}deg)` }}
+        />
       </div>
       <div className={styles.home} data-testid="home-page">
         <StatusRow balance={balance} canOpenWallet={Boolean(user)} />

@@ -539,7 +539,7 @@
   border-radius: 24px;
   background: var(--griid-surface-container-high);
   color: var(--griid-on-surface);
-  caret-color: #25d366;
+  caret-color: var(--griid-primary);
   font-family: var(--griid-font-body);
   font-size: var(--griid-fs-body-md);
   line-height: 1.45;
@@ -569,20 +569,20 @@
   flex: 0 0 auto;
   border: 0;
   border-radius: 50%;
-  background: #25d366;
-  background-image: none;
-  color: #062b18;
-  box-shadow: none;
+  background: linear-gradient(135deg, #f59e0b 0%, var(--griid-primary) 100%);
+  color: var(--griid-on-primary);
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.28);
 }
 
 .sendButton:hover:not(:disabled) {
-  background: #1fbe5a;
+  background: linear-gradient(135deg, #f59e0b 0%, var(--griid-primary-container) 100%);
+  filter: brightness(1.06);
 }
 
 .sendButton:disabled {
-  border: 0;
-  background: #1b7f4d;
-  color: rgba(255, 255, 255, 0.88);
+  border: var(--griid-border-gold);
+  background: var(--griid-accent-soft-strong);
+  color: var(--griid-primary);
   box-shadow: none;
   opacity: 1;
 }
@@ -1035,19 +1035,19 @@
 /* Chat de grupo a pantalla completa, con estructura e info estilo WhatsApp. */
 .pageChat {
   position: relative;
-  --chat-bg: #0b141a;
-  --chat-header: #1f2c34;
-  --chat-in: #202c33;
-  --chat-out: #005c4b;
-  --chat-text: #e9edef;
-  --chat-meta: #8696a0;
+  --chat-bg: var(--griid-surface-lowest);
+  --chat-header: var(--griid-surface-low);
+  --chat-in: var(--griid-surface-container);
+  --chat-out: var(--griid-surface-high);
+  --chat-text: var(--griid-on-surface);
+  --chat-meta: var(--griid-text-muted);
   background: var(--chat-bg);
 }
 
 .pageChat .groupTopbar {
   min-height: calc(64px + env(safe-area-inset-top, 0px));
   padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px;
-  border-bottom: 1px solid rgba(134, 150, 160, 0.2);
+  border-bottom: 1px solid var(--griid-divider);
   background: var(--chat-header);
   z-index: 30;
 }
@@ -1072,12 +1072,12 @@
 
 .pageChat .groupTopbar .smallIcon {
   background: transparent;
-  color: #aebac1;
+  color: var(--griid-on-surface-variant);
 }
 
 .pageChat .groupTopbar .smallIcon:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--chat-text);
+  background: var(--griid-state-hover);
+  color: var(--griid-primary);
 }
 
 .pageChat .groupThread {
@@ -1088,9 +1088,6 @@
   gap: 6px;
   padding: 14px 12px 20px;
   background-color: var(--chat-bg);
-  background-image:
-    radial-gradient(circle at 18% 12%, rgba(37, 211, 102, 0.05), transparent 32%),
-    radial-gradient(circle at 84% 72%, rgba(232, 176, 75, 0.04), transparent 34%);
 }
 
 .pageChat .dayRule {
@@ -1100,7 +1097,7 @@
 
 .pageChat .dayRule::before,
 .pageChat .dayRule::after {
-  background: rgba(134, 150, 160, 0.28);
+  background: var(--griid-outline-variant);
 }
 
 .pageChat .groupMessage {
@@ -1110,14 +1107,15 @@
 
 .pageChat .groupMessages .bubble {
   padding: 7px 10px 6px;
-  border: 0;
+  border: var(--griid-border-subtle);
   border-radius: 10px 10px 10px 3px;
   background: var(--chat-in);
   color: var(--chat-text);
-  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
+  box-shadow: none;
 }
 
 .pageChat .groupMessages .bubbleMine {
+  border-color: var(--griid-border-gold);
   border-radius: 10px 10px 3px 10px;
   background: var(--chat-out);
   color: var(--chat-text);
@@ -1137,14 +1135,14 @@
 
 .pageChat .sender {
   padding-left: 4px;
-  color: #53bdeb;
+  color: var(--griid-on-surface-variant);
   font-size: 12px;
   font-weight: 600;
 }
 
 .pageChat .composer {
   gap: 8px;
-  padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  padding: 8px 10px calc(16px + env(safe-area-inset-bottom, 0px));
   border-top: 0;
   background: var(--chat-bg);
   backdrop-filter: none;
@@ -1154,8 +1152,9 @@
   min-height: 46px;
   padding: 11px 16px;
   border-radius: 24px;
-  background: var(--chat-in);
+  background: var(--griid-surface-container-high);
   color: var(--chat-text);
+  caret-color: var(--griid-primary);
   font-size: 15px;
 }
 
@@ -1382,8 +1381,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  background: #25d366;
-  color: #062b18;
+  background: var(--griid-primary);
+  color: var(--griid-on-primary);
   font-family: var(--griid-font-head);
   font-size: 14px;
   font-weight: 700;

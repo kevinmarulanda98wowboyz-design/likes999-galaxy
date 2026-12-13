@@ -56,8 +56,10 @@ export function WalletCoin() {
   const location = useLocation();
   const [position, setPosition] = useState<CoinPosition>(readPosition);
   const positionRef = useRef(position);
+  const coinRef = useRef<HTMLButtonElement>(null);
+  const [dragging, setDragging] = useState(false);
   const [spinning, setSpinning] = useState(true);
-  const drag = useRef<{ dx: number; dy: number; moved: boolean } | null>(null);
+  const drag = useRef<{ startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
   const hidden = HIDDEN_PREFIXES.some(
     (prefix) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`)
@@ -78,6 +80,12 @@ export function WalletCoin() {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  const paint = (next: CoinPosition) => {
+    const element = coinRef.current;
+    if (!element) return;
+    element.style.transform = `translate3d(${next.x}px, calc(${next.y}px - var(--coin-safe-bottom, 0px)), 0)`;
+  };
+
   const persist = (next: CoinPosition) => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -90,29 +98,44 @@ export function WalletCoin() {
     if (event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = {
-      dx: event.clientX - position.x,
-      dy: event.clientY - position.y,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: positionRef.current.x,
+      originY: positionRef.current.y,
       moved: false
     };
+    setDragging(true);
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
     const current = drag.current;
     if (!current) return;
-    const next = clampPosition({ x: event.clientX - current.dx, y: event.clientY - current.dy });
-    if (Math.abs(next.x - position.x) > 3 || Math.abs(next.y - position.y) > 3) current.moved = true;
+    const coalesced = event.nativeEvent.getCoalescedEvents?.() ?? [];
+    const point = coalesced[coalesced.length - 1] ?? event.nativeEvent;
+    const next = clampPosition({
+      x: current.originX + point.clientX - current.startX,
+      y: current.originY + point.clientY - current.startY
+    });
+    if (Math.abs(point.clientX - current.startX) > 3 || Math.abs(point.clientY - current.startY) > 3) {
+      current.moved = true;
+    }
     positionRef.current = next;
-    setPosition(next);
+    paint(next);
   };
 
   const finishDrag = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (!drag.current) return;
     const moved = drag.current.moved;
     drag.current = null;
+    const finalPosition = positionRef.current;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
-    persist(positionRef.current);
+    positionRef.current = finalPosition;
+    paint(finalPosition);
+    setPosition(finalPosition);
+    setDragging(false);
+    persist(finalPosition);
     if (moved) {
       suppressClick.current = true;
       window.setTimeout(() => { suppressClick.current = false; }, 0);
@@ -129,16 +152,21 @@ export function WalletCoin() {
   return (
     <button
       type="button"
+      ref={coinRef}
       className={styles.coinWrap}
-      style={{ left: position.x, top: position.y }}
+      style={{
+        transform: `translate3d(${position.x}px, calc(${position.y}px - var(--coin-safe-bottom, 0px)), 0)`
+      }}
       onClick={onClick}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={finishDrag}
       onPointerCancel={finishDrag}
+      onLostPointerCapture={finishDrag}
       aria-label="Abrir GRIID Wallet. Arrastra para mover."
       title="GRIID Wallet"
       data-testid="griid-wallet-coin"
+      data-dragging={dragging ? "true" : undefined}
       data-cargando={spinning ? "true" : undefined}
     >
       <span className={styles.spinner} aria-hidden="true" />

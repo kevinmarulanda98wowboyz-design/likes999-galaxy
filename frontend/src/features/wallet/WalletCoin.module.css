@@ -1,5 +1,8 @@
 .coinWrap {
+  --coin-safe-bottom: env(safe-area-inset-bottom, 0px);
   position: fixed;
+  left: 0;
+  top: 0;
   z-index: 40;
   display: grid;
   width: 62px;
@@ -11,13 +14,15 @@
   padding: 0;
   cursor: grab;
   touch-action: none;
-  transform: translateY(calc(-1 * env(safe-area-inset-bottom, 0px)));
+  will-change: transform;
   -webkit-tap-highlight-color: transparent;
 }
 
-.coinWrap:active {
+.coinWrap:active,
+.coinWrap[data-dragging="true"] {
   cursor: grabbing;
 }
+
 
 .spinner {
   position: absolute;

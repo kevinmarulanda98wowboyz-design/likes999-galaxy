@@ -173,3 +173,44 @@ def test_duplicate_uid_is_counted_once(tmp_path):
     creds = FakeCreds(["111", "111", "222"])
     assert len(like_pool.load_sessions(creds)) == 2
     assert like_pool.capacity(creds, path=db)["cuentas"] == 2
+
+
+def test_pool_charge_debits_and_refunds_the_unused_part(session):
+    from app import credits
+    from app.db import CreditLedger, User
+
+    user = User(email="pool-credit@example.com", password_hash="x", credits_balance=100)
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+
+    assert credits.charge_pool_order(session, user, cost=50, reference="pool:1") == 50
+    session.refresh(user)
+    assert user.credits_balance == 50
+    charge = session.query(CreditLedger).filter_by(user_id=user.id, reason="pool_like").one()
+    assert charge.amount == -50
+
+    assert credits.refund_pool_order(user.id, amount=25, reference="pool:1") == 25
+    session.expire_all()
+    assert session.get(User, user.id).credits_balance == 75
+    refund = session.query(CreditLedger).filter_by(
+        user_id=user.id, reason="pool_like_refund"
+    ).one()
+    assert refund.amount == 25
+
+
+def test_pool_charge_refuses_without_balance(session):
+    from app import credits
+    from app.db import User
+
+    user = User(email="pool-broke@example.com", password_hash="x", credits_balance=10)
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+
+    with pytest.raises(credits.CreditError) as exc:
+        credits.charge_pool_order(session, user, cost=50, reference="pool:2")
+    assert exc.value.code == "creditos_insuficientes"
+    assert exc.value.status_code == 402
+    session.expire_all()
+    assert session.get(User, user.id).credits_balance == 10

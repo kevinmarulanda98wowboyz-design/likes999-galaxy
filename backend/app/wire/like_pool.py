@@ -11,6 +11,7 @@ Reglas:
 from __future__ import annotations
 
 import datetime as dt
+import logging
 import os
 import sqlite3
 import threading
@@ -28,6 +29,8 @@ DEFAULT_DB = "/data/wire/like_pool.db"
 DEFAULT_DAILY_CAP = 20
 DEFAULT_MIN_LEVEL = 8
 PAUSE_SECONDS = 3.0
+
+logger = logging.getLogger("likes999.like_pool")
 
 _run_lock = threading.Lock()
 
@@ -98,6 +101,11 @@ def _connect(path: str | Path | None = None) -> sqlite3.Connection:
         );
         """
     )
+    columns = {str(row["name"]) for row in db.execute("PRAGMA table_info(like_orders)")}
+    if "cost_credits" not in columns:
+        db.execute(
+            "ALTER TABLE like_orders ADD COLUMN cost_credits INTEGER NOT NULL DEFAULT 0"
+        )
     return db
 
 
@@ -107,6 +115,7 @@ def enqueue_order(
     objetivo: int,
     *,
     region: str = "",
+    cost_credits: int = 0,
     path: str | Path | None = None,
 ) -> int:
     target = str(target_uid or "").strip()
@@ -115,9 +124,16 @@ def enqueue_order(
     want = max(1, min(int(objetivo), 1000))
     with closing(_connect(path)) as db, db:
         cur = db.execute(
-            "INSERT INTO like_orders(user_id,target_uid,region,objetivo,creado)"
-            " VALUES(?,?,?,?,?)",
-            (str(user_id), target, str(region or "").upper(), want, int(time.time())),
+            "INSERT INTO like_orders(user_id,target_uid,region,objetivo,creado,cost_credits)"
+            " VALUES(?,?,?,?,?,?)",
+            (
+                str(user_id),
+                target,
+                str(region or "").upper(),
+                want,
+                int(time.time()),
+                max(0, int(cost_credits)),
+            ),
         )
         return int(cur.lastrowid)
 
@@ -411,6 +427,7 @@ def run_pool(
     pause: float = PAUSE_SECONDS,
     day: str | None = None,
     path: str | Path | None = None,
+    on_settle: Callable[[dict], None] | None = None,
 ) -> dict:
     """Procesa las órdenes en cola. Serializa ejecuciones en este proceso."""
     with _run_lock:
@@ -469,6 +486,17 @@ def run_pool(
                 )
                 if estado == "parcial":
                     stats["parciales"] += 1
+                if on_settle is not None:
+                    try:
+                        on_settle(
+                            {
+                                **dict(order),
+                                "entregados": entregados,
+                                "estado": estado,
+                            }
+                        )
+                    except Exception:
+                        logger.exception("No se pudo liquidar el pedido del pool")
         return stats
 
 

@@ -110,6 +110,14 @@ def _link(client: TestClient, account: dict, monkeypatch, refresh: str = "refres
     assert response.status_code == 200, response.text
 
 
+def test_error_response_carries_a_human_message():
+    exc = api_public_like._error(409, "cuenta_ya_vinculada", alias="kevin-ff")
+    assert exc.status_code == 409
+    assert exc.detail["error"] == "cuenta_ya_vinculada"
+    assert exc.detail["message"] == "Esa cuenta ya esta vinculada a tu perfil."
+    assert exc.detail["alias"] == "kevin-ff"
+
+
 def test_legacy_public_page_redirects_to_boost(client):
     response = client.get("/recibir-like", follow_redirects=False)
     assert response.status_code == 302
@@ -513,3 +521,113 @@ def test_status_reports_google_redirect_capability(client, user_creds, monkeypat
         "autoconfirm": False,
         "estado": "configurado_sin_verificar",
     }
+
+
+def test_pool_order_charges_and_uses_all_available_accounts(client, monkeypatch):
+    from app.db import SessionLocal, User
+    from app.wire import like_pool
+
+    account = _register(client, email="pool-order@example.com")
+    db = SessionLocal()
+    try:
+        user = db.get(User, account["user"]["id"])
+        user.credits_balance = 100
+        db.commit()
+    finally:
+        db.close()
+
+    monkeypatch.setattr(api_public_like, "_user_creds", lambda: object())
+    monkeypatch.setattr(like_pool, "user_sessions", lambda *args: [object()])
+    monkeypatch.setattr(
+        like_pool,
+        "available_for_target",
+        lambda *args, **kwargs: {
+            "disponibles": 3,
+            "auto_like": 0,
+            "par_usado": 0,
+            "sospechosas": 0,
+            "cap": 0,
+            "cuentas": 3,
+        },
+    )
+    monkeypatch.setattr(
+        like_pool,
+        "capacity",
+        lambda *args, **kwargs: {
+            "cuentas": 3,
+            "cuentas_activas": 3,
+            "limite_diario": 20,
+            "capacidad": 60,
+            "capacidad_hoy": 60,
+            "capacidad_objetivo": 3,
+            "sospechosas": 0,
+        },
+    )
+    captured: dict = {}
+
+    def fake_enqueue(*args, **kwargs):
+        captured["args"] = args
+        captured["kwargs"] = kwargs
+        return 7
+
+    monkeypatch.setattr(like_pool, "enqueue_order", fake_enqueue)
+    monkeypatch.setattr(like_pool, "run_pool", lambda **kwargs: None)
+
+    response = client.post(
+        "/api/v1/public/like/pool/order",
+        json={"uid": "123456789"},
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["order_id"] == 7
+    assert body["objetivo"] == 3
+    assert body["cost"] == 50
+    assert body["balance"] == 50
+    assert captured["args"][2] == 3
+    assert captured["kwargs"]["cost_credits"] == 50
+
+    db = SessionLocal()
+    try:
+        assert db.get(User, account["user"]["id"]).credits_balance == 50
+    finally:
+        db.close()
+
+
+def test_pool_order_reports_insufficient_balance_with_a_message(client, monkeypatch):
+    from app.db import SessionLocal, User
+    from app.wire import like_pool
+
+    account = _register(client, email="pool-broke@example.com")
+    db = SessionLocal()
+    try:
+        user = db.get(User, account["user"]["id"])
+        user.credits_balance = 10
+        db.commit()
+    finally:
+        db.close()
+
+    monkeypatch.setattr(api_public_like, "_user_creds", lambda: object())
+    monkeypatch.setattr(like_pool, "user_sessions", lambda *args: [object()])
+    monkeypatch.setattr(
+        like_pool,
+        "available_for_target",
+        lambda *args, **kwargs: {
+            "disponibles": 1,
+            "auto_like": 0,
+            "par_usado": 0,
+            "sospechosas": 0,
+            "cap": 0,
+            "cuentas": 1,
+        },
+    )
+
+    response = client.post(
+        "/api/v1/public/like/pool/order",
+        json={"uid": "123456789"},
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert response.status_code == 402
+    detail = response.json()["detail"]
+    assert detail["error"] == "creditos_insuficientes"
+    assert "creditos" in detail["message"].lower()

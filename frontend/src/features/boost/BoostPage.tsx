@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { useToast } from "../../lib/toast";
@@ -30,13 +31,15 @@ function GarenaPoolCard() {
   const [callback, setCallback] = useState("");
   const [alias, setAlias] = useState("");
   const [uid, setUid] = useState("");
-  const [want, setWant] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [showLink, setShowLink] = useState(false);
 
   const linked = Boolean(data?.vinculado);
   const maxPerTarget = Math.max(0, data?.capacidad_objetivo ?? 0);
+  const cost = Math.max(0, data?.cost ?? 0);
+  const balance = Math.max(0, data?.balance ?? 0);
+  const canPay = balance >= cost;
 
   async function vincular() {
     const value = callback.trim();
@@ -90,14 +93,12 @@ function GarenaPoolCard() {
     setBusy(true);
     setError("");
     try {
-      const result = await api.garenaPoolOrder({
-        uid: target,
-        objetivo: Math.max(1, Math.min(want, maxPerTarget))
-      });
+      const result = await api.garenaPoolOrder({ uid: target });
       setUid("");
       await queryClient.invalidateQueries({ queryKey: ["garena-pool-status"] });
       toast.push(
-        `Pedido #${result.order_id} en cola. Capacidad del objetivo: ${result.capacidad_objetivo}.`,
+        `Pedido #${result.order_id}: ${result.objetivo} cuenta(s) en cola. ` +
+          `Se cobraron ${result.cost} GRIID. Saldo: ${result.balance}.`,
         "info"
       );
     } catch (err) {
@@ -133,7 +134,10 @@ function GarenaPoolCard() {
   return (
     <GriidCard className={styles.card} data-testid="garena-pool-card">
       <div className={styles.cardHead}>
-        <h2>Likes por pool</h2>
+        <div>
+          <span className={styles.eyebrow}>Pool de cuentas</span>
+          <h2>Likes para tu UID</h2>
+        </div>
         <GriidBadge tone={linked ? "gold" : "neutral"}>
           {linked ? `${data.cuentas_usuario} cuenta(s)` : "Sin vincular"}
         </GriidBadge>
@@ -143,16 +147,29 @@ function GarenaPoolCard() {
         propios likes.
       </p>
 
-      <div className={styles.poolGrid}>
-        <div className={styles.poolStat}>
+      <div className={styles.poolSummary}>
+        <div className={styles.poolSummaryItem}>
+          <span>Saldo</span>
+          <strong>{balance} G</strong>
+        </div>
+        <div className={styles.poolSummaryItem}>
           <span>Cuentas activas</span>
           <strong>{data.cuentas}</strong>
         </div>
-        <div className={styles.poolStat}>
-          <span>Capacidad hoy</span>
-          <strong>{data.capacidad}</strong>
+        <div className={styles.poolSummaryItem}>
+          <span>Costo por pedido</span>
+          <strong>{cost} G</strong>
         </div>
       </div>
+
+      {!canPay ? (
+        <p className={styles.poolNotice} role="status">
+          Necesitas {cost} GRIID para pedir. Te faltan {Math.max(0, cost - balance)}.{" "}
+          <Link className={styles.poolLink} to="/wallet">
+            Ver billetera
+          </Link>
+        </p>
+      ) : null}
 
       {linked ? (
         <p className={styles.hint}>
@@ -249,28 +266,17 @@ function GarenaPoolCard() {
               onChange={(event) => setUid(event.target.value.replace(/\D/g, ""))}
             />
           </label>
-          <label className={styles.field}>
-            <span>Cantidad (máx. {maxPerTarget})</span>
-            <input
-              className={styles.input}
-              type="number"
-              min={1}
-              max={Math.max(1, maxPerTarget)}
-              value={want}
-              onChange={(event) => setWant(Math.max(1, Number(event.target.value) || 1))}
-            />
-          </label>
+          <p className={styles.hint}>
+            Se usarán todas las cuentas disponibles para este UID: hasta{" "}
+            <strong>{maxPerTarget}</strong> like(s) por {cost} GRIID.
+          </p>
           <GriidButton
             loading={busy}
-            disabled={!uid.trim() || maxPerTarget < 1}
+            disabled={!uid.trim() || maxPerTarget < 1 || !canPay}
             onClick={() => void pedir()}
           >
-            Pedir likes
+            {canPay ? `Pedir ${maxPerTarget} like(s)` : "Saldo insuficiente"}
           </GriidButton>
-          <p className={styles.hint}>
-            Se entregan hasta {Math.min(want, maxPerTarget)} en esta pasada.
-            Capacidad por objetivo: {maxPerTarget} cuenta(s).
-          </p>
           <GriidButton variant="ghost" size="sm" onClick={() => setShowLink(true)}>
             Vincular otra cuenta
           </GriidButton>
@@ -302,8 +308,8 @@ export function BoostPage() {
         <GarenaPoolCard />
 
         <p className={styles.hint}>
-          Este es el único método de entrega activo. No se usan créditos,
-          pasarelas externas ni la página pública anterior.
+          Cada pedido usa el máximo de cuentas disponibles y cobra GRIID una sola
+          vez. Si alguna cuenta no entrega, la parte proporcional se devuelve.
         </p>
       </div>
     </GriidAppShell>

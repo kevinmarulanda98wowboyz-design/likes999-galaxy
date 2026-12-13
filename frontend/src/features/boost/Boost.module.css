@@ -480,3 +480,55 @@
   opacity: 0.5;
   cursor: default;
 }
+
+.poolSummary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--griid-space-sm);
+  margin: var(--griid-space-md) 0;
+}
+
+.poolSummaryItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--griid-space-sm);
+  border: 1px solid var(--griid-outline-variant);
+  border-radius: var(--griid-radius);
+  background: var(--griid-surface-container-low);
+}
+
+.poolSummaryItem span {
+  color: var(--griid-on-surface-variant);
+  font-size: var(--griid-fs-label-sm);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.poolSummaryItem strong {
+  color: var(--griid-on-surface);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-headline-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.poolNotice {
+  margin: 0;
+  padding: var(--griid-space-sm);
+  border: 1px solid rgba(255, 193, 116, 0.35);
+  border-radius: var(--griid-radius);
+  background: rgba(255, 193, 116, 0.08);
+  color: var(--griid-on-surface-variant);
+  font-size: var(--griid-fs-body-sm);
+}
+
+.poolLink {
+  color: var(--griid-primary);
+  font-weight: 700;
+}
+
+@media (max-width: 520px) {
+  .poolSummary {
+    grid-template-columns: 1fr;
+  }
+}

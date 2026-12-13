@@ -619,6 +619,19 @@ function absolutizeMedia(value: unknown): unknown {
 
 let csrf = "";
 
+const ERROR_MESSAGES: Record<string, string> = {
+  cuenta_ya_vinculada: "Esa cuenta ya está vinculada a tu perfil.",
+  cuenta_ya_en_pool: "Esa cuenta ya está en el pool.",
+  alias_ocupado: "Ese nombre de cuenta ya está en uso.",
+  vincula_tu_cuenta: "Primero vincula una cuenta de Garena.",
+  sin_cuentas_disponibles: "No hay cuentas disponibles para ese UID hoy.",
+  par_usado_hoy: "Esa cuenta ya dio like a ese UID hoy.",
+  tu_cuenta_no_puede_likearse: "No puedes pedir likes para la misma cuenta que los envía.",
+  creditos_insuficientes: "No tienes créditos suficientes para este pedido.",
+  pool_no_disponible: "El pool no está disponible en este momento.",
+  nivel_bajo: "La cuenta no alcanza el nivel mínimo para dar likes."
+};
+
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -720,13 +733,17 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   const payload = NATIVE_APP && parsed ? (absolutizeMedia(parsed) as typeof parsed) : parsed;
   if (status < 200 || status >= 300) {
     const body = payload as {
-      detail?: { code?: string; message?: string } | string;
+      detail?: { code?: string; error?: string; message?: string } | string;
       message?: string;
     } | null;
     const detail = body?.detail;
-    const code = typeof detail === "object" ? detail?.code || "error" : "error";
+    const detailCode =
+      typeof detail === "object" ? detail?.code || detail?.error || "" : "";
+    const code = detailCode || "error";
+    const friendly = detailCode ? ERROR_MESSAGES[detailCode] : "";
     const message =
       (typeof detail === "object" ? detail?.message : detail) ||
+      friendly ||
       body?.message ||
       `HTTP ${status}`;
     if (status === 401 && !path.startsWith("/admin/")) {
@@ -837,6 +854,8 @@ export type GarenaPoolStatus = {
   capacidad_objetivo: number;
   limite_diario: number;
   sospechosas: number;
+  cost: number;
+  balance: number;
   aliases: string[];
   accounts: GarenaPoolAccount[];
 };
@@ -855,6 +874,8 @@ export type GarenaPoolOrder = {
   estado: string;
   objetivo: number;
   disponibles: number;
+  cost: number;
+  balance: number;
   cuentas: number;
   capacidad: number;
   capacidad_objetivo: number;
@@ -1080,7 +1101,7 @@ export const api = {
       `/api/v1/public/like/pool/accounts/${encodeURIComponent(alias)}`,
       { method: "DELETE", root: true }
     ),
-  garenaPoolOrder: (body: { uid: string; objetivo: number }) =>
+  garenaPoolOrder: (body: { uid: string }) =>
     apiRequest<GarenaPoolOrder>(
       "/api/v1/public/like/pool/order",
       { ...json(body), root: true }

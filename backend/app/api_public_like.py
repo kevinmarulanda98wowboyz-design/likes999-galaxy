@@ -27,9 +27,12 @@ from zoneinfo import ZoneInfo
 import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
+from . import credits
 from .api_v2 import Auth, auth_required, csrf_required, optional_user
 from .config import settings
+from .db import get_session
 from .providers.tier_registry import TierRegistry, likesffx_public_config
 from .ratelimit import check_login_attempt, check_public_write
 from .shared_state import check_and_increment, peek
@@ -363,8 +366,32 @@ def _seconds_to_cycle_reset(now: dt.datetime | None = None) -> int:
     return max(1, int((next_reset - current).total_seconds()))
 
 
+_ERROR_MESSAGES: dict[str, str] = {
+    "cuenta_ya_vinculada": "Esa cuenta ya esta vinculada a tu perfil.",
+    "cuenta_ya_en_pool": "Esa cuenta ya esta en el pool.",
+    "alias_ocupado": "Ese nombre de cuenta ya esta en uso.",
+    "vincula_tu_cuenta": "Primero vincula una cuenta de Garena.",
+    "sin_cuentas_disponibles": "No hay cuentas disponibles para ese UID hoy.",
+    "par_usado_hoy": "Esa cuenta ya dio like a ese UID hoy.",
+    "tu_cuenta_no_puede_likearse": (
+        "No puedes pedir likes para la misma cuenta que los envia."
+    ),
+    "pool_no_disponible": "El pool no esta disponible en este momento.",
+    "creditos_insuficientes": "No tienes creditos suficientes para este pedido.",
+    "nivel_bajo": "La cuenta no alcanza el nivel minimo para dar likes.",
+    "guest_rechazado": "Garena rechazo la cuenta de invitado.",
+    "guest_invalido": "Los datos de la cuenta de invitado no son validos.",
+    "email_deshabilitado": "El acceso por email esta deshabilitado.",
+    "google_no_habilitado": "Google no esta habilitado en el proveedor.",
+    "limite_ip": "Demasiados intentos desde esta conexion. Espera un momento.",
+}
+
+
 def _error(status_code: int, code: str, **extra: object) -> HTTPException:
+    message = str(extra.pop("message", "") or _ERROR_MESSAGES.get(code, ""))
     detail: dict[str, object] = {"error": code}
+    if message:
+        detail["message"] = message
     detail.update(extra)
     headers = None
     if status_code == 409:
@@ -372,6 +399,23 @@ def _error(status_code: int, code: str, **extra: object) -> HTTPException:
         detail["retry_after"] = retry
         headers = {"Retry-After": str(retry)}
     return HTTPException(status_code=status_code, detail=detail, headers=headers)
+
+
+def _settle_pool_order(order: dict) -> None:
+    """Devuelve la parte no entregada de un pedido cobrado por adelantado."""
+    cost = int(order.get("cost_credits") or 0)
+    objetivo = int(order.get("objetivo") or 0)
+    entregados = int(order.get("entregados") or 0)
+    if cost <= 0 or objetivo <= 0 or entregados >= objetivo:
+        return
+    refund = cost * (objetivo - entregados) // objetivo
+    if refund <= 0:
+        return
+    credits.refund_pool_order(
+        int(order.get("user_id") or 0),
+        amount=refund,
+        reference=f"pool:{order.get('id', '')}",
+    )
 
 
 def _already_seen(uid: str, cycle_start: int) -> bool:
@@ -663,6 +707,8 @@ def pool_status(auth: Auth = Depends(auth_required)) -> dict:
         "cuentas_usuario": len(sessions),
         "aliases": [session.alias for session in sessions],
         "accounts": accounts,
+        "cost": max(0, int(settings.send_cost_credits)),
+        "balance": int(auth.user.credits_balance or 0),
         **stats,
     }
 
@@ -682,6 +728,7 @@ def pool_order(
     body: PoolOrderIn,
     background: BackgroundTasks,
     auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
 ) -> dict:
     creds = _user_creds()
     sessions = like_pool.user_sessions(creds, auth.user.id)
@@ -699,22 +746,47 @@ def pool_order(
             sospechosas=available["sospechosas"],
             cap=available["cap"],
         )
+    objetivo = int(available["disponibles"])
+    cost = max(0, int(settings.send_cost_credits))
+    try:
+        charged = credits.charge_pool_order(
+            session,
+            auth.user,
+            cost=cost,
+            reference=f"pool:{auth.user.id}:{body.uid}",
+        )
+    except credits.CreditError as exc:
+        raise _error(exc.status_code, exc.code, message=exc.message) from exc
     try:
         order_id = like_pool.enqueue_order(
-            auth.user.id, body.uid, body.objetivo, region=body.region
+            auth.user.id,
+            body.uid,
+            objetivo,
+            region=body.region,
+            cost_credits=charged,
         )
         stats = like_pool.capacity(creds)
     except like_pool.LikePoolError as exc:
+        if charged:
+            credits.refund_pool_order(
+                auth.user.id, amount=charged, reference=f"pool:{auth.user.id}:{body.uid}"
+            )
         raise _error(400, str(exc.code)) from exc
     except Exception as exc:
+        if charged:
+            credits.refund_pool_order(
+                auth.user.id, amount=charged, reference=f"pool:{auth.user.id}:{body.uid}"
+            )
         raise _error(503, "pool_no_disponible", reason=type(exc).__name__) from exc
-    background.add_task(like_pool.run_pool, creds=creds)
+    background.add_task(like_pool.run_pool, creds=creds, on_settle=_settle_pool_order)
     return {
         "ok": True,
         "order_id": order_id,
         "estado": "cola",
-        "objetivo": body.objetivo,
+        "objetivo": objetivo,
         "disponibles": available["disponibles"],
+        "cost": charged,
+        "balance": int(auth.user.credits_balance or 0),
         **stats,
     }
 

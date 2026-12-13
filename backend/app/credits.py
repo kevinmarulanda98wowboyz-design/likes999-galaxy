@@ -89,6 +89,76 @@ def _ledger(
     )
 
 
+def charge_pool_order(
+    session: Session,
+    user: User,
+    *,
+    cost: int,
+    reference: str = "",
+) -> int:
+    """Cobra un pedido del pool en una sola seccion critica.
+
+    El saldo se comprueba y se descuenta bajo ``BEGIN IMMEDIATE``: dos pedidos
+    simultaneos no pueden gastar el mismo saldo. El precio es por pedido; el
+    pedido entrega como maximo las cuentas disponibles para ese UID.
+    """
+    amount = max(0, int(cost))
+    if amount <= 0:
+        return 0
+    begin_immediate(session)
+    try:
+        if int(user.credits_balance or 0) < amount:
+            session.rollback()
+            raise CreditError(
+                "creditos_insuficientes",
+                f"Necesitas {amount} creditos para pedir likes.",
+                402,
+            )
+        user.credits_balance = int(user.credits_balance or 0) - amount
+        _ledger(session, user, reason="pool_like", amount=-amount, reference=reference)
+        session.commit()
+    except CreditError:
+        raise
+    except Exception:
+        session.rollback()
+        raise
+    return amount
+
+
+def refund_pool_order(user_id: int, *, amount: int, reference: str = "") -> int:
+    """Devuelve la parte no entregada de un pedido del pool.
+
+    Se ejecuta desde el despacho en segundo plano, por eso abre su propia
+    sesion. Si la cuenta desaparecio no inventa un abono.
+    """
+    credit = max(0, int(amount))
+    if credit <= 0:
+        return 0
+    from .db import SessionLocal
+
+    session = SessionLocal()
+    try:
+        user = session.get(User, int(user_id))
+        if user is None:
+            return 0
+        begin_immediate(session)
+        user.credits_balance = int(user.credits_balance or 0) + credit
+        _ledger(
+            session,
+            user,
+            reason="pool_like_refund",
+            amount=credit,
+            reference=reference,
+        )
+        session.commit()
+        return credit
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+
 # --------------------------------------------------------------------------- #
 # Anuncios recompensados
 # --------------------------------------------------------------------------- #
@@ -586,9 +656,11 @@ __all__ = [
     "AD_TOKEN_TTL_SECONDS",
     "CreditError",
     "can_send",
+    "charge_pool_order",
     "claim_ad_reward",
     "cooldown_remaining",
     "issue_ad_token",
+    "refund_pool_order",
     "send_likes",
     "sends_used_today",
 ]

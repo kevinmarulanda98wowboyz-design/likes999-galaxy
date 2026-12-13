@@ -19,9 +19,13 @@ ROOT = _HERE.parents[1] if (_HERE.parents[1] / "frontend" / "dist").exists() els
 DIST = ROOT / "frontend" / "dist"
 ASSETS = DIST / "assets"
 
+#: Hash del script inline de `frontend/index.html` que fija el tema antes de
+#: hidratar. Sin el hash, `script-src 'self'` bloquea el arranque del tema.
+_THEME_BOOT_HASH = "sha256-82u5/GYQ8bkzpvPKdTp5uh9TFpKCV89ljWy4SHZdqXo="
+
 V2_CSP = (
     "default-src 'self'; "
-    "script-src 'self'; "
+    f"script-src 'self' '{_THEME_BOOT_HASH}'; "
     "style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data: blob:; "
     "font-src 'self'; "

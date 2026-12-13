@@ -121,3 +121,18 @@ def test_account_metadata_roundtrip(tmp_path):
     assert account["uid"] == "8587184740"
     assert account["nivel"] == 57
     assert account["region"] == "US"
+
+
+def test_find_account_by_uid_across_users(tmp_path):
+    db = _creds(tmp_path)
+    db.put(7, "garena", "session-a", alias="a", uid="111", nivel=20, region="US")
+    db.put(8, "garena", "session-b", alias="b", uid="222", nivel=20, region="BR")
+    found = db.find_account_by_uid("garena", "222")
+    assert found == {
+        "user_id": "8",
+        "alias": "b",
+        "uid": "222",
+        "nivel": 20,
+        "region": "BR",
+    }
+    assert db.find_account_by_uid("garena", "999") is None

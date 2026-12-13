@@ -547,6 +547,9 @@ def link_sso(
         raise _error(422, "nivel_bajo", nivel=level)
     creds = _user_creds()
     alias = str(body.alias or "").strip() or session.uid
+    owner = creds.find_account_by_uid("garena", session.uid)
+    if owner is not None and owner["user_id"] != str(auth.user.id):
+        raise _error(409, "cuenta_ya_en_pool", alias=owner["alias"])
     existing = creds.list_user_accounts(auth.user.id, "garena")
     same_uid = next((item for item in existing if item["uid"] == session.uid), None)
     if same_uid is not None and same_uid["alias"] != alias:
@@ -596,6 +599,9 @@ def link_guest(
         raise _error(422, "nivel_bajo", nivel=level)
     creds = _user_creds()
     alias = str(body.alias or "").strip() or f"invitado-{session.uid}"
+    owner = creds.find_account_by_uid("garena", session.uid)
+    if owner is not None and owner["user_id"] != str(auth.user.id):
+        raise _error(409, "cuenta_ya_en_pool", alias=owner["alias"])
     existing = creds.list_user_accounts(auth.user.id, "garena")
     same_uid = next((item for item in existing if item["uid"] == session.uid), None)
     if same_uid is not None and same_uid["alias"] != alias:

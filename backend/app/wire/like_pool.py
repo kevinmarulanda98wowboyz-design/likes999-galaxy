@@ -149,11 +149,15 @@ def load_sessions(creds: UserCreds) -> list[PoolSession]:
             {"user_id": user_id, "alias": "", "token": raw, "uid": "", "nivel": None, "region": ""}
             for user_id, raw in creds.list_active("garena")
         ]
+    seen: set[str] = set()
     for item in entries:
         try:
             session = GarenaSession.from_store(item["token"])
         except (ValueError, TypeError):
             continue
+        if session.uid in seen:
+            continue
+        seen.add(session.uid)
         if item["region"] and not session.region:
             session.region = str(item["region"]).upper()
         nivel = item.get("nivel")

@@ -332,6 +332,25 @@ class UserCreds:
                 continue
         return out
 
+    def find_account_by_uid(self, provider: str, uid: str) -> dict | None:
+        """Busca una cuenta activa por UID de Garena, sin importar el dueño."""
+        with closing(self._connect()) as db:
+            row = db.execute(
+                "SELECT user_id,alias,garena_uid,nivel,region"
+                " FROM wire_user_creds"
+                " WHERE provider=? AND garena_uid=? AND status=? LIMIT 1",
+                (str(provider), str(uid), STATUS_ACTIVE),
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "user_id": str(row["user_id"]),
+            "alias": str(row["alias"]),
+            "uid": str(row["garena_uid"] or ""),
+            "nivel": int(row["nivel"]) if row["nivel"] is not None else None,
+            "region": str(row["region"] or "").upper(),
+        }
+
     def list_user_accounts(self, user_id: str | int, provider: str) -> list[dict]:
         with closing(self._connect()) as db:
             rows = db.execute(

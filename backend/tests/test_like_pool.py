@@ -166,3 +166,10 @@ def test_self_uid_is_skipped_but_others_deliver(tmp_path):
     )
     assert result["entregados"] == 3
     assert "8587184740" not in calls
+
+
+def test_duplicate_uid_is_counted_once(tmp_path):
+    db = tmp_path / "pool.db"
+    creds = FakeCreds(["111", "111", "222"])
+    assert len(like_pool.load_sessions(creds)) == 2
+    assert like_pool.capacity(creds, path=db)["cuentas"] == 2

@@ -56,3 +56,10 @@ Con una cuenta vinculada, el techo por objetivo es 1. Para 300 likes/día hacen
 falta 15 cuentas nivel 8–20 (20 objetivos/día cada una) o menos cuentas de nivel
 22+. La UI muestra `cuentas_activas` y `capacidad_hoy`; no promete un número
 fijo.
+
+## Unicidad global
+
+Un UID de Garena solo puede estar activo una vez en todo el vault. Si otra
+cuenta intenta vincularlo, responde `409 cuenta_ya_en_pool` con el alias que ya
+lo tiene. El pool además deduplica por UID al cargar sesiones, para que una fila
+duplicada antigua no cuente dos veces.

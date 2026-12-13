@@ -250,6 +250,34 @@ html {
   --griid-story-gradient-to: #0c0a09;
 }
 
+
+/* Escala móvil inspirada en la app de Facebook: texto y controles más legibles. */
+@media (max-width: 640px) {
+  :root {
+    --griid-fs-headline-sm: 17px;
+    --griid-lh-headline-sm: 24px;
+    --griid-fs-body-lg: 16px;
+    --griid-lh-body-lg: 22px;
+    --griid-fs-body-md: 15px;
+    --griid-lh-body-md: 21px;
+    --griid-fs-body-sm: 13px;
+    --griid-lh-body-sm: 18px;
+    --griid-fs-body-xs: 12px;
+    --griid-lh-body-xs: 16px;
+    --griid-fs-label-lg: 15px;
+    --griid-lh-label-lg: 21px;
+    --griid-fs-label-md: 13px;
+    --griid-lh-label-md: 18px;
+    --griid-fs-label-sm: 11px;
+    --griid-lh-label-sm: 14px;
+    --griid-fs-label-xs: 10px;
+    --griid-lh-label-xs: 13px;
+    --griid-margin: 14px;
+    --hdr-h: 52px;
+    --tabbar-h: 56px;
+  }
+}
+
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
   font-weight: normal;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, avatarFor, coverFor, relative, type Post, type Story, type User } from "../../lib/api";
@@ -79,12 +79,12 @@ function compact(value: number | undefined): string {
 
 function useProfileAvatarSize(): number {
   const [size, setSize] = useState(() =>
-    typeof window !== "undefined" && window.matchMedia("(max-width: 640px)").matches ? 72 : 76
+    typeof window !== "undefined" && window.matchMedia("(max-width: 640px)").matches ? 80 : 84
   );
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 640px)");
-    const update = () => setSize(media.matches ? 72 : 76);
+    const update = () => setSize(media.matches ? 80 : 84);
     update();
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
@@ -164,6 +164,8 @@ export function ProfilePage() {
   const { push } = useToast();
   const [tab, setTab] = useState<ProfileTab>("posts");
   const [busy, setBusy] = useState("");
+  const [followingOverride, setFollowingOverride] = useState<boolean | null>(null);
+  const [followersDelta, setFollowersDelta] = useState(0);
   const [storyOverrides, setStoryOverrides] = useState<Record<number, Story>>({});
   const [menuOpen, setMenuOpen] = useState(false);
   const avatarSize = useProfileAvatarSize();
@@ -175,20 +177,6 @@ export function ProfilePage() {
     staleTime: 20_000,
     retry: 1
   });
-
-  const nameRef = useRef<HTMLHeadingElement>(null);
-  const [miniVisible, setMiniVisible] = useState(false);
-
-  useEffect(() => {
-    const element = nameRef.current;
-    if (!element) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setMiniVisible(!entry.isIntersecting),
-      { rootMargin: "-56px 0px 0px 0px" }
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [query.data]);
 
   if (!Number.isFinite(userId)) {
     return (
@@ -230,8 +218,9 @@ export function ProfilePage() {
   const data = query.data;
   const person = data.profile;
   const isOwner = data.is_owner;
+  const isFollowing = followingOverride ?? data.is_following;
   const stats = data.stats || {};
-  const followers = Math.max(0, stats.followers ?? person.followers_count ?? 0);
+  const followers = Math.max(0, (stats.followers ?? person.followers_count ?? 0) + followersDelta);
   const posts = data.posts;
   const stories = (data.stories ?? []).map((story) => storyOverrides[story.id] ?? story);
   const place = countryLabel(person.country);
@@ -251,6 +240,47 @@ export function ProfilePage() {
     } catch (reason) {
       if (reason instanceof DOMException && reason.name === "AbortError") return;
       push("No se pudo compartir el perfil.", "error");
+    }
+  };
+
+  const toggleFollow = async () => {
+    if (!user) {
+      navigate(`/entrar?next=${encodeURIComponent(`/u/${userId}`)}`);
+      return;
+    }
+    setBusy("follow");
+    try {
+      if (isFollowing) {
+        await api.unfollow(userId);
+        setFollowingOverride(false);
+        setFollowersDelta((current) => current - 1);
+        push("Dejaste de seguir este perfil.", "success");
+      } else {
+        await api.follow(userId);
+        setFollowingOverride(true);
+        setFollowersDelta((current) => current + 1);
+        push("Ahora sigues este perfil.", "success");
+      }
+    } catch (reason) {
+      push(reason instanceof Error ? reason.message : "No se pudo actualizar el seguimiento.", "error");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const message = async () => {
+    if (!user) {
+      navigate(`/entrar?next=${encodeURIComponent(`/u/${userId}`)}`);
+      return;
+    }
+    setBusy("message");
+    try {
+      const result = await api.startConversation(userId);
+      navigate(`/chat/${result.conversation.id}`);
+    } catch (reason) {
+      push(reason instanceof Error ? reason.message : "No se pudo abrir el chat.", "error");
+    } finally {
+      setBusy("");
     }
   };
 
@@ -309,39 +339,16 @@ export function ProfilePage() {
   return (
     <GriidAppShell showHeader={false} bare themeColor={isOwner ? "#0b0c0e" : "transparent"}>
       <div className={`${styles.page} ${isOwner ? "" : styles.profileOther}`.trim()} data-testid="profile-page">
-        {isOwner ? (
-          <ProfileContextBar
-            title={person.display_name}
-            subtitle={person.is_private ? "Perfil privado" : "Mi perfil"}
-            verified={person.is_verified}
-            onBack={() => navigate(-1)}
-          >
-            {profileActions}
-          </ProfileContextBar>
-        ) : (
-          <div className={styles.minibar} data-visible={miniVisible ? "true" : undefined}>
-            <button type="button" className={styles.minibarBack} onClick={() => navigate(-1)} aria-label="Volver">
-              <Icon name="arrow_back" size={19} />
-            </button>
-            <GriidAvatar src={avatarFor(person)} alt="" size={28} ring="muted" />
-            <strong>{person.display_name}</strong>
-          </div>
-        )}
-
         <div className={styles.cover} data-testid="profile-cover">
           <img src={coverFor(person)} alt="" className={styles.coverImage} />
           <div className={styles.coverScrim} />
-          {!isOwner ? (
-            <>
-              <div className={styles.profileScrim} aria-hidden="true" />
-              <div className={styles.overlayTop}>
-                <button type="button" className={styles.profileBack} onClick={() => navigate(-1)} aria-label="Volver">
-                  <Icon name="arrow_back" size={20} />
-                </button>
-                <div className={styles.overlayRight}>{profileActions}</div>
-              </div>
-            </>
-          ) : null}
+          <div className={styles.profileScrim} aria-hidden="true" />
+          <div className={styles.overlayTop}>
+            <button type="button" className={styles.profileBack} onClick={() => navigate(-1)} aria-label="Volver">
+              <Icon name="arrow_back" size={24} />
+            </button>
+            <div className={styles.overlayRight}>{profileActions}</div>
+          </div>
           {person.squad ? (
             <span className={styles.clanPill}>
               <span className={styles.liveDot} />
@@ -365,7 +372,7 @@ export function ProfilePage() {
                 </Link>
               ) : null}
             </div>
-            <h1 ref={nameRef} className={styles.name}>
+            <h1 className={styles.name}>
               {person.display_name}
               {person.is_verified ? <Icon name="verified" size={20} filled className={styles.verified} /> : null}
             </h1>
@@ -387,16 +394,42 @@ export function ProfilePage() {
             <Stat value={compact(stats.following ?? person.following_count)} label="Siguiendo" to={`/u/${userId}/conexiones?tab=following`} />
           </div>
 
-          {isOwner ? (
-            <div className={styles.actions}>
-              <Link to="/cuenta/editar" className={styles.primaryAction}>
-                <Icon name="edit" size={19} />Editar perfil
-              </Link>
-              <Link to="/ajustes" className={styles.secondaryAction} aria-label="Ajustes de cuenta">
-                <Icon name="settings" size={19} />
-              </Link>
-            </div>
-          ) : null}
+          <div className={styles.actions}>
+            {isOwner ? (
+              <>
+                <Link to="/cuenta/editar" className={styles.primaryAction}>
+                  <Icon name="edit" size={19} />Editar perfil
+                </Link>
+                <Link to="/ajustes" className={styles.secondaryAction} aria-label="Ajustes de cuenta">
+                  <Icon name="settings" size={19} />
+                </Link>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className={`${styles.primaryAction} ${isFollowing ? styles.followingAction : ""}`.trim()}
+                  onClick={() => void toggleFollow()}
+                  disabled={busy === "follow"}
+                  aria-pressed={isFollowing}
+                  data-testid="profile-follow"
+                >
+                  <Icon name={isFollowing ? "person_remove" : "person_add"} size={19} />
+                  {busy === "follow" ? "Guardando..." : isFollowing ? "Siguiendo" : "Seguir"}
+                </button>
+                <button
+                  type="button"
+                  className={styles.secondaryAction}
+                  onClick={() => void message()}
+                  disabled={busy === "message"}
+                  aria-label="Enviar mensaje"
+                  data-testid="profile-message"
+                >
+                  <Icon name="chat" size={19} />
+                </button>
+              </>
+            )}
+          </div>
 
           {isOwner ? (
             <div className={styles.connectionLinks}>

@@ -26,6 +26,7 @@ from .player_profile import ProfileErrorCode, ProfileFetch, ProfileFetchStatus
 from .profile_source import (
     HttpProfileSource,
     OfflineSampleProfileSource,
+    PublicProfileSource,
     ProfileService,
     ProfileSource,
 )
@@ -322,6 +323,13 @@ def build_source(catalog: ItemCatalog) -> ProfileSource:
         return HttpProfileSource(
             base_url=settings.profile_api_base_url,
             api_key=settings.profile_api_key,
+            catalog=catalog,
+            timeout=settings.profile_api_timeout_seconds,
+            user_agent=settings.profile_api_user_agent,
+        )
+    if settings.profile_source == "public-http":
+        return PublicProfileSource(
+            base_url=settings.public_profile_url,
             catalog=catalog,
             timeout=settings.profile_api_timeout_seconds,
             user_agent=settings.profile_api_user_agent,

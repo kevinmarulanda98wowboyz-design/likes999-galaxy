@@ -277,6 +277,14 @@ class Settings:
         default_factory=lambda: os.environ.get("LIKES999_PROFILE_API_BASE_URL", "")
     )
 
+    #: Public read-only endpoint used by the ``public-http`` source.
+    public_profile_url: str = field(
+        default_factory=lambda: os.environ.get(
+            "LIKES999_PUBLIC_PROFILE_URL",
+            "https://api2.nftoken.info/player-info",
+        )
+    )
+
     #: API key for that service. Never logged, never returned to clients.
     profile_api_key: str = field(
         default_factory=lambda: os.environ.get("LIKES999_PROFILE_API_KEY", "")

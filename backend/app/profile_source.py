@@ -637,6 +637,189 @@ class OfflineSampleProfileSource(ProfileSource):
         return fetch
 
 
+class PublicProfileSource(ProfileSource):
+    """Read-only source backed by a public JSON profile endpoint.
+
+    Unlike :class:`HttpProfileSource`, this one needs no credential: the
+    endpoint answers ``GET /player-info?uid=...`` with the same
+    ``basicInfo``/``clanBasicInfo``/``petInfo`` shape the documented parser
+    already understands. It still issues exactly one ``GET`` and never sends
+    player credentials, so it cannot change state.
+    """
+
+    key = "public-http"
+    display_name = "API publica de perfil Free Fire (solo lectura)"
+    version = "1.0.0"
+    is_remote = True
+    returns_real_data = True
+    requires_region = False
+
+    DEFAULT_URL = "https://api2.nftoken.info/player-info"
+
+    def __init__(
+        self,
+        base_url: str = "",
+        *,
+        catalog: ItemCatalog | None = None,
+        client=None,
+        timeout: float = 10.0,
+        user_agent: str = "LIKES999/0.4 (+https://griid.online)",
+        max_response_bytes: int = 512_000,
+    ) -> None:
+        self.base_url = (base_url or self.DEFAULT_URL).rstrip("/")
+        self._catalog = catalog
+        self._client = client
+        self._timeout = timeout
+        self._user_agent = user_agent
+        self.max_response_bytes = max(1024, int(max_response_bytes))
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.base_url)
+
+    def _failure(
+        self,
+        uid: str,
+        *,
+        code: ProfileErrorCode,
+        detail: str,
+        status: int | None = None,
+        latency_ms: int | None = None,
+        region: str = "",
+    ) -> ProfileFetch:
+        return ProfileFetch(
+            uid=uid,
+            status=(
+                ProfileFetchStatus.NO_ENCONTRADO
+                if code == ProfileErrorCode.NO_ENCONTRADO
+                else ProfileFetchStatus.ERROR
+            ),
+            error_code=code.value,
+            http_status=status,
+            latency_ms=latency_ms,
+            requested_region=region or None,
+            detail=detail,
+        )
+
+    def fetch(self, uid: str, region: str = "") -> ProfileFetch:
+        started = time.monotonic()
+        try:
+            response = self._get(uid)
+        except Exception as exc:  # noqa: BLE001 - transport failure is "unknown"
+            code = (
+                ProfileErrorCode.TIMEOUT
+                if _is_timeout(exc)
+                else ProfileErrorCode.ERROR_TEMPORAL
+            )
+            return self._failure(
+                uid,
+                code=code,
+                detail=f"Fallo de red al consultar el perfil: {type(exc).__name__}.",
+                region=region,
+            )
+        latency_ms = int((time.monotonic() - started) * 1000)
+        status = getattr(response, "status_code", 0)
+
+        if status == 400:
+            return self._failure(
+                uid,
+                code=ProfileErrorCode.SOLICITUD_INVALIDA,
+                status=status,
+                latency_ms=latency_ms,
+                region=region,
+                detail="El servicio rechazo el UID como invalido (HTTP 400).",
+            )
+        if status == 404:
+            return self._failure(
+                uid,
+                code=ProfileErrorCode.NO_ENCONTRADO,
+                status=status,
+                latency_ms=latency_ms,
+                region=region,
+                detail="El servicio no encontro el UID.",
+            )
+        if status == 429:
+            return self._failure(
+                uid,
+                code=ProfileErrorCode.LIMITE_ALCANZADO,
+                status=status,
+                latency_ms=latency_ms,
+                region=region,
+                detail="El servicio aplico un limite de peticiones (HTTP 429).",
+            )
+        if status in (500, 502, 503, 504):
+            return self._failure(
+                uid,
+                code=ProfileErrorCode.ERROR_TEMPORAL,
+                status=status,
+                latency_ms=latency_ms,
+                region=region,
+                detail=f"El servicio respondio HTTP {status} (error temporal).",
+            )
+        if status != 200:
+            return self._failure(
+                uid,
+                code=ProfileErrorCode.FUENTE_ERROR,
+                status=status,
+                latency_ms=latency_ms,
+                region=region,
+                detail=f"El servicio respondio HTTP {status}.",
+            )
+
+        body = getattr(response, "content", b"")
+        if isinstance(body, (bytes, bytearray)) and len(body) > self.max_response_bytes:
+            return self._failure(
+                uid,
+                code=ProfileErrorCode.RESPUESTA_EXCESIVA,
+                status=status,
+                latency_ms=latency_ms,
+                region=region,
+                detail=(
+                    "La respuesta del servicio excede el tamano maximo aceptado "
+                    f"({self.max_response_bytes} bytes)."
+                ),
+            )
+
+        try:
+            payload = response.json()
+        except (ValueError, json.JSONDecodeError):
+            return self._failure(
+                uid,
+                code=ProfileErrorCode.RESPUESTA_MALFORMADA,
+                status=status,
+                latency_ms=latency_ms,
+                region=region,
+                detail="Respuesta no interpretable como JSON.",
+            )
+
+        fetch = parse_documented_profile(
+            uid,
+            payload,
+            source_key=f"{self.key}:{self.version}",
+            region_hint=region,
+            catalog=self._catalog,
+        )
+        fetch.http_status = status
+        fetch.latency_ms = latency_ms
+        fetch.requested_region = region or None
+        return fetch
+
+    def _get(self, uid: str):
+        headers = {
+            "Accept": "application/json",
+            "User-Agent": self._user_agent,
+        }
+        params = {"uid": uid}
+        if self._client is not None:
+            return self._client.get(
+                self.base_url, headers=headers, params=params, timeout=self._timeout
+            )
+        import httpx
+
+        with httpx.Client(timeout=self._timeout) as client:
+            return client.get(self.base_url, headers=headers, params=params)
+
+
 class HttpProfileSource(ProfileSource):
     """Read-only HTTP source for a documented profile endpoint.
 

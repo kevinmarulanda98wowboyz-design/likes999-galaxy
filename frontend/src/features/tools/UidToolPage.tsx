@@ -23,6 +23,7 @@ import {
 } from "./utils";
 
 const REGIONS = [
+  { value: "", label: "Automática" },
   { value: "LATAM", label: "LATAM" },
   { value: "EEUU", label: "EE. UU." },
   { value: "SAC", label: "SAC (Sur)" }
@@ -79,7 +80,17 @@ function ProfileCard({ profile, fetchInfo }: { profile: UidProfile; fetchInfo: U
   const brPoints = fieldText(profile, "ranks", "br_points");
   const csPoints = fieldText(profile, "ranks", "cs_points");
   const signature = fieldText(profile, "social", "signature");
+  const exp = fieldText(profile, "basic", "exp");
+  const maxBrRank = fieldText(profile, "ranks", "br_max_rank");
+  const maxCsRank = fieldText(profile, "ranks", "cs_max_rank");
+  const season = fieldText(profile, "ranks", "season_id");
+  const createdAt = fieldText(profile, "basic", "account_created_at");
+  const lastLogin = fieldText(profile, "basic", "last_login_at");
+  const petLevel = fieldText(profile, "pet", "pet_level");
+  const credit = fieldText(profile, "credit", "credit_score");
   const equipped = Array.isArray(profile.equipped) ? profile.equipped.length : 0;
+  const date = (value: string) =>
+    value === "No disponible" ? value : new Date(value).toLocaleDateString("es-CO");
 
   return (
     <div className={styles.profile}>
@@ -108,6 +119,14 @@ function ProfileCard({ profile, fetchInfo }: { profile: UidProfile; fetchInfo: U
         <Metric label="BR" value={brRank} note={`${brPoints} puntos`} />
         <Metric label="Duelo de escuadras" value={csRank} note={`${csPoints} puntos`} />
         <Metric label="Clan" value={clan} note={fieldNote(profile, "clan", "clan_name")} />
+        <Metric label="EXP" value={exp} />
+        <Metric label="Rango máximo BR" value={maxBrRank} />
+        <Metric label="Rango máximo CS" value={maxCsRank} />
+        <Metric label="Temporada" value={season} />
+        <Metric label="Cuenta creada" value={date(createdAt)} />
+        <Metric label="Último ingreso" value={date(lastLogin)} />
+        <Metric label="Mascota" value={petLevel === "No disponible" ? petLevel : `Nivel ${petLevel}`} />
+        <Metric label="Crédito" value={credit} />
         <Metric label="Objetos equipados" value={String(equipped)} note="Leídos del perfil público" />
       </div>
 
@@ -133,7 +152,7 @@ function ProfileCard({ profile, fetchInfo }: { profile: UidProfile; fetchInfo: U
 export function UidToolPage() {
   const toast = useToast();
   const [uid, setUid] = useState("");
-  const [region, setRegion] = useState("LATAM");
+  const [region, setRegion] = useState("");
   const [result, setResult] = useState<UidLookup | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

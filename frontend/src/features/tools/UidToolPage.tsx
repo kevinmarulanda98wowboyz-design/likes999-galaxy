@@ -116,8 +116,8 @@ function ProfileCard({ profile, fetchInfo }: { profile: UidProfile; fetchInfo: U
       <div className={styles.metrics}>
         <Metric label="Nivel" value={level} note={fieldNote(profile, "basic", "level")} />
         <Metric label="Likes FF" value={likes} note={fieldNote(profile, "basic", "likes")} />
-        <Metric label="BR" value={brRank} note={`${brPoints} puntos`} />
-        <Metric label="Duelo de escuadras" value={csRank} note={`${csPoints} puntos`} />
+        <Metric label="BR" value={brRank} note={brPoints === "No disponible" ? "" : `${brPoints} puntos`} />
+        <Metric label="Duelo de escuadras" value={csRank} note={csPoints === "No disponible" ? "" : `${csPoints} puntos`} />
         <Metric label="Clan" value={clan} note={fieldNote(profile, "clan", "clan_name")} />
         <Metric label="EXP" value={exp} />
         <Metric label="Rango máximo BR" value={maxBrRank} />
@@ -127,6 +127,7 @@ function ProfileCard({ profile, fetchInfo }: { profile: UidProfile; fetchInfo: U
         <Metric label="Último ingreso" value={date(lastLogin)} />
         <Metric label="Mascota" value={petLevel === "No disponible" ? petLevel : `Nivel ${petLevel}`} />
         <Metric label="Crédito" value={credit} />
+        <Metric label="Descripción" value={signature} />
         <Metric label="Objetos equipados" value={String(equipped)} note="Leídos del perfil público" />
       </div>
 

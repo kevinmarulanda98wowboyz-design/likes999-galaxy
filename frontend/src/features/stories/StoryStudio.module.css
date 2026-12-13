@@ -14,7 +14,7 @@
   background: var(--bg);
   color: var(--ink);
   padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  font-family: Outfit, system-ui, sans-serif;
+  font-family: var(--griid-font-body);
 }
 
 .hiddenInput {
@@ -46,7 +46,7 @@
 }
 
 .titleBlock strong {
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-family: var(--griid-font-head);
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.01em;
@@ -93,7 +93,7 @@
 }
 
 .eyebrow {
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-family: var(--griid-font-head);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -103,7 +103,7 @@
 
 .pickerTitle {
   margin: 8px 0 18px;
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-family: var(--griid-font-head);
   font-size: 28px;
   line-height: 1.15;
   letter-spacing: -0.01em;
@@ -130,7 +130,7 @@
 }
 
 .tile strong {
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-family: var(--griid-font-head);
   font-size: 16px;
 }
 
@@ -256,7 +256,7 @@
   border-radius: 10px;
   background: rgba(14, 14, 16, 0.8);
   backdrop-filter: blur(10px);
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-family: var(--griid-font-head);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -316,7 +316,7 @@
 }
 
 .musicCopy strong {
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-family: var(--griid-font-head);
   font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
@@ -459,7 +459,7 @@
 }
 
 .toolLabel {
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-family: var(--griid-font-head);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -494,7 +494,7 @@
   gap: 6px;
   background: rgba(42, 42, 44, 0.9);
   color: var(--ink);
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-family: var(--griid-font-head);
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
@@ -516,7 +516,7 @@
   gap: 6px;
   background: linear-gradient(90deg, var(--gold-deep), var(--gold));
   color: #2a1700;
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-family: var(--griid-font-head);
   font-size: 14px;
   font-weight: 700;
   box-shadow: 0 0 20px rgba(245, 158, 11, 0.45);
@@ -555,7 +555,7 @@
 }
 
 .sheetTitle {
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-family: var(--griid-font-head);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -598,7 +598,7 @@
   border-radius: 999px;
   background: var(--highest);
   color: var(--ink);
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-family: var(--griid-font-head);
   font-size: 12px;
   font-weight: 600;
   box-shadow: 0 18px 36px rgba(0, 0, 0, 0.45);

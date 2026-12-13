@@ -1,11 +1,10 @@
-@font-face{font-family:'Outfit';src:url('./stitch/fonts/97312486bc63.woff2') format('woff2');font-weight:400 700;font-display:swap}
-@font-face{font-family:'Space Grotesk';src:url('./stitch/fonts/4ecc7e89b711.woff2') format('woff2');font-weight:500 700;font-display:swap}
+@font-face{font-family:'Manrope';src:url('/v2/assets/stitch/fonts/manrope-latin-var.woff2') format('woff2');font-weight:200 800;font-display:swap}
 @font-face{font-family:'Material Symbols Outlined';src:url('./stitch/fonts/f64886609a22.woff2') format('woff2');font-weight:100 700;font-style:normal;font-display:block}
 :root{
   --bg:#131315;--surface-lowest:#0e0e10;--surface-low:#1c1b1d;--surface:#201f21;--surface-high:#2a2a2c;--surface-highest:#353437;
   --text:#e5e1e4;--muted:#d8c3ad;--muted-2:#a08e7a;--gold:#ffc174;--gold-strong:#f59e0b;--cyan:#54ddfc;--violet:#d0bcff;--green:#7ee0ac;--danger:#ffb4ab;
   --line:rgba(160,142,122,.22);--line-strong:rgba(255,193,116,.38);--shadow:0 12px 36px rgba(0,0,0,.38);--radius:16px;
-  --font-head:'Space Grotesk',sans-serif;--font-body:'Outfit',sans-serif;
+  --font-head:'Manrope',sans-serif;--font-body:'Manrope',sans-serif;
 }
 *{box-sizing:border-box}html,body,#root{margin:0;min-height:100%;background:#0b0b0d;color:var(--text);font-family:var(--font-body);-webkit-font-smoothing:antialiased}
 body{overscroll-behavior:none}button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.55}

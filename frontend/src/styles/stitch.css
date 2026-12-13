@@ -1,3 +1,10 @@
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('/v2/assets/stitch/fonts/manrope-latin-var.woff2') format('woff2');
+}
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -191,3 +198,6 @@
   main > :last-child { margin-bottom: 0 !important; }
 }
 ::-webkit-scrollbar { display: none; }
+
+/* Una sola familia visible; los iconos Material conservan su fuente. */
+body, body :not(.ms):not(.material-symbols-outlined) { font-family: 'Manrope', system-ui, sans-serif; }

@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, avatarFor, coverFor, relative, type Post, type Story, type User } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
@@ -11,6 +11,7 @@ import { StoryRail } from "../../components/social/StoryRail";
 import {
   GriidAppShell,
   GriidAvatar,
+  GriidBottomSheet,
   GriidCard,
   GriidSkeleton,
   GriidTabs
@@ -18,6 +19,7 @@ import {
 import styles from "./ProfilePage.module.css";
 
 type ProfileTab = "posts" | "ficha" | "connections";
+type PhotoKind = "avatar" | "cover";
 
 const COUNTRIES: Record<string, string> = {
   CO: "Colombia",
@@ -159,7 +161,8 @@ export function ProfilePage() {
   const { id } = useParams();
   const userId = Number(id);
   const navigate = useNavigate();
-  const { user } = useSession();
+  const queryClient = useQueryClient();
+  const { user, refresh } = useSession();
   const viewerId = user?.id ?? "guest";
   const { push } = useToast();
   const [tab, setTab] = useState<ProfileTab>("posts");
@@ -168,6 +171,11 @@ export function ProfilePage() {
   const [followersDelta, setFollowersDelta] = useState(0);
   const [storyOverrides, setStoryOverrides] = useState<Record<number, Story>>({});
   const [menuOpen, setMenuOpen] = useState(false);
+  const [photoSheet, setPhotoSheet] = useState<PhotoKind | null>(null);
+  const [photoViewer, setPhotoViewer] = useState<{ kind: PhotoKind; src: string } | null>(null);
+  const [uploadState, setUploadState] = useState<{ kind: PhotoKind; status: "uploading" | "done" } | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const pendingPhotoKind = useRef<PhotoKind>("avatar");
   const avatarSize = useProfileAvatarSize();
 
   const query = useQuery({
@@ -284,6 +292,55 @@ export function ProfilePage() {
     }
   };
 
+  const openPhoto = (kind: PhotoKind) => {
+    if (!isOwner) {
+      setPhotoViewer({ kind, src: kind === "avatar" ? avatarFor(person) : coverFor(person) });
+      return;
+    }
+    setPhotoSheet(kind);
+  };
+
+  const choosePhoto = () => {
+    if (!photoSheet) return;
+    pendingPhotoKind.current = photoSheet;
+    photoInputRef.current?.click();
+    setPhotoSheet(null);
+  };
+
+  const viewPhoto = (kind: PhotoKind) => {
+    setPhotoSheet(null);
+    setPhotoViewer({ kind, src: kind === "avatar" ? avatarFor(person) : coverFor(person) });
+  };
+
+  const uploadPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      push("Elige una imagen en formato JPG, PNG o WebP.", "error");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      push("La imagen supera el límite de 5 MB.", "error");
+      return;
+    }
+    const kind = pendingPhotoKind.current;
+    setUploadState({ kind, status: "uploading" });
+    try {
+      const minimumVisible = new Promise((resolve) => window.setTimeout(resolve, 700));
+      const uploaded = await api.uploadImage(file);
+      await minimumVisible;
+      await api.updateAccount(kind === "avatar" ? { avatar_url: uploaded.url } : { cover_url: uploaded.url });
+      await refresh();
+      await queryClient.invalidateQueries({ queryKey: ["profile", viewerId, userId] });
+      setUploadState({ kind, status: "done" });
+      window.setTimeout(() => setUploadState(null), 1800);
+    } catch (reason) {
+      setUploadState(null);
+      push(reason instanceof Error ? reason.message : "No se pudo subir la foto.", "error");
+    }
+  };
+
   const report = async () => {
     if (!user) {
       navigate(`/entrar?next=${encodeURIComponent(`/u/${userId}`)}`);
@@ -343,6 +400,13 @@ export function ProfilePage() {
           <img src={coverFor(person)} alt="" className={styles.coverImage} />
           <div className={styles.coverScrim} />
           <div className={styles.profileScrim} aria-hidden="true" />
+          <button
+            type="button"
+            className={styles.coverTap}
+            onClick={() => openPhoto("cover")}
+            aria-label={isOwner ? "Cambiar foto de portada" : "Ver foto de portada"}
+            data-testid="profile-cover-tap"
+          />
           <div className={styles.overlayTop}>
             <button type="button" className={styles.profileBack} onClick={() => navigate(-1)} aria-label="Volver">
               <Icon name="arrow_back" size={24} />
@@ -360,7 +424,15 @@ export function ProfilePage() {
         <section className={styles.profilePanel} aria-label="Información del perfil">
           <div className={styles.identity}>
             <div className={styles.avatarWrap} data-testid="profile-avatar">
-              <GriidAvatar src={avatarFor(person)} alt={`Avatar de ${person.display_name}`} size={avatarSize} ring={person.is_verified ? "gold" : "muted"} />
+              <button
+                type="button"
+                className={styles.avatarButton}
+                onClick={() => openPhoto("avatar")}
+                aria-label={isOwner ? "Cambiar foto del perfil" : "Ver foto del perfil"}
+                data-testid="profile-avatar-tap"
+              >
+                <GriidAvatar src={avatarFor(person)} alt={`Avatar de ${person.display_name}`} size={avatarSize} ring={person.is_verified ? "gold" : "muted"} />
+              </button>
               {isOwner ? (
                 <Link
                   to="/crear/historia"
@@ -514,6 +586,72 @@ export function ProfilePage() {
           </div>
         )}
         </div>
+
+        <input
+          ref={photoInputRef}
+          className={styles.hiddenFile}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          onChange={(event) => void uploadPhoto(event)}
+        />
+
+        <GriidBottomSheet
+          open={photoSheet !== null}
+          onClose={() => setPhotoSheet(null)}
+          title={photoSheet === "avatar" ? "Foto del perfil" : "Foto de portada"}
+          description="Elige cómo quieres actualizarla."
+        >
+          <div className={styles.photoSheetActions}>
+            <button type="button" className={styles.photoSheetAction} onClick={choosePhoto}>
+              <span className={styles.photoSheetIcon}><Icon name="photo_library" size={22} /></span>
+              <span className={styles.photoSheetCopy}><strong>Elegir foto</strong><small>Desde la galería del dispositivo</small></span>
+              <Icon name="chevron_right" size={20} />
+            </button>
+            <button type="button" className={styles.photoSheetAction} onClick={choosePhoto}>
+              <span className={styles.photoSheetIcon}><Icon name="upload" size={22} /></span>
+              <span className={styles.photoSheetCopy}><strong>Subir foto</strong><small>Desde tus archivos</small></span>
+              <Icon name="chevron_right" size={20} />
+            </button>
+            <button type="button" className={styles.photoSheetAction} onClick={() => photoSheet && viewPhoto(photoSheet)}>
+              <span className={styles.photoSheetIcon}><Icon name="visibility" size={22} /></span>
+              <span className={styles.photoSheetCopy}><strong>Ver foto</strong><small>Pantalla completa</small></span>
+              <Icon name="chevron_right" size={20} />
+            </button>
+            <button type="button" className={styles.photoSheetCancel} onClick={() => setPhotoSheet(null)}>Cancelar</button>
+          </div>
+        </GriidBottomSheet>
+
+        {photoViewer ? (
+          <div
+            className={styles.photoViewer}
+            role="dialog"
+            aria-modal="true"
+            aria-label={photoViewer.kind === "avatar" ? "Foto del perfil" : "Foto de portada"}
+            onClick={() => setPhotoViewer(null)}
+          >
+            <button
+              type="button"
+              className={styles.photoViewerClose}
+              onClick={(event) => { event.stopPropagation(); setPhotoViewer(null); }}
+              aria-label="Cerrar foto"
+            >
+              <Icon name="close" size={28} />
+            </button>
+            <img src={photoViewer.src} alt="" onClick={(event) => event.stopPropagation()} />
+          </div>
+        ) : null}
+
+        {uploadState ? (
+          <div className={styles.uploadCard} role="status" aria-live="polite">
+            {uploadState.status === "uploading"
+              ? <span className={styles.uploadSpinner} aria-hidden="true" />
+              : <span className={styles.uploadDone}><Icon name="check_circle" size={22} /></span>}
+            <span className={styles.uploadCopy}>
+              <strong>{uploadState.status === "uploading" ? "La foto se está subiendo…" : "Foto actualizada"}</strong>
+              <small>{uploadState.kind === "avatar" ? "Foto del perfil" : "Foto de portada"}</small>
+            </span>
+          </div>
+        ) : null}
 
       </div>
     </GriidAppShell>

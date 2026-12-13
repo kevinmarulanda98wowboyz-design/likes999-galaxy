@@ -65,11 +65,11 @@ test("desktop keeps a centered vertical stage with full content height", () => {
   assert.match(css, /@media \(min-width: 720px\)[\s\S]*calc\(100dvh \* 0\.5625\)/);
 });
 
-test("feed cards render vertical media and only carousel real multi-media posts", () => {
+test("feed cards render vertical clips and natural photo aspect", () => {
   const card = readFileSync(join(root, "src/components/social/PostCard.tsx"), "utf8");
   const cardCss = readFileSync(join(root, "src/components/social/PostCard.module.css"), "utf8");
   assert.match(cardCss, /\.mediaLinkVideo\s*\{[^}]*aspect-ratio: 9 \/ 16/s);
-  assert.match(cardCss, /\.mediaLinkImage\s*\{[^}]*aspect-ratio: 3 \/ 4/s);
+  assert.match(cardCss, /\.mediaLinkImage\s*\{[^}]*aspect-ratio: auto/s);
   assert.match(cardCss, /\.mediaWide \.media\s*\{[^}]*object-fit: contain/s);
   assert.match(cardCss, /\.carouselTrack\s*\{[^}]*scroll-snap-type: x mandatory/s);
   assert.match(card, /data-testid="post-carousel"/);

@@ -218,6 +218,8 @@
   position: absolute;
   top: var(--griid-space-sm);
   right: var(--griid-space-sm);
+  z-index: 4;
+  pointer-events: none;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1145,4 +1147,201 @@
   border: 2px solid var(--griid-surface, #0a0b0e);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
   text-decoration: none;
+}
+
+.coverTap {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.coverTap:focus-visible,
+.avatarButton:focus-visible {
+  outline: 2px solid var(--griid-primary);
+  outline-offset: 3px;
+}
+
+.avatarButton {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.hiddenFile {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.photoSheetActions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.photoSheetAction {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: var(--griid-radius-md);
+  background: transparent;
+  color: var(--griid-on-surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.photoSheetAction:hover,
+.photoSheetAction:focus-visible {
+  background: var(--griid-surface-container);
+}
+
+.photoSheetIcon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--griid-surface-container);
+  color: var(--griid-primary);
+}
+
+.photoSheetCopy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.photoSheetCopy strong {
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-body-md);
+}
+
+.photoSheetCopy small {
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-label-sm);
+}
+
+.photoSheetAction > :global(.material-symbols-outlined) {
+  color: var(--griid-on-surface-variant);
+}
+
+.photoSheetCancel {
+  margin-top: 6px;
+  padding: 13px 8px 4px;
+  border: 0;
+  border-top: 1px solid var(--griid-border-subtle);
+  background: transparent;
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-body-md);
+  cursor: pointer;
+}
+
+.photoViewer {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: grid;
+  place-items: center;
+  background: #000;
+}
+
+.photoViewer img {
+  max-width: 100%;
+  max-height: 100dvh;
+  object-fit: contain;
+}
+
+.photoViewerClose {
+  position: absolute;
+  top: calc(var(--safe-t) + 8px);
+  right: 10px;
+  z-index: 1;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  cursor: pointer;
+}
+
+.uploadCard {
+  position: fixed;
+  right: 12px;
+  bottom: calc(var(--griid-bottom-nav-height) + var(--safe-b) + 12px);
+  left: 12px;
+  z-index: 95;
+  display: flex;
+  max-width: 420px;
+  align-items: center;
+  gap: 12px;
+  margin: 0 auto;
+  padding: 12px 14px;
+  border: 1px solid var(--griid-border-subtle);
+  border-radius: var(--griid-radius-lg);
+  background: var(--griid-surface-high);
+  box-shadow: var(--griid-shadow-card);
+  color: var(--griid-on-surface);
+}
+
+.uploadSpinner {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  border: 2px solid var(--griid-outline);
+  border-top-color: var(--griid-primary);
+  border-radius: 50%;
+  animation: uploadSpin 0.8s linear infinite;
+}
+
+.uploadDone {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  place-items: center;
+  color: var(--griid-success);
+}
+
+.uploadCopy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.uploadCopy strong {
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-body-sm);
+}
+
+.uploadCopy small {
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-label-sm);
+}
+
+@keyframes uploadSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }

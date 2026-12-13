@@ -26,6 +26,7 @@ from .user_vault import UserCreds
 
 DEFAULT_DB = "/data/wire/like_pool.db"
 DEFAULT_DAILY_CAP = 20
+DEFAULT_MIN_LEVEL = 8
 PAUSE_SECONDS = 3.0
 
 _run_lock = threading.Lock()
@@ -121,6 +122,14 @@ def enqueue_order(
         return int(cur.lastrowid)
 
 
+def min_level() -> int:
+    raw = str(os.environ.get("LIKES999_POOL_MIN_LEVEL", DEFAULT_MIN_LEVEL)).strip()
+    try:
+        return max(0, int(raw))
+    except ValueError:
+        return DEFAULT_MIN_LEVEL
+
+
 def daily_cap() -> int:
     raw = str(os.environ.get("LIKES999_LIKE_DAILY_CAP", DEFAULT_DAILY_CAP)).strip()
     try:
@@ -161,7 +170,7 @@ def load_sessions(creds: UserCreds) -> list[PoolSession]:
         if item["region"] and not session.region:
             session.region = str(item["region"]).upper()
         nivel = item.get("nivel")
-        if nivel is not None and int(nivel) < 8:
+        if nivel is not None and int(nivel) < min_level():
             continue
         if session.uid and session.jwt:
             out.append(
@@ -474,5 +483,6 @@ __all__ = [
     "daily_cap",
     "enqueue_order",
     "load_sessions",
+    "min_level",
     "run_pool",
 ]

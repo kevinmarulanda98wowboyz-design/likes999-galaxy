@@ -543,8 +543,8 @@ def link_sso(
     if not session.uid:
         raise _error(502, "sso_sin_uid")
     level, region = garena_link.profile_meta(session)
-    if level is not None and level < 8:
-        raise _error(422, "nivel_bajo", nivel=level)
+    if level is not None and level < like_pool.min_level():
+        raise _error(422, "nivel_bajo", nivel=level, minimo=like_pool.min_level())
     creds = _user_creds()
     alias = str(body.alias or "").strip() or session.uid
     owner = creds.find_account_by_uid("garena", session.uid)
@@ -595,8 +595,8 @@ def link_guest(
     if not session.uid:
         raise _error(502, "guest_sin_uid")
     level, region = garena_link.profile_meta(session)
-    if level is not None and level < 8:
-        raise _error(422, "nivel_bajo", nivel=level)
+    if level is not None and level < like_pool.min_level():
+        raise _error(422, "nivel_bajo", nivel=level, minimo=like_pool.min_level())
     creds = _user_creds()
     alias = str(body.alias or "").strip() or f"invitado-{session.uid}"
     owner = creds.find_account_by_uid("garena", session.uid)

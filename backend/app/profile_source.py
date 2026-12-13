@@ -108,6 +108,7 @@ class ProfileSource(abc.ABC):
             "is_remote": self.is_remote,
             "returns_real_data": self.returns_real_data,
             "requires_region": self.requires_region,
+            "configured": self.configured,
         }
 
 

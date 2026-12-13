@@ -181,6 +181,7 @@ export function UidToolPage() {
 
   const source = result?.source;
   const sample = source ? !source.returns_real_data : false;
+  const unconfigured = source ? source.configured === false : false;
   const profile = result?.fetch.profile ?? null;
 
   return (
@@ -264,12 +265,14 @@ export function UidToolPage() {
         </GriidCard>
 
         {source ? (
-          <div className={`${styles.notice} ${sample ? styles.noticeGold : ""}`.trim()}>
-            <Icon name={sample ? "science" : "verified"} size={16} className={styles.noticeIcon} />
+          <div className={`${styles.notice} ${sample || unconfigured ? styles.noticeGold : ""}`.trim()}>
+            <Icon name={sample || unconfigured ? "science" : "verified"} size={16} className={styles.noticeIcon} />
             <span>
-              {sample
-                ? `La fuente ${source.display_name} está en modo de ejemplo. Los datos de esta ficha no son de una cuenta real y no deben usarse como verificación.`
-                : `Fuente ${source.display_name} configurada como real. Aun así, verifica el UID en el juego antes de operar.`}
+              {unconfigured
+                ? `La fuente ${source.display_name} no tiene URL ni clave configuradas. No hay un proveedor real conectado y GRIID no inventa perfiles.`
+                : sample
+                  ? `La fuente ${source.display_name} está en modo de ejemplo. Los datos de esta ficha no son de una cuenta real y no deben usarse como verificación.`
+                  : `Fuente ${source.display_name} configurada como real. Aun así, verifica el UID en el juego antes de operar.`}
             </span>
           </div>
         ) : null}

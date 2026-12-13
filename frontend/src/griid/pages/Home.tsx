@@ -13,18 +13,18 @@ export function HomePage() {
   if (error || !data) return <div className="pad"><ErrorState message={error || "No se pudo cargar el inicio."} onRetry={reload} /></div>;
 
   const official = data.feed.filter((post) => post.author.is_verified);
-  const hero = official[0];
   const missionCategory = data.missions?.categories[data.missions.order[0]];
   const replacePost = (post: Post) => setData((current) => current ? { ...current, feed: current.feed.map((item) => item.id === post.id ? post : item) } : current);
 
   return (
     <div className="pad stack">
+      <div className="griid-feed-banner" style={{ overflow: "hidden", borderRadius: 16, border: "1px solid rgba(230,193,105,.24)", background: "#08090d", boxShadow: "0 18px 44px -32px rgba(0,0,0,.95)" }}>
+        <img src="/assets/stitch/griid-battle-community.webp" alt="GRIID Battle Community: una comunidad, un mismo campo de juego" loading="eager" fetchPriority="high" style={{ display: "block", width: "100%", height: "auto", aspectRatio: "16 / 9", objectFit: "cover" }} />
+      </div>
       <div className="between" style={{ paddingTop: 4 }}>
         <div><span className="eyebrow">Temporada 38 · activa</span><h1 style={{ margin: 0, font: "700 24px/1.05 var(--font-head)" }}>Comunidad GRIID</h1></div>
         {user ? <Link to="/wallet" className="card-soft row" style={{ padding: "7px 10px", color: "var(--gold)" }}><Ms name="monetization_on" size={18} /><strong style={{ font: "700 12px var(--font-head)" }}>{money(user.credits_balance)} FF</strong></Link> : <Link to="/explorar" className="btn btn-secondary btn-sm">Explorar</Link>}
       </div>
-
-      {hero ? <Link to={`/posts/${hero.id}`} className="hero"><img src={hero.media_url || "/v2/assets/stitch/banner-1.png"} alt="" /><div className="hero-copy"><span className="badge badge-gold">Comunicado oficial</span><h2>{hero.body || "Novedades de GRIID"}</h2><p>{relative(hero.created_at)} · información verificada de la comunidad</p><span className="btn btn-primary btn-sm" style={{ alignSelf: "flex-start" }}>Leer comunicado <Ms name="arrow_forward" size={15} /></span></div></Link> : <div className="card card-pad"><Empty icon="campaign" title="Sin comunicados oficiales" body="Cuando el equipo publique una novedad verificada aparecerá aquí." /></div>}
 
       <section>
         <SectionTitle title="Historias de escuadra" action={<Link className="link" to="/perfiles">Ver todas</Link>} />
@@ -42,8 +42,8 @@ export function HomePage() {
 
       <section>
         <SectionTitle title="Comunicados y campañas" action={<Link className="link" to="/publicaciones?scope=official">Ver todos</Link>} />
-        <div className="stack">{official.slice(1, 4).map((post) => <PostCard key={post.id} post={post} onChange={replacePost} onDeleted={(id) => setData((current) => current ? { ...current, feed: current.feed.filter((item) => item.id !== id) } : current)} />)}</div>
-        {official.length <= 1 ? <Empty icon="campaign" title="Sin más comunicados" body="No inventamos anuncios: las novedades aparecerán cuando el equipo las publique." /> : null}
+        <div className="stack">{official.slice(0, 4).map((post) => <PostCard key={post.id} post={post} onChange={replacePost} onDeleted={(id) => setData((current) => current ? { ...current, feed: current.feed.filter((item) => item.id !== id) } : current)} />)}</div>
+        {official.length === 0 ? <Empty icon="campaign" title="Sin más comunicados" body="No inventamos anuncios: las novedades aparecerán cuando el equipo las publique." /> : null}
       </section>
 
       {!user ? <div className="alert"><strong>Estás explorando como invitado.</strong> Inicia sesión para publicar, comentar, guardar y usar el chat. <Link to="/entrar" style={{ color: "var(--gold)", fontWeight: 700 }}>Entrar</Link></div> : null}

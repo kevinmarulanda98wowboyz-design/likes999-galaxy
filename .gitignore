@@ -29,6 +29,11 @@ android/*.iml
 # Secrets — never commit
 .env
 *.env
+
+# Cookies de sesión del operador (ADR-0011): nunca en git
+cookies.txt
+*.cookies
+panel.cookies
 secrets/
 *.pem
 *.key

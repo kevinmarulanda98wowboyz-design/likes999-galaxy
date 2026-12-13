@@ -25,7 +25,7 @@ from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .api_v2 import Auth, auth_required, csrf_required, optional_user
@@ -33,6 +33,7 @@ from .config import settings
 from .providers.tier_registry import TierRegistry, likesffx_public_config
 from .ratelimit import check_login_attempt, check_public_write
 from .shared_state import check_and_increment, peek
+from .wire import garena_link, like_pool
 from .wire.user_vault import STATUS_RELINK, UserCreds, UserCredsError
 
 logger = logging.getLogger("likes999.public_like")
@@ -61,6 +62,23 @@ class LikeIn(BaseModel):
 class LinkIn(BaseModel):
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=1, max_length=256)
+
+
+class SsoIn(BaseModel):
+    url: str = Field(min_length=10, max_length=16384)
+    alias: str = Field(default="", max_length=64, pattern=r"^[A-Za-z0-9_-]*$")
+
+
+class PoolOrderIn(BaseModel):
+    uid: str = Field(min_length=5, max_length=14, pattern=r"^\d+$")
+    region: str = Field(default="", max_length=3)
+    objetivo: int = Field(default=1, ge=1, le=1000)
+
+
+class GuestIn(BaseModel):
+    uid: str = Field(min_length=5, max_length=14, pattern=r"^\d+$")
+    password: str = Field(min_length=1, max_length=256)
+    alias: str = Field(default="", max_length=64, pattern=r"^[A-Za-z0-9_-]*$")
 
 
 class RefreshIn(BaseModel):
@@ -507,6 +525,186 @@ def like_status(auth: Auth = Depends(auth_required)) -> dict:
     }
 
 
+@router.post("/like/link/sso")
+def link_sso(
+    body: SsoIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+) -> dict:
+    _guard_link(request)
+    try:
+        session = garena_link.link_from_callback(body.url)
+    except garena_link.GarenaLinkConfigError as exc:
+        raise _error(503, "sso_no_configurado", reason=str(exc)[:80]) from exc
+    except garena_link.GarenaLinkRejected as exc:
+        raise _error(400, "sso_rechazado", reason=str(exc)[:80]) from exc
+    except garena_link.GarenaLinkError as exc:
+        raise _error(400, "sso_invalido", reason=str(exc)[:80]) from exc
+    if not session.uid:
+        raise _error(502, "sso_sin_uid")
+    level, region = garena_link.profile_meta(session)
+    if level is not None and level < 8:
+        raise _error(422, "nivel_bajo", nivel=level)
+    creds = _user_creds()
+    alias = str(body.alias or "").strip() or session.uid
+    existing = creds.list_user_accounts(auth.user.id, "garena")
+    same_uid = next((item for item in existing if item["uid"] == session.uid), None)
+    if same_uid is not None and same_uid["alias"] != alias:
+        raise _error(409, "cuenta_ya_vinculada", alias=same_uid["alias"])
+    same_alias = next((item for item in existing if item["alias"] == alias), None)
+    if same_alias is not None and same_alias["uid"] != session.uid:
+        raise _error(409, "alias_ocupado", alias=alias)
+    creds.put(
+        auth.user.id,
+        "garena",
+        session.to_store(),
+        alias=alias,
+        uid=session.uid,
+        nivel=level,
+        region=region or session.region,
+    )
+    return {
+        "ok": True,
+        "vinculado": True,
+        "uid": session.uid,
+        "region": region or session.region,
+        "platform": session.platform,
+        "alias": alias,
+        "nivel": level,
+    }
+
+
+@router.post("/like/link/guest")
+def link_guest(
+    body: GuestIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+) -> dict:
+    _guard_link(request)
+    try:
+        session = garena_link.link_guest(body.uid, body.password)
+    except garena_link.GarenaLinkConfigError as exc:
+        raise _error(503, "sso_no_configurado", reason=str(exc)[:80]) from exc
+    except garena_link.GarenaLinkRejected as exc:
+        raise _error(400, "guest_rechazado", reason=str(exc)[:80]) from exc
+    except garena_link.GarenaLinkError as exc:
+        raise _error(400, "guest_invalido", reason=str(exc)[:80]) from exc
+    if not session.uid:
+        raise _error(502, "guest_sin_uid")
+    level, region = garena_link.profile_meta(session)
+    if level is not None and level < 8:
+        raise _error(422, "nivel_bajo", nivel=level)
+    creds = _user_creds()
+    alias = str(body.alias or "").strip() or f"invitado-{session.uid}"
+    existing = creds.list_user_accounts(auth.user.id, "garena")
+    same_uid = next((item for item in existing if item["uid"] == session.uid), None)
+    if same_uid is not None and same_uid["alias"] != alias:
+        raise _error(409, "cuenta_ya_vinculada", alias=same_uid["alias"])
+    same_alias = next((item for item in existing if item["alias"] == alias), None)
+    if same_alias is not None and same_alias["uid"] != session.uid:
+        raise _error(409, "alias_ocupado", alias=alias)
+    creds.put(
+        auth.user.id,
+        "garena",
+        session.to_store(),
+        alias=alias,
+        uid=session.uid,
+        nivel=level,
+        region=region or session.region,
+    )
+    return {
+        "ok": True,
+        "vinculado": True,
+        "uid": session.uid,
+        "region": region or session.region,
+        "platform": "guest",
+        "alias": alias,
+        "nivel": level,
+    }
+
+
+@router.get("/like/pool/status")
+def pool_status(auth: Auth = Depends(auth_required)) -> dict:
+    creds = _user_creds()
+    try:
+        stats = like_pool.capacity(creds)
+    except Exception as exc:
+        raise _error(503, "pool_no_disponible", reason=type(exc).__name__) from exc
+    sessions = like_pool.user_sessions(creds, auth.user.id)
+    first = sessions[0] if sessions else None
+    accounts = [
+        {
+            "alias": session.alias,
+            "uid": session.uid,
+            "nivel": session.nivel,
+            "region": session.region,
+            "status": "activo",
+        }
+        for session in sessions
+    ]
+    return {
+        "vinculado": bool(sessions),
+        "uid": first.uid if first else "",
+        "region": first.region if first else "",
+        "cuentas_usuario": len(sessions),
+        "aliases": [session.alias for session in sessions],
+        "accounts": accounts,
+        **stats,
+    }
+
+
+@router.delete("/like/pool/accounts/{alias}")
+def delete_pool_account(
+    alias: str,
+    auth: Auth = Depends(csrf_required),
+) -> dict:
+    creds = _user_creds()
+    creds.delete(auth.user.id, "garena", alias=alias)
+    return {"ok": True, "alias": alias}
+
+
+@router.post("/like/pool/order")
+def pool_order(
+    body: PoolOrderIn,
+    background: BackgroundTasks,
+    auth: Auth = Depends(csrf_required),
+) -> dict:
+    creds = _user_creds()
+    sessions = like_pool.user_sessions(creds, auth.user.id)
+    if not sessions:
+        raise _error(409, "vincula_tu_cuenta")
+    available = like_pool.available_for_target(creds, body.uid)
+    if available["disponibles"] < 1:
+        if available["auto_like"]:
+            raise _error(400, "tu_cuenta_no_puede_likearse", uid=body.uid)
+        if available["par_usado"]:
+            raise _error(409, "par_usado_hoy", uid=body.uid)
+        raise _error(
+            409,
+            "sin_cuentas_disponibles",
+            sospechosas=available["sospechosas"],
+            cap=available["cap"],
+        )
+    try:
+        order_id = like_pool.enqueue_order(
+            auth.user.id, body.uid, body.objetivo, region=body.region
+        )
+        stats = like_pool.capacity(creds)
+    except like_pool.LikePoolError as exc:
+        raise _error(400, str(exc.code)) from exc
+    except Exception as exc:
+        raise _error(503, "pool_no_disponible", reason=type(exc).__name__) from exc
+    background.add_task(like_pool.run_pool, creds=creds)
+    return {
+        "ok": True,
+        "order_id": order_id,
+        "estado": "cola",
+        "objetivo": body.objetivo,
+        "disponibles": available["disponibles"],
+        **stats,
+    }
+
+
 @router.post("/like")
 def public_like(
     body: LikeIn,
@@ -677,4 +875,14 @@ def public_like(
             _inflight.discard(key)
 
 
-__all__ = ["router", "LikeIn", "LinkIn", "RefreshIn", "GoogleIn", "SURFACE"]
+__all__ = [
+    "router",
+    "LikeIn",
+    "LinkIn",
+    "SsoIn",
+    "PoolOrderIn",
+    "GuestIn",
+    "RefreshIn",
+    "GoogleIn",
+    "SURFACE",
+]

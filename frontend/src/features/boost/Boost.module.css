@@ -389,3 +389,94 @@
   align-items: center;
   gap: var(--griid-space-sm);
 }
+
+.poolGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--griid-space-sm);
+  margin: var(--griid-space-md) 0;
+}
+
+.poolStat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--griid-space-sm);
+  border: 1px solid var(--griid-outline-variant);
+  border-radius: var(--griid-radius);
+  background: var(--griid-surface-container-low);
+}
+
+.poolStat span {
+  color: var(--griid-on-surface-variant);
+  font-size: var(--griid-fs-label-sm);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.poolStat strong {
+  color: var(--griid-on-surface);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-headline-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.poolActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--griid-space-sm);
+  align-items: center;
+  margin-top: var(--griid-space-sm);
+}
+
+.poolAccounts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: var(--griid-space-md) 0;
+}
+
+.poolAccount {
+  display: flex;
+  align-items: center;
+  gap: var(--griid-space-sm);
+  padding: var(--griid-space-sm);
+  border: 1px solid var(--griid-outline-variant);
+  border-radius: var(--griid-radius);
+  background: var(--griid-surface-container-low);
+}
+
+.poolAccountInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.poolAccountInfo strong {
+  color: var(--griid-on-surface);
+  font-family: var(--griid-font-head);
+}
+
+.poolAccountInfo span {
+  color: var(--griid-on-surface-variant);
+  font-size: var(--griid-fs-label-sm);
+  overflow-wrap: anywhere;
+}
+
+.poolRemove {
+  border: 0;
+  background: transparent;
+  color: var(--griid-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--griid-fs-label-sm);
+  font-weight: 700;
+  padding: 4px;
+}
+
+.poolRemove:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

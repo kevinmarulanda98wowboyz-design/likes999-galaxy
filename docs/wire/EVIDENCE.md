@@ -14,3 +14,13 @@ Documento operativo para la capa de transporte y superficies no oficiales bajo A
 - `allow_dispatch` permite ejecutar sin evidencia previa; `allow_charge` exige
   `observado` + evidencia + delta > 0.
 - No guardar tokens reales: usar `<TOKEN_REDACTADO>` y marcadores.
+
+## Panel autenticado (ADR-0011)
+
+- `tools/panel_capture.py --surface <nombre>` lee la ruta y el `auth` del
+  contrato. La cookie de sesión del operador o la `api_key` se leen del vault
+  cifrado (`--vault`) o de un archivo local; nunca se imprimen.
+- Los `GET` de lectura no consumen cupo. El envío real se limita a uno por
+  ejecución y a `limite_dia`; `PanelCaptureSession` lo impone.
+- La captura escribe `request.curl` y `response.txt` **redactados**. Si la
+  cookie caducó, el resultado es `needs_relink`; no se promueve nada.

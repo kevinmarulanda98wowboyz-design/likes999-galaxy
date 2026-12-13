@@ -119,3 +119,42 @@ no alimenta `MajorLogin` y se documenta como descartado; si todos dan
 - Decidir con la sonda si SSO es viable; si no, usar LimiteLike con su code.
 - Implementar `/auth/garena/start` y `/auth/garena/callback` con `state`.
 - Probar con una cuenta propia y medir el delta real.
+
+## Resultado 2026-12-13 (TOKEN_GARENA)
+
+- `POST https://100067.connect.garena.com/oauth/token` existe: `GET` devuelve
+  `405 error_method_not_allowed`.
+- El `TOKEN_GARENA` recibido era una URL de
+  `https://api-recompensas-br.pagostore.com/oauth/callback_redirect1/?app_id=100067&code=...`.
+  Se canjeó con `grant_type=authorization_code`, `client_id`/`app_id` `100067`,
+  el `client_secret` público y el `redirect_uri` exacto del callback:
+  `200 {"error":"invalid_grant"}`.
+- Lectura: el endpoint y el secreto responden; el code ya estaba consumido,
+  caducado o no correspondía a ese redirect. Un code es de un solo uso.
+- `tools/sso_probe.py` ahora acepta `TOKEN_GARENA`, `--url` o `--code`, usa el
+  endpoint correcto y guarda la sesión en `~/.ff_meter.json` con modo `0600`.
+- Pendiente: un code fresco capturado **antes** de que otro sitio lo canjee.
+
+## Verificado 2026-12-13: Facebook -> Garena -> like
+
+- El callback de Facebook se completa con `POST /oauth/token/facebook/exchange`
+  (form-urlencoded) y `facebook_access_token`; devuelve un `code` Garena.
+- El `code` se canjea en `https://100067.connect.garena.com/oauth/token` con el
+  `redirect_uri` del `state`; devuelve `access_token`, `refresh_token` y
+  `open_id`.
+- `MajorLogin` con `open_id_type=1` y `platform_type=3` devolvió JWT y
+  `account_id=8587184740` (US).
+- Un POST real a `/LikeProfile` subió el contador de `449151906` de 24515 a
+  24516. El layout verificado es `int64 uid=1; string region=2;`; el proto
+  provisional con `string uid`/`timestamp`/`count` no entrega.
+
+## Endpoint y pool (2026-12-13)
+
+- `GET /sso/start` redirige al login de Garena.
+- `POST /api/v1/public/like/link/sso` acepta el callback pegado, canjea el code
+  y guarda la sesión cifrada con alias, UID, nivel y región.
+- `POST /api/v1/public/like/link/guest` acepta UID + contraseña de invitado,
+  hace `MajorLogin` con `platform_type=1` y guarda la sesión cifrada.
+- `GET /api/v1/public/like/pool/status` muestra cuentas activas y capacidad.
+- `POST /api/v1/public/like/pool/order` encola un objetivo y lanza el pool.
+- Detalle y cron en `docs/wire/POOL-GARENA.md`.

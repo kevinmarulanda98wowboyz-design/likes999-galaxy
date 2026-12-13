@@ -26,6 +26,21 @@ _EXTRA_CSS = """
 .plk-note{margin:0 0 16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);
  background:rgba(255,255,255,.03);font-size:12.5px;line-height:1.55;color:var(--dim)}
 .plk-note b{color:var(--txt)}
+.plk-sso{margin:18px 0 0;padding:16px;border:1px solid var(--line2);border-radius:14px;background:rgba(255,255,255,.03)}
+.plk-sso h2{margin:0 0 8px;font-size:15px}
+.plk-sso ol{margin:0 0 10px 18px;padding:0;font-size:13px;line-height:1.6;color:var(--dim)}
+.plk-sso a{color:var(--vio)}
+.plk-sso input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line2);background:var(--nav-item);color:var(--txt);font:inherit;margin:6px 0}
+.plk-sso .row{display:grid;grid-template-columns:1fr 90px;gap:8px}
+.plk-sso .btn{margin-top:8px}
+.plk-cap{font-size:12.5px;line-height:1.55;color:var(--dim);margin:8px 0}
+.plk-accounts{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.plk-account{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--line2);border-radius:10px;background:var(--nav-item)}
+.plk-account div{flex:1;min-width:0;font-size:12px;line-height:1.4}
+.plk-account strong{display:block;color:var(--txt)}
+.plk-account button{border:0;background:transparent;color:var(--vio);font:inherit;font-weight:700;cursor:pointer;padding:4px}
+.plk-sso details{margin-top:10px;border-top:1px solid var(--line2);padding-top:10px}
+.plk-sso summary{cursor:pointer;font-weight:700;color:var(--txt)}
 """
 
 
@@ -90,6 +105,142 @@ def page(*, nonce: str, sitekey: str = SITEKEY) -> str:
     }}
   }};
   if (window.turnstile) window.onTurnstileLoad();
+  function showPool(message) {{
+    var el = document.getElementById("pool-cap");
+    if (el) el.textContent = message;
+  }}
+  async function csrf() {{
+    try {{
+      var r = await fetch("/api/v2/session", {{ credentials: "same-origin" }});
+      var d = await r.json();
+      return (d && d.csrf) || "";
+    }} catch (e) {{ return ""; }}
+  }}
+  function renderAccounts(items) {{
+    var box = document.getElementById("pool-accounts");
+    if (!box) return;
+    box.textContent = "";
+    (items || []).forEach(function (account) {{
+      var row = document.createElement("div");
+      row.className = "plk-account";
+      var info = document.createElement("div");
+      var name = document.createElement("strong");
+      name.textContent = account.alias;
+      var meta = document.createElement("span");
+      meta.textContent = "UID " + account.uid + " · nivel " + (account.nivel ?? "?") +
+        " · " + (account.region || "región desconocida");
+      info.appendChild(name); info.appendChild(meta);
+      var remove = document.createElement("button");
+      remove.type = "button"; remove.textContent = "Quitar";
+      remove.addEventListener("click", function () {{ removeAccount(account.alias); }});
+      row.appendChild(info); row.appendChild(remove);
+      box.appendChild(row);
+    }});
+  }}
+  async function loadPool() {{
+    try {{
+      var r = await fetch("/api/v1/public/like/pool/status", {{ credentials: "same-origin" }});
+      if (r.status === 401) {{ showPool("Inicia sesión para conectar tu cuenta."); return; }}
+      var d = await r.json();
+      if (!r.ok) {{ showPool("No se pudo leer la capacidad del pool."); return; }}
+      var text = "Cuentas activas: " + d.cuentas + " · Capacidad de hoy: " + d.capacidad;
+      if (d.vinculado) text += " · Tu cuenta: " + d.uid + " (" + d.region + ")";
+      else text += " · Vincula tu cuenta para aportar un like.";
+      showPool(text);
+      renderAccounts(d.accounts);
+    }} catch (e) {{ showPool("No se pudo conectar con el servidor."); }}
+  }}
+  async function removeAccount(alias) {{
+    var token = await csrf();
+    if (!token) return;
+    try {{
+      await fetch("/api/v1/public/like/pool/accounts/" + encodeURIComponent(alias), {{
+        method: "DELETE", credentials: "same-origin",
+        headers: {{ "X-CSRF-Token": token }}
+      }});
+      loadPool();
+    }} catch (e) {{}}
+  }}
+  var ssoGo = document.getElementById("sso-go");
+  if (ssoGo) ssoGo.addEventListener("click", async function () {{
+    var url = document.getElementById("sso-url").value.trim();
+    var out = document.getElementById("sso-out");
+    if (!url) {{ out.textContent = "Pega el callback completo."; return; }}
+    out.textContent = "Vinculando…";
+    var token = await csrf();
+    if (!token) {{ out.textContent = "Inicia sesión para vincular tu cuenta."; return; }}
+    try {{
+      var alias = document.getElementById("sso-alias").value.trim();
+      var r = await fetch("/api/v1/public/like/link/sso", {{
+        method: "POST", credentials: "same-origin",
+        headers: {{ "Content-Type": "application/json", "X-CSRF-Token": token }},
+        body: JSON.stringify(alias ? {{ url: url, alias: alias }} : {{ url: url }})
+      }});
+      var d = await r.json().catch(function () {{ return {{}}; }});
+      if (r.ok && d.ok) {{
+        out.textContent = "Cuenta vinculada: " + d.uid + " (" + d.region + ").";
+        loadPool();
+      }} else {{
+        var detail = d.detail || {{}};
+        out.textContent = "No se vinculó: " + (detail.error || ("HTTP " + r.status));
+      }}
+    }} catch (e) {{ out.textContent = "No se pudo conectar con el servidor."; }}
+  }});
+  var guestGo = document.getElementById("guest-go");
+  if (guestGo) guestGo.addEventListener("click", async function () {{
+    var uid = document.getElementById("guest-uid").value.trim();
+    var pw = document.getElementById("guest-pw").value;
+    var alias = document.getElementById("sso-alias").value.trim();
+    var out = document.getElementById("guest-out");
+    if (!uid || !pw) {{ out.textContent = "Escribe UID y contraseña."; return; }}
+    out.textContent = "Vinculando…";
+    var token = await csrf();
+    if (!token) {{ out.textContent = "Inicia sesión para vincular."; return; }}
+    try {{
+      var body = {{ uid: uid, password: pw }};
+      if (alias) body.alias = alias;
+      var r = await fetch("/api/v1/public/like/link/guest", {{
+        method: "POST", credentials: "same-origin",
+        headers: {{ "Content-Type": "application/json", "X-CSRF-Token": token }},
+        body: JSON.stringify(body)
+      }});
+      var d = await r.json().catch(function () {{ return {{}}; }});
+      if (r.ok && d.ok) {{
+        out.textContent = "Invitado vinculado: " + d.alias + " (UID " + d.uid + ", nivel " + (d.nivel ?? "?") + ").";
+        document.getElementById("guest-pw").value = "";
+        loadPool();
+      }} else {{
+        var detail = d.detail || {{}};
+        out.textContent = "No se vinculó: " + (detail.error || ("HTTP " + r.status));
+      }}
+    }} catch (e) {{ out.textContent = "No se pudo conectar con el servidor."; }}
+  }});
+  var poolGo = document.getElementById("pool-go");
+  if (poolGo) poolGo.addEventListener("click", async function () {{
+    var uid = document.getElementById("pool-uid").value.trim();
+    var want = parseInt(document.getElementById("pool-n").value || "1", 10);
+    var out = document.getElementById("pool-out");
+    if (!uid) {{ out.textContent = "Escribe el UID."; return; }}
+    out.textContent = "Encolando…";
+    var token = await csrf();
+    if (!token) {{ out.textContent = "Inicia sesión para pedir likes."; return; }}
+    try {{
+      var r = await fetch("/api/v1/public/like/pool/order", {{
+        method: "POST", credentials: "same-origin",
+        headers: {{ "Content-Type": "application/json", "X-CSRF-Token": token }},
+        body: JSON.stringify({{ uid: uid, objetivo: want }})
+      }});
+      var d = await r.json().catch(function () {{ return {{}}; }});
+      if (r.ok && d.ok) {{
+        out.textContent = "Pedido en cola #" + d.order_id + ". Capacidad del objetivo: " + d.capacidad_objetivo + ".";
+        loadPool();
+      }} else {{
+        var detail = d.detail || {{}};
+        out.textContent = "No se encoló: " + (detail.error || ("HTTP " + r.status));
+      }}
+    }} catch (e) {{ out.textContent = "No se pudo conectar con el servidor."; }}
+  }});
+  loadPool();
   form.addEventListener("submit", async function (event) {{
     event.preventDefault();
     if (!token) return;
@@ -150,6 +301,33 @@ def page(*, nonce: str, sitekey: str = SITEKEY) -> str:
         "<b>cuenta operadora</b> y puede agotarse: la respuesta es "
         "<b>limite_dia_alcanzado</b>. Si falta la credencial o el medidor, el "
         "envío queda cerrado y la página lo muestra; no se simula nada.</p>"
+        '<div class="plk-sso">'
+        '<h2>Conecta tu cuenta Garena</h2>'
+        '<ol>'
+        '<li>Entra a <a href="/sso/start" target="_blank" rel="noopener">conectar mi cuenta</a> e inicia con Facebook o Google.</li>'
+        '<li>Cuando el navegador diga "abrir gop100067", vuelve aquí y pega la barra de direcciones completa.</li>'
+        '<li>Listo: tu cuenta queda conectada. Ya puedes pedir likes a otros UID.</li>'
+        '</ol>'
+        '<p class="plk-note"><b>Un like por cuenta y perfil, por día.</b> '
+        '<b>Tu cuenta no puede recibir sus propios likes.</b></p>'
+        '<p class="plk-cap" id="pool-cap">Inicia sesión para ver las cuentas activas.</p>'
+        '<div class="plk-accounts" id="pool-accounts"></div>'
+        '<input id="sso-alias" autocomplete="off" placeholder="Nombre de la cuenta (opcional)">'
+        '<input id="sso-url" autocomplete="off" placeholder="Pega aquí el callback gop100067://auth/?code=...">'
+        '<button class="btn vio" id="sso-go" type="button">Vincular por SSO</button>'
+        '<p class="plk-out dim" id="sso-out" role="status" aria-live="polite"></p>'
+        '<details><summary>Vincular cuenta de invitado</summary>'
+        '<p class="plk-note">Usa UID y contraseña del invitado. No se guarda la contraseña.</p>'
+        '<input id="guest-uid" inputmode="numeric" pattern="[0-9]{5,14}" placeholder="UID del invitado">'
+        '<input id="guest-pw" type="password" autocomplete="current-password" placeholder="Contraseña del invitado">'
+        '<button class="btn vio" id="guest-go" type="button">Vincular invitado</button>'
+        '<p class="plk-out dim" id="guest-out" role="status" aria-live="polite"></p>'
+        '</details>'
+        '<div class="row"><input id="pool-uid" inputmode="numeric" pattern="[0-9]{5,14}" placeholder="UID a likear">'
+        '<input id="pool-n" type="number" min="1" max="1000" value="1" aria-label="Cantidad"></div>'
+        '<button class="btn vio" id="pool-go" type="button">Pedir likes</button>'
+        '<p class="plk-out dim" id="pool-out" role="status" aria-live="polite"></p>'
+        '</div>'
         '<form id="ff" class="authform" autocomplete="off">'
         '<div class="authgrid">'
         '<div class="field"><label for="uid">UID de Free Fire</label>'

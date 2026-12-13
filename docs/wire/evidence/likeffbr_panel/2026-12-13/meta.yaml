@@ -1,0 +1,9 @@
+status: 200
+http_status_check: 200
+http_status_like: 200
+region: BR
+operador: operador
+fecha: '2026-12-13T01:30:47.890591+00:00'
+sha256:
+  request.curl: b86fee7554c05597ee4c7856ae5beede6e09d5f23d5e1d8eb60d662d0099634b
+  response.txt: 403a635bacaca6d13340fc1065ef5077fe5f845fe7747eae0b799e6208767336

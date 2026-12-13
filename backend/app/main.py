@@ -3051,6 +3051,16 @@ def public_profile_page(
     )
 
 
+@app.get("/sso/start")
+def sso_start() -> RedirectResponse:
+    """Redirige al login de Garena; el callback se pega en /recibir-like."""
+    import secrets
+
+    from .guests import sso
+
+    return RedirectResponse(sso.auth_url(secrets.token_urlsafe(16)), status_code=302)
+
+
 @app.get("/recibir-like", response_class=HTMLResponse)
 def public_like_endpoint(request: Request) -> HTMLResponse:
     """Página pública del envío: el visitante resuelve su propio Turnstile.

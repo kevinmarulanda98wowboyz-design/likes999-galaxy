@@ -8,11 +8,16 @@ from typing import Any
 VALID_PROVENANCE = ("observado", "congelado", "probing", "pendiente", "descartado")
 VALID_AUTH = (
     "none",
+    # ADR-0011: credenciales del operador, no de un tercero.
+    "api_key",
+    "session_cookie",
     "firebase_idtoken",
     "firebase_idtoken_user",
     "supabase_jwt",
     "garena_code",
 )
+#: Valores que se guardan en el vault del operador.
+OPERATOR_AUTH = ("api_key", "session_cookie")
 VALID_TITULARIDAD = ("propietario", "operador", "tercero")
 Q = chr(39) + chr(34)
 

@@ -825,6 +825,41 @@ export type PublicLikeStatus = {
   mailer?: PublicLikeMailer;
 };
 
+export type GarenaPoolStatus = {
+  vinculado: boolean;
+  uid: string;
+  region: string;
+  cuentas: number;
+  cuentas_activas: number;
+  cuentas_usuario: number;
+  capacidad: number;
+  capacidad_hoy: number;
+  capacidad_objetivo: number;
+  limite_diario: number;
+  sospechosas: number;
+  aliases: string[];
+  accounts: GarenaPoolAccount[];
+};
+
+export type GarenaPoolAccount = {
+  alias: string;
+  uid: string;
+  nivel: number | null;
+  region: string;
+  status: string;
+};
+
+export type GarenaPoolOrder = {
+  ok: boolean;
+  order_id: number;
+  estado: string;
+  objetivo: number;
+  disponibles: number;
+  cuentas: number;
+  capacidad: number;
+  capacidad_objetivo: number;
+};
+
 export type BoostResult = {
   accepted: boolean;
   uid: string;
@@ -1016,6 +1051,39 @@ export const api = {
     apiRequest<{ ok: boolean; vinculado: boolean; provider: string }>(
       "/api/v1/public/like/link/google",
       { ...json({ id_token }), root: true }
+    ),
+  garenaPoolStatus: () =>
+    apiRequest<GarenaPoolStatus>("/api/v1/public/like/pool/status", { root: true }),
+  garenaPoolLink: (url: string, alias = "") =>
+    apiRequest<{
+      ok: boolean;
+      vinculado: boolean;
+      uid: string;
+      region: string;
+      alias: string;
+      nivel: number | null;
+    }>(
+      "/api/v1/public/like/link/sso",
+      { ...json(alias ? { url, alias } : { url }), root: true }
+    ),
+  garenaPoolGuest: (body: { uid: string; password: string; alias?: string }) =>
+    apiRequest<{
+      ok: boolean;
+      vinculado: boolean;
+      uid: string;
+      region: string;
+      alias: string;
+      nivel: number | null;
+    }>("/api/v1/public/like/link/guest", { ...json(body), root: true }),
+  garenaPoolDelete: (alias: string) =>
+    apiRequest<{ ok: boolean; alias: string }>(
+      `/api/v1/public/like/pool/accounts/${encodeURIComponent(alias)}`,
+      { method: "DELETE", root: true }
+    ),
+  garenaPoolOrder: (body: { uid: string; objetivo: number }) =>
+    apiRequest<GarenaPoolOrder>(
+      "/api/v1/public/like/pool/order",
+      { ...json(body), root: true }
     ),
   rewardedAdAvailability: () => apiRequest<RewardedAdAvailability>("/ads/rewarded/availability"),
   rewardedAdSession: () => apiRequest<RewardedAdSession>("/ads/rewarded/session", json({ csrf_token: getCsrf() })),

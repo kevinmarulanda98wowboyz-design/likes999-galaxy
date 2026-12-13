@@ -14,7 +14,7 @@ from app.guests.proto.like_profile_pb2 import LikeProfile
 KEY = bytes(range(16))
 IV = bytes(range(16, 32))
 NOW = dt.datetime(2023, 11, 14, 22, 13, 20, tzinfo=dt.timezone.utc)
-VECTOR = "393dd0a8f14674a03069dbd92e758ee88e7f21f66d014881746a2feb0e783043"
+VECTOR = "a2f21d6236e9556774eaecefe9bfead1"
 POOL_KEY = base64.b64encode(b"k" * 32).decode()
 
 
@@ -57,8 +57,7 @@ def test_the_round_trip_recovers_the_message():
     payload = cipher.like_payload("123", "BR", count=2, now=NOW, key=KEY, iv=IV)
     message = LikeProfile()
     message.ParseFromString(cipher.decrypt_cbc(payload, KEY, IV))
-    assert (message.uid, message.region, message.count) == ("123", "BR", 2)
-    assert message.timestamp == 1700000000000
+    assert (message.uid, message.region, message.count) == (123, "BR", 2)
 
 
 def test_without_keys_it_fails_closed_and_opens_no_socket(monkeypatch, tmp_path):
@@ -101,7 +100,7 @@ def test_a_cifrado_endpoint_sends_bytes_not_json(monkeypatch, tmp_path):
     assert seen["type"].startswith("application/octet-stream")
     message = LikeProfile()
     message.ParseFromString(cipher.decrypt_cbc(seen["content"], KEY, IV))
-    assert (message.uid, message.region) == ("123", "BR")
+    assert (message.uid, message.region) == (123, "BR")
 
 
 def test_a_json_endpoint_still_sends_json(monkeypatch, tmp_path):
@@ -120,10 +119,9 @@ def test_a_json_endpoint_still_sends_json(monkeypatch, tmp_path):
     assert seen["type"].startswith("application/json")
 
 
-def test_two_payloads_differ_because_of_the_timestamp():
-    later = NOW + dt.timedelta(seconds=1)
-    first = cipher.like_payload("123", "BR", now=NOW, key=KEY, iv=IV)
-    second = cipher.like_payload("123", "BR", now=later, key=KEY, iv=IV)
+def test_count_changes_the_payload():
+    first = cipher.like_payload("123", "BR", count=1, now=NOW, key=KEY, iv=IV)
+    second = cipher.like_payload("123", "BR", count=2, now=NOW, key=KEY, iv=IV)
     assert first != second
 
 

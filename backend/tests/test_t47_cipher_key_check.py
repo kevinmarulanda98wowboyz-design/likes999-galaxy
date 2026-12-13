@@ -77,7 +77,7 @@ def test_a_message_without_uid_is_not_valid(tmp_path, checker, capsys):
 
     # El constructor de cipher exige uid; aquí se arma el mensaje a mano para
     # probar el caso "parsea pero no trae destino".
-    plaintext = LikeProfile(uid="", region="BR", timestamp=1, count=1).SerializeToString()
+    plaintext = LikeProfile(uid=0, region="BR", count=1).SerializeToString()
     path = tmp_path / "sin_uid.bin"
     path.write_bytes(cipher.encrypt_cbc(plaintext, KEY, IV))
     code = checker.main(["--fixture", str(path), "--key", KEY.hex(), "--iv", IV.hex()])

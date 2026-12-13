@@ -49,6 +49,343 @@ function errorMessage(error: unknown): string {
   return message;
 }
 
+function GarenaPoolCard() {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["garena-pool-status"],
+    queryFn: api.garenaPoolStatus,
+    retry: false
+  });
+  const [callback, setCallback] = useState("");
+  const [alias, setAlias] = useState("");
+  const [guestUid, setGuestUid] = useState("");
+  const [guestPassword, setGuestPassword] = useState("");
+  const [uid, setUid] = useState("");
+  const [want, setWant] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [showLink, setShowLink] = useState(false);
+
+  const linked = Boolean(data?.vinculado);
+  const maxPerTarget = Math.max(0, data?.capacidad_objetivo ?? 0);
+
+  async function vincular() {
+    const value = callback.trim();
+    if (!value) {
+      setError("Pega el callback completo de Garena.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api.garenaPoolLink(value, alias.trim());
+      setCallback("");
+      setAlias("");
+      setShowLink(false);
+      await queryClient.invalidateQueries({ queryKey: ["garena-pool-status"] });
+      toast.push(
+        `Cuenta ${result.alias} (UID ${result.uid}, nivel ${result.nivel ?? "?"}) vinculada.`,
+        "success"
+      );
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function vincularGuest() {
+    if (!guestUid.trim() || !guestPassword) {
+      setError("Escribe UID y contraseña del invitado.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api.garenaPoolGuest({
+        uid: guestUid.trim(),
+        password: guestPassword,
+        alias: alias.trim() || undefined
+      });
+      setGuestUid("");
+      setGuestPassword("");
+      setAlias("");
+      setShowLink(false);
+      await queryClient.invalidateQueries({ queryKey: ["garena-pool-status"] });
+      toast.push(
+        `Invitado ${result.alias} (UID ${result.uid}, nivel ${result.nivel ?? "?"}) vinculado.`,
+        "success"
+      );
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function quitar(accountAlias: string) {
+    setBusy(true);
+    setError("");
+    try {
+      await api.garenaPoolDelete(accountAlias);
+      await queryClient.invalidateQueries({ queryKey: ["garena-pool-status"] });
+      toast.push(`Cuenta ${accountAlias} retirada del pool.`, "success");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function pedir() {
+    const target = uid.trim();
+    if (!target) {
+      setError("Escribe el UID que recibirá los likes.");
+      return;
+    }
+    if (maxPerTarget < 1) {
+      setError("No hay cuentas disponibles para este objetivo hoy.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api.garenaPoolOrder({
+        uid: target,
+        objetivo: Math.max(1, Math.min(want, maxPerTarget))
+      });
+      setUid("");
+      await queryClient.invalidateQueries({ queryKey: ["garena-pool-status"] });
+      toast.push(
+        `Pedido #${result.order_id} en cola. Capacidad del objetivo: ${result.capacidad_objetivo}.`,
+        "info"
+      );
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <GriidCard className={styles.card} data-testid="garena-pool-card">
+        <GriidSkeleton height={140} />
+      </GriidCard>
+    );
+  }
+
+  if (isError || !data) {
+    return (
+      <GriidCard className={styles.card} data-testid="garena-pool-card">
+        <div className={styles.cardHead}>
+          <h2>Likes por pool</h2>
+          <GriidBadge tone="danger">Sin estado</GriidBadge>
+        </div>
+        <p className={styles.hint}>No se pudo consultar la capacidad del pool.</p>
+        <GriidButton variant="secondary" size="sm" onClick={() => void refetch()}>
+          Reintentar
+        </GriidButton>
+      </GriidCard>
+    );
+  }
+
+  return (
+    <GriidCard className={styles.card} data-testid="garena-pool-card">
+      <div className={styles.cardHead}>
+        <h2>Likes por pool</h2>
+        <GriidBadge tone={linked ? "gold" : "neutral"}>
+          {linked ? `${data.cuentas_usuario} cuenta(s)` : "Sin vincular"}
+        </GriidBadge>
+      </div>
+      <p className={styles.hint}>
+        Un like por cuenta y perfil, por día. Tu cuenta no puede recibir sus
+        propios likes.
+      </p>
+
+      <div className={styles.poolGrid}>
+        <div className={styles.poolStat}>
+          <span>Cuentas activas</span>
+          <strong>{data.cuentas}</strong>
+        </div>
+        <div className={styles.poolStat}>
+          <span>Capacidad hoy</span>
+          <strong>{data.capacidad}</strong>
+        </div>
+      </div>
+
+      {linked ? (
+        <p className={styles.hint}>
+          Cuenta vinculada: {data.uid} ({data.region || "región desconocida"}).
+          {data.sospechosas > 0
+            ? ` ${data.sospechosas} cuenta(s) sospechosa(s) fuera de capacidad.`
+            : ""}
+        </p>
+      ) : null}
+
+      {data.accounts.length > 0 ? (
+        <div className={styles.poolAccounts}>
+          {data.accounts.map((account) => (
+            <div key={account.alias} className={styles.poolAccount}>
+              <div className={styles.poolAccountInfo}>
+                <strong>{account.alias}</strong>
+                <span>
+                  UID {account.uid} · nivel {account.nivel ?? "?"} ·{" "}
+                  {account.region || "región desconocida"} · {account.status}
+                </span>
+              </div>
+              <button
+                type="button"
+                className={styles.poolRemove}
+                disabled={busy}
+                onClick={() => void quitar(account.alias)}
+              >
+                Quitar
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {!linked || showLink ? (
+        <>
+          <ol className={styles.steps}>
+            <li>
+              Entra a{" "}
+              <a href="/sso/start" target="_blank" rel="noopener noreferrer">
+                conectar mi cuenta
+              </a>{" "}
+              e inicia con Facebook o Google.
+            </li>
+            <li>
+              Cuando el navegador diga “abrir gop100067”, vuelve aquí y pega la
+              barra de direcciones completa.
+            </li>
+            <li>Listo: tu cuenta queda conectada. Ya puedes pedir likes a otros UID.</li>
+          </ol>
+          <label className={styles.field}>
+            <span>Nombre de la cuenta (opcional)</span>
+            <input
+              className={styles.input}
+              autoComplete="off"
+              placeholder="Ej. cuenta-1"
+              value={alias}
+              onChange={(event) => setAlias(event.target.value)}
+            />
+          </label>
+          <label className={styles.field}>
+            <span>Callback de Garena</span>
+            <input
+              className={styles.input}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="gop100067://auth/?code=..."
+              value={callback}
+              onChange={(event) => setCallback(event.target.value)}
+            />
+          </label>
+          <div className={styles.poolActions}>
+            <GriidButton loading={busy} disabled={!callback.trim()} onClick={() => void vincular()}>
+              Vincular por SSO
+            </GriidButton>
+            {linked ? (
+              <GriidButton variant="ghost" size="sm" onClick={() => setShowLink(false)}>
+                Cancelar
+              </GriidButton>
+            ) : null}
+          </div>
+
+          <details className={styles.providerCard}>
+            <summary>
+              <strong>Vincular cuenta de invitado</strong>
+            </summary>
+            <p className={styles.hint}>
+              Usa el UID y la contraseña del invitado. No se guarda la
+              contraseña; solo la sesión cifrada.
+            </p>
+            <label className={styles.field}>
+              <span>UID del invitado</span>
+              <input
+                className={styles.input}
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="off"
+                value={guestUid}
+                onChange={(event) => setGuestUid(event.target.value.replace(/\D/g, ""))}
+              />
+            </label>
+            <label className={styles.field}>
+              <span>Contraseña del invitado</span>
+              <input
+                className={styles.input}
+                type="password"
+                autoComplete="current-password"
+                value={guestPassword}
+                onChange={(event) => setGuestPassword(event.target.value)}
+              />
+            </label>
+            <GriidButton
+              variant="secondary"
+              loading={busy}
+              disabled={!guestUid.trim() || !guestPassword}
+              onClick={() => void vincularGuest()}
+            >
+              Vincular invitado
+            </GriidButton>
+          </details>
+        </>
+      ) : (
+        <>
+          <label className={styles.field}>
+            <span>UID de tu perfil</span>
+            <input
+              className={styles.input}
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="off"
+              placeholder="UID que recibirá los likes"
+              value={uid}
+              onChange={(event) => setUid(event.target.value.replace(/\D/g, ""))}
+            />
+          </label>
+          <label className={styles.field}>
+            <span>Cantidad (máx. {maxPerTarget})</span>
+            <input
+              className={styles.input}
+              type="number"
+              min={1}
+              max={Math.max(1, maxPerTarget)}
+              value={want}
+              onChange={(event) => setWant(Math.max(1, Number(event.target.value) || 1))}
+            />
+          </label>
+          <GriidButton
+            loading={busy}
+            disabled={!uid.trim() || maxPerTarget < 1}
+            onClick={() => void pedir()}
+          >
+            Pedir likes
+          </GriidButton>
+          <p className={styles.hint}>
+            Se entregan hasta {Math.min(want, maxPerTarget)} en esta pasada.
+            Capacidad por objetivo: {maxPerTarget} cuenta(s).
+          </p>
+          <GriidButton variant="ghost" size="sm" onClick={() => setShowLink(true)}>
+            Vincular otra cuenta
+          </GriidButton>
+        </>
+      )}
+
+      {error ? (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      ) : null}
+    </GriidCard>
+  );
+}
+
 function PublicLikeCard() {
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -475,6 +812,8 @@ export function BoostPage() {
             los límites los decide el servidor.
           </p>
         </header>
+
+        <GarenaPoolCard />
 
         <PublicLikeCard />
 

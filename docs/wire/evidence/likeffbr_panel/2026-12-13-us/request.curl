@@ -1,0 +1,6 @@
+curl -sS -X POST \
+  https://likeff.com.br/painel/autolike/novo \
+  -H 'Cookie: <REDACTADO>' \
+  -H 'Origin: https://likeff.com.br' \
+  -H 'Referer: https://likeff.com.br/painel/autolike' \
+  --data-raw 'uid=449151906&regiao=US&_csrf=<REDACTADO>'

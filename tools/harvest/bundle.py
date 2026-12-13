@@ -63,6 +63,7 @@ PROVIDER_BY_HOST = {
     "likesffx.com": "likesffx",
     "likeff.app": "likeff",
     "likeff.com": "likeff",
+    "likeff.com.br": "likeffbr",
     "lalcekeemliomyugxfvx.supabase.co": "likeff",
 }
 

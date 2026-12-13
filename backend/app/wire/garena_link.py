@@ -1,0 +1,307 @@
+"""Vinculación Garena: callback -> code -> token -> JWT de juego.
+
+Acepta dos formas de callback:
+
+* ``gop100067://auth/?code=...`` (o el JSON de ``format=json``): canje directo
+  del code contra ``100067.connect.garena.com``.
+* ``https://auth.garena.com/universal/oauth/facebook#access_token=...&state=...``:
+  completa el intercambio de Facebook y usa el ``redirect_uri`` que viaja en
+  ``state``.
+
+El code es de un solo uso. Este módulo no lo registra ni lo persiste. La sesión
+resultante se guarda cifrada por ``UserCreds``; aquí solo se devuelve.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+import urllib.parse
+from dataclasses import asdict, dataclass
+import httpx
+
+from ..guests import garena, login, oauth, register, sso
+
+APP_ID = "100067"
+DEFAULT_REDIRECT = "gop100067://auth/"
+FACEBOOK_EXCHANGE_URL = "https://auth.garena.com/oauth/token/facebook/exchange"
+TOKEN_URL = "https://100067.connect.garena.com/oauth/token"
+#: client_secret público del cliente Free Fire 100067. Se puede sobrescribir
+#: con GARENA_CLIENT_SECRET; no es una credencial de usuario.
+PUBLIC_CLIENT_SECRET = (
+    "2ee44819e9b4598845141067b281621874d0d5d7af9d8f7e00c1e54715b7d1e3"
+)
+TIMEOUT = 30.0
+
+
+class GarenaLinkError(RuntimeError):
+    code = "sso_invalido"
+
+
+class GarenaLinkConfigError(GarenaLinkError):
+    code = "sso_no_configurado"
+
+
+class GarenaLinkRejected(GarenaLinkError):
+    code = "sso_rechazado"
+
+
+@dataclass
+class GarenaSession:
+    access_token: str
+    refresh_token: str
+    open_id: str
+    uid: str
+    platform: str
+    jwt: str
+    server_url: str
+    region: str
+    platform_type: str
+    open_id_type: str = "1"
+
+    def to_store(self) -> str:
+        return json.dumps(asdict(self), separators=(",", ":"))
+
+    @classmethod
+    def from_store(cls, raw: str) -> "GarenaSession":
+        data = json.loads(raw)
+        if not isinstance(data, dict):
+            raise ValueError("sesion garena invalida")
+        return cls(
+            access_token=str(data.get("access_token") or ""),
+            refresh_token=str(data.get("refresh_token") or ""),
+            open_id=str(data.get("open_id") or ""),
+            uid=str(data.get("uid") or ""),
+            platform=str(data.get("platform") or ""),
+            jwt=str(data.get("jwt") or ""),
+            server_url=str(data.get("server_url") or ""),
+            region=str(data.get("region") or "").upper(),
+            platform_type=str(data.get("platform_type") or data.get("platform") or ""),
+            open_id_type=str(data.get("open_id_type") or "1"),
+        )
+
+
+def _secret() -> str:
+    return str(os.environ.get("GARENA_CLIENT_SECRET") or PUBLIC_CLIENT_SECRET).strip()
+
+
+def _post_form(url: str, form: dict[str, str], headers: dict[str, str] | None = None) -> dict:
+    try:
+        response = httpx.post(
+            url,
+            data=form,
+            headers={
+                "Accept": "application/json",
+                "Content-Type": "application/x-www-form-urlencoded",
+                "User-Agent": "likes999-sso/1",
+                **(headers or {}),
+            },
+            timeout=TIMEOUT,
+        )
+    except httpx.HTTPError as exc:
+        raise GarenaLinkError("proveedor_no_disponible") from exc
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    if response.status_code != 200:
+        code = str(payload.get("error") or payload.get("msg") or "sso_rechazado")
+        raise GarenaLinkRejected(code)
+    return payload
+
+
+def _facebook_code(raw: str) -> tuple[str, str]:
+    parsed = urllib.parse.urlsplit(raw)
+    fragment = urllib.parse.parse_qs(parsed.fragment)
+    access_token = str((fragment.get("access_token") or [""])[0]).strip()
+    state = str((fragment.get("state") or [""])[0]).strip()
+    if not access_token or not state:
+        raise GarenaLinkError("facebook_sin_token")
+    _, _, encoded = state.partition("-")
+    params = urllib.parse.parse_qs(encoded)
+    redirect = str((params.get("redirect_uri") or [""])[0]).strip()
+    client_id = str((params.get("client_id") or [APP_ID])[0]).strip()
+    if not redirect:
+        raise GarenaLinkError("facebook_sin_redirect")
+    payload = _post_form(
+        FACEBOOK_EXCHANGE_URL,
+        {
+            "redirect_uri": redirect,
+            "response_type": "code",
+            "facebook_access_token": access_token,
+            "client_id": client_id,
+            "format": "json",
+            "id": str(int(time.time() * 1000)),
+        },
+        headers={
+            "Origin": "https://auth.garena.com",
+            "Referer": "https://auth.garena.com/universal/oauth/facebook",
+        },
+    )
+    code = str(payload.get("code") or "").strip()
+    if not code:
+        raise GarenaLinkRejected(str(payload.get("error") or "facebook_sin_code"))
+    return code, redirect
+
+
+def _redirect_from(raw: str) -> str:
+    if raw.startswith("{"):
+        return DEFAULT_REDIRECT
+    parsed = urllib.parse.urlsplit(raw)
+    if parsed.scheme and parsed.netloc:
+        return f"{parsed.scheme}://{parsed.netloc}{parsed.path or '/'}"
+    return DEFAULT_REDIRECT
+
+
+def _exchange_code(code: str, redirect: str) -> dict:
+    return _post_form(
+        TOKEN_URL,
+        {
+            "grant_type": "authorization_code",
+            "code": code,
+            "client_id": APP_ID,
+            "app_id": APP_ID,
+            "client_secret": _secret(),
+            "redirect_uri": redirect,
+        },
+        headers={"User-Agent": "GarenaMSDK/4.0.19P9(Android 13;en;US;)"},
+    )
+
+
+def link_from_callback(raw: str) -> GarenaSession:
+    """Canjea el callback pegado por el usuario y devuelve la sesión de juego."""
+    value = str(raw or "").strip()
+    if not value:
+        raise GarenaLinkError("callback_vacio")
+    parsed = urllib.parse.urlsplit(value)
+    if parsed.hostname == "auth.garena.com" and "/oauth/facebook" in parsed.path:
+        code, redirect = _facebook_code(value)
+    else:
+        try:
+            code = sso.extract_code(value)
+        except ValueError as exc:
+            raise GarenaLinkError("code_ausente") from exc
+        redirect = _redirect_from(value)
+    tokens = _exchange_code(code, redirect)
+    access = str(tokens.get("access_token") or "").strip()
+    open_id = str(tokens.get("open_id") or "").strip()
+    if not access or not open_id:
+        raise GarenaLinkRejected("token_incompleto")
+    platform = str(tokens.get("platform") or "1").strip()
+    try:
+        session = garena.GarenaClient().major_login(
+            open_id=open_id,
+            login_token=access,
+            access_token=access,
+            open_id_type="1",
+            platform_type=platform,
+        )
+    except login.LoginConfigError as exc:
+        raise GarenaLinkConfigError(str(exc)) from exc
+    except login.LoginError as exc:
+        raise GarenaLinkRejected(str(exc)) from exc
+    return GarenaSession(
+        access_token=access,
+        refresh_token=str(tokens.get("refresh_token") or ""),
+        open_id=open_id,
+        uid=str(session.account_id or ""),
+        platform=platform,
+        jwt=str(session.token or ""),
+        server_url=str(session.server_url or ""),
+        region=str(session.lock_region or "").upper(),
+        platform_type=platform,
+    )
+
+
+def profile_meta(session: GarenaSession) -> tuple[int | None, str]:
+    """Lee nivel y región del propio perfil. Si falla, no bloquea el vínculo."""
+    if not session.uid or not session.jwt or not session.region:
+        return None, session.region
+    client = garena.GarenaClient()
+    if session.server_url:
+        client.base_url = session.server_url
+    try:
+        response = client.read_profile(
+            session.uid, session.region, access_token=session.jwt
+        )
+    except Exception:
+        return None, session.region
+    level = register.decode_level(response.raw)
+    region = register.decode_region(response.raw)
+    if region:
+        session.region = region
+    return level, session.region
+
+
+def link_guest(uid: str, password: str) -> GarenaSession:
+    """Vincula un invitado con uid+password (sin Facebook/Google)."""
+    value = str(uid or "").strip()
+    secret = str(password or "")
+    if not value.isdigit() or not secret:
+        raise GarenaLinkError("guest_credenciales_invalidas")
+    try:
+        token = oauth.grant_token(uid=value, password=secret)
+    except oauth.OAuthConfigError as exc:
+        raise GarenaLinkConfigError(str(exc)) from exc
+    except oauth.OAuthError as exc:
+        raise GarenaLinkRejected(str(exc)) from exc
+    try:
+        session = garena.GarenaClient().major_login(
+            open_id=token.open_id,
+            login_token=token.access_token,
+            access_token=token.access_token,
+            open_id_type="1",
+            platform_type="1",
+        )
+    except login.LoginConfigError as exc:
+        raise GarenaLinkConfigError(str(exc)) from exc
+    except login.LoginError as exc:
+        raise GarenaLinkRejected(str(exc)) from exc
+    return GarenaSession(
+        access_token=token.access_token,
+        refresh_token=token.refresh_token,
+        open_id=token.open_id,
+        uid=str(session.account_id or value),
+        platform="1",
+        jwt=str(session.token or ""),
+        server_url=str(session.server_url or ""),
+        region=str(session.lock_region or "").upper(),
+        platform_type="1",
+    )
+
+
+def refresh_session(session: GarenaSession) -> GarenaSession:
+    """Rehace el MajorLogin con el access token guardado."""
+    try:
+        fresh = garena.GarenaClient().major_login(
+            open_id=session.open_id,
+            login_token=session.access_token,
+            access_token=session.access_token,
+            open_id_type=session.open_id_type or "1",
+            platform_type=session.platform_type or session.platform or "1",
+        )
+    except login.LoginConfigError as exc:
+        raise GarenaLinkConfigError(str(exc)) from exc
+    except login.LoginError as exc:
+        raise GarenaLinkRejected(str(exc)) from exc
+    session.jwt = str(fresh.token or "")
+    session.server_url = str(fresh.server_url or session.server_url)
+    session.region = str(fresh.lock_region or session.region).upper()
+    session.uid = str(fresh.account_id or session.uid)
+    return session
+
+
+__all__ = [
+    "APP_ID",
+    "GarenaLinkConfigError",
+    "GarenaLinkError",
+    "GarenaLinkRejected",
+    "GarenaSession",
+    "link_from_callback",
+    "link_guest",
+    "profile_meta",
+    "refresh_session",
+]

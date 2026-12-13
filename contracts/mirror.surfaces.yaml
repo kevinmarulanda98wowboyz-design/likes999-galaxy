@@ -42,3 +42,30 @@ superficies:
     region_soportada: [US, BR, SAC, NA]
     # Turnstile se aporta por envío desde el navegador; la CLI puede sembrarlo.
     requiere: [LIKESFFX_SUPABASE_ANON_KEY, LIKESFFX_REFRESH_TOKEN]
+  - nombre: likeffbr_panel
+    procedencia: pendiente
+    habilitado_cobro: false
+    host: likeff.com.br
+    metodo: POST
+    url: https://likeff.com.br/painel/autolike/novo
+    auth: session_cookie
+    titularidad: operador
+    evidencia: []
+    limite_dia: 1
+    region_soportada: [BR]
+    requiere: [LIKESFFBR_SESSION_COOKIE]
+    notas: "ADR-0011; form observado: _csrf, uid, regiao; acepta TOKEN_FFBR"
+  - nombre: likeffbr
+    procedencia: probing
+    habilitado_cobro: false
+    host: likeff.com.br
+    metodo: GET
+    url: https://likeff.com.br/v1/like
+    # o session_cookie si la vía 2 (panel autenticado) funciona
+    auth: api_key
+    titularidad: operador
+    evidencia: []
+    limite_dia: 200
+    region_soportada: [BR, US, SAC, NA]
+    requiere: [LIKESFFBR_API_KEY]
+    notas: "Contrato publico /v1; la clave lk_ de un plan activo vive en el vault"

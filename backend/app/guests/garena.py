@@ -539,6 +539,7 @@ class GarenaClient:
         login_token: str,
         access_token: str = "",
         open_id_type: str | None = None,
+        platform_type: str | None = None,
     ) -> "login.LoginSession":
         """MajorLogin: cambia ``login_token`` por un JWT de sesión.
 
@@ -546,6 +547,10 @@ class GarenaClient:
         :meth:`_call`. 401/403 son credenciales; 408/425/429/5xx son
         transitorios (nunca queman la cuenta); ``SignError`` es de firma
         (host-wide). Un endpoint ``login`` pendiente es ``LoginConfigError``.
+
+        ``open_id_type`` identifica el proveedor del ``open_id``; ``platform_type``
+        es el campo de plataforma del cliente (77/99). En SSO suelen coincidir,
+        pero no siempre: Facebook usa ``3`` en ambos.
         """
         from . import login
 
@@ -555,15 +560,19 @@ class GarenaClient:
             raise login.LoginConfigError(f"endpoint login no usable: {exc}") from exc
 
         type_value = str(open_id_type or login.PLATFORM_VALUE)
+        platform_value = str(platform_type or type_value)
         body = login.build_login_request(
-            open_id=open_id, login_token=login_token, open_id_type=type_value
+            open_id=open_id,
+            login_token=login_token,
+            open_id_type=type_value,
+            platform_type=platform_value,
         )
         values = {
             "open_id": str(open_id),
             "open_id_type": type_value,
             "login_token": str(login_token),
-            login.PLATFORM_MARKER: type_value,
-            "origin_platform_type": type_value,
+            login.PLATFORM_MARKER: platform_value,
+            "origin_platform_type": platform_value,
             "access_token": access_token or login_token,
         }
         url = f"{ep.host.rstrip('/')}{ep.path}"

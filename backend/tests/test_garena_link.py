@@ -1,0 +1,107 @@
+"""Canje del callback sin red: code directo y callback de Facebook."""
+
+from __future__ import annotations
+
+import urllib.parse
+
+from app.guests import garena, login
+from app.wire import garena_link
+
+
+def _fake_login(monkeypatch):
+    def major_login(self, **kwargs):
+        assert kwargs["open_id"] == "open"
+        assert kwargs["open_id_type"] == "1"
+        assert kwargs["platform_type"] == "3"
+        return login.LoginSession(
+            token="jwt",
+            server_url="https://client.us.freefiremobile.com",
+            account_id="8587184740",
+            lock_region="US",
+        )
+
+    monkeypatch.setattr(garena.GarenaClient, "major_login", major_login)
+
+
+def test_code_callback_exchanges_and_builds_session(monkeypatch):
+    calls: list[tuple[str, dict]] = []
+
+    def post(url, form, headers=None):
+        calls.append((url, form))
+        return {"access_token": "access", "open_id": "open", "platform": "3"}
+
+    _fake_login(monkeypatch)
+    monkeypatch.setattr(garena_link, "_post_form", post)
+    session = garena_link.link_from_callback("gop100067://auth/?code=abc")
+    assert session.uid == "8587184740"
+    assert session.region == "US"
+    assert session.platform_type == "3"
+    assert calls[0][0] == garena_link.TOKEN_URL
+    assert calls[0][1]["code"] == "abc"
+    assert calls[0][1]["redirect_uri"] == "gop100067://auth/"
+
+
+def test_facebook_callback_uses_state_redirect(monkeypatch):
+    calls: list[tuple[str, dict]] = []
+    redirect = "https://api.ff.garena.co.id/auth/auth/callback_n?site=1"
+    state = "fb_state-" + urllib.parse.urlencode(
+        {"redirect_uri": redirect, "client_id": "100067"}
+    )
+
+    def post(url, form, headers=None):
+        calls.append((url, form))
+        if url == garena_link.FACEBOOK_EXCHANGE_URL:
+            assert form["facebook_access_token"] == "fb-token"
+            assert form["redirect_uri"] == redirect
+            return {"code": "garena-code"}
+        return {"access_token": "access", "open_id": "open", "platform": "3"}
+
+    _fake_login(monkeypatch)
+    monkeypatch.setattr(garena_link, "_post_form", post)
+    raw = (
+        "https://auth.garena.com/universal/oauth/facebook"
+        f"#access_token=fb-token&state={urllib.parse.quote(state)}"
+    )
+    session = garena_link.link_from_callback(raw)
+    assert session.uid == "8587184740"
+    assert calls[0][0] == garena_link.FACEBOOK_EXCHANGE_URL
+    assert calls[1][1]["redirect_uri"] == redirect
+    assert calls[1][1]["code"] == "garena-code"
+
+
+def test_decode_level_and_region_from_basic_info():
+    from app.guests import register
+
+    basic = register.encode_fields({1: [8587184740], 5: [b"US"], 6: [57]})
+    raw = register.encode_fields({1: [basic]})
+    assert register.decode_level(raw) == 57
+    assert register.decode_region(raw) == "US"
+
+
+def test_guest_link_uses_uid_password_and_platform_one(monkeypatch):
+    class Token:
+        access_token = "guest-access"
+        refresh_token = "guest-refresh"
+        open_id = "guest-open"
+
+    def grant_token(**kwargs):
+        assert kwargs == {"uid": "123456789", "password": "pw"}
+        return Token()
+
+    def major_login(self, **kwargs):
+        assert kwargs["open_id"] == "guest-open"
+        assert kwargs["platform_type"] == "1"
+        return login.LoginSession(
+            token="guest-jwt",
+            server_url="https://client.us.freefiremobile.com",
+            account_id="123456789",
+            lock_region="US",
+        )
+
+    monkeypatch.setattr(garena_link.oauth, "grant_token", grant_token)
+    monkeypatch.setattr(garena.GarenaClient, "major_login", major_login)
+    session = garena_link.link_guest("123456789", "pw")
+    assert session.uid == "123456789"
+    assert session.jwt == "guest-jwt"
+    assert session.platform_type == "1"
+    assert session.refresh_token == "guest-refresh"

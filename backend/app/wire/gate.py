@@ -18,6 +18,19 @@ class AuthVault(Protocol):
 
     def expired(self, auth: str, surface: str) -> bool: ...
 
+    def needs_relink(self, auth: str, surface: str) -> bool: ...
+
+
+def _needs_relink(vault: AuthVault | None, surface: SurfaceContract) -> bool:
+    """ADR-0011: una cookie caducada pide re-vincular, no un error opaco."""
+    check = getattr(vault, "needs_relink", None)
+    if check is None:
+        return False
+    try:
+        return bool(check(surface.auth, surface.name))
+    except Exception:
+        return False
+
 
 @dataclass(frozen=True)
 class ChargeDecision:
@@ -57,7 +70,11 @@ def allow_dispatch(
     if quota.remaining(quota_key(surface.name, account), surface.limite_dia) == 0:
         return ChargeDecision(False, "limite_dia_alcanzado")
     if surface.auth != "none":
-        if vault is None or not vault.valid(surface.auth, surface.name):
+        if vault is None:
+            return ChargeDecision(False, "sin_auth")
+        if _needs_relink(vault, surface):
+            return ChargeDecision(False, "needs_relink")
+        if not vault.valid(surface.auth, surface.name):
             return ChargeDecision(False, "sin_auth")
         if vault.expired(surface.auth, surface.name):
             return ChargeDecision(False, "token_caducado")
@@ -119,7 +136,11 @@ def evaluate_charge_gate(
     if not surface.billing_enabled:
         return ChargeDecision(False, "cobro_deshabilitado")
     if surface.auth != "none":
-        if vault is None or not vault.valid(surface.auth, surface.name):
+        if vault is None:
+            return ChargeDecision(False, "sin_auth")
+        if _needs_relink(vault, surface):
+            return ChargeDecision(False, "needs_relink")
+        if not vault.valid(surface.auth, surface.name):
             return ChargeDecision(False, "sin_auth")
         if vault.expired(surface.auth, surface.name):
             return ChargeDecision(False, "token_caducado")

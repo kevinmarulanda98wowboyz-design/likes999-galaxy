@@ -116,15 +116,18 @@ def build_message(
     count: int = 1,
     now: dt.datetime | None = None,
 ) -> bytes:
+    """Mensaje LikeProfile con UID entero.
+
+    ``timestamp`` queda fuera del mensaje: el layout verificado solo lleva
+    uid/region/count. ``now`` se conserva por compatibilidad de la API.
+    """
     uid = str(target_uid or "").strip()
     reg = str(region or "").strip().upper()
     if not uid or not reg:
         raise ValueError("uid y region son obligatorios")
     if int(count) < 1:
         raise ValueError("count debe ser >= 1")
-    moment = now or dt.datetime.now(dt.timezone.utc)
-    millis = int(moment.timestamp() * 1000)
-    message = LikeProfile(uid=uid, region=reg, timestamp=millis, count=int(count))
+    message = LikeProfile(uid=int(uid), region=reg, count=int(count))
     return message.SerializeToString()
 
 

@@ -24,6 +24,59 @@ se usan sus variables de `.env.example`. Sin medidor Garena
 (`GARENA_MAIN_KEY`/`GARENA_MAIN_IV`) el comando falla cerrado y no envía. La API equivalente es
 `POST /api/providers/tiers/route` con `{uid, region, operation_id, mode?, surface?}`.
 
+## Captura autenticada de panel (ADR-0011)
+
+Una cookie de sesión del operador es una credencial del operador, no de un
+tercero. Se guarda cifrada en el vault, con permisos `0600`, y se usa para
+capturar el backend de un panel. `auth: session_cookie` y `auth: api_key` son
+valores válidos del contrato. Un `GET` de lectura es libre; el envío real se
+limita a uno por prueba.
+
+**Orden obligatorio:** vía 1 (clave `lk_`, 30 s) → vía 3 (`--map`, no gasta) →
+vía 2 (cookie) **solo si el mapa muestra un endpoint de like interno**. Con el
+mapa en mano se actualiza el contrato y no se discute la ruta.
+
+```bash
+# Vía 3: descubrir rutas del panel con un cookies.txt del operador
+python tools/harvest/panel.py --cookies ~/.panel.cookies \
+  --base https://likeff.com.br --page /painel/autolike --map
+
+# Guardar la cookie (nunca en el repo; el vault cifra el valor y lo deja 0600)
+python tools/panel_capture.py --surface likeffbr_panel \
+  --vault /data/wire/vault.json --store-cookie \
+  --cookie-file ~/.panel.cookies --ttl 3600
+
+# Varias lecturas y UN envío de prueba con la ruta observada
+python tools/panel_capture.py --surface likeffbr_panel \
+  --vault /data/wire/vault.json \
+  --get /painel/autolike \
+  --csrf-page /painel/autolike \
+  --send /painel/autolike/novo \
+  --form uid=<UID_PROPIO> --form regiao=BR
+```
+
+`likeff.com.br` usa un `_csrf` oculto en el formulario, no una cookie
+`XSRF-TOKEN`. `--csrf-page` hace un `GET` libre, extrae ese campo y lo añade al
+cuerpo del `POST`. Si el panel usara `XSRF-TOKEN`, la CLI lo extrae de la cookie
+y lo URL-decodea; también se acepta `--csrf` o `--csrf-file`. El token se
+redacta en la evidencia.
+
+`tools/harvest/panel.py --replay` también hace una sola petición y exige
+`--allow-send` para métodos que no sean `GET`. Si la ruta observada difiere de
+la del contrato, se actualiza `contracts/` antes de promover.
+
+`--dry-run` muestra las rutas sin abrir red. Si la sesión caducó o murió porque
+se entró desde otro dispositivo, el comando responde `needs_relink` y hay que
+volver a entrar en el panel y guardar una cookie nueva; no se reintenta a
+ciegas. Un `409` es el cooldown de 24 h por UID: no significa que la vía esté
+rota. No se automatiza el login de Google del panel con cookies de Google; la
+cookie de sesión es suficiente y es menos frágil. `likeff.com.br` no es
+`likeff.com`: no se mezclan contratos.
+
+La captura escribe `request.curl` y `response.txt` redactados en
+`docs/wire/evidence/<superficie>/<fecha>/`; nunca guarda la cookie. Si el panel
+y `/v1` divergen, manda la ruta del contrato.
+
 ## Pipeline integrado, KeyPool y ventanas
 
 El router principal (`TierRegistry.route` → `WirePipeline.dispatch`) aplica en

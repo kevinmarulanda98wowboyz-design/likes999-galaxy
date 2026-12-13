@@ -7,7 +7,13 @@ import unittest
 from pathlib import Path
 
 from backend.app.wire.keypool import KeyPool
-from tools.harvest.bundle import harvest, import_to_keypool, masked_report, write_report
+from tools.harvest.bundle import (
+    harvest,
+    import_to_keypool,
+    masked_report,
+    provider_for,
+    write_report,
+)
 
 ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.012345678901234567890123456789"
 FIREBASE = "AIza" + "a" * 35
@@ -25,6 +31,10 @@ JS = (
 
 
 class BundleTests(unittest.TestCase):
+    def test_likeff_br_is_not_likeff_com(self) -> None:
+        self.assertEqual(provider_for("https://likeff.com.br"), "likeffbr")
+        self.assertEqual(provider_for("https://likeff.com"), "likeff")
+
     def test_harvest_extracts_public_constants_without_network(self) -> None:
         def fake_fetch(url: str) -> tuple[int, str]:
             if url.endswith("/assets/app.js"):

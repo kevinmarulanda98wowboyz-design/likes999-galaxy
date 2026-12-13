@@ -25,6 +25,24 @@
           "region_soportada": {
             "type": "array",
             "items": { "type": "string", "minLength": 2 }
+          },
+          "auth": {
+            "type": "string",
+            "enum": [
+              "none",
+              "api_key",
+              "session_cookie",
+              "firebase_idtoken",
+              "firebase_idtoken_user",
+              "supabase_jwt",
+              "garena_code"
+            ],
+            "default": "none"
+          },
+          "titularidad": {
+            "type": "string",
+            "enum": ["propietario", "operador", "tercero"],
+            "default": "tercero"
           }
         },
         "additionalProperties": true

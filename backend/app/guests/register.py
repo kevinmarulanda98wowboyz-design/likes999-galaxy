@@ -96,6 +96,42 @@ def decode_likes(raw: bytes) -> int | None:
     return None
 
 
+def _basic_info(raw: bytes) -> dict[int, list[int | bytes]] | None:
+    if not raw:
+        return None
+    for offset in range(0, min(len(raw), 160)):
+        try:
+            fields = decode_fields(raw[offset:])
+        except ValueError:
+            continue
+        basic = fields.get(1)
+        if not basic or not isinstance(basic[0], (bytes, bytearray)):
+            continue
+        try:
+            return decode_fields(bytes(basic[0]))
+        except ValueError:
+            continue
+    return None
+
+
+def decode_level(raw: bytes) -> int | None:
+    """Nivel de la cuenta: campo 6 de la info basica (campo 1)."""
+    inner = _basic_info(raw)
+    level = inner.get(6) if inner else None
+    if level and isinstance(level[0], int):
+        return int(level[0])
+    return None
+
+
+def decode_region(raw: bytes) -> str:
+    """Region declarada en el perfil: campo 5 de la info basica."""
+    inner = _basic_info(raw)
+    region = inner.get(5) if inner else None
+    if region and isinstance(region[0], (bytes, bytearray)):
+        return bytes(region[0]).decode("utf-8", "ignore").upper()
+    return ""
+
+
 def encode_fields(fields: dict[int, list[int | bytes]]) -> bytes:
     out = bytearray()
     for field in sorted(fields):

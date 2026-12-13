@@ -263,6 +263,18 @@ rechaza, con razón.
   un cupo gratuito. Evaluación y sondas en
   `docs/wire/evidence/likeffbr/2026-12-13/README.md`; queda pendiente de la
   clave y de decidir el plan.
+- ADR-0011 (2026-12-13) autoriza **probar** el backend del panel con la cookie
+  del operador: `auth: session_cookie` es válido en el contrato, los `GET` de
+  lectura son libres y el envío se limita a uno por prueba. La cookie vive
+  cifrada en el vault con permisos `0600`; un `401` produce `needs_relink` y no
+  se reintenta a ciegas. Si el panel usa CSRF, sin `X-XSRF-TOKEN` el `POST` da
+  `419`. Un `409` es el cooldown de 24 h por UID, no una vía rota. Orden:
+  vía 1 (clave `lk_`, 30 s) → vía 3 (`--map`, no gasta) → vía 2 (cookie) solo
+  si el mapa muestra un endpoint de like interno. No se automatiza el login de
+  Google del panel con cookies de Google. `likeff.com.br` ≠ `likeff.com`. El
+  plan de pago sigue siendo necesario para producción, no para la captura. Ver
+  `docs/adr/ADR-0011-captura-autenticada-panel.md` y
+  `tools/panel_capture.py`.
 
 ## Limitaciones conocidas (2026-12-12)
 

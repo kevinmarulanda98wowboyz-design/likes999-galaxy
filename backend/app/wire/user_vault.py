@@ -31,13 +31,17 @@ _SCHEMA = """
 CREATE TABLE IF NOT EXISTS wire_user_creds (
     user_id     TEXT NOT NULL,
     provider    TEXT NOT NULL,
+    alias       TEXT NOT NULL DEFAULT 'default',
     refresh_enc BLOB NOT NULL,
     status      TEXT NOT NULL DEFAULT 'activo',
+    garena_uid  TEXT,
+    nivel       INTEGER,
+    region      TEXT,
     created_at  INTEGER NOT NULL,
     last_used   INTEGER,
     failures    INTEGER NOT NULL DEFAULT 0,
     last_error  TEXT NOT NULL DEFAULT '',
-    PRIMARY KEY (user_id, provider)
+    PRIMARY KEY (user_id, provider, alias)
 )
 """
 
@@ -95,6 +99,7 @@ class UserCreds:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as db, db:
             db.execute(_SCHEMA)
+            self._migrate_alias(db)
         try:
             os.chmod(self.path, 0o600)
         except OSError:
@@ -103,6 +108,31 @@ class UserCreds:
     @classmethod
     def from_env(cls) -> "UserCreds":
         return cls()
+
+    @staticmethod
+    def _migrate_alias(db: sqlite3.Connection) -> None:
+        columns = {str(row["name"]) for row in db.execute("PRAGMA table_info(wire_user_creds)")}
+        if "alias" not in columns:
+            db.execute("ALTER TABLE wire_user_creds RENAME TO wire_user_creds_old")
+            db.execute(_SCHEMA)
+            db.execute(
+                "INSERT INTO wire_user_creds"
+                "(user_id,provider,alias,refresh_enc,status,garena_uid,nivel,region,"
+                "created_at,last_used,failures,last_error)"
+                " SELECT user_id,provider,'default',refresh_enc,status,NULL,NULL,NULL,"
+                "created_at,last_used,failures,last_error FROM wire_user_creds_old"
+            )
+            db.execute("DROP TABLE wire_user_creds_old")
+            return
+        for name, ddl in (
+            ("garena_uid", "TEXT"),
+            ("nivel", "INTEGER"),
+            ("region", "TEXT"),
+        ):
+            if name not in columns:
+                db.execute(f"ALTER TABLE wire_user_creds ADD COLUMN {name} {ddl}")
+        db.execute("UPDATE OR IGNORE wire_user_creds SET alias='default' WHERE alias=''")
+        db.execute("DELETE FROM wire_user_creds WHERE alias=''")
 
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.path, timeout=5, check_same_thread=False)
@@ -118,33 +148,54 @@ class UserCreds:
         raw = value.encode("ascii") if isinstance(value, str) else value
         return self._fernet.decrypt(raw).decode("utf-8")
 
-    def put(self, user_id: str | int, provider: str, refresh: str) -> None:
+    @staticmethod
+    def _alias(value: str | None) -> str:
+        return str(value or "").strip() or "default"
+
+    def put(
+        self,
+        user_id: str | int,
+        provider: str,
+        refresh: str,
+        alias: str = "default",
+        *,
+        uid: str = "",
+        nivel: int | None = None,
+        region: str = "",
+    ) -> None:
         token = str(refresh or "").strip()
         if not token:
             raise ValueError("refresh obligatorio")
+        name = self._alias(alias)
         with self._write_lock, closing(self._connect()) as db, db:
             db.execute(
                 "INSERT INTO wire_user_creds"
-                "(user_id,provider,refresh_enc,status,created_at,last_used,failures,last_error)"
-                " VALUES(?,?,?,?,?,NULL,0,'')"
-                " ON CONFLICT(user_id,provider) DO UPDATE SET"
+                "(user_id,provider,alias,refresh_enc,status,garena_uid,nivel,region,"
+                "created_at,last_used,failures,last_error)"
+                " VALUES(?,?,?,?,?,?,?,?,?,NULL,0,'')"
+                " ON CONFLICT(user_id,provider,alias) DO UPDATE SET"
                 " refresh_enc=excluded.refresh_enc, status='activo',"
-                " failures=0, last_error=''",
+                " garena_uid=excluded.garena_uid, nivel=excluded.nivel,"
+                " region=excluded.region, failures=0, last_error=''",
                 (
                     str(user_id),
                     str(provider),
+                    name,
                     self._enc(token),
                     STATUS_ACTIVE,
+                    str(uid or ""),
+                    nivel,
+                    str(region or "").upper(),
                     int(time.time()),
                 ),
             )
 
-    def get(self, user_id: str | int, provider: str) -> str | None:
+    def get(self, user_id: str | int, provider: str, alias: str = "") -> str | None:
         with closing(self._connect()) as db:
             row = db.execute(
                 "SELECT refresh_enc,status FROM wire_user_creds"
-                " WHERE user_id=? AND provider=?",
-                (str(user_id), str(provider)),
+                " WHERE user_id=? AND provider=? AND alias=?",
+                (str(user_id), str(provider), self._alias(alias)),
             ).fetchone()
         if row is None or str(row["status"]) != STATUS_ACTIVE:
             return None
@@ -153,12 +204,12 @@ class UserCreds:
         except (InvalidToken, ValueError, TypeError):
             return None
 
-    def status(self, user_id: str | int, provider: str) -> str:
+    def status(self, user_id: str | int, provider: str, alias: str = "") -> str:
         with closing(self._connect()) as db:
             row = db.execute(
                 "SELECT refresh_enc,status FROM wire_user_creds"
-                " WHERE user_id=? AND provider=?",
-                (str(user_id), str(provider)),
+                " WHERE user_id=? AND provider=? AND alias=?",
+                (str(user_id), str(provider), self._alias(alias)),
             ).fetchone()
         if row is None:
             return "sin_cuenta"
@@ -168,11 +219,17 @@ class UserCreds:
         try:
             self._dec(row["refresh_enc"])
         except (InvalidToken, ValueError, TypeError):
-            self.mark(user_id, provider, STATUS_RELINK)
+            self.mark(user_id, provider, STATUS_RELINK, alias=alias)
             return STATUS_RELINK
         return STATUS_ACTIVE
 
-    def rotate(self, user_id: str | int, provider: str, new_refresh: str) -> None:
+    def rotate(
+        self,
+        user_id: str | int,
+        provider: str,
+        new_refresh: str,
+        alias: str = "",
+    ) -> None:
         token = str(new_refresh or "").strip()
         if not token:
             return
@@ -180,30 +237,37 @@ class UserCreds:
             db.execute(
                 "UPDATE wire_user_creds SET refresh_enc=?, last_used=?,"
                 " failures=0, last_error='', status='activo'"
-                " WHERE user_id=? AND provider=?",
+                " WHERE user_id=? AND provider=? AND alias=?",
                 (
                     self._enc(token),
                     int(time.time()),
                     str(user_id),
                     str(provider),
+                    self._alias(alias),
                 ),
             )
 
-    def touch(self, user_id: str | int, provider: str) -> None:
+    def touch(self, user_id: str | int, provider: str, alias: str = "") -> None:
         with self._write_lock, closing(self._connect()) as db, db:
             db.execute(
                 "UPDATE wire_user_creds SET last_used=?, failures=0,"
                 " last_error='', status='activo'"
-                " WHERE user_id=? AND provider=?",
-                (int(time.time()), str(user_id), str(provider)),
+                " WHERE user_id=? AND provider=? AND alias=?",
+                (int(time.time()), str(user_id), str(provider), self._alias(alias)),
             )
 
-    def fail(self, user_id: str | int, provider: str, error: str = "") -> str:
+    def fail(
+        self,
+        user_id: str | int,
+        provider: str,
+        error: str = "",
+        alias: str = "",
+    ) -> str:
         with self._write_lock, closing(self._connect()) as db, db:
             row = db.execute(
                 "SELECT failures,status FROM wire_user_creds"
-                " WHERE user_id=? AND provider=?",
-                (str(user_id), str(provider)),
+                " WHERE user_id=? AND provider=? AND alias=?",
+                (str(user_id), str(provider), self._alias(alias)),
             ).fetchone()
             if row is None:
                 return "sin_cuenta"
@@ -211,39 +275,153 @@ class UserCreds:
             status = STATUS_RELINK if failures >= 2 else str(row["status"])
             db.execute(
                 "UPDATE wire_user_creds SET failures=?, last_error=?, status=?"
-                " WHERE user_id=? AND provider=?",
+                " WHERE user_id=? AND provider=? AND alias=?",
                 (
                     failures,
                     str(error or "")[:240],
                     status,
                     str(user_id),
                     str(provider),
+                    self._alias(alias),
                 ),
             )
             return status
 
-    def mark(self, user_id: str | int, provider: str, status: str) -> None:
+    def mark(
+        self,
+        user_id: str | int,
+        provider: str,
+        status: str,
+        alias: str = "",
+    ) -> None:
         with self._write_lock, closing(self._connect()) as db, db:
             db.execute(
-                "UPDATE wire_user_creds SET status=? WHERE user_id=? AND provider=?",
-                (str(status), str(user_id), str(provider)),
+                "UPDATE wire_user_creds SET status=?"
+                " WHERE user_id=? AND provider=? AND alias=?",
+                (str(status), str(user_id), str(provider), self._alias(alias)),
             )
 
-    def has(self, user_id: str | int, provider: str) -> bool:
-        return self.status(user_id, provider) == STATUS_ACTIVE and self.get(
-            user_id, provider
+    def has(self, user_id: str | int, provider: str, alias: str = "") -> bool:
+        return self.status(user_id, provider, alias=alias) == STATUS_ACTIVE and self.get(
+            user_id, provider, alias=alias
         ) is not None
 
-    def delete(self, user_id: str | int, provider: str) -> None:
+    def list_active_accounts(self, provider: str) -> list[dict]:
+        """Sesiones activas con uid, nivel y región, sin exponer el token en logs."""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT user_id,alias,refresh_enc,garena_uid,nivel,region"
+                " FROM wire_user_creds WHERE provider=? AND status=?"
+                " ORDER BY user_id,alias",
+                (str(provider), STATUS_ACTIVE),
+            ).fetchall()
+        out: list[dict] = []
+        for row in rows:
+            try:
+                out.append(
+                    {
+                        "user_id": str(row["user_id"]),
+                        "alias": str(row["alias"]),
+                        "token": self._dec(row["refresh_enc"]),
+                        "uid": str(row["garena_uid"] or ""),
+                        "nivel": int(row["nivel"]) if row["nivel"] is not None else None,
+                        "region": str(row["region"] or "").upper(),
+                    }
+                )
+            except (InvalidToken, ValueError, TypeError):
+                continue
+        return out
+
+    def list_user_accounts(self, user_id: str | int, provider: str) -> list[dict]:
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT user_id,alias,refresh_enc,garena_uid,nivel,region"
+                " FROM wire_user_creds"
+                " WHERE user_id=? AND provider=? AND status=? ORDER BY alias",
+                (str(user_id), str(provider), STATUS_ACTIVE),
+            ).fetchall()
+        out: list[dict] = []
+        for row in rows:
+            try:
+                out.append(
+                    {
+                        "user_id": str(row["user_id"]),
+                        "alias": str(row["alias"]),
+                        "token": self._dec(row["refresh_enc"]),
+                        "uid": str(row["garena_uid"] or ""),
+                        "nivel": int(row["nivel"]) if row["nivel"] is not None else None,
+                        "region": str(row["region"] or "").upper(),
+                    }
+                )
+            except (InvalidToken, ValueError, TypeError):
+                continue
+        return out
+
+    def list_active(self, provider: str) -> list[tuple[str, str]]:
+        """Devuelve ``(user_id, valor_descifrado)`` de las cuentas activas."""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT user_id,refresh_enc FROM wire_user_creds"
+                " WHERE provider=? AND status=? ORDER BY user_id,alias",
+                (str(provider), STATUS_ACTIVE),
+            ).fetchall()
+        out: list[tuple[str, str]] = []
+        for row in rows:
+            try:
+                out.append((str(row["user_id"]), self._dec(row["refresh_enc"])))
+            except (InvalidToken, ValueError, TypeError):
+                continue
+        return out
+
+    def list_active_aliases(self, provider: str) -> list[tuple[str, str, str]]:
+        """Sesiones activas: ``(user_id, alias, valor_descifrado)``."""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT user_id,alias,refresh_enc FROM wire_user_creds"
+                " WHERE provider=? AND status=? ORDER BY user_id,alias",
+                (str(provider), STATUS_ACTIVE),
+            ).fetchall()
+        out: list[tuple[str, str, str]] = []
+        for row in rows:
+            try:
+                out.append(
+                    (
+                        str(row["user_id"]),
+                        str(row["alias"]),
+                        self._dec(row["refresh_enc"]),
+                    )
+                )
+            except (InvalidToken, ValueError, TypeError):
+                continue
+        return out
+
+    def list_user(self, user_id: str | int, provider: str) -> list[tuple[str, str]]:
+        """Sesiones activas de un usuario: ``(alias, valor_descifrado)``."""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT alias,refresh_enc FROM wire_user_creds"
+                " WHERE user_id=? AND provider=? AND status=? ORDER BY alias",
+                (str(user_id), str(provider), STATUS_ACTIVE),
+            ).fetchall()
+        out: list[tuple[str, str]] = []
+        for row in rows:
+            try:
+                out.append((str(row["alias"]), self._dec(row["refresh_enc"])))
+            except (InvalidToken, ValueError, TypeError):
+                continue
+        return out
+
+    def delete(self, user_id: str | int, provider: str, alias: str = "") -> None:
         with self._write_lock, closing(self._connect()) as db, db:
             db.execute(
-                "DELETE FROM wire_user_creds WHERE user_id=? AND provider=?",
-                (str(user_id), str(provider)),
+                "DELETE FROM wire_user_creds"
+                " WHERE user_id=? AND provider=? AND alias=?",
+                (str(user_id), str(provider), self._alias(alias)),
             )
 
     @contextmanager
-    def lock(self, user_id: str | int, provider: str) -> Iterator[None]:
-        key = f"{user_id}:{provider}"
+    def lock(self, user_id: str | int, provider: str, alias: str = "") -> Iterator[None]:
+        key = f"{user_id}:{provider}:{self._alias(alias)}"
         with self._locks_guard:
             lock = self._locks.setdefault(key, threading.Lock())
         with lock:

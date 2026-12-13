@@ -1,0 +1,474 @@
+"""Pool de likes Garena: una cuenta aporta un like por objetivo y día.
+
+Reglas:
+* un par ``(cuenta, objetivo)`` se usa una vez por día;
+* cada cuenta tiene un tope de objetivos distintos por día;
+* una cuenta que devuelve ``+0`` dos veces queda ``sospechosa``;
+* el like solo se marca si el contador sube, nunca por un ``200``;
+* la región sale de ``lock_region`` de la sesión, no del pedido.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import os
+import sqlite3
+import threading
+import time
+from contextlib import closing
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable
+
+from ..guests import garena, register
+from .garena_link import GarenaSession, refresh_session
+from .user_vault import UserCreds
+
+DEFAULT_DB = "/data/wire/like_pool.db"
+DEFAULT_DAILY_CAP = 20
+PAUSE_SECONDS = 3.0
+
+_run_lock = threading.Lock()
+
+
+class LikePoolError(RuntimeError):
+    code = "like_pool_error"
+
+
+@dataclass
+class PoolSession:
+    user_id: str
+    garena: GarenaSession
+    alias: str = ""
+    nivel: int | None = None
+
+    @property
+    def uid(self) -> str:
+        return str(self.garena.uid or "").strip()
+
+    @property
+    def region(self) -> str:
+        return str(self.garena.region or "").strip().upper()
+
+
+@dataclass
+class LikeOutcome:
+    ok: bool
+    delta: int | None
+    reason: str = ""
+
+
+def db_path(path: str | Path | None = None) -> Path:
+    raw = str(path or os.environ.get("LIKES999_LIKE_POOL_DB") or DEFAULT_DB)
+    return Path(raw).expanduser()
+
+
+def _connect(path: str | Path | None = None) -> sqlite3.Connection:
+    target = db_path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(str(target), timeout=30)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA journal_mode=WAL")
+    db.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS like_pairs (
+          dia TEXT NOT NULL,
+          sender_uid TEXT NOT NULL,
+          target_uid TEXT NOT NULL,
+          PRIMARY KEY (dia, sender_uid, target_uid)
+        );
+        CREATE TABLE IF NOT EXISTS like_orders (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id TEXT NOT NULL,
+          target_uid TEXT NOT NULL,
+          region TEXT NOT NULL DEFAULT '',
+          objetivo INTEGER NOT NULL,
+          entregados INTEGER NOT NULL DEFAULT 0,
+          estado TEXT NOT NULL DEFAULT 'cola',
+          creado INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS sender_daily (
+          dia TEXT NOT NULL,
+          uid TEXT NOT NULL,
+          objetivos INTEGER NOT NULL DEFAULT 0,
+          fallos INTEGER NOT NULL DEFAULT 0,
+          sospechosa INTEGER NOT NULL DEFAULT 0,
+          PRIMARY KEY (dia, uid)
+        );
+        """
+    )
+    return db
+
+
+def enqueue_order(
+    user_id: str | int,
+    target_uid: str,
+    objetivo: int,
+    *,
+    region: str = "",
+    path: str | Path | None = None,
+) -> int:
+    target = str(target_uid or "").strip()
+    if not target.isdigit():
+        raise LikePoolError("uid_invalido")
+    want = max(1, min(int(objetivo), 1000))
+    with closing(_connect(path)) as db, db:
+        cur = db.execute(
+            "INSERT INTO like_orders(user_id,target_uid,region,objetivo,creado)"
+            " VALUES(?,?,?,?,?)",
+            (str(user_id), target, str(region or "").upper(), want, int(time.time())),
+        )
+        return int(cur.lastrowid)
+
+
+def daily_cap() -> int:
+    raw = str(os.environ.get("LIKES999_LIKE_DAILY_CAP", DEFAULT_DAILY_CAP)).strip()
+    try:
+        return max(1, int(raw))
+    except ValueError:
+        return DEFAULT_DAILY_CAP
+
+
+def load_sessions(creds: UserCreds) -> list[PoolSession]:
+    out: list[PoolSession] = []
+    accounts = getattr(creds, "list_active_accounts", None)
+    if accounts is not None:
+        entries = [
+            {
+                "user_id": item["user_id"],
+                "alias": item["alias"],
+                "token": item["token"],
+                "uid": item.get("uid", ""),
+                "nivel": item.get("nivel"),
+                "region": item.get("region", ""),
+            }
+            for item in accounts("garena")
+        ]
+    else:
+        entries = [
+            {"user_id": user_id, "alias": "", "token": raw, "uid": "", "nivel": None, "region": ""}
+            for user_id, raw in creds.list_active("garena")
+        ]
+    for item in entries:
+        try:
+            session = GarenaSession.from_store(item["token"])
+        except (ValueError, TypeError):
+            continue
+        if item["region"] and not session.region:
+            session.region = str(item["region"]).upper()
+        nivel = item.get("nivel")
+        if nivel is not None and int(nivel) < 8:
+            continue
+        if session.uid and session.jwt:
+            out.append(
+                PoolSession(
+                    user_id=item["user_id"],
+                    garena=session,
+                    alias=item["alias"],
+                    nivel=nivel,
+                )
+            )
+    return out
+
+
+def user_sessions(creds: UserCreds, user_id: str | int) -> list[PoolSession]:
+    out: list[PoolSession] = []
+    accounts = getattr(creds, "list_user_accounts", None)
+    if accounts is not None:
+        entries = accounts(user_id, "garena")
+    else:
+        entries = [
+            {"alias": alias, "token": raw, "nivel": None, "region": ""}
+            for alias, raw in creds.list_user(user_id, "garena")
+        ]
+    for item in entries:
+        try:
+            session = GarenaSession.from_store(item["token"])
+        except (ValueError, TypeError):
+            continue
+        if item.get("region") and not session.region:
+            session.region = str(item["region"]).upper()
+        if session.uid and session.jwt:
+            out.append(
+                PoolSession(
+                    user_id=str(user_id),
+                    garena=session,
+                    alias=item["alias"],
+                    nivel=item.get("nivel"),
+                )
+            )
+    return out
+
+
+def available_for_target(
+    creds: UserCreds,
+    target: str,
+    *,
+    path: str | Path | None = None,
+    day: str | None = None,
+) -> dict:
+    """Cuenta cuántas sesiones pueden likear hoy a ``target`` y por qué no."""
+    sessions = load_sessions(creds)
+    dia = day or dt.datetime.now(dt.timezone.utc).date().isoformat()
+    cap = daily_cap()
+    out = {
+        "disponibles": 0,
+        "auto_like": 0,
+        "par_usado": 0,
+        "sospechosas": 0,
+        "cap": 0,
+        "cuentas": len(sessions),
+    }
+    with closing(_connect(path)) as db:
+        for session in sessions:
+            if session.uid == target:
+                out["auto_like"] += 1
+                continue
+            if _pair_used(db, dia, session.uid, target):
+                out["par_usado"] += 1
+                continue
+            row = _sender_row(db, dia, session.uid)
+            if int(row["sospechosa"] or 0):
+                out["sospechosas"] += 1
+                continue
+            if int(row["objetivos"] or 0) >= cap:
+                out["cap"] += 1
+                continue
+            out["disponibles"] += 1
+    return out
+
+
+def capacity(
+    creds: UserCreds | None = None,
+    *,
+    path: str | Path | None = None,
+    day: str | None = None,
+) -> dict:
+    vault = creds or UserCreds.from_env()
+    sessions = load_sessions(vault)
+    dia = day or dt.datetime.now(dt.timezone.utc).date().isoformat()
+    with closing(_connect(path)) as db:
+        rows = db.execute(
+            "SELECT uid FROM sender_daily WHERE dia=? AND sospechosa=1", (dia,)
+        ).fetchall()
+    suspicious = {str(row["uid"]) for row in rows}
+    active = [session for session in sessions if session.uid not in suspicious]
+    cap = daily_cap()
+    return {
+        "cuentas": len(active),
+        "cuentas_activas": len(active),
+        "limite_diario": cap,
+        "capacidad": len(active) * cap,
+        "capacidad_hoy": len(active) * cap,
+        "capacidad_objetivo": len(active),
+        "sospechosas": len(sessions) - len(active),
+    }
+
+
+class RealSender:
+    """Envía y mide con el JWT guardado; refresca una vez si recibe 401."""
+
+    def __init__(self, creds: UserCreds | None = None) -> None:
+        self.creds = creds
+
+    def _client(self, session: PoolSession) -> garena.GarenaClient:
+        client = garena.GarenaClient()
+        if session.garena.server_url:
+            client.base_url = session.garena.server_url
+        return client
+
+    def _read(self, client: garena.GarenaClient, target: str, region: str, jwt: str) -> int | None:
+        response = client.read_profile(target, region, access_token=jwt)
+        return register.decode_likes(getattr(response, "raw", b""))
+
+    def _persist(self, session: PoolSession) -> None:
+        if self.creds is not None:
+            self.creds.put(
+                session.user_id,
+                "garena",
+                session.garena.to_store(),
+                alias=session.alias,
+                uid=session.uid,
+                nivel=session.nivel,
+                region=session.region,
+            )
+
+    def _touch(self, session: PoolSession) -> None:
+        if self.creds is not None:
+            self.creds.touch(session.user_id, "garena", alias=session.alias)
+
+    def _fail(self, session: PoolSession, reason: str) -> None:
+        if self.creds is not None:
+            self.creds.fail(session.user_id, "garena", reason, alias=session.alias)
+
+    def send(self, session: PoolSession, target: str, region: str) -> LikeOutcome:
+        if not session.uid or session.uid == target:
+            return LikeOutcome(False, None, "auto_like")
+        if not region:
+            return LikeOutcome(False, None, "region_desconocida")
+        if not session.garena.jwt:
+            try:
+                refresh_session(session.garena)
+                self._persist(session)
+            except Exception as exc:
+                return LikeOutcome(False, None, type(exc).__name__)
+        client = self._client(session)
+        try:
+            before = self._read(client, target, region, session.garena.jwt)
+            if before is None:
+                return LikeOutcome(False, None, "perfil_no_encontrado")
+            client.send_like(session.garena.jwt, target, region)
+            after = self._read(client, target, region, session.garena.jwt)
+            if after is None:
+                return LikeOutcome(False, None, "sin_lectura")
+            delta = after - before
+            if delta == 1:
+                self._touch(session)
+            return LikeOutcome(delta == 1, delta, "ok" if delta == 1 else "sin_delta")
+        except garena.GarenaAuthError:
+            try:
+                refresh_session(session.garena)
+                self._persist(session)
+                client = self._client(session)
+                before = self._read(client, target, region, session.garena.jwt)
+                if before is None:
+                    return LikeOutcome(False, None, "perfil_no_encontrado")
+                client.send_like(session.garena.jwt, target, region)
+                after = self._read(client, target, region, session.garena.jwt)
+                if after is None:
+                    return LikeOutcome(False, None, "sin_lectura")
+                delta = after - before
+                if delta == 1:
+                    self._touch(session)
+                return LikeOutcome(delta == 1, delta, "ok" if delta == 1 else "sin_delta")
+            except Exception as exc:
+                self._fail(session, "auth_401")
+                return LikeOutcome(False, None, type(exc).__name__)
+        except Exception as exc:
+            return LikeOutcome(False, None, type(exc).__name__)
+
+
+def _pair_used(db: sqlite3.Connection, dia: str, sender: str, target: str) -> bool:
+    return (
+        db.execute(
+            "SELECT 1 FROM like_pairs WHERE dia=? AND sender_uid=? AND target_uid=?",
+            (dia, sender, target),
+        ).fetchone()
+        is not None
+    )
+
+
+def _sender_row(db: sqlite3.Connection, dia: str, uid: str) -> sqlite3.Row:
+    db.execute(
+        "INSERT OR IGNORE INTO sender_daily(dia,uid) VALUES(?,?)", (dia, uid)
+    )
+    return db.execute(
+        "SELECT objetivos,fallos,sospechosa FROM sender_daily WHERE dia=? AND uid=?",
+        (dia, uid),
+    ).fetchone()
+
+
+def _mark_pair(db: sqlite3.Connection, dia: str, sender: str, target: str) -> None:
+    db.execute(
+        "INSERT OR IGNORE INTO like_pairs(dia,sender_uid,target_uid) VALUES(?,?,?)",
+        (dia, sender, target),
+    )
+    db.execute(
+        "UPDATE sender_daily SET objetivos=objetivos+1, fallos=0"
+        " WHERE dia=? AND uid=?",
+        (dia, sender),
+    )
+
+
+def _mark_failure(db: sqlite3.Connection, dia: str, uid: str) -> None:
+    _sender_row(db, dia, uid)
+    db.execute(
+        "UPDATE sender_daily SET fallos=fallos+1,"
+        " sospechosa=CASE WHEN fallos+1>=2 THEN 1 ELSE sospechosa END"
+        " WHERE dia=? AND uid=?",
+        (dia, uid),
+    )
+
+
+def run_pool(
+    *,
+    creds: UserCreds | None = None,
+    sender: Callable[[PoolSession, str, str], LikeOutcome] | None = None,
+    sleep: Callable[[float], None] = time.sleep,
+    pause: float = PAUSE_SECONDS,
+    day: str | None = None,
+    path: str | Path | None = None,
+) -> dict:
+    """Procesa las órdenes en cola. Serializa ejecuciones en este proceso."""
+    with _run_lock:
+        vault = creds or UserCreds.from_env()
+        sessions = load_sessions(vault)
+        send = sender or RealSender(vault).send
+        dia = day or dt.datetime.now(dt.timezone.utc).date().isoformat()
+        cap = daily_cap()
+        stats = {"dia": dia, "ordenes": 0, "entregados": 0, "parciales": 0, "saltados": 0}
+        with closing(_connect(path)) as db, db:
+            orders = db.execute(
+                "SELECT * FROM like_orders WHERE estado='cola' ORDER BY creado,id"
+            ).fetchall()
+            for order in orders:
+                stats["ordenes"] += 1
+                target = str(order["target_uid"])
+                objetivo = int(order["objetivo"])
+                entregados = int(order["entregados"])
+                for session in sessions:
+                    if entregados >= objetivo:
+                        break
+                    if session.uid == target:
+                        stats["saltados"] += 1
+                        continue
+                    if _pair_used(db, dia, session.uid, target):
+                        stats["saltados"] += 1
+                        continue
+                    row = _sender_row(db, dia, session.uid)
+                    if int(row["sospechosa"] or 0):
+                        stats["saltados"] += 1
+                        continue
+                    if int(row["objetivos"] or 0) >= cap:
+                        stats["saltados"] += 1
+                        continue
+                    region = session.region
+                    if not region:
+                        stats["saltados"] += 1
+                        continue
+                    outcome = send(session, target, region)
+                    if outcome.ok and outcome.delta == 1:
+                        _mark_pair(db, dia, session.uid, target)
+                        entregados += 1
+                        stats["entregados"] += 1
+                        db.execute(
+                            "UPDATE like_orders SET entregados=? WHERE id=?",
+                            (entregados, int(order["id"])),
+                        )
+                    elif outcome.reason == "sin_delta":
+                        _mark_failure(db, dia, session.uid)
+                    if pause:
+                        sleep(pause)
+                estado = "completado" if entregados >= objetivo else "parcial"
+                db.execute(
+                    "UPDATE like_orders SET estado=?, entregados=? WHERE id=?",
+                    (estado, entregados, int(order["id"])),
+                )
+                if estado == "parcial":
+                    stats["parciales"] += 1
+        return stats
+
+
+__all__ = [
+    "DEFAULT_DAILY_CAP",
+    "LikeOutcome",
+    "LikePoolError",
+    "PoolSession",
+    "RealSender",
+    "available_for_target",
+    "capacity",
+    "daily_cap",
+    "enqueue_order",
+    "load_sessions",
+    "run_pool",
+]

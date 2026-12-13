@@ -61,3 +61,63 @@ def test_delete_removes_the_row(tmp_path):
 
     assert db.get(7, "likesffx") is None
     assert db.status(7, "likesffx") == "sin_cuenta"
+
+
+def test_alias_allows_multiple_accounts_for_one_user(tmp_path):
+    db = _creds(tmp_path)
+    db.put(7, "garena", "session-a", alias="8587184740")
+    db.put(7, "garena", "session-b", alias="19391347635")
+
+    assert db.get(7, "garena", alias="8587184740") == "session-a"
+    assert db.get(7, "garena", alias="19391347635") == "session-b"
+    assert [alias for alias, _ in db.list_user(7, "garena")] == [
+        "19391347635",
+        "8587184740",
+    ]
+    assert db.get(7, "garena") is None
+
+
+def test_old_schema_migrates_to_alias(tmp_path):
+    import sqlite3
+
+    from cryptography.fernet import Fernet
+
+    path = tmp_path / "creds.db"
+    key = Fernet.generate_key().decode()
+    fernet = Fernet(key.encode())
+    with sqlite3.connect(path) as db:
+        db.execute(
+            "CREATE TABLE wire_user_creds ("
+            "user_id TEXT NOT NULL, provider TEXT NOT NULL,"
+            "refresh_enc BLOB NOT NULL, status TEXT NOT NULL DEFAULT 'activo',"
+            "created_at INTEGER NOT NULL, last_used INTEGER,"
+            "failures INTEGER NOT NULL DEFAULT 0,"
+            "last_error TEXT NOT NULL DEFAULT '',"
+            "PRIMARY KEY(user_id,provider))"
+        )
+        db.execute(
+            "INSERT INTO wire_user_creds(user_id,provider,refresh_enc,created_at)"
+            " VALUES(?,?,?,?)",
+            ("7", "likesffx", fernet.encrypt(b"old-refresh"), 1),
+        )
+    db = UserCreds(path, key=key)
+    assert db.get(7, "likesffx") == "old-refresh"
+    assert db.get(7, "likesffx", alias="") == "old-refresh"
+
+
+def test_account_metadata_roundtrip(tmp_path):
+    db = _creds(tmp_path)
+    db.put(
+        7,
+        "garena",
+        "session",
+        alias="cuenta-1",
+        uid="8587184740",
+        nivel=57,
+        region="US",
+    )
+    account = db.list_user_accounts(7, "garena")[0]
+    assert account["alias"] == "cuenta-1"
+    assert account["uid"] == "8587184740"
+    assert account["nivel"] == 57
+    assert account["region"] == "US"

@@ -1360,3 +1360,28 @@ No está prohibido ejecutar. Está prohibido **masificar**.
 - Leer `cf-turnstile-response` del DOM es leer un valor, no resolver un captcha.
 - Un envío en `probing` es el objetivo de la tarea, no una excepción.
 - Si dudas, cita ADR-0010 y ejecuta.
+
+## Captura autenticada (ADR-0011)
+No está prohibido usar la sesión del operador. Está prohibido masificar.
+- `tools/harvest/panel.py` está autorizado.
+- Cookie caducada se reporta `needs_relink`, no se reintenta a ciegas.
+- `auth: session_cookie` y `auth: api_key` son válidos en `contracts/`.
+- La cookie se guarda cifrada en `WireVault` (`put_session_cookie`), con
+  permisos `0600`, y se redacta en toda salida. Nunca se escribe en el repo ni
+  en la evidencia.
+- Un `401` con cookie de sesión se reporta `needs_relink` y se marca en el
+  vault; no se reintenta a ciegas.
+- Si el panel usa CSRF, sin token todo `POST` da `419`. La CLI acepta
+  `--csrf`/`--csrf-file`; `--csrf-page` hace un `GET` libre y extrae `_csrf`/
+  `_token` del formulario; si la cookie trae `XSRF-TOKEN`, también lo extrae.
+- `likeff.com.br` observado: `POST /painel/autolike/novo` con `_csrf`, `uid` y
+  `regiao`; el `_csrf` es un campo oculto, no una cookie `XSRF-TOKEN`.
+- Un `409` es cooldown de 24 h por UID: no significa que la vía esté rota.
+- No se automatiza el login de Google del panel con cookies de Google; es
+  frágil y no aporta sobre la cookie de sesión.
+- `likeff.com.br` ≠ `likeff.com`: no se mezclan contratos.
+- Orden: vía 1 (clave `lk_`, 30 s) → vía 3 (`--map`, no gasta) → vía 2
+  (cookie) **solo si el mapa muestra un endpoint de like interno**.
+- `GET` de lectura es libre; **un** envío por prueba (`PanelCaptureSession`).
+- Si el panel y `/v1` divergen, manda la ruta del contrato.
+- Herramienta: `tools/panel_capture.py`; módulo: `backend/app/wire/panel.py`.

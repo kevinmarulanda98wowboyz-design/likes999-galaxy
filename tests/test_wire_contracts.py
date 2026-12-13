@@ -17,8 +17,11 @@ class WireContractsTests(unittest.TestCase):
         self.assertGreater(len(surfaces), 0)
         self.assertTrue({"likesff", "limitelike", "likeff", "likesffx"} <= {s.name for s in surfaces})
         for surface in surfaces:
-            self.assertEqual(surface.provenance, "pendiente")
+            self.assertIn(surface.provenance, ("pendiente", "probing"))
             self.assertFalse(surface.can_charge())
+        by_name = {surface.name: surface for surface in surfaces}
+        self.assertEqual(by_name["likeffbr"].provenance, "probing")
+        self.assertEqual(by_name["likeffbr"].limite_dia, 200)
 
 
 if __name__ == "__main__":

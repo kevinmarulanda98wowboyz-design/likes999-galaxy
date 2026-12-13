@@ -16,7 +16,7 @@ MESSAGE = "LikeProfile"
 
 #: (nombre, numero, tipo FieldDescriptorProto). 9=string, 3=int64, 5=int32.
 _FIELDS = (
-    ("uid", 1, 9),
+    ("uid", 1, 3),
     ("region", 2, 9),
     ("timestamp", 3, 3),
     ("count", 4, 5),

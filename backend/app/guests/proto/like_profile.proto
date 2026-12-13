@@ -1,17 +1,15 @@
-// T-40 — mensaje del like de Free Fire, **provisional**.
+// T-40 — mensaje del like de Free Fire.
 //
-// El ecosistema público construye un protobuf, le aplica PKCS7 y lo cifra con
-// AES-CBC (MAIN_KEY/MAIN_IV). La disposición exacta de los campos no está
-// confirmada por una captura propia: hasta que T-39 diga lo contrario, este
-// esquema es una hipótesis de trabajo y el test de vector fija el contrato del
-// cifrado, no el del servicio.
+// El UID es int64 (no string): con string el servidor parsea mal el mensaje y
+// devuelve 200 sin entregar. El layout mínimo verificado es uid/region; el
+// timestamp y el count se conservan para probar si el servidor los aplica.
 syntax = "proto3";
 
 package garena;
 
 message LikeProfile {
-  string uid = 1;       // UID del jugador que recibe los likes
+  int64 uid = 1;        // UID del jugador que recibe los likes
   string region = 2;    // BR, SG, IND, US, NA
-  int64 timestamp = 3;  // epoch en milisegundos (nonce temporal)
-  int32 count = 4;      // likes a enviar en esta llamada
+  int64 timestamp = 3;  // opcional; el servidor lo ignora
+  int32 count = 4;      // probar; si se ignora, cada POST entrega 1
 }

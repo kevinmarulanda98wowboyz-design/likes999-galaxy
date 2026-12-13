@@ -386,15 +386,17 @@
   border-top: 1px solid var(--griid-chrome-border);
   background: var(--griid-chrome-bg);
   backdrop-filter: blur(var(--griid-chrome-blur));
-  will-change: transform, opacity;
+  will-change: transform, opacity, filter;
   transition:
-    transform 260ms cubic-bezier(0.22, 0.8, 0.24, 1),
-    opacity 180ms ease;
+    transform 380ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 320ms ease,
+    filter 320ms ease;
 }
 
 .navHidden {
-  transform: translateY(calc(100% + 24px + var(--safe-b)));
+  transform: translateY(14px);
   opacity: 0;
+  filter: blur(8px);
   pointer-events: none;
 }
 

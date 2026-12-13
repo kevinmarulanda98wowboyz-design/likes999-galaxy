@@ -388,7 +388,10 @@ _ERROR_MESSAGES: dict[str, str] = {
 
 
 def _error(status_code: int, code: str, **extra: object) -> HTTPException:
-    message = str(extra.pop("message", "") or _ERROR_MESSAGES.get(code, ""))
+    message = str(
+        extra.pop("message", "")
+        or _ERROR_MESSAGES.get(code, "No se pudo completar la solicitud.")
+    )
     detail: dict[str, object] = {"error": code}
     if message:
         detail["message"] = message

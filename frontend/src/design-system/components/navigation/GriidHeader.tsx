@@ -25,7 +25,6 @@ export type GriidHeaderProps = {
   onPrefetch?: (target: "home" | "notifications" | "messages" | "profile") => void;
   actions?: ReactNode;
   className?: string;
-  collapsible?: boolean;
 };
 
 const DEFAULT_LOGO = asset("original/24599ac3baba.jpg");
@@ -50,8 +49,7 @@ export function GriidHeader({
   onSearchOpen,
   onPrefetch,
   actions,
-  className = "",
-  collapsible = true
+  className = ""
 }: GriidHeaderProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -65,58 +63,12 @@ export function GriidHeader({
     }
   });
   const searchRef = useRef<HTMLInputElement>(null);
-  const headerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!searchOpen) return;
     const timer = window.setTimeout(() => searchRef.current?.focus(), 40);
     return () => window.clearTimeout(timer);
   }, [searchOpen]);
-
-  useEffect(() => {
-    const element = headerRef.current;
-    if (!element || !collapsible) return;
-    let last = window.scrollY;
-    let accumulated = 0;
-    let frame = 0;
-
-    const apply = () => {
-      frame = 0;
-      const y = window.scrollY;
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      document.documentElement.style.setProperty(
-        "--griid-scroll-progress",
-        max > 0 ? Math.min(1, Math.max(0, y / max)).toFixed(3) : "0"
-      );
-      const delta = y - last;
-      last = y;
-
-      if (searchOpen || y < 24) {
-        element.removeAttribute("data-hidden");
-        accumulated = 0;
-        return;
-      }
-      accumulated = Math.sign(delta) === Math.sign(accumulated) ? accumulated + delta : delta;
-      if (accumulated > 32) {
-        element.setAttribute("data-hidden", "");
-        accumulated = 0;
-      } else if (accumulated < -32) {
-        element.removeAttribute("data-hidden");
-        accumulated = 0;
-      }
-    };
-
-    const onScroll = () => {
-      if (!frame) frame = window.requestAnimationFrame(apply);
-    };
-
-    apply();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, [collapsible, searchOpen]);
 
   const submitSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -160,7 +112,7 @@ export function GriidHeader({
   );
 
   return (
-    <header ref={headerRef} className={`${styles.header} ${variant === "hub" ? styles.hubHeader : ""} ${className}`.trim()} data-testid="griid-header">
+    <header className={`${styles.header} ${variant === "hub" ? styles.hubHeader : ""} ${className}`.trim()} data-testid="griid-header">
       <div className={styles.headerInner}>
         {identity}
 

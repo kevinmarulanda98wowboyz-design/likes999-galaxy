@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { startTransition, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { avatarFor } from "../../../lib/api";
 import { useSession } from "../../../lib/session";
@@ -16,7 +16,6 @@ export type GriidAppShellProps = {
   headerVariant?: GriidHeaderVariant;
   title?: string;
   showHeader?: boolean;
-  fixedHeader?: boolean;
   showBottomNav?: boolean;
   bare?: boolean;
   immersive?: boolean;
@@ -41,7 +40,6 @@ export function GriidAppShell({
   headerVariant = "hub",
   title,
   showHeader = true,
-  fixedHeader = false,
   showBottomNav = true,
   bare = false,
   immersive = false,
@@ -56,9 +54,7 @@ export function GriidAppShell({
   const current = active ?? activeFromPath(location.pathname);
   const navHidden = useSmartBottomNav(location.pathname);
   const avatarSrc = user ? avatarFor(user) : undefined;
-  const headerHostRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
-  const [headerHeight, setHeaderHeight] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
 
@@ -102,30 +98,11 @@ export function GriidAppShell({
     prefetchRoute(id === "crear" ? "/crear" : navPath[id]);
   };
 
-  useLayoutEffect(() => {
-    if (!fixedHeader || !showHeader) {
-      setHeaderHeight(0);
-      return;
-    }
-    const header = headerHostRef.current?.querySelector<HTMLElement>("header");
-    if (!header) return;
-    const measure = () => setHeaderHeight(header.getBoundingClientRect().height);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(header);
-    window.addEventListener("resize", measure);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, [fixedHeader, showHeader, location.pathname]);
-
   const header = showHeader ? (
     <GriidHeader
-      className={[fixedHeader ? styles.headerFixed : "", immersive ? styles.headerOverlay : ""].filter(Boolean).join(" ")}
+      className={immersive ? styles.headerOverlay : ""}
       variant={headerVariant}
       title={title}
-      collapsible={!immersive}
       avatarSrc={avatarSrc}
       hasUnreadNotifications={unread > 0}
       unreadMessages={unreadMessages}
@@ -158,16 +135,7 @@ export function GriidAppShell({
           <button type="button" onClick={() => window.location.reload()}>Reintentar</button>
         </div>
       ) : null}
-      {fixedHeader && header ? (
-        <>
-          <div ref={headerHostRef} className={styles.headerHost}>{header}</div>
-          <div
-            className={styles.headerSpacer}
-            style={headerHeight > 0 ? { height: headerHeight } : undefined}
-            aria-hidden="true"
-          />
-        </>
-      ) : header}
+      {header}
       <div className={`${styles.body} ${immersive ? styles.bodyImmersive : ""}`.trim()}>
         {showBottomNav ? (
           <aside className={styles.desktopRail} aria-label="Navegación de escritorio">

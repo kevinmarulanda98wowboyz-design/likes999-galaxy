@@ -475,7 +475,7 @@ export function HomePage() {
   };
 
   return (
-    <GriidAppShell active="inicio" headerVariant="hub" fixedHeader>
+    <GriidAppShell active="inicio" headerVariant="hub">
       <div className={styles.pullIndicator} style={{ height: pull }} aria-hidden={pull === 0}>
         <Icon name="arrow_downward" size={16} style={{ transform: pull >= 56 ? "rotate(180deg)" : undefined }} />
         <span>{pull >= 56 ? "Suelta para actualizar" : "Desliza para actualizar"}</span>

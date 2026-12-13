@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
   applyServerReaction,
@@ -80,6 +81,13 @@ test("legacy reactions remain compatible and count as a liked post", () => {
 test("feed/comment collections drop duplicate server ids", () => {
   const rows = [{ id: 1, body: "a" }, { id: 2, body: "b" }, { id: 1, body: "stale" }];
   assert.deepEqual(uniqueById(rows).map((item) => item.body), ["a", "b"]);
+});
+
+test("top header stays in normal flow and never hides on scroll", () => {
+  const css = readFileSync(new URL("../src/design-system/components/navigation/navigation.module.css", import.meta.url), "utf8");
+  assert.match(css, /\.header\s*\{[^}]*position:\s*relative/s);
+  assert.doesNotMatch(css, /\.header\[data-hidden\]/);
+  assert.doesNotMatch(css, /\.headerFixed/);
 });
 
 test("smart nav hides on downward scroll and returns on upward scroll", () => {

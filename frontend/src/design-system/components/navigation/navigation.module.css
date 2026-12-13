@@ -1,6 +1,5 @@
 .header {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 50;
   width: 100%;
   min-height: calc(var(--griid-header-height) + var(--safe-t));
@@ -9,48 +8,10 @@
   background: var(--griid-chrome-bg);
   color: var(--griid-on-surface);
   backdrop-filter: blur(var(--griid-chrome-blur));
-  will-change: transform;
   transition:
-    transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
     background-color 180ms ease,
     border-color 180ms ease,
     color 180ms ease;
-}
-
-.header::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  bottom: -1px;
-  left: 0;
-  height: 2px;
-  background: var(--money-deep);
-  transform: scaleX(var(--griid-scroll-progress, 0));
-  transform-origin: left center;
-  pointer-events: none;
-}
-
-.header[data-hidden] {
-  transform: translateY(-100%);
-  pointer-events: none;
-}
-
-/* Only Home opts into this class; other sections keep the shared sticky header. */
-.headerFixed {
-  position: fixed;
-  top: 0;
-  right: 0;
-  left: 0;
-  width: 100%;
-}
-
-.headerHost {
-  height: 0;
-}
-
-.headerSpacer {
-  height: calc(var(--griid-header-height) + var(--safe-t));
-  flex: 0 0 auto;
 }
 
 .headerInner {
@@ -759,7 +720,7 @@
 
   .desktopRail {
     position: sticky;
-    top: calc(var(--griid-header-height) + var(--griid-space-md));
+    top: var(--griid-space-md);
     display: flex;
     flex-direction: column;
     padding-top: var(--griid-space-md);

@@ -621,7 +621,7 @@
 
 .newPostsPill {
   position: sticky;
-  top: calc(var(--griid-header-height) + 8px);
+  top: 8px;
   z-index: 6;
   display: inline-flex;
   min-height: 32px;

@@ -418,29 +418,67 @@ export function HomePage() {
   }, [pendingTop, seenTop, topPostId]);
 
   useEffect(() => {
-    const start = { y: null as number | null };
-    const onStart = (event: TouchEvent) => {
-      if (window.scrollY <= 0 && event.touches.length === 1) start.y = event.touches[0].clientY;
+    const start = { x: null as number | null, y: null as number | null, axis: null as "x" | "y" | null };
+    const isHorizontalScroller = (target: EventTarget | null) => {
+      let node = target instanceof Element ? target : null;
+      while (node && node !== document.body) {
+        const style = window.getComputedStyle(node);
+        if ((style.overflowX === "auto" || style.overflowX === "scroll") && node.scrollWidth > node.clientWidth + 1) {
+          return true;
+        }
+        node = node.parentElement;
+      }
+      return false;
     };
-    const onMove = (event: TouchEvent) => {
-      if (start.y == null) return;
-      const delta = event.touches[0].clientY - start.y;
-      if (delta <= 0 || window.scrollY > 0) {
-        pullRef.current = 0;
-        setPull(0);
+    const resetPull = () => {
+      pullRef.current = 0;
+      setPull(0);
+    };
+    const onStart = (event: TouchEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (
+        window.scrollY > 0 ||
+        event.touches.length !== 1 ||
+        target?.closest("[data-pull-ignore]") ||
+        isHorizontalScroller(target)
+      ) {
+        start.x = null;
+        start.y = null;
+        start.axis = null;
         return;
       }
-      const resisted = Math.min(72, delta * 0.45);
+      start.x = event.touches[0].clientX;
+      start.y = event.touches[0].clientY;
+      start.axis = null;
+    };
+    const onMove = (event: TouchEvent) => {
+      if (start.x == null || start.y == null || event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      const dx = touch.clientX - start.x;
+      const dy = touch.clientY - start.y;
+      if (start.axis == null && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+        start.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      }
+      if (start.axis === "x") {
+        resetPull();
+        return;
+      }
+      if (dy <= 0 || window.scrollY > 0) {
+        resetPull();
+        return;
+      }
+      const resisted = Math.min(72, dy * 0.45);
       pullRef.current = resisted;
       setPull(resisted);
-      if (delta > 8) event.preventDefault();
+      if (dy > 8) event.preventDefault();
     };
     const onEnd = () => {
       if (start.y == null) return;
       const shouldRefresh = pullRef.current >= 56;
+      start.x = null;
       start.y = null;
-      pullRef.current = 0;
-      setPull(0);
+      start.axis = null;
+      resetPull();
       if (shouldRefresh) {
         setRefreshing(true);
         const minimumVisible = new Promise((resolve) => window.setTimeout(resolve, 450));

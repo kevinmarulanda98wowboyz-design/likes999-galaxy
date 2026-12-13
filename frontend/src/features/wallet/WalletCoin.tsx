@@ -169,6 +169,7 @@ export function WalletCoin() {
       aria-label="Abrir GRIID Wallet. Arrastra para mover."
       title="GRIID Wallet"
       data-testid="griid-wallet-coin"
+      data-pull-ignore
       data-dragging={dragging ? "true" : undefined}
       data-cargando={spinning ? "true" : undefined}
     >

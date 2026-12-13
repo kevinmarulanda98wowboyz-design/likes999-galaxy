@@ -123,3 +123,42 @@ def test_https_callback_uses_the_configured_redirect(monkeypatch):
     )
     assert calls[0][1]["redirect_uri"] == redirect
     assert calls[0][1]["code"] == "abc"
+
+
+def test_extract_eat_from_discstore_url_and_bare_token():
+    token = "a" * 128
+    assert (
+        garena_link._extract_eat(
+            "https://discstore.kiosgamer.co.id/?eat=" + token + "&region=US"
+        )
+        == token
+    )
+    assert garena_link._extract_eat(token) == token
+    assert garena_link._extract_eat("https://griid.online/sso?code=abc") == ""
+
+
+def test_eat_callback_uses_support_and_inspect(monkeypatch):
+    monkeypatch.setattr(
+        garena_link,
+        "_support_token",
+        lambda eat: {
+            "access_token": "access",
+            "account_id": "8587184740",
+            "region": "US",
+            "nickname": "nick",
+        },
+    )
+    monkeypatch.setattr(
+        garena_link,
+        "_inspect_token",
+        lambda access: {"open_id": "open", "platform": 3},
+    )
+    _fake_login(monkeypatch)
+    session = garena_link.link_from_callback(
+        "https://discstore.kiosgamer.co.id/?eat=" + "b" * 128 + "&region=US"
+    )
+    assert session.uid == "8587184740"
+    assert session.region == "US"
+    assert session.platform_type == "3"
+    assert session.open_id == "open"
+    assert session.access_token == "access"

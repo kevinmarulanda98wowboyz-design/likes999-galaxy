@@ -1,21 +1,24 @@
-"""Vinculación Garena: callback -> code -> token -> JWT de juego.
+"""Vinculación Garena: callback -> token -> JWT de juego.
 
-Acepta dos formas de callback:
+Acepta tres formas de callback:
 
+* ``https://discstore.kiosgamer.co.id/?eat=...&account_id=...``: el relay del
+  login universal consume el code y deja un EAT; se canjea por access token.
 * ``gop100067://auth/?code=...`` (o el JSON de ``format=json``): canje directo
   del code contra ``100067.connect.garena.com``.
 * ``https://auth.garena.com/universal/oauth/facebook#access_token=...&state=...``:
   completa el intercambio de Facebook y usa el ``redirect_uri`` que viaja en
   ``state``.
 
-El code es de un solo uso. Este módulo no lo registra ni lo persiste. La sesión
-resultante se guarda cifrada por ``UserCreds``; aquí solo se devuelve.
+El code/EAT es de un solo uso. Este módulo no lo registra ni lo persiste. La
+sesión resultante se guarda cifrada por ``UserCreds``; aquí solo se devuelve.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import time
 import urllib.parse
 from dataclasses import asdict, dataclass
@@ -27,6 +30,8 @@ APP_ID = "100067"
 DEFAULT_REDIRECT = "gop100067://auth/"
 FACEBOOK_EXCHANGE_URL = "https://auth.garena.com/oauth/token/facebook/exchange"
 TOKEN_URL = "https://100067.connect.garena.com/oauth/token"
+SUPPORT_CALLBACK_URL = "https://api-otrss.garena.com/support/callback/"
+INSPECT_URL = "https://100067.connect.garena.com/oauth/token/inspect"
 #: client_secret público del cliente Free Fire 100067. Se puede sobrescribir
 #: con GARENA_CLIENT_SECRET; no es una credencial de usuario.
 PUBLIC_CLIENT_SECRET = (
@@ -171,11 +176,114 @@ def _exchange_code(code: str, redirect: str) -> dict:
     )
 
 
+
+def _extract_eat(raw: str) -> str:
+    """Devuelve el EAT de una URL de discstore o de un token pegado."""
+    value = str(raw or "").strip()
+    match = re.search(r"[?&]eat=([^&#\s]+)", value)
+    if match:
+        return urllib.parse.unquote(match.group(1)).strip()
+    if re.fullmatch(r"[0-9a-fA-F]{64,}", value):
+        return value
+    return ""
+
+
+def _support_token(eat: str) -> dict[str, str]:
+    """Canjea el EAT por el access token real en el callback de Garena."""
+    try:
+        response = httpx.get(
+            SUPPORT_CALLBACK_URL,
+            params={"access_token": eat},
+            headers={"User-Agent": "GarenaMSDK/4.0.19P9(Android 13;en;US;)"},
+            timeout=TIMEOUT,
+            follow_redirects=False,
+        )
+    except httpx.HTTPError as exc:
+        raise GarenaLinkError("proveedor_no_disponible") from exc
+    if response.status_code not in (301, 302, 303, 307, 308):
+        raise GarenaLinkRejected("eat_rechazado")
+    location = response.headers.get("location") or ""
+    query = urllib.parse.parse_qs(urllib.parse.urlsplit(location).query)
+    access = str((query.get("access_token") or [""])[0]).strip()
+    account_id = str((query.get("account_id") or [""])[0]).strip()
+    region = str((query.get("region") or [""])[0]).strip().upper()
+    nickname = str((query.get("nickname") or [""])[0]).strip()
+    if not access:
+        raise GarenaLinkRejected("eat_sin_token")
+    if not account_id:
+        raise GarenaLinkRejected("eat_sin_cuenta")
+    return {
+        "access_token": access,
+        "account_id": account_id,
+        "region": region,
+        "nickname": nickname,
+    }
+
+
+def _inspect_token(access: str) -> dict:
+    try:
+        response = httpx.get(
+            INSPECT_URL,
+            params={"token": access},
+            headers={"Accept": "application/json"},
+            timeout=TIMEOUT,
+        )
+    except httpx.HTTPError as exc:
+        raise GarenaLinkError("proveedor_no_disponible") from exc
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise GarenaLinkRejected("inspect_invalido") from exc
+    if response.status_code != 200 or not isinstance(payload, dict):
+        raise GarenaLinkRejected("inspect_rechazado")
+    return payload
+
+
+def _link_eat(eat: str) -> GarenaSession:
+    token = _support_token(eat)
+    access = token["access_token"]
+    inspected = _inspect_token(access)
+    open_id = str(inspected.get("open_id") or "").strip()
+    platform = str(
+        inspected.get("platform")
+        or inspected.get("main_active_platform")
+        or "3"
+    ).strip()
+    if not open_id:
+        raise GarenaLinkRejected("eat_sin_open_id")
+    try:
+        session = garena.GarenaClient().major_login(
+            open_id=open_id,
+            login_token=access,
+            access_token=access,
+            open_id_type="1",
+            platform_type=platform,
+        )
+    except login.LoginConfigError as exc:
+        raise GarenaLinkConfigError(str(exc)) from exc
+    except login.LoginError as exc:
+        raise GarenaLinkRejected(str(exc)) from exc
+    return GarenaSession(
+        access_token=access,
+        refresh_token="",
+        open_id=open_id,
+        uid=str(session.account_id or token["account_id"]),
+        platform=platform,
+        jwt=str(session.token or ""),
+        server_url=str(session.server_url or ""),
+        region=str(session.lock_region or token["region"]).upper(),
+        platform_type=platform,
+    )
+
+
 def link_from_callback(raw: str) -> GarenaSession:
     """Canjea el callback pegado por el usuario y devuelve la sesión de juego."""
     value = str(raw or "").strip()
     if not value:
         raise GarenaLinkError("callback_vacio")
+    eat = _extract_eat(value)
+    if eat:
+        return _link_eat(eat)
     parsed = urllib.parse.urlsplit(value)
     if parsed.hostname == "auth.garena.com" and "/oauth/facebook" in parsed.path:
         code, redirect = _facebook_code(value)

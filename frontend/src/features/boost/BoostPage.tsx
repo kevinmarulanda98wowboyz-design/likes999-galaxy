@@ -259,8 +259,8 @@ function GarenaPoolCard() {
               e inicia con Facebook o Google.
             </li>
             <li>
-              Cuando llegues a la página final de Garena, aunque quede en blanco,
-              copia la barra de direcciones completa y vuelve aquí.
+              Cuando llegues a la página final de Garena, copia la barra de
+              direcciones completa (contiene <code>eat=...</code>) y vuelve aquí.
             </li>
             <li>Listo: tu cuenta queda conectada. Ya puedes pedir likes a otros UID.</li>
           </ol>
@@ -280,7 +280,7 @@ function GarenaPoolCard() {
               className={styles.input}
               autoComplete="off"
               spellCheck={false}
-              placeholder="Pega la URL final con code=..."
+              placeholder="Pega la URL final con eat=..."
               value={callback}
               onChange={(event) => setCallback(event.target.value)}
             />

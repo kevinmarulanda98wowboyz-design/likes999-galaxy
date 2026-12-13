@@ -247,6 +247,11 @@ h3 { font-size: 1.05rem; }
 .hero-proof strong { color: var(--text); font-size: .9rem; margin-right: 3px; }
 .hero-art { position: relative; min-height: 420px; }
 .hero-banner { position: absolute; inset: 4% 0 0; width: 100%; height: 92%; object-fit: cover; border-radius: 20px; opacity: .7; mask-image: linear-gradient(90deg, transparent, #000 22%, #000 82%, transparent); }
+/* GRIID Battle Community feed banner: fixed 16:9 box reserves space (no layout shift) and cover-crops without distortion. */
+.griid-feed-banner { position: relative; overflow: hidden; aspect-ratio: 16 / 9; border: 1px solid rgba(230,193,105,.24); border-radius: 16px; background: #08090d; box-shadow: 0 18px 44px -32px rgba(0,0,0,.95); }
+.griid-feed-banner__img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+.griid-feed-banner__fallback { display: block; width: 100%; height: 100%; background: linear-gradient(135deg, #1b1030 0%, #08090d 55%, #2a1a06 100%); }
+@media (max-width: 640px) { .griid-feed-banner { border-radius: 13px; } }
 .hero-card { position: absolute; z-index: 2; padding: 14px; border: 1px solid rgba(255,255,255,.13); border-radius: 15px; background: rgba(12,14,20,.8); backdrop-filter: blur(18px); box-shadow: 0 14px 40px rgba(0,0,0,.35); }
 .hero-card-top { right: 8px; top: 10px; width: 230px; }
 .hero-card-bottom { left: 0; bottom: 4px; width: 210px; }

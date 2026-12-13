@@ -1,9 +1,44 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, avatarFor, relative, type Post } from "../../lib/api";
+import { api, asset, avatarFor, relative, type Post } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { PostCard } from "../PostCard";
 import { StoryRail } from "../StoryRail";
 import { Badge, Empty, ErrorState, Loader, Ms, SectionTitle, money, useAsync } from "../ui";
+
+const BATTLE_COMMUNITY_ALT = "GRIID Battle Community: una comunidad, un mismo campo de juego";
+// Binary pending: place the 1536x864 (16:9) art at public/assets/stitch/griid-battle-community.webp.
+// Until it exists, the banner swaps once to the existing home banner and never renders a broken icon.
+const BATTLE_COMMUNITY_BANNER = asset("griid-battle-community.webp");
+const BATTLE_COMMUNITY_FALLBACK = asset("home/banner-combo.png");
+
+function BattleCommunityBanner() {
+  const [src, setSrc] = useState(BATTLE_COMMUNITY_BANNER);
+  const [failed, setFailed] = useState(false);
+
+  return (
+    <div className="griid-feed-banner">
+      {failed ? (
+        <div className="griid-feed-banner__fallback" role="img" aria-label={BATTLE_COMMUNITY_ALT} />
+      ) : (
+        <img
+          className="griid-feed-banner__img"
+          src={src}
+          alt={BATTLE_COMMUNITY_ALT}
+          width={1536}
+          height={864}
+          loading="eager"
+          fetchPriority="high"
+          decoding="async"
+          onError={() => {
+            if (src !== BATTLE_COMMUNITY_FALLBACK) setSrc(BATTLE_COMMUNITY_FALLBACK);
+            else setFailed(true);
+          }}
+        />
+      )}
+    </div>
+  );
+}
 
 export function HomePage() {
   const { user } = useSession();
@@ -18,9 +53,7 @@ export function HomePage() {
 
   return (
     <div className="pad stack">
-      <div className="griid-feed-banner" style={{ overflow: "hidden", borderRadius: 16, border: "1px solid rgba(230,193,105,.24)", background: "#08090d", boxShadow: "0 18px 44px -32px rgba(0,0,0,.95)" }}>
-        <img src="/assets/stitch/griid-battle-community.webp" alt="GRIID Battle Community: una comunidad, un mismo campo de juego" loading="eager" fetchPriority="high" style={{ display: "block", width: "100%", height: "auto", aspectRatio: "16 / 9", objectFit: "cover" }} />
-      </div>
+      <BattleCommunityBanner />
       <div className="between" style={{ paddingTop: 4 }}>
         <div><span className="eyebrow">Temporada 38 · activa</span><h1 style={{ margin: 0, font: "700 24px/1.05 var(--font-head)" }}>Comunidad GRIID</h1></div>
         {user ? <Link to="/wallet" className="card-soft row" style={{ padding: "7px 10px", color: "var(--gold)" }}><Ms name="monetization_on" size={18} /><strong style={{ font: "700 12px var(--font-head)" }}>{money(user.credits_balance)} FF</strong></Link> : <Link to="/explorar" className="btn btn-secondary btn-sm">Explorar</Link>}

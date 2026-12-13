@@ -140,7 +140,7 @@ export function PostCard({ post, onChange }: { post: Post; onChange?: (post: Pos
       </header>
 
       {post.body ? <p className="post-body">{post.body}</p> : null}
-      {post.media_url ? <img className="post-media" src={uploadAsset(post.media_url)} alt="Publicacion" loading="lazy" /> : null}
+      {post.media_url ? <img className="post-media" src={uploadAsset(post.media_url)} alt="Publicacion" loading="lazy" decoding="async" /> : null}
       {post.game_uid ? <div className="post-tag"><Icon name="gamepad" size={14} /> UID {post.game_uid}{post.region ? ` · ${post.region}` : ""}</div> : null}
 
       <footer className="post-actions">

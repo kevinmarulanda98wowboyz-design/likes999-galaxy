@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { api, avatarFor } from "../../lib/api";
+import { api, avatarFor, type ReferralStats } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useTheme, type ThemePreference } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
@@ -68,6 +68,8 @@ export function SettingsPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [privateBusy, setPrivateBusy] = useState(false);
+  const [referral, setReferral] = useState<ReferralStats | null>(null);
+  const [referralError, setReferralError] = useState(false);
 
   useEffect(() => {
     const section = location.pathname.split("/").filter(Boolean).pop() || "";
@@ -76,7 +78,50 @@ export function SettingsPage() {
     if (node) node.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [location.pathname]);
 
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    setReferralError(false);
+    api.referrals()
+      .then((data) => {
+        if (active) setReferral(data);
+      })
+      .catch(() => {
+        if (active) setReferralError(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
+
   if (!user) return null;
+
+  const referralLink = referral
+    ? new URL(`${import.meta.env.BASE_URL}r/${encodeURIComponent(referral.code)}`, window.location.origin).toString()
+    : "";
+
+  const copyReferral = async () => {
+    if (!referralLink) return;
+    try {
+      await navigator.clipboard.writeText(referralLink);
+      push("Enlace de invitación copiado.", "success");
+    } catch {
+      push("No se pudo copiar el enlace. Selecciónalo y cópialo a mano.", "error");
+    }
+  };
+
+  const shareReferral = async () => {
+    if (!referralLink) return;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "GRIID", text: "Únete a GRIID y juega con ventaja.", url: referralLink });
+        return;
+      } catch {
+        return;
+      }
+    }
+    await copyReferral();
+  };
 
   const togglePrivate = async () => {
     setPrivateBusy(true);
@@ -145,6 +190,36 @@ export function SettingsPage() {
             onClick={() => void closeSession()}
             danger
           />
+        </Section>
+
+        <Section id="referidos" title="Invita y gana">
+          {referral ? (
+            <div className={styles.referralCard}>
+              <div className={styles.referralHead}>
+                <span>
+                  <strong>Tu código</strong>
+                  <small>El invitado recibe el bono al registrarse. Tú cobras cuando hace su primera interacción real.</small>
+                </span>
+                <code className={styles.referralCode}>{referral.code}</code>
+              </div>
+              <div className={styles.referralStats}>
+                <div><strong>{referral.invited}</strong><span>Invitados</span></div>
+                <div><strong>{referral.pending}</strong><span>Pendientes</span></div>
+                <div><strong>{referral.activated}</strong><span>Activados</span></div>
+                <div><strong>{referral.earned.toLocaleString("es-CO")} G</strong><span>Ganado</span></div>
+              </div>
+              <div className={styles.referralLink}>
+                <code>{referralLink}</code>
+                <button type="button" onClick={() => void copyReferral()} className={styles.referralButton}>Copiar</button>
+                <button type="button" onClick={() => void shareReferral()} className={styles.referralButton}>Compartir</button>
+              </div>
+            </div>
+          ) : (
+            <div className={styles.note}>
+              <Icon name={referralError ? "life" : "info"} size={18} />
+              <span>{referralError ? "No se pudo cargar tu panel de referidos. Recarga la página." : "Cargando tu código de referido…"}</span>
+            </div>
+          )}
         </Section>
 
         <Section id="privacidad" title="Privacidad">

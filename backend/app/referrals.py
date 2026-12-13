@@ -26,7 +26,7 @@ import hashlib
 import hmac
 import logging
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from .config import settings
@@ -82,7 +82,7 @@ def find_referrer(session: Session, code: str) -> User | None:
     clean = (code or "").strip().upper()
     if not clean:
         return None
-    return session.scalar(select(User).where(User.referral_code == clean))
+    return session.scalar(select(User).where(func.upper(User.referral_code) == clean))
 
 
 def _credits(session: Session, user: User, *, amount: int, reason: str, ref: str) -> None:
@@ -173,15 +173,31 @@ def activate(session: Session, *, user: User) -> bool:
     if user.referred_by_id is None or user.referral_credited:
         return False
 
+    # La bandera se reclama con un UPDATE condicional: dos primeras
+    # interacciones simultaneas no pueden pagar dos veces. No se usa
+    # ``begin_immediate`` porque esta funcion corre dentro de la transaccion de
+    # la interaccion que la dispara y no puede hacer rollback de ella.
+    claimed = session.execute(
+        update(User)
+        .where(
+            User.id == user.id,
+            User.referral_credited.is_(False),
+            User.referred_by_id.is_not(None),
+        )
+        .values(referral_activated=True, referral_credited=True)
+        .execution_options(synchronize_session=False)
+    )
+    if claimed.rowcount != 1:
+        return False
+    user.referral_activated = True
+    user.referral_credited = True
+
     referrer = session.get(User, int(user.referred_by_id))
     if referrer is None:
         # El referente desaparecio: no se puede pagar a quien no esta.
-        user.referral_credited = True
         session.flush()
         return False
 
-    user.referral_activated = True
-    user.referral_credited = True
     session.add(
         ReferralEvent(
             referrer_id=referrer.id,
@@ -203,25 +219,30 @@ def activate(session: Session, *, user: User) -> bool:
 
 def stats_for(session: Session, user: User) -> dict:
     """Metricas del programa de referidos de ``user``, para su panel."""
+    generated = not user.referral_code
     code = ensure_code(session, user)
-    invited = int(
-        session.scalar(
-            select(func.count())
-            .select_from(ReferralEvent)
-            .where(
-                ReferralEvent.referrer_id == user.id,
-                ReferralEvent.kind == "signup",
-            )
+    # ``ensure_code`` asigna el codigo de forma perezosa. Se confirma solo cuando
+    # se acaba de crear para que el enlace sea canjeable desde otra sesion, sin
+    # confirmar cambios ajenos que el llamador tuviera pendientes.
+    if generated:
+        session.commit()
+    rows = session.execute(
+        select(
+            ReferralEvent.kind,
+            func.count(),
+            func.coalesce(func.sum(ReferralEvent.credits), 0),
         )
-        or 0
-    )
-    earned = int(
-        session.scalar(
-            select(func.coalesce(func.sum(ReferralEvent.credits), 0)).where(
-                ReferralEvent.referrer_id == user.id,
-                ReferralEvent.kind == "commission",
-            )
-        )
-        or 0
-    )
-    return {"code": code, "invited": invited, "earned": earned}
+        .where(ReferralEvent.referrer_id == user.id)
+        .group_by(ReferralEvent.kind)
+    ).all()
+    by_kind = {str(kind): (int(count), int(credits)) for kind, count, credits in rows}
+    invited = by_kind.get("signup", (0, 0))[0]
+    activated = by_kind.get("commission", (0, 0))[0]
+    earned = by_kind.get("commission", (0, 0))[1]
+    return {
+        "code": code,
+        "invited": invited,
+        "pending": max(0, invited - activated),
+        "activated": activated,
+        "earned": earned,
+    }

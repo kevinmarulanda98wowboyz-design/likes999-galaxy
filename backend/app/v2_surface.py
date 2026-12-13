@@ -38,6 +38,16 @@ V2_CSP = (
 router = APIRouter()
 
 
+class _ImmutableAssets(StaticFiles):
+    """Los assets de Vite llevan hash en el nombre: pueden cachearse para siempre."""
+
+    async def get_response(self, path: str, scope):  # type: ignore[no-untyped-def]
+        response = await super().get_response(path, scope)
+        if response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
+
 def _shell() -> Response:
     index = DIST / "index.html"
     if not index.exists():
@@ -68,5 +78,5 @@ def v2_catch_all(path: str) -> Response:
 def install(app: FastAPI) -> None:
     """Mount assets when the build exists and register the SPA fallback."""
     if ASSETS.exists():
-        app.mount("/v2/assets", StaticFiles(directory=ASSETS), name="griid2-assets")
+        app.mount("/v2/assets", _ImmutableAssets(directory=ASSETS), name="griid2-assets")
     app.include_router(router)

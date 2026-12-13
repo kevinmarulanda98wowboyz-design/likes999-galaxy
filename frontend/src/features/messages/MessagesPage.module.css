@@ -889,3 +889,118 @@
     border-right: 0;
   }
 }
+
+
+/* Conversación a pantalla completa: una sola zona de scroll y composer anclado. */
+.chatMain {
+  height: calc(100dvh - var(--griid-kb, 0px));
+  max-width: none !important;
+  margin: 0;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.pageChat {
+  height: 100%;
+  min-height: 0;
+  gap: 0;
+  padding: 0;
+}
+
+.pageChat .pageIntro,
+.pageChat .limitNote {
+  display: none;
+}
+
+.pageChat .layout {
+  height: 100%;
+  min-height: 0;
+}
+
+.pageChat .thread {
+  height: 100%;
+  min-height: 0;
+}
+
+.pageChat .threadHead {
+  flex: 0 0 auto;
+  padding-top: calc(var(--griid-space-sm) + env(safe-area-inset-top, 0px));
+  padding-inline: var(--griid-space-md);
+}
+
+.pageChat .threadBody {
+  min-height: 0;
+  padding-inline: var(--griid-space-md);
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-bottom: 12px;
+}
+
+.pageChat .composer {
+  position: sticky;
+  padding-inline: var(--griid-space-md);
+  bottom: 0;
+  z-index: 20;
+  flex: 0 0 auto;
+  margin: 0;
+  padding-bottom: calc(var(--griid-space-sm) + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top, var(--griid-surface-low) 68%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pageChat .composer {
+    backdrop-filter: none;
+  }
+}
+
+.bubbleFailed {
+  border-color: var(--griid-error);
+  background: var(--griid-error-container);
+  color: var(--griid-on-error-container);
+}
+
+.messageStatus,
+.retry {
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-label-xs);
+}
+
+.retry {
+  min-height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--griid-radius-sm);
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+
+.pageChat .groupTopbar {
+  flex: 0 0 auto;
+  padding-top: calc(var(--griid-space-sm) + env(safe-area-inset-top, 0px));
+  padding-inline: var(--griid-space-md);
+}
+
+.pageChat .memberRail {
+  flex: 0 0 auto;
+  padding-inline: var(--griid-space-md);
+}
+
+.pageChat .groupThread {
+  height: auto;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.pageChat .groupMessages {
+  min-height: 0;
+  flex: 1 1 auto;
+  padding-inline: var(--griid-space-md);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}

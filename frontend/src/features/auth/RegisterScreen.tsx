@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useSession } from "../../lib/session";
+import { rememberReferral, storedReferral } from "../../lib/referral";
 import { GriidButton, GriidInput } from "../../design-system";
 import { Icon } from "../../components/foundation/Icon";
 import { AuthShell } from "./AuthShell";
@@ -12,6 +13,8 @@ export function RegisterScreen() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = safeNext(params.get("next"));
+  const referralParam = params.get("ref");
+  const [referralCode, setReferralCode] = useState(() => rememberReferral(referralParam) || storedReferral());
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -19,6 +22,10 @@ export function RegisterScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (referralParam) setReferralCode(rememberReferral(referralParam));
+  }, [referralParam]);
 
   if (user) return <Navigate to={next} replace />;
 
@@ -48,7 +55,8 @@ export function RegisterScreen() {
       await register({
         email: cleanEmail,
         password,
-        display_name: displayName.trim()
+        display_name: displayName.trim(),
+        ...(referralCode ? { referral_code: referralCode } : {})
       });
       navigate(next, { replace: true });
     } catch (reason) {

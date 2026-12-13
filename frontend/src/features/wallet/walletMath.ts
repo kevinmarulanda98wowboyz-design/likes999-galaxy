@@ -86,7 +86,7 @@ export function canRedeem(item: Reward, balance: number): { ok: boolean; reason:
 }
 
 export function adRewardAvailable(ad: WalletAdState | undefined): boolean {
-  return Boolean(ad?.provider_configured);
+  return Boolean(ad?.provider_configured && ad?.provider_flow_ready !== false);
 }
 
 export function missionCanClaim(mission: Mission): boolean {

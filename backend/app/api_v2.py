@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import logging
 import re
 import secrets
 from dataclasses import dataclass
@@ -30,12 +31,13 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import accounts, ad_rewards, boost, credits, missions, mod_ops, moderation, notifications as notifications_mod, password_reset
+from . import accounts, ad_rewards, boost, credits, missions, mod_ops, moderation, notifications as notifications_mod, password_reset, referrals
 from . import history as history_mod
 from . import operators
 from . import plans, ranks, reseller, rewarded_ads, social_feed, social_graph, uploads
 from .config import settings
 from .seed import OFFICIAL_EMAIL
+
 from .db import (
     AdminOperator,
     ApiClient,
@@ -84,6 +86,8 @@ from .sessions import (
     verify_csrf,
     verify_session,
 )
+
+logger = logging.getLogger(__name__)
 
 ACCOUNT_COOKIE = "likes999_user"
 UPLOADS_DIR = uploads.UPLOADS_DIR
@@ -476,6 +480,7 @@ class RegisterIn(BaseModel):
     first_name: str = ""
     last_name: str = ""
     display_name: str = ""
+    referral_code: str = Field("", max_length=16)
 
 
 class LoginIn(BaseModel):
@@ -1202,12 +1207,32 @@ def register(
             welcome=True,
         )
         _audit(session, actor_id=user.id, action="account.register", target_type="user", target_id=user.id)
+        if payload.referral_code.strip():
+            try:
+                with session.begin_nested():
+                    referrals.register_signup(
+                        session,
+                        user=user,
+                        code=payload.referral_code,
+                        device_fingerprint=request.headers.get("X-Device-Fingerprint", "")[:64],
+                    )
+            except Exception:
+                logger.exception("No se pudo aplicar el referido; el alta continua.")
         session.commit()
     except accounts.AccountError as exc:
         session.rollback()
         raise _error(exc.code, exc.message, exc.status_code) from exc
     token = _set_account_cookie(response, user)
     return {"ok": True, "user": _self_user(user), "csrf": csrf_token(token), "bonus": bonus}
+
+
+@router.get("/referrals")
+def referrals_panel(
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Panel real de referidos: código, invitados, pendientes y comisión."""
+    return {"ok": True, **referrals.stats_for(session, auth.user)}
 
 
 @router.post("/auth/password-reset/request", status_code=202)
@@ -1844,6 +1869,7 @@ def create_post(
             clip_poster_url=payload.clip_poster_url,
             clip_seconds=payload.clip_seconds,
         )
+        referrals.activate(session, user=auth.user)
         followers = session.execute(
             select(Follow.follower_id).where(Follow.followee_id == auth.user.id)
         ).scalars().all()
@@ -1932,6 +1958,7 @@ def like_post(
             post_id=post_id,
             kind=(payload.kind if payload else "like"),
         )
+        referrals.activate(session, user=auth.user)
         _audit(
             session,
             actor_id=auth.user.id,
@@ -2059,6 +2086,7 @@ def create_comment(
         comment = social_graph.add_comment(
             session, user=auth.user, post_id=post_id, body=payload.body
         )
+        referrals.activate(session, user=auth.user)
         post = session.get(SocialPost, int(post_id))
         if post is not None and post.user_id != auth.user.id:
             _notify(
@@ -3484,6 +3512,7 @@ def send_message(
     )
     session.add(message)
     conv.updated_at = _utcnow()
+    referrals.activate(session, user=auth.user)
     other = session.execute(
         select(ConversationParticipant.user_id).where(
             ConversationParticipant.conversation_id == conv.id,

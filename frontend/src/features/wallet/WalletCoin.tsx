@@ -12,6 +12,7 @@ const HIDDEN_PREFIXES = [
   "/crear/historia",
   "/explorar",
   "/chat",
+  "/ajustes",
   "/admin"
 ];
 
@@ -61,9 +62,11 @@ export function WalletCoin() {
   const [spinning, setSpinning] = useState(true);
   const drag = useRef<{ startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
-  const hidden = HIDDEN_PREFIXES.some(
-    (prefix) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`)
-  );
+  const hidden =
+    location.pathname.endsWith("/chat") ||
+    HIDDEN_PREFIXES.some(
+      (prefix) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`)
+    );
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSpinning(false), 900);

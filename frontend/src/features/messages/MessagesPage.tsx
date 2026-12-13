@@ -109,18 +109,34 @@ function ConversationRow({ conversation, active }: { conversation: Conversation;
   );
 }
 
-function MessageBubble({ message, peer }: { message: ChatMessage; peer: Conversation["other"] }) {
+function MessageBubble({
+  message,
+  peer,
+  onRetry
+}: {
+  message: ChatMessage;
+  peer: Conversation["other"];
+  onRetry: (message: ChatMessage) => void;
+}) {
   const mine = message.mine;
   return (
     <div className={`${styles.messageRow} ${mine ? styles.messageMine : ""}`.trim()}>
       {!mine ? <GriidAvatar src={avatarFor(peer)} alt="" size={30} ring="muted" /> : null}
       <div className={styles.messageColumn}>
         {!mine ? <span className={styles.sender}>{personName(peer)}</span> : null}
-        <div className={`${styles.bubble} ${mine ? styles.bubbleMine : ""}`.trim()}>
+        <div className={`${styles.bubble} ${mine ? styles.bubbleMine : ""} ${message.failed ? styles.bubbleFailed : ""}`.trim()}>
           <p>{message.body}</p>
-          <span className={styles.bubbleMeta}>
+          <span className={styles.bubbleMeta} aria-live="polite">
             {timeLabel(message.created_at)}
-            {mine ? <Icon name={message.read ? "done_all" : "done"} size={14} className={styles.readMark} /> : null}
+            {mine && message.pending ? <span className={styles.messageStatus}>Enviando…</span> : null}
+            {mine && message.failed ? (
+              <button type="button" className={styles.retry} onClick={() => onRetry(message)}>
+                No enviado · Reintentar
+              </button>
+            ) : null}
+            {mine && !message.pending && !message.failed ? (
+              <Icon name={message.read ? "done_all" : "done"} size={14} className={styles.readMark} />
+            ) : null}
           </span>
         </div>
       </div>
@@ -191,12 +207,41 @@ export function MessagesPage() {
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const [starting, setStarting] = useState(0);
-  const endRef = useRef<HTMLDivElement>(null);
+  const threadBodyRef = useRef<HTMLDivElement>(null);
+  const nearBottom = useRef(true);
+  const draftReady = useRef(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearchTerm(query.trim()), 250);
     return () => window.clearTimeout(timer);
   }, [query]);
+
+  useEffect(() => {
+    let draft = "";
+    if (conversationId) {
+      try {
+        draft = window.localStorage.getItem(`griid:chat:draft:${conversationId}`) || "";
+      } catch {
+        draft = "";
+      }
+    }
+    draftReady.current = false;
+    setBody(draft);
+  }, [conversationId]);
+
+  useEffect(() => {
+    if (!conversationId) return;
+    if (!draftReady.current) {
+      draftReady.current = true;
+      return;
+    }
+    try {
+      if (body) window.localStorage.setItem(`griid:chat:draft:${conversationId}`, body);
+      else window.localStorage.removeItem(`griid:chat:draft:${conversationId}`);
+    } catch {
+      // Sin almacenamiento el chat sigue funcionando; solo no conserva borradores.
+    }
+  }, [body, conversationId]);
 
   const conversationsQuery = useQuery({
     queryKey: ["conversations", searchTerm],
@@ -220,7 +265,7 @@ export function MessagesPage() {
     queryFn: () => api.messages(conversationId),
     enabled: Boolean(user) && conversationId > 0,
     staleTime: 0,
-    refetchInterval: conversationId > 0 ? 8_000 : false,
+    refetchInterval: conversationId > 0 && !sending ? 8_000 : false,
     retry: 1
   });
 
@@ -252,8 +297,41 @@ export function MessagesPage() {
   }, [conversationId, queryClient, threadQuery.data?.conversation.id]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    nearBottom.current = true;
+  }, [conversationId]);
+
+  useEffect(() => {
+    const element = threadBodyRef.current;
+    if (!element) return;
+    const onScroll = () => {
+      nearBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 96;
+    };
+    element.addEventListener("scroll", onScroll, { passive: true });
+    return () => element.removeEventListener("scroll", onScroll);
+  }, [conversationId, threadQuery.data?.items.length]);
+
+  useEffect(() => {
+    const element = threadBodyRef.current;
+    if (!element || !nearBottom.current) return;
+    element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
   }, [threadQuery.data?.items.length]);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const sync = () => {
+      const keyboard = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      document.documentElement.style.setProperty("--griid-kb", `${Math.round(keyboard)}px`);
+    };
+    viewport.addEventListener("resize", sync);
+    viewport.addEventListener("scroll", sync);
+    sync();
+    return () => {
+      viewport.removeEventListener("resize", sync);
+      viewport.removeEventListener("scroll", sync);
+      document.documentElement.style.removeProperty("--griid-kb");
+    };
+  }, []);
 
   if (!user) return null;
 
@@ -272,10 +350,28 @@ export function MessagesPage() {
     }
   };
 
-  const submit = async () => {
-    const text = body.trim();
-    if (!conversationId || !text || sending) return;
+  const deliver = async (text: string, tempId = -Date.now()) => {
+    if (!conversationId || sending) return;
+    await queryClient.cancelQueries({ queryKey: ["conversation", conversationId] });
     setSending(true);
+    const optimistic: ChatMessage = {
+      id: tempId,
+      body: text,
+      sender_id: user?.id ?? 0,
+      mine: true,
+      pending: true,
+      created_at: new Date().toISOString()
+    };
+    queryClient.setQueryData<ThreadData>(["conversation", conversationId], (current) => {
+      if (!current) return current;
+      const existing = current.items.some((item) => item.id === tempId);
+      return {
+        ...current,
+        items: existing
+          ? current.items.map((item) => item.id === tempId ? optimistic : item)
+          : [...current.items, optimistic]
+      };
+    });
     try {
       const result = await api.sendMessage(conversationId, text);
       queryClient.setQueryData<ThreadData>(["conversation", conversationId], (current) => {
@@ -292,24 +388,48 @@ export function MessagesPage() {
             },
             updated_at: result.message.created_at
           },
-          items: [...current.items, { ...result.message, mine: true }]
+          items: [
+            ...current.items.filter((item) => item.id !== tempId),
+            { ...result.message, mine: true }
+          ]
         };
       });
-      setBody("");
+      void queryClient.invalidateQueries({ queryKey: ["conversation", conversationId] });
       void queryClient.invalidateQueries({ queryKey: ["conversations"] });
     } catch (reason) {
+      queryClient.setQueryData<ThreadData>(["conversation", conversationId], (current) => {
+        if (!current) return current;
+        return {
+          ...current,
+          items: current.items.map((item) => item.id === tempId ? { ...item, pending: false, failed: true } : item)
+        };
+      });
       push(reason instanceof Error ? reason.message : "No se pudo enviar el mensaje.", "error");
     } finally {
       setSending(false);
     }
   };
 
+  const submit = () => {
+    const text = body.trim();
+    if (!conversationId || !text || sending) return;
+    setBody("");
+    void deliver(text);
+  };
+
   const threadError = threadQuery.error ? errorMessage(threadQuery.error, "No se pudo abrir la conversación.") : "";
   const listError = conversationsQuery.error ? errorMessage(conversationsQuery.error, "No se pudieron cargar tus mensajes.") : "";
 
   return (
-    <GriidAppShell active={undefined} headerVariant="hub" showHeader={!conversationId} contentClassName={styles.wideMain}>
-      <div className={styles.page} data-testid="messages-page">
+    <GriidAppShell
+      active={undefined}
+      headerVariant="hub"
+      showHeader={!conversationId}
+      showBottomNav={!conversationId}
+      bare={Boolean(conversationId)}
+      contentClassName={conversationId ? styles.chatMain : styles.wideMain}
+    >
+      <div className={`${styles.page} ${conversationId ? styles.pageChat : ""}`.trim()} data-testid="messages-page">
         <div className={styles.pageIntro}>
           <span className={styles.eyebrow}>Mensajes</span>
           <h1>Tu squad, en privado</h1>
@@ -416,20 +536,25 @@ export function MessagesPage() {
                   </Link>
                 </header>
 
-                <div className={styles.threadBody}>
+                <div className={styles.threadBody} ref={threadBodyRef}>
                   <div className={styles.dayRule}><span>{dayLabel(threadQuery.data?.items[0]?.created_at)}</span></div>
                   {threadQuery.data?.items.length ? threadQuery.data.items.map((message) => (
-                    <MessageBubble key={message.id} message={message} peer={conversation.other} />
+                    <MessageBubble
+                      key={message.id}
+                      message={message}
+                      peer={conversation.other}
+                      onRetry={(failed) => void deliver(failed.body, failed.id)}
+                    />
                   )) : (
                     <EmptyState icon="waving_hand" title="Rompe el hielo" body="Todavía no hay mensajes en esta conversación." />
                   )}
-                  <div ref={endRef} />
+                  <div />
                 </div>
 
                 <Composer
                   value={body}
                   onChange={setBody}
-                  onSubmit={() => void submit()}
+                  onSubmit={submit}
                   busy={sending}
                   placeholder={`Escribe a ${personName(conversation.other)}...`}
                 />
@@ -512,8 +637,14 @@ export function SpaceChatPage() {
   const error = threadQuery.error ? errorMessage(threadQuery.error, "No se pudo abrir el chat del grupo.") : "";
 
   return (
-    <GriidAppShell active="comunidad" showHeader={false} contentClassName={styles.wideMain}>
-      <div className={styles.page} data-testid="space-chat-page">
+    <GriidAppShell
+      active="comunidad"
+      showHeader={false}
+      showBottomNav={false}
+      bare
+      contentClassName={styles.chatMain}
+    >
+      <div className={`${styles.page} ${styles.pageChat}`.trim()} data-testid="space-chat-page">
         <div className={styles.groupTopbar}>
           <Link to={backTo} className={styles.smallIcon} aria-label="Volver al grupo">
             <Icon name="arrow_back" size={20} />

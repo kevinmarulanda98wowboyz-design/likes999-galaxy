@@ -272,6 +272,16 @@ export type ChatMessage = {
   mine: boolean;
   read?: boolean;
   created_at: string;
+  pending?: boolean;
+  failed?: boolean;
+};
+
+export type ReferralStats = {
+  code: string;
+  invited: number;
+  pending: number;
+  activated: number;
+  earned: number;
 };
 
 export type Plan = {
@@ -619,6 +629,22 @@ function absolutizeMedia(value: unknown): unknown {
 }
 
 let csrf = "";
+const DEVICE_KEY = "griid:device";
+
+function deviceFingerprint(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const existing = window.localStorage.getItem(DEVICE_KEY);
+    if (existing) return existing;
+    const created = typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    window.localStorage.setItem(DEVICE_KEY, created);
+    return created;
+  } catch {
+    return "";
+  }
+}
 
 const ERROR_MESSAGES: Record<string, string> = {
   cuenta_ya_vinculada: "Esa cuenta ya está vinculada a tu perfil.",
@@ -683,6 +709,8 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   if (method !== "GET" && method !== "HEAD" && !options.skipCsrf) {
     headers.set("X-CSRF-Token", csrf);
   }
+  const device = deviceFingerprint();
+  if (device) headers.set("X-Device-Fingerprint", device);
   if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
@@ -916,6 +944,7 @@ export const api = {
   updateAccount: (body: Record<string, unknown>) => apiRequest<{ user: User }>("/account", json(body, "PATCH")),
   changePassword: (body: { current_password: string; new_password: string }) => apiRequest<{ ok: boolean }>("/account/password", json(body)),
   register: (body: Record<string, unknown>) => apiRequest<{ user: User; csrf: string; bonus: number }>("/auth/register", json(body)),
+  referrals: () => apiRequest<ReferralStats & { ok: boolean }>("/referrals"),
   login: (body: { email: string; password: string }) => apiRequest<{ user: User; csrf: string }>("/auth/login", json(body)),
   requestPasswordReset: (email: string) => apiRequest<{ ok: boolean; message: string; expires_in: number; resend_after: number }>("/auth/password-reset/request", json({ email })),
   verifyPasswordReset: (body: { email: string; code: string }) => apiRequest<{ ok: boolean; token: string; expires_in: number }>("/auth/password-reset/verify", json(body)),

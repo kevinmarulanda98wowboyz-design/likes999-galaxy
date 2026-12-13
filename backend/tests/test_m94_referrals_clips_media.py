@@ -21,7 +21,7 @@ import datetime as dt
 import pytest
 from fastapi.testclient import TestClient
 
-from app import clips, credits, referrals
+from app import clips, credits, db as db_module, referrals
 from app.db import ClipWeekWinner, CreditLedger, PostLike, ReferralEvent, SocialPost, User
 from app.main import app
 
@@ -81,6 +81,15 @@ def test_registro_con_codigo_valido_acredita_al_invitado(session):
     assert guest.referred_by_id == referrer.id
     ledger = session.query(CreditLedger).filter_by(user_id=guest.id).all()
     assert any(e.reason == "referral_bonus" for e in ledger)
+
+
+def test_el_codigo_se_acepta_sin_importar_mayusculas(session):
+    referrer = _user(session, "ref@b.co")
+    code = referrals.ensure_code(session, referrer)
+    guest = _user(session, "guest@b.co")
+
+    assert referrals.register_signup(session, user=guest, code=f"  {code.lower()}  ") is True
+    assert guest.referred_by_id == referrer.id
 
 
 def test_codigo_inexistente_no_rompe_el_registro(session):
@@ -157,7 +166,83 @@ def test_stats_del_panel(session):
     stats = referrals.stats_for(session, referrer)
     assert stats["code"] == code
     assert stats["invited"] == 1
+    assert stats["activated"] == 1
+    assert stats["pending"] == 0
     assert stats["earned"] == referrals.REFERRER_COMMISSION
+
+
+def test_el_codigo_del_panel_queda_guardado_para_otras_sesiones(session):
+    """El enlace debe ser canjeable en otra visita, no solo en la actual."""
+    referrer = _user(session, "ref@b.co")
+    stats = referrals.stats_for(session, referrer)
+
+    other = db_module.SessionLocal()
+    try:
+        stored = other.get(User, referrer.id)
+        assert stored is not None
+        assert stored.referral_code == stats["code"]
+    finally:
+        other.close()
+
+
+def test_stats_muestra_pendientes_antes_de_la_primera_interaccion(session):
+    referrer = _user(session, "ref@b.co")
+    code = referrals.ensure_code(session, referrer)
+    guest = _user(session, "guest@b.co")
+    referrals.register_signup(session, user=guest, code=code)
+
+    stats = referrals.stats_for(session, referrer)
+    assert stats["invited"] == 1
+    assert stats["activated"] == 0
+    assert stats["pending"] == 1
+    assert stats["earned"] == 0
+
+
+def test_registro_v2_aplica_el_referido(client, session):
+    referrer = _user(session, "ref@b.co")
+    code = referrals.ensure_code(session, referrer)
+    session.commit()
+
+    response = client.post(
+        "/api/v2/auth/register",
+        json={
+            "email": "invitado@b.co",
+            "password": "Password123!",
+            "display_name": "Invitado",
+            "referral_code": code.lower(),
+        },
+    )
+    assert response.status_code == 201
+    guest = session.query(User).filter_by(email="invitado@b.co").one()
+    assert guest.referred_by_id == referrer.id
+    assert guest.credits_balance >= referrals.SIGNUP_BONUS
+
+
+def test_panel_de_referidos_expone_pendientes(client, session):
+    from app.security import hash_password
+
+    referrer = _user(session, "panel@b.co")
+    referrer.password_hash = hash_password("Password123!")
+    code = referrals.ensure_code(session, referrer)
+    guest = _user(session, "guest@b.co")
+    referrals.register_signup(session, user=guest, code=code)
+    session.commit()
+
+    response = client.get("/api/v2/referrals", cookies={"likes999_user": "missing"})
+    assert response.status_code == 401
+
+    # La ruta autenticada se prueba con la cookie emitida por el propio login.
+    login = client.post(
+        "/api/v2/auth/login",
+        json={"email": referrer.email, "password": "Password123!"},
+    )
+    assert login.status_code == 200
+    panel = client.get("/api/v2/referrals")
+    assert panel.status_code == 200
+    body = panel.json()
+    assert body["code"] == code
+    assert body["invited"] == 1
+    assert body["pending"] == 1
 
 
 # --------------------------------------------------------------------------- #

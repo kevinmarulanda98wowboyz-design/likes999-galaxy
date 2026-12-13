@@ -1,5 +1,5 @@
-import { lazy, Suspense, useLayoutEffect, useRef, type ReactNode } from "react";
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { StitchFrame } from "./components/StitchFrame";
 import { GriidAppShell, activeFromPath } from "./design-system";
 import { AppProviders } from "./app/providers/AppProviders";
@@ -9,6 +9,7 @@ import { HomePage } from "./features/home/HomePage";
 import { AuthPage, NewPasswordScreen, PasswordResetSuccessScreen, VerifyCodeScreen } from "./pages/Auth";
 import { NotFoundPage } from "./features/not-found/NotFoundPage";
 import { WalletCoin } from "./features/wallet/WalletCoin";
+import { rememberReferral } from "./lib/referral";
 
 const AdminPage = lazy(() => import("./features/admin/AdminPage").then((m) => ({ default: m.AdminPage })));
 const VideoExplorePage = lazy(() => import("./features/explore/VideoExplorePage").then((m) => ({ default: m.VideoExplorePage })));
@@ -108,10 +109,30 @@ function ProfileAlias() {
   return <Navigate to={user ? `/u/${user.id}` : "/entrar"} replace />;
 }
 
+function ReferralCapture() {
+  const { search } = useLocation();
+  useEffect(() => {
+    const code = new URLSearchParams(search).get("ref");
+    if (code) rememberReferral(code);
+  }, [search]);
+  return null;
+}
+
+function ReferralEntry() {
+  const { code = "" } = useParams();
+  const navigate = useNavigate();
+  useEffect(() => {
+    rememberReferral(code);
+    navigate(`/registro?ref=${encodeURIComponent(code)}`, { replace: true });
+  }, [code, navigate]);
+  return null;
+}
+
 export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.VITE_ROUTER_BASE ?? "/v2"}>
       <AppProviders>
+        <ReferralCapture />
         <AppErrorBoundary>
           <ScrollRestoration />
           <WalletCoin />
@@ -119,6 +140,7 @@ export default function App() {
             <Routes>
             <Route path="entrar" element={<AuthPage />} />
             <Route path="registro" element={<AuthPage />} />
+            <Route path="r/:code" element={<ReferralEntry />} />
             <Route path="recuperar" element={<AuthPage />} />
             <Route path="recuperar/verificar" element={<VerifyCodeScreen />} />
             <Route path="recuperar/nueva" element={<NewPasswordScreen />} />

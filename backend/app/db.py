@@ -449,6 +449,13 @@ class User(Base):
         CheckConstraint(
             "likes_received_count >= 0", name="ck_users_likes_received_non_negative"
         ),
+        Index(
+            "uq_users_referral_code",
+            "referral_code",
+            unique=True,
+            sqlite_where=text("referral_code <> ''"),
+            postgresql_where=text("referral_code <> ''"),
+        ),
     )
 
     def to_dict(self) -> dict:
@@ -2288,6 +2295,7 @@ def _apply_lightweight_migrations() -> None:
     _ensure_idempotency_unique_index()
     _migrate_api_clients_license_columns()
     _migrate_users_profile_columns()
+    _migrate_users_referral_code_unique()
     _migrate_users_verified_column()
     _migrate_users_social_columns()
     _migrate_social_posts_columns()
@@ -2314,6 +2322,46 @@ _USER_PROFILE_COLUMNS: dict[str, str] = {
     "game_uid": "VARCHAR(12) DEFAULT ''",
     "frame": "VARCHAR(32) DEFAULT ''",
 }
+
+
+def _migrate_users_referral_code_unique() -> None:
+    """Un indice unico parcial impide dos cuentas con el mismo codigo.
+
+    No puede ser ``unique=True`` en la columna porque todas las cuentas nacen
+    con ``referral_code=''``: un indice total rechazaria la segunda cuenta sin
+    codigo. El indice cubre solo los codigos ya asignados y es idempotente. Si
+    una base antigua ya tuviera duplicados, se registra y no se crea el indice
+    en lugar de tumbar el arranque o reescribir codigos ajenos.
+    """
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    if "users" not in inspector.get_table_names():
+        return
+    names = {index["name"] for index in inspector.get_indexes("users")}
+    if "uq_users_referral_code" in names:
+        return
+    with _engine.begin() as conn:
+        duplicates = conn.execute(
+            text(
+                "SELECT referral_code, COUNT(*) AS n FROM users "
+                "WHERE referral_code <> '' GROUP BY referral_code "
+                "HAVING COUNT(*) > 1"
+            )
+        ).all()
+        if duplicates:
+            logger.error(
+                "Migracion referidos: %s codigos duplicados; no se crea el indice unico.",
+                len(duplicates),
+            )
+            return
+        conn.execute(
+            text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_referral_code "
+                "ON users (referral_code) WHERE referral_code <> ''"
+            )
+        )
+    logger.info("Migracion referidos: creado indice unico de codigo.")
 
 
 def _migrate_users_profile_columns() -> None:

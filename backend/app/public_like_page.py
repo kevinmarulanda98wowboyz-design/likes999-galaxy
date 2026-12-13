@@ -7,6 +7,8 @@ página y el endpoint lo dicen en vez de simular un envío.
 
 from __future__ import annotations
 
+import json
+
 from . import chrome
 from .brand import BRAND
 from .html import esc
@@ -18,7 +20,7 @@ _EXTRA_CSS = """
 .plk{max-width:560px}
 .plk .field select{width:100%;padding:16px;border-radius:14px;border:1px solid var(--line2);
  background:var(--nav-item);color:var(--txt);font:inherit}
-.plk .cf-turnstile{margin:16px 0 6px}
+.plk .plk-captcha{min-height:65px;margin:16px 0 6px}
 .plk .btn{width:100%}
 .plk-out{min-height:24px;margin:14px 0 0;font-size:13px;line-height:1.5}
 .plk-note{margin:0 0 16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);
@@ -35,25 +37,64 @@ def _options() -> str:
 
 def page(*, nonce: str, sitekey: str = SITEKEY) -> str:
     widget = (
-        f'<div class="cf-turnstile" data-sitekey="{esc(sitekey)}" '
-        'data-callback="onTT" data-expired-callback="onTTExpired"></div>'
+        '<div id="captcha" class="plk-captcha"></div>'
         if sitekey
         else '<p class="plk-note">El captcha no está configurado en este '
         "servidor; el envío permanece cerrado.</p>"
     )
+    sitekey_js = json.dumps(sitekey)
     script = f"""
 (function () {{
   var go = document.getElementById("go");
   var out = document.getElementById("out");
   var form = document.getElementById("ff");
+  var captcha = document.getElementById("captcha");
+  var widgetId = null;
   var token = "";
-  window.onTT = function (value) {{ token = value || ""; go.disabled = !token; }};
-  window.onTTExpired = function () {{ token = ""; go.disabled = true; }};
+  function show(message) {{ out.textContent = message; }}
+  window.onTT = function (value) {{
+    token = value || "";
+    go.disabled = !token;
+    if (token) show("");
+  }};
+  window.onTTExpired = function () {{
+    token = "";
+    go.disabled = true;
+    show("El captcha expiró. Resuélvelo de nuevo.");
+  }};
+  window.onTTError = function (code) {{
+    token = "";
+    go.disabled = true;
+    var codeText = String(code);
+    var hint = (codeText === "110200" || codeText === "400020")
+      ? " Dominio no autorizado para esta sitekey." : "";
+    show("captcha error " + code + "." + hint);
+  }};
+  window.onTTTimeout = function () {{
+    token = "";
+    go.disabled = true;
+    show("El captcha tardó demasiado. Recarga la página.");
+  }};
+  window.onTurnstileLoad = function () {{
+    if (!window.turnstile || widgetId !== null || !captcha) return;
+    try {{
+      widgetId = window.turnstile.render(captcha, {{
+        sitekey: {sitekey_js},
+        callback: window.onTT,
+        "expired-callback": window.onTTExpired,
+        "error-callback": window.onTTError,
+        "timeout-callback": window.onTTTimeout
+      }});
+    }} catch (error) {{
+      show("No se pudo montar el captcha. Recarga la página.");
+    }}
+  }};
+  if (window.turnstile) window.onTurnstileLoad();
   form.addEventListener("submit", async function (event) {{
     event.preventDefault();
     if (!token) return;
     go.disabled = true;
-    out.textContent = "Enviando…";
+    show("Enviando…");
     try {{
       var response = await fetch("/api/v1/public/like", {{
         method: "POST",
@@ -67,15 +108,15 @@ def page(*, nonce: str, sitekey: str = SITEKEY) -> str:
       var payload = await response.json().catch(function () {{ return {{}}; }});
       var detail = payload.detail || {{}};
       if (response.ok && payload.ok) {{
-        out.textContent = "Listo: " + payload.measured + " like(s) medidos.";
+        show("Listo: " + payload.measured + " like(s) medidos.");
       }} else {{
         var code = detail.error || (Array.isArray(detail) ? "datos_invalidos" : detail);
-        out.textContent = "No se envió: " + (code || ("HTTP " + response.status));
+        show("No se envió: " + (code || ("HTTP " + response.status)));
       }}
     }} catch (error) {{
-      out.textContent = "No se pudo conectar con el servidor.";
+      show("No se pudo conectar con el servidor.");
     }}
-    if (window.turnstile) {{ window.turnstile.reset(); }}
+    if (window.turnstile && widgetId !== null) {{ window.turnstile.reset(widgetId); }}
     token = "";
     go.disabled = true;
   }});
@@ -127,9 +168,9 @@ def page(*, nonce: str, sitekey: str = SITEKEY) -> str:
             "Si falta la credencial operadora o el medidor, la respuesta lo dice. "
             "Free Fire LATAM y Brasil.",
         )
-        + '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" '
-        'async defer></script>'
         + f'<script nonce="{esc(nonce)}">{script}</script>'
+        + '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js'
+        '?onload=onTurnstileLoad&amp;render=explicit" async defer></script>'
         + "</body></html>"
     )
 

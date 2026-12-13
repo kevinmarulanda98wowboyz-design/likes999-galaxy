@@ -232,6 +232,20 @@ rechaza, con razón.
 - Si falta cualquier pieza, el endpoint responde cerrado con el nombre de la
   variable que falta; nunca simula una entrega.
 
+## Estado del captcha (2026-12-13)
+
+- La CSP de `/recibir-like` ya abría `https://challenges.cloudflare.com` en
+  `script-src`, `frame-src` y `connect-src`; el widget se renderiza con
+  `turnstile.render()` explícito y ahora muestra el código de error en la página.
+- En `griid.online` el widget responde `110200 Domain not authorized` (el panel
+  de Cloudflare lo confirma; en la referencia de errores, `110200` significa
+  «Domain not authorized»). No es un problema de CSP ni de render.
+- La sitekey `0x4AAAAAAGbjJYgLKi_4VJ-W` pertenece a likesffx y `griid.online`
+  no está en su Hostname Management. Para habilitar el captcha hay que añadir
+  `griid.online` y `www.griid.online` a esa sitekey en Cloudflare, o emitir una
+  sitekey propia de GRIID con su secreto. Sin ese cambio, el envío público no
+  puede obtener un token válido.
+
 ## Limitaciones conocidas (2026-12-12)
 
 - El VPS no tiene hoy `LIKESFFX_REFRESH_TOKEN` de operador ni

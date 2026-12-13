@@ -176,7 +176,7 @@
 }
 
 .profilePanel .identity {
-  margin-top: -22px;
+  margin-top: -34px;
 }
 
 .profilePanel .stats {
@@ -253,10 +253,10 @@
 .avatarWrap {
   position: relative;
   z-index: 1;
-  padding: 3px;
+  padding: 4px;
   border-radius: 50%;
   background: linear-gradient(135deg, var(--griid-primary), var(--griid-secondary), var(--griid-primary));
-  box-shadow: 0 0 0 4px var(--griid-surface);
+  box-shadow: 0 0 0 5px var(--griid-surface);
 }
 
 .name {
@@ -1109,7 +1109,7 @@
 
   .profilePanel .identity,
   .identity {
-    margin-top: -22px;
+    margin-top: -34px;
   }
 }
 
@@ -1137,8 +1137,8 @@
   z-index: 2;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background: var(--griid-primary, #e6c169);
   color: #0a0b0e;

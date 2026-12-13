@@ -79,12 +79,12 @@ function compact(value: number | undefined): string {
 
 function useProfileAvatarSize(): number {
   const [size, setSize] = useState(() =>
-    typeof window !== "undefined" && window.matchMedia("(max-width: 640px)").matches ? 80 : 84
+    typeof window !== "undefined" && window.matchMedia("(max-width: 640px)").matches ? 112 : 128
   );
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 640px)");
-    const update = () => setSize(media.matches ? 80 : 84);
+    const update = () => setSize(media.matches ? 112 : 128);
     update();
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
@@ -102,7 +102,7 @@ function ProfileSkeleton() {
     <div className={styles.skeleton} aria-busy="true" aria-label="Cargando perfil">
       <GriidSkeleton width="100%" height={132} />
       <div className={styles.skeletonIdentity}>
-        <GriidSkeleton width={76} height={76} circle />
+        <GriidSkeleton width={112} height={112} circle />
         <div className={styles.skeletonCopy}>
           <GriidSkeleton width="46%" height={18} />
           <GriidSkeleton width="30%" height={11} />

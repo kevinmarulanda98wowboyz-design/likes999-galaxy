@@ -398,7 +398,6 @@ export function ProfilePage() {
       <div className={`${styles.page} ${isOwner ? "" : styles.profileOther}`.trim()} data-testid="profile-page">
         <div className={styles.cover} data-testid="profile-cover">
           <img src={coverFor(person)} alt="" className={styles.coverImage} />
-          <div className={styles.coverScrim} />
           <div className={styles.profileScrim} aria-hidden="true" />
           <button
             type="button"

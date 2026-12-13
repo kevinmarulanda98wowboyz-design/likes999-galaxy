@@ -245,6 +245,18 @@ rechaza, con razón.
   `griid.online` y `www.griid.online` a esa sitekey en Cloudflare, o emitir una
   sitekey propia de GRIID con su secreto. Sin ese cambio, el envío público no
   puede obtener un token válido.
+- Prueba decisiva del 2026-12-13 contra `POST https://likesffx.com/api/likes/send`
+  con un access token de Supabase válido, UID inexistente de formato válido y
+  `turnstileToken: "x"`: respondió `403 CAPTCHA_FAILED`. likesffx **sí valida**
+  el token; quitar el widget no es una opción.
+- Plan B `likeff`: `likeff.app` no resuelve (NXDOMAIN) y la función
+  `free-likes-claim` responde `401 unauthenticated` sin una anon key válida. No
+  hay `LIKESFF_LIKEOFF_ANON` en el repo ni en el VPS; el cambio de proveedor
+  queda bloqueado hasta obtener esa clave pública.
+- `/like/link/google` acepta ahora `id_token`, `access_token` o ambos. Intenta
+  primero ambos, luego solo `id_token` y por último solo `access_token`. Queda
+  probado con mocks; falta un access token real de Google para verificar contra
+  Supabase.
 
 ## Limitaciones conocidas (2026-12-12)
 

@@ -69,7 +69,10 @@ class RefreshIn(BaseModel):
 
 
 class GoogleIn(BaseModel):
-    id_token: str = Field(min_length=20, max_length=8192)
+    #: Google puede devolver ambos. El access_token permite a Supabase validar
+    #: contra la API de Google sin depender de la audiencia del id_token.
+    id_token: str = Field(default="", max_length=8192)
+    access_token: str = Field(default="", max_length=8192)
 
 
 FALLBACK_ENV = "LIKES999_PUBLIC_LIKE_FALLBACK"
@@ -430,21 +433,47 @@ def link_google(
     request: Request,
     auth: Auth = Depends(csrf_required),
 ) -> dict:
-    """Canjea un id_token de Google por una sesión de likesffx."""
+    """Canjea credenciales de Google por una sesión de likesffx.
+
+    Orden de intentos: ``id_token`` + ``access_token``, ``id_token`` solo y
+    ``access_token`` solo. El último evita el rechazo por audiencia cuando
+    Supabase valida el access token contra la API de Google.
+    """
     _guard_link(request)
     public = likesffx_public_config()
     anon = public["anon_key"]
     if not anon:
         raise _error(503, "sin_anon_key")
-    status, payload = _auth_grant(
-        "id_token",
-        {"provider": "google", "id_token": body.id_token},
-        anon,
-        public["supabase_url"],
-    )
-    _raise_grant_error(status, "google_no_habilitado")
-    _save_session(auth, payload)
-    return {"ok": True, "vinculado": True, "provider": SURFACE}
+
+    id_token = str(body.id_token or "").strip()
+    access_token = str(body.access_token or "").strip()
+    if not id_token and not access_token:
+        raise _error(400, "google_token_ausente")
+
+    attempts: list[dict[str, str]] = []
+    if id_token:
+        if access_token:
+            attempts.append(
+                {
+                    "provider": "google",
+                    "id_token": id_token,
+                    "access_token": access_token,
+                }
+            )
+        attempts.append({"provider": "google", "id_token": id_token})
+    if access_token:
+        attempts.append({"provider": "google", "access_token": access_token})
+
+    last_status = 0
+    for payload in attempts:
+        status, session = _auth_grant(
+            "id_token", payload, anon, public["supabase_url"]
+        )
+        if 200 <= status < 300:
+            _save_session(auth, session)
+            return {"ok": True, "vinculado": True, "provider": SURFACE}
+        last_status = status
+    _raise_grant_error(last_status, "google_no_habilitado")
 
 
 @router.get("/like/status")

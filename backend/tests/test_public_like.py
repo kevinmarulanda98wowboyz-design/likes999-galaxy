@@ -465,6 +465,52 @@ def test_link_google_uses_id_token_grant(client, user_creds, monkeypatch):
     )
 
 
+def test_link_google_falls_back_to_access_token(client, user_creds, monkeypatch):
+    account = _register(client)
+    calls: list[dict] = []
+
+    def grant(grant_type, body, anon, supabase_url):
+        calls.append(body)
+        if "access_token" in body and "id_token" not in body:
+            return 200, {"refresh_token": "refresh-google-access-123"}
+        return 400, {"error": "audiencia"}
+
+    monkeypatch.setattr(api_public_like, "_auth_grant", grant)
+    response = client.post(
+        "/api/v1/public/like/link/google",
+        json={
+            "id_token": "google-id-token-de-prueba-123",
+            "access_token": "google-access-token-de-prueba-123",
+        },
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert response.status_code == 200, response.text
+    assert calls == [
+        {
+            "provider": "google",
+            "id_token": "google-id-token-de-prueba-123",
+            "access_token": "google-access-token-de-prueba-123",
+        },
+        {"provider": "google", "id_token": "google-id-token-de-prueba-123"},
+        {"provider": "google", "access_token": "google-access-token-de-prueba-123"},
+    ]
+    assert (
+        UserCreds().get(account["user"]["id"], "likesffx")
+        == "refresh-google-access-123"
+    )
+
+
+def test_link_google_requires_some_token(client, user_creds):
+    account = _register(client)
+    response = client.post(
+        "/api/v1/public/like/link/google",
+        json={},
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"]["error"] == "google_token_ausente"
+
+
 def test_status_reports_google_redirect_capability(client, user_creds, monkeypatch):
     account = _register(client)
     monkeypatch.setattr(

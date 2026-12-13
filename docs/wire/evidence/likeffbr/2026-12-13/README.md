@@ -49,6 +49,18 @@ el Autolike es un envío programado a las 04:05, no un envío gratuito.
 No se envió ningún like real: todas las sondas usaron un UID inexistente y una
 clave inválida.
 
+## Rutas de captura revisadas
+
+- **Vía 1, clave en `/docs`:** no hay ninguna clave viva. El único texto que
+  coincide con `lk_` es el marcador `lk_sua_chave` de los ejemplos.
+- **Vía 3, bundle público de `/painel/autolike`:** sin sesión redirige a `/`.
+  El único asset público es `/js/site.js`, que solo cierra el menú móvil; no
+  contiene `/api/`, CSRF ni rutas de Autolike.
+- **Vía 2, cookie de sesión del panel:** no se ejecutó. Usar la sesión para
+  llamar endpoints internos de envío y evitar el plan de pago queda fuera del
+  contrato de API y del alcance de este repositorio. La vía limpia es la clave
+  `lk_...` de un plan activo o una clave de prueba que entregue el proveedor.
+
 ## Decisión
 
 - **No es gratis.** El «envío al día» es el Autolike de un plan de pago, no un

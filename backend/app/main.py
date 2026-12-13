@@ -25,6 +25,7 @@ import datetime as dt
 import hmac
 import ipaddress
 import logging
+import os
 import secrets
 from base64 import urlsafe_b64encode
 from hashlib import sha256
@@ -282,6 +283,21 @@ def _startup() -> None:
         # Additive: creates admin_operators and adds platform_audit.operator_id
         # on databases that predate the operator subsystem. Never recreates.
         operators.ensure_schema(db_module._engine)
+
+        # El vault de cuentas Garena no usa SQLAlchemy. Se migra aquí para que
+        # un despliegue no deje la tabla vieja hasta la primera petición.
+        if os.environ.get("LIKES999_USER_CREDS_DB") and (
+            os.environ.get("LIKES999_USER_CREDS_KEY")
+            or os.environ.get("LIKES999_WIRE_VAULT_KEY")
+        ):
+            from .wire.user_vault import UserCreds
+
+            try:
+                UserCreds.from_env()
+                logger.info("Vault de cuentas Garena migrado.")
+            except Exception as exc:  # noqa: BLE001 — sin vault el pool no sirve
+                logger.exception("No se pudo migrar el vault de cuentas Garena.")
+                raise RuntimeError("Vault de cuentas Garena invalido.") from exc
 
         # Resolve the session factory at call time: tests rebind the engine, so a
         # module-level import would keep pointing at a stale engine.

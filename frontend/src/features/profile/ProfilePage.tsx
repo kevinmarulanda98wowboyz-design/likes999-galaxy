@@ -662,7 +662,7 @@ function ConnectionRow({ person }: { person: Partial<User> }) {
   return (
     <GriidCard className={styles.connectionRow}>
       <Link to={`/u/${person.id}`} className={styles.connectionUser}>
-        <GriidAvatar src={avatarFor(person)} alt="" size={44} ring="plain" />
+        <GriidAvatar src={avatarFor(person)} alt="" size={44} ring="plain" className={styles.avatarPhoto} />
         <span className={styles.connectionCopy}>
           <strong>{person.display_name}{person.is_verified ? <Icon name="verified" size={14} filled className={styles.verified} /> : null}</strong>
           <small>{person.handle ? `@${person.handle}` : `Jugador #${person.id}`} · {compact(person.followers_count)} seguidores</small>

@@ -179,7 +179,7 @@ export function EditProfilePage() {
             </div>
           </div>
           <div className={styles.editAvatar}>
-            <GriidAvatar src={avatar ? avatarFor({ ...user, avatar }) : avatarFor(user)} alt="" size={92} ring="plain" />
+            <GriidAvatar src={avatar ? avatarFor({ ...user, avatar }) : avatarFor(user)} alt="" size={92} ring="plain" className={styles.avatarPhoto} />
             <label className={styles.avatarUpload} aria-label="Cambiar avatar">
               <Icon name="photo_camera" size={16} />
               <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => chooseFile(event, "avatar")} />
@@ -283,7 +283,7 @@ export function EditProfilePage() {
                 </div>
               </div>
               <div className={styles.previewPublic}>
-                <GriidAvatar src={avatar ? avatarFor({ ...user, avatar }) : avatarFor(user)} alt="" size={56} ring="plain" />
+                <GriidAvatar src={avatar ? avatarFor({ ...user, avatar }) : avatarFor(user)} alt="" size={56} ring="plain" className={styles.avatarPhoto} />
                 <span className={styles.previewCopy}>
                   <strong>{form.display_name.trim() || "Tu nombre público"}</strong>
                   <small>@{user.handle || user.id}{form.country ? ` · ${options.data.countries.find((item) => item.key === form.country)?.label || form.country}` : ""}</small>

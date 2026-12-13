@@ -1172,8 +1172,13 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
+  box-shadow: 0 0 0 2px #fff;
   line-height: 0;
   cursor: pointer;
+}
+
+.avatarPhoto {
+  box-shadow: 0 0 0 2px #fff;
 }
 
 .hiddenFile {

@@ -11,7 +11,6 @@ const ROUTE_LOADERS: Record<string, () => Promise<unknown>> = {
   "/chat": () => import("../features/messages/MessagesPage"),
   "/ajustes": () => import("../features/settings/SettingsPage"),
   "/historias": () => import("../features/stories/StoriesPage"),
-  "/torneos": () => import("../features/tournaments/TournamentsDirectoryPage"),
   "/notificaciones": () => import("../components/StitchFrame")
 };
 

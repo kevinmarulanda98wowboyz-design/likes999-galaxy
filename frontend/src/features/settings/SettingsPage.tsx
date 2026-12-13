@@ -265,7 +265,7 @@ export function SettingsPage() {
           <SettingsRow
             icon="notifications"
             title="Centro de notificaciones"
-            body="Alertas reales de actividad, torneos y mensajes."
+            body="Alertas reales de actividad y mensajes."
             to="/notificaciones"
           />
           <div className={styles.note}>

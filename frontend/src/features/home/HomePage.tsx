@@ -5,6 +5,7 @@ import { api, asset, avatarFor, postMediaFor, relative, type Post, type Story, t
 import { useSession } from "../../lib/session";
 import { uniqueById } from "../../lib/collections";
 import { prefetchRoute } from "../../lib/prefetch";
+import { TOURNAMENTS_ENABLED } from "../../lib/features";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { PostCard } from "../../components/social/PostCard";
@@ -345,6 +346,7 @@ export function HomePage() {
   const tournamentsQuery = useQuery({
     queryKey: ["tournaments", "home"],
     queryFn: () => api.tournaments(),
+    enabled: TOURNAMENTS_ENABLED,
     staleTime: 60_000,
     retry: 1
   });
@@ -552,13 +554,15 @@ export function HomePage() {
               subtitle="de tu escuadra"
             />
 
-            {tournamentsQuery.isLoading ? (
-              <GriidSkeleton width="100%" height={208} />
-            ) : event ? (
-              <FeaturedEvent event={event} />
-            ) : (
-              <EventEmpty />
-            )}
+            {TOURNAMENTS_ENABLED ? (
+              tournamentsQuery.isLoading ? (
+                <GriidSkeleton width="100%" height={208} />
+              ) : event ? (
+                <FeaturedEvent event={event} />
+              ) : (
+                <EventEmpty />
+              )
+            ) : null}
 
             <QuickAccessCarousel />
 

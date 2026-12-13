@@ -17,7 +17,7 @@ export function GriidSearchBar({
   onChange,
   onClear,
   onSubmit,
-  placeholder = "Buscar jugadores, clanes o torneos",
+  placeholder = "Buscar jugadores, clanes o publicaciones",
   label = "Buscar",
   disabled = false,
   className = ""

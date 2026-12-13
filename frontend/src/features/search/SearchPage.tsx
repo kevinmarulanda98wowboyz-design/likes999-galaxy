@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api, avatarFor, postMediaFor, relative, type Space, type Tournament, type User } from "../../lib/api";
+import { TOURNAMENTS_ENABLED } from "../../lib/features";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { GriidAppShell, GriidAvatar, GriidSkeleton } from "../../design-system";
@@ -132,7 +133,7 @@ export function SearchPage() {
   const tournaments = useQuery({
     queryKey: ["search-tournaments"],
     queryFn: api.tournaments,
-    enabled,
+    enabled: enabled && TOURNAMENTS_ENABLED,
     staleTime: 60_000,
     retry: 1
   });
@@ -142,7 +143,7 @@ export function SearchPage() {
   const rewards = search.data?.rewards ?? [];
   const spaceHits = spaces.data?.items ?? [];
   const tournamentHits = useMemo(() => {
-    if (!enabled) return [];
+    if (!enabled || !TOURNAMENTS_ENABLED) return [];
     const needle = debounced.toLocaleLowerCase("es");
     return (tournaments.data?.items ?? [])
       .filter((item) => [item.name, item.description, item.mode, item.slug].some((value) => value?.toLocaleLowerCase("es").includes(needle)))
@@ -210,7 +211,7 @@ export function SearchPage() {
             <div className={styles.intro}>
               <span className={styles.introIcon}><Icon name="travel_explore" size={28} /></span>
               <h1>Busca lo que quieras</h1>
-              <p>Jugadores, publicaciones, clanes, torneos y recompensas aparecen mientras escribes.</p>
+              <p>Jugadores, publicaciones, clanes{TOURNAMENTS_ENABLED ? ", torneos" : ""} y recompensas aparecen mientras escribes.</p>
               {history.length ? (
                 <div className={styles.history}>
                   <span className={styles.historyTitle}>Búsquedas recientes</span>
@@ -231,7 +232,7 @@ export function SearchPage() {
               </div>
               {error ? <ErrorState message={resultError(error)} onRetry={() => { void search.refetch(); void spaces.refetch(); void tournaments.refetch(); }} /> : null}
               {!error && !fetching && total === 0 ? (
-                <EmptyState icon="search_off" title="Sin resultados" body={`No encontramos jugadores, publicaciones, clanes, torneos ni recompensas para “${debounced}”.`} />
+                <EmptyState icon="search_off" title="Sin resultados" body={`No encontramos jugadores, publicaciones, clanes${TOURNAMENTS_ENABLED ? ", torneos" : ""} ni recompensas para “${debounced}”.`} />
               ) : null}
               {!error && fetching && total === 0 ? (
                 <div className={styles.loading}>
@@ -266,9 +267,11 @@ export function SearchPage() {
                 <Section title="Clanes y grupos" count={spaceHits.length}>
                   {spaceHits.map((space) => <SpaceRow key={space.id} space={space} />)}
                 </Section>
-                <Section title="Torneos" count={tournamentHits.length}>
-                  {tournamentHits.map((tournament) => <TournamentRow key={tournament.id} tournament={tournament} />)}
-                </Section>
+                {TOURNAMENTS_ENABLED ? (
+                  <Section title="Torneos" count={tournamentHits.length}>
+                    {tournamentHits.map((tournament) => <TournamentRow key={tournament.id} tournament={tournament} />)}
+                  </Section>
+                ) : null}
                 <Section title="Recompensas" count={rewards.length}>
                   {rewards.map((reward) => (
                     <Link to="/wallet?tab=rewards" className={styles.row} key={reward.id}>

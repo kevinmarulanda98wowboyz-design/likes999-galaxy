@@ -384,6 +384,7 @@ _ERROR_MESSAGES: dict[str, str] = {
     "email_deshabilitado": "El acceso por email está deshabilitado.",
     "google_no_habilitado": "Google no está habilitado en el proveedor.",
     "limite_ip": "Demasiados intentos desde esta conexión. Espera un momento.",
+    "pedido_no_encontrado": "Ese pedido no existe o no pertenece a tu cuenta.",
 }
 
 
@@ -787,10 +788,45 @@ def pool_order(
         "order_id": order_id,
         "estado": "cola",
         "objetivo": objetivo,
+        "target_uid": body.uid,
+        "region": str(body.region or "").upper(),
         "disponibles": available["disponibles"],
         "cost": charged,
         "balance": int(auth.user.credits_balance or 0),
         **stats,
+    }
+
+
+@router.get("/like/pool/orders/{order_id}")
+def pool_order_status(
+    order_id: int,
+    auth: Auth = Depends(auth_required),
+) -> dict:
+    """Estado medido de un pedido del pool, solo para su dueño.
+
+    ``likes_before`` y ``likes_after`` se rellenan cuando el worker mide el
+    contador. Antes de eso quedan en ``null`` y la tarjeta no inventa cifras.
+    """
+    order = like_pool.order_status(order_id, user_id=auth.user.id)
+    if order is None:
+        raise _error(404, "pedido_no_encontrado")
+    now = dt.datetime.now(dt.timezone.utc)
+    next_reset = (now + dt.timedelta(days=1)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    return {
+        "ok": True,
+        "order_id": int(order["id"]),
+        "estado": str(order["estado"]),
+        "objetivo": int(order["objetivo"]),
+        "entregados": int(order["entregados"]),
+        "target_uid": str(order["target_uid"]),
+        "region": str(order["region"] or ""),
+        "cost": int(order["cost_credits"] or 0),
+        "creado": int(order["creado"]),
+        "likes_before": order["likes_before"],
+        "likes_after": order["likes_after"],
+        "remaining_seconds": max(1, int((next_reset - now).total_seconds())),
     }
 
 

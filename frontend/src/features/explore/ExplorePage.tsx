@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, avatarFor, type Post, type Space, type Tournament, type User } from "../../lib/api";
+import { TOURNAMENTS_ENABLED } from "../../lib/features";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { PostCard } from "../../components/social/PostCard";
@@ -18,7 +19,7 @@ import styles from "./ExplorePage.module.css";
 
 type ExploreFilter = "todos" | "juegos" | "eventos" | "noticias" | "creadores" | "clanes";
 
-const FILTERS: Array<{ id: ExploreFilter; label: string }> = [
+const ALL_FILTERS: Array<{ id: ExploreFilter; label: string }> = [
   { id: "todos", label: "Todo" },
   { id: "juegos", label: "Juegos" },
   { id: "eventos", label: "Eventos" },
@@ -26,6 +27,10 @@ const FILTERS: Array<{ id: ExploreFilter; label: string }> = [
   { id: "creadores", label: "Creadores" },
   { id: "clanes", label: "Clanes" }
 ];
+
+const FILTERS = TOURNAMENTS_ENABLED
+  ? ALL_FILTERS
+  : ALL_FILTERS.filter((item) => item.id !== "eventos");
 
 const FEATURES = [
   {
@@ -61,6 +66,10 @@ const FEATURES = [
     to: "/directorio"
   }
 ] as const;
+
+const VISIBLE_FEATURES = TOURNAMENTS_ENABLED
+  ? FEATURES
+  : FEATURES.filter((feature) => feature.id !== "eventos" && feature.id !== "torneos");
 
 function errorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
@@ -264,6 +273,7 @@ export function ExplorePage({ initialFilter = "todos" }: { initialFilter?: Explo
   const tournamentsQuery = useQuery({
     queryKey: ["explore", "tournaments"],
     queryFn: () => api.tournaments(),
+    enabled: TOURNAMENTS_ENABLED,
     staleTime: 60_000,
     retry: 1
   });
@@ -399,7 +409,7 @@ export function ExplorePage({ initialFilter = "todos" }: { initialFilter?: Explo
 
         {!searching ? (
           <section className={styles.featureGrid} aria-label="Categorías destacadas">
-            {FEATURES.map((feature) => (
+            {VISIBLE_FEATURES.map((feature) => (
               <Link
                 key={feature.id}
                 to={feature.to}
@@ -422,7 +432,7 @@ export function ExplorePage({ initialFilter = "todos" }: { initialFilter?: Explo
             <SectionHead
               icon="stars"
               title="Recomendados"
-              action={<Link to="/torneos" className={styles.seeAll}>Ver torneos <Icon name="arrow_forward" size={15} /></Link>}
+              action={TOURNAMENTS_ENABLED ? <Link to="/torneos" className={styles.seeAll}>Ver torneos <Icon name="arrow_forward" size={15} /></Link> : null}
             />
             {tournamentsQuery.isLoading || officialQuery.isLoading ? (
               <GriidSkeleton width="100%" height={112} />
@@ -440,7 +450,7 @@ export function ExplorePage({ initialFilter = "todos" }: { initialFilter?: Explo
               <EmptyState
                 icon="stars"
                 title="Sin recomendaciones todavía"
-                body="Cuando haya torneos o publicaciones oficiales aparecerán aquí."
+                body={TOURNAMENTS_ENABLED ? "Cuando haya torneos o publicaciones oficiales aparecerán aquí." : "Cuando haya publicaciones oficiales aparecerán aquí."}
               />
             )}
           </section>

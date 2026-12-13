@@ -779,6 +779,17 @@ def _feed_cards(session: Session, viewer: User | None, *, limit: int = 30) -> li
     ]
 
 
+def _is_official_video(card: dict) -> bool:
+    """Un vídeo de una cuenta verificada pertenece a Explorar, no a la portada."""
+    author = card.get("author") or {}
+    return bool(card.get("clip_url")) and bool(author.get("is_verified"))
+
+
+def _home_feed_cards(session: Session, viewer: User | None, *, limit: int = 20) -> list[dict]:
+    cards = _feed_cards(session, viewer, limit=max(limit, 40))
+    return [card for card in cards if not _is_official_video(card)][:limit]
+
+
 def _story_card(session: Session, story: Story, viewer: User | None) -> dict:
     author = session.get(User, story.user_id)
     viewed = bool(
@@ -1742,7 +1753,7 @@ def home(
         notices = _notification_list(session, viewer)
     return {
         "viewer": _self_user(viewer) if viewer else None,
-        "feed": _feed_cards(session, viewer, limit=20),
+        "feed": _home_feed_cards(session, viewer, limit=20),
         "stories": _active_stories(session, viewer),
         "wallet": wallet,
         "missions": mission_data,

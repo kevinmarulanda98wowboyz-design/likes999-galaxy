@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "../../lib/api";
+import { api, type GarenaPoolOrder, type GarenaPoolOrderStatus } from "../../lib/api";
+import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import {
   GriidAppShell,
@@ -11,6 +12,7 @@ import {
   GriidSkeleton
 } from "../../design-system";
 import styles from "./Boost.module.css";
+import { LikesReceiptCard } from "./LikesReceiptCard";
 
 function errorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
@@ -23,6 +25,7 @@ function errorMessage(error: unknown): string {
 function GarenaPoolCard() {
   const toast = useToast();
   const queryClient = useQueryClient();
+  const { user } = useSession();
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["garena-pool-status"],
     queryFn: api.garenaPoolStatus,
@@ -34,6 +37,36 @@ function GarenaPoolCard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [showLink, setShowLink] = useState(false);
+  const [receipt, setReceipt] = useState<{
+    order: GarenaPoolOrder;
+    status: GarenaPoolOrderStatus | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!receipt) return;
+    if (receipt.status && receipt.status.estado !== "cola") return;
+    let cancelled = false;
+    let timer = 0;
+    const poll = async () => {
+      try {
+        const status = await api.garenaPoolOrderStatus(receipt.order.order_id);
+        if (cancelled) return;
+        setReceipt((current) =>
+          current && current.order.order_id === receipt.order.order_id
+            ? { ...current, status }
+            : current
+        );
+        if (status.estado === "cola") timer = window.setTimeout(poll, 2500);
+      } catch {
+        if (!cancelled) timer = window.setTimeout(poll, 4000);
+      }
+    };
+    timer = window.setTimeout(poll, 1500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [receipt?.order.order_id, receipt?.status?.estado]);
 
   const linked = Boolean(data?.vinculado);
   const maxPerTarget = Math.max(0, data?.capacidad_objetivo ?? 0);
@@ -95,6 +128,7 @@ function GarenaPoolCard() {
     try {
       const result = await api.garenaPoolOrder({ uid: target });
       setUid("");
+      setReceipt({ order: result, status: null });
       await queryClient.invalidateQueries({ queryKey: ["garena-pool-status"] });
       toast.push(
         `Pedido #${result.order_id}: ${result.objetivo} cuenta(s) en cola. ` +
@@ -287,6 +321,14 @@ function GarenaPoolCard() {
         <p className={styles.error} role="alert">
           {error}
         </p>
+      ) : null}
+
+      {receipt ? (
+        <LikesReceiptCard
+          userName={user?.display_name || "Jugador"}
+          order={receipt.order}
+          status={receipt.status}
+        />
       ) : null}
     </GriidCard>
   );

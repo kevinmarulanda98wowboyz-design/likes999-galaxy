@@ -902,12 +902,29 @@ export type GarenaPoolOrder = {
   order_id: number;
   estado: string;
   objetivo: number;
+  target_uid?: string;
+  region?: string;
   disponibles: number;
   cost: number;
   balance: number;
   cuentas: number;
   capacidad: number;
   capacidad_objetivo: number;
+};
+
+export type GarenaPoolOrderStatus = {
+  ok: boolean;
+  order_id: number;
+  estado: string;
+  objetivo: number;
+  entregados: number;
+  target_uid: string;
+  region: string;
+  cost: number;
+  creado: number;
+  likes_before: number | null;
+  likes_after: number | null;
+  remaining_seconds: number;
 };
 
 export type BoostResult = {
@@ -1136,6 +1153,11 @@ export const api = {
     apiRequest<GarenaPoolOrder>(
       "/api/v1/public/like/pool/order",
       { ...json(body), root: true }
+    ),
+  garenaPoolOrderStatus: (orderId: number) =>
+    apiRequest<GarenaPoolOrderStatus>(
+      `/api/v1/public/like/pool/orders/${orderId}`,
+      { root: true }
     ),
   rewardedAdAvailability: () => apiRequest<RewardedAdAvailability>("/ads/rewarded/availability"),
   rewardedAdSession: () => apiRequest<RewardedAdSession>("/ads/rewarded/session", json({ csrf_token: getCsrf() })),

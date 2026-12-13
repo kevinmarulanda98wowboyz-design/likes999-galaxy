@@ -103,7 +103,7 @@ export function DesignSystemShowcase() {
                 { value: "na", label: "Norteamérica" }
               ]}
             />
-            <GriidToggle checked={toggle} onChange={setToggle} label="Notificaciones" description="Alertas de torneos y salas" />
+            <GriidToggle checked={toggle} onChange={setToggle} label="Notificaciones" description="Alertas de actividad y salas" />
             <GriidSearchBar value={search} onChange={setSearch} onSubmit={() => undefined} />
           </div>
         </section>

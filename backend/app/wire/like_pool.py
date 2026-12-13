@@ -60,6 +60,8 @@ class LikeOutcome:
     ok: bool
     delta: int | None
     reason: str = ""
+    before: int | None = None
+    after: int | None = None
 
 
 def db_path(path: str | Path | None = None) -> Path:
@@ -102,10 +104,14 @@ def _connect(path: str | Path | None = None) -> sqlite3.Connection:
         """
     )
     columns = {str(row["name"]) for row in db.execute("PRAGMA table_info(like_orders)")}
-    if "cost_credits" not in columns:
-        db.execute(
-            "ALTER TABLE like_orders ADD COLUMN cost_credits INTEGER NOT NULL DEFAULT 0"
-        )
+    migrations = {
+        "cost_credits": "INTEGER NOT NULL DEFAULT 0",
+        "likes_before": "INTEGER",
+        "likes_after": "INTEGER",
+    }
+    for name, ddl in migrations.items():
+        if name not in columns:
+            db.execute(f"ALTER TABLE like_orders ADD COLUMN {name} {ddl}")
     return db
 
 
@@ -353,7 +359,9 @@ class RealSender:
             delta = after - before
             if delta == 1:
                 self._touch(session)
-            return LikeOutcome(delta == 1, delta, "ok" if delta == 1 else "sin_delta")
+            return LikeOutcome(
+                delta == 1, delta, "ok" if delta == 1 else "sin_delta", before=before, after=after
+            )
         except garena.GarenaAuthError:
             try:
                 refresh_session(session.garena)
@@ -369,7 +377,9 @@ class RealSender:
                 delta = after - before
                 if delta == 1:
                     self._touch(session)
-                return LikeOutcome(delta == 1, delta, "ok" if delta == 1 else "sin_delta")
+                return LikeOutcome(
+                    delta == 1, delta, "ok" if delta == 1 else "sin_delta", before=before, after=after
+                )
             except Exception as exc:
                 self._fail(session, "auth_401")
                 return LikeOutcome(False, None, type(exc).__name__)
@@ -419,6 +429,22 @@ def _mark_failure(db: sqlite3.Connection, dia: str, uid: str) -> None:
     )
 
 
+def order_status(
+    order_id: int,
+    *,
+    user_id: str | int | None = None,
+    path: str | Path | None = None,
+) -> dict | None:
+    """Devuelve una orden solo al usuario que la creó."""
+    with closing(_connect(path)) as db:
+        row = db.execute("SELECT * FROM like_orders WHERE id=?", (int(order_id),)).fetchone()
+        if row is None:
+            return None
+        if user_id is not None and str(row["user_id"]) != str(user_id):
+            return None
+        return dict(row)
+
+
 def run_pool(
     *,
     creds: UserCreds | None = None,
@@ -446,6 +472,8 @@ def run_pool(
                 target = str(order["target_uid"])
                 objetivo = int(order["objetivo"])
                 entregados = int(order["entregados"])
+                likes_before = order["likes_before"]
+                likes_after = order["likes_after"]
                 for session in sessions:
                     if entregados >= objetivo:
                         break
@@ -467,13 +495,18 @@ def run_pool(
                         stats["saltados"] += 1
                         continue
                     outcome = send(session, target, region)
+                    if outcome.before is not None and likes_before is None:
+                        likes_before = int(outcome.before)
+                    if outcome.after is not None:
+                        likes_after = int(outcome.after)
                     if outcome.ok and outcome.delta == 1:
                         _mark_pair(db, dia, session.uid, target)
                         entregados += 1
                         stats["entregados"] += 1
                         db.execute(
-                            "UPDATE like_orders SET entregados=? WHERE id=?",
-                            (entregados, int(order["id"])),
+                            "UPDATE like_orders SET entregados=?, likes_before=?, likes_after=?"
+                            " WHERE id=?",
+                            (entregados, likes_before, likes_after, int(order["id"])),
                         )
                     elif outcome.reason == "sin_delta":
                         _mark_failure(db, dia, session.uid)
@@ -481,8 +514,9 @@ def run_pool(
                         sleep(pause)
                 estado = "completado" if entregados >= objetivo else "parcial"
                 db.execute(
-                    "UPDATE like_orders SET estado=?, entregados=? WHERE id=?",
-                    (estado, entregados, int(order["id"])),
+                    "UPDATE like_orders SET estado=?, entregados=?, likes_before=?, likes_after=?"
+                    " WHERE id=?",
+                    (estado, entregados, likes_before, likes_after, int(order["id"])),
                 )
                 if estado == "parcial":
                     stats["parciales"] += 1
@@ -512,5 +546,6 @@ __all__ = [
     "enqueue_order",
     "load_sessions",
     "min_level",
+    "order_status",
     "run_pool",
 ]

@@ -400,7 +400,7 @@ export function CreateSpacePage({ kind }: { kind: Space["kind"] }) {
                     className={styles.textarea}
                     value={form.rules}
                     onChange={(event) => update("rules", event.target.value)}
-                    placeholder="Puntualidad en salas, cero toxicidad en el chat general, uniforme de clan en torneos oficiales..."
+                    placeholder="Puntualidad en salas, cero toxicidad en el chat general y respeto entre miembros..."
                     maxLength={2000}
                     rows={4}
                   />

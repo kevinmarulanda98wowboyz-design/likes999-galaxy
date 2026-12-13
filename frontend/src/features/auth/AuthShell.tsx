@@ -23,10 +23,9 @@ export function AuthShell({ children, backTo, backLabel = "Volver" }: AuthShellP
         <div className={styles.brandCopy}>
           <span className={styles.eyebrow}>GRIID Esports &amp; Gaming Ecosystem</span>
           <h1>Tu comunidad competitiva, <em>sin ruido.</em></h1>
-          <p>Perfil, torneos, clips y conversaciones reales. Tu identidad de Free Fire, conectada.</p>
+          <p>Perfil, clips y conversaciones reales. Tu identidad de Free Fire, conectada.</p>
           <div className={styles.brandPoints}>
             <span><Icon name="shield" size={16} /> Cuenta real</span>
-            <span><Icon name="emoji_events" size={16} /> Torneos</span>
             <span><Icon name="videocam" size={16} /> Clips</span>
           </div>
         </div>

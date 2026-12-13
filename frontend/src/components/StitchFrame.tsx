@@ -8,7 +8,13 @@ import { GriidAppShell, activeFromPath } from "../design-system";
 import { isAllowedFrameEvent, isFrameSrcdoc, isMessageRecord } from "./stitchChannel";
 import notificacionesHtml from "../stitch/notificaciones.html?raw";
 
-const STITCH_MODULES = import.meta.glob(["../stitch/*.html", "!../stitch/notificaciones.html"], {
+const STITCH_MODULES = import.meta.glob([
+  "../stitch/*.html",
+  "!../stitch/notificaciones.html",
+  "!../stitch/torneos.html",
+  "!../stitch/torneo-detalle.html",
+  "!../stitch/lobby-torneo.html"
+], {
   query: "?raw",
   import: "default"
 }) as Record<string, () => Promise<string>>;
@@ -41,7 +47,6 @@ const ROOT_STITCH_PAGES = new Set([
   "comunidad",
   "explorar",
   "perfiles",
-  "torneos",
   "grupos",
   "clanes",
   "planes",
@@ -73,7 +78,6 @@ const STITCH_TITLES: Record<string, string> = {
   "herramientas": "Herramientas",
   "historial": "Historial",
   "inscripcion-escuadra": "Inscripción",
-  "lobby-torneo": "Lobby del torneo",
   "misiones": "Misiones",
   "notificaciones": "Notificaciones",
   "notificaciones-centro": "Centro de notificaciones",
@@ -96,8 +100,6 @@ const STITCH_TITLES: Record<string, string> = {
   "soporte": "Soporte",
   "soporte-arbitraje": "Arbitraje",
   "space-chat": "Chat del grupo",
-  "torneo-detalle": "Torneo",
-  "torneos": "Torneos",
   "verificador-uid": "Verificador UID"
 };
 

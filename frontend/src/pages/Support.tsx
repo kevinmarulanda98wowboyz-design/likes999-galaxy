@@ -91,7 +91,7 @@ export function SupportPage() {
         <form className="stack" onSubmit={create}>
           <Field label="Asunto"><Input value={form.subject} onChange={(event) => setForm((current) => ({ ...current, subject: event.target.value }))} maxLength={120} required /></Field>
           <div className="form-grid">
-            <Field label="Categoria"><Select value={form.category} onChange={(event) => setForm((current) => ({ ...current, category: event.target.value }))}><option value="general">General</option><option value="cuenta">Cuenta</option><option value="pagos">Pagos</option><option value="torneos">Torneos</option><option value="contenido">Contenido</option></Select></Field>
+            <Field label="Categoria"><Select value={form.category} onChange={(event) => setForm((current) => ({ ...current, category: event.target.value }))}><option value="general">General</option><option value="cuenta">Cuenta</option><option value="pagos">Pagos</option><option value="contenido">Contenido</option></Select></Field>
             <Field label="Prioridad"><Select value={form.priority} onChange={(event) => setForm((current) => ({ ...current, priority: event.target.value }))}><option value="normal">Normal</option><option value="high">Alta</option><option value="urgent">Urgente</option></Select></Field>
           </div>
           <Field label="Mensaje"><Textarea rows={5} value={form.body} onChange={(event) => setForm((current) => ({ ...current, body: event.target.value }))} maxLength={2000} required /></Field>

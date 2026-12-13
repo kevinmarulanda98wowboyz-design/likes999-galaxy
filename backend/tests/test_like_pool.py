@@ -214,3 +214,20 @@ def test_pool_charge_refuses_without_balance(session):
     assert exc.value.status_code == 402
     session.expire_all()
     assert session.get(User, user.id).credits_balance == 10
+
+def test_order_status_records_measured_counters_and_is_scoped(tmp_path):
+    db = tmp_path / "pool.db"
+    creds = FakeCreds(["111"])
+    order = like_pool.enqueue_order("u1", "999", 1, path=db)
+
+    def sender(session, target, region):
+        return LikeOutcome(True, 1, "ok", before=10, after=11)
+
+    like_pool.run_pool(
+        creds=creds, sender=sender, sleep=lambda _: None, pause=0, path=db
+    )
+    row = like_pool.order_status(order, user_id="u1", path=db)
+    assert row is not None
+    assert (row["likes_before"], row["likes_after"], row["entregados"]) == (10, 11, 1)
+    assert like_pool.order_status(order, user_id="u2", path=db) is None
+

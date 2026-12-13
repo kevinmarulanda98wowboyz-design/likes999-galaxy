@@ -30,10 +30,6 @@ const SpacesDirectoryPage = lazy(() => import("./features/spaces/SpacesDirectory
 const SpaceDetailPage = lazy(() => import("./features/spaces/SpaceDetailPage").then((m) => ({ default: m.SpaceDetailPage })));
 const SpaceAdminPage = lazy(() => import("./features/spaces/SpaceAdminPage").then((m) => ({ default: m.SpaceAdminPage })));
 const CreateSpacePage = lazy(() => import("./features/spaces/CreateSpacePage").then((m) => ({ default: m.CreateSpacePage })));
-const TournamentsDirectoryPage = lazy(() => import("./features/tournaments/TournamentsDirectoryPage").then((m) => ({ default: m.TournamentsDirectoryPage })));
-const TournamentDetailPage = lazy(() => import("./features/tournaments/TournamentDetailPage").then((m) => ({ default: m.TournamentDetailPage })));
-const TournamentRegisterPage = lazy(() => import("./features/tournaments/TournamentRegisterPage").then((m) => ({ default: m.TournamentRegisterPage })));
-const TournamentLobbyPage = lazy(() => import("./features/tournaments/TournamentLobbyPage").then((m) => ({ default: m.TournamentLobbyPage })));
 const CreatePage = lazy(() => import("./griid/pages/Create").then((m) => ({ default: m.CreatePage })));
 const RightsPage = lazy(() => import("./griid/pages/Rights").then((m) => ({ default: m.RightsPage })));
 const PostDetailPage = lazy(() => import("./griid/pages/PostDetail").then((m) => ({ default: m.PostDetailPage })));
@@ -237,10 +233,7 @@ export default function App() {
             <Route path="grupos/:id/panel" element={<RequireAuth><SpaceAdminPage /></RequireAuth>} />
             <Route path="clanes/:id/panel" element={<RequireAuth><SpaceAdminPage /></RequireAuth>} />
 
-            <Route path="torneos" element={<TournamentsDirectoryPage />} />
-            <Route path="torneos/:slug" element={<TournamentDetailPage />} />
-            <Route path="torneos/:slug/inscripcion" element={<RequireAuth><TournamentRegisterPage /></RequireAuth>} />
-            <Route path="torneos/:slug/lobby" element={<RequireAuth><TournamentLobbyPage /></RequireAuth>} />
+            <Route path="torneos/*" element={<Navigate to="/comunidad" replace />} />
 
             <Route path="api-reventa" element={<RequireAuth><StitchFrame page="api-reventa" /></RequireAuth>} />
             <Route path="vendedores" element={<Navigate to="/api-reventa" replace />} />

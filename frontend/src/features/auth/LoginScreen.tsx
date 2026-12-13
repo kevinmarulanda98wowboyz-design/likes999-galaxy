@@ -130,7 +130,7 @@ export function LoginScreen() {
                 GRIID<span className={styles.brandOnline}>.online</span>
               </h1>
               <p className={styles.brandSubtitle}>
-                Inicia sesión en tu cuenta para acceder a la comunidad y torneos de Free Fire
+                Inicia sesión en tu cuenta para acceder a la comunidad de Free Fire
               </p>
             </section>
 

@@ -606,9 +606,18 @@
 }
 
 .pullIndicator {
+  position: fixed;
+  top: calc(var(--safe-t) + var(--griid-header-height) + 8px);
+  right: 0;
+  left: 0;
+  z-index: 45;
   display: grid;
+  width: 36px;
+  height: 36px;
+  margin-inline: auto;
   place-items: center;
-  overflow: hidden;
+  pointer-events: none;
+  transition: opacity 120ms ease, transform 120ms ease;
 }
 
 .pullSpinner {

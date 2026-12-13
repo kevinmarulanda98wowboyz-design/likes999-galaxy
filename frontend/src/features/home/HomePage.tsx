@@ -483,7 +483,10 @@ export function HomePage() {
     <GriidAppShell active="inicio" headerVariant="hub">
       <div
         className={styles.pullIndicator}
-        style={{ height: refreshing ? 40 : pull }}
+        style={{
+          opacity: refreshing ? 1 : Math.min(1, pull / 36),
+          transform: `scale(${refreshing ? 1 : 0.72 + Math.min(0.28, pull / 128)})`
+        }}
         role="status"
         aria-label={refreshing ? "Actualizando" : undefined}
         aria-hidden={refreshing ? undefined : pull === 0}

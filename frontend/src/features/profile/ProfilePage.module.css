@@ -255,10 +255,9 @@
 .avatarWrap {
   position: relative;
   z-index: 1;
-  padding: 4px;
+  display: grid;
+  place-items: center;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--griid-primary), var(--griid-secondary), var(--griid-primary));
-  box-shadow: 0 0 0 5px var(--griid-surface);
 }
 
 .name {

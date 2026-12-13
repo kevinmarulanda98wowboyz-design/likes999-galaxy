@@ -431,7 +431,7 @@ export function ProfilePage() {
                 aria-label={isOwner ? "Cambiar foto del perfil" : "Ver foto del perfil"}
                 data-testid="profile-avatar-tap"
               >
-                <GriidAvatar src={avatarFor(person)} alt={`Avatar de ${person.display_name}`} size={avatarSize} ring={person.is_verified ? "gold" : "muted"} />
+                <GriidAvatar src={avatarFor(person)} alt={`Avatar de ${person.display_name}`} size={avatarSize} ring="plain" />
               </button>
               {isOwner ? (
                 <Link
@@ -662,7 +662,7 @@ function ConnectionRow({ person }: { person: Partial<User> }) {
   return (
     <GriidCard className={styles.connectionRow}>
       <Link to={`/u/${person.id}`} className={styles.connectionUser}>
-        <GriidAvatar src={avatarFor(person)} alt="" size={44} ring={person.is_verified ? "gold" : "muted"} />
+        <GriidAvatar src={avatarFor(person)} alt="" size={44} ring="plain" />
         <span className={styles.connectionCopy}>
           <strong>{person.display_name}{person.is_verified ? <Icon name="verified" size={14} filled className={styles.verified} /> : null}</strong>
           <small>{person.handle ? `@${person.handle}` : `Jugador #${person.id}`} · {compact(person.followers_count)} seguidores</small>

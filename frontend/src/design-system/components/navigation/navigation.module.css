@@ -388,15 +388,15 @@
   backdrop-filter: blur(var(--griid-chrome-blur));
   will-change: transform, opacity, filter;
   transition:
-    transform 380ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 420ms cubic-bezier(0.16, 1, 0.3, 1),
     opacity 320ms ease,
     filter 320ms ease;
 }
 
 .navHidden {
-  transform: translateY(14px);
+  transform: translateY(calc(100% + 12px + var(--safe-b)));
   opacity: 0;
-  filter: blur(8px);
+  filter: blur(6px);
   pointer-events: none;
 }
 
@@ -576,7 +576,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .create,
-  .nav,
   .header,
   .action {
     transition: none;
@@ -858,4 +857,14 @@
   color: var(--on-money);
   font: inherit;
   font-weight: 700;
+}
+
+/* El dueño pidió conservar la subida suave aunque el sistema tenga movimiento reducido. */
+@media (prefers-reduced-motion: reduce) {
+  .nav[class][class] {
+    transition:
+      transform 420ms cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 320ms ease,
+      filter 320ms ease !important;
+  }
 }

@@ -579,12 +579,16 @@ export function MessagesPage() {
 export function SpaceChatPage() {
   const { user } = useSession();
   const { id } = useParams();
+  const navigate = useNavigate();
   const { push } = useToast();
   const queryClient = useQueryClient();
   const spaceId = Number(id) || 0;
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const infoSwipe = useRef<{ x: number; y: number } | null>(null);
+  const chatSwipe = useRef<{ x: number; y: number } | null>(null);
 
   const spaceQuery = useQuery({
     queryKey: ["space", spaceId],
@@ -614,12 +618,50 @@ export function SpaceChatPage() {
   const space = threadQuery.data?.space ?? spaceQuery.data?.space ?? null;
   const members: SpaceMember[] = membersQuery.data?.items ?? [];
   const backTo = space?.kind === "clan" ? `/clanes/${spaceId}` : `/grupos/${spaceId}`;
+  const memberLabel = space ? `${space.member_count} ${space.member_count === 1 ? "miembro" : "miembros"}` : "Cargando grupo...";
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [threadQuery.data?.items.length]);
 
+  useEffect(() => {
+    if (!infoOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setInfoOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [infoOpen]);
+
   if (!user) return null;
+
+  const startChatSwipe = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (infoOpen || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    if (touch.clientX <= 28) chatSwipe.current = { x: touch.clientX, y: touch.clientY };
+  };
+
+  const endChatSwipe = (event: React.TouchEvent<HTMLDivElement>) => {
+    const start = chatSwipe.current;
+    chatSwipe.current = null;
+    if (!start) return;
+    const touch = event.changedTouches[0];
+    if (touch.clientX - start.x > 90 && Math.abs(touch.clientY - start.y) < 70) navigate(backTo);
+  };
+
+  const startInfoSwipe = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    infoSwipe.current = { x: touch.clientX, y: touch.clientY };
+  };
+
+  const endInfoSwipe = (event: React.TouchEvent<HTMLDivElement>) => {
+    const start = infoSwipe.current;
+    infoSwipe.current = null;
+    if (!start) return;
+    const touch = event.changedTouches[0];
+    if (touch.clientX - start.x > 90 && Math.abs(touch.clientY - start.y) < 70) setInfoOpen(false);
+  };
 
   const submit = async () => {
     const text = body.trim();
@@ -649,33 +691,27 @@ export function SpaceChatPage() {
       bare
       contentClassName={styles.chatMain}
     >
-      <div className={`${styles.page} ${styles.pageChat}`.trim()} data-testid="space-chat-page">
-        <div className={styles.groupTopbar}>
-          <Link to={backTo} className={styles.smallIcon} aria-label="Volver al grupo">
+      <div
+        className={`${styles.page} ${styles.pageChat}`.trim()}
+        data-testid="space-chat-page"
+        onTouchStart={startChatSwipe}
+        onTouchEnd={endChatSwipe}
+      >
+        <header className={styles.groupTopbar}>
+          <button type="button" className={styles.smallIcon} onClick={() => navigate(backTo)} aria-label="Volver al grupo">
             <Icon name="arrow_back" size={20} />
-          </Link>
-          <Link to={backTo} className={styles.groupIdentity}>
+          </button>
+          <button type="button" className={styles.groupIdentity} onClick={() => setInfoOpen(true)} aria-label="Abrir información del grupo">
             {space?.emblem ? <GriidAvatar src={space.emblem} alt="" size={42} ring="gold" /> : <span className={styles.groupIcon}><Icon name="groups" size={22} /></span>}
             <span>
               <strong>{space?.name || "Chat del grupo"}</strong>
-              <small>{space ? `${space.kind_label} · ${space.member_count} ${space.member_count === 1 ? "miembro" : "miembros"}` : "Cargando grupo..."}</small>
+              <small>{memberLabel}{space?.online_count ? ` · ${space.online_count} en línea` : ""}</small>
             </span>
-          </Link>
-          <GriidBadge tone="gold">{space?.my_role_label || "Miembro"}</GriidBadge>
-        </div>
-
-        {members.length ? (
-          <div className={styles.memberRail} aria-label="Participantes">
-            <span className={styles.memberRailLabel}>Participantes</span>
-            {members.slice(0, 7).map((member) => (
-              <Link key={member.user.id} to={`/u/${member.user.id}`} className={styles.memberChip} title={`${personName(member.user)} · ${member.role_label}`}>
-                <GriidAvatar src={avatarFor(member.user)} alt="" size={28} ring={member.role === "owner" ? "gold" : "muted"} />
-                <span>{personName(member.user)}</span>
-              </Link>
-            ))}
-            {members.length > 7 ? <span className={styles.memberMore}>+{members.length - 7}</span> : null}
-          </div>
-        ) : null}
+          </button>
+          <button type="button" className={styles.smallIcon} onClick={() => setInfoOpen(true)} aria-label="Info del grupo">
+            <Icon name="info" size={20} />
+          </button>
+        </header>
 
         <GriidCard className={styles.groupThread}>
           {threadQuery.isLoading ? (
@@ -719,6 +755,81 @@ export function SpaceChatPage() {
             </>
           )}
         </GriidCard>
+
+        <div
+          className={`${styles.groupInfo} ${infoOpen ? styles.groupInfoOpen : ""}`.trim()}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Información de ${space?.name || "el grupo"}`}
+          aria-hidden={!infoOpen}
+          data-testid="group-info"
+          onTouchStart={startInfoSwipe}
+          onTouchEnd={endInfoSwipe}
+        >
+          <header className={styles.infoTopbar}>
+            <button type="button" className={styles.smallIcon} onClick={() => setInfoOpen(false)} aria-label="Cerrar información del grupo">
+              <Icon name="arrow_back" size={20} />
+            </button>
+            <strong>Info del grupo</strong>
+            <Link to={backTo} className={styles.smallIcon} aria-label="Abrir página del grupo">
+              <Icon name="open_in_new" size={19} />
+            </Link>
+          </header>
+
+          <div className={styles.infoScroll}>
+            <div className={styles.infoHero}>
+              {space?.emblem ? <GriidAvatar src={space.emblem} alt="" size={96} ring="gold" /> : <span className={styles.infoGroupIcon}><Icon name="groups" size={44} /></span>}
+              <h2>{space?.name || "Chat del grupo"}</h2>
+              <p>{memberLabel}{space?.tag ? ` · TAG ${space.tag}` : ""}</p>
+              {space ? <GriidBadge tone="gold">{space.my_role_label || "Miembro"}</GriidBadge> : null}
+            </div>
+
+            {space?.description ? (
+              <section className={styles.infoSection}>
+                <h3>Descripción</h3>
+                <p>{space.description}</p>
+              </section>
+            ) : null}
+
+            <section className={styles.infoSection}>
+              <h3>Detalles</h3>
+              <dl className={styles.infoFacts}>
+                <div><dt>Miembros</dt><dd>{space?.member_count ?? "—"}{space?.member_limit ? ` / ${space.member_limit}` : ""}</dd></div>
+                <div><dt>En línea</dt><dd>{space?.online_count ?? 0}</dd></div>
+                <div><dt>Privacidad</dt><dd>{space?.visibility === "private" ? "Privado" : "Público"}</dd></div>
+                <div><dt>Ingreso</dt><dd>{space?.join_mode === "open" ? "Abierto" : space?.join_mode === "request" ? "Con solicitud" : "Por invitación"}</dd></div>
+                {space?.region ? <div><dt>Región</dt><dd>{space.region}</dd></div> : null}
+                {space?.created_at ? <div><dt>Creado</dt><dd>{relative(space.created_at)}</dd></div> : null}
+              </dl>
+            </section>
+
+            <section className={styles.infoSection}>
+              <h3>Miembros <span>{members.length}</span></h3>
+              <div className={styles.infoMembers}>
+                {membersQuery.isLoading ? <GriidSkeleton width="100%" height={48} /> : null}
+                {members.map((member) => (
+                  <Link key={member.user.id} to={`/u/${member.user.id}`} className={styles.infoMember}>
+                    <GriidAvatar src={avatarFor(member.user)} alt="" size={44} ring={member.role === "owner" ? "gold" : "muted"} />
+                    <span className={styles.infoMemberCopy}>
+                      <strong>{personName(member.user)}{member.user.id === user.id ? " (Tú)" : ""}</strong>
+                      <small>{personHandle(member.user)} · {member.role_label}</small>
+                    </span>
+                    {member.role === "owner" ? <GriidBadge tone="gold">Creador</GriidBadge> : member.role === "admin" ? <GriidBadge tone="neutral">Admin</GriidBadge> : null}
+                  </Link>
+                ))}
+              </div>
+            </section>
+
+            {space?.rules ? (
+              <section className={styles.infoSection}>
+                <h3>Reglas</h3>
+                <p className={styles.infoRules}>{space.rules}</p>
+              </section>
+            ) : null}
+
+            <Link to={backTo} className={styles.infoGroupLink}>Abrir grupo</Link>
+          </div>
+        </div>
       </div>
     </GriidAppShell>
   );

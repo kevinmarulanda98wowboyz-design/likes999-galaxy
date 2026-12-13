@@ -188,7 +188,7 @@
   border: 1px solid var(--login-border);
   border-radius: var(--griid-radius-sm);
   background: var(--griid-surface-lowest);
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
 
 .inputGroup:focus-within {
@@ -284,22 +284,23 @@
   width: 100%;
   height: 50px;
   margin-top: 8px;
-  border: 0;
+  border: 1px solid var(--griid-primary);
   border-radius: var(--griid-radius-sm);
-  background: var(--login-accent);
-  color: #09090b;
+  background: var(--griid-accent-soft);
+  color: var(--money);
   font-family: var(--griid-font-head);
   font-size: var(--griid-fs-body-md);
   font-weight: 600;
   letter-spacing: 0.02em;
   line-height: 1;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  box-shadow: none;
   cursor: pointer;
   transition: background-color 150ms ease, transform 150ms ease, opacity 150ms ease;
 }
 
 .submit:hover:not(:disabled) {
-  background: var(--login-accent-hover);
+  background: var(--griid-accent-soft-strong);
+  border-color: var(--money);
 }
 
 .submit:active:not(:disabled) {
@@ -348,9 +349,9 @@
   height: 48px;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--griid-on-surface);
+  border: 1px solid var(--griid-outline-variant);
   border-radius: var(--griid-radius-sm);
-  background: transparent;
+  background: var(--griid-surface-container);
   color: var(--griid-on-surface);
   font-family: var(--griid-font-head);
   font-size: var(--griid-fs-body-md);
@@ -362,7 +363,7 @@
 }
 
 .registerButton:hover {
-  background: var(--griid-surface-low);
+  background: var(--griid-surface-high);
 }
 
 .registerButton:focus-visible {

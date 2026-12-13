@@ -186,6 +186,7 @@ export function PostCard({
   };
 
   const showHeartBurst = () => {
+    navigator.vibrate?.(8);
     setHeartBurst((current) => current + 1);
     if (burstTimer.current) window.clearTimeout(burstTimer.current);
     burstTimer.current = window.setTimeout(() => {

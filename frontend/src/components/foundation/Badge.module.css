@@ -14,14 +14,14 @@
 }
 
 .gold {
-  border-color: rgba(245, 158, 11, 0.3);
-  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(232, 176, 75, 0.3);
+  background: rgba(232, 176, 75, 0.12);
   color: var(--griid-primary);
 }
 
 .green {
-  border-color: rgba(84, 221, 252, 0.25);
-  background: rgba(84, 221, 252, 0.1);
+  border-color: rgba(79, 184, 232, 0.25);
+  background: rgba(79, 184, 232, 0.1);
   color: var(--griid-tertiary);
 }
 
@@ -38,13 +38,13 @@
 }
 
 .violet {
-  border-color: rgba(208, 188, 255, 0.25);
-  background: rgba(208, 188, 255, 0.1);
+  border-color: rgba(184, 167, 217, 0.25);
+  background: rgba(184, 167, 217, 0.1);
   color: var(--griid-secondary);
 }
 
 .cyan {
-  border-color: rgba(84, 221, 252, 0.25);
-  background: rgba(84, 221, 252, 0.08);
+  border-color: rgba(79, 184, 232, 0.25);
+  background: rgba(79, 184, 232, 0.08);
   color: var(--griid-tertiary);
 }

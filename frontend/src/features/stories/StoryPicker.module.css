@@ -172,9 +172,9 @@
 }
 
 .multiOn {
-  border-color: transparent;
-  background: var(--griid-primary-container);
-  color: var(--griid-on-primary-container);
+  border-color: var(--griid-primary);
+  background: var(--griid-accent-soft);
+  color: var(--money);
 }
 
 .folder {

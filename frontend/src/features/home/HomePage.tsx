@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router-dom";
-import { api, asset, type Post, type Story, type Tournament } from "../../lib/api";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { api, asset, avatarFor, postMediaFor, relative, type Post, type Story, type Tournament } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { uniqueById } from "../../lib/collections";
+import { prefetchRoute } from "../../lib/prefetch";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { PostCard } from "../../components/social/PostCard";
@@ -144,7 +145,19 @@ function EventEmpty() {
   );
 }
 
-function FeedFilters({ value, onChange, canFollow }: { value: FeedFilter; onChange: (value: FeedFilter) => void; canFollow: boolean }) {
+function FeedFilters({
+  value,
+  onChange,
+  canFollow,
+  compact,
+  onCompact
+}: {
+  value: FeedFilter;
+  onChange: (value: FeedFilter) => void;
+  canFollow: boolean;
+  compact: boolean;
+  onCompact: () => void;
+}) {
   return (
     <div className={styles.filters} role="group" aria-label="Filtros del feed">
       <GriidChip selected={value === "all"} onClick={() => onChange("all")}>
@@ -160,7 +173,26 @@ function FeedFilters({ value, onChange, canFollow }: { value: FeedFilter; onChan
         <Icon name="group" size={16} filled />
         Siguiendo
       </GriidChip>
+      <GriidChip selected={compact} onClick={onCompact}>
+        <Icon name="view_stream" size={16} filled={compact} />
+        Compacto
+      </GriidChip>
     </div>
+  );
+}
+
+function CompactPostRow({ post }: { post: Post }) {
+  const media = postMediaFor(post.clip_poster_url || post.media_url);
+  return (
+    <Link to={`/p/${post.id}`} className={styles.compactRow}>
+      <img className={styles.compactAvatar} src={avatarFor(post.author)} alt="" />
+      <span className={styles.compactCopy}>
+        <strong>{post.author.display_name} <small>{relative(post.created_at)}</small></strong>
+        <span>{post.body || "Publicación con multimedia"}</span>
+      </span>
+      {media ? <img className={styles.compactThumb} src={media} alt="" loading="lazy" /> : null}
+      <span className={styles.compactLikes}><Icon name="favorite" size={13} />{post.likes}</span>
+    </Link>
   );
 }
 
@@ -317,8 +349,27 @@ export function HomePage() {
   });
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [filter, setFilter] = useState<FeedFilter>("all");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filter: FeedFilter = searchParams.get("feed") === "following" ? "following" : "all";
+  const setFilter = (value: FeedFilter) => {
+    setSearchParams(value === "following" ? { feed: "following" } : {}, { replace: true });
+  };
   const queryKey = homeKeys.viewer(user?.id);
+  const feedRef = useRef<HTMLElement>(null);
+  const [seenTop, setSeenTop] = useState<number | null>(null);
+  const [pendingTop, setPendingTop] = useState<number | null>(null);
+  const [newPosts, setNewPosts] = useState(0);
+  const [pull, setPull] = useState(0);
+  const [compact, setCompact] = useState(() => {
+    try { return window.localStorage.getItem("griid.feed.compact") === "1"; } catch { return false; }
+  });
+  const pullRef = useRef(0);
+  const toggleCompact = () => {
+    setCompact((current) => {
+      try { window.localStorage.setItem("griid.feed.compact", current ? "0" : "1"); } catch { /* storage may be blocked */ }
+      return !current;
+    });
+  };
 
   const updatePost = (post: Post) => {
     queryClient.setQueryData<HomeData>(queryKey, (current) => replaceHomePost(current, post));
@@ -345,9 +396,90 @@ export function HomePage() {
   const filteredFeed = filter === "following" ? uniqueById(followingQuery.data?.items ?? []) : feed;
   const feedLoading = filter === "following" ? followingQuery.isLoading : false;
   const feedError = filter === "following" ? followingQuery.error : null;
+  const topPostId = filteredFeed[0]?.id ?? null;
+
+  useEffect(() => {
+    if (topPostId == null) return;
+    if (seenTop == null) {
+      setSeenTop(topPostId);
+      return;
+    }
+    if (topPostId === seenTop) return;
+    if (window.scrollY > 240) {
+      if (pendingTop !== topPostId) {
+        setPendingTop(topPostId);
+        setNewPosts((count) => count + 1);
+      }
+    } else {
+      setSeenTop(topPostId);
+      setPendingTop(null);
+    }
+  }, [pendingTop, seenTop, topPostId]);
+
+  useEffect(() => {
+    const start = { y: null as number | null };
+    const onStart = (event: TouchEvent) => {
+      if (window.scrollY <= 0 && event.touches.length === 1) start.y = event.touches[0].clientY;
+    };
+    const onMove = (event: TouchEvent) => {
+      if (start.y == null) return;
+      const delta = event.touches[0].clientY - start.y;
+      if (delta <= 0 || window.scrollY > 0) {
+        pullRef.current = 0;
+        setPull(0);
+        return;
+      }
+      const resisted = Math.min(72, delta * 0.45);
+      pullRef.current = resisted;
+      setPull(resisted);
+      if (delta > 8) event.preventDefault();
+    };
+    const onEnd = () => {
+      if (start.y == null) return;
+      const shouldRefresh = pullRef.current >= 56;
+      start.y = null;
+      pullRef.current = 0;
+      setPull(0);
+      if (shouldRefresh) void refetch();
+    };
+    window.addEventListener("touchstart", onStart, { passive: true });
+    window.addEventListener("touchmove", onMove, { passive: false });
+    window.addEventListener("touchend", onEnd);
+    window.addEventListener("touchcancel", onEnd);
+    return () => {
+      window.removeEventListener("touchstart", onStart);
+      window.removeEventListener("touchmove", onMove);
+      window.removeEventListener("touchend", onEnd);
+      window.removeEventListener("touchcancel", onEnd);
+    };
+  }, [refetch]);
+
+  useEffect(() => {
+    let done = false;
+    const onScroll = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      if (!done && max > 0 && window.scrollY / max >= 0.8) {
+        done = true;
+        prefetchRoute("/explorar");
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const revealNewPosts = () => {
+    setSeenTop(topPostId);
+    setPendingTop(null);
+    setNewPosts(0);
+    feedRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <GriidAppShell active="inicio" headerVariant="hub" fixedHeader>
+      <div className={styles.pullIndicator} style={{ height: pull }} aria-hidden={pull === 0}>
+        <Icon name="arrow_downward" size={16} style={{ transform: pull >= 56 ? "rotate(180deg)" : undefined }} />
+        <span>{pull >= 56 ? "Suelta para actualizar" : "Desliza para actualizar"}</span>
+      </div>
       <div className={styles.home} data-testid="home-page">
         <StatusRow balance={balance} canOpenWallet={Boolean(user)} />
 
@@ -376,17 +508,33 @@ export function HomePage() {
 
             <QuickAccessCarousel />
 
-            <FeedFilters value={filter} onChange={setFilter} canFollow={Boolean(user)} />
+            <FeedFilters
+              value={filter}
+              onChange={setFilter}
+              canFollow={Boolean(user)}
+              compact={compact}
+              onCompact={toggleCompact}
+            />
 
-            <section className={styles.feed} aria-label="Publicaciones de la comunidad" data-testid="home-feed">
+            <section ref={feedRef} className={styles.feed} aria-label="Publicaciones de la comunidad" data-testid="home-feed">
+              {newPosts > 0 ? (
+                <button type="button" className={styles.newPostsPill} onClick={revealNewPosts}>
+                  <Icon name="arrow_upward" size={15} />
+                  {newPosts === 1 ? "Nueva publicación" : `${newPosts} publicaciones nuevas`}
+                </button>
+              ) : null}
               {feedLoading ? (
                 <GriidSkeleton width="100%" height={220} />
               ) : feedError ? (
                 <ErrorState message={homeErrorMessage(feedError)} onRetry={() => void followingQuery.refetch()} />
               ) : filteredFeed.length ? (
-                filteredFeed.map((post, index) => (
-                  <PostCard key={post.id} post={post} onChange={updatePost} variant="home" priority={index < 3} />
-                ))
+                compact ? (
+                  filteredFeed.map((post) => <CompactPostRow key={post.id} post={post} />)
+                ) : (
+                  filteredFeed.map((post, index) => (
+                    <PostCard key={post.id} post={post} onChange={updatePost} variant="home" priority={index < 3} />
+                  ))
+                )
               ) : (
                 <EmptyState
                   icon={filter === "following" ? "group" : "campaign"}
@@ -395,6 +543,15 @@ export function HomePage() {
                     filter === "following"
                       ? "Sigue a más jugadores para ver aquí sus publicaciones."
                       : "La actividad oficial y de la comunidad aparecerá aquí cuando exista contenido real."
+                  }
+                  action={
+                    filter === "following" ? (
+                      <Link to="/explorar" className={styles.emptyCta}>Descubrir jugadores</Link>
+                    ) : user ? (
+                      <Link to="/crear/publicacion" className={styles.emptyCta}>Crear la primera publicación</Link>
+                    ) : (
+                      <Link to="/entrar" className={styles.emptyCta}>Entrar y participar</Link>
+                    )
                   }
                 />
               )}

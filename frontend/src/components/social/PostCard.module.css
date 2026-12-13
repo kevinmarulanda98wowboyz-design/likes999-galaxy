@@ -281,7 +281,7 @@
   border-radius: 9999px;
   background: rgba(14, 14, 16, 0.8);
   color: var(--griid-primary);
-  box-shadow: 0 0 24px rgba(245, 158, 11, 0.5);
+  box-shadow: 0 0 24px rgba(232, 176, 75, 0.5);
   backdrop-filter: blur(8px);
 }
 
@@ -350,7 +350,7 @@
 
 .iconButton:hover {
   color: var(--griid-primary);
-  background: rgba(245, 158, 11, 0.08);
+  background: rgba(232, 176, 75, 0.08);
 }
 
 @media (min-width: 768px) {

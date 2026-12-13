@@ -12,7 +12,7 @@
   padding: var(--griid-space-lg);
   border: var(--griid-border-gold);
   border-radius: var(--griid-radius);
-  background: linear-gradient(145deg, rgba(245, 158, 11, 0.12), rgba(32, 31, 33, 0.96));
+  background: linear-gradient(145deg, rgba(232, 176, 75, 0.12), rgba(32, 31, 33, 0.96));
 }
 
 .eyebrow {
@@ -148,7 +148,7 @@
   padding: var(--griid-space-sm) var(--griid-space-md);
   border-left: 3px solid var(--griid-primary-container);
   border-radius: 0 var(--griid-radius-sm) var(--griid-radius-sm) 0;
-  background: rgba(245, 158, 11, 0.08);
+  background: rgba(232, 176, 75, 0.08);
   color: var(--griid-on-surface-variant);
   font-family: var(--griid-font-body);
   font-size: var(--griid-fs-body-sm);

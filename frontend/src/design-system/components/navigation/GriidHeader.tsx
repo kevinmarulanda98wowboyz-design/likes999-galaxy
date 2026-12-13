@@ -24,6 +24,7 @@ export type GriidHeaderProps = {
   onPrefetch?: (target: "home" | "notifications" | "messages" | "profile") => void;
   actions?: ReactNode;
   className?: string;
+  collapsible?: boolean;
 };
 
 const DEFAULT_LOGO = asset("original/24599ac3baba.jpg");
@@ -47,11 +48,22 @@ export function GriidHeader({
   onSearch,
   onPrefetch,
   actions,
-  className = ""
+  className = "",
+  collapsible = true
 }: GriidHeaderProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [history, setHistory] = useState<string[]>(() => {
+    try {
+      const stored = window.localStorage.getItem("griid.search.history");
+      const parsed = stored ? JSON.parse(stored) : [];
+      return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string").slice(0, 5) : [];
+    } catch {
+      return [];
+    }
+  });
   const searchRef = useRef<HTMLInputElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!searchOpen) return;
@@ -59,10 +71,60 @@ export function GriidHeader({
     return () => window.clearTimeout(timer);
   }, [searchOpen]);
 
+  useEffect(() => {
+    const element = headerRef.current;
+    if (!element || !collapsible) return;
+    let last = window.scrollY;
+    let accumulated = 0;
+    let frame = 0;
+
+    const apply = () => {
+      frame = 0;
+      const y = window.scrollY;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      document.documentElement.style.setProperty(
+        "--griid-scroll-progress",
+        max > 0 ? Math.min(1, Math.max(0, y / max)).toFixed(3) : "0"
+      );
+      const delta = y - last;
+      last = y;
+
+      if (searchOpen || y < 24) {
+        element.removeAttribute("data-hidden");
+        accumulated = 0;
+        return;
+      }
+      accumulated = Math.sign(delta) === Math.sign(accumulated) ? accumulated + delta : delta;
+      if (accumulated > 32) {
+        element.setAttribute("data-hidden", "");
+        accumulated = 0;
+      } else if (accumulated < -32) {
+        element.removeAttribute("data-hidden");
+        accumulated = 0;
+      }
+    };
+
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(apply);
+    };
+
+    apply();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [collapsible, searchOpen]);
+
   const submitSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const term = query.trim();
     if (!term) return;
+    setHistory((current) => {
+      const next = [term, ...current.filter((item) => item !== term)].slice(0, 5);
+      try { window.localStorage.setItem("griid.search.history", JSON.stringify(next)); } catch { /* storage may be blocked */ }
+      return next;
+    });
     onSearch?.(term);
     setSearchOpen(false);
   };
@@ -96,7 +158,7 @@ export function GriidHeader({
   );
 
   return (
-    <header className={`${styles.header} ${variant === "hub" ? styles.hubHeader : ""} ${className}`.trim()} data-testid="griid-header">
+    <header ref={headerRef} className={`${styles.header} ${variant === "hub" ? styles.hubHeader : ""} ${className}`.trim()} data-testid="griid-header">
       <div className={styles.headerInner}>
         {identity}
 
@@ -118,7 +180,11 @@ export function GriidHeader({
               aria-label="Buscar en GRIID"
               enterKeyHint="search"
               autoComplete="off"
+              list="griid-search-history"
             />
+            <datalist id="griid-search-history">
+              {history.map((item) => <option key={item} value={item} />)}
+            </datalist>
             {query ? (
               <button
                 type="button"

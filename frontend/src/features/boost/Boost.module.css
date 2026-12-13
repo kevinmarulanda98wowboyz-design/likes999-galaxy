@@ -68,7 +68,7 @@
 }
 
 .noticeOk {
-  border-color: rgba(84, 221, 252, 0.4);
+  border-color: rgba(79, 184, 232, 0.4);
 }
 
 .notice strong,
@@ -515,9 +515,9 @@
 .poolNotice {
   margin: 0;
   padding: var(--griid-space-sm);
-  border: 1px solid rgba(255, 193, 116, 0.35);
+  border: 1px solid rgba(246, 200, 107, 0.35);
   border-radius: var(--griid-radius);
-  background: rgba(255, 193, 116, 0.08);
+  background: rgba(246, 200, 107, 0.08);
   color: var(--griid-on-surface-variant);
   font-size: var(--griid-fs-body-sm);
 }

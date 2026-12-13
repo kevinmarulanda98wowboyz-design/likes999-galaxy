@@ -55,10 +55,10 @@ export function DesignSystemShowcase() {
             <div className={styles.swatch} style={{ background: "var(--griid-surface-container)" }}>container<small>#201F21</small></div>
             <div className={styles.swatch} style={{ background: "var(--griid-surface-high)" }}>high<small>#2A2A2C</small></div>
             <div className={styles.swatch} style={{ background: "var(--griid-surface-highest)" }}>highest<small>#353437</small></div>
-            <div className={styles.swatch} style={{ background: "var(--griid-primary-container)", color: "#251a08" }}>primary CTA<small>#F59E0B</small></div>
-            <div className={styles.swatch} style={{ background: "var(--griid-primary)", color: "#251a08" }}>primary<small>#FFC174</small></div>
-            <div className={styles.swatch} style={{ background: "var(--griid-secondary)" }}>secondary<small>#D0BCFF</small></div>
-            <div className={styles.swatch} style={{ background: "var(--griid-tertiary)" }}>tertiary<small>#54DDFC</small></div>
+            <div className={styles.swatch} style={{ background: "var(--griid-primary-container)", color: "#251a08" }}>primary CTA<small>#e8b04b</small></div>
+            <div className={styles.swatch} style={{ background: "var(--griid-primary)", color: "#251a08" }}>primary<small>#e8b04b</small></div>
+            <div className={styles.swatch} style={{ background: "var(--griid-secondary)" }}>secondary<small>#b8a7d9</small></div>
+            <div className={styles.swatch} style={{ background: "var(--griid-tertiary)" }}>tertiary<small>#4fb8e8</small></div>
             <div className={styles.swatch} style={{ background: "var(--griid-error)" }}>error<small>#FFB4AB</small></div>
             <div className={styles.swatch} style={{ background: "var(--griid-text-muted)" }}>muted<small>#8E8A93</small></div>
           </div>

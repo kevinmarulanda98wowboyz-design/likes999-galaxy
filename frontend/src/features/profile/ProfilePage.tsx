@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, avatarFor, coverFor, relative, type Post, type Story, type User } from "../../lib/api";
@@ -79,12 +79,12 @@ function compact(value: number | undefined): string {
 
 function useProfileAvatarSize(): number {
   const [size, setSize] = useState(() =>
-    typeof window !== "undefined" && window.matchMedia("(max-width: 640px)").matches ? 96 : 104
+    typeof window !== "undefined" && window.matchMedia("(max-width: 640px)").matches ? 72 : 76
   );
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 640px)");
-    const update = () => setSize(media.matches ? 96 : 104);
+    const update = () => setSize(media.matches ? 72 : 76);
     update();
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
@@ -100,13 +100,16 @@ function countryLabel(value?: string): string {
 function ProfileSkeleton() {
   return (
     <div className={styles.skeleton} aria-busy="true" aria-label="Cargando perfil">
-      <GriidSkeleton width="100%" height={176} />
+      <GriidSkeleton width="100%" height={132} />
       <div className={styles.skeletonIdentity}>
-        <GriidSkeleton width={104} height={104} circle />
-        <GriidSkeleton width="38%" height={20} />
-        <GriidSkeleton width="24%" height={12} />
+        <GriidSkeleton width={76} height={76} circle />
+        <div className={styles.skeletonCopy}>
+          <GriidSkeleton width="46%" height={18} />
+          <GriidSkeleton width="30%" height={11} />
+          <GriidSkeleton width="72%" height={11} />
+        </div>
       </div>
-      <GriidSkeleton width="100%" height={76} />
+      <GriidSkeleton width="100%" height={52} />
       <GriidSkeleton width="100%" height={44} />
     </div>
   );
@@ -174,6 +177,20 @@ export function ProfilePage() {
     staleTime: 20_000,
     retry: 1
   });
+
+  const nameRef = useRef<HTMLHeadingElement>(null);
+  const [miniVisible, setMiniVisible] = useState(false);
+
+  useEffect(() => {
+    const element = nameRef.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setMiniVisible(!entry.isIntersecting),
+      { rootMargin: "-56px 0px 0px 0px" }
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [query.data]);
 
   if (!Number.isFinite(userId)) {
     return (
@@ -298,50 +315,77 @@ export function ProfilePage() {
     }
   };
 
-  return (
-    <GriidAppShell showHeader={false} bare>
-      <div className={styles.page} data-testid="profile-page">
-        <ProfileContextBar
-          title={person.display_name}
-          subtitle={person.is_private ? "Perfil privado" : isOwner ? "Mi perfil" : "Perfil GRIID"}
-          verified={person.is_verified}
-          onBack={() => navigate(-1)}
+  const profileActions = (
+    <>
+      <button type="button" className={styles.iconButton} onClick={() => void share()} aria-label="Compartir perfil">
+        <Icon name="share" size={19} />
+      </button>
+      <div className={styles.menuWrap}>
+        <button
+          type="button"
+          className={styles.iconButton}
+          aria-label="Más opciones del perfil"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((current) => !current)}
         >
-          <button type="button" className={styles.iconButton} onClick={() => void share()} aria-label="Compartir perfil">
-            <Icon name="share" size={19} />
-          </button>
-          <div className={styles.menuWrap}>
-            <button
-              type="button"
-              className={styles.iconButton}
-              aria-label="Más opciones del perfil"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((current) => !current)}
-            >
-              <Icon name="more_vert" size={20} />
+          <Icon name="more_vert" size={20} />
+        </button>
+        {menuOpen ? (
+          <div className={styles.menu} role="menu">
+            <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); void share(); }}>
+              <Icon name="content_copy" size={17} />Copiar enlace
             </button>
-            {menuOpen ? (
-              <div className={styles.menu} role="menu">
-                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); void share(); }}>
-                  <Icon name="content_copy" size={17} />Copiar enlace
-                </button>
-                {isOwner ? (
-                  <Link role="menuitem" to="/cuenta/editar" onClick={() => setMenuOpen(false)}>
-                    <Icon name="edit" size={17} />Editar perfil
-                  </Link>
-                ) : (
-                  <button type="button" role="menuitem" onClick={() => void report()} disabled={busy === "report"}>
-                    <Icon name="flag" size={17} />Reportar perfil
-                  </button>
-                )}
-              </div>
-            ) : null}
+            {isOwner ? (
+              <Link role="menuitem" to="/cuenta/editar" onClick={() => setMenuOpen(false)}>
+                <Icon name="edit" size={17} />Editar perfil
+              </Link>
+            ) : (
+              <button type="button" role="menuitem" onClick={() => void report()} disabled={busy === "report"}>
+                <Icon name="flag" size={17} />Reportar perfil
+              </button>
+            )}
           </div>
-        </ProfileContextBar>
+        ) : null}
+      </div>
+    </>
+  );
+
+  return (
+    <GriidAppShell showHeader={false} bare themeColor={isOwner ? "#0b0c0e" : "transparent"}>
+      <div className={`${styles.page} ${isOwner ? "" : styles.profileOther}`.trim()} data-testid="profile-page">
+        {isOwner ? (
+          <ProfileContextBar
+            title={person.display_name}
+            subtitle={person.is_private ? "Perfil privado" : "Mi perfil"}
+            verified={person.is_verified}
+            onBack={() => navigate(-1)}
+          >
+            {profileActions}
+          </ProfileContextBar>
+        ) : (
+          <div className={styles.minibar} data-visible={miniVisible ? "true" : undefined}>
+            <button type="button" className={styles.minibarBack} onClick={() => navigate(-1)} aria-label="Volver">
+              <Icon name="arrow_back" size={19} />
+            </button>
+            <GriidAvatar src={avatarFor(person)} alt="" size={28} ring="muted" />
+            <strong>{person.display_name}</strong>
+          </div>
+        )}
 
         <div className={styles.cover} data-testid="profile-cover">
           <img src={coverFor(person)} alt="" className={styles.coverImage} />
           <div className={styles.coverScrim} />
+          {!isOwner ? (
+            <>
+              <div className={styles.profileScrim} aria-hidden="true" />
+              <div className={styles.overlayTop}>
+                <button type="button" className={styles.profileBack} onClick={() => navigate(-1)} aria-label="Volver">
+                  <Icon name="arrow_back" size={20} />
+                </button>
+                <div className={styles.overlayRight}>{profileActions}</div>
+              </div>
+            </>
+          ) : null}
           {person.squad ? (
             <span className={styles.clanPill}>
               <span className={styles.liveDot} />
@@ -365,7 +409,7 @@ export function ProfilePage() {
                 </Link>
               ) : null}
             </div>
-            <h1 className={styles.name}>
+            <h1 ref={nameRef} className={styles.name}>
               {person.display_name}
               {person.is_verified ? <Icon name="verified" size={20} filled className={styles.verified} /> : null}
             </h1>
@@ -387,7 +431,7 @@ export function ProfilePage() {
             <Stat value={compact(stats.following ?? person.following_count)} label="Siguiendo" to={`/u/${userId}/conexiones?tab=following`} />
           </div>
 
-          <div className={styles.actions}>
+          <div className={`${styles.actions} ${isOwner ? "" : styles.actionsDesktopOnly}`.trim()}>
             {isOwner ? (
               <>
                 <Link to="/cuenta/editar" className={styles.primaryAction}>
@@ -499,6 +543,30 @@ export function ProfilePage() {
           </div>
         )}
         </div>
+
+        {!isOwner ? (
+          <div className={styles.mobileCta}>
+            <button
+              type="button"
+              className={`${styles.primaryAction} ${isFollowing ? styles.followingAction : ""}`.trim()}
+              onClick={() => void toggleFollow()}
+              disabled={busy === "follow"}
+              aria-pressed={isFollowing}
+            >
+              <Icon name={isFollowing ? "person_remove" : "person_add"} size={19} />
+              {busy === "follow" ? "Guardando..." : isFollowing ? "Siguiendo" : "Seguir"}
+            </button>
+            <button
+              type="button"
+              className={styles.secondaryAction}
+              onClick={() => void message()}
+              disabled={busy === "message"}
+              aria-label="Enviar mensaje"
+            >
+              <Icon name="chat" size={19} />
+            </button>
+          </div>
+        ) : null}
       </div>
     </GriidAppShell>
   );

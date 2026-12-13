@@ -21,7 +21,7 @@ export function HomePage() {
     <div className="pad stack">
       <div className="between" style={{ paddingTop: 4 }}>
         <div><span className="eyebrow">Temporada 38 · activa</span><h1 style={{ margin: 0, font: "700 24px/1.05 var(--font-head)" }}>Comunidad GRIID</h1></div>
-        {user ? <Link to="/wallet" className="card-soft row" style={{ padding: "7px 10px", color: "var(--gold)" }}><Ms name="monetization_on" size={18} /><strong style={{ font: "700 12px var(--font-head)" }}>{money(user.credits_balance)} FF</strong></Link> : <Link to="/explorar" className="btn btn-secondary btn-sm">Explorar</Link>}
+        {user ? <Link to="/wallet" className="card-soft row" style={{ padding: "7px 10px", color: "var(--money)" }}><Ms name="monetization_on" size={18} /><strong style={{ font: "700 12px var(--font-head)" }}>{money(user.credits_balance)} FF</strong></Link> : <Link to="/explorar" className="btn btn-secondary btn-sm">Explorar</Link>}
       </div>
 
       {hero ? <Link to={`/posts/${hero.id}`} className="hero"><img src={hero.media_url || "/v2/assets/stitch/banner-1.png"} alt="" /><div className="hero-copy"><span className="badge badge-gold">Comunicado oficial</span><h2>{hero.body || "Novedades de GRIID"}</h2><p>{relative(hero.created_at)} · información verificada de la comunidad</p><span className="btn btn-primary btn-sm" style={{ alignSelf: "flex-start" }}>Leer comunicado <Ms name="arrow_forward" size={15} /></span></div></Link> : <div className="card card-pad"><Empty icon="campaign" title="Sin comunicados oficiales" body="Cuando el equipo publique una novedad verificada aparecerá aquí." /></div>}
@@ -46,7 +46,7 @@ export function HomePage() {
         {official.length <= 1 ? <Empty icon="campaign" title="Sin más comunicados" body="No inventamos anuncios: las novedades aparecerán cuando el equipo las publique." /> : null}
       </section>
 
-      {!user ? <div className="alert"><strong>Estás explorando como invitado.</strong> Inicia sesión para publicar, comentar, guardar y usar el chat. <Link to="/entrar" style={{ color: "var(--gold)", fontWeight: 700 }}>Entrar</Link></div> : null}
+      {!user ? <div className="alert"><strong>Estás explorando como invitado.</strong> Inicia sesión para publicar, comentar, guardar y usar el chat. <Link to="/entrar" style={{ color: "var(--money)", fontWeight: 700 }}>Entrar</Link></div> : null}
       <div className="tiny" style={{ textAlign: "center", color: "var(--muted-2)", padding: "4px 0 10px" }}><img src={avatarFor(user)} alt="" width={18} height={18} className="avatar" style={{ verticalAlign: "middle", marginRight: 5 }} /> GRIID 2.0 · Free Fire · datos reales, sin cifras de demostración</div>
     </div>
   );

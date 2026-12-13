@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, avatarFor, type ReferralStats } from "../../lib/api";
 import { useSession } from "../../lib/session";
-import { useTheme, type ThemePreference } from "../../lib/theme";
+import { useTheme, type DensityPreference, type ThemePreference } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
 import { Icon } from "../../components/foundation/Icon";
 import {
@@ -16,6 +16,11 @@ const THEMES: Array<{ id: ThemePreference; label: string; body: string; icon: st
   { id: "dark", label: "Oscuro", body: "Identidad GRIID", icon: "dark_mode" },
   { id: "light", label: "Claro", body: "Limpio y luminoso", icon: "light_mode" },
   { id: "system", label: "Sistema", body: "Sigue al dispositivo", icon: "brightness_auto" }
+];
+
+const DENSITIES: Array<{ id: DensityPreference; label: string; body: string; icon: string }> = [
+  { id: "comfortable", label: "Cómoda", body: "48 / 52 px", icon: "density_medium" },
+  { id: "compact", label: "Compacta", body: "44 / 48 px", icon: "density_small" }
 ];
 
 type RowProps = {
@@ -63,7 +68,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 
 export function SettingsPage() {
   const { user, refresh, logout } = useSession();
-  const { preference, theme, setPreference } = useTheme();
+  const { preference, theme, setPreference, density, setDensity } = useTheme();
   const { push } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -295,6 +300,29 @@ export function SettingsPage() {
               El tema se guarda en este dispositivo. Ahora se muestra en modo {theme === "light" ? "claro" : "oscuro"}
               {preference === "system" ? " según la preferencia del sistema." : "."}
             </span>
+          </div>
+          <div className={styles.themePicker} role="radiogroup" aria-label="Densidad de la interfaz">
+            {DENSITIES.map((item) => {
+              const selected = density === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  className={`${styles.themeOption} ${selected ? styles.themeOptionActive : ""}`.trim()}
+                  onClick={() => setDensity(item.id)}
+                >
+                  <Icon name={item.icon} size={22} filled={selected} />
+                  <strong>{item.label}</strong>
+                  <small>{item.body}</small>
+                </button>
+              );
+            })}
+          </div>
+          <div className={styles.note}>
+            <Icon name="info" size={18} />
+            <span>La densidad mueve la cabecera y la barra inferior. Se guarda en este dispositivo.</span>
           </div>
         </Section>
 

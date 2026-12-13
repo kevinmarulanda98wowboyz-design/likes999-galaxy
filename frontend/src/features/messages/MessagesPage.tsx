@@ -180,6 +180,11 @@ function Composer({
         rows={1}
         aria-label="Escribir mensaje"
       />
+      {value.length >= 1700 ? (
+        <span className={styles.composerCounter} role="status" aria-live="polite">
+          {value.length}/2000
+        </span>
+      ) : null}
       <GriidButton
         type="submit"
         size="sm"

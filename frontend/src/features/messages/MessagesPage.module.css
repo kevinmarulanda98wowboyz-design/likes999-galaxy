@@ -489,10 +489,10 @@
 }
 
 .bubbleMine {
-  border-color: transparent;
+  border-color: var(--griid-border-gold);
   border-radius: 14px 4px 14px 14px;
-  background: var(--griid-primary-container);
-  color: var(--griid-on-primary-container);
+  background: var(--griid-surface-high);
+  color: var(--griid-on-surface);
 }
 
 .bubble p {
@@ -551,6 +551,14 @@
 
 .composerInput::placeholder {
   color: var(--griid-text-muted);
+}
+
+.composerCounter {
+  align-self: center;
+  color: var(--griid-text-muted);
+  font-family: var(--griid-font-head);
+  font-size: 10px;
+  white-space: nowrap;
 }
 
 .sendButton {

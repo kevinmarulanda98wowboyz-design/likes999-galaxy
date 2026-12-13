@@ -106,7 +106,7 @@
 
 .violet {
   --feature-accent: var(--griid-secondary);
-  --feature-glow: rgba(208, 188, 255, 0.28);
+  --feature-glow: rgba(184, 167, 217, 0.28);
   background: linear-gradient(135deg, rgba(87, 27, 193, 0.5), var(--griid-surface-low) 82%);
 }
 
@@ -118,13 +118,13 @@
 
 .gold {
   --feature-accent: var(--griid-primary);
-  --feature-glow: rgba(245, 158, 11, 0.25);
+  --feature-glow: rgba(232, 176, 75, 0.25);
   background: linear-gradient(135deg, rgba(59, 35, 4, 0.95), var(--griid-surface-low) 82%);
 }
 
 .cyan {
   --feature-accent: var(--griid-tertiary);
-  --feature-glow: rgba(84, 221, 252, 0.25);
+  --feature-glow: rgba(79, 184, 232, 0.25);
   background: linear-gradient(135deg, rgba(8, 48, 66, 0.95), var(--griid-surface-low) 82%);
 }
 
@@ -580,12 +580,12 @@
   flex: 0 0 auto;
   place-items: center;
   border-radius: var(--griid-radius-sm);
-  background: rgba(245, 158, 11, 0.13);
+  background: rgba(232, 176, 75, 0.13);
   color: var(--griid-primary);
 }
 
 .spaceIcon {
-  background: rgba(84, 221, 252, 0.13);
+  background: rgba(79, 184, 232, 0.13);
   color: var(--griid-tertiary);
 }
 

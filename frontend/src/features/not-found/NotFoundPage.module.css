@@ -43,9 +43,10 @@
   gap: 6px;
   margin-top: 8px;
   padding: 0 16px;
+  border: 1px solid var(--griid-primary);
   border-radius: var(--griid-radius-sm);
-  background: linear-gradient(135deg, var(--griid-primary-container), var(--griid-primary));
-  color: var(--griid-on-primary-container);
+  background: var(--griid-accent-soft);
+  color: var(--money);
   font-family: var(--griid-font-head);
   font-size: var(--griid-fs-label-md);
   font-weight: 700;

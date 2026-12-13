@@ -10,6 +10,8 @@ export function useHomeQuery() {
     queryFn: fetchHome,
     enabled: !sessionLoading,
     staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
     retry: 1
   });
 }

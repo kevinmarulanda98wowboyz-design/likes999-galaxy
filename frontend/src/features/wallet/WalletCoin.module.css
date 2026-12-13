@@ -198,3 +198,46 @@
     animation-duration: 2.4s;
   }
 }
+
+/* Moneda plana: el dorado queda en el borde y el icono, sin halo ni flotación. */
+.halo,
+.rim,
+.shine {
+  display: none;
+}
+
+.coinWrap {
+  width: 56px;
+  height: 56px;
+}
+
+.coin {
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--griid-primary);
+  background: var(--griid-surface-container);
+  box-shadow: none;
+  transform: none;
+  animation: none;
+}
+
+.coin::before {
+  display: none;
+}
+
+.coin::after {
+  display: none;
+}
+
+.face {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+
+.coinWrap:active .coin {
+  transform: scale(0.94);
+  transition: transform 90ms ease;
+}

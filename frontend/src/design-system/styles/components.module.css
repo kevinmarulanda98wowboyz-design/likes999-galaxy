@@ -40,13 +40,15 @@
 }
 
 .primary {
-  background: linear-gradient(135deg, var(--griid-primary-container), var(--griid-primary));
-  color: var(--griid-on-primary-container);
-  box-shadow: var(--griid-shadow-gold);
+  border-color: var(--griid-primary);
+  background: var(--griid-accent-soft);
+  color: var(--money);
+  box-shadow: none;
 }
 
 .primary:hover:not(:disabled) {
-  filter: brightness(1.06);
+  background: var(--griid-accent-soft-strong);
+  border-color: var(--money);
 }
 
 .secondary {
@@ -66,7 +68,7 @@
 }
 
 .outline:hover:not(:disabled) {
-  background: rgba(245, 158, 11, 0.1);
+  background: rgba(232, 176, 75, 0.1);
 }
 
 .ghost {
@@ -153,7 +155,7 @@
   border: var(--griid-border-subtle);
   border-radius: var(--griid-radius-sm);
   background: var(--griid-surface-lowest);
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
 
 .inputWrap:focus-within {
@@ -354,19 +356,19 @@
 
 .badgeGold {
   border-color: var(--griid-border-gold);
-  background: rgba(245, 158, 11, 0.12);
+  background: rgba(232, 176, 75, 0.12);
   color: var(--griid-primary);
 }
 
 .badgeCyan {
-  border-color: rgba(84, 221, 252, 0.25);
-  background: rgba(84, 221, 252, 0.1);
+  border-color: rgba(79, 184, 232, 0.25);
+  background: rgba(79, 184, 232, 0.1);
   color: var(--griid-tertiary);
 }
 
 .badgeViolet {
-  border-color: rgba(208, 188, 255, 0.25);
-  background: rgba(208, 188, 255, 0.1);
+  border-color: rgba(184, 167, 217, 0.25);
+  background: rgba(184, 167, 217, 0.1);
   color: var(--griid-secondary);
 }
 
@@ -392,11 +394,11 @@
 
 .rankBronze { background: rgba(180, 110, 70, 0.18); color: #d9a27e; }
 .rankSilver { background: rgba(190, 195, 205, 0.16); color: #d8dbe1; }
-.rankGold { background: rgba(245, 158, 11, 0.16); color: var(--griid-primary); }
-.rankPlatinum { background: rgba(84, 221, 252, 0.12); color: var(--griid-tertiary); }
-.rankDiamond { background: rgba(208, 188, 255, 0.14); color: var(--griid-secondary); }
+.rankGold { background: rgba(232, 176, 75, 0.16); color: var(--griid-primary); }
+.rankPlatinum { background: rgba(79, 184, 232, 0.12); color: var(--griid-tertiary); }
+.rankDiamond { background: rgba(184, 167, 217, 0.14); color: var(--griid-secondary); }
 .rankHeroic { background: rgba(255, 180, 171, 0.12); color: var(--griid-error); }
-.rankGrandmaster { background: rgba(245, 158, 11, 0.2); color: var(--griid-primary-fixed); }
+.rankGrandmaster { background: rgba(232, 176, 75, 0.2); color: var(--griid-primary-fixed); }
 
 .avatar {
   position: relative;
@@ -470,7 +472,7 @@
 
 .cardFeatured {
   border-color: var(--griid-border-gold);
-  background: linear-gradient(180deg, rgba(245, 158, 11, 0.06), var(--griid-surface-container));
+  background: linear-gradient(180deg, rgba(232, 176, 75, 0.06), var(--griid-surface-container));
 }
 
 .cardInteractive {
@@ -509,9 +511,9 @@
 }
 
 .chipSelected {
-  border-color: var(--griid-primary-container);
-  background: var(--griid-primary-container);
-  color: var(--griid-on-primary-container);
+  border-color: var(--griid-primary);
+  background: var(--griid-accent-soft);
+  color: var(--money);
 }
 
 .chipCount {
@@ -702,7 +704,7 @@
   font-size: var(--griid-fs-body-sm);
 }
 
-.toastSuccess { border-color: rgba(84, 221, 252, 0.3); }
+.toastSuccess { border-color: rgba(79, 184, 232, 0.3); }
 .toastError { border-color: var(--griid-error-border); }
 .toastTitle {
   margin: 0;

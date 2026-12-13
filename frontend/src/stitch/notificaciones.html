@@ -12,7 +12,13 @@
       min-height: max(884px, 100dvh);
     }
   </style>
-  </head><body data-stitch-page="notificaciones" class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen"><main class="flex flex-col relative w-full bg-surface min-h-screen"><div class="flex flex-col w-full px-margin pb-6 gap-space-md">
+  <style>
+@media (max-width: 380px) {
+  .notif-filters { gap: 4px !important; }
+  .notif-filters button { padding-left: 8px; padding-right: 8px; font-size: 10px; gap: 4px; }
+}
+</style>
+</head><body data-stitch-page="notificaciones" class="bg-surface font-body-md text-on-surface flex flex-col min-h-screen"><main class="flex flex-col relative w-full bg-surface min-h-screen"><div class="flex flex-col w-full px-margin pb-6 gap-space-md">
 <!-- Screen Navigation Bar -->
 <div class="flex items-center justify-between py-space-xs mt-1">
 <div class="flex items-center gap-space-sm">
@@ -35,21 +41,18 @@
 </div>
 </div>
 <!-- Quick Filter Pills -->
-<div class="flex items-center gap-space-xs overflow-x-auto pb-1 -mx-margin px-margin">
-<button class="shrink-0 px-3.5 py-1.5 rounded-full bg-primary-container text-on-primary-container font-label-md text-label-md uppercase tracking-wider shadow-[0_0_12px_rgba(245,158,11,0.35)] flex items-center gap-1.5">
+<div class="notif-filters flex items-center gap-space-xs overflow-x-auto pb-1 -mx-margin px-margin">
+<button class="shrink-0 px-3 py-1.5 rounded-full font-label-md text-label-md uppercase tracking-wider flex items-center gap-1.5" style="border:1px solid #e8b04b;background:rgba(232,176,75,.14);color:#e8b04b;box-shadow:none">
 <span>Todas</span>
-<span class="w-5 h-5 rounded-full bg-on-primary-container/20 text-on-primary-container text-[11px] font-bold flex items-center justify-center">4</span>
+<span class="w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center" style="background:rgba(232,176,75,.18);color:#e8b04b">4</span>
 </button>
-<button class="shrink-0 px-3.5 py-1.5 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md uppercase tracking-wider transition-colors flex items-center gap-1.5">
-<span class="material-symbols-outlined text-[15px]">alternate_email</span>
+<button class="shrink-0 px-3 py-1.5 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md uppercase tracking-wider transition-colors flex items-center gap-1.5">
 <span>Menciones</span>
 </button>
-<button class="shrink-0 px-3.5 py-1.5 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md uppercase tracking-wider transition-colors flex items-center gap-1.5">
-<span class="material-symbols-outlined text-[15px]">swords</span>
+<button class="shrink-0 px-3 py-1.5 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md uppercase tracking-wider transition-colors flex items-center gap-1.5">
 <span>Salas</span>
 </button>
-<button class="shrink-0 px-3.5 py-1.5 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md uppercase tracking-wider transition-colors flex items-center gap-1.5">
-<span class="material-symbols-outlined text-[15px]">military_tech</span>
+<button class="shrink-0 px-3 py-1.5 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md uppercase tracking-wider transition-colors flex items-center gap-1.5">
 <span>GRIID PTS</span>
 </button>
 </div>

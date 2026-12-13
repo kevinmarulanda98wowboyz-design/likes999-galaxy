@@ -21,7 +21,7 @@ ASSETS = DIST / "assets"
 
 #: Hash del script inline de `frontend/index.html` que fija el tema antes de
 #: hidratar. Sin el hash, `script-src 'self'` bloquea el arranque del tema.
-_THEME_BOOT_HASH = "sha256-82u5/GYQ8bkzpvPKdTp5uh9TFpKCV89ljWy4SHZdqXo="
+_THEME_BOOT_HASH = "sha256-eu8sg7tKJmSxwCrrxpOX0lhs4M80QkCfLZOSDABGH58="
 
 V2_CSP = (
     "default-src 'self'; "

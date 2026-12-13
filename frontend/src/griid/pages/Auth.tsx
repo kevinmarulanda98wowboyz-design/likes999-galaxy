@@ -38,7 +38,7 @@ export function AuthPage() {
   return (
     <div className="auth-wrap">
       <div className="auth-logo"><Ms name="military_tech" fill /></div>
-      <h1 className="auth-title">GRIID <span style={{ color: "var(--gold-strong)" }}>2.0</span></h1>
+      <h1 className="auth-title">GRIID <span style={{ color: "var(--money-strong)" }}>2.0</span></h1>
       <p className="auth-sub">La comunidad competitiva de Free Fire</p>
       <div className="card auth-card">
         <div className="auth-switch"><button type="button" className={mode === "login" ? "active" : ""} onClick={() => { setMode("login"); setError(""); }}>Iniciar sesión</button><button type="button" className={mode === "register" ? "active" : ""} onClick={() => { setMode("register"); setError(""); }}>Crear cuenta</button></div>
@@ -51,7 +51,7 @@ export function AuthPage() {
           {error ? <div className="error"><Ms name="error" size={18} /><span>{error}</span></div> : null}
           <Button type="submit" loading={busy} size="lg">{mode === "login" ? "Entrar a GRIID" : "Crear mi cuenta"}</Button>
         </form>
-        <div className="between" style={{ marginTop: 12 }}><Link className="small" style={{ color: "var(--gold)" }} to="/recuperar">¿Olvidaste tu contraseña?</Link><Link className="small" style={{ color: "var(--muted-2)" }} to="/">Volver al inicio</Link></div>
+        <div className="between" style={{ marginTop: 12 }}><Link className="small" style={{ color: "var(--money)" }} to="/recuperar">¿Olvidaste tu contraseña?</Link><Link className="small" style={{ color: "var(--muted-2)" }} to="/">Volver al inicio</Link></div>
       </div>
       <p className="tiny" style={{ textAlign: "center", color: "var(--muted-2)", marginTop: 16 }}>Sesión segura · datos reales · sin credenciales de demostración</p>
     </div>

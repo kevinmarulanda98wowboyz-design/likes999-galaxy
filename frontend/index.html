@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0e0e10" />
+    <meta name="theme-color" content="#0b0c0e" />
     <script>
       (function () {
         try {
@@ -14,18 +14,39 @@
             : preference;
           document.documentElement.dataset.theme = theme;
           document.documentElement.style.colorScheme = theme;
+          if (localStorage.getItem("griid.density") === "compact") {
+            document.documentElement.dataset.density = "compact";
+          }
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute("content", theme === "light" ? "#f0f2f5" : "#0e0e10");
+          if (meta) meta.setAttribute("content", theme === "light" ? "#f0f2f5" : "#0b0c0e");
         } catch (error) {
           document.documentElement.dataset.theme = "dark";
         }
       })();
     </script>
     <style>
-      html, body, #root { margin: 0; min-height: 100%; background: #0e0e10; color: #e5e1e4; }
+      html, body, #root { margin: 0; min-height: 100%; background: #0b0c0e; color: #f2f3f5; }
       html[data-theme="light"], html[data-theme="light"] body, html[data-theme="light"] #root { background: #f0f2f5; color: #1c1e21; }
       body { font-family: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif; }
       #root { min-height: 100dvh; }
+      #root:empty::before {
+        content: "";
+        position: fixed;
+        inset: 0 0 auto;
+        height: calc(48px + env(safe-area-inset-top, 0px));
+        background: #121417;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      #root:empty::after {
+        content: "";
+        position: fixed;
+        inset: auto 0 0;
+        height: calc(52px + env(safe-area-inset-bottom, 0px));
+        background: #121417;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      html[data-theme="light"] #root:empty::before,
+      html[data-theme="light"] #root:empty::after { background: #ffffff; border-color: #e4e6eb; }
     </style>
     <meta name="description" content="GRIID 2.0 — la comunidad competitiva de Free Fire." />
     <link rel="preload" href="/v2/assets/stitch/fonts/manrope-latin-var.woff2" as="font" type="font/woff2" crossorigin />

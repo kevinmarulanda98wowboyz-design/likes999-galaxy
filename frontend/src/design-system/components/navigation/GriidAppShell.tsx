@@ -1,4 +1,4 @@
-import { startTransition, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { startTransition, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { avatarFor } from "../../../lib/api";
 import { useSession } from "../../../lib/session";
@@ -23,6 +23,7 @@ export type GriidAppShellProps = {
   onBack?: () => void;
   contentClassName?: string;
   className?: string;
+  themeColor?: string;
 };
 
 export function activeFromPath(pathname: string): GriidNavId | undefined {
@@ -46,7 +47,8 @@ export function GriidAppShell({
   immersive = false,
   onBack,
   contentClassName = "",
-  className = ""
+  className = "",
+  themeColor
 }: GriidAppShellProps) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -55,8 +57,38 @@ export function GriidAppShell({
   const navHidden = useSmartBottomNav(location.pathname);
   const avatarSrc = user ? avatarFor(user) : undefined;
   const headerHostRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
   const [headerHeight, setHeaderHeight] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
+  const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
+
+  useEffect(() => {
+    const sync = () => setOnline(navigator.onLine);
+    window.addEventListener("online", sync);
+    window.addEventListener("offline", sync);
+    return () => {
+      window.removeEventListener("online", sync);
+      window.removeEventListener("offline", sync);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!themeColor) return;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) return;
+    const previous = meta.getAttribute("content");
+    meta.setAttribute("content", themeColor);
+    return () => {
+      if (previous) meta.setAttribute("content", previous);
+    };
+  }, [themeColor]);
+
+  useEffect(() => {
+    const main = mainRef.current;
+    if (!main) return;
+    if (createOpen) main.setAttribute("inert", "");
+    else main.removeAttribute("inert");
+  }, [createOpen]);
 
   const navPath = { inicio: "/", explorar: "/explorar", comunidad: "/comunidad", vip: "/planes/vip" } as const;
   const goToNav = (id: GriidNavId) => {
@@ -93,6 +125,7 @@ export function GriidAppShell({
       className={[fixedHeader ? styles.headerFixed : "", immersive ? styles.headerOverlay : ""].filter(Boolean).join(" ")}
       variant={headerVariant}
       title={title}
+      collapsible={!immersive}
       avatarSrc={avatarSrc}
       hasUnreadNotifications={unread > 0}
       unreadMessages={unreadMessages}
@@ -117,6 +150,13 @@ export function GriidAppShell({
   return (
     <div className={`${styles.shell} ${immersive ? styles.shellImmersive : ""} ${className}`.trim()}>
       <a className={styles.skipLink} href="#griid-main">Saltar al contenido</a>
+      {!online ? (
+        <div className={styles.offlineBanner} role="status">
+          <Icon name="wifi_off" size={16} />
+          <span>Sin conexión. Puedes seguir leyendo lo que ya está cargado.</span>
+          <button type="button" onClick={() => window.location.reload()}>Reintentar</button>
+        </div>
+      ) : null}
       {fixedHeader && header ? (
         <>
           <div ref={headerHostRef} className={styles.headerHost}>{header}</div>
@@ -147,7 +187,7 @@ export function GriidAppShell({
             ))}
           </aside>
         ) : null}
-        <main id="griid-main" tabIndex={-1} className={`${styles.main} ${showBottomNav ? "" : styles.mainWithoutNav} ${bare ? styles.mainBare : ""} ${navHidden ? styles.mainNavHidden : ""} ${immersive ? styles.mainImmersive : ""} ${contentClassName}`.trim()}>
+        <main ref={mainRef} id="griid-main" tabIndex={-1} className={`${styles.main} ${showBottomNav ? "" : styles.mainWithoutNav} ${bare ? styles.mainBare : ""} ${navHidden ? styles.mainNavHidden : ""} ${immersive ? styles.mainImmersive : ""} ${contentClassName}`.trim()}>
           {children}
         </main>
       </div>

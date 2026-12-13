@@ -10,14 +10,21 @@ import {
 
 export type ThemePreference = "dark" | "light" | "system";
 export type ResolvedTheme = "dark" | "light";
+export type DensityPreference = "comfortable" | "compact";
 
 const STORAGE_KEY = "griid.theme";
+const DENSITY_KEY = "griid.density";
 const LIGHT_MEDIA = "(prefers-color-scheme: light)";
 
 function readPreference(): ThemePreference {
   if (typeof window === "undefined") return "dark";
   const stored = window.localStorage.getItem(STORAGE_KEY);
   return stored === "dark" || stored === "light" || stored === "system" ? stored : "dark";
+}
+
+function readDensity(): DensityPreference {
+  if (typeof window === "undefined") return "comfortable";
+  return window.localStorage.getItem(DENSITY_KEY) === "compact" ? "compact" : "comfortable";
 }
 
 function systemTheme(): ResolvedTheme {
@@ -33,13 +40,15 @@ function applyTheme(theme: ResolvedTheme) {
   const root = document.documentElement;
   root.dataset.theme = theme;
   root.style.colorScheme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "light" ? "#f0f2f5" : "#0e0e10");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "light" ? "#f0f2f5" : "#0b0c0e");
 }
 
 type ThemeState = {
   preference: ThemePreference;
   theme: ResolvedTheme;
   setPreference: (preference: ThemePreference) => void;
+  density: DensityPreference;
+  setDensity: (density: DensityPreference) => void;
 };
 
 const ThemeContext = createContext<ThemeState | null>(null);
@@ -47,6 +56,7 @@ const ThemeContext = createContext<ThemeState | null>(null);
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreferenceState] = useState<ThemePreference>(readPreference);
   const [theme, setTheme] = useState<ResolvedTheme>(() => resolve(readPreference()));
+  const [density, setDensityState] = useState<DensityPreference>(readDensity);
 
   const setPreference = useCallback((next: ThemePreference) => {
     window.localStorage.setItem(STORAGE_KEY, next);
@@ -54,9 +64,19 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setTheme(resolve(next));
   }, []);
 
+  const setDensity = useCallback((next: DensityPreference) => {
+    window.localStorage.setItem(DENSITY_KEY, next);
+    setDensityState(next);
+  }, []);
+
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    if (density === "compact") document.documentElement.dataset.density = "compact";
+    else delete document.documentElement.dataset.density;
+  }, [density]);
 
   useEffect(() => {
     if (preference !== "system") return;
@@ -66,7 +86,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => media.removeEventListener("change", onChange);
   }, [preference]);
 
-  const value = useMemo(() => ({ preference, theme, setPreference }), [preference, theme, setPreference]);
+  const value = useMemo(
+    () => ({ preference, theme, setPreference, density, setDensity }),
+    [preference, theme, setPreference, density, setDensity]
+  );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 

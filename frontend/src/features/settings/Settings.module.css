@@ -168,7 +168,7 @@
   flex: 0 0 auto;
   place-items: center;
   border-radius: var(--griid-radius-sm);
-  background: rgba(245, 158, 11, 0.1);
+  background: rgba(232, 176, 75, 0.1);
   color: var(--griid-primary);
 }
 
@@ -291,7 +291,7 @@
 
 .themeOptionActive {
   border-color: var(--griid-primary);
-  background: rgba(245, 158, 11, 0.12);
+  background: rgba(232, 176, 75, 0.12);
   color: var(--griid-primary);
 }
 

@@ -30,7 +30,7 @@
 .primary {
   background: linear-gradient(135deg, var(--griid-primary-container), var(--griid-primary));
   color: var(--griid-on-primary-container);
-  box-shadow: 0 0 20px rgba(245, 158, 11, 0.2);
+  box-shadow: 0 0 20px rgba(232, 176, 75, 0.2);
 }
 
 .primary:hover:not(:disabled) {

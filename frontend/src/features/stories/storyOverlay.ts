@@ -21,7 +21,7 @@ export type OverlayItem = {
 };
 
 /** Paleta del lienzo: blanco/negro más los acentos de marca. */
-export const OVERLAY_COLORS = ["#ffffff", "#05070a", "#ffc174", "#f59e0b", "#54ddfc", "#ef4444"] as const;
+export const OVERLAY_COLORS = ["#ffffff", "#05070a", "#e8b04b", "#e8b04b", "#4fb8e8", "#ef4444"] as const;
 export type OverlayColor = (typeof OVERLAY_COLORS)[number];
 
 export const STICKERS = ["🔥", "👑", "🎯", "💥", "🛡️", "⭐", "🏆", "😂", "👀", "💀", "🎮", "📸"] as const;

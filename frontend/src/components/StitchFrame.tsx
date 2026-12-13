@@ -293,7 +293,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
         div[class*="flex-col"][class*="gap-space-sm"]:has(> [class*="rounded-xl"][class*="bg-surface-container"]) { gap: 0 !important; }
         [class*="px-margin"] { padding-left: 16px !important; padding-right: 16px !important; }
         [class*="rounded-full"] img, img[class*="rounded-full"], video[class*="rounded"] { border-radius: inherit !important; }
-        :focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+        :focus-visible { outline: 3px solid #e8b04b; outline-offset: 2px; }
         @media (prefers-reduced-motion: reduce) {
           *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
         }

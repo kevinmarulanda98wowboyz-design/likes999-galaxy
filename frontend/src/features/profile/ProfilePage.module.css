@@ -735,12 +735,12 @@
 
 .editAvatar {
   position: relative;
-  width: 96px;
-  height: 96px;
-  margin: -48px auto 0;
-  padding: 2px;
+  display: grid;
+  width: 92px;
+  height: 92px;
+  place-items: center;
+  margin: -46px auto 0;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--griid-primary), var(--griid-secondary));
 }
 
 .editAvatar :global(img) {
@@ -1165,11 +1165,14 @@
 }
 
 .avatarButton {
-  display: block;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
+  line-height: 0;
   cursor: pointer;
 }
 

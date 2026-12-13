@@ -46,7 +46,7 @@ WELCOME_BODY = (
 #: tenga una historia activa sin duplicarla ni tocar las historias de usuarios.
 OFFICIAL_STORIES: tuple[dict[str, str], ...] = (
     {
-        "body": "GRIID 2.0 ya esta abierto. Explora torneos, clanes y clips de Free Fire.",
+        "body": "GRIID 2.0 ya esta abierto. Explora clanes y clips de Free Fire.",
         "media_url": "/v2/assets/stitch/spaces/group-banner.jpg",
     },
     {
@@ -63,16 +63,12 @@ OFFICIAL_STORIES: tuple[dict[str, str], ...] = (
 #: real de la casa: no crean likes, comentarios ni actividad de usuarios.
 OFFICIAL_POSTS: tuple[dict[str, str], ...] = (
     {
-        "body": "Bienvenido a GRIID 2.0. Aquí encontrarás torneos, clanes, clips y una comunidad de Free Fire hecha para competir y compartir. Explora, únete y publica tu primera jugada.",
+        "body": "Bienvenido a GRIID 2.0. Aquí encontrarás clanes, clips y una comunidad de Free Fire hecha para compartir. Explora, únete y publica tu primera jugada.",
         "media_url": "/v2/assets/stitch/spaces/group-banner.jpg",
     },
     {
         "body": "Novedades de la temporada: perfiles verificados, espacios de grupo y clan, chat táctico y un feed con publicaciones reales. Seguimos construyendo GRIID contigo.",
         "media_url": "/v2/assets/stitch/spaces/clan-banner.jpg",
-    },
-    {
-        "body": "Torneos GRIID: consulta la cartelera, inscríbete con tu escuadra y revisa las reglas antes de jugar. Los resultados y premios se publican solo cuando la organización los confirma.",
-        "media_url": "/v2/assets/stitch/avatar-3.png",
     },
     {
         "body": "Recompensas y planes: los créditos, misiones y beneficios se acreditan únicamente por actividad válida dentro de la plataforma. No hay premios automáticos ni métricas infladas.",

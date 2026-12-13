@@ -3,9 +3,6 @@
   --obsidian: #0c0c0e;
   --surface: #121214;
   --surface-2: #17171a;
-  --gold: #e6c169;
-  --gold-bright: #f7e4a8;
-  --gold-deep: #8d5b12;
   --text: #f4efe4;
   --muted: #a9a39a;
   --line: rgba(230, 193, 105, 0.2);
@@ -56,7 +53,7 @@
 
 .eyebrow {
   display: inline-block;
-  color: var(--gold);
+  color: var(--money);
   font-family: var(--griid-font-head, inherit);
   font-size: 0.68rem;
   font-weight: 800;
@@ -81,7 +78,7 @@
 }
 
 .balance strong {
-  color: var(--gold-bright);
+  color: var(--money-strong);
   font-family: var(--griid-font-head, inherit);
   font-size: clamp(2.8rem, 9vw, 4.6rem);
   font-weight: 800;
@@ -91,7 +88,7 @@
 }
 
 .balance span {
-  color: var(--gold);
+  color: var(--money);
   font-size: 0.9rem;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -187,7 +184,7 @@
 .linkButton {
   border: 0;
   background: transparent;
-  color: var(--gold);
+  color: var(--money);
   cursor: pointer;
   font-size: 0.78rem;
   font-weight: 700;
@@ -252,7 +249,7 @@
   border: 1px solid rgba(230, 193, 105, 0.24);
   border-radius: 12px;
   background: rgba(230, 193, 105, 0.1);
-  color: var(--gold);
+  color: var(--money);
 }
 
 .quickIcon {
@@ -287,7 +284,7 @@
 
 .adCard h3 {
   margin: 0;
-  color: var(--gold-bright);
+  color: var(--money-strong);
   font-family: var(--griid-font-head, inherit);
   font-size: 1.25rem;
 }
@@ -365,7 +362,7 @@
   place-items: center;
   border-radius: 11px;
   background: rgba(230, 193, 105, 0.09);
-  color: var(--gold);
+  color: var(--money);
 }
 
 .missionCopy {
@@ -392,7 +389,7 @@
 
 .missionReward {
   flex: 0 0 auto;
-  color: var(--gold);
+  color: var(--money);
   font-size: 0.7rem;
   font-weight: 800;
 }
@@ -424,7 +421,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--gold-deep), var(--gold-bright));
+  background: linear-gradient(90deg, var(--money-deep), var(--money-strong));
 }
 
 .progressLine > span {
@@ -481,7 +478,7 @@
 }
 
 .rewardKind {
-  color: var(--gold);
+  color: var(--money);
   font-size: 0.64rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -516,7 +513,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  color: var(--gold-bright);
+  color: var(--money-strong);
   font-size: 0.84rem;
   font-weight: 800;
 }
@@ -555,7 +552,7 @@
 }
 
 .redemptionRow > span:first-child {
-  color: var(--gold);
+  color: var(--money);
 }
 
 .redemptionRow > div,
@@ -598,7 +595,7 @@
   padding: 5px 9px;
   border: 1px solid var(--line);
   border-radius: 99px;
-  color: var(--gold);
+  color: var(--money);
   font-size: 0.68rem;
   font-weight: 700;
 }
@@ -622,7 +619,7 @@
 }
 
 .filterActive {
-  background: var(--gold);
+  background: var(--money);
   color: var(--noir);
 }
 
@@ -699,7 +696,7 @@
 
 .status_warn {
   background: rgba(230, 193, 105, 0.13);
-  color: var(--gold);
+  color: var(--money);
 }
 
 .status_bad {
@@ -728,7 +725,7 @@
 
 .infoGrid h3 {
   margin: 0 0 5px;
-  color: var(--gold);
+  color: var(--money);
   font-size: 0.84rem;
 }
 
@@ -813,7 +810,7 @@
   background:
     radial-gradient(circle at 50% 20%, rgba(230, 193, 105, 0.18), transparent 58%),
     #0b0b0d;
-  color: var(--gold);
+  color: var(--money);
   font-family: var(--griid-font-head, inherit);
   font-size: 1rem;
   font-weight: 800;

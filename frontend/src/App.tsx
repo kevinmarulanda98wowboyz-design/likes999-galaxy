@@ -45,7 +45,13 @@ function RouteFallback() {
   const location = useLocation();
   return (
     <GriidAppShell active={activeFromPath(location.pathname)}>
-      <div className="route-fallback" role="status" aria-live="polite">Cargando sección…</div>
+      <div className="route-fallback" role="status" aria-live="polite">
+        <span className="route-fallback-sr">Cargando sección…</span>
+        <div className="route-fallback-line route-fallback-line-wide" />
+        <div className="route-fallback-line" />
+        <div className="route-fallback-card" />
+        <div className="route-fallback-card route-fallback-card-short" />
+      </div>
     </GriidAppShell>
   );
 }

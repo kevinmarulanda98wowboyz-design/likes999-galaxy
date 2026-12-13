@@ -1,0 +1,30 @@
+// Prefetch on intent: the chunk starts downloading when the pointer touches a
+// navigation target, not when the route is already mounted.
+const ROUTE_LOADERS: Record<string, () => Promise<unknown>> = {
+  "/": () => import("../features/home/HomePage"),
+  "/explorar": () => import("../features/explore/VideoExplorePage"),
+  "/comunidad": () => import("../features/community/CommunityPage"),
+  "/crear": () => import("../features/create/CreateChooserPage"),
+  "/planes/vip": () => import("../features/services/ServicesHubPage"),
+  "/servicios": () => import("../features/services/ServicesHubPage"),
+  "/wallet": () => import("../features/wallet/WalletPage"),
+  "/chat": () => import("../features/messages/MessagesPage"),
+  "/ajustes": () => import("../features/settings/SettingsPage"),
+  "/historias": () => import("../features/stories/StoriesPage"),
+  "/torneos": () => import("../features/tournaments/TournamentsDirectoryPage"),
+  "/notificaciones": () => import("../components/StitchFrame")
+};
+
+function keyFor(path: string): string {
+  const clean = path.split("?")[0].replace(/\/+$/, "") || "/";
+  if (ROUTE_LOADERS[clean]) return clean;
+  return Object.keys(ROUTE_LOADERS)
+    .filter((route) => route !== "/" && clean.startsWith(`${route}/`))
+    .sort((a, b) => b.length - a.length)[0] ?? "";
+}
+
+export function prefetchRoute(path: string): void {
+  const key = keyFor(path);
+  if (!key) return;
+  void ROUTE_LOADERS[key]().catch(() => undefined);
+}

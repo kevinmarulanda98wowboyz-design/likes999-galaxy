@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useSession } from "../../lib/session";
 import styles from "./WalletCoin.module.css";
@@ -15,90 +15,133 @@ const HIDDEN_PREFIXES = [
   "/admin"
 ];
 
-const COIN_POSITIONS = [
-  { side: "right", bottom: 82 },
-  { side: "right", bottom: 158 },
-  { side: "left", bottom: 82 },
-  { side: "left", bottom: 158 },
-  { side: "right", bottom: 234 },
-  { side: "left", bottom: 234 }
-] as const;
+const STORAGE_KEY = "griid:coin:pos";
+const COIN_SIZE = 62;
+const EDGE = 8;
+const BOTTOM_MARGIN = 80;
+
+type CoinPosition = { x: number; y: number };
+
+function clampPosition(position: CoinPosition): CoinPosition {
+  if (typeof window === "undefined") return position;
+  const maxX = Math.max(EDGE, window.innerWidth - COIN_SIZE - EDGE);
+  const maxY = Math.max(EDGE, window.innerHeight - BOTTOM_MARGIN - COIN_SIZE);
+  return {
+    x: Math.min(Math.max(EDGE, position.x), maxX),
+    y: Math.min(Math.max(EDGE, position.y), maxY)
+  };
+}
+
+function defaultPosition(): CoinPosition {
+  if (typeof window === "undefined") return { x: 16, y: 120 };
+  return clampPosition({
+    x: window.innerWidth - COIN_SIZE - 16,
+    y: window.innerHeight - BOTTOM_MARGIN - COIN_SIZE
+  });
+}
+
+function readPosition(): CoinPosition {
+  try {
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") as CoinPosition | null;
+    if (stored && Number.isFinite(stored.x) && Number.isFinite(stored.y)) return clampPosition(stored);
+  } catch {
+    // Storage can be unavailable in private mode; the default still works.
+  }
+  return defaultPosition();
+}
 
 export function WalletCoin() {
   const { user, loading } = useSession();
   const navigate = useNavigate();
   const location = useLocation();
-  const coinRef = useRef<HTMLButtonElement>(null);
+  const [position, setPosition] = useState<CoinPosition>(readPosition);
+  const positionRef = useRef(position);
+  const [spinning, setSpinning] = useState(true);
+  const drag = useRef<{ dx: number; dy: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
   const hidden = HIDDEN_PREFIXES.some(
     (prefix) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`)
   );
 
   useEffect(() => {
-    if (loading || !user || hidden) return;
-    const apply = () => {
-      const element = coinRef.current;
-      if (!element) return;
-      if (window.innerWidth >= 900) {
-        element.style.removeProperty("left");
-        element.style.removeProperty("right");
-        element.style.removeProperty("bottom");
-        element.style.removeProperty("visibility");
-        return;
-      }
-      const width = element.offsetWidth || 56;
-      const height = element.offsetHeight || 56;
-      const margin = 12;
-      const safeBottom = "env(safe-area-inset-bottom, 0px)";
-      const safeSide = "env(safe-area-inset-right, 0px)";
-      const obstacles = Array.from(
-        document.querySelectorAll<HTMLElement>("button, a, input, select, textarea, [role=button]")
-      )
-        .filter((node) => node !== element && !element.contains(node))
-        .map((node) => node.getBoundingClientRect())
-        .filter((rect) => rect.width > 0 && rect.height > 0);
+    const timer = window.setTimeout(() => setSpinning(false), 900);
+    return () => window.clearTimeout(timer);
+  }, []);
 
-      const free = COIN_POSITIONS.find((candidate) => {
-        const x = candidate.side === "right" ? window.innerWidth - margin - width : margin;
-        const y = window.innerHeight - candidate.bottom - height;
-        if (x < 4 || y < 4) return false;
-        return !obstacles.some(
-          (rect) => !(rect.right <= x || rect.left >= x + width || rect.bottom <= y || rect.top >= y + height)
-        );
-      });
+  useEffect(() => {
+    const onResize = () => setPosition((current) => {
+      const next = clampPosition(current);
+      positionRef.current = next;
+      return next;
+    });
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
-      if (!free) {
-        element.style.visibility = "hidden";
-        return;
-      }
-      element.style.visibility = "visible";
-      element.style.left = free.side === "left" ? `max(${margin}px, ${safeSide})` : "auto";
-      element.style.right = free.side === "right" ? `max(${margin}px, ${safeSide})` : "auto";
-      element.style.bottom = `calc(${free.bottom}px + ${safeBottom})`;
+  const persist = (next: CoinPosition) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Persistence is best effort; dragging still works this session.
+    }
+  };
+
+  const onPointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = {
+      dx: event.clientX - position.x,
+      dy: event.clientY - position.y,
+      moved: false
     };
-    const frame = window.requestAnimationFrame(apply);
-    const timer = window.setInterval(apply, 700);
-    window.addEventListener("scroll", apply, { passive: true });
-    window.addEventListener("resize", apply);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.clearInterval(timer);
-      window.removeEventListener("scroll", apply);
-      window.removeEventListener("resize", apply);
-    };
-  }, [hidden, loading, user, location.pathname]);
+  };
+
+  const onPointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const current = drag.current;
+    if (!current) return;
+    const next = clampPosition({ x: event.clientX - current.dx, y: event.clientY - current.dy });
+    if (Math.abs(next.x - position.x) > 3 || Math.abs(next.y - position.y) > 3) current.moved = true;
+    positionRef.current = next;
+    setPosition(next);
+  };
+
+  const finishDrag = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (!drag.current) return;
+    const moved = drag.current.moved;
+    drag.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    persist(positionRef.current);
+    if (moved) {
+      suppressClick.current = true;
+      window.setTimeout(() => { suppressClick.current = false; }, 0);
+    }
+  };
+
+  const onClick = () => {
+    if (suppressClick.current) return;
+    navigate("/wallet");
+  };
 
   if (loading || !user || hidden) return null;
 
   return (
     <button
-      ref={coinRef}
       type="button"
       className={styles.coinWrap}
-      onClick={() => navigate("/wallet")}
-      aria-label="Abrir GRIID Wallet"
+      style={{ left: position.x, top: position.y }}
+      onClick={onClick}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={finishDrag}
+      onPointerCancel={finishDrag}
+      aria-label="Abrir GRIID Wallet. Arrastra para mover."
       title="GRIID Wallet"
       data-testid="griid-wallet-coin"
+      data-cargando={spinning ? "true" : undefined}
     >
+      <span className={styles.spinner} aria-hidden="true" />
       <span className={styles.halo} aria-hidden="true" />
       <span className={styles.coin}>
         <span className={styles.rim} aria-hidden="true" />

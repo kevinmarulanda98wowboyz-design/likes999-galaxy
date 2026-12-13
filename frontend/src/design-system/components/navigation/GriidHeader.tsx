@@ -21,6 +21,7 @@ export type GriidHeaderProps = {
   onWallet?: () => void;
   onSupport?: () => void;
   onSearch?: (query: string) => void;
+  onPrefetch?: (target: "home" | "notifications" | "messages" | "profile") => void;
   actions?: ReactNode;
   className?: string;
 };
@@ -44,6 +45,7 @@ export function GriidHeader({
   onWallet,
   onSupport,
   onSearch,
+  onPrefetch,
   actions,
   className = ""
 }: GriidHeaderProps) {
@@ -77,7 +79,14 @@ export function GriidHeader({
       <h1 className={styles.stackTitle}>{title}</h1>
     </div>
   ) : (
-    <button type="button" className={styles.identity} onClick={onHome} aria-label="Ir al inicio de GRIID">
+    <button
+      type="button"
+      className={styles.identity}
+      onClick={onHome}
+      onPointerEnter={() => onPrefetch?.("home")}
+      onPointerDown={() => onPrefetch?.("home")}
+      aria-label="Ir al inicio de GRIID"
+    >
       <img className={styles.logo} src={logoSrc} alt="GRIID" />
       <span className={styles.brand}>
         <span className={styles.wordmark}>GRIID.ONLINE</span>
@@ -140,15 +149,36 @@ export function GriidHeader({
               <Icon name={searchOpen ? "close" : "search"} size={22} />
             </button>
           ) : null}
-          <button type="button" className={styles.action} onClick={() => closeAndRun(onNotifications)} aria-label="Notificaciones">
+          <button
+            type="button"
+            className={styles.action}
+            onClick={() => closeAndRun(onNotifications)}
+            onPointerEnter={() => onPrefetch?.("notifications")}
+            onPointerDown={() => onPrefetch?.("notifications")}
+            aria-label="Notificaciones"
+          >
             <Icon name="notifications" size={22} />
             {hasUnreadNotifications ? <span className={styles.unread} aria-hidden="true" /> : null}
           </button>
-          <button type="button" className={styles.action} onClick={() => closeAndRun(onMessages)} aria-label="Mensajes">
+          <button
+            type="button"
+            className={styles.action}
+            onClick={() => closeAndRun(onMessages)}
+            onPointerEnter={() => onPrefetch?.("messages")}
+            onPointerDown={() => onPrefetch?.("messages")}
+            aria-label="Mensajes"
+          >
             <Icon name="chat_bubble" size={22} />
             {unreadMessages > 0 ? <span className={styles.messageBadge}>{unreadMessages > 99 ? "99+" : unreadMessages}</span> : null}
           </button>
-          <button type="button" className={styles.profile} onClick={() => closeAndRun(onProfile)} aria-label="Abrir perfil">
+          <button
+            type="button"
+            className={styles.profile}
+            onClick={() => closeAndRun(onProfile)}
+            onPointerEnter={() => onPrefetch?.("profile")}
+            onPointerDown={() => onPrefetch?.("profile")}
+            aria-label="Abrir perfil"
+          >
             <img src={avatarSrc} alt="" />
           </button>
         </div>

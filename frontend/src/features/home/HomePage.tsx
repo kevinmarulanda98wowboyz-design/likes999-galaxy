@@ -363,6 +363,7 @@ export function HomePage() {
               stories={data.stories}
               onCreate={user ? () => navigate("/crear/historia") : undefined}
               onViewed={updateStory}
+              subtitle="de tu escuadra"
             />
 
             {tournamentsQuery.isLoading ? (

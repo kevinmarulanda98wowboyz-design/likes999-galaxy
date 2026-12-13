@@ -18,12 +18,14 @@ export function StoryRail({
   stories,
   onCreate,
   onViewed,
-  title = "Historias de Escuadra"
+  title = "Historias",
+  subtitle
 }: {
   stories: Story[];
   onCreate?: () => void;
   onViewed?: (story: Story) => void;
   title?: string;
+  subtitle?: string;
 }) {
   const { user } = useSession();
   const viewerId = user?.id;
@@ -44,7 +46,10 @@ export function StoryRail({
   return (
     <section className={styles.wrap} aria-labelledby={titleId} data-testid="story-rail">
       <div className={styles.headingRow}>
-        <h2 id={titleId} className={styles.heading}>{title}</h2>
+        <div className={styles.headingCopy}>
+          <h2 id={titleId} className={styles.heading}>{title}</h2>
+          {subtitle ? <span className={styles.subheading}>{subtitle}</span> : null}
+        </div>
         <Link to="/historias" className={styles.allLink}>Ver todas</Link>
       </div>
 

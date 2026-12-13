@@ -49,6 +49,11 @@
   --griid-line-strong: rgba(255, 255, 255, 0.15);
   --griid-accent-soft: rgba(245, 158, 11, 0.14);
   --griid-gold-soft: rgba(255, 193, 116, 0.12);
+  /* Semántica de dinero: un solo origen para saldo, moneda y acentos. */
+  --money: var(--griid-primary);
+  --money-strong: color-mix(in oklab, var(--griid-primary) 82%, white);
+  --money-dim: color-mix(in oklab, var(--griid-primary) 18%, transparent);
+  --money-deep: color-mix(in oklab, var(--griid-primary) 55%, black);
 
   /* Type */
   --griid-font-head: "Manrope", system-ui, sans-serif;

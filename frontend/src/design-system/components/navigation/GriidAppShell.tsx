@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { startTransition, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { avatarFor } from "../../../lib/api";
 import { useSession } from "../../../lib/session";
+import { prefetchRoute } from "../../../lib/prefetch";
 import { Icon } from "../../../components/foundation/Icon";
 import { GRIID_NAV_ITEMS, GriidBottomNav, type GriidNavId } from "./GriidBottomNav";
 import { CreateMenu } from "./CreateMenu";
@@ -57,12 +58,16 @@ export function GriidAppShell({
   const [headerHeight, setHeaderHeight] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
 
+  const navPath = { inicio: "/", explorar: "/explorar", comunidad: "/comunidad", vip: "/planes/vip" } as const;
   const goToNav = (id: GriidNavId) => {
     if (id === "crear") {
       setCreateOpen(true);
       return;
     }
-    navigate({ inicio: "/", explorar: "/explorar", comunidad: "/comunidad", vip: "/planes/vip" }[id]);
+    startTransition(() => navigate(navPath[id]));
+  };
+  const prefetchNav = (id: GriidNavId) => {
+    prefetchRoute(id === "crear" ? "/crear" : navPath[id]);
   };
 
   useLayoutEffect(() => {
@@ -100,6 +105,12 @@ export function GriidAppShell({
       onWallet={() => navigate(user ? "/wallet" : "/entrar?next=%2Fwallet")}
       onSupport={() => navigate("/soporte")}
       onSearch={(query) => navigate(`/explorar/buscar?q=${encodeURIComponent(query)}`)}
+      onPrefetch={(target) => {
+        if (target === "home") prefetchRoute("/");
+        else if (target === "notifications") prefetchRoute("/notificaciones");
+        else if (target === "messages") prefetchRoute("/chat");
+        else if (target === "profile") prefetchRoute(user ? `/u/${user.id}` : "/entrar");
+      }}
     />
   ) : null;
 
@@ -126,6 +137,8 @@ export function GriidAppShell({
                 type="button"
                 className={`${styles.railItem} ${current === item.id ? styles.railItemActive : ""}`.trim()}
                 onClick={() => goToNav(item.id)}
+                onPointerEnter={() => prefetchNav(item.id)}
+                onPointerDown={() => prefetchNav(item.id)}
                 aria-current={current === item.id ? "page" : undefined}
               >
                 <Icon name={item.icon} size={22} filled={current === item.id} />
@@ -146,6 +159,7 @@ export function GriidAppShell({
           active={current}
           onCreate={() => setCreateOpen(true)}
           onNavigate={goToNav}
+          onPrefetch={prefetchNav}
         />
       ) : null}
     </div>

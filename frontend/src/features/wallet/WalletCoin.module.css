@@ -1,7 +1,5 @@
 .coinWrap {
   position: fixed;
-  right: max(16px, env(safe-area-inset-right, 0px));
-  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   z-index: 40;
   display: grid;
   width: 62px;
@@ -11,9 +9,29 @@
   border-radius: 50%;
   background: transparent;
   padding: 0;
-  cursor: pointer;
-  touch-action: manipulation;
+  cursor: grab;
+  touch-action: none;
+  transform: translateY(calc(-1 * env(safe-area-inset-bottom, 0px)));
   -webkit-tap-highlight-color: transparent;
+}
+
+.coinWrap:active {
+  cursor: grabbing;
+}
+
+.spinner {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 60%, var(--money) 78%, transparent 92%);
+  opacity: 0;
+  transition: opacity .2s ease;
+  pointer-events: none;
+}
+
+.coinWrap[data-cargando="true"] .spinner {
+  opacity: 1;
+  animation: giro 1.1s linear infinite;
 }
 
 .coinWrap:focus-visible {
@@ -140,17 +158,8 @@
   }
 }
 
-@media (min-width: 900px) {
-  .coinWrap {
-    right: 24px;
-    bottom: 24px;
-  }
-}
-
 @media (max-width: 480px) {
   .coinWrap {
-    right: max(12px, env(safe-area-inset-right, 0px));
-    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
     width: 56px;
     height: 56px;
   }
@@ -171,9 +180,16 @@
   }
 }
 
+@keyframes giro {
+  to { transform: rotate(360deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .coin,
   .halo {
     animation: none;
+  }
+  .coinWrap[data-cargando="true"] .spinner {
+    animation-duration: 2.4s;
   }
 }

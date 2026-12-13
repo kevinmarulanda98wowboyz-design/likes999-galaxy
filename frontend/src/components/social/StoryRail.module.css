@@ -10,6 +10,20 @@
   margin-bottom: 8px;
 }
 
+.headingCopy {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.subheading {
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-sm);
+  line-height: var(--griid-lh-body-sm);
+}
+
 .heading {
   margin: 0;
   color: var(--griid-on-surface);

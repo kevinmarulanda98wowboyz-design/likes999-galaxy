@@ -5,8 +5,8 @@
   --card: #201f21;
   --high: #2a2a2c;
   --highest: #353437;
-  --gold: #ffc174;
-  --gold-deep: #f59e0b;
+  --gold: var(--money);
+  --gold-deep: var(--money-deep);
   --line: rgba(83, 68, 52, 0.55);
   min-height: 100dvh;
   display: flex;

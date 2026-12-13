@@ -6,10 +6,18 @@ import { useTheme } from "../lib/theme";
 import { useToast } from "../lib/toast";
 import { GriidAppShell, activeFromPath } from "../design-system";
 import { isAllowedFrameEvent, isFrameSrcdoc, isMessageRecord } from "./stitchChannel";
-const STITCH_MODULES = import.meta.glob("../stitch/*.html", {
+import notificacionesHtml from "../stitch/notificaciones.html?raw";
+
+const STITCH_MODULES = import.meta.glob(["../stitch/*.html", "!../stitch/notificaciones.html"], {
   query: "?raw",
   import: "default"
 }) as Record<string, () => Promise<string>>;
+
+// Esta pantalla es la primera parada del shell y su HTML viaja en el bundle
+// inicial: no hay chunk asincrono ni peticion que pueda dejar el marco vacio.
+const EAGER_STITCH: Record<string, string> = {
+  notificaciones: notificacionesHtml
+};
 
 const PAGE_LOADERS: Record<string, () => Promise<string>> = Object.fromEntries(
   Object.entries(STITCH_MODULES).map(([path, loader]) => [path.split("/").pop()!.replace(/\.html$/, ""), loader])
@@ -204,15 +212,22 @@ export function StitchFrame({ page }: { page: StitchPage }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const framePortRef = useRef<MessagePort | null>(null);
   const [ready, setReady] = useState(false);
-  const [rawDoc, setRawDoc] = useState("");
+  const [rawDoc, setRawDoc] = useState(() => EAGER_STITCH[page] ?? "");
+  const [docPage, setDocPage] = useState(page);
   const [frameReady, setFrameReady] = useState(false);
   const [profile, setProfile] = useState<User | null>(null);
   const [profileView, setProfileView] = useState<Awaited<ReturnType<typeof api.profile>> | null>(null);
   const [profileEdit, setProfileEdit] = useState<"avatar" | "cover" | null>(null);
   useEffect(() => {
+    setDocPage(page);
     setReady(false);
-    setRawDoc("");
     setFrameReady(false);
+    const eager = EAGER_STITCH[page];
+    if (eager) {
+      setRawDoc(eager);
+      return;
+    }
+    setRawDoc("");
     const loader = PAGE_LOADERS[page];
     if (!loader) return;
     let active = true;
@@ -300,11 +315,15 @@ export function StitchFrame({ page }: { page: StitchPage }) {
         html.light [class*="rounded-xl"][class*="bg-surface-container"][class*="p-"] { background: transparent !important; }
       </style>
     ` : "";
-    return rawDoc
+    const current = EAGER_STITCH[page] || (docPage === page ? rawDoc : "");
+    return current
       .replace('<html class="dark"', `<html class="${theme}"`)
       .replace("</head>", `${edgeCss}${lightCss}</head>`);
-  }, [rawDoc, theme]);
-  const wide = useMemo(() => /content="web_dashboard"/i.test(rawDoc), [rawDoc]);
+  }, [docPage, rawDoc, page, theme]);
+  const wide = useMemo(
+    () => /content="web_dashboard"/i.test(EAGER_STITCH[page] || (docPage === page ? rawDoc : "")),
+    [docPage, page, rawDoc]
+  );
   const chatId = page === "chat" && id ? Number(id) : 0;
   const spaceId = (page === "space-group" || page === "space-clan" || page === "space-chat") && id ? Number(id) : 0;
   const spaceStateKind = page === "space-clan" ? "clan" : "group";
@@ -1079,9 +1098,10 @@ export function StitchFrame({ page }: { page: StitchPage }) {
     }
   }, [ready, user, profile, profileView, page, postChat]);
 
+  const showFrame = Boolean(EAGER_STITCH[page] || (docPage === page && rawDoc));
   const frame = (
-    <div className={`stitch-shell${wide ? " is-wide" : ""}`} aria-busy={!frameReady}>
-      {rawDoc ? (
+    <div className={`stitch-shell${wide ? " is-wide" : ""}`} aria-busy={!showFrame || !frameReady}>
+      {showFrame ? (
         <iframe
           ref={frameRef}
           className="stitch-frame"
@@ -1091,7 +1111,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
           onLoad={() => setFrameReady(true)}
         />
       ) : null}
-      {!frameReady ? (
+      {!showFrame || !frameReady ? (
         <div className="stitch-loading" role="status">
           Cargando sección…
         </div>

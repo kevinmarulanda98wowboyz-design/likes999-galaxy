@@ -23,6 +23,7 @@ export type GriidBottomNavProps = {
   items?: GriidNavItem[];
   onCreate?: () => void;
   onNavigate?: (id: GriidNavId) => void;
+  onPrefetch?: (id: GriidNavId) => void;
   className?: string;
   hidden?: boolean;
 };
@@ -32,6 +33,7 @@ export function GriidBottomNav({
   items = GRIID_NAV_ITEMS,
   onCreate,
   onNavigate,
+  onPrefetch,
   className = "",
   hidden = false
 }: GriidBottomNavProps) {
@@ -46,7 +48,14 @@ export function GriidBottomNav({
           if (item.id === "crear") {
             return (
               <div className={styles.createWrap} key={item.id}>
-                <button type="button" className={styles.create} onClick={onCreate} aria-label="Crear contenido">
+                <button
+                  type="button"
+                  className={styles.create}
+                  onClick={onCreate}
+                  onPointerEnter={() => onPrefetch?.(item.id)}
+                  onPointerDown={() => onPrefetch?.(item.id)}
+                  aria-label="Crear contenido"
+                >
                   <Icon name="add" size={28} />
                 </button>
               </div>
@@ -60,6 +69,8 @@ export function GriidBottomNav({
               type="button"
               className={`${styles.navItem} ${isActive ? styles.navItemActive : ""}`.trim()}
               onClick={() => onNavigate?.(item.id)}
+              onPointerEnter={() => onPrefetch?.(item.id)}
+              onPointerDown={() => onPrefetch?.(item.id)}
               aria-label={item.id === "vip" ? "VIP y servicios" : item.label}
               aria-current={isActive ? "page" : undefined}
             >

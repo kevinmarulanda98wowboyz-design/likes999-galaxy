@@ -2,7 +2,7 @@
 @font-face{font-family:'Material Symbols Outlined';src:url('./stitch/fonts/f64886609a22.woff2') format('woff2');font-weight:100 700;font-style:normal;font-display:block}
 :root{
   --bg:#131315;--surface-lowest:#0e0e10;--surface-low:#1c1b1d;--surface:#201f21;--surface-high:#2a2a2c;--surface-highest:#353437;
-  --text:#e5e1e4;--muted:#d8c3ad;--muted-2:#a08e7a;--gold:#ffc174;--gold-strong:#f59e0b;--cyan:#54ddfc;--violet:#d0bcff;--green:#7ee0ac;--danger:#ffb4ab;
+  --text:#e5e1e4;--muted:#d8c3ad;--muted-2:#a08e7a;--gold:var(--money);--gold-strong:var(--money-strong);--cyan:#54ddfc;--violet:#d0bcff;--green:#7ee0ac;--danger:#ffb4ab;
   --line:rgba(160,142,122,.22);--line-strong:rgba(255,193,116,.38);--shadow:0 12px 36px rgba(0,0,0,.38);--radius:16px;
   --font-head:'Manrope',sans-serif;--font-body:'Manrope',sans-serif;
 }

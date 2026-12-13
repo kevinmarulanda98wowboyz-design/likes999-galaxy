@@ -83,3 +83,11 @@ test("un error de inicialización se informa sin usar comodín", () => {
   assert.match(frame, /stitch:channel-error/);
   assert.doesNotMatch(bridge, /return "\*"/);
 });
+
+test("notificaciones carga su HTML desde el bundle, sin fetch en runtime", () => {
+  const frame = readFileSync(new URL("../src/components/StitchFrame.tsx", import.meta.url), "utf8");
+  assert.match(frame, /import notificacionesHtml from "\.\.\/stitch\/notificaciones\.html\?raw"/);
+  assert.match(frame, /notificaciones: notificacionesHtml/);
+  assert.match(frame, /EAGER_STITCH\[page\]/);
+  assert.doesNotMatch(frame, /fetch\([^)]*\.html/);
+});

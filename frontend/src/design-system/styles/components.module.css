@@ -407,6 +407,7 @@
   border-radius: var(--griid-radius-pill);
   padding: 2px;
   background: var(--griid-surface-high);
+  overflow: hidden;
 }
 
 .avatar img {
@@ -415,6 +416,7 @@
   height: 100%;
   border-radius: inherit;
   object-fit: cover;
+  object-position: center;
   background: var(--griid-surface-container);
   transition: opacity 180ms ease;
 }

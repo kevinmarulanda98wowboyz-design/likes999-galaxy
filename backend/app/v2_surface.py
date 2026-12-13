@@ -54,12 +54,12 @@ def _shell() -> Response:
     return response
 
 
-@router.get("/v2", include_in_schema=False)
+@router.api_route("/v2", methods=["GET", "HEAD"], include_in_schema=False)
 def v2_root() -> Response:
     return _shell()
 
 
-@router.get("/v2/{path:path}", include_in_schema=False)
+@router.api_route("/v2/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
 def v2_catch_all(path: str) -> Response:
     # ``assets`` is mounted before this route; anything else is a client route.
     return _shell()

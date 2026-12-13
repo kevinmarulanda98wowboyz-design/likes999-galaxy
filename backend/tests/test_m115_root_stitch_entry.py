@@ -78,6 +78,12 @@ class TestV2StaysTheOnlyMount:
         assert "text/html" in r.headers["content-type"]
         assert 'id="root"' in r.text
 
+    def test_head_returns_the_shell_headers_without_a_body(self, client):
+        r = client.head("/v2/perfil/potenciador")
+        assert r.status_code == 200
+        assert "text/html" in r.headers["content-type"]
+        assert r.content == b""
+
     def test_client_routes_serve_the_same_shell(self, client):
         for path in ("/v2/explorar", "/v2/historias", "/v2/u/1", "/v2/comunidad"):
             r = client.get(path)

@@ -40,6 +40,11 @@ const PostDetailPage = lazy(() => import("./griid/pages/PostDetail").then((m) =>
 const DesignSystemShowcase = lazy(() => import("./features/design-system/ShowcasePage").then((m) => ({ default: m.DesignSystemShowcase })));
 const BoostPage = lazy(() => import("./features/boost/BoostPage").then((m) => ({ default: m.BoostPage })));
 const WalletPage = lazy(() => import("./features/wallet/WalletPage").then((m) => ({ default: m.WalletPage })));
+const ToolsHubPage = lazy(() => import("./features/tools/ToolsHubPage").then((m) => ({ default: m.ToolsHubPage })));
+const UidToolPage = lazy(() => import("./features/tools/UidToolPage").then((m) => ({ default: m.UidToolPage })));
+const NickToolPage = lazy(() => import("./features/tools/NickToolPage").then((m) => ({ default: m.NickToolPage })));
+const FpsToolPage = lazy(() => import("./features/tools/FpsToolPage").then((m) => ({ default: m.FpsToolPage })));
+const CacheToolPage = lazy(() => import("./features/tools/CacheToolPage").then((m) => ({ default: m.CacheToolPage })));
 import { useSession } from "./lib/session";
 import "./styles/app.css";
 
@@ -181,9 +186,11 @@ export default function App() {
             <Route path="notificaciones" element={<RequireAuth><StitchFrame page="notificaciones" /></RequireAuth>} />
             <Route path="notificaciones/centro" element={<RedirectWithSearch to="/notificaciones" />} />
             <Route path="novedades" element={<StitchFrame page="novedades" />} />
-            <Route path="herramientas" element={<StitchFrame page="herramientas" />} />
-            <Route path="herramientas/uid" element={<StitchFrame page="verificador-uid" />} />
-            <Route path="herramientas/nick" element={<StitchFrame page="generador-nicks" />} />
+            <Route path="herramientas" element={<ToolsHubPage />} />
+            <Route path="herramientas/uid" element={<UidToolPage />} />
+            <Route path="herramientas/nick" element={<NickToolPage />} />
+            <Route path="herramientas/fps" element={<FpsToolPage />} />
+            <Route path="herramientas/cache" element={<CacheToolPage />} />
             <Route path="servicios" element={<ServicesHubPage />} />
             <Route path="servicios/likes" element={<ServicesHubPage initialTab="likes" />} />
             <Route path="servicios/reapi" element={<ServicesHubPage initialTab="reapi" />} />

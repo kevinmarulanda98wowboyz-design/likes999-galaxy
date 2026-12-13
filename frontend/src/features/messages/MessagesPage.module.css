@@ -569,20 +569,19 @@
   flex: 0 0 auto;
   border: 0;
   border-radius: 50%;
-  background: linear-gradient(135deg, #f59e0b 0%, var(--griid-primary) 100%);
-  color: var(--griid-on-primary);
-  box-shadow: 0 0 16px rgba(245, 158, 11, 0.28);
+  background: #f59e0b;
+  color: #2a1700;
+  box-shadow: none;
 }
 
 .sendButton:hover:not(:disabled) {
-  background: linear-gradient(135deg, #f59e0b 0%, var(--griid-primary-container) 100%);
-  filter: brightness(1.06);
+  background: #fbbf24;
 }
 
 .sendButton:disabled {
-  border: var(--griid-border-gold);
-  background: var(--griid-accent-soft-strong);
-  color: var(--griid-primary);
+  border: 0;
+  background: #f59e0b;
+  color: rgba(42, 23, 0, 0.55);
   box-shadow: none;
   opacity: 1;
 }
@@ -1035,8 +1034,8 @@
 /* Chat de grupo a pantalla completa, con estructura e info estilo WhatsApp. */
 .pageChat {
   position: relative;
-  --chat-bg: var(--griid-surface-lowest);
-  --chat-header: var(--griid-surface-low);
+  --chat-bg: var(--griid-surface);
+  --chat-header: var(--griid-surface);
   --chat-in: var(--griid-surface-container);
   --chat-out: var(--griid-surface-high);
   --chat-text: var(--griid-on-surface);
@@ -1088,6 +1087,10 @@
   gap: 6px;
   padding: 14px 12px 20px;
   background-color: var(--chat-bg);
+}
+
+.pageChat .groupMessages > [role="status"] {
+  background: transparent;
 }
 
 .pageChat .dayRule {
@@ -1174,7 +1177,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--griid-surface-lowest);
+  background: var(--griid-surface);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;

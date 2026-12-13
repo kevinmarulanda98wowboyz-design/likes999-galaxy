@@ -257,6 +257,12 @@ rechaza, con razón.
   primero ambos, luego solo `id_token` y por último solo `access_token`. Queda
   probado con mocks; falta un access token real de Google para verificar contra
   Supabase.
+- Candidato `likeff.com.br`: su API `GET /v1/like` exige una clave `lk_...` de
+  un plan activo (desde R$ 29,90/mes), no tiene captcha y devuelve
+  `likes_antes`/`likes_depois`, así que no necesitaría medidor de Garena. No es
+  un cupo gratuito. Evaluación y sondas en
+  `docs/wire/evidence/likeffbr/2026-12-13/README.md`; queda pendiente de la
+  clave y de decidir el plan.
 
 ## Limitaciones conocidas (2026-12-12)
 

@@ -27,3 +27,23 @@ def test_seed_official_content_is_idempotent(session):
         select(SocialPost).where(SocialPost.user_id == official.id)
     ).scalars()
     assert all(post.allow_feed_publish for post in posts)
+
+
+def test_seed_official_content_syncs_media_url(session):
+    official = session.execute(
+        select(User).where(User.email == OFFICIAL_EMAIL)
+    ).scalar_one()
+    ensure_official_posts(session, official)
+    target = next(item for item in OFFICIAL_POSTS if "Recompensas y planes" in item["body"])
+    post = session.execute(
+        select(SocialPost).where(
+            SocialPost.user_id == official.id, SocialPost.body == target["body"]
+        )
+    ).scalar_one()
+    post.media_url = "/v2/assets/stitch/avatar-4.png"
+    session.commit()
+
+    ensure_official_posts(session, official)
+    session.refresh(post)
+
+    assert post.media_url == target["media_url"]

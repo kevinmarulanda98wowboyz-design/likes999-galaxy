@@ -72,7 +72,7 @@ OFFICIAL_POSTS: tuple[dict[str, str], ...] = (
     },
     {
         "body": "Recompensas y planes: los créditos, misiones y beneficios se acreditan únicamente por actividad válida dentro de la plataforma. No hay premios automáticos ni métricas infladas.",
-        "media_url": "/v2/assets/stitch/avatar-4.png",
+        "media_url": "/v2/assets/stitch/griid-recompensas-creditos.png",
     },
     {
         "body": "Comunidad GRIID: respeto, cero spam y contenido de Free Fire. Si ves algo que no cumple las normas, usa las herramientas de reporte para que el equipo lo revise.",
@@ -131,17 +131,20 @@ def ensure_official_account(session: Session, *, commit: bool = True) -> User:
 
 
 def ensure_official_posts(session: Session, user: User) -> int:
-    """Publica los comunicados que falten. Devuelve cuantos inserto."""
-    existing = set(
-        session.execute(
-            select(SocialPost.body).where(
+    """Publica los comunicados que falten y sincroniza su medio. Devuelve cuantos inserto."""
+    existing = {
+        post.body: post
+        for post in session.execute(
+            select(SocialPost).where(
                 SocialPost.user_id == user.id, SocialPost.is_official.is_(True)
             )
         ).scalars()
-    )
+    }
     created = 0
     for item in OFFICIAL_POSTS:
-        if item["body"] in existing:
+        post = existing.get(item["body"])
+        if post is not None:
+            post.media_url = item["media_url"]
             continue
         session.add(
             SocialPost(

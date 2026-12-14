@@ -148,7 +148,7 @@
   --griid-safe-bottom: env(safe-area-inset-bottom, 0px);
   --griid-border-subtle: 1px solid rgba(255, 255, 255, 0.08);
   --griid-border-strong: 1px solid rgba(255, 255, 255, 0.14);
-  --griid-border-gold: 1px solid rgba(245, 158, 11, 0.35);
+  --griid-border-gold: 1px solid rgba(232, 176, 75, 0.28);
   --griid-border-violet: 1px solid rgba(208, 188, 255, 0.30);
   --griid-divider: rgba(255, 255, 255, 0.09);
   --griid-shadow-card: 0 8px 32px rgba(0, 0, 0, 0.65);

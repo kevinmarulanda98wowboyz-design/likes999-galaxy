@@ -141,3 +141,69 @@ def test_tenth_gallery_photo_is_reachable(client):
     last = client.post(f"/api/v2/posts/{post['id']}/photo-view?index=9")
     assert last.status_code == 200, last.text
     assert last.json()["counted"] is True
+
+
+def test_post_detail_exposes_comment_and_share_counts(client):
+    account = _register(client, "photo-social@example.com")
+    post = _publish(client, account["csrf"])
+
+    detail = client.get(f"/api/v2/posts/{post['id']}").json()["post"]
+    assert detail["comments_count"] == 0
+    assert detail["shares"] == 0
+
+    comment = client.post(
+        f"/api/v2/posts/{post['id']}/comments",
+        json={"body": "Se ve en el visor"},
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert comment.status_code == 201, comment.text
+
+    shared = client.post(
+        f"/api/v2/posts/{post['id']}/share",
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert shared.status_code == 200, shared.text
+
+    detail = client.get(f"/api/v2/posts/{post['id']}").json()["post"]
+    assert detail["comments_count"] == 1
+    assert detail["shares"] == 1
+
+
+def test_comment_likes_toggle_and_are_listed_for_the_viewer(client):
+    account = _register(client, "comment-like@example.com")
+    post = _publish(client, account["csrf"])
+    created = client.post(
+        f"/api/v2/posts/{post['id']}/comments",
+        json={"body": "Me gusta este comentario"},
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    comment_id = created.json()["comment"]
+
+    listed = client.get(f"/api/v2/posts/{post['id']}/comments").json()["items"]
+    assert listed[0]["likes"] == 0
+    assert listed[0]["liked"] is False
+
+    liked = client.post(
+        f"/api/v2/comments/{comment_id}/like",
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert liked.status_code == 200, liked.text
+    assert liked.json()["state"] == {
+        "comment_id": comment_id,
+        "liked": True,
+        "likes": 1,
+    }
+
+    listed = client.get(f"/api/v2/posts/{post['id']}/comments").json()["items"]
+    assert listed[0]["likes"] == 1
+    assert listed[0]["liked"] is True
+
+    unliked = client.post(
+        f"/api/v2/comments/{comment_id}/like",
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert unliked.json()["state"] == {
+        "comment_id": comment_id,
+        "liked": False,
+        "likes": 0,
+    }

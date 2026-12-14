@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, avatarFor, formatDate, type Comment, type Post } from "../../lib/api";
+import { api, avatarFor, formatDate, type Comment, type Post, type User } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { uniqueById } from "../../lib/collections";
@@ -9,16 +9,26 @@ import { GriidBottomSheet } from "../../design-system/components/ui/GriidBottomS
 import { Icon } from "../../components/foundation/Icon";
 import styles from "./PostCommentsSheet.module.css";
 
+function formatCount(value: number): string {
+  if (value < 1000) return String(value);
+  const thousands = value / 1000;
+  return `${thousands >= 10 ? Math.round(thousands) : thousands.toFixed(1).replace(/\.0$/, "")}k`;
+}
+
 function CommentRow({
   comment,
   onReply,
   onDelete,
+  onLike,
+  likeBusy = false,
   compact = false,
   canDelete
 }: {
   comment: Comment;
   onReply: (comment: Comment) => void;
   onDelete: (comment: Comment) => void;
+  onLike: (comment: Comment) => void;
+  likeBusy?: boolean;
   canDelete: boolean;
   compact?: boolean;
 }) {
@@ -32,6 +42,17 @@ function CommentRow({
         </div>
         <p>{comment.body}</p>
         <div className={styles.commentActions}>
+          <button
+            type="button"
+            className={`${styles.commentLike} ${comment.liked ? styles.commentLiked : ""}`.trim()}
+            onClick={() => onLike(comment)}
+            disabled={likeBusy}
+            aria-pressed={Boolean(comment.liked)}
+            aria-label={comment.liked ? "Quitar me gusta al comentario" : "Me gusta del comentario"}
+          >
+            <Icon name="favorite" size={14} filled={Boolean(comment.liked)} />
+            <span>{formatCount(comment.likes || 0)}</span>
+          </button>
           <button type="button" onClick={() => onReply(comment)}>Responder</button>
           {canDelete ? <button type="button" onClick={() => onDelete(comment)}>Eliminar</button> : null}
         </div>
@@ -58,6 +79,10 @@ export function PostCommentsSheet({ post, open, onClose, onCountChange }: PostCo
   const [sending, setSending] = useState(false);
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const [visibleCount, setVisibleCount] = useState(20);
+  const [likeBusy, setLikeBusy] = useState<number | null>(null);
+  const [mentionQuery, setMentionQuery] = useState("");
+  const [mentionUsers, setMentionUsers] = useState<User[]>([]);
+  const [mentionBusy, setMentionBusy] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const sendingRef = useRef(false);
@@ -86,6 +111,8 @@ export function PostCommentsSheet({ post, open, onClose, onCountChange }: PostCo
     setReplyTo(null);
     setExpanded({});
     setVisibleCount(20);
+    setMentionQuery("");
+    setMentionUsers([]);
     void load();
     // Only reload when the sheet opens or the post changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -97,13 +124,88 @@ export function PostCommentsSheet({ post, open, onClose, onCountChange }: PostCo
     return () => window.clearTimeout(timer);
   }, [open]);
 
+  useEffect(() => {
+    if (!open || mentionQuery.length < 2) {
+      setMentionUsers([]);
+      setMentionBusy(false);
+      return;
+    }
+    let cancelled = false;
+    setMentionBusy(true);
+    const timer = window.setTimeout(() => {
+      api
+        .userSearch(mentionQuery)
+        .then((data) => {
+          if (!cancelled) setMentionUsers(data.items.slice(0, 6));
+        })
+        .catch(() => {
+          if (!cancelled) setMentionUsers([]);
+        })
+        .finally(() => {
+          if (!cancelled) setMentionBusy(false);
+        });
+    }, 180);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [mentionQuery, open]);
+
   const { threads, orphanReplies } = useMemo(() => buildThreads(items), [items]);
   const page = useMemo(
     () => commentPage(threads, orphanReplies, visibleCount),
     [threads, orphanReplies, visibleCount]
   );
-  const prefix = replyTo ? `@${replyTo.author.display_name} ` : "";
+  const replyHandle = replyTo
+    ? replyTo.author.handle || replyTo.author.display_name.replace(/\s+/g, "")
+    : "";
+  const prefix = replyHandle ? `@${replyHandle} ` : "";
   const maxBody = Math.max(1, 300 - prefix.length);
+
+  const syncMention = (text: string, cursor: number) => {
+    const match = text.slice(0, cursor).match(/(?:^|\s)@([^\s@]*)$/);
+    setMentionQuery(match ? match[1] : "");
+  };
+
+  const insertMention = (mention: User) => {
+    const handle = mention.handle || mention.display_name.replace(/\s+/g, "");
+    const input = inputRef.current;
+    const cursor = input?.selectionStart ?? body.length;
+    const before = body.slice(0, cursor).replace(/@([^\s@]*)$/, `@${handle} `);
+    const after = body.slice(cursor);
+    const next = `${before}${after}`.slice(0, maxBody);
+    setBody(next);
+    setMentionQuery("");
+    setMentionUsers([]);
+    window.requestAnimationFrame(() => {
+      input?.focus();
+      const position = Math.min(before.length, next.length);
+      input?.setSelectionRange(position, position);
+    });
+  };
+
+  const like = async (comment: Comment) => {
+    if (!user) {
+      push("Inicia sesión para dar me gusta.", "error");
+      return;
+    }
+    if (likeBusy === comment.id) return;
+    setLikeBusy(comment.id);
+    try {
+      const result = await api.likeComment(comment.id);
+      setItems((current) =>
+        current.map((item) =>
+          item.id === comment.id
+            ? { ...item, liked: result.state.liked, likes: result.state.likes }
+            : item
+        )
+      );
+    } catch (reason) {
+      push(reason instanceof Error ? reason.message : "No se pudo dar me gusta.", "error");
+    } finally {
+      setLikeBusy(null);
+    }
+  };
 
   const scrollToLatest = () => {
     window.requestAnimationFrame(() => {
@@ -128,6 +230,8 @@ export function PostCommentsSheet({ post, open, onClose, onCountChange }: PostCo
       await api.comment(post.id, payload);
       setBody("");
       setReplyTo(null);
+      setMentionQuery("");
+      setMentionUsers([]);
       const nextItems = await load();
       if (nextItems) setVisibleCount(nextItems.length);
       push("Comentario publicado.", "success");
@@ -165,10 +269,35 @@ export function PostCommentsSheet({ post, open, onClose, onCountChange }: PostCo
           <form className={styles.composer} onSubmit={submit}>
             {replyTo ? (
               <div className={styles.replyChip}>
-                <span>Respondiendo a <strong>@{replyTo.author.display_name}</strong></span>
+                <span>Respondiendo a <strong>@{replyHandle}</strong></span>
                 <button type="button" onClick={() => setReplyTo(null)} aria-label="Cancelar respuesta">
                   <Icon name="close" size={16} />
                 </button>
+              </div>
+            ) : null}
+            {mentionQuery.length >= 2 ? (
+              <div className={styles.mentions} role="listbox" aria-label="Mencionar usuario">
+                {mentionBusy ? (
+                  <span className={styles.mentionState}>Buscando usuarios…</span>
+                ) : mentionUsers.length ? (
+                  mentionUsers.map((mention) => (
+                    <button
+                      type="button"
+                      className={styles.mention}
+                      key={mention.id}
+                      onClick={() => insertMention(mention)}
+                      role="option"
+                    >
+                      <GriidAvatar src={avatarFor(mention)} alt={`Avatar de ${mention.display_name}`} size={28} />
+                      <span>
+                        <strong>@{mention.handle || mention.display_name.replace(/\s+/g, "")}</strong>
+                        <small>{mention.display_name}</small>
+                      </span>
+                    </button>
+                  ))
+                ) : (
+                  <span className={styles.mentionState}>Sin coincidencias.</span>
+                )}
               </div>
             ) : null}
             <div className={styles.composerRow}>
@@ -176,7 +305,13 @@ export function PostCommentsSheet({ post, open, onClose, onCountChange }: PostCo
                 ref={inputRef}
                 className={styles.input}
                 value={body}
-                onChange={(event) => setBody(event.target.value.slice(0, maxBody))}
+                onChange={(event) => {
+                  const next = event.target.value.slice(0, maxBody);
+                  setBody(next);
+                  syncMention(next, event.target.selectionStart ?? next.length);
+                }}
+                onKeyUp={(event) => syncMention(event.currentTarget.value, event.currentTarget.selectionStart ?? 0)}
+                onClick={(event) => syncMention(event.currentTarget.value, event.currentTarget.selectionStart ?? 0)}
                 placeholder={replyTo ? "Escribe una respuesta..." : "Escribe un comentario..."}
                 rows={1}
                 maxLength={maxBody}
@@ -228,7 +363,14 @@ export function PostCommentsSheet({ post, open, onClose, onCountChange }: PostCo
               const isOpen = expanded[root.id] !== false;
               return (
                 <div className={styles.thread} key={root.id}>
-                  <CommentRow comment={root} onReply={setReplyTo} onDelete={(item) => void remove(item)} canDelete={canDelete(root)} />
+                  <CommentRow
+                    comment={root}
+                    onReply={setReplyTo}
+                    onDelete={(item) => void remove(item)}
+                    onLike={(item) => void like(item)}
+                    likeBusy={likeBusy === root.id}
+                    canDelete={canDelete(root)}
+                  />
                   {replies.length ? (
                     <button
                       type="button"
@@ -247,6 +389,8 @@ export function PostCommentsSheet({ post, open, onClose, onCountChange }: PostCo
                           comment={item}
                           onReply={setReplyTo}
                           onDelete={(value) => void remove(value)}
+                          onLike={(value) => void like(value)}
+                          likeBusy={likeBusy === item.id}
                           canDelete={canDelete(item)}
                           compact
                         />
@@ -258,7 +402,15 @@ export function PostCommentsSheet({ post, open, onClose, onCountChange }: PostCo
           : null}
         {!loading && !error
           ? page.orphanReplies.map((item) => (
-              <CommentRow key={item.id} comment={item} onReply={setReplyTo} onDelete={(value) => void remove(value)} canDelete={canDelete(item)} />
+              <CommentRow
+                key={item.id}
+                comment={item}
+                onReply={setReplyTo}
+                onDelete={(value) => void remove(value)}
+                onLike={(value) => void like(value)}
+                likeBusy={likeBusy === item.id}
+                canDelete={canDelete(item)}
+              />
             ))
           : null}
         {!loading && !error && page.remaining > 0 ? (

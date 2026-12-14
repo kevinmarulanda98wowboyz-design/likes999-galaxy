@@ -9,6 +9,12 @@ export function isReplyTo(comment: Comment, name: string): boolean {
   return comment.body.toLowerCase().startsWith(`@${name.toLowerCase()} `);
 }
 
+function replyNames(author: Comment["author"]): string[] {
+  return [author.handle, author.display_name, author.display_name.replace(/\s+/g, "")].filter(
+    (name): name is string => Boolean(name)
+  );
+}
+
 export function buildThreads(items: Comment[]): { threads: CommentThread[]; orphanReplies: Comment[] } {
   const threads: CommentThread[] = [];
   const orphanReplies: Comment[] = [];
@@ -24,7 +30,7 @@ export function buildThreads(items: Comment[]): { threads: CommentThread[]; orph
     // be painted in several threads when that author has multiple posts.
     let target: CommentThread | undefined;
     for (let index = threads.length - 1; index >= 0; index -= 1) {
-      if (isReplyTo(item, threads[index].root.author.display_name)) {
+      if (replyNames(threads[index].root.author).some((name) => isReplyTo(item, name))) {
         target = threads[index];
         break;
       }

@@ -96,8 +96,25 @@
 
 .commentActions {
   display: flex;
+  align-items: center;
   gap: var(--griid-space-md);
   margin-top: var(--griid-space-xs);
+}
+
+.commentActions .commentLike {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.commentActions .commentLiked {
+  color: #e5605a;
+}
+
+.commentActions .commentLike:disabled {
+  cursor: progress;
+  opacity: var(--griid-state-disabled);
 }
 
 .commentActions button,
@@ -155,7 +172,73 @@
 }
 
 .composer {
+  position: relative;
   width: 100%;
+}
+
+.mentions {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--griid-space-xs));
+  left: 0;
+  z-index: 2;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: var(--griid-space-xs);
+  border-radius: var(--griid-radius-md);
+  background: var(--griid-surface-container-high);
+  box-shadow: var(--griid-shadow-card);
+}
+
+.mention {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: var(--griid-space-sm);
+  padding: var(--griid-space-xs) var(--griid-space-sm);
+  border: 0;
+  border-radius: var(--griid-radius-sm);
+  background: transparent;
+  color: var(--griid-on-surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mention:hover,
+.mention:focus-visible {
+  background: var(--griid-surface-container);
+}
+
+.mention > span {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.mention strong {
+  overflow: hidden;
+  color: var(--griid-primary);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mention small {
+  overflow: hidden;
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-label-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mentionState {
+  display: block;
+  padding: var(--griid-space-sm);
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-label-sm);
 }
 
 .replyChip {
@@ -200,7 +283,7 @@
   flex: 1;
   resize: none;
   padding: 10px var(--griid-space-md);
-  border: var(--griid-border-subtle);
+  border: 0;
   border-radius: var(--griid-radius-pill);
   outline: none;
   background: var(--griid-surface-container);
@@ -210,9 +293,10 @@
   line-height: var(--griid-lh-body-md);
 }
 
-.input:focus {
-  border-color: var(--griid-primary);
-  box-shadow: var(--griid-focus-ring);
+.input:focus,
+.input:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 .send {

@@ -57,6 +57,7 @@ export type Post = {
   clip_seconds?: number;
   likes: number;
   comments_count: number;
+  shares?: number;
   views?: number;
   my_reaction: string;
   reactions?: ReactionCount[];
@@ -140,6 +141,8 @@ export type Comment = {
   id: number;
   body: string;
   created_at: string;
+  likes?: number;
+  liked?: boolean;
   author: User;
 };
 
@@ -1054,6 +1057,11 @@ export const api = {
   comments: (id: number) => apiRequest<{ items: Comment[] }>(`/posts/${id}/comments`),
   comment: (id: number, body: string) => apiRequest<{ comment: number }>(`/posts/${id}/comments`, json({ body })),
   deleteComment: (id: number) => apiRequest<{ ok: boolean }>(`/comments/${id}`, { method: "DELETE" }),
+  likeComment: (id: number) =>
+    apiRequest<{ ok: boolean; state: { comment_id: number; liked: boolean; likes: number } }>(
+      `/comments/${id}/like`,
+      { method: "POST" }
+    ),
   stories: () => apiRequest<{ items: Story[] }>("/stories"),
   createStory: (body: {
     body: string;

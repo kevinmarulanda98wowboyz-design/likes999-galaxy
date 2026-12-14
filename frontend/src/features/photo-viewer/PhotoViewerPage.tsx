@@ -12,6 +12,8 @@ import { api } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { Avatar } from "../../components/brand/Avatar";
 import { Icon } from "../../components/foundation/Icon";
+import { useSocial } from "../social/SocialProvider";
+import { PostShareSheet } from "../social/PostActionSheets";
 import {
   clampPhotoIndex,
   formatPhotoCount,
@@ -34,7 +36,8 @@ export function PhotoViewerPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useSession();
-  const { data, isLoading, isError, error } = useQuery({
+  const { openComments } = useSocial();
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["post", postId],
     queryFn: () => api.getPost(postId),
     enabled: Number.isFinite(postId) && postId > 0
@@ -73,6 +76,9 @@ export function PhotoViewerPage() {
   const [hint, setHint] = useState(false);
   const [liked, setLiked] = useState(false);
   const [likes, setLikes] = useState(0);
+  const [comments, setComments] = useState(0);
+  const [shares, setShares] = useState(0);
+  const [shareOpen, setShareOpen] = useState(false);
   const [views, setViews] = useState(0);
 
   useEffect(() => {
@@ -83,7 +89,9 @@ export function PhotoViewerPage() {
     if (!post) return;
     setLiked(Boolean(post.my_reaction));
     setLikes(post.likes || 0);
-  }, [post?.id, post?.my_reaction, post?.likes]);
+    setComments(post.comments_count || 0);
+    setShares(post.shares || 0);
+  }, [post?.id, post?.my_reaction, post?.likes, post?.comments_count, post?.shares]);
 
   useEffect(() => {
     setScale(1);
@@ -603,6 +611,24 @@ export function PhotoViewerPage() {
             <Icon name="favorite" size={18} filled={liked} />
             <span aria-live="polite">{formatPhotoCount(likes)}</span>
           </button>
+          <button
+            type="button"
+            className={styles.react}
+            onClick={() => openComments(post, (next) => setComments(next.comments_count || 0))}
+            aria-label={`Ver comentarios: ${comments}`}
+          >
+            <Icon name="chat_bubble" size={18} />
+            <span>{formatPhotoCount(comments)}</span>
+          </button>
+          <button
+            type="button"
+            className={styles.react}
+            onClick={() => setShareOpen(true)}
+            aria-label={`Compartir: ${shares}`}
+          >
+            <Icon name="share" size={18} />
+            <span>{formatPhotoCount(shares)}</span>
+          </button>
           <span
             className={styles.views}
             aria-label={`${views} ${views === 1 ? "visualización" : "visualizaciones"}`}
@@ -612,6 +638,15 @@ export function PhotoViewerPage() {
           </span>
         </div>
       </section>
+
+      <PostShareSheet
+        post={post}
+        open={shareOpen}
+        onClose={() => {
+          setShareOpen(false);
+          void refetch();
+        }}
+      />
     </div>
   );
 }

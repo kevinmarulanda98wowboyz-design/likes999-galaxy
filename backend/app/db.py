@@ -804,6 +804,29 @@ class PostComment(Base):
     )
 
 
+class CommentLike(Base):
+    """Me gusta de una cuenta sobre un comentario.
+
+    Una fila por pareja (comentario, cuenta). El total que se muestra es
+    ``COUNT(*)`` de estas filas; volver a pulsar el mismo boton retira el like.
+    """
+
+    __tablename__ = "post_comment_likes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    comment_id: Mapped[int] = mapped_column(
+        ForeignKey("post_comments.id"), index=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+    __table_args__ = (
+        Index("uq_post_comment_likes_pair", "comment_id", "user_id", unique=True),
+    )
+
+
 class PostLike(Base):
     """Reaccion de una cuenta sobre una publicacion (M92, ampliada en M100).
 
@@ -2595,6 +2618,7 @@ def _migrate_post_engagement_tables() -> None:
         PostShare.__table__,
         PostView.__table__,
         PhotoView.__table__,
+        CommentLike.__table__,
     ):
         if table.name not in names:
             table.create(bind=_engine, checkfirst=True)

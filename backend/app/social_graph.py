@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 
 from . import moderation
 from .db import (
+    CommentLike,
     Follow,
     PostComment,
     PostLike,
@@ -254,6 +255,7 @@ def _public_card(user: User) -> dict:
     return {
         "id": user.id,
         "display_name": (user.display_name or user.first_name or "").strip() or "Jugador",
+        "handle": (user.email or "").split("@")[0],
         "avatar": user.avatar or "",
         "frame": user.frame or "",
         "is_verified": bool(user.is_verified),
@@ -304,7 +306,43 @@ def delete_comment(session: Session, *, user: User, comment_id: int) -> bool:
     return True
 
 
-def comments_for(session: Session, post_id: int, *, limit: int = 50) -> list[dict]:
+def comment_likes_for(
+    session: Session, comment_ids: list[int], *, viewer_id: int | None = None
+) -> dict[int, dict]:
+    """Likes de varios comentarios, en lote y con el estado del visitante."""
+    ids = [int(i) for i in comment_ids]
+    if not ids:
+        return {}
+    rows = session.execute(
+        select(CommentLike.comment_id, func.count())
+        .where(CommentLike.comment_id.in_(ids))
+        .group_by(CommentLike.comment_id)
+    ).all()
+    counts = {int(cid): int(n) for cid, n in rows}
+    liked: set[int] = set()
+    if viewer_id:
+        liked = {
+            int(cid)
+            for (cid,) in session.execute(
+                select(CommentLike.comment_id).where(
+                    CommentLike.comment_id.in_(ids),
+                    CommentLike.user_id == int(viewer_id),
+                )
+            ).all()
+        }
+    return {
+        cid: {"likes": counts.get(cid, 0), "liked": cid in liked}
+        for cid in ids
+    }
+
+
+def comments_for(
+    session: Session,
+    post_id: int,
+    *,
+    limit: int = 50,
+    viewer_id: int | None = None,
+) -> list[dict]:
     """Comentarios visibles de una publicacion, mas antiguos primero."""
     rows = list(
         session.execute(
@@ -314,9 +352,13 @@ def comments_for(session: Session, post_id: int, *, limit: int = 50) -> list[dic
             .limit(max(1, min(int(limit), 200)))
         ).scalars()
     )
+    likes = comment_likes_for(
+        session, [int(comment.id) for comment in rows], viewer_id=viewer_id
+    )
     out: list[dict] = []
     for comment in rows:
         author = session.get(User, comment.user_id)
+        state = likes.get(int(comment.id), {"likes": 0, "liked": False})
         out.append(
             {
                 "id": comment.id,
@@ -325,6 +367,8 @@ def comments_for(session: Session, post_id: int, *, limit: int = 50) -> list[dic
                 "created_at": (
                     comment.created_at.isoformat() if comment.created_at else None
                 ),
+                "likes": state["likes"],
+                "liked": state["liked"],
                 "author": (
                     _public_card(author)
                     if author is not None
@@ -339,6 +383,54 @@ def comments_for(session: Session, post_id: int, *, limit: int = 50) -> list[dic
             }
         )
     return out
+
+
+def toggle_comment_like(session: Session, *, user: User, comment_id: int) -> dict:
+    """Da o retira el me gusta de una cuenta sobre un comentario."""
+    begin_immediate(session)
+    comment = session.get(PostComment, int(comment_id))
+    if comment is None or comment.deleted_at is not None:
+        session.rollback()
+        raise SocialGraphError("no_encontrada", "Ese comentario no existe.")
+    existing = session.execute(
+        select(CommentLike).where(
+            CommentLike.comment_id == comment.id,
+            CommentLike.user_id == user.id,
+        )
+    ).scalar_one_or_none()
+    if existing is None:
+        session.add(
+            CommentLike(
+                comment_id=comment.id, user_id=user.id, created_at=_utcnow()
+            )
+        )
+    else:
+        session.delete(existing)
+    try:
+        session.flush()
+    except IntegrityError:
+        session.rollback()
+        return {
+            "comment_id": int(comment.id),
+            "liked": True,
+            "likes": comment_like_count(session, comment.id),
+        }
+    session.commit()
+    return {
+        "comment_id": int(comment.id),
+        "liked": existing is None,
+        "likes": comment_like_count(session, comment.id),
+    }
+
+
+def comment_like_count(session: Session, comment_id: int) -> int:
+    return int(
+        session.execute(
+            select(func.count())
+            .select_from(CommentLike)
+            .where(CommentLike.comment_id == int(comment_id))
+        ).scalar_one()
+    )
 
 
 def count_comments(session: Session, post_id: int) -> int:

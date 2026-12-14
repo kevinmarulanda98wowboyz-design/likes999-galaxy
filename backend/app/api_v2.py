@@ -688,6 +688,7 @@ def _post_card(session: Session, post: SocialPost | dict, viewer: User | None) -
     )
     data["likes"] = social_graph.like_count(session, post_id)
     data["comments_count"] = social_graph.count_comments(session, post_id)
+    data["shares"] = social_graph.share_count(session, post_id)
     data["my_reaction"] = (
         social_graph.my_reaction(session, post_id=post_id, user_id=viewer.id)
         if viewer
@@ -701,7 +702,9 @@ def _post_card(session: Session, post: SocialPost | dict, viewer: User | None) -
             )
         ).scalar_one_or_none()
     )
-    data["comments_preview"] = social_graph.comments_for(session, post_id, limit=3)
+    data["comments_preview"] = social_graph.comments_for(
+        session, post_id, limit=3, viewer_id=viewer.id if viewer else None
+    )
     data["reactions"] = social_graph.reaction_breakdown(session, post_id)
     data["media"] = _post_media(session, post_id, data.get("media_url") or "")
     data["music"] = _post_music(session, post_id)
@@ -2186,11 +2189,38 @@ def share_post(
 
 
 @router.get("/posts/{post_id}/comments")
-def comments(post_id: int, session: Session = Depends(get_session)) -> dict:
+def comments(
+    post_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
     post = session.get(SocialPost, int(post_id))
     if post is None or post.deleted_at is not None:
         raise _error("no_encontrada", "Esa publicacion no existe.", 404)
-    return {"items": social_graph.comments_for(session, post.id, limit=100)}
+    auth = optional_user(request, session)
+    return {
+        "items": social_graph.comments_for(
+            session,
+            post.id,
+            limit=100,
+            viewer_id=auth.user.id if auth else None,
+        )
+    }
+
+
+@router.post("/comments/{comment_id}/like")
+def like_comment(
+    comment_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    try:
+        state = social_graph.toggle_comment_like(
+            session, user=auth.user, comment_id=comment_id
+        )
+    except social_graph.SocialGraphError as exc:
+        raise _error(exc.code, exc.message, 404) from exc
+    return {"ok": True, "state": state}
 
 
 @router.post("/posts/{post_id}/comments", status_code=201)

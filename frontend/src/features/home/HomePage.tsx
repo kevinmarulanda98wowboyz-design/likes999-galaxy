@@ -80,7 +80,7 @@ function StatusRow({ balance, canOpenWallet }: { balance: number | null; canOpen
   );
 }
 
-const BATTLE_COMMUNITY_ALT = "GRIID Battle Community: una comunidad, un mismo campo de juego";
+const BATTLE_COMMUNITY_ALT = "GRIID comunidad Free Fire: comparte videos, aprende y ayúdanos a mejorar tu nivel y potenciar tu cuenta. Juntos somos más fuertes.";
 // Binary pending: place the 1536x864 (16:9) art at public/assets/stitch/griid-battle-community.webp.
 // Until it exists, the banner swaps once to the existing home banner and never renders a broken icon.
 const BATTLE_COMMUNITY_BANNER = asset("griid-battle-community.webp");

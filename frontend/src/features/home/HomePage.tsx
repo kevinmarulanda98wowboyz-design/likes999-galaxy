@@ -573,8 +573,6 @@ export function HomePage() {
       <div className={styles.home} data-testid="home-page">
         <StatusRow balance={balance} canOpenWallet={Boolean(user)} />
 
-        <BattleCommunityBanner />
-
         {loading ? (
           <HomeSkeleton />
         ) : isError || !data ? (
@@ -587,8 +585,9 @@ export function HomePage() {
               stories={data.stories}
               onCreate={user ? () => navigate("/crear/historia") : undefined}
               onViewed={updateStory}
-              subtitle="de tu escuadra"
             />
+
+            <BattleCommunityBanner />
 
             {TOURNAMENTS_ENABLED ? (
               tournamentsQuery.isLoading ? (

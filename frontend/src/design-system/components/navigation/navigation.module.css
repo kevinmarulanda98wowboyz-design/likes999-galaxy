@@ -221,6 +221,7 @@
   display: inline-flex;
   width: 30px;
   height: 30px;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
   margin-left: 3px;
@@ -229,13 +230,16 @@
   border-radius: var(--griid-radius-pill);
   background: var(--griid-surface-container);
   overflow: hidden;
+  line-height: 0;
   cursor: pointer;
 }
 
 .profile img {
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  border-radius: inherit;
+  object-fit: cover;
   object-position: center;
 }
 

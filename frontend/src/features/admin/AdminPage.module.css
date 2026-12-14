@@ -377,7 +377,7 @@
   gap: 6px;
   min-width: 220px;
   padding: 3px 4px 3px 9px;
-  border: 1px solid var(--griid-outline-variant);
+  border: 0;
   border-radius: var(--griid-radius-sm);
   background: var(--griid-surface-container);
   color: var(--griid-on-surface-variant);

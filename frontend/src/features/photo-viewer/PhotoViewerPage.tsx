@@ -52,15 +52,12 @@ export function PhotoViewerPage() {
   }, [photo?.blurhash, post?.blurhash]);
 
   const stageRef = useRef<HTMLDivElement>(null);
-  const sheetRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const ptsRef = useRef(new Map<number, Point>());
   const modeRef = useRef<Mode>("idle");
   const startRef = useRef({ x: 0, y: 0, dist: 0, scale: 1, offsetX: 0, offsetY: 0 });
   const movedRef = useRef(false);
   const lastTapRef = useRef(0);
-  const sheetDragRef = useRef<{ y: number } | null>(null);
-  const sheetMovedRef = useRef(false);
   const likeInFlight = useRef(false);
   const viewedPhotoRef = useRef("");
 
@@ -177,7 +174,6 @@ export function PhotoViewerPage() {
 
   const resetPull = useCallback(() => {
     stageRef.current?.style.setProperty("--pull", "0px");
-    sheetRef.current?.style.setProperty("--pull", "0px");
   }, []);
 
   const resetSwipe = useCallback(() => {
@@ -293,7 +289,6 @@ export function PhotoViewerPage() {
     if (modeRef.current === "drag") {
       const pull = dy < 0 ? dy * 0.35 : dy;
       stageRef.current?.style.setProperty("--pull", `${pull}px`);
-      sheetRef.current?.style.setProperty("--pull", `${pull}px`);
     }
 
     if (modeRef.current === "swipe") {
@@ -366,48 +361,10 @@ export function PhotoViewerPage() {
 
   const onCancel = () => {
     ptsRef.current.clear();
-    sheetDragRef.current = null;
-    sheetMovedRef.current = false;
     modeRef.current = "idle";
     resetPull();
     resetSwipe();
     setDragging(false);
-  };
-
-  const onSheetDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    event.stopPropagation();
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-    sheetDragRef.current = { y: event.clientY };
-    sheetMovedRef.current = false;
-    setDragging(true);
-  };
-
-  const onSheetMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!sheetDragRef.current) return;
-    const dy = event.clientY - sheetDragRef.current.y;
-    if (Math.abs(dy) > 6) sheetMovedRef.current = true;
-    stageRef.current?.style.setProperty("--pull", `${dy}px`);
-    sheetRef.current?.style.setProperty("--pull", `${dy}px`);
-  };
-
-  const onSheetUp = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!sheetDragRef.current) return;
-    const dy = event.clientY - sheetDragRef.current.y;
-    sheetDragRef.current = null;
-    resetPull();
-    setDragging(false);
-    if (dy > 80) setSheet("peek");
-    else if (dy < -60) setSheet("full");
-  };
-
-  const toggleSheet = () => setSheet((current) => (current === "peek" ? "full" : "peek"));
-
-  const onGrabClick = () => {
-    if (sheetMovedRef.current) {
-      sheetMovedRef.current = false;
-      return;
-    }
-    toggleSheet();
   };
 
   const toggleLike = async () => {
@@ -567,25 +524,7 @@ export function PhotoViewerPage() {
         <Icon name="close" size={24} />
       </button>
 
-      <section ref={sheetRef} className={styles.sheet} data-state={sheet} aria-label="Detalles de la foto">
-        <div
-          className={styles.grab}
-          onClick={onGrabClick}
-          onPointerDown={onSheetDown}
-          onPointerMove={onSheetMove}
-          onPointerUp={onSheetUp}
-          onPointerCancel={onCancel}
-          role="button"
-          tabIndex={0}
-          aria-label={sheet === "peek" ? "Ampliar detalles" : "Contraer detalles"}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              toggleSheet();
-            }
-          }}
-        />
-
+      <section className={styles.sheet} data-state={sheet} aria-label="Detalles de la foto">
         <div className={styles.author}>
           <Avatar user={post.author} size={36} />
           <div className={styles.identity}>
@@ -597,9 +536,15 @@ export function PhotoViewerPage() {
           </div>
         </div>
 
-        <p className={styles.caption} onClick={() => setSheet("full")}>
+        <button
+          type="button"
+          className={styles.caption}
+          onClick={() => setSheet((current) => (current === "peek" ? "full" : "peek"))}
+          aria-expanded={sheet === "full"}
+          aria-label={sheet === "peek" ? "Ampliar descripción" : "Contraer descripción"}
+        >
           {post.body}
-        </p>
+        </button>
 
         <div className={styles.bar}>
           <button

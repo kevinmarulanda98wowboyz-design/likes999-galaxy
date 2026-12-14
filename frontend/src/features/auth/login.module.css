@@ -185,15 +185,14 @@
 .inputGroup {
   position: relative;
   padding: 8px 14px 6px;
-  border: 1px solid var(--login-border);
+  border: 0;
   border-radius: var(--griid-radius-sm);
   background: var(--griid-surface-lowest);
-  transition: border-color 150ms ease, background-color 150ms ease;
+  transition: background-color 150ms ease;
 }
 
 .inputGroup:focus-within {
-  border-color: var(--login-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--login-accent) 18%, transparent);
+  background: var(--griid-surface-low);
 }
 
 .fieldLabel {

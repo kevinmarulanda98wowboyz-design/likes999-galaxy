@@ -47,13 +47,13 @@
   gap: 8px;
   height: 42px;
   padding: 0 8px 0 12px;
-  border: 1px solid var(--griid-line-strong);
+  border: 0;
   border-radius: var(--griid-radius-pill);
   background: var(--griid-surface-container);
 }
 
 .searchForm:focus-within {
-  border-color: var(--griid-primary);
+  background: var(--griid-surface-high);
 }
 
 .searchIcon {

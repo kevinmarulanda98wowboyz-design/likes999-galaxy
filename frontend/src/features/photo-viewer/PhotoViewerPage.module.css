@@ -94,8 +94,7 @@
 
 .btn:focus-visible,
 .react:focus-visible,
-.retry:focus-visible,
-.grab:focus-visible {
+.retry:focus-visible {
   outline: 2px solid #e8b04b;
   outline-offset: 2px;
 }
@@ -106,13 +105,9 @@
   overflow-y: auto;
   touch-action: pan-y;
   overscroll-behavior: contain;
-  padding: 6px 16px calc(16px + var(--griid-safe-bottom, 0px));
+  padding: 12px 16px calc(16px + var(--griid-safe-bottom, 0px));
   background: #050607;
-  transform: translateY(var(--pull, 0px));
-  transition:
-    transform 240ms cubic-bezier(0.2, 0.7, 0.2, 1),
-    max-height 240ms ease;
-  will-change: transform;
+  transition: max-height 240ms ease;
 }
 
 .sheet[data-state="peek"] {
@@ -126,15 +121,6 @@
   -webkit-line-clamp: 2;
 }
 
-.grab {
-  width: 36px;
-  height: 4px;
-  margin: 0 auto 10px;
-  border-radius: 999px;
-  background: #ffffff33;
-  cursor: grab;
-  touch-action: none;
-}
 
 .author {
   display: flex;
@@ -172,13 +158,24 @@
 }
 
 .caption {
+  display: block;
+  width: 100%;
   margin: 10px 0 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: #d4d7dc;
   font-family: var(--griid-font-body);
   font-size: 14px;
   line-height: 1.5;
+  text-align: left;
   white-space: pre-wrap;
   cursor: pointer;
+}
+
+.caption:focus-visible {
+  outline: 2px solid #e8b04b;
+  outline-offset: 2px;
 }
 
 .bar {

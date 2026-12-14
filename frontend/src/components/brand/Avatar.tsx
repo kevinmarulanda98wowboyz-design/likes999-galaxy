@@ -9,6 +9,7 @@ export function Avatar({
   size = 40,
   ring = "muted",
   alt,
+  fit = "cover",
   className = ""
 }: {
   user?: Partial<User> | null;
@@ -16,6 +17,7 @@ export function Avatar({
   size?: number;
   ring?: "gold" | "violet" | "cyan" | "muted" | "plain";
   alt?: string;
+  fit?: "cover" | "contain";
   className?: string;
 }) {
   const source = src || (user ? avatarFor(user) : DEFAULT_AVATAR);
@@ -27,7 +29,7 @@ export function Avatar({
       style={{ width: size, height: size }}
     >
       <span className={styles.imageWrap}>
-        <img src={source} alt={label} loading="lazy" />
+        <img src={source} alt={label} loading="lazy" style={{ objectFit: fit }} />
       </span>
     </span>
   );

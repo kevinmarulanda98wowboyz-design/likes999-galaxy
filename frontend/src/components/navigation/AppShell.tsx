@@ -63,7 +63,7 @@ function MobileNavItem({
       aria-label={item.label}
     >
       {item.profile && user ? (
-        <Avatar user={user} size={24} ring="plain" alt="" />
+        <Avatar user={user} size={24} ring="plain" alt="" fit="contain" />
       ) : (
         <Icon name={item.icon} size={24} filled={active} />
       )}
@@ -237,7 +237,7 @@ export function AppShell({
                   <Icon name="chat_bubble" size={22} />
                 </Link>
                 <Link to={`/u/${user.id}`} className={styles.profileAction} aria-label="Mi perfil">
-                  <Avatar user={user} size={32} ring="gold" />
+                  <Avatar user={user} size={32} ring="gold" fit="contain" />
                 </Link>
               </>
             ) : (

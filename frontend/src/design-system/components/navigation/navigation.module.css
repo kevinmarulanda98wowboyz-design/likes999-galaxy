@@ -89,7 +89,7 @@
   gap: 6px;
   height: 40px;
   padding: 0 8px 0 12px;
-  border: var(--griid-border-subtle);
+  border: 0;
   border-radius: var(--griid-radius-pill);
   background: var(--griid-surface-container);
   transition: border-color 150ms ease, background-color 150ms ease;
@@ -103,7 +103,6 @@
 }
 
 .search:focus-within {
-  border-color: var(--griid-primary);
   background: var(--griid-surface-low);
 }
 
@@ -225,6 +224,7 @@
   align-items: center;
   justify-content: center;
   margin-left: 3px;
+  padding: 0;
   border: var(--griid-border-gold);
   border-radius: var(--griid-radius-pill);
   background: var(--griid-surface-container);
@@ -235,7 +235,8 @@
 .profile img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: center;
 }
 
 .headerPanel {

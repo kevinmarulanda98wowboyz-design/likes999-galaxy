@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type GarenaPoolOrder, type GarenaPoolOrderStatus } from "../../lib/api";
+import { api, asset, type GarenaPoolOrder, type GarenaPoolOrderStatus } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
+import { FullBleedBanner } from "../../components/foundation/FullBleedBanner";
 import {
   GriidAppShell,
   GriidBadge,
@@ -338,6 +339,15 @@ export function BoostPage() {
   return (
     <GriidAppShell title="Potenciar cuenta">
       <div className={styles.page} data-testid="boost-page">
+        <FullBleedBanner
+          src={asset("boost/griid-potenciar-cuenta-banner.webp")}
+          alt="Potenciar cuenta GRIID: vincula tu cuenta, administra tus créditos, solicita tus likes y consulta tu estado."
+          width={1672}
+          height={470}
+          bleed
+          priority
+        />
+
         <header className={styles.head}>
           <span className={styles.eyebrow}>Likes para tu cuenta</span>
           <h1>Potenciar cuenta</h1>

@@ -1,0 +1,16 @@
+.banner {
+  overflow: hidden;
+  border-bottom: 1px solid var(--griid-divider);
+  background: #08090d;
+}
+
+.banner img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.bleed {
+  width: calc(100% + 2 * var(--griid-margin));
+  margin-inline: calc(-1 * var(--griid-margin));
+}

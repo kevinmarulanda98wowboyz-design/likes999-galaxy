@@ -1,10 +1,11 @@
 import { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Space, type SpaceApplication } from "../../lib/api";
+import { api, asset, type Space, type SpaceApplication } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
+import { FullBleedBanner } from "../../components/foundation/FullBleedBanner";
 import { Icon } from "../../components/foundation/Icon";
 import { GriidAppShell, GriidBadge, GriidSkeleton } from "../../design-system";
 import { spaceError, spacePath, formatCount } from "../spaces/spaceShared";
@@ -177,6 +178,14 @@ export function CommunityPage() {
   return (
     <GriidAppShell active="comunidad" headerVariant="hub">
       <div className={styles.page} data-testid="community-page">
+        <FullBleedBanner
+          src={asset("community/griid-comunidad-banner.webp")}
+          alt="Comunidad GRIID: grupos y clanes, herramientas y APKs, packs, comunidades y recursos exclusivos."
+          width={1672}
+          height={464}
+          priority
+        />
+
         <header className={styles.head}>
           <span className={styles.eyebrow}>GRIID · Comunidad</span>
           <h1>Tus grupos y clanes</h1>

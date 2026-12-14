@@ -68,7 +68,7 @@ OFFICIAL_POSTS: tuple[dict[str, str], ...] = (
     },
     {
         "body": "Novedades de la temporada: perfiles verificados, espacios de grupo y clan, chat táctico y un feed con publicaciones reales. Seguimos construyendo GRIID contigo.",
-        "media_url": "/v2/assets/stitch/spaces/clan-banner.jpg",
+        "media_url": "/v2/assets/stitch/griid-novedades-temporada.png",
     },
     {
         "body": "Recompensas y planes: los créditos, misiones y beneficios se acreditan únicamente por actividad válida dentro de la plataforma. No hay premios automáticos ni métricas infladas.",

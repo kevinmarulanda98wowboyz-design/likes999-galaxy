@@ -64,7 +64,7 @@ OFFICIAL_STORIES: tuple[dict[str, str], ...] = (
 OFFICIAL_POSTS: tuple[dict[str, str], ...] = (
     {
         "body": "Bienvenido a GRIID 2.0. Aquí encontrarás clanes, clips y una comunidad de Free Fire hecha para compartir. Explora, únete y publica tu primera jugada.",
-        "media_url": "/v2/assets/stitch/spaces/group-banner.jpg",
+        "media_url": "/v2/assets/stitch/griid-bienvenida-2.0.png",
     },
     {
         "body": "Novedades de la temporada: perfiles verificados, espacios de grupo y clan, chat táctico y un feed con publicaciones reales. Seguimos construyendo GRIID contigo.",

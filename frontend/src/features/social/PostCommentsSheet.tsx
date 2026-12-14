@@ -7,6 +7,7 @@ import { buildThreads, commentPage } from "./commentThreads";
 import { GriidAvatar } from "../../design-system/components/ui/GriidAvatar";
 import { GriidBottomSheet } from "../../design-system/components/ui/GriidBottomSheet";
 import { Icon } from "../../components/foundation/Icon";
+import { VerifiedMark } from "../../components/foundation/VerifiedMark";
 import styles from "./PostCommentsSheet.module.css";
 
 function formatCount(value: number): string {
@@ -37,8 +38,11 @@ function CommentRow({
       <GriidAvatar src={avatarFor(comment.author)} alt={`Avatar de ${comment.author.display_name}`} size={compact ? 30 : 36} />
       <div className={styles.commentBody}>
         <div className={styles.commentHead}>
-          <strong>{comment.author.display_name}</strong>
-          <span>{formatDate(comment.created_at)}</span>
+          <span className={styles.commentName}>
+            <strong>{comment.author.display_name}</strong>
+            {comment.author.is_verified ? <VerifiedMark size={13} /> : null}
+          </span>
+          <span className={styles.commentDate}>{formatDate(comment.created_at)}</span>
         </div>
         <p>{comment.body}</p>
         <div className={styles.commentActions}>
@@ -290,7 +294,7 @@ export function PostCommentsSheet({ post, open, onClose, onCountChange }: PostCo
                     >
                       <GriidAvatar src={avatarFor(mention)} alt={`Avatar de ${mention.display_name}`} size={28} />
                       <span>
-                        <strong>@{mention.handle || mention.display_name.replace(/\s+/g, "")}</strong>
+                        <strong>@{mention.handle || mention.display_name.replace(/\s+/g, "")}{mention.is_verified ? <VerifiedMark size={12} /> : null}</strong>
                         <small>{mention.display_name}</small>
                       </span>
                     </button>
@@ -338,7 +342,7 @@ export function PostCommentsSheet({ post, open, onClose, onCountChange }: PostCo
         <div className={styles.postContext}>
           <GriidAvatar src={avatarFor(post.author)} alt={`Avatar de ${post.author.display_name}`} size={38} />
           <div>
-            <strong>{post.author.display_name}</strong>
+            <strong>{post.author.display_name}{post.author.is_verified ? <VerifiedMark size={13} /> : null}</strong>
             <p>{post.body || "Publicación sin texto"}</p>
           </div>
         </div>

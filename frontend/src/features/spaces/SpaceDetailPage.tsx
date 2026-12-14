@@ -6,6 +6,7 @@ import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
+import { VerifiedMark } from "../../components/foundation/VerifiedMark";
 import {
   GriidAppShell,
   GriidAvatar,
@@ -35,7 +36,7 @@ function PostCard({ post }: { post: SpacePost }) {
       <div className={styles.postHead}>
         <GriidAvatar src={avatarFor(post.author as never)} alt="" size={34} ring="muted" />
         <span className={styles.postHeadCopy}>
-          <strong>{personName(post.author)}</strong>
+          <strong>{personName(post.author)}{post.author.is_verified ? <VerifiedMark size={12} /> : null}</strong>
           <small>{relative(post.created_at)}</small>
         </span>
       </div>
@@ -229,7 +230,7 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
                   <GriidBadge tone={space.visibility === "private" ? "violet" : "neutral"}>{space.visibility === "private" ? "Privado" : "Público"}</GriidBadge>
                 </div>
                 <p className={styles.lead}>{space.description || "Este espacio todavía no tiene descripción."}</p>
-                <span className={styles.panelHint}>Creado por {personName(space.owner)} · {relative(space.created_at)}</span>
+                <span className={styles.panelHint}>Creado por {personName(space.owner)}{space.owner?.is_verified ? <VerifiedMark size={12} /> : null} · {relative(space.created_at)}</span>
               </div>
             </section>
 
@@ -319,7 +320,7 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
                       <Link to={`/u/${member.user.id}`} className={styles.memberRow} key={member.user.id}>
                         <GriidAvatar src={avatarFor(member.user)} alt="" size={38} ring={member.role === "leader" || member.role === "owner" ? "gold" : "muted"} />
                         <span className={styles.memberCopy}>
-                          <strong>{personName(member.user)}</strong>
+                          <strong>{personName(member.user)}{member.user.is_verified ? <VerifiedMark size={12} /> : null}</strong>
                           <small>{personHandle(member.user)} · desde {relative(member.joined_at)}</small>
                         </span>
                         <GriidBadge tone={roleTone(member.role)}>{member.role_label}</GriidBadge>

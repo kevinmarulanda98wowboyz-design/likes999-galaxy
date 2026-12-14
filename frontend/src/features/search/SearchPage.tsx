@@ -5,6 +5,7 @@ import { api, avatarFor, postMediaFor, relative, type Space, type Tournament, ty
 import { TOURNAMENTS_ENABLED } from "../../lib/features";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
+import { VerifiedMark } from "../../components/foundation/VerifiedMark";
 import { GriidAppShell, GriidAvatar, GriidSkeleton } from "../../design-system";
 import styles from "./SearchPage.module.css";
 
@@ -254,7 +255,7 @@ export function SearchPage() {
                         <span className={styles.rowCopy}>
                           <span className={styles.postMeta}>
                             <GriidAvatar src={avatarFor(post.author)} alt="" size={20} ring="muted" />
-                            {post.author?.display_name || "GRIID"} · {relative(post.created_at)}
+                            {post.author?.display_name || "GRIID"}{post.author?.is_verified ? <VerifiedMark size={11} /> : null} · {relative(post.created_at)}
                           </span>
                           <strong className={styles.postBody}>{post.body || "Publicación sin texto"}</strong>
                           <small>{compact(post.likes)} me gusta · {compact(post.comments_count)} comentarios</small>

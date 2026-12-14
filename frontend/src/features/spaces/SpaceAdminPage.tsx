@@ -5,6 +5,7 @@ import { api, avatarFor, relative, type Space, type SpaceApplication, type User 
 import { useToast } from "../../lib/toast";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
+import { VerifiedMark } from "../../components/foundation/VerifiedMark";
 import {
   GriidAppShell,
   GriidAvatar,
@@ -79,7 +80,7 @@ function ApplicationRow({
       <div className={styles.applicationRow}>
         <GriidAvatar src={avatarFor(application.user)} alt="" size={40} ring="muted" />
         <span className={styles.applicationCopy}>
-          <strong>{personName(application.user)}</strong>
+          <strong>{personName(application.user)}{application.user.is_verified ? <VerifiedMark size={12} /> : null}</strong>
           <small>{personHandle(application.user)} · {application.direction === "invite" ? "Invitación" : "Solicitud"} · {relative(application.created_at)}</small>
         </span>
         <GriidBadge tone={application.direction === "invite" ? "violet" : "gold"}>{application.direction === "invite" ? "Invitado" : "Aspirante"}</GriidBadge>
@@ -355,7 +356,7 @@ export function SpaceAdminPage() {
                       <GriidAvatar src={avatarFor(member.user)} alt="" size={38} ring={member.role === "leader" || member.role === "owner" ? "gold" : "muted"} />
                     </Link>
                     <span className={styles.memberCopy}>
-                      <strong>{personName(member.user)}</strong>
+                      <strong>{personName(member.user)}{member.user.is_verified ? <VerifiedMark size={12} /> : null}</strong>
                       <small>{personHandle(member.user)} · {member.role_label}</small>
                     </span>
                     <div className={styles.memberActions}>
@@ -408,7 +409,7 @@ export function SpaceAdminPage() {
                   {inviteResults.slice(0, 6).map((person) => (
                     <div className={styles.inviteRow} key={person.id}>
                       <GriidAvatar src={avatarFor(person)} alt="" size={32} ring="muted" />
-                      <span><strong>{personName(person)}</strong><small>{personHandle(person)}</small></span>
+                      <span><strong>{personName(person)}{person.is_verified ? <VerifiedMark size={12} /> : null}</strong><small>{personHandle(person)}</small></span>
                       <GriidButton size="sm" variant="outline" loading={inviting === person.id} onClick={() => void invite(person)} icon={<Icon name="person_add" size={16} />}>Invitar</GriidButton>
                     </div>
                   ))}

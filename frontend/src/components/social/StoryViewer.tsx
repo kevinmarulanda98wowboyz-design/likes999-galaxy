@@ -11,6 +11,7 @@ import { api, avatarFor, relative, type Story } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { GriidAvatar } from "../../design-system";
 import { Icon } from "../foundation/Icon";
+import { VerifiedMark } from "../foundation/VerifiedMark";
 import styles from "./StoryViewer.module.css";
 import { isStoryViewerInteractiveTarget } from "./storyViewerKeys";
 import { StoryCanvas } from "../../features/stories/StoryCanvas";
@@ -229,7 +230,10 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
             ring={current.author.is_verified ? "gold" : "muted"}
           />
           <div className={styles.identity}>
-            <strong>{current.author.display_name}</strong>
+            <div className={styles.nameRow}>
+              <strong>{current.author.display_name}</strong>
+              {current.author.is_verified ? <VerifiedMark size={15} /> : null}
+            </div>
             <span>{relative(current.created_at)}</span>
           </div>
           <span className={styles.counter} aria-label={`Historia ${index + 1} de ${stories.length}`}>{index + 1} / {stories.length}</span>

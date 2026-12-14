@@ -8,6 +8,7 @@ import { prefetchRoute } from "../../lib/prefetch";
 import { TOURNAMENTS_ENABLED } from "../../lib/features";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
+import { VerifiedMark } from "../../components/foundation/VerifiedMark";
 import { PostCard } from "../../components/social/PostCard";
 import { StoryRail } from "../../components/social/StoryRail";
 import {
@@ -222,7 +223,7 @@ function CompactPostRow({ post }: { post: Post }) {
     <Link to={`/p/${post.id}`} className={styles.compactRow}>
       <img className={styles.compactAvatar} src={avatarFor(post.author)} alt="" />
       <span className={styles.compactCopy}>
-        <strong>{post.author.display_name} <small>{relative(post.created_at)}</small></strong>
+        <strong>{post.author.display_name}{post.author.is_verified ? <VerifiedMark size={11} /> : null} <small>{relative(post.created_at)}</small></strong>
         <span>{post.body || "Publicación con multimedia"}</span>
       </span>
       {media ? <img className={styles.compactThumb} src={media} alt="" loading="lazy" /> : null}

@@ -15,6 +15,7 @@ import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
+import { VerifiedMark } from "../../components/foundation/VerifiedMark";
 import {
   GriidAppShell,
   GriidAvatar,
@@ -123,7 +124,7 @@ function MessageBubble({
     <div className={`${styles.messageRow} ${mine ? styles.messageMine : ""}`.trim()}>
       {!mine ? <GriidAvatar src={avatarFor(peer)} alt="" size={30} ring="muted" /> : null}
       <div className={styles.messageColumn}>
-        {!mine ? <span className={styles.sender}>{personName(peer)}</span> : null}
+        {!mine ? <span className={styles.sender}>{personName(peer)}{peer.is_verified ? <VerifiedMark size={12} /> : null}</span> : null}
         <div className={`${styles.bubble} ${mine ? styles.bubbleMine : ""} ${message.failed ? styles.bubbleFailed : ""}`.trim()}>
           <p>{message.body}</p>
           <span className={styles.bubbleMeta} aria-live="polite">
@@ -532,7 +533,7 @@ export function MessagesPage() {
                   <Link to={`/u/${conversation.other.id}`} className={styles.peer}>
                     <GriidAvatar src={avatarFor(conversation.other)} alt="" size={42} ring={conversation.other.is_verified ? "gold" : "muted"} />
                     <span>
-                      <strong>{personName(conversation.other)}</strong>
+                      <strong>{personName(conversation.other)}{conversation.other.is_verified ? <VerifiedMark size={13} /> : null}</strong>
                       <small>{personHandle(conversation.other)}</small>
                     </span>
                   </Link>
@@ -733,7 +734,7 @@ export function SpaceChatPage() {
                   <div className={`${styles.groupMessage} ${message.mine ? styles.groupMessageMine : ""}`.trim()} key={message.id}>
                     {!message.mine ? <GriidAvatar src={avatarFor(message.sender)} alt="" size={28} ring="muted" /> : null}
                     <div className={styles.messageColumn}>
-                      {!message.mine ? <span className={styles.sender}>{personName(message.sender)}</span> : null}
+                      {!message.mine ? <span className={styles.sender}>{personName(message.sender)}{message.sender.is_verified ? <VerifiedMark size={12} /> : null}</span> : null}
                       <div className={`${styles.bubble} ${message.mine ? styles.bubbleMine : ""}`.trim()}>
                         <p>{message.body}</p>
                         <span className={styles.bubbleMeta}>{timeLabel(message.created_at)}</span>

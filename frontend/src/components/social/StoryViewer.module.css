@@ -72,7 +72,15 @@
   gap: 1px;
 }
 
+.nameRow {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 2px;
+}
+
 .identity strong {
+  min-width: 0;
   overflow: hidden;
   color: var(--griid-on-media);
   font-family: var(--griid-font-head);
@@ -82,7 +90,7 @@
   white-space: nowrap;
 }
 
-.identity span {
+.identity > span {
   color: var(--griid-on-media-muted);
   font-family: var(--griid-font-body);
   font-size: var(--griid-fs-label-xs);

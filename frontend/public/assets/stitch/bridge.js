@@ -347,6 +347,20 @@
     if (el && value !== undefined && value !== null) el.textContent = value;
   }
 
+  function appendVerified(el, verified) {
+    if (!el) return;
+    var previous = el.querySelector(".griid-verified-mark");
+    if (previous) previous.remove();
+    if (!verified) return;
+    var mark = document.createElement("span");
+    mark.className = "material-symbols-outlined griid-verified-mark";
+    mark.textContent = "verified";
+    mark.setAttribute("aria-label", "Cuenta verificada");
+    mark.setAttribute("title", "Cuenta verificada");
+    mark.style.cssText = "font-size:14px;line-height:1;color:#2d8cff;margin-left:3px;vertical-align:-2px;font-variation-settings:'FILL' 1;";
+    el.appendChild(mark);
+  }
+
   function iconButton(article, icon) {
     return Array.from(article.querySelectorAll("button")).find(function (button) {
       return button.querySelector(".material-symbols-outlined")?.textContent.trim() === icon;
@@ -744,6 +758,7 @@
       var avatar = node.querySelector("img[alt]");
       if (avatar && actor.avatarUrl) avatar.src = actor.avatarUrl;
       setLeafText(node, ".font-headline-sm", actor.displayName || item.title || "GRIID");
+      appendVerified(node.querySelector(".font-headline-sm"), actor.is_verified);
       var body = node.querySelector("p.font-body-md");
       if (body) body.textContent = item.body || item.title || "";
       var time = Array.from(node.querySelectorAll("span")).find(function (el) {

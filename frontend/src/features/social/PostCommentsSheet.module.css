@@ -67,7 +67,15 @@
   gap: var(--griid-space-sm);
 }
 
+.commentName {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 2px;
+}
+
 .commentHead strong {
+  min-width: 0;
   overflow: hidden;
   color: var(--griid-on-surface);
   font-family: var(--griid-font-head);
@@ -77,7 +85,7 @@
   white-space: nowrap;
 }
 
-.commentHead span {
+.commentDate {
   flex: 0 0 auto;
   color: var(--griid-text-muted);
   font-family: var(--griid-font-body);

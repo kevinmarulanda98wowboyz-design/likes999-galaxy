@@ -12,6 +12,7 @@ import { api } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { Avatar } from "../../components/brand/Avatar";
 import { Icon } from "../../components/foundation/Icon";
+import { VerifiedMark } from "../../components/foundation/VerifiedMark";
 import { useSocial } from "../social/SocialProvider";
 import { PostShareSheet } from "../social/PostActionSheets";
 import {
@@ -528,7 +529,7 @@ export function PhotoViewerPage() {
         <div className={styles.author}>
           <Avatar user={post.author} size={36} />
           <div className={styles.identity}>
-            <strong>{post.author.display_name}</strong>
+            <strong>{post.author.display_name}{post.author.is_verified ? <VerifiedMark size={13} /> : null}</strong>
             <span className={styles.meta}>
               <Icon name={visibility.icon} size={12} />
               {visibility.label} · <time dateTime={post.created_at}>{formatPhotoDate(post.created_at)}</time>

@@ -5,6 +5,7 @@ import { api, avatarFor, type Story } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
+import { VerifiedMark } from "../../components/foundation/VerifiedMark";
 import { StoryViewer } from "../../components/social/StoryViewer";
 import { groupStories, type StoryGroup } from "../../components/social/storyGroups";
 import { GriidAppShell, GriidAvatar, GriidSkeleton } from "../../design-system";
@@ -29,7 +30,10 @@ function StoryGroupCard({ group, onOpen }: { group: StoryGroup; onOpen: (group: 
           ring={group.author.is_verified ? "gold" : "muted"}
         />
         <span>
-          <strong>{group.author.display_name}</strong>
+          <span className={styles.nameRow}>
+            <strong>{group.author.display_name}</strong>
+            {group.author.is_verified ? <VerifiedMark size={13} /> : null}
+          </span>
           <small>@{group.author.handle || group.author.id}</small>
         </span>
         <Icon name="chevron_right" size={18} className={styles.chevron} />

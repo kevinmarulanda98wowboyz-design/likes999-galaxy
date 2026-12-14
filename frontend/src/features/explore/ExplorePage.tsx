@@ -5,6 +5,7 @@ import { api, avatarFor, type Post, type Space, type Tournament, type User } fro
 import { TOURNAMENTS_ENABLED } from "../../lib/features";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
+import { VerifiedMark } from "../../components/foundation/VerifiedMark";
 import { PostCard } from "../../components/social/PostCard";
 import {
   GriidAppShell,
@@ -153,7 +154,7 @@ function OfficialPostCard({ post }: { post: Post }) {
           <GriidBadge tone="violet">Comunidad</GriidBadge>
           <span className={styles.recommendMuted}>Oficial GRIID</span>
         </span>
-        <strong className={styles.recommendTitle}>{post.author.display_name}</strong>
+        <strong className={styles.recommendTitle}>{post.author.display_name}{post.author.is_verified ? <VerifiedMark size={13} /> : null}</strong>
         <span className={styles.recommendBody}>{post.body || "Publicación oficial de la comunidad."}</span>
       </span>
       <span className={styles.recommendArrow} aria-hidden="true">
@@ -172,7 +173,7 @@ function TrendingCreator({ person }: { person: User }) {
           <Icon name={person.is_verified ? "verified" : "bolt"} size={12} filled />
         </span>
       </span>
-      <strong className={styles.creatorName}>{person.display_name}</strong>
+      <strong className={styles.creatorName}>{person.display_name}{person.is_verified ? <VerifiedMark size={12} /> : null}</strong>
       <span className={styles.creatorMeta}>{formatFollowers(person.followers_count)} seguidores</span>
     </Link>
   );

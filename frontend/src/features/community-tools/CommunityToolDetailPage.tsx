@@ -6,6 +6,7 @@ import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
+import { VerifiedMark } from "../../components/foundation/VerifiedMark";
 import { GriidAppShell, GriidBadge, GriidBottomSheet, GriidButton, GriidSkeleton } from "../../design-system";
 import {
   ANALYSIS_META,
@@ -145,7 +146,7 @@ export function CommunityToolDetailPage() {
               <h1>{tool.name}</h1>
               <p className={styles.detailLead}>{tool.description || "Herramienta compartida por la comunidad GRIID."}</p>
               <div className={styles.heroMeta}>
-                <span><Icon name="person" size={13} /> {authorName}</span>
+                <span><Icon name="person" size={13} /> {authorName}{tool.author.is_verified ? <VerifiedMark size={12} /> : null}</span>
                 <span><Icon name="calendar_month" size={13} /> {formatDate(tool.created_at)}</span>
                 <span><Icon name="inventory_2" size={13} /> {extensionLabel(tool)} · {formatBytes(tool.size_bytes)}</span>
               </div>
@@ -210,7 +211,7 @@ export function CommunityToolDetailPage() {
             <h2>Autor</h2>
             <div className={styles.author}>
               <img src={avatarFor(tool.author)} alt="" />
-              <span><Link to={`/u/${tool.author.id}`}>{authorName}</Link></span>
+              <span><Link to={`/u/${tool.author.id}`}>{authorName}</Link>{tool.author.is_verified ? <VerifiedMark size={13} /> : null}</span>
             </div>
           </div>
         </div>

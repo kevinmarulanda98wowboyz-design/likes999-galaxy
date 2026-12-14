@@ -5,6 +5,7 @@ import { api, asset, avatarFor, type CommunityTool, type CommunityToolCategory }
 import { useSession } from "../../lib/session";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
+import { VerifiedMark } from "../../components/foundation/VerifiedMark";
 import { GriidAppShell, GriidBadge, GriidInput, GriidSkeleton } from "../../design-system";
 import {
   ANALYSIS_META,
@@ -67,7 +68,7 @@ function ToolCard({ tool, onOpen }: { tool: CommunityTool; onOpen: (tool: Commun
       <div className={styles.cardFooter}>
         <span className={styles.author}>
           <img src={avatarFor(tool.author)} alt="" loading="lazy" />
-          <span>{authorName} · {formatDate(tool.created_at)}</span>
+          <span>{authorName}{tool.author.is_verified ? <VerifiedMark size={11} /> : null} · {formatDate(tool.created_at)}</span>
         </span>
         {tool.analysis_status === "blocked" ? (
           <span className={styles.download} aria-disabled="true"><Icon name="block" size={14} /> Bloqueada</span>

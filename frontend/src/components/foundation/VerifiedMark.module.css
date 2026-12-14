@@ -1,0 +1,6 @@
+.mark {
+  display: inline-block;
+  flex: 0 0 auto;
+  margin-inline-start: 3px;
+  vertical-align: -2px;
+}

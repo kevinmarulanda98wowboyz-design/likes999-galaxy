@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { avatarFor, type Story } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { Icon } from "../foundation/Icon";
+import { VerifiedMark } from "../foundation/VerifiedMark";
 import { StoryViewer } from "./StoryViewer";
 import { groupStories, type StoryGroup } from "./storyGroups";
 import styles from "./StoryRail.module.css";
@@ -94,7 +95,10 @@ export function StoryRail({
                 <span className={styles.countBadge} aria-hidden="true">{group.stories.length}</span>
               ) : null}
             </span>
-            <span className={`${styles.name} ${group.viewed ? styles.mutedName : ""}`.trim()}>{group.author.display_name}</span>
+            <span className={`${styles.name} ${group.viewed ? styles.mutedName : ""}`.trim()}>
+              <span className={styles.nameText}>{group.author.display_name}</span>
+              {group.author.is_verified ? <VerifiedMark size={11} /> : null}
+            </span>
           </button>
         ))}
 

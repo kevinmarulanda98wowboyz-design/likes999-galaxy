@@ -4,6 +4,7 @@ import { api, formatDate, relative, uploadAsset, type Comment, type Post } from 
 import { useSession } from "../lib/session";
 import { useToast } from "../lib/toast";
 import { Icon } from "./Icon";
+import { VerifiedMark } from "./foundation/VerifiedMark";
 import { Avatar, Button, Input } from "./UI";
 
 export function PostCard({ post, onChange }: { post: Post; onChange?: (post: Post) => void }) {
@@ -174,7 +175,7 @@ export function PostCard({ post, onChange }: { post: Post; onChange?: (post: Pos
           {comments.length ? comments.map((comment) => (
             <div className="comment" key={comment.id}>
               <Avatar user={comment.author} size={28} />
-              <div><strong>{comment.author.display_name}</strong><p>{comment.body}</p><small>{formatDate(comment.created_at)}</small></div>
+              <div><strong>{comment.author.display_name}{comment.author.is_verified ? <VerifiedMark size={12} /> : null}</strong><p>{comment.body}</p><small>{formatDate(comment.created_at)}</small></div>
             </div>
           )) : <p className="muted small">Todavia no hay comentarios.</p>}
           <form className="comment-form" onSubmit={submitComment}>

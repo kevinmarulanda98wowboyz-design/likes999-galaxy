@@ -7,6 +7,7 @@ import { useToast } from "../../lib/toast";
 import { GriidAvatar } from "../../design-system/components/ui/GriidAvatar";
 import { GriidBottomSheet } from "../../design-system/components/ui/GriidBottomSheet";
 import { Icon } from "../../components/foundation/Icon";
+import { VerifiedMark } from "../../components/foundation/VerifiedMark";
 import styles from "./PostActionSheets.module.css";
 
 function postUrl(post: Post): string {
@@ -132,7 +133,7 @@ export function PostShareSheet({
             <button type="button" className={styles.person} key={conversation.id} onClick={() => void sendTo(conversation)} disabled={busy}>
               <GriidAvatar src={avatarFor(conversation.other)} alt={`Avatar de ${conversation.other.display_name}`} size={36} />
               <span>
-                <strong>{conversation.other.display_name}</strong>
+                <strong>{conversation.other.display_name}{conversation.other.is_verified ? <VerifiedMark size={12} /> : null}</strong>
                 <small>{conversation.last_message?.body || "Conversación GRIID"}</small>
               </span>
               <Icon name={sentTo === conversation.id ? "check" : "send"} size={18} />

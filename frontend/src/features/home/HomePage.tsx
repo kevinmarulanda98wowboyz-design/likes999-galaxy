@@ -82,6 +82,40 @@ function StatusRow({ balance, canOpenWallet }: { balance: number | null; canOpen
   );
 }
 
+const BATTLE_COMMUNITY_ALT = "GRIID comunidad Free Fire: comparte videos, aprende y ayúdanos a mejorar tu nivel y potenciar tu cuenta. Juntos somos más fuertes.";
+// Binary pending: place the 1536x864 (16:9) art at public/assets/stitch/griid-battle-community.webp.
+// Until it exists, the banner swaps once to the existing home banner and never renders a broken icon.
+const BATTLE_COMMUNITY_BANNER = asset("griid-battle-community.webp");
+const BATTLE_COMMUNITY_FALLBACK = asset("home/banner-combo.png");
+
+function BattleCommunityBanner() {
+  const [src, setSrc] = useState(BATTLE_COMMUNITY_BANNER);
+  const [failed, setFailed] = useState(false);
+
+  return (
+    <div className={styles.battleBanner}>
+      {failed ? (
+        <div className={styles.battleBannerFallback} role="img" aria-label={BATTLE_COMMUNITY_ALT} />
+      ) : (
+        <img
+          className={styles.battleBannerImg}
+          src={src}
+          alt={BATTLE_COMMUNITY_ALT}
+          width={1536}
+          height={864}
+          loading="eager"
+          fetchPriority="high"
+          decoding="async"
+          onError={() => {
+            if (src !== BATTLE_COMMUNITY_FALLBACK) setSrc(BATTLE_COMMUNITY_FALLBACK);
+            else setFailed(true);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
 function FeaturedEvent({ event }: { event: Tournament }) {
   const navigate = useNavigate();
   return (
@@ -538,6 +572,8 @@ export function HomePage() {
       </div>
       <div className={styles.home} data-testid="home-page">
         <StatusRow balance={balance} canOpenWallet={Boolean(user)} />
+
+        <BattleCommunityBanner />
 
         {loading ? (
           <HomeSkeleton />

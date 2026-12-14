@@ -27,17 +27,7 @@
 }
 
 .image {
-  cursor: zoom-in;
-  transition: transform 180ms ease;
-}
-
-.zoomed {
-  max-width: none;
-  max-height: none;
-  width: auto;
-  height: auto;
-  cursor: zoom-out;
-  transform: scale(1.35);
+  transition: opacity 180ms ease;
 }
 
 .close {

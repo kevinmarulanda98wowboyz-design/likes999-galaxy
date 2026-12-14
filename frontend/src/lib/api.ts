@@ -49,6 +49,8 @@ export type Post = {
   created_at: string;
   media_url?: string;
   media?: PostMedia[];
+  visibility?: "public" | "private";
+  blurhash?: string;
   music?: PostMusic | null;
   clip_url?: string;
   clip_poster_url?: string;
@@ -70,6 +72,7 @@ export type PostMedia = {
   /** Dimensiones reales si la publicacion las trae; ``null`` si se miden al cargar. */
   width?: number | null;
   height?: number | null;
+  blurhash?: string;
 };
 
 export type PostMusic = {
@@ -1043,6 +1046,11 @@ export const api = {
   savePost: (id: number) => apiRequest<{ state: unknown }>(`/posts/${id}/save`, { method: "POST" }),
   sharePost: (id: number) => apiRequest<{ ok: boolean }>(`/posts/${id}/share`, { method: "POST" }),
   viewPost: (id: number) => apiRequest<{ views: number; counted: boolean }>(`/posts/${id}/view`, { method: "POST" }),
+  viewPhoto: (id: number, index: number) =>
+    apiRequest<{ views: number; counted: boolean; post_views: number }>(
+      `/posts/${id}/photo-view?index=${Math.max(0, Math.trunc(index))}`,
+      { method: "POST" }
+    ),
   comments: (id: number) => apiRequest<{ items: Comment[] }>(`/posts/${id}/comments`),
   comment: (id: number, body: string) => apiRequest<{ comment: number }>(`/posts/${id}/comments`, json({ body })),
   deleteComment: (id: number) => apiRequest<{ ok: boolean }>(`/comments/${id}`, { method: "DELETE" }),

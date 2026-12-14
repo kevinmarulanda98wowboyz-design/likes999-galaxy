@@ -33,6 +33,7 @@ const CreateSpacePage = lazy(() => import("./features/spaces/CreateSpacePage").t
 const CreatePage = lazy(() => import("./griid/pages/Create").then((m) => ({ default: m.CreatePage })));
 const RightsPage = lazy(() => import("./griid/pages/Rights").then((m) => ({ default: m.RightsPage })));
 const PostDetailPage = lazy(() => import("./griid/pages/PostDetail").then((m) => ({ default: m.PostDetailPage })));
+const PhotoViewerPage = lazy(() => import("./features/photo-viewer/PhotoViewerPage").then((m) => ({ default: m.PhotoViewerPage })));
 const DesignSystemShowcase = lazy(() => import("./features/design-system/ShowcasePage").then((m) => ({ default: m.DesignSystemShowcase })));
 const BoostPage = lazy(() => import("./features/boost/BoostPage").then((m) => ({ default: m.BoostPage })));
 const WalletPage = lazy(() => import("./features/wallet/WalletPage").then((m) => ({ default: m.WalletPage })));
@@ -243,6 +244,7 @@ export default function App() {
             <Route path="admin" element={<AdminPage />} />
             <Route path="admin/*" element={<Navigate to="/admin" replace />} />
             <Route path="crear" element={<RequireAuth><CreateChooserPage /></RequireAuth>} />
+            <Route path="p/:postId/:index" element={<PhotoViewerPage />} />
             <Route path="p/:id" element={<PostDetailPage />} />
             <Route path="posts/:id" element={<RedirectPostAlias />} />
             <Route path="perfil" element={<ProfileAlias />} />

@@ -24,7 +24,8 @@
     "test:wallet": "node --experimental-strip-types --test scripts/test-wallet.mjs",
     "test:stitch-channel": "node --experimental-strip-types --test scripts/test-stitch-channel.mjs",
     "test:economy": "node --experimental-strip-types --test scripts/test-economy.mjs",
-    "test:contrast": "node --experimental-strip-types --test scripts/test-contrast.mjs"
+    "test:contrast": "node --experimental-strip-types --test scripts/test-contrast.mjs",
+    "test:blurhash": "node --experimental-strip-types --test scripts/test-blurhash.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.4",

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api, formatDate, relative, uploadAsset, type Comment, type Post } from "../lib/api";
 import { useSession } from "../lib/session";
 import { useToast } from "../lib/toast";
@@ -9,6 +9,7 @@ import { Avatar, Button, Input } from "./UI";
 export function PostCard({ post, onChange }: { post: Post; onChange?: (post: Post) => void }) {
   const { user } = useSession();
   const { push } = useToast();
+  const navigate = useNavigate();
   const [liked, setLiked] = useState(Boolean(post.my_reaction));
   const [likes, setLikes] = useState(post.likes);
   const [saved, setSaved] = useState(post.saved);
@@ -140,11 +141,29 @@ export function PostCard({ post, onChange }: { post: Post; onChange?: (post: Pos
       </header>
 
       {post.body ? <p className="post-body">{post.body}</p> : null}
-      {post.media_url ? <img className="post-media" src={uploadAsset(post.media_url)} alt="Publicacion" loading="lazy" decoding="async" /> : null}
+      {post.media_url ? (
+        <img
+          className="post-media"
+          src={uploadAsset(post.media_url)}
+          alt="Abrir foto de la publicación"
+          loading="lazy"
+          decoding="async"
+          role="button"
+          tabIndex={0}
+          style={{ cursor: "zoom-in" }}
+          onClick={() => navigate(`/p/${post.id}/0`)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              navigate(`/p/${post.id}/0`);
+            }
+          }}
+        />
+      ) : null}
       {post.game_uid ? <div className="post-tag"><Icon name="gamepad" size={14} /> UID {post.game_uid}{post.region ? ` · ${post.region}` : ""}</div> : null}
 
       <footer className="post-actions">
-        <button type="button" className={liked ? "active" : ""} onClick={() => void toggleLike()} aria-label="Me gusta"><Icon name="heart" size={18} /> {likes}</button>
+        <button type="button" className={liked ? "active" : ""} onClick={() => void toggleLike()} aria-label="Me gusta"><Icon name="favorite" size={18} /> {likes}</button>
         <button type="button" onClick={() => void loadComments()} aria-label="Comentarios"><Icon name="message" size={18} /> {post.comments_count}</button>
         <button type="button" onClick={() => void share()} aria-label="Compartir"><Icon name="share" size={18} /></button>
         <button type="button" className={`ml-auto ${saved ? "active" : ""}`} onClick={() => void toggleSave()} aria-label="Guardar"><Icon name="bookmark" size={18} /></button>

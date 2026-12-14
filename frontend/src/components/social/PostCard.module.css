@@ -71,6 +71,28 @@
   font-size: var(--griid-fs-label-2xs);
 }
 
+.visibility {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 3px;
+  color: var(--griid-on-surface-variant);
+  white-space: nowrap;
+}
+
+.views {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-label-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .more {
   display: grid;
   width: 36px;
@@ -122,6 +144,7 @@
 
 .mediaLinkImage {
   aspect-ratio: auto;
+  cursor: zoom-in;
 }
 
 /* Foto horizontal: se ve entera sobre su propia imagen desenfocada. */

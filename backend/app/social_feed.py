@@ -41,6 +41,9 @@ FEED_PAGE_SIZE = 30
 #: Espacios en blanco (incluidos saltos de linea) que se colapsan a uno solo.
 _WS_RE = re.compile(r"\s+")
 
+#: Alfabeto y longitud de un blurhash valido. Se calcula en el navegador.
+_BLURHASH_RE = re.compile(r"^[0-9A-Za-z#$%*+,\-.:;=?@\[\]^_{|}~]{6,100}$")
+
 
 class SocialError(Exception):
     """Error de dominio del feed, con un codigo estable para la capa HTTP."""
@@ -184,6 +187,7 @@ def publish(
                 position=position,
                 width=entry["width"],
                 height=entry["height"],
+                blurhash=entry["blurhash"],
             )
         )
 
@@ -263,9 +267,11 @@ def _media_entry(candidate: object) -> dict[str, Any] | None:
         url = _internal_media(candidate.get("url") or candidate.get("src"))
         width = candidate.get("width")
         height = candidate.get("height")
+        blurhash = candidate.get("blurhash")
     else:
         url = _internal_media(candidate)
         width = height = None
+        blurhash = None
     if not url:
         return None
 
@@ -276,7 +282,18 @@ def _media_entry(candidate: object) -> dict[str, Any] | None:
             return None
         return number if 0 < number <= MAX_MEDIA_SIDE else None
 
-    return {"url": url, "width": _side(width), "height": _side(height)}
+    return {
+        "url": url,
+        "width": _side(width),
+        "height": _side(height),
+        "blurhash": _normalise_blurhash(blurhash),
+    }
+
+
+def _normalise_blurhash(value: object) -> str:
+    """Acepta solo un blurhash del alfabeto estandar; si no, queda vacio."""
+    text = str(value or "").strip()
+    return text if _BLURHASH_RE.match(text) else ""
 
 
 def _internal_media(value: object) -> str:

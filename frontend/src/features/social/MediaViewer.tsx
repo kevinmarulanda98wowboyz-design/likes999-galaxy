@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../../components/foundation/Icon";
 import styles from "./MediaViewer.module.css";
@@ -22,7 +22,6 @@ export function MediaViewer({
   onIndexChange: (index: number) => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
-  const [zoomed, setZoomed] = useState(false);
   const item = items[index];
 
   useEffect(() => {
@@ -41,8 +40,6 @@ export function MediaViewer({
       window.removeEventListener("keydown", onKey);
     };
   }, [item, index, items.length, onClose, onIndexChange]);
-
-  useEffect(() => setZoomed(false), [index]);
 
   if (!item || typeof document === "undefined") return null;
 
@@ -73,12 +70,7 @@ export function MediaViewer({
       ) : null}
       <div className={styles.stage} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
         {item.type === "image" ? (
-          <img
-            className={`${styles.image} ${zoomed ? styles.zoomed : ""}`.trim()}
-            src={item.src}
-            alt={item.alt || "Imagen de la publicación"}
-            onClick={() => setZoomed((current) => !current)}
-          />
+          <img className={styles.image} src={item.src} alt={item.alt || "Imagen de la publicación"} />
         ) : (
           <video
             className={styles.video}
@@ -93,12 +85,6 @@ export function MediaViewer({
       </div>
       <div className={styles.bar}>
         <span>{items.length > 1 ? `${index + 1} / ${items.length}` : "GRIID"}</span>
-        {item.type === "image" ? (
-          <button type="button" onClick={() => setZoomed((current) => !current)}>
-            <Icon name={zoomed ? "zoom_out" : "zoom_in"} size={18} />
-            {zoomed ? "Ajustar" : "Ampliar"}
-          </button>
-        ) : null}
       </div>
     </div>,
     document.body

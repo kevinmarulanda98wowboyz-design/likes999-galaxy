@@ -15,6 +15,7 @@ from typing import Iterator
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -591,6 +592,10 @@ class SocialPost(Base):
     #: Permiso por publicacion para aparecer en el feed publico. Nace en falso:
     #: publicar en tu panel no equivale a difundirlo a todo el sitio.
     allow_feed_publish: Mapped[bool] = mapped_column(default=False)
+    #: Audiencia declarada de la publicacion. ``public`` es el unico valor que
+    #: usa el composer hoy; ``private`` queda reservado para "solo amigos" y la
+    #: vista lo muestra con candado sin inventar una audiencia distinta.
+    visibility: Mapped[str] = mapped_column(String(12), default="public")
 
     # --- M123: derechos de autor sobre video propio --- #
     #: Momento en que el autor declaro tener autorizacion para el video y su
@@ -652,6 +657,7 @@ class SocialPost(Base):
             "rank_icon_url": self.rank_icon_url or "",
             "is_official": bool(self.is_official),
             "allow_feed_publish": bool(self.allow_feed_publish),
+            "visibility": self.visibility or "public",
             "media_url": self.media_url or "",
             "clip_url": self.clip_url or "",
             "clip_seconds": int(self.clip_seconds or 0),
@@ -694,6 +700,8 @@ class PostMedia(Base):
     #: mide al cargar en vez de inventar una proporcion.
     width: Mapped[int | None] = mapped_column(Integer, nullable=True)
     height: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    #: Blurhash calculado en el navegador al subir la foto. Vacio = sin previo.
+    blurhash: Mapped[str] = mapped_column(String(100), default="")
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow
     )
@@ -898,6 +906,43 @@ class PostView(Base):
 
     __table_args__ = (
         Index("uq_post_views_viewer", "post_id", "viewer_key", unique=True),
+    )
+
+
+class PhotoView(Base):
+    """Apertura unica del visor de fotos por visitante y dia (ADR-0011).
+
+    ``social_posts.view_count`` suma las visitas de todas las fotos y alimenta
+    el contador del feed; la visita concreta se cuenta por ``photo_index``. La
+    clave del visitante reutiliza el contrato de :class:`PostView` (``u:<id>``
+    para cuentas, hash de IP y user-agent para anonimos) y ``day`` limita la
+    deduplicacion a la fecha UTC.
+    """
+
+    __tablename__ = "photo_views"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("social_posts.id"), index=True)
+    #: Posicion de la foto dentro de la galeria; 0 es la portada.
+    photo_index: Mapped[int] = mapped_column(Integer, default=0)
+    viewer_key: Mapped[str] = mapped_column(String(80), index=True)
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), index=True, nullable=True
+    )
+    day: Mapped[dt.date] = mapped_column(Date, index=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+    __table_args__ = (
+        Index(
+            "uq_photo_views_photo_day",
+            "post_id",
+            "photo_index",
+            "viewer_key",
+            "day",
+            unique=True,
+        ),
     )
 
 
@@ -2300,7 +2345,9 @@ def _apply_lightweight_migrations() -> None:
     _migrate_users_social_columns()
     _migrate_social_posts_columns()
     _migrate_post_likes_columns()
+    _migrate_post_media_columns()
     _migrate_post_engagement_tables()
+    _migrate_photo_views_columns()
     _migrate_moderation_tables()
     _migrate_password_reset_table()
     _migrate_video_rights()
@@ -2457,6 +2504,7 @@ _SOCIAL_POST_COLUMNS: dict[str, str] = {
     "rank_icon_url": "VARCHAR(255) DEFAULT ''",
     "is_official": "BOOLEAN DEFAULT 0",
     "allow_feed_publish": "BOOLEAN DEFAULT 0",
+    "visibility": "VARCHAR(12) NOT NULL DEFAULT 'public'",
     # --- M105: moderacion --- #
     #: Archivada por un moderador. Nula = visible. Se distingue de ``deleted_at``.
     "archived_at": "DATETIME",
@@ -2542,10 +2590,66 @@ def _migrate_post_engagement_tables() -> None:
     names = set(inspector.get_table_names())
     # ``Base.metadata.create_all`` ya las habra creado en una base nueva; aqui
     # solo se cubre el caso de una base que ya existia antes de esta mision.
-    for table in (PostSave.__table__, PostShare.__table__, PostView.__table__):
+    for table in (
+        PostSave.__table__,
+        PostShare.__table__,
+        PostView.__table__,
+        PhotoView.__table__,
+    ):
         if table.name not in names:
             table.create(bind=_engine, checkfirst=True)
             logger.info("Migracion M101: creada tabla %s", table.name)
+
+
+def _migrate_post_media_columns() -> None:
+    """Anade ``blurhash`` a ``post_media`` en una base ya existente."""
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    if "post_media" not in inspector.get_table_names():
+        return
+    existing = {col["name"] for col in inspector.get_columns("post_media")}
+    if "blurhash" not in existing:
+        with _engine.begin() as conn:
+            conn.execute(
+                text(
+                    "ALTER TABLE post_media "
+                    "ADD COLUMN blurhash VARCHAR(100) NOT NULL DEFAULT ''"
+                )
+            )
+        logger.info("Migracion ADR-0011: anadida columna post_media.blurhash")
+
+
+def _migrate_photo_views_columns() -> None:
+    """Anade ``photo_index`` a ``photo_views`` y mueve la clave unica.
+
+    La primera version de la tabla deduplicaba por publicacion; el contador es
+    por foto, asi que la unicidad pasa a incluir ``photo_index``. Las filas
+    historicas quedan en la foto 0, que es la unica que existia entonces.
+    """
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    if "photo_views" not in inspector.get_table_names():
+        return
+    existing = {col["name"] for col in inspector.get_columns("photo_views")}
+    if "photo_index" not in existing:
+        with _engine.begin() as conn:
+            conn.execute(
+                text(
+                    "ALTER TABLE photo_views "
+                    "ADD COLUMN photo_index INTEGER NOT NULL DEFAULT 0"
+                )
+            )
+        logger.info("Migracion ADR-0011: anadida columna photo_views.photo_index")
+    with _engine.begin() as conn:
+        conn.execute(text("DROP INDEX IF EXISTS uq_photo_views_day"))
+        conn.execute(
+            text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_photo_views_photo_day "
+                "ON photo_views (post_id, photo_index, viewer_key, day)"
+            )
+        )
 
 
 def _migrate_moderation_tables() -> None:

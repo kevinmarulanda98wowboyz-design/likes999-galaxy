@@ -12,6 +12,7 @@ import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { useSocial } from "../../features/social/SocialProvider";
 import { PostMenuSheet, PostShareSheet } from "../../features/social/PostActionSheets";
+import { formatPhotoCount, photoVisibility } from "../../features/photo-viewer/photoViewer";
 import { GriidAvatar } from "../../design-system/components/ui/GriidAvatar";
 import { Avatar } from "../brand/Avatar";
 import { Icon } from "../foundation/Icon";
@@ -109,6 +110,7 @@ export function PostCard({
   const single = galleryItems[0];
   const isHome = variant === "home";
   const liked = Boolean(reaction);
+  const visibility = photoVisibility(post);
 
   useEffect(() => {
     setMediaLoaded(false);
@@ -272,7 +274,7 @@ export function PostCard({
     }
     mediaClickTimer.current = window.setTimeout(() => {
       mediaClickTimer.current = null;
-      openMedia([{ type: "image", src: media || "", alt: `Imagen de ${post.author.display_name}` }]);
+      navigate(`/p/${post.id}/0`);
     }, 220);
   };
 
@@ -331,6 +333,11 @@ export function PostCard({
             </span>
             <span className={`${styles.meta} ${isHome ? styles.homeMeta : ""}`.trim()}>
               <span>{timeLabel(post.created_at)}</span>
+              <span className={styles.metaDot} aria-hidden="true">•</span>
+              <span className={styles.visibility}>
+                <Icon name={visibility.icon} size={12} />
+                {visibility.label}
+              </span>
               {isHome ? (
                 <>
                   <span className={styles.metaDot} aria-hidden="true">•</span>
@@ -433,14 +440,8 @@ export function PostCard({
                 key={`${item.url}-${index}`}
                 type="button"
                 className={styles.carouselSlide}
-                aria-label={`Abrir imagen ${index + 1} de ${carousel.length}`}
-                onClick={() =>
-                  openMedia(carousel.map((media) => ({
-                    type: "image" as const,
-                    src: media.url,
-                    alt: `Imagen de ${post.author.display_name}`
-                  })))
-                }
+                aria-label={`Abrir foto ${index + 1} de ${carousel.length}`}
+                onClick={() => navigate(`/p/${post.id}/${index}`)}
               >
                 <MediaFrame
                   src={item.url}
@@ -465,7 +466,7 @@ export function PostCard({
         <button
           type="button"
           className={`${styles.mediaLink} ${styles.mediaLinkImage} ${isHome ? styles.homeMediaLink : ""}`.trim()}
-          aria-label="Ampliar imagen de la publicación"
+          aria-label="Abrir foto de la publicación"
           onClick={handleImageClick}
           onPointerUp={handleMediaPointerUp}
           onDoubleClick={(event) => {
@@ -513,6 +514,13 @@ export function PostCard({
             <Icon name="chat_bubble" size={20} />
             <span>{formatCount(commentsCount)}</span>
           </button>
+          <span
+            className={styles.views}
+            aria-label={`${post.views || 0} ${post.views === 1 ? "visualización" : "visualizaciones"}`}
+          >
+            <Icon name="visibility" size={16} />
+            {formatPhotoCount(post.views || 0)}
+          </span>
         </div>
         <div className={styles.actionGroup}>
           <button

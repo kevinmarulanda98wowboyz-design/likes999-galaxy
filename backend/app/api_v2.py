@@ -50,6 +50,7 @@ from .db import (
     CreditLedger,
     Follow,
     LikeRequest,
+    PhotoView,
     PlatformAudit,
     PostMedia,
     PostMusic,
@@ -723,12 +724,22 @@ def _post_media(session: Session, post_id: int, fallback: str) -> list[dict]:
             "position": int(row.position or 0),
             "width": row.width,
             "height": row.height,
+            "blurhash": row.blurhash or "",
         }
         for row in rows
         if row.url
     ]
     if not items and fallback:
-        items = [{"url": str(fallback), "kind": "image", "position": 0, "width": None, "height": None}]
+        items = [
+            {
+                "url": str(fallback),
+                "kind": "image",
+                "position": 0,
+                "width": None,
+                "height": None,
+                "blurhash": "",
+            }
+        ]
     return items
 
 
@@ -1844,6 +1855,102 @@ def view_post(
         current = session.get(SocialPost, int(post.id))
         return {"views": int(current.view_count or 0) if current else 0, "counted": False}
     return {"views": int(post.view_count or 0), "counted": True}
+
+
+@router.post("/posts/{post_id}/photo-view")
+def view_photo(
+    post_id: int,
+    request: Request,
+    photo_index: int = Query(0, ge=0, le=9, alias="index"),
+    auth: Auth | None = Depends(optional_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Cuenta una apertura por foto, visitante y dia UTC.
+
+    El visor guarda una marca en ``sessionStorage`` por foto para no repetir la
+    llamada durante la misma sesion; el backend vuelve a deduplicar por dia.
+    ``social_posts.view_count`` suma todas las fotos y alimenta el contador del
+    feed; ``views`` es la visita concreta de la foto y ``post_views`` el total.
+    """
+    _limit(request, "photo_view", 240)
+    post = session.get(SocialPost, int(post_id))
+    if post is None or post.deleted_at is not None:
+        raise _error("no_encontrada", "Esa publicacion no existe.", 404)
+    if (post.visibility or "public") == "private" and (
+        auth is None or int(auth.user.id) != int(post.user_id)
+    ):
+        raise _error("no_encontrada", "Esa publicacion no existe.", 404)
+    media_count = int(
+        session.execute(
+            select(func.count(PostMedia.id)).where(
+                PostMedia.post_id == int(post.id),
+                PostMedia.kind == "image",
+            )
+        ).scalar_one()
+        or 0
+    )
+    if media_count == 0 and (post.media_url or "").strip():
+        media_count = 1
+    if photo_index >= media_count:
+        raise _error("no_encontrada", "Esa foto no existe.", 404)
+
+    if auth is not None:
+        viewer_key = f"u:{auth.user.id}"
+        user_id: int | None = int(auth.user.id)
+    else:
+        user_agent = request.headers.get("user-agent", "")
+        digest = hashlib.sha256(
+            f"{_client_ip(request)}|{user_agent}".encode("utf-8")
+        ).hexdigest()[:40]
+        viewer_key = f"a:{digest}"
+        user_id = None
+    day = _utcnow().date()
+    filters = (
+        PhotoView.post_id == int(post.id),
+        PhotoView.photo_index == photo_index,
+    )
+    exists = session.execute(
+        select(PhotoView.id).where(
+            *filters,
+            PhotoView.viewer_key == viewer_key,
+            PhotoView.day == day,
+        )
+    ).scalar_one_or_none()
+    views = int(
+        session.execute(
+            select(func.count(PhotoView.id)).where(*filters)
+        ).scalar_one()
+        or 0
+    )
+    if exists is not None:
+        return {"views": views, "counted": False, "post_views": int(post.view_count or 0)}
+    session.add(
+        PhotoView(
+            post_id=int(post.id),
+            photo_index=photo_index,
+            viewer_key=viewer_key,
+            user_id=user_id,
+            day=day,
+        )
+    )
+    post.view_count = int(post.view_count or 0) + 1
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        views = int(
+            session.execute(
+                select(func.count(PhotoView.id)).where(*filters)
+            ).scalar_one()
+            or 0
+        )
+        current = session.get(SocialPost, int(post.id))
+        return {
+            "views": views,
+            "counted": False,
+            "post_views": int(current.view_count or 0) if current else 0,
+        }
+    return {"views": views + 1, "counted": True, "post_views": int(post.view_count or 0)}
 
 
 @router.post("/posts", status_code=201)

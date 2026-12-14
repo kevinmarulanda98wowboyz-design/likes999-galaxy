@@ -6,6 +6,7 @@ import { useToast } from "../../lib/toast";
 import { GriidAppShell, GriidAvatar } from "../../design-system";
 import { Icon } from "../../components/foundation/Icon";
 import { MusicSheet, type MusicSelection } from "../../features/music/MusicSheet";
+import { blurhashFromFile } from "../../features/photo-viewer/blurhash";
 import {
   addFiles,
   canAddMore,
@@ -146,11 +147,22 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
 
       // Las fotos se suben en el orden elegido: la primera es la portada y el
       // backend guarda ese mismo orden, que es el que pinta el carrusel.
-      const media_urls: Array<{ url: string; width: number | null; height: number | null }> = [];
+      const media_urls: Array<{
+        url: string;
+        width: number | null;
+        height: number | null;
+        blurhash: string;
+      }> = [];
       for (const item of photos) {
         const { url } = await api.uploadImage(item.file);
         const size = await imageSize(item.file);
-        media_urls.push({ url, width: size?.width ?? null, height: size?.height ?? null });
+        const blurhash = await blurhashFromFile(item.file);
+        media_urls.push({
+          url,
+          width: size?.width ?? null,
+          height: size?.height ?? null,
+          blurhash
+        });
       }
       const created = await api.post({
         body: body.trim(),

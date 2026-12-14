@@ -188,7 +188,18 @@ export function CommunityPage() {
           <Link to="/clanes" className={styles.actionCard}><Icon name="shield" size={20} filled /><span><strong>Clanes</strong><small>Descubrir</small></span></Link>
           <Link to="/grupos/crear" className={styles.actionCard}><Icon name="add_circle" size={20} filled /><span><strong>Crear grupo</strong><small>Nuevo espacio</small></span></Link>
           <Link to="/clanes/crear" className={styles.actionCard}><Icon name="add_circle" size={20} filled /><span><strong>Crear clan</strong><small>Nueva escuadra</small></span></Link>
+          <Link to="/comunidad/herramientas" className={styles.actionCard}><Icon name="build" size={20} filled /><span><strong>Herramientas</strong><small>Apps y packs</small></span></Link>
         </section>
+
+        <Link to="/comunidad/herramientas" className={styles.toolsSpotlight}>
+          <span className={styles.toolsSpotlightIcon}><Icon name="build" size={25} /></span>
+          <span className={styles.toolsSpotlightCopy}>
+            <span>Nuevo espacio de la comunidad</span>
+            <strong>Herramientas de la comunidad</strong>
+            <small>Aplicaciones, packs de comandos, sensibilidad y archivos revisados para compartir con otros jugadores.</small>
+          </span>
+          <Icon name="arrow_forward" size={20} className={styles.toolsSpotlightArrow} />
+        </Link>
 
         {loading ? (
           <div className={styles.skeletonGrid} aria-busy="true">

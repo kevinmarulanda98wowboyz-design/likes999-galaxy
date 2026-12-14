@@ -4,6 +4,7 @@ const ROUTE_LOADERS: Record<string, () => Promise<unknown>> = {
   "/": () => import("../features/home/HomePage"),
   "/explorar": () => import("../features/explore/VideoExplorePage"),
   "/comunidad": () => import("../features/community/CommunityPage"),
+  "/comunidad/herramientas": () => import("../features/community-tools/CommunityToolsPage"),
   "/crear": () => import("../features/create/CreateChooserPage"),
   "/planes/vip": () => import("../features/services/ServicesHubPage"),
   "/servicios": () => import("../features/services/ServicesHubPage"),

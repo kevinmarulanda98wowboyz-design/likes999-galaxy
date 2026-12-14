@@ -527,6 +527,66 @@ export type SpaceApplication = {
   user: User;
 };
 
+export type CommunityToolCategory =
+  | "apps"
+  | "comandos"
+  | "sensibilidad"
+  | "configuracion"
+  | "mapas"
+  | "otros";
+
+export type CommunityToolAnalysisStatus = "basic_ok" | "pending" | "reported" | "blocked";
+
+export type CommunityTool = {
+  id: number;
+  name: string;
+  description: string;
+  category: CommunityToolCategory;
+  category_label: string;
+  version: string;
+  tags: string[];
+  file_name: string;
+  extension: string;
+  mime_type: string;
+  size_bytes: number;
+  sha256: string;
+  downloads: number;
+  rating: number;
+  rating_count: number;
+  report_count: number;
+  analysis_status: CommunityToolAnalysisStatus;
+  analysis_note: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  author: Partial<User> & { display_name?: string; displayName?: string; avatarUrl?: string };
+  is_owner: boolean;
+  my_rating: number;
+  my_report: boolean;
+  download_url: string;
+};
+
+export type CommunityToolStorage = {
+  used_bytes: number;
+  global_limit_bytes: number;
+  user_used_bytes: number;
+  user_limit_bytes: number;
+  user_files: number;
+  user_max_files: number;
+  user_uploads_today: number;
+  daily_uploads: number;
+  max_file_bytes: number;
+};
+
+export type CommunityToolList = {
+  items: CommunityTool[];
+  total: number;
+  limit: number;
+  offset: number;
+  categories: Array<{ key: CommunityToolCategory; label: string }>;
+  storage: CommunityToolStorage;
+};
+
 export type Space = {
   id: number;
   kind: SpaceKind;
@@ -1229,6 +1289,24 @@ export const api = {
   setSpaceRole: (id: number, userId: number, role: string) => apiRequest<{ member: SpaceMember }>(`/spaces/${id}/members/${userId}`, json({ role }, "PATCH")),
   kickSpaceMember: (id: number, userId: number) => apiRequest<{ ok: boolean }>(`/spaces/${id}/members/${userId}`, { method: "DELETE" }),
   spaceInvitations: () => apiRequest<{ items: Array<{ application: SpaceApplication; space: Space }> }>("/spaces/invitations"),
+  communityTools: (params: { q?: string; category?: string; sort?: string; mine?: boolean; limit?: number; offset?: number } = {}) => {
+    const query = new URLSearchParams();
+    if (params.q) query.set("q", params.q);
+    if (params.category) query.set("category", params.category);
+    if (params.sort) query.set("sort", params.sort);
+    if (params.mine) query.set("mine", "true");
+    if (params.limit) query.set("limit", String(params.limit));
+    if (params.offset) query.set("offset", String(params.offset));
+    const suffix = query.toString() ? `?${query.toString()}` : "";
+    return apiRequest<CommunityToolList>(`/community-tools${suffix}`);
+  },
+  communityTool: (id: number) => apiRequest<{ tool: CommunityTool; storage: CommunityToolStorage }>(`/community-tools/${id}`),
+  createCommunityTool: (form: FormData) => apiRequest<{ tool: CommunityTool }>("/community-tools", { method: "POST", body: form }),
+  updateCommunityTool: (id: number, body: Record<string, unknown>) => apiRequest<{ tool: CommunityTool }>(`/community-tools/${id}`, json(body, "PATCH")),
+  deleteCommunityTool: (id: number) => apiRequest<{ ok: boolean }>(`/community-tools/${id}`, { method: "DELETE" }),
+  rateCommunityTool: (id: number, score: number) => apiRequest<{ tool: CommunityTool }>(`/community-tools/${id}/rating`, json({ score })),
+  reportCommunityTool: (id: number, reason: string, details = "") => apiRequest<{ already_reported: boolean; tool: CommunityTool }>(`/community-tools/${id}/reports`, json({ reason, details })),
+  communityToolDownloadUrl: (id: number) => `${NATIVE_APP ? BACKEND_ORIGIN : ""}${API_BASE}/community-tools/${id}/download`,
   conversations: (q = "") => {
     const query = q ? `?q=${encodeURIComponent(q)}` : "";
     return apiRequest<{ items: Conversation[] }>(`/conversations${query}`);

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" role="img" aria-labelledby="title desc">
+  <title id="title">Herramientas de la comunidad GRIID</title>
+  <desc id="desc">Portada genérica con rejilla técnica y herramientas de la comunidad.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#080a0b"/>
+      <stop offset=".55" stop-color="#101416"/>
+      <stop offset="1" stop-color="#1c1710"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f2c766"/>
+      <stop offset="1" stop-color="#9b6a1e"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".78" cy=".35" r=".55">
+      <stop offset="0" stop-color="#e8b04b" stop-opacity=".34"/>
+      <stop offset="1" stop-color="#e8b04b" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="56" height="56" patternUnits="userSpaceOnUse">
+      <path d="M56 0H0v56" fill="none" stroke="#e8b04b" stroke-opacity=".11" stroke-width="1"/>
+    </pattern>
+    <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#e8b04b" fill-opacity=".26"/>
+    </pattern>
+    <filter id="blur"><feGaussianBlur stdDeviation="18"/></filter>
+  </defs>
+  <rect width="1600" height="700" fill="url(#bg)"/>
+  <rect width="1600" height="700" fill="url(#grid)"/>
+  <rect x="760" y="0" width="840" height="700" fill="url(#dots)" opacity=".55"/>
+  <rect width="1600" height="700" fill="url(#glow)"/>
+  <g filter="url(#blur)" opacity=".8">
+    <circle cx="1240" cy="250" r="170" fill="#e8b04b" fill-opacity=".1"/>
+    <circle cx="1080" cy="500" r="120" fill="#55d6d0" fill-opacity=".07"/>
+  </g>
+  <g transform="translate(1010 92) rotate(-8)">
+    <circle cx="270" cy="270" r="238" fill="none" stroke="url(#gold)" stroke-opacity=".7" stroke-width="2"/>
+    <circle cx="270" cy="270" r="190" fill="none" stroke="#e8b04b" stroke-opacity=".22" stroke-width="1" stroke-dasharray="5 13"/>
+    <path d="M270 34v472M34 270h472" stroke="#e8b04b" stroke-opacity=".12" stroke-width="1"/>
+    <path d="M95 130l350 280M445 130L95 410" stroke="#e8b04b" stroke-opacity=".1" stroke-width="1"/>
+  </g>
+  <g transform="translate(1110 190)" fill="none" stroke="url(#gold)" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="0" y="0" width="150" height="150" rx="34" stroke-width="2.5" fill="#0b0e10" fill-opacity=".78"/>
+    <path d="M42 54l-22 21 22 21M108 54l22 21-22 21M89 43L61 107" stroke-width="5"/>
+    <rect x="238" y="-18" width="112" height="112" rx="26" stroke-width="2.5" fill="#0b0e10" fill-opacity=".78"/>
+    <path d="M294 20v34M277 37h34M268 62h52" stroke-width="4"/>
+    <rect x="268" y="158" width="128" height="128" rx="30" stroke-width="2.5" fill="#0b0e10" fill-opacity=".78"/>
+    <path d="M332 184l34 19v38l-34 19-34-19v-38zM298 203l34 19 34-19M332 222v38" stroke-width="4"/>
+  </g>
+  <g transform="translate(86 86)" fill="none" stroke="#e8b04b" stroke-opacity=".38">
+    <path d="M0 62h62M0 124h62M0 186h62M0 248h62M0 310h62M0 372h62M0 434h62" stroke-width="1"/>
+    <path d="M62 0v62M124 0v62M186 0v62M248 0v62M310 0v62M372 0v62M434 0v62" stroke-width="1"/>
+    <circle cx="62" cy="62" r="5" fill="#e8b04b" fill-opacity=".5" stroke="none"/>
+    <circle cx="248" cy="186" r="4" fill="#e8b04b" fill-opacity=".4" stroke="none"/>
+  </g>
+  <g transform="translate(92 560)">
+    <rect width="340" height="44" rx="22" fill="#0b0e10" stroke="#e8b04b" stroke-opacity=".26"/>
+    <circle cx="24" cy="22" r="4" fill="#72e0a0"/>
+    <text x="40" y="28" fill="#c8d0d4" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" letter-spacing="2">GRIID / COMMUNITY TOOLS</text>
+  </g>
+</svg>

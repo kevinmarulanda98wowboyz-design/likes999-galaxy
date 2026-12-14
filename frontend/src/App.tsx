@@ -15,6 +15,9 @@ const AdminPage = lazy(() => import("./features/admin/AdminPage").then((m) => ({
 const VideoExplorePage = lazy(() => import("./features/explore/VideoExplorePage").then((m) => ({ default: m.VideoExplorePage })));
 const SearchPage = lazy(() => import("./features/search/SearchPage").then((m) => ({ default: m.SearchPage })));
 const CommunityPage = lazy(() => import("./features/community/CommunityPage").then((m) => ({ default: m.CommunityPage })));
+const CommunityToolsPage = lazy(() => import("./features/community-tools/CommunityToolsPage").then((m) => ({ default: m.CommunityToolsPage })));
+const CommunityToolDetailPage = lazy(() => import("./features/community-tools/CommunityToolDetailPage").then((m) => ({ default: m.CommunityToolDetailPage })));
+const CommunityToolFormPage = lazy(() => import("./features/community-tools/CommunityToolFormPage").then((m) => ({ default: m.CommunityToolFormPage })));
 const CreateChooserPage = lazy(() => import("./features/create/CreateChooserPage").then((m) => ({ default: m.CreateChooserPage })));
 const ProfilePage = lazy(() => import("./features/profile/ProfilePage").then((m) => ({ default: m.ProfilePage })));
 const ProfileConnectionsPage = lazy(() => import("./features/profile/ProfilePage").then((m) => ({ default: m.ProfileConnectionsPage })));
@@ -152,6 +155,10 @@ export default function App() {
 
             <Route index element={<HomePage />} />
             <Route path="comunidad" element={<CommunityPage />} />
+            <Route path="comunidad/herramientas" element={<CommunityToolsPage />} />
+            <Route path="comunidad/herramientas/subir" element={<RequireAuth><CommunityToolFormPage mode="create" /></RequireAuth>} />
+            <Route path="comunidad/herramientas/:id" element={<CommunityToolDetailPage />} />
+            <Route path="comunidad/herramientas/:id/editar" element={<RequireAuth><CommunityToolFormPage mode="edit" /></RequireAuth>} />
             <Route path="comunidad/personas" element={<RedirectWithSearch to="/directorio" />} />
             <Route path="historias" element={<StoriesPage />} />
             <Route path="explorar" element={<VideoExplorePage />} />

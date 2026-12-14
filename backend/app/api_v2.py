@@ -23,8 +23,9 @@ import re
 import secrets
 from dataclasses import dataclass
 from typing import Iterator
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
@@ -44,6 +45,9 @@ from .db import (
     AppNotification,
     ChatMessage,
     CommunitySpace,
+    CommunityTool,
+    CommunityToolRating,
+    CommunityToolReport,
     ContentReport,
     Conversation,
     ConversationParticipant,
@@ -3811,6 +3815,23 @@ class SpaceRoleIn(BaseModel):
     role: str
 
 
+class CommunityToolUpdateIn(BaseModel):
+    name: str | None = None
+    description: str | None = None
+    category: str | None = None
+    version: str | None = None
+    tags: str | None = None
+
+
+class CommunityToolRatingIn(BaseModel):
+    score: int
+
+
+class CommunityToolReportIn(BaseModel):
+    reason: str = "otro"
+    details: str = ""
+
+
 def _space_owner_role(kind: str) -> str:
     return "leader" if kind == "clan" else "owner"
 
@@ -4721,6 +4742,601 @@ def read_space(
     member.last_read_at = _utcnow()
     session.commit()
     return {"ok": True}
+
+# --------------------------------------------------------------------------- #
+# Herramientas de la comunidad
+# --------------------------------------------------------------------------- #
+TOOL_CATEGORIES = ("apps", "comandos", "sensibilidad", "configuracion", "mapas", "otros")
+TOOL_CATEGORY_LABELS = {
+    "apps": "Aplicaciones",
+    "comandos": "Packs de comandos",
+    "sensibilidad": "Sensibilidad",
+    "configuracion": "Configuración",
+    "mapas": "Mapas y recursos",
+    "otros": "Otras herramientas",
+}
+TOOL_REPORT_REASONS = {"malware", "spam", "copyright", "roto", "otro"}
+
+
+def _tool_clean_name(raw: object, *, limit: int = 120, label: str = "El nombre") -> str:
+    text = " ".join(str(raw or "").split()).strip()
+    if not text:
+        raise _error("vacio", f"{label} no puede estar vacío.", 422)
+    if len(text) > limit:
+        raise _error("largo", f"{label} no puede pasar de {limit} caracteres.", 422)
+    blocked = moderation.screen_name(text)
+    if blocked is not None:
+        raise _error(blocked, moderation.BLOCK_MESSAGES[blocked], 422)
+    return text
+
+
+def _tool_clean_description(raw: object, *, limit: int = 2000) -> str:
+    text = str(raw or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not text:
+        return ""
+    if len(text) > limit:
+        raise _error("largo", f"La descripción no puede pasar de {limit} caracteres.", 422)
+    blocked = moderation.enforce(text)
+    if blocked is not None:
+        raise _error(blocked, moderation.BLOCK_MESSAGES[blocked], 422)
+    return text
+
+
+def _tool_clean_tags(raw: object) -> str:
+    values: list[str] = []
+    for part in str(raw or "").split(","):
+        value = " ".join(part.split()).strip()
+        if not value:
+            continue
+        if len(value) > 24:
+            raise _error("largo", "Cada etiqueta puede tener máximo 24 caracteres.", 422)
+        blocked = moderation.screen_name(value)
+        if blocked is not None:
+            raise _error(blocked, moderation.BLOCK_MESSAGES[blocked], 422)
+        if value.lower() not in {item.lower() for item in values}:
+            values.append(value)
+    if len(values) > 6:
+        raise _error("largo", "Puedes usar hasta 6 etiquetas.", 422)
+    return ",".join(values)
+
+
+def _tool_clean_category(raw: object) -> str:
+    value = str(raw or "otros").strip().lower()
+    if value not in TOOL_CATEGORIES:
+        raise _error("categoria_invalida", "Esa categoría no existe.", 422)
+    return value
+
+
+def _tool_clean_version(raw: object) -> str:
+    return _tool_clean_name(raw, limit=32, label="La versión") if str(raw or "").strip() else ""
+
+
+def _tool_file_name(raw: object, extension: str) -> str:
+    name = str(raw or "").replace("\\", "/").rsplit("/", 1)[-1].strip()
+    return name[:160] or f"herramienta.{extension}"
+
+
+def _tool_storage(session: Session, user_id: int | None) -> dict:
+    active = (CommunityTool.deleted_at.is_(None), CommunityTool.status == "published")
+    used = int(
+        session.scalar(
+            select(func.coalesce(func.sum(CommunityTool.size_bytes), 0)).where(*active)
+        )
+        or 0
+    )
+    user_used = 0
+    user_files = 0
+    user_today = 0
+    if user_id:
+        user_used = int(
+            session.scalar(
+                select(func.coalesce(func.sum(CommunityTool.size_bytes), 0)).where(
+                    *active, CommunityTool.user_id == int(user_id)
+                )
+            )
+            or 0
+        )
+        user_files = int(
+            session.scalar(
+                select(func.count()).select_from(CommunityTool).where(
+                    *active, CommunityTool.user_id == int(user_id)
+                )
+            )
+            or 0
+        )
+        user_today = int(
+            session.scalar(
+                select(func.count()).select_from(CommunityTool).where(
+                    *active,
+                    CommunityTool.user_id == int(user_id),
+                    CommunityTool.created_at >= _utcnow() - dt.timedelta(days=1),
+                )
+            )
+            or 0
+        )
+    return {
+        "used_bytes": used,
+        "global_limit_bytes": settings.tool_global_quota_bytes,
+        "user_used_bytes": user_used,
+        "user_limit_bytes": settings.tool_user_quota_bytes,
+        "user_files": user_files,
+        "user_max_files": settings.tool_user_max_files,
+        "user_uploads_today": user_today,
+        "daily_uploads": settings.tool_daily_uploads,
+        "max_file_bytes": settings.tool_max_bytes,
+    }
+
+
+def _tool_quota_check(session: Session, user_id: int, incoming: int) -> None:
+    storage = _tool_storage(session, user_id)
+    if storage["user_files"] >= settings.tool_user_max_files:
+        raise _error(
+            "limite_archivos",
+            f"Puedes tener hasta {settings.tool_user_max_files} herramientas publicadas.",
+            422,
+        )
+    if storage["user_uploads_today"] >= settings.tool_daily_uploads:
+        raise _error(
+            "limite_diario",
+            f"Has alcanzado el límite de {settings.tool_daily_uploads} subidas por día.",
+            429,
+        )
+    if storage["user_used_bytes"] + incoming > settings.tool_user_quota_bytes:
+        raise _error(
+            "cuota_usuario",
+            "No tienes espacio suficiente. Borra una herramienta antigua o pide ampliación.",
+            422,
+        )
+    if storage["used_bytes"] + incoming > settings.tool_global_quota_bytes:
+        raise _error(
+            "cuota_global",
+            "El almacenamiento de herramientas está lleno. Inténtalo más tarde.",
+            503,
+        )
+
+
+def _tool_payload(
+    session: Session,
+    tool: CommunityTool,
+    *,
+    viewer_id: int | None = None,
+    include_personal: bool = False,
+) -> dict:
+    my_rating = 0
+    my_report = False
+    if include_personal and viewer_id:
+        rating = session.scalar(
+            select(CommunityToolRating).where(
+                CommunityToolRating.tool_id == int(tool.id),
+                CommunityToolRating.user_id == int(viewer_id),
+            )
+        )
+        if rating is not None:
+            my_rating = int(rating.score)
+        my_report = bool(
+            session.scalar(
+                select(CommunityToolReport.id).where(
+                    CommunityToolReport.tool_id == int(tool.id),
+                    CommunityToolReport.user_id == int(viewer_id),
+                )
+            )
+        )
+    return {
+        "id": int(tool.id),
+        "name": tool.name,
+        "description": tool.description or "",
+        "category": tool.category,
+        "category_label": TOOL_CATEGORY_LABELS.get(tool.category, "Otras herramientas"),
+        "version": tool.version or "",
+        "tags": [tag for tag in (tool.tags or "").split(",") if tag],
+        "file_name": tool.file_name or "",
+        "extension": tool.extension or "",
+        "mime_type": tool.mime_type or "application/octet-stream",
+        "size_bytes": int(tool.size_bytes or 0),
+        "sha256": tool.sha256 or "",
+        "downloads": int(tool.download_count or 0),
+        "rating": round((tool.rating_sum or 0) / tool.rating_count, 1) if tool.rating_count else 0,
+        "rating_count": int(tool.rating_count or 0),
+        "report_count": int(tool.report_count or 0),
+        "analysis_status": tool.analysis_status,
+        "analysis_note": tool.analysis_note or "",
+        "status": tool.status,
+        "created_at": _iso(tool.created_at),
+        "updated_at": _iso(tool.updated_at),
+        "author": _actor_card(session, int(tool.user_id)),
+        "is_owner": bool(viewer_id and int(tool.user_id) == int(viewer_id)),
+        "my_rating": my_rating,
+        "my_report": my_report,
+        "download_url": f"/api/v2/community-tools/{int(tool.id)}/download",
+    }
+
+
+def _tool_or_404(session: Session, tool_id: int) -> CommunityTool:
+    tool = session.get(CommunityTool, int(tool_id))
+    if tool is None or tool.deleted_at is not None or tool.status != "published":
+        raise _error("no_encontrada", "Esa herramienta no existe o ya no está publicada.", 404)
+    return tool
+
+
+async def _read_tool_upload(file: UploadFile) -> bytes:
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(1024 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > settings.tool_max_bytes:
+            raise _error(
+                "demasiado_grande",
+                f"El archivo supera {settings.tool_max_bytes // (1024 * 1024)} MB.",
+                413,
+            )
+        chunks.append(chunk)
+    if total == 0:
+        raise _error("vacio", "El archivo llegó vacío.", 422)
+    return b"".join(chunks)
+
+
+@router.get("/community-tools")
+def list_community_tools(
+    request: Request,
+    q: str = "",
+    category: str = "",
+    sort: str = "recent",
+    mine: bool = False,
+    limit: int = 50,
+    offset: int = 0,
+    session: Session = Depends(get_session),
+) -> dict:
+    auth = optional_user(request, session)
+    viewer = auth.user if auth else None
+    if mine and viewer is None:
+        raise _error("sin_sesion", "Inicia sesión para ver tus herramientas.", 401)
+    conditions = [
+        CommunityTool.deleted_at.is_(None),
+        CommunityTool.status == "published",
+    ]
+    if category:
+        conditions.append(CommunityTool.category == _tool_clean_category(category))
+    if mine and viewer is not None:
+        conditions.append(CommunityTool.user_id == int(viewer.id))
+    term = " ".join(q.split()).strip()[:80]
+    if term:
+        like = f"%{term}%"
+        conditions.append(
+            or_(
+                CommunityTool.name.ilike(like),
+                CommunityTool.description.ilike(like),
+                CommunityTool.tags.ilike(like),
+                CommunityTool.version.ilike(like),
+            )
+        )
+    total = int(
+        session.scalar(
+            select(func.count()).select_from(CommunityTool).where(*conditions)
+        )
+        or 0
+    )
+    limit = max(1, min(int(limit), 60))
+    offset = max(0, int(offset))
+    if sort == "downloads":
+        order = (CommunityTool.download_count.desc(), CommunityTool.created_at.desc())
+    elif sort == "rating":
+        rating_expr = func.coalesce(
+            CommunityTool.rating_sum * 1.0 / func.nullif(CommunityTool.rating_count, 0), 0
+        )
+        order = (
+            rating_expr.desc(),
+            CommunityTool.rating_count.desc(),
+            CommunityTool.created_at.desc(),
+        )
+    elif sort == "oldest":
+        order = (CommunityTool.created_at.asc(), CommunityTool.id.asc())
+    else:
+        order = (CommunityTool.created_at.desc(), CommunityTool.id.desc())
+    rows = session.scalars(
+        select(CommunityTool)
+        .where(*conditions)
+        .order_by(*order)
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    return {
+        "items": [
+            _tool_payload(session, tool, viewer_id=viewer.id if viewer else None)
+            for tool in rows
+        ],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "categories": [
+            {"key": key, "label": TOOL_CATEGORY_LABELS[key]} for key in TOOL_CATEGORIES
+        ],
+        "storage": _tool_storage(session, viewer.id if viewer else None),
+    }
+
+
+@router.get("/community-tools/{tool_id}")
+def get_community_tool(
+    tool_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    tool = _tool_or_404(session, tool_id)
+    auth = optional_user(request, session)
+    viewer = auth.user if auth else None
+    return {
+        "tool": _tool_payload(
+            session,
+            tool,
+            viewer_id=viewer.id if viewer else None,
+            include_personal=True,
+        ),
+        "storage": _tool_storage(session, viewer.id if viewer else None),
+    }
+
+
+@router.post("/community-tools", status_code=201)
+async def create_community_tool(
+    request: Request,
+    file: UploadFile = File(...),
+    name: str = Form(...),
+    description: str = Form(""),
+    category: str = Form("otros"),
+    version: str = Form(""),
+    tags: str = Form(""),
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "tool_upload", 10)
+    data = await _read_tool_upload(file)
+    clean_name = _tool_clean_name(name)
+    clean_description = _tool_clean_description(description)
+    clean_category = _tool_clean_category(category)
+    clean_version = _tool_clean_version(version)
+    clean_tags = _tool_clean_tags(tags)
+    raw_name = file.filename or ""
+    try:
+        uploads.analyze_tool(data, raw_name=raw_name)
+    except uploads.UploadError as exc:
+        raise _error(exc.code, exc.message, 422) from exc
+
+    begin_immediate(session)
+    try:
+        _tool_quota_check(session, auth.user.id, len(data))
+        stored = uploads.store_tool(data, raw_name=raw_name)
+    except HTTPException:
+        session.rollback()
+        raise
+    except uploads.StorageError:
+        session.rollback()
+        raise _error("almacenamiento", "No se pudo guardar el archivo.", 503) from None
+    except uploads.UploadError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, 422) from exc
+
+    storage_name, extension, sha256, analysis_status, analysis_note, mime_type = stored
+    tool = CommunityTool(
+        user_id=auth.user.id,
+        name=clean_name,
+        description=clean_description,
+        category=clean_category,
+        version=clean_version,
+        tags=clean_tags,
+        file_name=_tool_file_name(raw_name, extension),
+        storage_name=storage_name,
+        extension=extension,
+        mime_type=mime_type,
+        size_bytes=len(data),
+        sha256=sha256,
+        analysis_status=analysis_status,
+        analysis_note=analysis_note,
+        status="published",
+    )
+    try:
+        session.add(tool)
+        session.flush()
+        _audit(
+            session,
+            actor_id=auth.user.id,
+            action="community_tool.create",
+            target_type="community_tool",
+            target_id=tool.id,
+        )
+        session.commit()
+    except Exception:
+        session.rollback()
+        uploads.delete_tool_file(storage_name)
+        raise
+    return {
+        "tool": _tool_payload(
+            session, tool, viewer_id=auth.user.id, include_personal=True
+        )
+    }
+
+
+@router.patch("/community-tools/{tool_id}")
+def update_community_tool(
+    tool_id: int,
+    payload: CommunityToolUpdateIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    tool = _tool_or_404(session, tool_id)
+    if tool.user_id != auth.user.id and not auth.user.is_moderator:
+        raise _error("no_permitido", "No puedes editar esa herramienta.", 403)
+    fields = payload.model_fields_set
+    if "name" in fields:
+        tool.name = _tool_clean_name(payload.name)
+    if "description" in fields:
+        tool.description = _tool_clean_description(payload.description)
+    if "category" in fields:
+        tool.category = _tool_clean_category(payload.category)
+    if "version" in fields:
+        tool.version = _tool_clean_version(payload.version)
+    if "tags" in fields:
+        tool.tags = _tool_clean_tags(payload.tags)
+    tool.updated_at = _utcnow()
+    _audit(
+        session,
+        actor_id=auth.user.id,
+        action="community_tool.update",
+        target_type="community_tool",
+        target_id=tool.id,
+    )
+    session.commit()
+    return {
+        "tool": _tool_payload(
+            session, tool, viewer_id=auth.user.id, include_personal=True
+        )
+    }
+
+
+@router.delete("/community-tools/{tool_id}")
+def delete_community_tool(
+    tool_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    tool = _tool_or_404(session, tool_id)
+    if tool.user_id != auth.user.id and not auth.user.is_moderator:
+        raise _error("no_permitido", "No puedes borrar esa herramienta.", 403)
+    tool.deleted_at = _utcnow()
+    tool.status = "removed"
+    uploads.delete_tool_file(tool.storage_name)
+    _audit(
+        session,
+        actor_id=auth.user.id,
+        action="community_tool.delete",
+        target_type="community_tool",
+        target_id=tool.id,
+    )
+    session.commit()
+    return {"ok": True}
+
+
+@router.post("/community-tools/{tool_id}/rating")
+def rate_community_tool(
+    tool_id: int,
+    payload: CommunityToolRatingIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    if payload.score < 1 or payload.score > 5:
+        raise _error("puntuacion_invalida", "La puntuación debe estar entre 1 y 5.", 422)
+    begin_immediate(session)
+    tool = _tool_or_404(session, tool_id)
+    existing = session.scalar(
+        select(CommunityToolRating).where(
+            CommunityToolRating.tool_id == tool.id,
+            CommunityToolRating.user_id == auth.user.id,
+        )
+    )
+    if existing is None:
+        session.add(
+            CommunityToolRating(
+                tool_id=tool.id, user_id=auth.user.id, score=int(payload.score)
+            )
+        )
+        tool.rating_count = int(tool.rating_count or 0) + 1
+        tool.rating_sum = int(tool.rating_sum or 0) + int(payload.score)
+    else:
+        tool.rating_sum = (
+            int(tool.rating_sum or 0) - int(existing.score) + int(payload.score)
+        )
+        existing.score = int(payload.score)
+        existing.updated_at = _utcnow()
+    session.commit()
+    return {
+        "tool": _tool_payload(
+            session, tool, viewer_id=auth.user.id, include_personal=True
+        )
+    }
+
+
+@router.post("/community-tools/{tool_id}/reports")
+def report_community_tool(
+    tool_id: int,
+    payload: CommunityToolReportIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    reason = str(payload.reason or "otro").strip().lower()
+    if reason not in TOOL_REPORT_REASONS:
+        raise _error("motivo_invalido", "Ese motivo de reporte no existe.", 422)
+    details = _tool_clean_description(payload.details, limit=500)
+    begin_immediate(session)
+    tool = _tool_or_404(session, tool_id)
+    existing = session.scalar(
+        select(CommunityToolReport).where(
+            CommunityToolReport.tool_id == tool.id,
+            CommunityToolReport.user_id == auth.user.id,
+        )
+    )
+    if existing is not None:
+        return {
+            "already_reported": True,
+            "tool": _tool_payload(
+                session, tool, viewer_id=auth.user.id, include_personal=True
+            ),
+        }
+    session.add(
+        CommunityToolReport(
+            tool_id=tool.id,
+            user_id=auth.user.id,
+            reason=reason,
+            details=details,
+        )
+    )
+    tool.report_count = int(tool.report_count or 0) + 1
+    if tool.report_count >= 3 and tool.analysis_status != "blocked":
+        tool.analysis_status = "reported"
+        tool.analysis_note = (
+            "Varios usuarios reportaron esta herramienta. Revísala antes de usarla."
+        )
+    _audit(
+        session,
+        actor_id=auth.user.id,
+        action="community_tool.report",
+        target_type="community_tool",
+        target_id=tool.id,
+        detail=reason,
+    )
+    session.commit()
+    return {
+        "already_reported": False,
+        "tool": _tool_payload(
+            session, tool, viewer_id=auth.user.id, include_personal=True
+        ),
+    }
+
+
+@router.get("/community-tools/{tool_id}/download")
+def download_community_tool(
+    tool_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> FileResponse:
+    _limit(request, "tool_download", 60)
+    tool = _tool_or_404(session, tool_id)
+    if tool.analysis_status == "blocked":
+        raise _error("bloqueada", "Esta herramienta está bloqueada y no se puede descargar.", 423)
+    path = uploads.tool_file_path(tool.storage_name)
+    if path is None or not path.is_file():
+        raise _error("no_encontrada", "El archivo ya no está disponible.", 404)
+    tool.download_count = int(tool.download_count or 0) + 1
+    session.commit()
+    return FileResponse(
+        path,
+        media_type="application/octet-stream",
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(tool.file_name or 'herramienta')}",
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
 
 # --------------------------------------------------------------------------- #
 # Tournaments

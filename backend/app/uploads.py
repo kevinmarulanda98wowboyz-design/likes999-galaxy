@@ -15,10 +15,12 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import io
 import logging
 import os
 import re
 import secrets
+import zipfile
 from pathlib import Path
 
 from .config import settings
@@ -513,3 +515,298 @@ def store_video(data: bytes, *, raw_name: str, upload_dir: Path) -> str:
 
     filename = f"{safe_stem(raw_name)}-{secrets.token_hex(8)}.{kind}"
     return _save(data, filename=filename, upload_dir=upload_dir)
+
+
+# --------------------------------------------------------------------------- #
+# Herramientas de la comunidad
+# --------------------------------------------------------------------------- #
+#: Formatos aceptados. No se aceptan ejecutables directos: las apps Android
+#: viajan como APK (un ZIP) y los packs como ZIP. Los archivos de configuracion
+#: y sensibilidad son texto o binarios acotados.
+TOOL_ALLOWED_EXTENSIONS = frozenset(
+    {
+        "apk",
+        "zip",
+        "rar",
+        "7z",
+        "cfg",
+        "ini",
+        "txt",
+        "json",
+        "csv",
+        "xml",
+        "sens",
+        "lua",
+        "bin",
+        "dat",
+        "pak",
+        "obb",
+        "md",
+    }
+)
+
+#: Contenedores que se pueden abrir y revisar sin ejecutar nada.
+TOOL_ZIP_EXTENSIONS = frozenset({"apk", "zip"})
+
+#: Contenedores que no se pueden inspeccionar con la biblioteca estandar.
+TOOL_UNSCANNED_ARCHIVES = frozenset({"rar", "7z"})
+
+#: Extensiones que no deberian viajar dentro de un pack de la comunidad. Un
+#: ZIP con un .exe/.bat/.ps1 no es una configuracion: es una via de ejecucion.
+TOOL_SUSPICIOUS_EXTENSIONS = frozenset(
+    {
+        "exe",
+        "scr",
+        "bat",
+        "cmd",
+        "com",
+        "pif",
+        "lnk",
+        "msi",
+        "ps1",
+        "vbs",
+        "vbe",
+        "js",
+        "jse",
+        "wsf",
+        "wsh",
+        "hta",
+        "dll",
+        "sys",
+        "drv",
+        "jar",
+    }
+)
+
+#: Firmas de ejecutables nativos. Aunque el archivo se llame .cfg, si empieza
+#: por MZ/ELF/Mach-O no se guarda.
+_TOOL_EXECUTABLE_MAGIC = (
+    b"MZ",
+    b"\x7fELF",
+    b"\xca\xfe\xba\xbe",
+    b"\xcf\xfa\xed\xfe",
+    b"\xfe\xed\xfa\xce",
+    b"\xfe\xed\xfa\xcf",
+)
+
+_TOOL_MIME_TYPES = {
+    "apk": "application/vnd.android.package-archive",
+    "zip": "application/zip",
+    "rar": "application/vnd.rar",
+    "7z": "application/x-7z-compressed",
+    "cfg": "text/plain",
+    "ini": "text/plain",
+    "txt": "text/plain",
+    "json": "application/json",
+    "csv": "text/csv",
+    "xml": "application/xml",
+    "sens": "application/octet-stream",
+    "lua": "text/plain",
+    "bin": "application/octet-stream",
+    "dat": "application/octet-stream",
+    "pak": "application/octet-stream",
+    "obb": "application/octet-stream",
+    "md": "text/markdown",
+}
+
+#: Un ZIP de 500 MB descomprimido ya es demasiado para una herramienta movil.
+MAX_TOOL_UNCOMPRESSED_BYTES = 500 * 1024 * 1024
+MAX_TOOL_ZIP_ENTRIES = 5000
+MAX_TOOL_ZIP_RATIO = 200
+
+
+def _tool_uploads_path(raw: str | None, public_dir: Path) -> Path:
+    value = (raw or "").strip()
+    if not value:
+        return (public_dir.parent / "community-tools").resolve()
+    path = Path(value)
+    if not path.is_absolute():
+        raise UploadConfigError(
+            "LIKES999_TOOL_UPLOADS_DIR debe ser una ruta absoluta."
+        )
+    path = path.resolve()
+    try:
+        path.relative_to(public_dir.resolve())
+    except ValueError:
+        return path
+    raise UploadConfigError(
+        "LIKES999_TOOL_UPLOADS_DIR no puede estar dentro de "
+        "LIKES999_UPLOADS_DIR: el directorio publico no debe servir herramientas."
+    )
+
+
+def ensure_tool_uploads_dir() -> Path:
+    """Crea el directorio privado de herramientas con permisos 0700."""
+    path = TOOL_UPLOADS_DIR
+    if not path.is_absolute():
+        raise UploadConfigError(
+            "LIKES999_TOOL_UPLOADS_DIR debe ser una ruta absoluta."
+        )
+    try:
+        path.relative_to(UPLOADS_DIR.resolve())
+    except ValueError:
+        prepared = _prepare_uploads_dir(path)
+        try:
+            os.chmod(prepared, 0o700)
+        except OSError as exc:
+            raise UploadConfigError(
+                f"No se pudo restringir el directorio de herramientas {prepared}: {exc}"
+            ) from exc
+        return prepared
+    raise UploadConfigError(
+        "El directorio de herramientas no puede estar dentro del publico."
+    )
+
+
+#: Ruta privada compartida por el arranque y la API. Las descargas se sirven
+#: con ``FileResponse`` desde un endpoint, nunca por ``/static``.
+TOOL_UPLOADS_DIR = _tool_uploads_path(settings.tool_uploads_dir, UPLOADS_DIR)
+
+
+def tool_file_path(storage_name: str) -> Path | None:
+    return _safe_child(TOOL_UPLOADS_DIR, storage_name)
+
+
+def delete_tool_file(storage_name: str) -> None:
+    path = tool_file_path(storage_name)
+    if path is None:
+        return
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        logger.warning("No se pudo borrar el archivo de herramienta (%s).", storage_name)
+
+
+def tool_mime_type(extension: str) -> str:
+    return _TOOL_MIME_TYPES.get(extension.lower().lstrip("."), "application/octet-stream")
+
+
+def _tool_extension(raw_name: str) -> str:
+    name = Path(raw_name or "").name.lower()
+    if "." not in name:
+        return ""
+    extension = name.rsplit(".", 1)[1]
+    return extension if re.fullmatch(r"[a-z0-9]{1,8}", extension) else ""
+
+
+def _zip_entry_is_suspicious(name: str) -> bool:
+    normalised = name.replace("\\", "/").lstrip("/")
+    if not normalised or ".." in normalised.split("/"):
+        return True
+    extension = _tool_extension(normalised)
+    return extension in TOOL_SUSPICIOUS_EXTENSIONS
+
+
+def analyze_tool(data: bytes, *, raw_name: str) -> tuple[str, str, str]:
+    """Valida firma, extension y contenido basico de una herramienta.
+
+    Devuelve ``(extension, analysis_status, analysis_note)``. No es un
+    antivirus: no ejecuta el archivo ni consulta firmas externas. Rechaza
+    ejecutables directos y archivos ZIP/APK con rutas peligrosas o ejecutables
+    dentro. Los RAR/7Z no se pueden abrir con la biblioteca estandar, asi que
+    quedan en ``pending`` y la comunidad puede reportarlos.
+    """
+    if not data:
+        raise UploadError("vacio", "El archivo llego vacio.")
+    extension = _tool_extension(raw_name)
+    if extension not in TOOL_ALLOWED_EXTENSIONS:
+        allowed = ", ".join(sorted(TOOL_ALLOWED_EXTENSIONS))
+        raise UploadError(
+            "tipo_no_permitido",
+            f"Formato no permitido. Formatos aceptados: {allowed}.",
+        )
+    if len(data) > settings.tool_max_bytes:
+        raise UploadError(
+            "demasiado_grande",
+            f"El archivo supera {settings.tool_max_bytes // (1024 * 1024)} MB.",
+        )
+    if any(data.startswith(signature) for signature in _TOOL_EXECUTABLE_MAGIC):
+        raise UploadError(
+            "ejecutable_no_permitido",
+            "El archivo parece un ejecutable. Comprime la herramienta en ZIP o sube un APK.",
+        )
+
+    if extension in TOOL_ZIP_EXTENSIONS:
+        if not data.startswith((b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")):
+            raise UploadError(
+                "contenido_no_coincide",
+                "El archivo no es un ZIP/APK valido.",
+            )
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                infos = archive.infolist()
+                if len(infos) > MAX_TOOL_ZIP_ENTRIES:
+                    raise UploadError(
+                        "archivo_sospechoso",
+                        "El archivo tiene demasiadas entradas para revisarlo.",
+                    )
+                total = 0
+                for info in infos:
+                    if _zip_entry_is_suspicious(info.filename):
+                        raise UploadError(
+                            "archivo_sospechoso",
+                            "El archivo contiene rutas o ejecutables no permitidos.",
+                        )
+                    total += int(info.file_size)
+                    if total > MAX_TOOL_UNCOMPRESSED_BYTES:
+                        raise UploadError(
+                            "archivo_sospechoso",
+                            "El contenido descomprimido es demasiado grande.",
+                        )
+                    if info.compress_size and info.file_size / info.compress_size > MAX_TOOL_ZIP_RATIO:
+                        raise UploadError(
+                            "archivo_sospechoso",
+                            "El archivo parece un ZIP bomba.",
+                        )
+        except zipfile.BadZipFile as exc:
+            raise UploadError(
+                "contenido_no_coincide",
+                "El archivo no es un ZIP/APK valido.",
+            ) from exc
+        return extension, "basic_ok", "ZIP/APK revisado: rutas y ejecutables basicos."
+
+    if extension in TOOL_UNSCANNED_ARCHIVES:
+        magic = b"Rar!\x1a\x07" if extension == "rar" else b"7z\xbc\xaf\x27\x1c"
+        if not data.startswith(magic):
+            raise UploadError(
+                "contenido_no_coincide",
+                f"El archivo no es un {extension.upper()} valido.",
+            )
+        return (
+            extension,
+            "pending",
+            "Contenedor comprimido no inspeccionado por el servidor. Revisalo antes de usarlo.",
+        )
+
+    return extension, "basic_ok", "Firma, extension y tamano revisados."
+
+
+def store_tool(
+    data: bytes, *, raw_name: str
+) -> tuple[str, str, str, str, str, str]:
+    """Guarda una herramienta validada en el directorio privado.
+
+    Devuelve ``(storage_name, extension, sha256, analysis_status,
+    analysis_note, mime_type)``. El nombre lo genera el servidor; el del
+    cliente solo aporta la extension ya validada.
+    """
+    extension, analysis_status, analysis_note = analyze_tool(data, raw_name=raw_name)
+    filename = f"tool-{secrets.token_hex(16)}.{extension}"
+    _write(data, filename=filename, upload_dir=TOOL_UPLOADS_DIR)
+    target = TOOL_UPLOADS_DIR / filename
+    try:
+        os.chmod(target, 0o600)
+    except OSError as exc:
+        try:
+            target.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise StorageError() from exc
+    return (
+        filename,
+        extension,
+        hashlib.sha256(data).hexdigest(),
+        analysis_status,
+        analysis_note,
+        tool_mime_type(extension),
+    )

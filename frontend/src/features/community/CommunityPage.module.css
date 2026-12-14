@@ -84,6 +84,72 @@
   font-size: var(--griid-fs-body-xs);
 }
 
+.toolsSpotlight {
+  display: flex;
+  align-items: center;
+  gap: var(--griid-space-sm);
+  margin: var(--griid-space-md) var(--griid-margin);
+  padding: 14px;
+  border: 1px solid var(--griid-border-gold);
+  border-radius: var(--griid-radius);
+  background:
+    radial-gradient(circle at 88% 20%, rgba(232, 176, 75, 0.18), transparent 36%),
+    linear-gradient(135deg, rgba(232, 176, 75, 0.1), transparent 60%),
+    var(--griid-surface-container);
+  color: var(--griid-on-surface);
+  text-decoration: none;
+}
+
+.toolsSpotlight:hover {
+  border-color: var(--griid-primary);
+}
+
+.toolsSpotlightIcon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--griid-accent-soft);
+  color: var(--griid-primary);
+}
+
+.toolsSpotlightCopy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.toolsSpotlightCopy > span {
+  color: var(--griid-primary);
+  font-family: var(--griid-font-head);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.toolsSpotlightCopy strong {
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-headline-sm);
+  font-weight: 800;
+}
+
+.toolsSpotlightCopy small {
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-xs);
+  line-height: 1.35;
+}
+
+.toolsSpotlightArrow {
+  flex: 0 0 auto;
+  color: var(--griid-primary);
+}
+
 .section {
   padding: var(--griid-space-md) var(--griid-margin);
   border-bottom: 1px solid var(--griid-divider);
@@ -410,7 +476,7 @@
 
 @media (min-width: 680px) {
   .actions {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
   .spaceGrid {

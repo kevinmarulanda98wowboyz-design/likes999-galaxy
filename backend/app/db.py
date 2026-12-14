@@ -2147,6 +2147,93 @@ class SpaceMessage(Base):
     )
 
 
+class CommunityTool(Base):
+    """Herramienta subida por la comunidad: app, pack, configuracion o sensi.
+
+    El archivo fisico vive en un directorio privado y se sirve solo por el
+    endpoint de descarga. ``storage_name`` es el nombre generado por el
+    servidor; ``file_name`` conserva el nombre original solo para mostrarlo y
+    para el ``Content-Disposition``. ``sha256`` permite verificar integridad.
+    """
+
+    __tablename__ = "community_tools"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120), index=True)
+    description: Mapped[str] = mapped_column(Text, default="")
+    category: Mapped[str] = mapped_column(String(24), default="otros", index=True)
+    version: Mapped[str] = mapped_column(String(32), default="")
+    tags: Mapped[str] = mapped_column(String(200), default="")
+    file_name: Mapped[str] = mapped_column(String(160), default="")
+    storage_name: Mapped[str] = mapped_column(String(80), unique=True, index=True)
+    extension: Mapped[str] = mapped_column(String(8), default="")
+    mime_type: Mapped[str] = mapped_column(String(120), default="application/octet-stream")
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    sha256: Mapped[str] = mapped_column(String(64), index=True)
+    download_count: Mapped[int] = mapped_column(Integer, default=0)
+    rating_count: Mapped[int] = mapped_column(Integer, default=0)
+    rating_sum: Mapped[int] = mapped_column(Integer, default=0)
+    report_count: Mapped[int] = mapped_column(Integer, default=0)
+    analysis_status: Mapped[str] = mapped_column(String(16), default="basic_ok", index=True)
+    analysis_note: Mapped[str] = mapped_column(String(300), default="")
+    status: Mapped[str] = mapped_column(String(16), default="published", index=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
+    )
+    deleted_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    __table_args__ = (
+        Index("ix_community_tools_category_created", "category", "created_at"),
+    )
+
+
+class CommunityToolRating(Base):
+    """Valoracion de 1 a 5 estrellas; una por usuario y herramienta."""
+
+    __tablename__ = "community_tool_ratings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tool_id: Mapped[int] = mapped_column(ForeignKey("community_tools.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    score: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
+    )
+
+    __table_args__ = (
+        UniqueConstraint("tool_id", "user_id", name="uq_community_tool_ratings_tool_user"),
+    )
+
+
+class CommunityToolReport(Base):
+    """Reporte de la comunidad; una herramienta puede acumular varios."""
+
+    __tablename__ = "community_tool_reports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tool_id: Mapped[int] = mapped_column(ForeignKey("community_tools.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    reason: Mapped[str] = mapped_column(String(24), default="otro", index=True)
+    details: Mapped[str] = mapped_column(String(500), default="")
+    status: Mapped[str] = mapped_column(String(16), default="open", index=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+
+    __table_args__ = (
+        UniqueConstraint("tool_id", "user_id", name="uq_community_tool_reports_tool_user"),
+    )
+
+
 class AdminOperator(Base):
     """Cuenta humana con acceso al panel administrativo de GRIID.
 

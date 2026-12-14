@@ -113,6 +113,39 @@ class Settings:
         ).strip()
     )
 
+    #: Directorio privado de archivos de herramientas de la comunidad. Si esta
+    #: vacio se deriva como hermano de ``uploads_dir``. Nunca se sirve como
+    #: estatico: las descargas pasan por la API con cuota y contador.
+    tool_uploads_dir: str = field(
+        default_factory=lambda: os.environ.get(
+            "LIKES999_TOOL_UPLOADS_DIR", ""
+        ).strip()
+    )
+
+    #: Limites de almacenamiento de herramientas. Se expresan en MB para que el
+    #: operador pueda ajustarlos sin tocar el codigo ni reiniciar la logica.
+    tool_max_bytes: int = field(
+        default_factory=lambda: max(1, _env_int("LIKES999_TOOL_MAX_MB", 100))
+        * 1024
+        * 1024
+    )
+    tool_user_quota_bytes: int = field(
+        default_factory=lambda: max(1, _env_int("LIKES999_TOOL_USER_QUOTA_MB", 500))
+        * 1024
+        * 1024
+    )
+    tool_global_quota_bytes: int = field(
+        default_factory=lambda: max(1, _env_int("LIKES999_TOOL_GLOBAL_QUOTA_MB", 2048))
+        * 1024
+        * 1024
+    )
+    tool_user_max_files: int = field(
+        default_factory=lambda: max(1, _env_int("LIKES999_TOOL_USER_MAX_FILES", 25))
+    )
+    tool_daily_uploads: int = field(
+        default_factory=lambda: max(1, _env_int("LIKES999_TOOL_DAILY_UPLOADS", 10))
+    )
+
     #: Secret pepper used to HMAC-hash API keys before storage. Mandatory in
     #: production: without it a database leak would expose keys directly.
     api_key_pepper: str = field(

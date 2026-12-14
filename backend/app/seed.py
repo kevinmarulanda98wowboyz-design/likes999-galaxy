@@ -76,7 +76,7 @@ OFFICIAL_POSTS: tuple[dict[str, str], ...] = (
     },
     {
         "body": "Comunidad GRIID: respeto, cero spam y contenido de Free Fire. Si ves algo que no cumple las normas, usa las herramientas de reporte para que el equipo lo revise.",
-        "media_url": "/v2/assets/stitch/avatar-5.png",
+        "media_url": "/v2/assets/stitch/griid-comunidad-normas.png",
     },
 )
 

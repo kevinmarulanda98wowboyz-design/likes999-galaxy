@@ -329,7 +329,7 @@ function UsersTable({
                   <td>
                     <div className={styles.badges}>
                       <Badge tone={person.muted_until ? "danger" : "green"}>{person.muted_until ? "Silenciado" : "Activo"}</Badge>
-                      {person.is_verified ? <Badge tone="gold">Verificado</Badge> : null}
+                      {person.is_verified ? <Badge tone="blue">Verificado</Badge> : null}
                       {person.is_moderator ? <Badge tone="violet">Staff</Badge> : null}
                     </div>
                   </td>

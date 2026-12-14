@@ -93,7 +93,7 @@ export function PostCard({ post, onChange, onDeleted }: { post: Post; onChange?:
     <article className="card post">
       <div className="post-head">
         <Link to={`/u/${post.author.id}`}><Avatar user={post.author} size={38} /></Link>
-        <div className="post-author"><Link to={`/u/${post.author.id}`}><strong>{post.author.display_name} {post.author.is_verified ? <Badge tone="gold">Verificado</Badge> : null}</strong></Link><small>{userLine(post.author)} · {relative(post.created_at)}</small></div>
+        <div className="post-author"><Link to={`/u/${post.author.id}`}><strong>{post.author.display_name} {post.author.is_verified ? <Badge tone="blue">Verificado</Badge> : null}</strong></Link><small>{userLine(post.author)} · {relative(post.created_at)}</small></div>
         <button type="button" className="icon-btn" onClick={() => setReportOpen(true)} aria-label="Opciones"><Ms name="more_vert" size={18} /></button>
       </div>
       {post.body ? <div className="post-body">{post.body}</div> : null}

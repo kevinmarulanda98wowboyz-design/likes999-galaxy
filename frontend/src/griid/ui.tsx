@@ -15,7 +15,7 @@ export function Button({ children, variant = "primary", size = "md", loading, cl
   return <button className={`btn btn-${variant} btn-${size} ${className}`} disabled={loading || props.disabled} {...props}>{loading ? <span className="spinner" /> : null}{children}</button>;
 }
 
-export function Badge({ children, tone = "" }: { children: ReactNode; tone?: "gold" | "cyan" | "green" | "danger" | "violet" | "" }) {
+export function Badge({ children, tone = "" }: { children: ReactNode; tone?: "gold" | "blue" | "cyan" | "green" | "danger" | "violet" | "" }) {
   return <span className={`badge ${tone ? `badge-${tone}` : ""}`}>{children}</span>;
 }
 

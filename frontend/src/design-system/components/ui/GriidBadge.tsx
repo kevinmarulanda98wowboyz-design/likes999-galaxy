@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import styles from "../../styles/components.module.css";
 
-export type GriidBadgeTone = "neutral" | "gold" | "cyan" | "violet" | "danger";
+export type GriidBadgeTone = "neutral" | "gold" | "blue" | "cyan" | "violet" | "danger";
 
 const TONE_CLASS: Record<GriidBadgeTone, string> = {
   neutral: styles.badgeNeutral,
   gold: styles.badgeGold,
+  blue: styles.badgeBlue,
   cyan: styles.badgeCyan,
   violet: styles.badgeViolet,
   danger: styles.badgeDanger

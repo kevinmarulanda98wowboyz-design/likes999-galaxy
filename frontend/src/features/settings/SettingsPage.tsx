@@ -333,7 +333,7 @@ export function SettingsPage() {
               <strong>{user.is_verified ? "Cuenta verificada" : "Cuenta sin verificación"}</strong>
               <small>{user.is_verified ? "Tu cuenta ya muestra el sello de GRIID." : "La verificación la concede el equipo de GRIID desde administración."}</small>
             </span>
-            <GriidBadge tone={user.is_verified ? "gold" : "neutral"}>{user.is_verified ? "Activa" : "Pendiente"}</GriidBadge>
+            <GriidBadge tone={user.is_verified ? "blue" : "neutral"}>{user.is_verified ? "Activa" : "Pendiente"}</GriidBadge>
           </div>
         </Section>
 

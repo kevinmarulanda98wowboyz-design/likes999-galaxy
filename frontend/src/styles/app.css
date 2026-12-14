@@ -321,7 +321,7 @@ h3 { font-size: 1.05rem; }
 .post-author { display: flex; flex-direction: column; min-width: 0; }
 .post-name { display: inline-flex; align-items: center; gap: 5px; font-size: .84rem; font-weight: 800; }
 .post-name:hover { color: #e8b04b; }
-.verified { color: var(--accent-2); }
+.verified { color: var(--griid-verified); }
 .post-author > span { color: var(--muted-2); font-size: .68rem; }
 .post-menu-wrap { position: relative; margin-left: auto; }
 .mini-menu { position: absolute; right: 0; top: 38px; z-index: 5; width: 170px; padding: 5px; border: 1px solid var(--line); border-radius: 10px; background: #171b24; box-shadow: var(--shadow); }

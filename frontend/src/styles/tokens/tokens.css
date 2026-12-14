@@ -143,6 +143,9 @@
   --griid-bottom-nav-height: var(--tabbar-h);
   --griid-cover-ratio: 12 / 5;
   --griid-reaction-blue: #2d8cff;
+  --griid-verified: #2d8cff;
+  --griid-verified-soft: rgba(45, 140, 255, 0.14);
+  --griid-verified-border: rgba(45, 140, 255, 0.34);
   --griid-on-reaction: #ffffff;
   --griid-status-bar-height: 28px;
   --griid-safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -210,6 +213,9 @@ html {
   --griid-warning: #b45309;
   --griid-danger: #b91c1c;
   --griid-reaction-blue: #1877f2;
+  --griid-verified: #1877f2;
+  --griid-verified-soft: rgba(24, 119, 242, 0.12);
+  --griid-verified-border: rgba(24, 119, 242, 0.3);
   --griid-on-reaction: #ffffff;
   --griid-line: rgba(0, 0, 0, 0.08);
   --griid-line-strong: rgba(0, 0, 0, 0.14);

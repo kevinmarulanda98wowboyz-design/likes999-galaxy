@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import styles from "./Badge.module.css";
 
-export type BadgeTone = "gold" | "green" | "danger" | "neutral" | "violet" | "cyan";
+export type BadgeTone = "gold" | "blue" | "green" | "danger" | "neutral" | "violet" | "cyan";
 
 export function Badge({
   children,

@@ -9,7 +9,7 @@ type ExploreTab = "todo" | "publicaciones" | "videos" | "personas";
 type Scope = "all" | "following" | "official";
 
 function UserCard({ person }: { person: User }) {
-  return <Link to={`/u/${person.id}`} className="card card-pad row"><Avatar user={person} size={44} /><div className="list-main"><strong>{person.display_name} {person.is_verified ? <Badge tone="gold">Verificado</Badge> : null}</strong><small>{userLine(person)} · {person.followers_count || 0} seguidores</small></div><Ms name="chevron_right" className="chev" /></Link>;
+  return <Link to={`/u/${person.id}`} className="card card-pad row"><Avatar user={person} size={44} /><div className="list-main"><strong>{person.display_name} {person.is_verified ? <Badge tone="blue">Verificado</Badge> : null}</strong><small>{userLine(person)} · {person.followers_count || 0} seguidores</small></div><Ms name="chevron_right" className="chev" /></Link>;
 }
 
 function RewardCard({ item }: { item: Reward }) {

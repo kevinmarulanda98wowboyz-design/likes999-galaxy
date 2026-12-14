@@ -294,7 +294,7 @@
 
 .verified {
   flex: 0 0 auto;
-  color: var(--griid-primary);
+  color: var(--griid-verified);
 }
 
 .chevron {

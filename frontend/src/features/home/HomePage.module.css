@@ -180,7 +180,7 @@
 }
 
 .eventKicker {
-  color: var(--griid-tertiary);
+  color: var(--griid-on-media-violet);
   font-family: var(--griid-font-head);
   font-size: var(--griid-fs-label-sm);
   font-weight: 600;
@@ -357,7 +357,7 @@
 
 .quickEyebrow {
   display: block;
-  color: var(--griid-primary);
+  color: var(--griid-secondary);
   font-family: var(--griid-font-head);
   font-size: var(--griid-fs-label-sm);
   font-weight: 700;
@@ -404,7 +404,7 @@
   align-items: center;
   gap: var(--griid-space-sm);
   padding: var(--griid-space-md);
-  border: var(--griid-border-subtle);
+  border: var(--griid-border-violet);
   border-radius: var(--griid-radius);
   background: linear-gradient(135deg, var(--griid-surface-container), var(--griid-surface-low));
   box-shadow: var(--griid-shadow-card);
@@ -535,10 +535,6 @@
 
 :global(:root[data-theme="light"]) .eventBody {
   color: #e5e7eb;
-}
-
-:global(:root[data-theme="light"]) .eventKicker {
-  color: #fbbf24;
 }
 
 /* GRIID 2.0 — inicio continuo: hero y atajos sin tarjetas flotantes. */

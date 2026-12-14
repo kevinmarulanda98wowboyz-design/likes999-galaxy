@@ -747,15 +747,14 @@
   }
 }
 
-/* Permanent Battle Community banner: fixed 16:9 box reserves space (no layout shift); cover-crops without distortion. */
+/* Permanent Battle Community banner: full-bleed within the content column, fixed 16:9. */
 .battleBanner {
   position: relative;
   overflow: hidden;
+  width: calc(100% + 2 * var(--griid-margin));
+  margin-inline: calc(-1 * var(--griid-margin));
   aspect-ratio: 16 / 9;
-  border: 1px solid rgba(230, 193, 105, 0.24);
-  border-radius: var(--griid-radius-lg);
   background: #08090d;
-  box-shadow: 0 18px 44px -32px rgba(0, 0, 0, 0.95);
 }
 
 .battleBannerImg {

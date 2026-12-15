@@ -21,14 +21,14 @@ export const IconMessage = ({ filled = false, size = 24, ...p }: IconProps) => {
         </linearGradient>
       </defs>
       <path
-        d="M12 3.2c-4.9 0-8.8 3.6-8.8 8.1 0 2.5 1.2 4.7 3.1 6.1v3.4l3-1.7c.9.2 1.8.3 2.7.3 4.9 0 8.8-3.6 8.8-8.1S16.9 3.2 12 3.2Z"
+        d="M7 3.5h10A3.5 3.5 0 0 1 20.5 7v6A3.5 3.5 0 0 1 17 16.5h-6l-4.5 3v-3H7A3.5 3.5 0 0 1 3.5 13V7A3.5 3.5 0 0 1 7 3.5Z"
         fill={filled ? `url(#${gradientId})` : "none"}
         stroke={filled ? "none" : "currentColor"}
         strokeWidth="1.5"
         strokeLinejoin="round"
       />
       <path
-        d="M13.5 8.4 9.2 13.3h2.8l-1.5 3.1 4.3-4.9h-2.8l1.5-3.1Z"
+        d="M13.3 6.6 9 11.5h2.8l-1.4 3.1 4.3-4.9h-2.8l1.4-3.1Z"
         fill={filled ? "#fff" : "currentColor"}
         stroke="none"
       />

@@ -24,7 +24,8 @@
 
   /* Burbujas de chat: entrante y saliente se distinguen sin bordes. */
   --griid-chat-bubble-in: #191c20;
-  --griid-chat-bubble-out: #2f353d;
+  --griid-chat-bubble-out: #0866ff;
+  --griid-on-chat-bubble-out: #ffffff;
   --griid-messenger: #2d8cff;
   --griid-messenger-strong: #1a73e8;
 
@@ -200,7 +201,8 @@ html {
   --griid-surface-bright: #ffffff;
 
   --griid-chat-bubble-in: #f0f2f5;
-  --griid-chat-bubble-out: #e4e6eb;
+  --griid-chat-bubble-out: #0866ff;
+  --griid-on-chat-bubble-out: #ffffff;
   --griid-messenger: #1877f2;
   --griid-messenger-strong: #1a73e8;
 

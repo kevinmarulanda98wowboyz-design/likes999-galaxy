@@ -265,6 +265,36 @@
   display: none;
 }
 
+.filters .feedFilter {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--griid-text-muted);
+  font-size: var(--griid-fs-label-sm);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.filters .feedFilter:hover:not(:disabled) {
+  background: transparent;
+  color: var(--griid-on-surface);
+}
+
+.filters .feedFilter[aria-pressed="true"] {
+  border: 0;
+  background: transparent;
+  box-shadow: inset 0 -2px 0 var(--griid-primary);
+  color: var(--griid-primary);
+}
+
+.filters .feedFilter:disabled {
+  color: var(--griid-text-muted);
+  opacity: 0.45;
+}
+
 .feed {
   display: flex;
   flex-direction: column;

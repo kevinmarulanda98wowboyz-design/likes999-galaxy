@@ -13,6 +13,7 @@ import {
 } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
+import { playMessageSound } from "../../lib/messageSound";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { VerifiedMark } from "../../components/foundation/VerifiedMark";
@@ -431,6 +432,8 @@ export function MessagesPage() {
       });
       void queryClient.invalidateQueries({ queryKey: ["conversation", conversationId] });
       void queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      playMessageSound("sent");
+      push("Mensaje enviado", "success");
     } catch (reason) {
       queryClient.setQueryData<ThreadData>(["conversation", conversationId], (current) => {
         if (!current) return current;
@@ -439,7 +442,8 @@ export function MessagesPage() {
           items: current.items.map((item) => item.id === tempId ? { ...item, pending: false, failed: true } : item)
         };
       });
-      push(reason instanceof Error ? reason.message : "No se pudo enviar el mensaje.", "error");
+      playMessageSound("failed");
+      push(errorMessage(reason, "No se pudo enviar el mensaje."), "error");
     } finally {
       setSending(false);
     }
@@ -704,8 +708,11 @@ export function SpaceChatPage() {
         return { ...current, items: [...current.items, result.message] };
       });
       setBody("");
+      playMessageSound("sent");
+      push("Mensaje enviado", "success");
     } catch (reason) {
-      push(reason instanceof Error ? reason.message : "No se pudo enviar el mensaje.", "error");
+      playMessageSound("failed");
+      push(errorMessage(reason, "No se pudo enviar el mensaje."), "error");
     } finally {
       setSending(false);
     }

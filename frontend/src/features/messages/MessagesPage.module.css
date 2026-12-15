@@ -491,7 +491,23 @@
 .bubbleMine {
   border-radius: 14px 4px 14px 14px;
   background: var(--griid-chat-bubble-out);
-  color: var(--griid-on-surface);
+  color: var(--griid-on-chat-bubble-out);
+}
+
+.bubbleMine .time {
+  opacity: 0.88;
+}
+
+.bubbleMine .readMarkSent {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.bubbleMine .readMarkDelivered {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.bubbleMine .readMarkRead {
+  color: #ffffff;
 }
 
 .bubble p {
@@ -1138,7 +1154,11 @@
 .pageChat .groupMessages .bubbleMine {
   border-radius: 10px 10px 3px 10px;
   background: var(--chat-out);
-  color: var(--chat-text);
+  color: var(--griid-on-chat-bubble-out);
+}
+
+.pageChat .groupMessages .bubbleMine .bubbleMeta {
+  color: rgba(255, 255, 255, 0.86);
 }
 
 .pageChat .groupMessages .bubble p {

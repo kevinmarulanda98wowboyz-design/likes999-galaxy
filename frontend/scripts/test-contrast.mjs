@@ -32,6 +32,7 @@ const pairs = [
   ["griid-primary", "griid-surface-container"],
   ["griid-on-primary", "griid-primary"],
   ["griid-on-primary", "griid-primary-container"],
+  ["griid-on-chat-bubble-out", "griid-chat-bubble-out"],
   ["griid-success", "griid-surface"],
   ["griid-warning", "griid-surface"],
   ["griid-danger", "griid-surface"],

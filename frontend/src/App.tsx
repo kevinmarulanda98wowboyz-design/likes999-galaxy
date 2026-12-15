@@ -17,6 +17,7 @@ const AdminPage = lazy(() => import("./features/admin/AdminPage").then((m) => ({
 const VideoExplorePage = lazy(() => import("./features/explore/VideoExplorePage").then((m) => ({ default: m.VideoExplorePage })));
 const SearchPage = lazy(() => import("./features/search/SearchPage").then((m) => ({ default: m.SearchPage })));
 const CommunityPage = lazy(() => import("./features/community/CommunityPage").then((m) => ({ default: m.CommunityPage })));
+const UsersDirectoryPage = lazy(() => import("./features/community/UsersDirectoryPage").then((m) => ({ default: m.UsersDirectoryPage })));
 const CommunityToolsPage = lazy(() => import("./features/community-tools/CommunityToolsPage").then((m) => ({ default: m.CommunityToolsPage })));
 const CommunityToolDetailPage = lazy(() => import("./features/community-tools/CommunityToolDetailPage").then((m) => ({ default: m.CommunityToolDetailPage })));
 const CommunityToolFormPage = lazy(() => import("./features/community-tools/CommunityToolFormPage").then((m) => ({ default: m.CommunityToolFormPage })));
@@ -159,7 +160,7 @@ function isPublicRoute(pathname: string) {
 function BootScreen() {
   return (
     <div className="boot-screen" role="status" aria-live="polite">
-      <img src="/v2/assets/stitch/logo.png" alt="" />
+      <img src="/v2/assets/stitch/griid-mark.png" alt="" />
       <span>Comprobando tu sesión…</span>
     </div>
   );
@@ -247,6 +248,7 @@ export default function App() {
             <Route path="comunidad/herramientas/:id" element={<CommunityToolDetailPage />} />
             <Route path="comunidad/herramientas/:id/editar" element={<RequireAuth><CommunityToolFormPage mode="edit" /></RequireAuth>} />
             <Route path="comunidad/personas" element={<RedirectWithSearch to="/directorio" />} />
+            <Route path="comunidad/usuarios" element={<UsersDirectoryPage />} />
             <Route path="historias" element={<StoriesPage />} />
             <Route path="explorar" element={<VideoExplorePage />} />
             <Route path="explorar/buscar" element={<RedirectWithSearch to="/buscar" />} />
@@ -257,7 +259,7 @@ export default function App() {
             <Route path="u/:id" element={<ProfilePage />} />
             <Route path="u/:id/conexiones" element={<ProfileConnectionsPage />} />
             <Route path="u/:id/trofeos" element={<StitchFrame page="perfil-trofeos" />} />
-            <Route path="directorio" element={<StitchFrame page="directorio" />} />
+            <Route path="directorio" element={<UsersDirectoryPage />} />
             <Route path="directorio/ranking" element={<StitchFrame page="directorio-ranking" />} />
             <Route path="perfil/potenciador" element={<RequireAuth><BoostPage /></RequireAuth>} />
             <Route path="perfil/referidos" element={<StitchFrame page="perfil-referidos" />} />

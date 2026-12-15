@@ -28,7 +28,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import BigInteger, cast, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -2714,7 +2714,10 @@ def leaderboard(
 def directory(
     q: str = Query("", max_length=80),
     verified: bool = False,
+    sort: str = Query("recent", pattern="^(recent|oldest|newest|random)$"),
+    seed: int = Query(0, ge=0, le=999_999),
     limit: int = Query(40, ge=1, le=100),
+    offset: int = Query(0, ge=0),
     session: Session = Depends(get_session),
 ) -> dict:
     stmt = select(User).where(User.is_private.is_(False))
@@ -2731,10 +2734,38 @@ def directory(
         )
     if verified:
         stmt = stmt.where(User.is_verified.is_(True))
+    total = int(
+        session.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
+    )
+    effective_seed = (seed or 1) if sort == "random" else 0
+    order = {
+        "oldest": (User.id.asc(),),
+        "newest": (User.id.desc(),),
+        "random": (
+            (
+                (
+                    (cast(User.id, BigInteger) * cast(User.id, BigInteger))
+                    % 1_000_003
+                )
+                * 1_103_515_245
+                + effective_seed * 1_234_567_891
+            )
+            % 2_147_483_647,
+            User.id.asc(),
+        ),
+        "recent": (User.followers_count.desc(), User.id.asc()),
+    }[sort]
     users = session.execute(
-        stmt.order_by(User.followers_count.desc(), User.id.asc()).limit(limit)
+        stmt.order_by(*order).offset(offset).limit(limit)
     ).scalars().all()
-    return {"items": [_public_user(user) for user in users]}
+    return {
+        "items": [_public_user(user) for user in users],
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+        "sort": sort,
+        "seed": effective_seed,
+    }
 
 
 @router.get("/search")

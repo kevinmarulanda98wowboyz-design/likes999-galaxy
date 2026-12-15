@@ -196,11 +196,12 @@ function FeedFilters({
 }) {
   return (
     <div className={styles.filters} role="group" aria-label="Filtros del feed">
-      <GriidChip selected={value === "all"} onClick={() => onChange("all")}>
+      <GriidChip className={styles.feedFilter} selected={value === "all"} onClick={() => onChange("all")}>
         <Icon name="whatshot" size={16} filled />
         Destacados
       </GriidChip>
       <GriidChip
+        className={styles.feedFilter}
         selected={value === "following"}
         disabled={!canFollow}
         title={canFollow ? "Publicaciones de las cuentas que sigues" : "Inicia sesión para ver Siguiendo"}
@@ -209,7 +210,7 @@ function FeedFilters({
         <Icon name="group" size={16} filled />
         Siguiendo
       </GriidChip>
-      <GriidChip selected={compact} onClick={onCompact}>
+      <GriidChip className={styles.feedFilter} selected={compact} onClick={onCompact}>
         <Icon name="view_stream" size={16} filled={compact} />
         Compacto
       </GriidChip>

@@ -978,3 +978,38 @@ def test_public_profile_stories_are_visible_to_guests_and_other_users(client):
         headers=_headers(viewer["csrf"]),
     )
     assert viewed.status_code == 200, viewed.text
+
+
+def test_directory_sort_search_pagination_and_privacy(client, session):
+    first = _register(client, "directorio-uno@example.com", "ZetaDir Uno")
+    second = _register(client, "directorio-dos@example.com", "ZetaDir Dos")
+    third = _register(client, "directorio-tres@example.com", "ZetaDir Tres")
+    hidden = _register(client, "directorio-privado@example.com", "ZetaDir Privado")
+    hidden_user = session.get(User, hidden["user"]["id"])
+    hidden_user.is_private = True
+    session.commit()
+
+    oldest = client.get("/api/v2/directory?q=ZetaDir&sort=oldest&limit=2&offset=0").json()
+    assert oldest["total"] == 3
+    assert [item["id"] for item in oldest["items"]] == [first["user"]["id"], second["user"]["id"]]
+
+    rest = client.get("/api/v2/directory?q=ZetaDir&sort=oldest&limit=2&offset=2").json()
+    assert [item["id"] for item in rest["items"]] == [third["user"]["id"]]
+
+    newest = client.get("/api/v2/directory?q=ZetaDir&sort=newest&limit=3").json()
+    assert [item["id"] for item in newest["items"]] == [
+        third["user"]["id"],
+        second["user"]["id"],
+        first["user"]["id"],
+    ]
+
+    search = client.get("/api/v2/directory?q=ZetaDir%20Tres&sort=oldest").json()
+    assert [item["id"] for item in search["items"]] == [third["user"]["id"]]
+
+    random_order = client.get("/api/v2/directory?q=ZetaDir&sort=random&seed=42&limit=2").json()
+    random_rest = client.get("/api/v2/directory?q=ZetaDir&sort=random&seed=42&limit=2&offset=2").json()
+    assert random_order["seed"] == 42
+    random_ids = [item["id"] for item in random_order["items"] + random_rest["items"]]
+    assert len(random_ids) == 3
+    assert set(random_ids) == {first["user"]["id"], second["user"]["id"], third["user"]["id"]}
+    assert client.get("/api/v2/directory?sort=invalid").status_code == 422

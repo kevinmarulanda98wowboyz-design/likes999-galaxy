@@ -208,6 +208,7 @@ export function CommunityPage() {
           <Link to="/grupos/crear" className={styles.actionCard}><Icon name="add_circle" size={20} filled /><span><strong>Crear grupo</strong><small>Nuevo espacio</small></span></Link>
           <Link to="/clanes/crear" className={styles.actionCard}><Icon name="add_circle" size={20} filled /><span><strong>Crear clan</strong><small>Nueva escuadra</small></span></Link>
           <Link to="/comunidad/herramientas" className={styles.actionCard}><Icon name="build" size={20} filled /><span><strong>Herramientas</strong><small>Apps y packs</small></span></Link>
+          <Link to="/directorio" className={styles.actionCard}><Icon name="person_search" size={20} filled /><span><strong>Usuarios GRIID</strong><small>Perfiles públicos</small></span></Link>
         </section>
 
         {loading ? (

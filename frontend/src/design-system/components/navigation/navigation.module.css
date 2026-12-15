@@ -185,6 +185,10 @@
   color: var(--griid-messenger);
 }
 
+.messageGlyph {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--griid-messenger) 42%, transparent));
+}
+
 .messageAction:hover {
   background: color-mix(in srgb, var(--griid-messenger) 14%, transparent);
   color: var(--griid-messenger);

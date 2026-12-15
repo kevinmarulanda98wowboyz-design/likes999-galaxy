@@ -1,3 +1,14 @@
+export type DirectorySort = "recent" | "oldest" | "newest" | "random";
+
+export type DirectoryPage = {
+  items: User[];
+  total: number;
+  offset: number;
+  limit: number;
+  sort: DirectorySort;
+  seed?: number;
+};
+
 export type User = {
   id: number;
   email?: string;
@@ -1176,7 +1187,18 @@ export const api = {
   followers: (id: number) => apiRequest<{ items: Array<Partial<User>> }>(`/profiles/${id}/followers`),
   following: (id: number) => apiRequest<{ items: Array<Partial<User>> }>(`/profiles/${id}/following`),
   leaderboard: (metric: string) => apiRequest<{ metric: string; items: Array<{ user: User; score: number; followers: number; likes: number; activity: Record<string, number> }> }>(`/leaderboard?metric=${metric}`),
-  directory: (q = "", verified = false) => apiRequest<{ items: User[] }>(`/directory?q=${encodeURIComponent(q)}&verified=${verified}`),
+  directory: (
+    q = "",
+    verified = false,
+    options: { sort?: DirectorySort; seed?: number; limit?: number; offset?: number } = {}
+  ) => {
+    const params = new URLSearchParams({ q, verified: String(verified) });
+    if (options.sort) params.set("sort", options.sort);
+    if (options.seed !== undefined) params.set("seed", String(options.seed));
+    if (options.limit !== undefined) params.set("limit", String(options.limit));
+    if (options.offset !== undefined) params.set("offset", String(options.offset));
+    return apiRequest<DirectoryPage>(`/directory?${params.toString()}`);
+  },
   search: (q: string) => apiRequest<{ users: User[]; posts: Post[]; rewards: Reward[] }>(`/search?q=${encodeURIComponent(q)}`),
   notifications: () => apiRequest<{ items: Notification[]; unread: number }>("/notifications"),
   seen: () => apiRequest<{ ok: boolean }>("/notifications/seen", { method: "POST" }),

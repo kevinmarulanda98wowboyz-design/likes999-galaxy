@@ -180,7 +180,7 @@
   white-space: nowrap;
 }
 
-.sectionTitle span {
+.sectionTitle > span:last-child {
   color: var(--griid-on-surface-variant);
   font-family: var(--griid-font-head);
   font-size: var(--griid-fs-label-sm);
@@ -474,7 +474,7 @@
 
 @media (min-width: 680px) {
   .actions {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .spaceGrid {

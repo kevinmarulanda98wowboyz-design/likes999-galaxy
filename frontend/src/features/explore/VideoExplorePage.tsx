@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type UIEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type UIEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, avatarFor, type Post } from "../../lib/api";
@@ -43,6 +43,8 @@ type ReelFeedProps = {
   onClearSearch: () => void;
 };
 
+type HeartBurst = { id: number; postId: number; x: number; y: number };
+
 function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch }: ReelFeedProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const videoRefs = useRef<Array<HTMLVideoElement | null>>([]);
@@ -50,7 +52,11 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
   const [muted, setMuted] = useState(true);
   const [local, setLocal] = useState<Record<number, Post>>({});
   const [liking, setLiking] = useState<number | null>(null);
+  const [bursts, setBursts] = useState<HeartBurst[]>([]);
   const viewedRef = useRef(new Set<number>());
+  const tapTimer = useRef<number | null>(null);
+  const burstTimers = useRef<number[]>([]);
+  const lastTap = useRef({ postId: 0, at: 0 });
   const { user } = useSession();
   const { openComments } = useSocial();
   const { push } = useToast();
@@ -59,6 +65,9 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
 
   useEffect(() => {
     setCurrent(0);
+    if (tapTimer.current) window.clearTimeout(tapTimer.current);
+    tapTimer.current = null;
+    lastTap.current = { postId: 0, at: 0 };
     trackRef.current?.scrollTo({ top: 0, behavior: "auto" });
   }, [scope, searching, term]);
 
@@ -97,6 +106,8 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
 
   useEffect(() => () => {
     videoRefs.current.forEach((video) => video?.pause());
+    if (tapTimer.current) window.clearTimeout(tapTimer.current);
+    burstTimers.current.forEach((timer) => window.clearTimeout(timer));
   }, []);
 
   const update = (post: Post) => {
@@ -128,21 +139,14 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
     if (next !== current) setCurrent(next);
   };
 
-  const togglePlay = (index: number) => {
-    const video = videoRefs.current[index];
-    if (!video) return;
-    if (video.paused) void video.play().catch(() => undefined);
-    else video.pause();
-  };
-
-  const toggleLike = async (post: Post) => {
+  const setReaction = async (post: Post, target: "" | "like") => {
     if (!user) {
       push("Inicia sesión para dar me gusta.", "info");
       return;
     }
     if (liking === post.id) return;
     const previous = reactionViewFromPost(post);
-    const target = previous.reaction ? "" : "like";
+    if (previous.reaction === target) return;
     const optimistic = optimisticReaction(previous, target, { label: "Me gusta", tone: "var(--griid-like)" });
     update({ ...post, my_reaction: optimistic.reaction, likes: optimistic.likes, reactions: optimistic.breakdown });
     setLiking(post.id);
@@ -156,6 +160,60 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
     } finally {
       setLiking(null);
     }
+  };
+
+  const toggleLike = (post: Post) => void setReaction(post, post.my_reaction ? "" : "like");
+
+  const burstHeart = (event: MouseEvent<HTMLVideoElement>, post: Post) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const id = Date.now() + Math.random();
+    setBursts((value) => [
+      ...value,
+      { id, postId: post.id, x: event.clientX - rect.left, y: event.clientY - rect.top }
+    ]);
+    const timer = window.setTimeout(() => {
+      setBursts((value) => value.filter((item) => item.id !== id));
+      burstTimers.current = burstTimers.current.filter((item) => item !== timer);
+    }, 720);
+    burstTimers.current.push(timer);
+  };
+
+  const doubleTapLike = (event: MouseEvent<HTMLVideoElement>, post: Post) => {
+    if (tapTimer.current) window.clearTimeout(tapTimer.current);
+    tapTimer.current = null;
+    if (!user) {
+      push("Inicia sesión para dar me gusta.", "info");
+      return;
+    }
+    burstHeart(event, post);
+    if (!post.my_reaction) void setReaction(post, "like");
+  };
+
+  const onVideoTap = (event: MouseEvent<HTMLVideoElement>, index: number, post: Post) => {
+    const now = Date.now();
+    const double = lastTap.current.postId === post.id && now - lastTap.current.at < 300;
+    lastTap.current = { postId: post.id, at: now };
+    const wasMuted = muted;
+    if (wasMuted) setMuted(false);
+
+    if (double) {
+      doubleTapLike(event, post);
+      return;
+    }
+
+    if (tapTimer.current) window.clearTimeout(tapTimer.current);
+    tapTimer.current = window.setTimeout(() => {
+      tapTimer.current = null;
+      const video = videoRefs.current[index];
+      if (!video) return;
+      if (wasMuted) {
+        if (video.paused) void video.play().catch(() => undefined);
+      } else if (video.paused) {
+        void video.play().catch(() => undefined);
+      } else {
+        video.pause();
+      }
+    }, 220);
   };
 
   const share = async (post: Post) => {
@@ -259,9 +317,20 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
                       autoPlay={active}
                       muted={muted}
                       preload={active ? "auto" : Math.abs(index - current) === 1 ? "metadata" : "none"}
-                      onClick={() => togglePlay(index)}
-                      aria-label={`Vídeo de ${authorName(post)}`}
+                      onClick={(event) => onVideoTap(event, index, post)}
+                      aria-label={`Vídeo de ${authorName(post)}. Toca para activar el sonido y doble toque para dar me gusta.`}
                     />
+                    {bursts.filter((burst) => burst.postId === post.id).map((burst) => (
+                      <span
+                        key={burst.id}
+                        className={styles.heartBurst}
+                        style={{ left: burst.x, top: burst.y }}
+                        aria-hidden="true"
+                        data-testid="video-heart-burst"
+                      >
+                        <Icon name="favorite" size={96} filled />
+                      </span>
+                    ))}
                     <div className={styles.topScrim} aria-hidden="true" />
                     <div className={styles.bottomScrim} aria-hidden="true" />
 

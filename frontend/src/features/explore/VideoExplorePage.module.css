@@ -225,6 +225,38 @@
   cursor: pointer;
 }
 
+.heartBurst {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  color: var(--griid-like);
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.5));
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.4);
+  animation: heartBurst 720ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes heartBurst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.3) rotate(-12deg);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.2) rotate(6deg);
+  }
+  55% {
+    opacity: 1;
+    transform: translate(-50%, -55%) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -90%) scale(0.92) rotate(0deg);
+  }
+}
+
 .topScrim,
 .bottomScrim {
   position: absolute;
@@ -428,6 +460,12 @@
 @keyframes reelPulse {
   0%, 100% { opacity: 0.45; }
   50% { opacity: 0.9; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heartBurst {
+    animation-duration: 320ms;
+  }
 }
 
 @media (max-width: 360px) {

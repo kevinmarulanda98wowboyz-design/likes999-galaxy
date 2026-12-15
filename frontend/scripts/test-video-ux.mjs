@@ -32,6 +32,16 @@ test("the add-friend control is absent only from the video player", () => {
   assert.match(source, /GriidAvatar/);
 });
 
+test("tocar el vídeo activa el sonido y el doble toque da me gusta", () => {
+  assert.match(source, /onVideoTap/);
+  assert.match(source, /if \(wasMuted\) setMuted\(false\)/);
+  assert.match(source, /doubleTapLike/);
+  assert.match(source, /data-testid="video-heart-burst"/);
+  assert.match(source, /lastTap\.current\.postId === post\.id/);
+  assert.match(css, /\.heartBurst\s*\{[^}]*pointer-events: none/s);
+  assert.match(css, /@keyframes heartBurst/);
+});
+
 test("playback is muted, inline, preloaded and pauses when the page is hidden", () => {
   assert.match(source, /playsInline/);
   assert.match(source, /autoPlay=\{active\}/);

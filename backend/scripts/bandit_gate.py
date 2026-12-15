@@ -73,6 +73,14 @@ KNOWN_LOW = {
     # login comprueba que haya hash antes de comparar). No es una credencial
     # filtrada, es la ausencia deliberada de una.
     ("B106", "backend/app/accounts.py"),
+    # B105/B106 en garena_link: una URL publica de token, el client_secret
+    # publico del cliente Free Fire 100067 (sobrescribible) y un refresh_token
+    # vacio deliberado; no son credenciales de usuario.
+    ("B105", "backend/app/wire/garena_link.py"),
+    ("B106", "backend/app/wire/garena_link.py"),
+    # B110: marcar la cookie para relink es best-effort; si el vault falla, el
+    # resultado ya es needs_relink y no debe enmascararlo.
+    ("B110", "backend/app/wire/panel.py"),
     # B105 on the task queue is a SQL fragment (``TEXT NOT NULL DEFAULT ''``)
     # detected as a password because of the word "TEXT"; it is schema, not a
     # credential.

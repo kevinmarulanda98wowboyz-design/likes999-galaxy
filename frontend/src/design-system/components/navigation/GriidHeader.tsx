@@ -198,7 +198,7 @@ export function GriidHeader({
             onPointerDown={() => onPrefetch?.("messages")}
             aria-label={unreadMessages > 0 ? `Mensajes, ${unreadMessages} sin leer` : "Mensajes"}
           >
-            <IconMessage size={24} filled={unreadMessages > 0} />
+            <IconMessage size={24} filled />
             {unreadMessages > 0 ? <span className={styles.messageBadge}>{unreadMessages > 99 ? "99+" : unreadMessages}</span> : null}
           </button>
           <button

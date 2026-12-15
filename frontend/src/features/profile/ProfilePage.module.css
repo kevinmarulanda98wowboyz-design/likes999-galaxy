@@ -281,20 +281,28 @@
 }
 
 .bio {
-  max-width: 100%;
-  margin: 5px 0 0;
+  max-width: 34rem;
+  margin: 5px auto 0;
   color: var(--griid-on-surface-variant);
   font-family: var(--griid-font-body);
   font-size: 14px;
   line-height: 19px;
+  text-align: center;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 .bioMuted {
-  margin: 5px 0 0;
+  max-width: 34rem;
+  margin: 5px auto 0;
   color: var(--griid-text-muted);
   font-family: var(--griid-font-body);
   font-size: 14px;
   line-height: 19px;
+  text-align: center;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .pills {

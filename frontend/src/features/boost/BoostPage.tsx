@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, asset, type GarenaPoolOrder, type GarenaPoolOrderStatus } from "../../lib/api";
-import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { FullBleedBanner } from "../../components/foundation/FullBleedBanner";
 import {
@@ -13,7 +12,14 @@ import {
   GriidSkeleton
 } from "../../design-system";
 import styles from "./Boost.module.css";
-import { LikesReceiptCard } from "./LikesReceiptCard";
+import {
+  boostOrderState,
+  boostStateLabel,
+  boostStateTone,
+  capacityMeter,
+  formatBoostNumber
+} from "./boostMath";
+import { LikesReceiptCard, LikesSendingCard } from "./LikesReceiptCard";
 
 function errorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
@@ -26,7 +32,6 @@ function errorMessage(error: unknown): string {
 function GarenaPoolCard() {
   const toast = useToast();
   const queryClient = useQueryClient();
-  const { user } = useSession();
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["garena-pool-status"],
     queryFn: api.garenaPoolStatus,
@@ -42,6 +47,13 @@ function GarenaPoolCard() {
     order: GarenaPoolOrder;
     status: GarenaPoolOrderStatus | null;
   } | null>(null);
+  const [sending, setSending] = useState<string | null>(null);
+  const feedbackRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!sending && !receipt) return;
+    feedbackRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [sending, receipt?.order.order_id]);
 
   useEffect(() => {
     if (!receipt) return;
@@ -74,6 +86,17 @@ function GarenaPoolCard() {
   const cost = Math.max(0, data?.cost ?? 0);
   const balance = Math.max(0, data?.balance ?? 0);
   const canPay = balance >= cost;
+  const activeAccounts = Math.max(0, data?.cuentas_activas ?? data?.cuentas ?? 0);
+  const availableForTarget = Math.max(0, Math.min(maxPerTarget, activeAccounts));
+  const totalCapacity = Math.max(0, data?.capacidad_hoy ?? 0);
+  const perAccountCap = Math.max(0, data?.limite_diario ?? 0);
+  const queued = receipt?.status?.estado === "cola";
+  const state = boostOrderState({ linked, available: availableForTarget, cost, balance, queued });
+  const meter = capacityMeter(availableForTarget, activeAccounts);
+  const eliteAlias =
+    data?.accounts.find((account) => /activo/i.test(account.status))?.alias ??
+    data?.accounts[0]?.alias ??
+    "";
 
   async function vincular() {
     const value = callback.trim();
@@ -126,8 +149,13 @@ function GarenaPoolCard() {
     }
     setBusy(true);
     setError("");
+    setReceipt(null);
+    setSending(target);
     try {
+      const started = Date.now();
       const result = await api.garenaPoolOrder({ uid: target });
+      const wait = Math.max(0, 1100 - (Date.now() - started));
+      if (wait) await new Promise((resolve) => window.setTimeout(resolve, wait));
       setUid("");
       setReceipt({ order: result, status: null });
       await queryClient.invalidateQueries({ queryKey: ["garena-pool-status"] });
@@ -139,6 +167,7 @@ function GarenaPoolCard() {
     } catch (err) {
       setError(errorMessage(err));
     } finally {
+      setSending(null);
       setBusy(false);
     }
   }
@@ -167,65 +196,76 @@ function GarenaPoolCard() {
   }
 
   return (
-    <GriidCard className={styles.card} data-testid="garena-pool-card">
+    <GriidCard
+      className={`${styles.card} ${styles.boostCard} ${linked ? styles.featured : ""}`.trim()}
+      data-testid="garena-pool-card"
+      data-state={state}
+    >
+      {linked ? <span className={styles.flag}>Recomendado</span> : null}
+
       <div className={styles.cardHead}>
         <div>
-          <span className={styles.eyebrow}>Pool de cuentas</span>
+          <span className={styles.eyebrow}>Capacidad de hoy</span>
           <h2>Likes para tu UID</h2>
         </div>
-        <GriidBadge tone={linked ? "gold" : "neutral"}>
-          {linked ? `${data.cuentas_usuario} cuenta(s)` : "Sin vincular"}
-        </GriidBadge>
+        <GriidBadge tone={boostStateTone(state)}>{boostStateLabel(state)}</GriidBadge>
       </div>
-      <p className={styles.hint}>
-        Un like por cuenta y perfil, por día. Tu cuenta no puede recibir sus
-        propios likes.
-      </p>
 
-      <div className={styles.poolSummary}>
-        <div className={styles.poolSummaryItem}>
-          <span>Saldo</span>
-          <strong>{balance} G</strong>
+      <div className={styles.capacityHero}>
+        <div className={styles.capacityNumberRow}>
+          <span className={styles.capacityNumber}>{formatBoostNumber(linked ? availableForTarget : 0)}</span>
+          <span className={styles.capacityUnit}>likes por UID</span>
         </div>
-        <div className={styles.poolSummaryItem}>
+        <span className={styles.meter} aria-hidden="true">
+          {meter.map((on, index) => (
+            <i
+              key={index}
+              data-on={on ? "true" : undefined}
+              data-full={on && index === meter.length - 1 ? "true" : undefined}
+            />
+          ))}
+        </span>
+        <p className={styles.capacityCopy}>
+          {queued && receipt
+            ? `En cola: ${Math.max(0, receipt.order.objetivo - (receipt.status?.entregados ?? 0))} envío(s) pendientes.`
+            : linked
+              ? `${availableForTarget} de ${activeAccounts} cuenta(s) pueden enviar a este UID hoy.`
+              : "Vincula una cuenta de Garena para activar la capacidad."}
+        </p>
+      </div>
+
+      <div className={styles.capacityStats}>
+        <div className={styles.capacityStat}>
           <span>Cuentas activas</span>
-          <strong>{data.cuentas}</strong>
+          <strong>{formatBoostNumber(activeAccounts)}</strong>
+          <small>{perAccountCap ? `${perAccountCap} like(s) por cuenta` : "sin límite declarado"}</small>
         </div>
-        <div className={styles.poolSummaryItem}>
-          <span>Costo por pedido</span>
-          <strong>{cost} G</strong>
+        <div className={styles.capacityStat}>
+          <span>Capacidad total</span>
+          <strong>{formatBoostNumber(totalCapacity)}</strong>
+          <small>likes disponibles hoy</small>
+        </div>
+        <div className={styles.capacityStat}>
+          <span>Saldo</span>
+          <strong>{formatBoostNumber(balance)} G</strong>
+          <small>{cost ? `${formatBoostNumber(cost)} G por pedido` : "sin costo"}</small>
         </div>
       </div>
-
-      {!canPay ? (
-        <p className={styles.poolNotice} role="status">
-          Necesitas {cost} GRIID para pedir. Te faltan {Math.max(0, cost - balance)}.{" "}
-          <Link className={styles.poolLink} to="/wallet">
-            Ver billetera
-          </Link>
-        </p>
-      ) : null}
-
-      {linked ? (
-        <p className={styles.hint}>
-          Cuenta vinculada: {data.uid} ({data.region || "región desconocida"}).
-          {data.sospechosas > 0
-            ? ` ${data.sospechosas} cuenta(s) sospechosa(s) fuera de capacidad.`
-            : ""}
-        </p>
-      ) : null}
 
       {data.accounts.length > 0 ? (
-        <div className={styles.poolAccounts}>
-          {data.accounts.map((account) => (
-            <div key={account.alias} className={styles.poolAccount}>
-              <div className={styles.poolAccountInfo}>
-                <strong>{account.alias}</strong>
-                <span>
-                  UID {account.uid} · nivel {account.nivel ?? "?"} ·{" "}
-                  {account.region || "región desconocida"} · {account.status}
-                </span>
-              </div>
+        <div className={styles.accountsRow} aria-label="Cuentas vinculadas">
+          {data.accounts.map((account, index) => (
+            <article
+              key={account.alias}
+              className={`${styles.accountCard} ${account.alias === eliteAlias ? styles.elite : ""}`.trim()}
+            >
+              {account.alias === eliteAlias ? <span className={styles.accountFlag}>Principal</span> : null}
+              <span className={styles.accountLabel}>{account.alias || `Cuenta ${index + 1}`}</span>
+              <strong className={styles.accountUid}>UID {account.uid}</strong>
+              <span className={styles.accountMeta}>
+                Nivel {account.nivel ?? "?"} · {account.region || "Región desconocida"}
+              </span>
+              <span className={styles.accountMeta}>{account.status}</span>
               <button
                 type="button"
                 className={styles.poolRemove}
@@ -234,13 +274,13 @@ function GarenaPoolCard() {
               >
                 Quitar
               </button>
-            </div>
+            </article>
           ))}
         </div>
       ) : null}
 
       {!linked || showLink ? (
-        <>
+        <div className={styles.linkBlock}>
           <ol className={styles.steps}>
             <li>
               Entra a{" "}
@@ -258,7 +298,7 @@ function GarenaPoolCard() {
           <label className={styles.field}>
             <span>Nombre de la cuenta (opcional)</span>
             <input
-              className={styles.input}
+              className={`${styles.input} ${styles.boostInput}`}
               autoComplete="off"
               placeholder="Ej. cuenta-1"
               value={alias}
@@ -268,7 +308,7 @@ function GarenaPoolCard() {
           <label className={styles.field}>
             <span>URL final de Garena</span>
             <input
-              className={styles.input}
+              className={`${styles.input} ${styles.boostInput}`}
               autoComplete="off"
               spellCheck={false}
               placeholder="Pega la URL final con eat=..."
@@ -281,18 +321,18 @@ function GarenaPoolCard() {
               Vincular cuenta
             </GriidButton>
             {linked ? (
-              <GriidButton variant="ghost" size="sm" onClick={() => setShowLink(false)}>
+              <GriidButton variant="ghost" size="sm" className={styles.boostGhost} onClick={() => setShowLink(false)}>
                 Cancelar
               </GriidButton>
             ) : null}
           </div>
-        </>
+        </div>
       ) : (
-        <>
+        <div className={styles.orderBlock}>
           <label className={styles.field}>
             <span>UID de tu perfil</span>
             <input
-              className={styles.input}
+              className={`${styles.input} ${styles.boostInput}`}
               inputMode="numeric"
               pattern="[0-9]*"
               autoComplete="off"
@@ -305,18 +345,42 @@ function GarenaPoolCard() {
             Se usarán todas las cuentas disponibles para este UID: hasta{" "}
             <strong>{maxPerTarget}</strong> like(s) por {cost} GRIID.
           </p>
-          <GriidButton
-            loading={busy}
-            disabled={!uid.trim() || maxPerTarget < 1 || !canPay}
-            onClick={() => void pedir()}
-          >
-            {canPay ? `Pedir ${maxPerTarget} like(s)` : "Saldo insuficiente"}
-          </GriidButton>
-          <GriidButton variant="ghost" size="sm" onClick={() => setShowLink(true)}>
-            Vincular otra cuenta
-          </GriidButton>
-        </>
+        </div>
       )}
+
+      {linked && !showLink ? (
+        <div className={styles.orderFooter}>
+          <span className={styles.price}>
+            <span className={styles.priceIcon} aria-hidden="true">🪙</span>
+            <strong>{formatBoostNumber(cost)}</strong>
+            <small>GRIID</small>
+          </span>
+          {state === "no-credit" ? (
+            <Link to="/wallet" className={styles.cta}>
+              Recargar GRIID
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className={styles.cta}
+              disabled={!uid.trim() || maxPerTarget < 1 || !canPay || busy || queued}
+              onClick={() => void pedir()}
+            >
+              {state === "sold-out"
+                ? "Sin capacidad hoy"
+                : queued
+                  ? "En cola"
+                  : `Pedir ${maxPerTarget} like(s)`}
+            </button>
+          )}
+        </div>
+      ) : null}
+
+      {linked && !showLink ? (
+        <GriidButton variant="ghost" size="sm" className={styles.boostGhost} onClick={() => setShowLink(true)}>
+          Vincular otra cuenta
+        </GriidButton>
+      ) : null}
 
       {error ? (
         <p className={styles.error} role="alert">
@@ -324,13 +388,13 @@ function GarenaPoolCard() {
         </p>
       ) : null}
 
-      {receipt ? (
-        <LikesReceiptCard
-          userName={user?.display_name || "Jugador"}
-          order={receipt.order}
-          status={receipt.status}
-        />
-      ) : null}
+      <div ref={feedbackRef}>
+        {sending ? <LikesSendingCard targetUid={sending} /> : null}
+
+        {!sending && receipt ? (
+          <LikesReceiptCard order={receipt.order} status={receipt.status} />
+        ) : null}
+      </div>
     </GriidCard>
   );
 }

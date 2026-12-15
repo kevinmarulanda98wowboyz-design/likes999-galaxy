@@ -26,7 +26,9 @@
     "test:stitch-channel": "node --experimental-strip-types --test scripts/test-stitch-channel.mjs",
     "test:economy": "node --experimental-strip-types --test scripts/test-economy.mjs",
     "test:contrast": "node --experimental-strip-types --test scripts/test-contrast.mjs",
-    "test:blurhash": "node --experimental-strip-types --test scripts/test-blurhash.mjs"
+    "test:blurhash": "node --experimental-strip-types --test scripts/test-blurhash.mjs",
+    "test:profile": "node --experimental-strip-types --test scripts/test-profile.mjs",
+    "test:boost": "node --experimental-strip-types --test scripts/test-boost.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.4",

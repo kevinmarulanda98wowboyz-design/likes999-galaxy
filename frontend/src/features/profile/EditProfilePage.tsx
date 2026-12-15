@@ -8,6 +8,7 @@ import { ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { GriidAppShell, GriidAvatar, GriidSkeleton } from "../../design-system";
 import { PhotoFramingEditor, type PhotoFramingKind, type PhotoFramingResult } from "./PhotoFramingEditor";
+import { HANDLE_PATTERN, handleError, normalizeHandleInput } from "./handle";
 import styles from "./ProfilePage.module.css";
 
 type Form = {
@@ -72,17 +73,8 @@ export function EditProfilePage() {
   const handleLocked = Boolean(handleAvailableAt && handleAvailableAt.getTime() > Date.now());
 
   const update = <K extends keyof Form>(key: K, value: Form[K]) => setForm((current) => ({ ...current, [key]: value }));
-  const updateHandle = (value: string) =>
-    update(
-      "handle",
-      value
-        .toLowerCase()
-        .replace(/[^a-z0-9_.]/g, "")
-        .replace(/\.{2,}/g, ".")
-        .replace(/^\.+/, "")
-        .slice(0, 24)
-        .replace(/\.+$/, "")
-    );
+  const updateHandle = (value: string) => update("handle", normalizeHandleInput(value));
+  const handleIssue = handleError(form.handle);
 
   const currentPhoto = (kind: PhotoFramingKind) => {
     const raw = kind === "avatar" ? avatar : cover;
@@ -138,6 +130,10 @@ export function EditProfilePage() {
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (handleIssue) {
+      push(handleIssue, "error");
+      return;
+    }
     if (photoError) {
       push("No se puede guardar: la imagen no se subió. Elige otra o vuelve a intentarlo.", "error");
       return;
@@ -228,15 +224,19 @@ export function EditProfilePage() {
                   onChange={(event) => updateHandle(event.target.value)}
                   maxLength={24}
                   minLength={3}
-                  pattern="[a-z0-9_][a-z0-9_.]{1,22}[a-z0-9_]"
-                  placeholder="tu_usuario"
+                  pattern={HANDLE_PATTERN}
+                  placeholder="ej. soykevinff.98_"
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
                   disabled={handleLocked}
+                  aria-invalid={handleIssue ? true : undefined}
+                  data-testid="handle-input"
                   required
                 />
-                <small className={styles.fieldHint}>Tu @ es único y no es tu correo. Letras minúsculas, números, guion bajo y punto (como TikTok).</small>
+                <small className={styles.fieldHint}>
+                  {handleIssue || "Tu @ es único y no es tu correo. Letras minúsculas, números, guion bajo y punto (como @soykevinff.98_)."}
+                </small>
               </label>
               <label className={styles.field}>
                 <span>Nombre público <small>{form.display_name.length}/40</small></span>

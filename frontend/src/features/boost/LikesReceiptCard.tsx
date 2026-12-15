@@ -5,7 +5,6 @@ import { useToast } from "../../lib/toast";
 import styles from "./Boost.module.css";
 
 type Props = {
-  userName: string;
   order: GarenaPoolOrder;
   status: GarenaPoolOrderStatus | null;
 };
@@ -21,7 +20,32 @@ function measured(value: number | null | undefined): string {
   return value === null || value === undefined ? "no medido" : String(value);
 }
 
-export function LikesReceiptCard({ userName, order, status }: Props) {
+export function LikesSendingCard({ targetUid }: { targetUid: string }) {
+  return (
+    <section className={`${styles.receipt} ${styles.receiptSending}`} data-testid="likes-sending" aria-live="polite">
+      <div className={styles.receiptGlow} aria-hidden="true" />
+      <header className={styles.receiptHead}>
+        <span className={styles.receiptRobot} aria-hidden="true">⏳</span>
+        <div>
+          <span className={styles.receiptKicker}>Solicitud en curso</span>
+          <h2 className={styles.receiptTitle}>Enviando likes...</h2>
+        </div>
+        <span className={`${styles.receiptState} ${styles.receiptStateSending}`.trim()}>ENVIANDO</span>
+      </header>
+
+      <div className={styles.receiptGrid}>
+        <ReceiptRow icon="🆔" label="UID" value={targetUid || "—"} />
+        <ReceiptRow icon="🤖" label="ESTADO" value="Esperando a la API" />
+      </div>
+
+      <p className={styles.receiptFoot}>
+        ⏳ Estamos enviando los likes. La tarjeta con likes antes y después aparecerá cuando la API responda.
+      </p>
+    </section>
+  );
+}
+
+export function LikesReceiptCard({ order, status }: Props) {
   const toast = useToast();
   const entregados = status?.entregados ?? 0;
   const objetivo = status?.objetivo ?? order.objetivo;
@@ -29,23 +53,23 @@ export function LikesReceiptCard({ userName, order, status }: Props) {
   const exitoso = Boolean(status && status.estado === "completado" && entregados > 0);
   const parcial = Boolean(status && status.estado === "parcial" && entregados > 0);
   const sinEntrega = Boolean(status && !pendiente && entregados === 0);
+  const targetUid = status?.target_uid || order.target_uid || "—";
+  const region = status?.region || order.region || "no disponible";
 
   const lines = [
     `🤖 ❤️ LIKES FREE FIRE`,
     ``,
-    `👤 ( USUARIO: ${userName} )`,
-    `💎 ( PLANO: FREE )`,
-    `🏷️ ( NICK: ${status ? "no medido" : "pendiente"} )`,
-    `🆔 ( UID: ${status?.target_uid || order.target_uid || "—"} )`,
-    `🌎 ( REGIÓN: ${status?.region || order.region || "no disponible"} )`,
+    `🆔 ( UID: ${targetUid} )`,
+    `🌎 ( REGIÓN: ${region} )`,
     ``,
     `❤️ ( ANTES: ${measured(status?.likes_before)} )`,
     `➕ ( AGREGADOS: ${status ? String(entregados) : "pendiente"} )`,
     `📈 ( DESPUÉS: ${measured(status?.likes_after)} )`,
     ``,
+    `🎯 ( OBJETIVO: ${objetivo} )`,
     `📨 ( ENVÍOS: ${status ? `${entregados}/${objetivo}` : `0/${objetivo}`} )`,
-    `🎟️ ( DISPONIBLES: ${Math.max(0, objetivo - entregados)} )`,
     `🕛 ( RENUEVA: ${formatCountdown(status?.remaining_seconds)} )`,
+    `🧾 ( PEDIDO: #${order.order_id} )`,
     ``,
     exitoso
       ? `❤️ ( ✅ Likes enviados con éxito. )`
@@ -72,16 +96,13 @@ export function LikesReceiptCard({ userName, order, status }: Props) {
       </header>
 
       <div className={styles.receiptGrid}>
-        <ReceiptRow icon="👤" label="USUARIO" value={userName} />
-        <ReceiptRow icon="💎" label="PLANO" value="FREE" />
-        <ReceiptRow icon="🏷️" label="NICK" value={status ? "no medido" : "pendiente"} />
-        <ReceiptRow icon="🆔" label="UID" value={status?.target_uid || order.target_uid || "—"} />
-        <ReceiptRow icon="🌎" label="REGIÓN" value={status?.region || order.region || "no disponible"} />
+        <ReceiptRow icon="🆔" label="UID" value={targetUid} />
+        <ReceiptRow icon="🌎" label="REGIÓN" value={region} />
         <ReceiptRow icon="❤️" label="ANTES" value={measured(status?.likes_before)} />
         <ReceiptRow icon="➕" label="AGREGADOS" value={status ? String(entregados) : "pendiente"} />
         <ReceiptRow icon="📈" label="DESPUÉS" value={measured(status?.likes_after)} />
+        <ReceiptRow icon="🎯" label="OBJETIVO" value={String(objetivo)} />
         <ReceiptRow icon="📨" label="ENVÍOS" value={status ? `${entregados}/${objetivo}` : `0/${objetivo}`} />
-        <ReceiptRow icon="🎟️" label="DISPONIBLES" value={String(Math.max(0, objetivo - entregados))} />
         <ReceiptRow icon="🕛" label="RENUEVA" value={formatCountdown(status?.remaining_seconds)} />
       </div>
 

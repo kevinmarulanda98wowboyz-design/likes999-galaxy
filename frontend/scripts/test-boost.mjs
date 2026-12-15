@@ -1,0 +1,69 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+import {
+  boostOrderState,
+  boostStateLabel,
+  boostStateTone,
+  capacityMeter,
+  formatBoostNumber
+} from "../src/features/boost/boostMath.ts";
+
+test("el medidor refleja la capacidad real sin inventar segmentos", () => {
+  assert.deepEqual(capacityMeter(4, 4), [true, true, true, true, true]);
+  assert.deepEqual(capacityMeter(2, 4), [true, true, true, false, false]);
+  assert.deepEqual(capacityMeter(1, 4), [true, false, false, false, false]);
+  assert.deepEqual(capacityMeter(0, 4), [false, false, false, false, false]);
+  assert.deepEqual(capacityMeter(0, 0), [false, false, false, false, false]);
+});
+
+test("los estados de la tarjeta siguen el orden real del pedido", () => {
+  assert.equal(boostOrderState({ linked: false, available: 0, cost: 10, balance: 0 }), "no-account");
+  assert.equal(boostOrderState({ linked: true, available: 0, cost: 10, balance: 0 }), "sold-out");
+  assert.equal(boostOrderState({ linked: true, available: 2, cost: 10, balance: 0 }), "no-credit");
+  assert.equal(boostOrderState({ linked: true, available: 2, cost: 10, balance: 10 }), "ready");
+  assert.equal(boostOrderState({ linked: true, available: 2, cost: 10, balance: 10, queued: true }), "queued");
+  assert.equal(boostStateLabel("queued"), "En cola");
+  assert.equal(boostStateLabel("no-credit"), "Sin saldo");
+  assert.equal(boostStateTone("ready"), "gold");
+  assert.equal(boostStateTone("queued"), "cyan");
+});
+
+test("las cifras se formatean para lectura humana", () => {
+  assert.equal(formatBoostNumber(1234), "1.234");
+  assert.equal(formatBoostNumber(Number.NaN), "0");
+});
+
+test("la página muestra primero el envío y luego la tarjeta final", () => {
+  const page = readFileSync(new URL("../src/features/boost/BoostPage.tsx", import.meta.url), "utf8");
+  assert.ok(page.includes("setSending(target)"));
+  assert.ok(page.includes("setReceipt(null)"));
+  assert.ok(page.includes("<LikesSendingCard"));
+  assert.ok(page.includes("data-state={state}"));
+  assert.ok(page.includes("styles.boostCard"));
+  assert.ok(page.includes("styles.featured"));
+  assert.ok(page.includes("styles.flag"));
+});
+
+test("la tarjeta final usa solo datos que entrega la API", () => {
+  const receipt = readFileSync(new URL("../src/features/boost/LikesReceiptCard.tsx", import.meta.url), "utf8");
+  assert.ok(receipt.includes('data-testid="likes-sending"'));
+  assert.ok(receipt.includes("likes_before"));
+  assert.ok(receipt.includes("likes_after"));
+  assert.ok(receipt.includes("target_uid"));
+  assert.ok(receipt.includes("entregados"));
+  assert.ok(!receipt.includes("PLANO"));
+  assert.ok(!receipt.includes("NICK"));
+  assert.ok(!receipt.includes("userName"));
+});
+
+test("el estilo de potenciar usa ónix, guilloché y un solo foil", () => {
+  const css = readFileSync(new URL("../src/features/boost/Boost.module.css", import.meta.url), "utf8");
+  assert.match(css, /\.boostCard\s*\{[^}]*linear-gradient\(160deg/s);
+  assert.match(css, /\.boostCard::before\s*\{[^}]*repeating-linear-gradient/s);
+  assert.match(css, /\.featured\s*\{[^}]*padding-box/s);
+  assert.match(css, /conic-gradient\(from 210deg/s);
+  assert.match(css, /mask-image:\s*radial-gradient/s);
+  assert.match(css, /prefers-reduced-motion/s);
+});

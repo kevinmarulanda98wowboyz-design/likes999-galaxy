@@ -9,6 +9,9 @@ import { HomePage } from "./features/home/HomePage";
 import { AuthPage, NewPasswordScreen, PasswordResetSuccessScreen, VerifyCodeScreen } from "./pages/Auth";
 import { NotFoundPage } from "./features/not-found/NotFoundPage";
 import { rememberReferral } from "./lib/referral";
+import { prefetchAppRoutes } from "./lib/prefetch";
+import { api } from "./lib/api";
+import { useQueryClient } from "@tanstack/react-query";
 
 const AdminPage = lazy(() => import("./features/admin/AdminPage").then((m) => ({ default: m.AdminPage })));
 const VideoExplorePage = lazy(() => import("./features/explore/VideoExplorePage").then((m) => ({ default: m.VideoExplorePage })));
@@ -134,6 +137,90 @@ function ReferralEntry() {
   return null;
 }
 
+const PUBLIC_ROUTE_PREFIXES = [
+  "/entrar",
+  "/registro",
+  "/recuperar",
+  "/r/",
+  "/login-tactico",
+  "/admin",
+  "/design-system",
+  "/responsive",
+  "/soporte",
+  "/derechos"
+];
+
+function isPublicRoute(pathname: string) {
+  return PUBLIC_ROUTE_PREFIXES.some((prefix) =>
+    prefix.endsWith("/") ? pathname.startsWith(prefix) : pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
+function BootScreen() {
+  return (
+    <div className="boot-screen" role="status" aria-live="polite">
+      <img src="/v2/assets/stitch/logo.png" alt="" />
+      <span>Comprobando tu sesión…</span>
+    </div>
+  );
+}
+
+function AuthGate({ children }: { children: ReactNode }) {
+  const { user, loading } = useSession();
+  const location = useLocation();
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!user) return;
+    const timer = window.setTimeout(() => {
+      prefetchAppRoutes();
+      void queryClient.prefetchQuery({
+        queryKey: ["explore", "videos", "foryou", user.id],
+        queryFn: () => api.feed(60, "videos"),
+        staleTime: 30_000
+      });
+      void queryClient.prefetchQuery({
+        queryKey: ["home", "following", user.id],
+        queryFn: () => api.feed(40, "following"),
+        staleTime: 45_000
+      });
+      void queryClient.prefetchQuery({
+        queryKey: ["community", "spaces"],
+        queryFn: () => api.spaces(),
+        staleTime: 20_000
+      });
+      void queryClient.prefetchQuery({
+        queryKey: ["community", "invitations"],
+        queryFn: () => api.spaceInvitations(),
+        staleTime: 20_000
+      });
+      void queryClient.prefetchQuery({
+        queryKey: ["spaces", "directory", "all", "all", ""],
+        queryFn: () => api.spaces(),
+        staleTime: 15_000
+      });
+      void queryClient.prefetchQuery({
+        queryKey: ["conversations", ""],
+        queryFn: () => api.conversations(""),
+        staleTime: 20_000
+      });
+      void queryClient.prefetchQuery({
+        queryKey: ["notifications"],
+        queryFn: () => api.notifications(),
+        staleTime: 20_000
+      });
+    }, 1800);
+    return () => window.clearTimeout(timer);
+  }, [user, queryClient]);
+
+  if (loading) return <BootScreen />;
+  if (!user && !isPublicRoute(location.pathname)) {
+    const next = encodeURIComponent(`${location.pathname}${location.search}`);
+    return <Navigate to={`/entrar?next=${next}`} replace />;
+  }
+  return <>{children}</>;
+}
+
 export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.VITE_ROUTER_BASE ?? "/v2"}>
@@ -142,6 +229,7 @@ export default function App() {
         <AppErrorBoundary>
           <ScrollRestoration />
           <Suspense fallback={<RouteFallback />}>
+            <AuthGate>
             <Routes>
             <Route path="entrar" element={<AuthPage />} />
             <Route path="registro" element={<AuthPage />} />
@@ -262,6 +350,7 @@ export default function App() {
             <Route path="publicaciones" element={<RedirectWithSearch to="/explorar/publicaciones" />} />
             <Route path="*" element={<Shell><NotFoundPage /></Shell>} />
             </Routes>
+            </AuthGate>
           </Suspense>
         </AppErrorBoundary>
       </AppProviders>

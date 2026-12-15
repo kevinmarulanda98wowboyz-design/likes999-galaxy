@@ -424,6 +424,29 @@ export function HomePage() {
     ?? events.find((item) => item.status === "open")
     ?? events[0];
   const feed = uniqueById(data?.feed ?? []);
+  useEffect(() => {
+    const urls = new Set<string>();
+    for (const post of (data?.feed ?? []).slice(0, 6)) {
+      const cover = postMediaFor(post.clip_poster_url || post.media_url);
+      if (cover) urls.add(cover);
+      for (const item of post.media?.slice(0, 2) ?? []) {
+        const media = postMediaFor(item.url);
+        if (media) urls.add(media);
+      }
+      const avatar = avatarFor(post.author);
+      if (avatar) urls.add(avatar);
+    }
+    for (const story of (data?.stories ?? []).slice(0, 8)) {
+      if (story.media_kind !== "video" && story.media_url) urls.add(story.media_url);
+      const avatar = avatarFor(story.author);
+      if (avatar) urls.add(avatar);
+    }
+    for (const url of urls) {
+      const image = new window.Image();
+      image.decoding = "async";
+      image.src = url;
+    }
+  }, [data?.feed, data?.stories]);
   const followingQuery = useQuery({
     queryKey: ["home", "following", user?.id],
     queryFn: () => api.feed(40, "following"),

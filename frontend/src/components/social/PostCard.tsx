@@ -394,7 +394,7 @@ export function PostCard({
             poster={post.clip_poster_url || undefined}
             controls
             playsInline
-            preload="metadata"
+            preload={priority ? "auto" : "metadata"}
           />
           <button
             type="button"

@@ -12,7 +12,15 @@ const ROUTE_LOADERS: Record<string, () => Promise<unknown>> = {
   "/chat": () => import("../features/messages/MessagesPage"),
   "/ajustes": () => import("../features/settings/SettingsPage"),
   "/historias": () => import("../features/stories/StoriesPage"),
-  "/notificaciones": () => import("../components/StitchFrame")
+  "/notificaciones": () => import("../griid/pages/Notifications"),
+  "/herramientas": () => import("../features/tools/ToolsHubPage"),
+  "/grupos": () => import("../features/spaces/SpacesDirectoryPage"),
+  "/clanes": () => import("../features/spaces/SpacesDirectoryPage"),
+  "/buscar": () => import("../features/search/SearchPage"),
+  "/u": () => import("../features/profile/ProfilePage"),
+  "/p": () => import("../griid/pages/PostDetail"),
+  "/crear/publicacion": () => import("../griid/pages/Create"),
+  "/cuenta/editar": () => import("../features/profile/EditProfilePage")
 };
 
 function keyFor(path: string): string {
@@ -27,4 +35,10 @@ export function prefetchRoute(path: string): void {
   const key = keyFor(path);
   if (!key) return;
   void ROUTE_LOADERS[key]().catch(() => undefined);
+}
+
+export function prefetchAppRoutes(): void {
+  for (const load of Object.values(ROUTE_LOADERS)) {
+    void load().catch(() => undefined);
+  }
 }

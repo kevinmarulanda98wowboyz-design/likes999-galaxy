@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { StoryMusic } from "../../lib/api";
+import { STORY_AUDIO_CLIP_MS, type StoryAudio } from "./storyMusic";
 
 export type StoryMusicState = "unavailable" | "idle" | "playing" | "paused" | "blocked" | "error";
 
 type Options = {
-  music: StoryMusic | null | undefined;
+  music: StoryAudio | null | undefined;
   active: boolean;
   storyId?: number;
 };
@@ -19,19 +19,19 @@ const ERROR_MESSAGE = "El preview de esta pista ya no está disponible.";
 export function useStoryMusic({ music, active, storyId }: Options) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const endRef = useRef(0);
-  const mutedRef = useRef(false);
+  const mutedRef = useRef(true);
   const activeRef = useRef(active);
   const enabledRef = useRef(true);
   const unlockedRef = useRef(false);
   const disposedRef = useRef(false);
 
   const [state, setState] = useState<StoryMusicState>("idle");
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(true);
   const [error, setError] = useState("");
 
-  const url = (music?.preview_url || "").trim();
-  const start = Math.max(0, Number(music?.start_seconds) || 0);
-  const end = Math.max(start + 0.25, Number(music?.end_seconds) || 0);
+  const url = (music?.previewUrl || "").trim();
+  const start = Math.max(0, Number(music?.startMs) || 0) / 1000;
+  const end = start + STORY_AUDIO_CLIP_MS / 1000;
   endRef.current = end;
   activeRef.current = active;
 
@@ -170,12 +170,22 @@ export function useStoryMusic({ music, active, storyId }: Options) {
     setMuted(next);
   }, []);
 
+  const unmute = useCallback(() => {
+    if (!mutedRef.current) return;
+    mutedRef.current = false;
+    const audio = audioRef.current;
+    if (audio) audio.muted = false;
+    setMuted(false);
+    if (activeRef.current && enabledRef.current) void play();
+  }, [play]);
+
   return {
     state,
     muted,
     error,
     available: Boolean(url),
     toggle,
-    toggleMute
+    toggleMute,
+    unmute
   };
 }

@@ -16,12 +16,46 @@ export function spacePath(space: Pick<Space, "id" | "kind">): string {
   return `/${space.kind === "clan" ? "clanes" : "grupos"}/${space.id}`;
 }
 
+export function spaceInvitePath(space: Pick<Space, "id" | "kind">, inviteCode: string): string {
+  return inviteCode ? `${spacePath(space)}?invite=${encodeURIComponent(inviteCode)}` : spacePath(space);
+}
+
+export function spaceShareUrl(space: Pick<Space, "id" | "kind">, inviteCode = ""): string {
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+  const url = new URL(`${base}${spacePath(space)}`, window.location.origin);
+  if (inviteCode) url.searchParams.set("invite", inviteCode);
+  return url.toString();
+}
+
 export function spaceAdminPath(space: Pick<Space, "id" | "kind">): string {
   return `${spacePath(space)}/panel`;
 }
 
 export function spaceChatPath(space: Pick<Space, "id" | "kind">): string {
   return `${spacePath(space)}/chat`;
+}
+
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const field = document.createElement("textarea");
+    field.value = text;
+    field.setAttribute("readonly", "");
+    field.style.position = "fixed";
+    field.style.opacity = "0";
+    document.body.appendChild(field);
+    field.select();
+    let copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } catch {
+      copied = false;
+    }
+    field.remove();
+    return copied;
+  }
 }
 
 export function formatCount(value: number): string {

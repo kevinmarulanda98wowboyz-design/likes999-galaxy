@@ -1,0 +1,116 @@
+.surface {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.interactive {
+  pointer-events: none;
+  touch-action: none;
+}
+
+.layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  cursor: grab;
+  pointer-events: none;
+  will-change: transform;
+  user-select: none;
+}
+
+.interactive .layer {
+  pointer-events: auto;
+}
+
+.selected {
+  outline: 1.5px dashed rgba(255, 255, 255, 0.66);
+  outline-offset: 6px;
+}
+
+.text {
+  display: inline-block;
+  max-width: 78%;
+  padding: 0.12em 0.3em;
+  border-radius: 0.18em;
+  color: #fff;
+  font-family: var(--griid-font-head);
+  font-weight: 700;
+  line-height: 1.24;
+  text-wrap: balance;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.62);
+  overflow-wrap: anywhere;
+}
+
+.style0 {
+  font-family: var(--griid-font-head);
+}
+
+.style1 {
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.style2 {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.highlight0 {
+  padding: 0;
+  background: transparent;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.72);
+}
+
+.highlight1 {
+  background: rgba(0, 0, 0, 0.62);
+}
+
+.highlight2 {
+  background: #fff;
+  color: #0b0c0e;
+  text-shadow: none;
+}
+
+.highlight3 {
+  background: #e5605a;
+}
+
+.highlight4 {
+  background: #8b5cf6;
+}
+
+.highlight5 {
+  background: linear-gradient(135deg, #f6c86b, #e5605a);
+  color: #1a1206;
+  text-shadow: none;
+}
+
+.highlight6 {
+  background: linear-gradient(135deg, #4fb8e8, #8b5cf6);
+}
+
+.sticker {
+  display: block;
+  line-height: 1;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.35));
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38em;
+  padding: 0.38em 0.85em;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(11, 12, 14, 0.8);
+  color: #fff;
+  font-family: var(--griid-font-head);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  white-space: nowrap;
+  backdrop-filter: blur(10px);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+}

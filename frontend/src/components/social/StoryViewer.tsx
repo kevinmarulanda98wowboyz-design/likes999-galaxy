@@ -16,6 +16,8 @@ import { ProfileTap } from "./ProfileTap";
 import styles from "./StoryViewer.module.css";
 import { isStoryViewerInteractiveTarget } from "./storyViewerKeys";
 import { StoryCanvas } from "../../features/stories/StoryCanvas";
+import { StoryLayerView } from "../../features/stories/StoryLayerView";
+import { normalizeLayers } from "../../features/stories/storyLayers";
 import { useStoryMusic } from "../../features/stories/useStoryMusic";
 
 const STORY_DURATION = 6000;
@@ -65,26 +67,42 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
 
   const current = stories[index];
   const isVideo = current?.media_kind === "video";
-  const music = current?.music ?? null;
+  const music = current?.audio ?? null;
   const musicPlayback = useStoryMusic({ music, active: !paused, storyId: current?.id });
-  const musicWindow = music?.preview_url
-    ? Math.max(0, Number(music.end_seconds) - Number(music.start_seconds))
-    : 0;
-  const storyDuration = musicWindow
-    ? Math.min(30_000, Math.max(STORY_DURATION, musicWindow * 1000))
-    : STORY_DURATION;
+  const storyDuration = music ? 15_000 : STORY_DURATION;
+  const layers = normalizeLayers(current?.layers);
+  const [reaction, setReaction] = useState<string | null>(current?.my_reaction ?? null);
+  const [reactionCount, setReactionCount] = useState(
+    Number(current?.reactions?.heart ?? 0)
+  );
 
-  useEffect(() => {
-    setIndex((currentIndex) => Math.min(currentIndex, Math.max(0, stories.length - 1)));
-  }, [stories.length]);
-
-  useEffect(() => {
+  const markViewed = useCallback(() => {
     if (!current || !user || current.viewed || viewedRef.current.has(current.id)) return;
     viewedRef.current.add(current.id);
     void api.viewStory(current.id)
       .then(() => onViewed?.({ ...current, viewed: true }))
       .catch(() => undefined);
   }, [current, onViewed, user]);
+
+  useEffect(() => {
+    setIndex((currentIndex) => Math.min(currentIndex, Math.max(0, stories.length - 1)));
+  }, [stories.length]);
+
+  useEffect(() => {
+    setReaction(current?.my_reaction ?? null);
+    setReactionCount(Number(current?.reactions?.heart ?? 0));
+  }, [current?.id, current?.my_reaction, current?.reactions?.heart]);
+
+  const toggleReaction = () => {
+    if (!current || !user) return;
+    const request = reaction ? api.unreactStory(current.id) : api.reactStory(current.id, "heart");
+    void request
+      .then((result) => {
+        setReaction(result.my_reaction);
+        setReactionCount(Number(result.reactions?.heart ?? 0));
+      })
+      .catch(() => undefined);
+  };
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -102,6 +120,7 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
     const tick = (now: number) => {
       const next = Math.min(1, (now - startedAt) / storyDuration);
       setProgress(next);
+      if (next >= 0.6) markViewed();
       if (next >= 1) {
         goNext();
         return;
@@ -110,7 +129,7 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [current, goNext, paused, reduceMotion, storyDuration]);
+  }, [current, goNext, markViewed, paused, reduceMotion, storyDuration]);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -164,6 +183,7 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
 
   const pauseOnPress = (event: ReactPointerEvent<HTMLDivElement>) => {
     if ((event.target as Element | null)?.closest("button, a")) return;
+    musicPlayback.unmute();
     setPaused(true);
   };
 
@@ -254,27 +274,34 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
               <StoryCanvas
                 kind={isVideo ? "video" : "image"}
                 src={current.media_url}
+                poster={current.poster_url}
                 active={!paused}
-                onEnded={goNext}
-                muted={Boolean(music?.preview_url)}
+                onEnded={() => {
+                  markViewed();
+                  goNext();
+                }}
+                muted={Boolean(music)}
                 body={current.body}
+                overlay={<StoryLayerView layers={layers} />}
               />
             </div>
           ) : (
-            <p className={styles.textStory}>{current.body || "Historia de GRIID"}</p>
+            <div className={styles.textStory}>
+              <StoryLayerView layers={layers} />
+              {layers.length === 0 ? <p>{current.body || "Historia de GRIID"}</p> : null}
+            </div>
           )}
-          <div className={styles.stageShade} aria-hidden="true" />
         </div>
 
         {music ? (
           <div className={styles.musicDock} data-testid="story-music-dock" data-state={musicPlayback.state}>
             <span className={styles.musicDisc} aria-hidden="true">
-              <Icon name={musicPlayback.state === "playing" ? "graphic_eq" : "music_note"} size={18} />
+              {music.artwork ? <img src={music.artwork} alt="" /> : <Icon name={musicPlayback.state === "playing" ? "graphic_eq" : "music_note"} size={18} />}
             </span>
             <span className={styles.musicCopy}>
               <strong>{music.title || "Pista sin título"}</strong>
               <small>
-                {music.artists || "Artista no informado"} · preview
+                {music.artist || "Artista no informado"} · 15 s
               </small>
             </span>
             {musicPlayback.available ? (
@@ -302,9 +329,6 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
             ) : (
               <span className={styles.musicNote}>Preview no disponible</span>
             )}
-            {music.credit_line ? (
-              <span className={styles.musicCredit} title={music.credit_line}>{music.credit_line}</span>
-            ) : null}
             {musicPlayback.state === "blocked" ? (
               <span className={styles.musicNote}>Toca play para escuchar</span>
             ) : null}
@@ -313,6 +337,18 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
             ) : null}
           </div>
         ) : null}
+
+        <button
+          type="button"
+          className={`${styles.reactionDock} ${reaction ? styles.reactionActive : ""}`.trim()}
+          onClick={toggleReaction}
+          aria-label={reaction ? "Quitar reacción" : "Reaccionar con corazón"}
+          aria-pressed={Boolean(reaction)}
+          data-testid="story-reaction"
+        >
+          <Icon name="favorite" size={19} />
+          <span>{reactionCount || "Me gusta"}</span>
+        </button>
 
         <button
           type="button"

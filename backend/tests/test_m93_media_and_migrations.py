@@ -87,7 +87,7 @@ def test_store_image_dos_subidas_no_colisionan(tmp_path):
 # Endpoint /cuenta/feed/subir
 # --------------------------------------------------------------------------- #
 
-def test_subir_sin_sesion_devuelve_401():
+def test_subir_sin_sesion_devuelve_401(temp_db):
     with TestClient(app) as client:
         r = client.post(
             "/cuenta/feed/subir",
@@ -162,7 +162,9 @@ def test_apply_migrations_recupera_una_base_sellada_atrasada(tmp_path):
             row[1] for row in connection.exec_driver_sql("pragma table_info(stories)")
         }
     assert "story_music" in tables
+    assert "story_reactions" in tables
     assert "media_kind" in columns
+    assert {"poster_url", "layers", "audio", "visibility", "views"} <= columns
     # La cabeza se calcula del grafo de revisiones: anadir una migracion nueva
     # no debe romper esta prueba (antes fijaba el SHA de M123 a mano).
     from alembic.script import ScriptDirectory

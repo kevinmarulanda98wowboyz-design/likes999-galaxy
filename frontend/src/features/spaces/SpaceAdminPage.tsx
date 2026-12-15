@@ -20,6 +20,7 @@ import {
 import {
   SPACE_CATEGORIES,
   SpaceStats,
+  copyText,
   defaultRole,
   personHandle,
   personName,
@@ -28,7 +29,8 @@ import {
   roleTone,
   spaceChatPath,
   spaceError,
-  spacePath
+  spacePath,
+  spaceShareUrl
 } from "./spaceShared";
 import styles from "./Spaces.module.css";
 
@@ -107,6 +109,7 @@ export function SpaceAdminPage() {
   const [inviteQuery, setInviteQuery] = useState("");
   const [inviteSubmitted, setInviteSubmitted] = useState("");
   const [inviting, setInviting] = useState(0);
+  const [inviteLinkBusy, setInviteLinkBusy] = useState(false);
 
   const spaceQuery = useQuery({
     queryKey: ["space", spaceId],
@@ -206,6 +209,33 @@ export function SpaceAdminPage() {
       push(reason instanceof Error ? reason.message : "No se pudo invitar al jugador.", "error");
     } finally {
       setInviting(0);
+    }
+  };
+
+  const copyInvite = async (rotate = false) => {
+    if (!space || inviteLinkBusy) return;
+    if (rotate && !window.confirm("El enlace anterior dejará de funcionar. ¿Rotar el enlace de invitación?")) return;
+    setInviteLinkBusy(true);
+    try {
+      const result = await api.spaceInviteLink(space.id, rotate);
+      const url = spaceShareUrl(space, result.invite_code);
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: `Únete a ${space.name}`, text: "Entra con este enlace de invitación.", url });
+          return;
+        } catch {
+          // Compartir cancelado o sin permiso: se ofrece copiar el enlace.
+        }
+      }
+      if (await copyText(url)) {
+        push(rotate ? "Enlace rotado y copiado." : "Enlace de invitación copiado.", "success");
+      } else {
+        window.prompt(rotate ? "Enlace rotado. Cópialo:" : "Copia el enlace de invitación:", url);
+      }
+    } catch (reason) {
+      push(reason instanceof Error ? reason.message : "No se pudo generar el enlace de invitación.", "error");
+    } finally {
+      setInviteLinkBusy(false);
     }
   };
 
@@ -417,6 +447,18 @@ export function SpaceAdminPage() {
               ) : inviteSubmitted.length >= 2 && !inviteSearch.isLoading ? (
                 <span className={styles.panelHint}>No encontramos jugadores públicos con ese nombre.</span>
               ) : null}
+            </div>
+
+            <div className={styles.inviteBox}>
+              <div className={styles.panelHead}>
+                <h3 className={styles.panelTitle}>Enlace de invitación</h3>
+                <span className={styles.panelHint}>Como en WhatsApp: quien tenga el enlace puede unirse</span>
+              </div>
+              <span className={styles.panelHint}>Compártelo por chat o redes. Puedes rotarlo si se filtró.</span>
+              <div className={styles.formActions}>
+                <GriidButton variant="outline" loading={inviteLinkBusy} onClick={() => void copyInvite()} icon={<Icon name="link" size={16} />}>Copiar enlace</GriidButton>
+                <GriidButton variant="ghost" disabled={inviteLinkBusy} onClick={() => void copyInvite(true)} icon={<Icon name="autorenew" size={16} />}>Rotar enlace</GriidButton>
+              </div>
             </div>
           </div>
         ) : null}

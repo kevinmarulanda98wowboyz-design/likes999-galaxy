@@ -173,7 +173,9 @@
 }
 
 .textStory {
+  position: relative;
   width: 100%;
+  height: 100%;
   margin: 0;
   padding: var(--griid-space-xl);
   background: linear-gradient(160deg, var(--griid-story-gradient-from), var(--griid-story-gradient-to));
@@ -198,6 +200,42 @@
   font-family: var(--griid-font-body);
   font-size: var(--griid-fs-body-md);
   line-height: var(--griid-lh-body-md);
+}
+
+.textStory p {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+}
+
+.reactionDock {
+  position: absolute;
+  right: 12px;
+  bottom: 76px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--griid-radius-pill);
+  background: rgba(4, 8, 12, 0.74);
+  color: var(--griid-on-media);
+  font-family: var(--griid-font-head);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+}
+
+.reactionDock:hover {
+  background: rgba(4, 8, 12, 0.9);
+}
+
+.reactionActive {
+  border-color: rgba(255, 122, 122, 0.45);
+  color: #ff9b9b;
 }
 
 .nav {
@@ -282,9 +320,16 @@
   width: 30px;
   height: 30px;
   place-items: center;
+  overflow: hidden;
   border-radius: var(--griid-radius-pill);
   background: rgba(255, 255, 255, 0.1);
   color: var(--griid-primary-fixed);
+}
+
+.musicDisc img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .musicCopy {

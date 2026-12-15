@@ -13,6 +13,7 @@ import logging
 from typing import Iterator
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     Date,
@@ -29,6 +30,7 @@ from sqlalchemy import (
     select,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import (
     DeclarativeBase,
     Mapped,
@@ -1689,7 +1691,18 @@ class Story(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     body: Mapped[str] = mapped_column(String(280), default="")
     media_url: Mapped[str] = mapped_column(String(255), default="")
+    poster_url: Mapped[str] = mapped_column(String(255), default="")
     media_kind: Mapped[str] = mapped_column(String(8), default="image")
+    #: Capas normalizadas (0..1, radianes) para que editor, export y visor coincidan.
+    layers: Mapped[list[dict]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), default=list
+    )
+    #: {provider, trackId, previewUrl, startMs, title, artist, artwork, store}
+    audio: Mapped[dict | None] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=True
+    )
+    visibility: Mapped[str] = mapped_column(String(16), default="public")
+    views: Mapped[int] = mapped_column(default=0)
     #: M123: declaracion de derechos para video propio y efectos de moderacion.
     rights_declared_at: Mapped[dt.datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -1791,6 +1804,24 @@ class StoryView(Base):
     story_id: Mapped[int] = mapped_column(ForeignKey("stories.id"), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     viewed_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+
+class StoryReaction(Base):
+    """Reaccion unica de una cuenta a una historia."""
+
+    __tablename__ = "story_reactions"
+    __table_args__ = (
+        CheckConstraint(
+            "kind in ('heart','fire','clap','wow')", name="ck_story_reactions_kind"
+        ),
+    )
+
+    story_id: Mapped[int] = mapped_column(ForeignKey("stories.id"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(12), default="heart")
+    created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow
     )
 
@@ -2052,6 +2083,7 @@ class CommunitySpace(Base):
     category: Mapped[str] = mapped_column(String(32), default="comunidad", index=True)
     visibility: Mapped[str] = mapped_column(String(12), default="public")
     join_mode: Mapped[str] = mapped_column(String(12), default="open")
+    invite_code: Mapped[str] = mapped_column(String(32), default="", index=True)
     region: Mapped[str] = mapped_column(String(32), default="")
     min_kd: Mapped[float] = mapped_column(Float, default=0.0)
     schedule: Mapped[str] = mapped_column(String(120), default="")
@@ -2499,6 +2531,7 @@ def _apply_lightweight_migrations() -> None:
     _migrate_moderation_tables()
     _migrate_password_reset_table()
     _migrate_video_rights()
+    _migrate_community_spaces_invite_code()
 
 
 #: Columnas que el perfil (M88) anade a ``users``. Mismo contrato que las de
@@ -2983,6 +3016,35 @@ def _migrate_video_rights() -> None:
         if model.__tablename__ not in names:
             model.__table__.create(bind=_engine, checkfirst=True)
             logger.info("Migracion M123: creada tabla %s", model.__tablename__)
+
+
+def _migrate_community_spaces_invite_code() -> None:
+    """Anade ``invite_code`` a ``community_spaces`` en una base existente.
+
+    El codigo nace vacio para las filas historicas; el endpoint de gestion lo
+    genera la primera vez que se pide. Idempotente y no destructivo.
+    """
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    if "community_spaces" not in inspector.get_table_names():
+        return
+    existing = {col["name"] for col in inspector.get_columns("community_spaces")}
+    with _engine.begin() as conn:
+        if "invite_code" not in existing:
+            conn.execute(
+                text(
+                    "ALTER TABLE community_spaces "
+                    "ADD COLUMN invite_code VARCHAR(32) NOT NULL DEFAULT ''"
+                )
+            )
+            logger.info("Migracion invitaciones: anadida community_spaces.invite_code")
+        conn.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_community_spaces_invite_code "
+                "ON community_spaces (invite_code)"
+            )
+        )
 
 
 def _migrate_password_reset_table() -> None:

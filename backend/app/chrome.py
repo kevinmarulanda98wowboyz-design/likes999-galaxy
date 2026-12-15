@@ -3511,15 +3511,16 @@ EMBLEM = (
     'm43 37v29h33c11 0 17-5 17-15s-6-14-17-14h-33z" fill="#F7F8FA"/></svg>'
 )
 
-#: Self-contained favicon: a gold shield on the dark theme, as an SVG data URI.
+#: Self-contained favicon: the current GRIID monogram on the dark theme.
 #: Inline so the page makes no request for it and nothing extra needs deploying.
 FAVICON = (
     "data:image/svg+xml,"
-    "%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E"
-    "%3Crect width='64' height='64' rx='14' fill='%230a0b0e'/%3E"
-    "%3Cpath d='M32 8l19 11v22L32 56 13 41V19z' fill='none' stroke='%23e6c169' "
-    "stroke-width='3'/%3E%3Cpath d='M32 20l3.4 7.6L43 29l-5.6 5.4 1.3 7.9L32 38.6l-6.7 3.7 "
-    "1.3-7.9L21 29l7.6-1.4z' fill='%23e6c169'/%3E%3C/svg%3E"
+    "%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E"
+    "%3Crect x='8' y='8' width='240' height='240' rx='58' fill='%2318212B'/%3E"
+    "%3Ccircle cx='128' cy='128' r='86' fill='none' stroke='%23D7B56D' "
+    "stroke-width='3'/%3E%3Cpath d='M72 62h79c35 0 57 19 57 50 0 22-12 38-31 45l39 58h-48"
+    "l-34-51h-19v51H72V62zm43 37v29h33c11 0 17-5 17-15s-6-14-17-14h-33z' "
+    "fill='%23F7F8FA'/%3E%3C/svg%3E"
 )
 
 
@@ -3749,16 +3750,27 @@ def head(
     extra_css: str = "",
     include_adsense: bool = False,
 ) -> str:
-    # Sharing metadata without an absolute URL: og:url/og:image would need a
-    # public base URL the deployment has not declared, so only the URL-free tags
-    # are emitted. A relative or guessed host in a preview card would be a lie.
+    # La tarjeta social usa el dominio declarado en la marca y el icono nuevo;
+    # nunca el logo antiguo que quedó cacheado en algunos navegadores.
+    share_image = f"https://{BRAND.domain}/v2/assets/stitch/griid-share.png?v=20261213b"
     desc = (
         f'<meta name="description" content="{esc(description)}">'
-        f'<meta property="og:title" content="{esc(title)}">'
         f'<meta property="og:description" content="{esc(description)}">'
-        '<meta property="og:type" content="website">'
+        f'<meta name="twitter:description" content="{esc(description)}">'
         if description
         else ""
+    )
+    social = (
+        f'<meta property="og:site_name" content="{esc(BRAND.full_name)}">'
+        f'<meta property="og:title" content="{esc(title)}">'
+        '<meta property="og:type" content="website">'
+        f'<meta property="og:image" content="{share_image}">'
+        '<meta property="og:image:width" content="1200">'
+        '<meta property="og:image:height" content="630">'
+        f'<meta property="og:image:alt" content="{esc(BRAND.full_name)}">'
+        '<meta name="twitter:card" content="summary_large_image">'
+        f'<meta name="twitter:title" content="{esc(title)}">'
+        f'<meta name="twitter:image" content="{share_image}">'
     )
     return (
         '<!doctype html><html lang="es"><head><meta charset="utf-8">'
@@ -3769,7 +3781,7 @@ def head(
         # Self-contained favicon: an inline SVG data URI. No request, no file to
         # deploy, and it removes the "/favicon.ico 404" noise on every page load.
         f'<link rel="icon" href="{FAVICON}">'
-        f"{desc}"
+        f"{desc}{social}"
         # Build marker, shared with every other page so "is this deploy current?"
         # is one grep away and cannot drift between surfaces.
         + build_meta()

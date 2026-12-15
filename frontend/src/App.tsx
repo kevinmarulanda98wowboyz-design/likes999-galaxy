@@ -45,7 +45,6 @@ const DesignSystemShowcase = lazy(() => import("./features/design-system/Showcas
 const BoostPage = lazy(() => import("./features/boost/BoostPage").then((m) => ({ default: m.BoostPage })));
 const WalletPage = lazy(() => import("./features/wallet/WalletPage").then((m) => ({ default: m.WalletPage })));
 const ToolsHubPage = lazy(() => import("./features/tools/ToolsHubPage").then((m) => ({ default: m.ToolsHubPage })));
-const UidToolPage = lazy(() => import("./features/tools/UidToolPage").then((m) => ({ default: m.UidToolPage })));
 const NickToolPage = lazy(() => import("./features/tools/NickToolPage").then((m) => ({ default: m.NickToolPage })));
 const FpsToolPage = lazy(() => import("./features/tools/FpsToolPage").then((m) => ({ default: m.FpsToolPage })));
 const CacheToolPage = lazy(() => import("./features/tools/CacheToolPage").then((m) => ({ default: m.CacheToolPage })));
@@ -160,7 +159,7 @@ function isPublicRoute(pathname: string) {
 function BootScreen() {
   return (
     <div className="boot-screen" role="status" aria-live="polite">
-      <img src="/v2/assets/stitch/griid-mark.png?v=20261215" alt="" />
+      <img src="/v2/assets/stitch/griid-mark.png?v=20261213b" alt="" />
       <span>Comprobando tu sesión…</span>
     </div>
   );
@@ -280,7 +279,7 @@ export default function App() {
             <Route path="notificaciones/centro" element={<RedirectWithSearch to="/notificaciones" />} />
             <Route path="novedades" element={<StitchFrame page="novedades" />} />
             <Route path="herramientas" element={<ToolsHubPage />} />
-            <Route path="herramientas/uid" element={<UidToolPage />} />
+            <Route path="herramientas/uid" element={<Navigate to="/herramientas" replace />} />
             <Route path="herramientas/nick" element={<NickToolPage />} />
             <Route path="herramientas/fps" element={<FpsToolPage />} />
             <Route path="herramientas/cache" element={<CacheToolPage />} />

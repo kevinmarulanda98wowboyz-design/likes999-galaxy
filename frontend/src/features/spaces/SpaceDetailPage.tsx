@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, avatarFor, relative, type Space, type SpacePost } from "../../lib/api";
 import { useSession } from "../../lib/session";
@@ -18,13 +18,16 @@ import {
 import {
   SpaceNotice,
   SpaceStats,
+  copyText,
   personHandle,
   personName,
   roleTone,
   spaceAdminPath,
   spaceChatPath,
   spaceError,
-  spacePath
+  spaceInvitePath,
+  spacePath,
+  spaceShareUrl
 } from "./spaceShared";
 import styles from "./Spaces.module.css";
 
@@ -55,12 +58,18 @@ function JoinAction({ space, joining, onJoin }: { space: Space; joining: boolean
     return null;
   }
   if (space.membership_status === "pending") {
+    if (space.invite_valid) {
+      return <GriidButton loading={joining} onClick={onJoin} icon={<Icon name="link" size={18} />}>Aceptar enlace</GriidButton>;
+    }
     return <GriidButton variant="secondary" disabled icon={<Icon name="hourglass_top" size={18} />}>Solicitud pendiente</GriidButton>;
   }
   if (space.membership_status === "invited") {
     return <GriidButton loading={joining} onClick={onJoin} icon={<Icon name="mark_email_read" size={18} />}>Aceptar invitación</GriidButton>;
   }
   if (space.join_mode === "invite") {
+    if (space.invite_valid) {
+      return <GriidButton loading={joining} onClick={onJoin} icon={<Icon name="link" size={18} />}>Unirse con enlace</GriidButton>;
+    }
     return <GriidButton variant="secondary" disabled icon={<Icon name="lock" size={18} />}>Solo por invitación</GriidButton>;
   }
   return (
@@ -72,13 +81,16 @@ function JoinAction({ space, joining, onJoin }: { space: Space; joining: boolean
 
 export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const spaceId = Number(id) || 0;
+  const inviteCode = (searchParams.get("invite") || "").trim();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useSession();
   const { push } = useToast();
   const [tab, setTab] = useState<DetailTab>("posts");
   const [joining, setJoining] = useState(false);
+  const [inviteBusy, setInviteBusy] = useState(false);
   const [postBody, setPostBody] = useState("");
   const [posting, setPosting] = useState(false);
   const [mediaFile, setMediaFile] = useState<File | null>(null);
@@ -95,8 +107,8 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
   }, [mediaFile]);
 
   const spaceQuery = useQuery({
-    queryKey: ["space", spaceId],
-    queryFn: () => api.space(spaceId),
+    queryKey: ["space", spaceId, inviteCode],
+    queryFn: () => api.space(spaceId, inviteCode),
     enabled: spaceId > 0,
     staleTime: 20_000,
     retry: 1
@@ -118,12 +130,12 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
   const join = async () => {
     if (!space || joining) return;
     if (!user) {
-      navigate(`/entrar?next=${encodeURIComponent(spacePath(space))}`);
+      navigate(`/entrar?next=${encodeURIComponent(spaceInvitePath(space, inviteCode))}`);
       return;
     }
     setJoining(true);
     try {
-      const result = await api.joinSpace(space.id);
+      const result = await api.joinSpace(space.id, inviteCode);
       await refresh();
       push(result.status === "pending" ? "Solicitud enviada. La administración la revisará." : "Ya eres parte del espacio.", "success");
     } catch (reason) {
@@ -160,16 +172,45 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
 
   const share = async () => {
     if (!space) return;
-    const url = `${window.location.origin}${spacePath(space)}`;
-    try {
-      if (navigator.share) {
+    const url = spaceShareUrl(space);
+    if (navigator.share) {
+      try {
         await navigator.share({ title: space.name, text: space.description || "Espacio de GRIID", url });
-      } else {
-        await navigator.clipboard.writeText(url);
-        push("Enlace copiado.", "success");
+        return;
+      } catch {
+        // Compartir cancelado o sin permiso: se ofrece copiar el enlace.
       }
-    } catch {
-      push("No se pudo compartir el enlace.", "error");
+    }
+    if (await copyText(url)) {
+      push("Enlace copiado.", "success");
+    } else {
+      window.prompt("Copia el enlace del espacio:", url);
+    }
+  };
+
+  const copyInvite = async () => {
+    if (!space || inviteBusy) return;
+    setInviteBusy(true);
+    try {
+      const result = await api.spaceInviteLink(space.id);
+      const url = spaceShareUrl(space, result.invite_code);
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: `Únete a ${space.name}`, text: "Entra con este enlace de invitación.", url });
+          return;
+        } catch {
+          // Compartir cancelado o sin permiso: se ofrece copiar el enlace.
+        }
+      }
+      if (await copyText(url)) {
+        push("Enlace de invitación copiado.", "success");
+      } else {
+        window.prompt("Copia el enlace de invitación:", url);
+      }
+    } catch (reason) {
+      push(reason instanceof Error ? reason.message : "No se pudo generar el enlace de invitación.", "error");
+    } finally {
+      setInviteBusy(false);
     }
   };
 
@@ -236,11 +277,17 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
 
             <SpaceStats space={space} />
             <SpaceNotice space={space} />
+            {space.invite_valid && !space.is_member ? (
+              <span className={styles.panelHint}>Enlace de invitación válido. Únete para entrar al espacio.</span>
+            ) : null}
 
             <div className={styles.actionRow}>
               <JoinAction space={space} joining={joining} onJoin={() => void join()} />
               {canChat ? (
                 <GriidButton onClick={() => navigate(spaceChatPath(space))} icon={<Icon name="forum" size={18} />}>Entrar al chat</GriidButton>
+              ) : null}
+              {canManage ? (
+                <GriidButton variant="outline" loading={inviteBusy} onClick={() => void copyInvite()} icon={<Icon name="link" size={18} />}>Copiar invitación</GriidButton>
               ) : null}
               {canManage ? (
                 <GriidButton variant="outline" onClick={() => navigate(spaceAdminPath(space))} icon={<Icon name="settings" size={18} />}>Gestionar</GriidButton>

@@ -87,8 +87,9 @@ test("profile posts use a three column vertical grid", () => {
   assert.match(grid, /to=\{`\/p\/\$\{post\.id\}`\}/);
 });
 
-test("the tabs are text-only with a discreet active indicator", () => {
-  assert.match(css, /\.scopeTab\s*\{[^}]*background: transparent/s);
-  assert.match(css, /\.scopeTabActive::after\s*\{[^}]*opacity: 1/s);
-  assert.match(css, /\.scopeTab::after\s*\{[^}]*height: 2px/s);
+test("the tabs are centered, text-only and free of underlines", () => {
+  assert.match(css, /\.scopeTabs\s*\{[^}]*position: absolute[^}]*left: 50%[^}]*justify-content: center[^}]*transform: translateX\(-50%\)[^}]*\}/s);
+  assert.match(css, /\.scopeTab\s*\{[^}]*background: transparent[^}]*text-align: center/s);
+  assert.match(css, /\.scopeTabActive\s*\{[^}]*color: #fff/s);
+  assert.doesNotMatch(css, /\.scopeTab::after/);
 });

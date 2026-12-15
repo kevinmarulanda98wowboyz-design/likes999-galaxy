@@ -68,6 +68,24 @@ def test_saving_the_same_handle_does_not_start_the_cooldown(client):
     assert response.json()["user"]["handle_next_change_at"] is None
 
 
+def test_tiktok_style_dotted_handle_is_accepted_and_preserved(client, session):
+    data = _register(client, "dotted@example.com", "Dotted")
+
+    response = _patch_handle(client, data["csrf"], "@KevinFF.98")
+    assert response.status_code == 200, response.text
+    assert response.json()["user"]["handle"] == "kevinff.98"
+
+    profile = client.get(f"/api/v2/profiles/{data['user']['id']}").json()
+    assert profile["profile"]["handle"] == "kevinff.98"
+
+    search = client.get("/api/v2/users/search", params={"q": "kevinff.98"}).json()
+    assert any(item["handle"] == "kevinff.98" for item in search["items"])
+
+    row = session.get(User, data["user"]["id"])
+    assert row is not None
+    assert row.handle == "kevinff.98"
+
+
 def test_handle_change_is_unique_and_limited_to_once_every_30_days(client, session):
     first = _register(client, "primero@example.com", "Primero")
     assert first["user"]["handle"] == "primero"
@@ -107,6 +125,9 @@ def test_invalid_and_reserved_handles_are_rejected(client):
         ("ab", "handle_invalido"),
         ("con espacio", "handle_invalido"),
         ("con-guion", "handle_invalido"),
+        (".kevin", "handle_invalido"),
+        ("kevin.", "handle_invalido"),
+        ("kevin..ff", "handle_invalido"),
         ("admin", "handle_reservado"),
     ):
         response = _patch_handle(client, data["csrf"], value)

@@ -23,12 +23,12 @@ import re
 import secrets
 from dataclasses import dataclass
 from typing import Iterator
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import BigInteger, cast, delete, func, or_, select
+from sqlalchemy import BigInteger, and_, cast, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -72,6 +72,7 @@ from .db import (
     SpacePost,
     Story,
     StoryMusic,
+    StoryReaction,
     StoryView,
     SupportMessage,
     SupportTicket,
@@ -98,7 +99,14 @@ ACCOUNT_COOKIE = "likes999_user"
 UPLOADS_DIR = uploads.UPLOADS_DIR
 STORY_UPLOADS_DIR = uploads.STORY_UPLOADS_DIR
 STORY_MEDIA_URL = "/api/v2/stories/{story_id}/media"
+STORY_POSTER_URL = "/api/v2/stories/{story_id}/poster"
 STORY_TTL = dt.timedelta(hours=24)
+STORY_VISIBILITIES = {"public", "followers", "private"}
+STORY_LAYER_KINDS = {"text", "sticker", "time", "location"}
+STORY_HIGHLIGHTS = 7
+STORY_MAX_LAYERS = 20
+STORY_MAX_TEXT = 240
+STORY_REACTION_KINDS = {"heart", "fire", "clap", "wow"}
 TOURNAMENT_STATUSES = {"draft", "open", "closed", "live", "finished", "cancelled"}
 TICKET_STATUSES = {"open", "pending", "resolved", "closed"}
 REPORT_STATUSES = {"open", "resolved", "dismissed"}
@@ -194,6 +202,88 @@ def _clean_text(raw: object, *, limit: int, label: str = "El texto") -> str:
     if blocked is not None:
         raise _error(blocked, moderation.BLOCK_MESSAGES[blocked], 422)
     return text
+
+
+def _clamp(value: float, low: float, high: float) -> float:
+    return max(low, min(high, float(value)))
+
+
+def _normalize_story_layers(raw_layers: list[StoryLayerIn]) -> list[dict]:
+    if len(raw_layers) > STORY_MAX_LAYERS:
+        raise _error("capas_limite", f"Una historia admite {STORY_MAX_LAYERS} capas como maximo.", 422)
+    normalized: list[dict] = []
+    seen: set[str] = set()
+    for layer in raw_layers:
+        layer_id = str(layer.id or "").strip()
+        if not layer_id or layer_id in seen:
+            raise _error("capa_invalida", "Cada capa necesita un id unico.", 422)
+        seen.add(layer_id)
+        kind = str(layer.kind or "").strip().lower()
+        if kind not in STORY_LAYER_KINDS:
+            raise _error("capa_invalida", "Tipo de capa no admitido.", 422)
+        item = {
+            "id": layer_id,
+            "kind": kind,
+            "x": _clamp(layer.x, -0.2, 1.2),
+            "y": _clamp(layer.y, -0.2, 1.2),
+            "scale": _clamp(layer.scale, 0.35, 4),
+            "rotate": _clamp(layer.rotate, -6.2832, 6.2832),
+        }
+        if kind == "text":
+            text = _clean_text(layer.text, limit=STORY_MAX_TEXT, label="El texto de la capa")
+            item.update(
+                {
+                    "text": text,
+                    "style": int(_clamp(layer.style, 0, 2)),
+                    "highlight": int(_clamp(layer.highlight, 0, STORY_HIGHLIGHTS - 1)),
+                    "align": layer.align if layer.align in {"left", "center", "right"} else "center",
+                }
+            )
+        elif kind == "sticker":
+            sticker = str(layer.sticker or "").strip()
+            if not sticker or len(sticker) > 16:
+                raise _error("capa_invalida", "El sticker no es valido.", 422)
+            item["sticker"] = sticker
+        elif kind == "location":
+            label = _clean_text(layer.label, limit=80, label="La ubicacion")
+            item["label"] = label
+        normalized.append(item)
+    return normalized
+
+
+def _audio_host_allowed(host: str, provider: str) -> bool:
+    host = (host or "").lower()
+    if provider == "itunes":
+        return host.endswith(".mzstatic.com") or host.endswith(".apple.com")
+    if provider == "deezer":
+        return host.endswith(".dzcdn.net") or host.endswith(".deezer.com")
+    return False
+
+
+def _normalize_story_audio(raw: StoryAudioIn) -> dict:
+    provider = str(raw.provider or "").strip().lower()
+    if provider not in {"itunes", "deezer"}:
+        raise _error("audio_invalido", "Proveedor de musica no admitido.", 422)
+    parsed = urlparse(raw.previewUrl)
+    if parsed.scheme != "https" or not _audio_host_allowed(parsed.hostname or "", provider):
+        raise _error("audio_invalido", "El preview musical no pertenece al proveedor.", 422)
+    artwork = str(raw.artwork or "").strip()
+    if artwork:
+        art = urlparse(artwork)
+        if art.scheme != "https" or not _audio_host_allowed(art.hostname or "", provider):
+            raise _error("audio_invalido", "El artwork musical no pertenece al proveedor.", 422)
+    title = " ".join(str(raw.title or "").split())[:200]
+    artist = " ".join(str(raw.artist or "").split())[:200]
+    return {
+        "provider": provider,
+        "trackId": str(raw.trackId).strip()[:80],
+        "previewUrl": str(raw.previewUrl).strip(),
+        "startMs": int(_clamp(raw.startMs, 0, 30_000)),
+        "title": title,
+        "artist": artist,
+        "artwork": artwork,
+        "store": str(raw.store or "").strip()[:500],
+    }
 
 
 def _public_user(user: User) -> dict:
@@ -584,10 +674,44 @@ class CommentIn(BaseModel):
     body: str
 
 
+class StoryLayerIn(BaseModel):
+    id: str = Field(min_length=1, max_length=64)
+    kind: str
+    x: float = 0.5
+    y: float = 0.5
+    scale: float = 1
+    rotate: float = 0
+    text: str = ""
+    style: int = 0
+    highlight: int = 0
+    align: str = "center"
+    sticker: str = ""
+    label: str = ""
+
+
+class StoryAudioIn(BaseModel):
+    provider: str
+    trackId: str = Field(min_length=1, max_length=80)
+    previewUrl: str = Field(min_length=8, max_length=500)
+    startMs: int = 0
+    title: str = ""
+    artist: str = ""
+    artwork: str = ""
+    store: str = ""
+
+
+class StoryReactionIn(BaseModel):
+    kind: str = "heart"
+
+
 class StoryIn(BaseModel):
     body: str = ""
     media_url: str = ""
+    poster_url: str = ""
     media_kind: str = "image"
+    layers: list[StoryLayerIn] = Field(default_factory=list)
+    audio: StoryAudioIn | None = None
+    visibility: str = "public"
     music: dict | None = None
     rights_declared: bool = False
 
@@ -815,6 +939,47 @@ def _home_feed_cards(session: Session, viewer: User | None, *, limit: int = 20) 
     return [card for card in cards if not _is_official_video(card)][:limit]
 
 
+def _story_audio_card(session: Session, story: Story) -> dict | None:
+    if isinstance(story.audio, dict) and story.audio:
+        return dict(story.audio)
+    music = session.get(StoryMusic, int(story.id))
+    if music is None:
+        return None
+    return {
+        "provider": music.provider,
+        "trackId": music.track_id,
+        "previewUrl": music.preview_url,
+        "startMs": int(music.start_seconds or 0) * 1000,
+        "title": music.title,
+        "artist": music.artists,
+        "artwork": "",
+        "store": music.page_url or music.original_url or "",
+        "license": {
+            "status": music.license_status,
+            "scope": music.usage_scope,
+            **_legal_fields(music),
+        },
+    }
+
+
+def _story_reaction_summary(
+    session: Session, story_id: int, viewer: User | None
+) -> tuple[dict[str, int], str | None]:
+    counts = {kind: 0 for kind in STORY_REACTION_KINDS}
+    for kind, total in session.execute(
+        select(StoryReaction.kind, func.count())
+        .where(StoryReaction.story_id == story_id)
+        .group_by(StoryReaction.kind)
+    ):
+        if kind in counts:
+            counts[kind] = int(total)
+    mine = None
+    if viewer is not None:
+        reaction = session.get(StoryReaction, (story_id, viewer.id))
+        mine = reaction.kind if reaction else None
+    return counts, mine
+
+
 def _story_card(session: Session, story: Story, viewer: User | None) -> dict:
     author = session.get(User, story.user_id)
     viewed = bool(
@@ -830,26 +995,37 @@ def _story_card(session: Session, story: Story, viewer: User | None) -> dict:
         f"{uploads.PUBLIC_UPLOADS_URL}/"
     ):
         media = STORY_MEDIA_URL.format(story_id=int(story.id))
-    music = session.get(StoryMusic, int(story.id))
+    poster = str(story.poster_url or "")
+    if poster.startswith(uploads.STORY_MEDIA_PREFIX):
+        poster = STORY_POSTER_URL.format(story_id=int(story.id))
+    audio = _story_audio_card(session, story)
+    reactions, my_reaction = _story_reaction_summary(session, int(story.id), viewer)
+    legacy_music = None
+    if audio:
+        legacy_music = {
+            "track_id": audio.get("trackId") or "",
+            "title": audio.get("title") or "",
+            "artists": audio.get("artist") or "",
+            "start_seconds": int(audio.get("startMs") or 0) // 1000,
+            "end_seconds": int(audio.get("startMs") or 0) // 1000 + 15,
+            "license_status": "provider_preview",
+            "usage_scope": "preview",
+            "preview_url": audio.get("previewUrl") or "",
+            "provider": audio.get("provider") or "",
+        }
     return {
         "id": int(story.id),
         "body": story.body or "",
         "media_url": media,
+        "poster_url": poster,
         "media_kind": story.media_kind or "image",
-        "music": (
-            {
-                "track_id": music.track_id,
-                "title": music.title,
-                "artists": music.artists,
-                "start_seconds": music.start_seconds,
-                "end_seconds": music.end_seconds,
-                "license_status": music.license_status,
-                "usage_scope": music.usage_scope,
-                **_legal_fields(music),
-            }
-            if music
-            else None
-        ),
+        "layers": list(story.layers or []),
+        "audio": audio,
+        "visibility": story.visibility or "public",
+        "views": int(story.views or 0),
+        "reactions": reactions,
+        "my_reaction": my_reaction,
+        "music": legacy_music,
         "created_at": _iso(story.created_at),
         "expires_at": _iso(story.expires_at),
         "viewed": viewed,
@@ -861,23 +1037,43 @@ def _can_view_story(session: Session, story: Story, viewer: User | None) -> bool
     author = session.get(User, story.user_id)
     if author is None:
         return False
+    if viewer is not None and author.id == viewer.id:
+        return True
+    visibility = story.visibility or "public"
+    if visibility == "private":
+        return False
+    follows = bool(
+        viewer
+        and social_graph.is_following(
+            session, follower_id=viewer.id, followee_id=author.id
+        )
+    )
+    if visibility == "followers":
+        return follows
     if not author.is_private:
         return True
-    if viewer is None:
-        return False
-    if author.id == viewer.id:
-        return True
-    return social_graph.is_following(
-        session, follower_id=viewer.id, followee_id=author.id
-    )
+    return follows
 
 
 def _active_stories(session: Session, viewer: User | None, *, limit: int = 40) -> list[dict]:
     now = _utcnow()
     conditions = [Story.deleted_at.is_(None), Story.expires_at > now]
     if viewer is None:
+        conditions.append(Story.visibility == "public")
         conditions.append(User.is_private.is_(False))
     else:
+        conditions.append(
+            or_(
+                Story.visibility == "public",
+                Story.user_id == viewer.id,
+                and_(
+                    Story.visibility == "followers",
+                    Story.user_id.in_(
+                        select(Follow.followee_id).where(Follow.follower_id == viewer.id)
+                    ),
+                ),
+            )
+        )
         conditions.append(
             or_(
                 User.is_private.is_(False),
@@ -2320,8 +2516,10 @@ def create_story(
     _limit(request, "story", 10)
     body = " ".join(str(payload.body or "").split()).strip()
     media = str(payload.media_url or "").strip()
-    if not body and not media:
-        raise _error("vacia", "La historia necesita texto o una imagen.", 422)
+    poster = str(payload.poster_url or "").strip()
+    layers = _normalize_story_layers(payload.layers)
+    if not body and not media and not layers:
+        raise _error("vacia", "La historia necesita texto, una imagen o una capa.", 422)
     if body:
         body = _clean_text(body, limit=280, label="La historia")
     if media and not _valid_story_media(media, owner_id=auth.user.id):
@@ -2330,8 +2528,18 @@ def create_story(
             "La imagen debe ser una subida privada de historia de esta cuenta.",
             422,
         )
+    if poster and not _valid_story_media(poster, owner_id=auth.user.id):
+        raise _error(
+            "poster_invalido",
+            "El poster debe ser una subida privada de historia de esta cuenta.",
+            422,
+        )
+    visibility = str(payload.visibility or "public").strip().lower()
+    if visibility not in STORY_VISIBILITIES:
+        raise _error("visibilidad_invalida", "Visibilidad no admitida.", 422)
+    audio = _normalize_story_audio(payload.audio) if payload.audio else None
     verified_music = None
-    if payload.music:
+    if payload.music and not audio:
         verified_music = _verify_story_music(session, auth.user.id, payload.music)
     media_kind = "image"
     if media:
@@ -2351,7 +2559,11 @@ def create_story(
         user_id=auth.user.id,
         body=body,
         media_url=media,
+        poster_url=poster,
         media_kind=media_kind,
+        layers=layers,
+        audio=audio,
+        visibility=visibility,
         created_at=_utcnow(),
         expires_at=_utcnow() + STORY_TTL,
     )
@@ -2408,8 +2620,9 @@ def view_story(
     existing = session.get(StoryView, (story.id, auth.user.id))
     if existing is None:
         session.add(StoryView(story_id=story.id, user_id=auth.user.id, viewed_at=_utcnow()))
+        story.views = int(story.views or 0) + 1
         session.commit()
-    return {"ok": True}
+    return {"ok": True, "views": int(story.views or 0)}
 
 
 @router.get("/stories/{story_id}/media")
@@ -2442,6 +2655,88 @@ def story_media(
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+@router.get("/stories/{story_id}/poster")
+def story_poster(
+    story_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> FileResponse:
+    story = session.get(Story, int(story_id))
+    if (
+        story is None
+        or story.deleted_at is not None
+        or _aware(story.expires_at) <= _utcnow()
+    ):
+        raise _error("no_encontrada", "La historia ya no esta disponible.", 404)
+    auth = optional_user(request, session)
+    viewer = auth.user if auth else None
+    if not _can_view_story(session, story, viewer):
+        raise _error("no_encontrada", "La historia ya no esta disponible.", 404)
+    poster = str(story.poster_url or "")
+    path = uploads.story_media_path(poster, owner_id=story.user_id)
+    if not poster or path is None or not path.is_file():
+        raise _error("no_encontrada", "La historia no tiene poster.", 404)
+    return FileResponse(
+        path,
+        media_type=uploads.media_type_for_path(path),
+        headers={
+            "Cache-Control": "private, max-age=60",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+def _story_for_reaction(story_id: int, auth: Auth, session: Session) -> Story:
+    story = session.get(Story, int(story_id))
+    if (
+        story is None
+        or story.deleted_at is not None
+        or _aware(story.expires_at) <= _utcnow()
+        or not _can_view_story(session, story, auth.user)
+    ):
+        raise _error("no_encontrada", "La historia ya no esta disponible.", 404)
+    return story
+
+
+@router.post("/stories/{story_id}/reaction")
+def react_story(
+    story_id: int,
+    payload: StoryReactionIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    story = _story_for_reaction(story_id, auth, session)
+    kind = str(payload.kind or "heart").strip().lower()
+    if kind not in STORY_REACTION_KINDS:
+        raise _error("reaccion_invalida", "Reaccion no admitida.", 422)
+    reaction = session.get(StoryReaction, (story.id, auth.user.id))
+    if reaction is None:
+        session.add(
+            StoryReaction(story_id=story.id, user_id=auth.user.id, kind=kind)
+        )
+    else:
+        reaction.kind = kind
+        reaction.created_at = _utcnow()
+    session.commit()
+    counts, mine = _story_reaction_summary(session, int(story.id), auth.user)
+    return {"ok": True, "reactions": counts, "my_reaction": mine}
+
+
+@router.delete("/stories/{story_id}/reaction")
+def unreact_story(
+    story_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    story = _story_for_reaction(story_id, auth, session)
+    reaction = session.get(StoryReaction, (story.id, auth.user.id))
+    if reaction is not None:
+        session.delete(reaction)
+        session.commit()
+    counts, mine = _story_reaction_summary(session, int(story.id), auth.user)
+    return {"ok": True, "reactions": counts, "my_reaction": mine}
 
 
 @router.delete("/stories/{story_id}")
@@ -3909,6 +4204,10 @@ class SpaceMessageIn(BaseModel):
     body: str
 
 
+class SpaceJoinIn(BaseModel):
+    invite_code: str = ""
+
+
 class SpaceApplicationIn(BaseModel):
     user_id: int | None = None
     direction: str = "request"
@@ -3957,6 +4256,27 @@ def _space_path(space: CommunitySpace) -> str:
 def _slugify_space(name: str, kind: str) -> str:
     base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:60] or kind
     return f"{base}-{secrets.token_hex(3)}"
+
+
+def _new_space_invite_code(session: Session) -> str:
+    for _ in range(8):
+        code = secrets.token_hex(12)
+        taken = session.execute(
+            select(CommunitySpace.id).where(CommunitySpace.invite_code == code)
+        ).scalar_one_or_none()
+        if taken is None:
+            return code
+    raise _error(
+        "invitacion_no_disponible",
+        "No se pudo generar el enlace de invitación. Inténtalo de nuevo.",
+        503,
+    )
+
+
+def _space_invite_matches(space: CommunitySpace, code: str | None) -> bool:
+    candidate = (code or "").strip()
+    expected = space.invite_code or ""
+    return bool(candidate and expected and secrets.compare_digest(candidate, expected))
 
 
 def _space_member(session: Session, space_id: int, user_id: int | None) -> SpaceMember | None:
@@ -4061,6 +4381,7 @@ def _space_payload(
     viewer_id: int | None = None,
     *,
     detail: bool = False,
+    invite_code: str = "",
 ) -> dict:
     member = _space_member(session, int(space.id), viewer_id)
     application = _space_pending_application(session, int(space.id), viewer_id)
@@ -4083,6 +4404,7 @@ def _space_payload(
         "category": space.category or "",
         "visibility": space.visibility,
         "join_mode": space.join_mode,
+        "invite_valid": _space_invite_matches(space, invite_code),
         "region": space.region or "",
         "min_kd": float(space.min_kd or 0),
         "schedule": space.schedule or "",
@@ -4111,6 +4433,8 @@ def _space_payload(
     }
     if owner is not None:
         data["owner"]["display_name"] = accounts.display_name_for(owner)
+    if _space_can_manage(space, role):
+        data["invite_code"] = space.invite_code or ""
     if detail:
         member_rows = session.execute(
             select(SpaceMember)
@@ -4160,8 +4484,17 @@ def _space_or_404(session: Session, space_id: int) -> CommunitySpace:
     return space
 
 
-def _space_view(session: Session, space: CommunitySpace, viewer_id: int | None) -> None:
-    if space.visibility != "private" or _space_member(session, int(space.id), viewer_id) is not None:
+def _space_view(
+    session: Session,
+    space: CommunitySpace,
+    viewer_id: int | None,
+    invite_code: str = "",
+) -> None:
+    if (
+        space.visibility != "private"
+        or _space_member(session, int(space.id), viewer_id) is not None
+        or _space_invite_matches(space, invite_code)
+    ):
         return
     pending = _space_pending_application(session, int(space.id), viewer_id)
     if pending is None or pending.direction != "invite":
@@ -4313,6 +4646,7 @@ def create_space(
         category=category,
         visibility=visibility,
         join_mode=join_mode,
+        invite_code=_new_space_invite_code(session),
         region=(payload.region or "").strip()[:32],
         min_kd=max(0.0, float(payload.min_kd or 0)),
         schedule=(payload.schedule or "").strip()[:120],
@@ -4350,13 +4684,18 @@ def create_space(
 @router.get("/spaces/{space_id}")
 def get_space(
     space_id: int,
+    invite: str = Query("", max_length=64),
     auth: Auth | None = Depends(optional_user),
     session: Session = Depends(get_session),
 ) -> dict:
     viewer_id = auth.user.id if auth else None
     space = _space_or_404(session, space_id)
-    _space_view(session, space, viewer_id)
-    return {"space": _space_payload(session, space, viewer_id, detail=True)}
+    _space_view(session, space, viewer_id, invite)
+    return {
+        "space": _space_payload(
+            session, space, viewer_id, detail=True, invite_code=invite
+        )
+    }
 
 
 @router.patch("/spaces/{space_id}")
@@ -4419,6 +4758,38 @@ def update_space(
     return {"space": _space_payload(session, space, auth.user.id, detail=True)}
 
 
+@router.post("/spaces/{space_id}/invite")
+def space_invite_link(
+    space_id: int,
+    rotate: bool = Query(False),
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Devuelve el codigo del enlace de invitacion, generandolo si falta.
+
+    Solo la administracion puede leerlo o rotarlo: el codigo es una credencial
+    portadora que permite entrar al espacio, no un dato publico.
+    """
+    space = _space_or_404(session, space_id)
+    _space_manager_required(session, space, auth.user.id)
+    if rotate or not space.invite_code:
+        space.invite_code = _new_space_invite_code(session)
+        space.updated_at = _utcnow()
+        _audit(
+            session,
+            actor_id=auth.user.id,
+            action="space.invite_rotate" if rotate else "space.invite_create",
+            target_type=space.kind,
+            target_id=space.id,
+        )
+        session.commit()
+    return {
+        "invite_code": space.invite_code,
+        "space_id": int(space.id),
+        "kind": space.kind,
+    }
+
+
 @router.delete("/spaces/{space_id}")
 def delete_space(
     space_id: int,
@@ -4445,17 +4816,20 @@ def delete_space(
 @router.post("/spaces/{space_id}/join")
 def join_space(
     space_id: int,
+    payload: SpaceJoinIn | None = None,
     auth: Auth = Depends(csrf_required),
     session: Session = Depends(get_session),
 ) -> dict:
     space = _space_or_404(session, space_id)
+    invite_code = payload.invite_code if payload else ""
+    invite_ok = _space_invite_matches(space, invite_code)
     member = _space_member(session, int(space.id), auth.user.id)
     if member is not None:
         return {"status": "active", "space": _space_payload(session, space, auth.user.id, detail=True)}
     if _space_member_count(session, int(space.id)) >= int(space.member_limit or 150):
         raise _error("lleno", "Este espacio ya alcanzó su límite de miembros.", 409)
     pending = _space_pending_application(session, int(space.id), auth.user.id)
-    if pending is not None and pending.direction == "invite":
+    if pending is not None and (pending.direction == "invite" or invite_ok):
         role = "recruit" if space.kind == "clan" else "member"
         session.add(
             SpaceMember(
@@ -4478,12 +4852,18 @@ def join_space(
             link=_space_path(space),
             actor_id=auth.user.id,
         )
-        _audit(session, actor_id=auth.user.id, action="space.invite_accept", target_type=space.kind, target_id=space.id)
+        _audit(
+            session,
+            actor_id=auth.user.id,
+            action="space.invite_accept" if pending.direction == "invite" else "space.join_invite",
+            target_type=space.kind,
+            target_id=space.id,
+        )
         session.commit()
         return {"status": "active", "space": _space_payload(session, space, auth.user.id, detail=True)}
-    if space.join_mode == "invite":
+    if space.join_mode == "invite" and not invite_ok:
         raise _error("solo_invitacion", "Este espacio solo acepta invitaciones.", 403)
-    if space.join_mode == "open":
+    if space.join_mode == "open" or invite_ok:
         role = "recruit" if space.kind == "clan" else "member"
         session.add(
             SpaceMember(
@@ -4503,7 +4883,13 @@ def join_space(
             link=_space_path(space),
             actor_id=auth.user.id,
         )
-        _audit(session, actor_id=auth.user.id, action="space.join", target_type=space.kind, target_id=space.id)
+        _audit(
+            session,
+            actor_id=auth.user.id,
+            action="space.join_invite" if invite_ok else "space.join",
+            target_type=space.kind,
+            target_id=space.id,
+        )
         session.commit()
         return {"status": "active", "space": _space_payload(session, space, auth.user.id, detail=True)}
     existing = _space_pending_application(session, int(space.id), auth.user.id)

@@ -1,0 +1,7 @@
+# Plantilla OPCIONAL de /etc/cron.d para historias (cada 10 minutos).
+# Sustituye <USUARIO>, <RUTA_BACKEND> y <RUTA_VENV_PY>.
+SHELL=/bin/sh
+PATH=/usr/local/bin:/usr/bin:/bin
+
+*/10 * * * * <USUARIO> cd <RUTA_BACKEND> && <RUTA_VENV_PY> scripts/purge_stories.py >> /var/log/likes999-stories.log 2>&1
+

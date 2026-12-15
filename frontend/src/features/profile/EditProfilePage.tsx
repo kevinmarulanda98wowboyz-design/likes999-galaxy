@@ -72,7 +72,17 @@ export function EditProfilePage() {
   const handleLocked = Boolean(handleAvailableAt && handleAvailableAt.getTime() > Date.now());
 
   const update = <K extends keyof Form>(key: K, value: Form[K]) => setForm((current) => ({ ...current, [key]: value }));
-  const updateHandle = (value: string) => update("handle", value.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 24));
+  const updateHandle = (value: string) =>
+    update(
+      "handle",
+      value
+        .toLowerCase()
+        .replace(/[^a-z0-9_.]/g, "")
+        .replace(/\.{2,}/g, ".")
+        .replace(/^\.+/, "")
+        .slice(0, 24)
+        .replace(/\.+$/, "")
+    );
 
   const currentPhoto = (kind: PhotoFramingKind) => {
     const raw = kind === "avatar" ? avatar : cover;
@@ -218,7 +228,7 @@ export function EditProfilePage() {
                   onChange={(event) => updateHandle(event.target.value)}
                   maxLength={24}
                   minLength={3}
-                  pattern="[a-z0-9_]{3,24}"
+                  pattern="[a-z0-9_][a-z0-9_.]{1,22}[a-z0-9_]"
                   placeholder="tu_usuario"
                   autoCapitalize="none"
                   autoCorrect="off"
@@ -226,7 +236,7 @@ export function EditProfilePage() {
                   disabled={handleLocked}
                   required
                 />
-                <small className={styles.fieldHint}>Tu @ es único y no es tu correo. Letras minúsculas, números y guion bajo.</small>
+                <small className={styles.fieldHint}>Tu @ es único y no es tu correo. Letras minúsculas, números, guion bajo y punto (como TikTok).</small>
               </label>
               <label className={styles.field}>
                 <span>Nombre público <small>{form.display_name.length}/40</small></span>

@@ -5,16 +5,8 @@ import styles from "./Tools.module.css";
 
 const TOOLS = [
   {
-    to: "/herramientas/uid",
-    icon: "person_search",
-    title: "Consultas UID",
-    body: "Consulta el perfil público de Free Fire con la fuente configurada en el servidor.",
-    tag: "Servidor",
-    detail: "6–12 dígitos · LATAM, EE. UU. o SAC"
-  },
-  {
     to: "/herramientas/nick",
-    icon: null,
+    icon: "edit",
     title: "Generador de Nick",
     body: "Crea variantes con símbolos, corchetes y espacios invisibles para Free Fire.",
     tag: "Local",
@@ -46,8 +38,8 @@ export function ToolsHubPage() {
           <span className={styles.eyebrow}>Utilidades del jugador</span>
           <h1>Herramientas</h1>
           <p>
-            Consulta tu UID, genera nicks y aplica ajustes de rendimiento. Lo que
-            se ejecuta en el navegador no envía tus datos a terceros.
+            Genera nicks y aplica ajustes de rendimiento. Lo que se ejecuta en el
+            navegador no envía tus datos a terceros.
           </p>
         </header>
 
@@ -57,11 +49,9 @@ export function ToolsHubPage() {
               <GriidCard className={styles.toolCard}>
                 <div className={styles.toolTop}>
                   <div className={styles.toolIdentity}>
-                    {tool.icon ? (
-                      <span className={styles.toolIcon}>
-                        <Icon name={tool.icon} size={24} filled />
-                      </span>
-                    ) : null}
+                    <span className={styles.toolIcon}>
+                      <Icon name={tool.icon} size={24} filled />
+                    </span>
                     <div className={styles.toolCopy}>
                       <h2>{tool.title}</h2>
                       <p>{tool.body}</p>
@@ -86,10 +76,6 @@ export function ToolsHubPage() {
             </div>
           </div>
           <ul className={styles.list}>
-            <li>
-              <Icon name="verified" size={16} className={styles.noticeIcon} />
-              <span>La consulta UID usa el endpoint real de GRIID. Si la fuente está en modo de ejemplo, la ficha lo indica y no se presenta como dato verificado.</span>
-            </li>
             <li>
               <Icon name="lock" size={16} className={styles.noticeIcon} />
               <span>El generador de nicks y el limpiador de caché trabajan en tu dispositivo. No suben el texto ni el contenido de tu almacenamiento.</span>

@@ -36,7 +36,7 @@ export function HomePage() {
         <Link to="/misiones" className="tile clickable"><Ms name="military_tech" /><strong>Misiones</strong><small>{missionCategory ? `${missionCategory.done}/${missionCategory.total} completadas en ${missionCategory.label}` : "Inicia sesión para ver tu progreso real"}</small></Link>
         <Link to="/torneos" className="tile clickable"><Ms name="emoji_events" /><strong>Torneos</strong><small>Cartelera y registro de escuadras</small></Link>
         <Link to="/recompensas" className="tile clickable"><Ms name="redeem" /><strong>Recompensas</strong><small>Canjea créditos reales por beneficios</small></Link>
-        <Link to="/herramientas" className="tile clickable"><Ms name="build" /><strong>Herramientas</strong><small>UID, nick, ping y caché</small></Link>
+        <Link to="/herramientas" className="tile clickable"><Ms name="build" /><strong>Herramientas</strong><small>Nick, ping y caché</small></Link>
       </section>
 
       {user && data.notifications.length ? <section><SectionTitle title="Para ti" action={<Link className="link" to="/notificaciones">Abrir centro</Link>} /><div className="card card-pad">{data.notifications.slice(0, 3).map((item) => <Link to={appPath(item.link, "/notificaciones")} className="list-row" key={item.id}><Ms name={item.kind === "seguidor" ? "person_add" : item.kind === "comentario" ? "chat_bubble" : "notifications"} /><div className="list-main"><strong>{item.title}</strong><p>{item.body}</p></div>{!item.read ? <span className="badge badge-gold">Nueva</span> : null}</Link>)}</div></section> : null}

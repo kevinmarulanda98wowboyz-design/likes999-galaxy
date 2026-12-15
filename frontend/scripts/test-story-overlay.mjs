@@ -1,89 +1,111 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
-  addSticker,
-  addText,
-  MAX_OVERLAYS,
-  MIN_SIZE,
-  MAX_SIZE,
-  moveOverlay,
-  normalizeLink,
-  normalizeMention,
-  paintOrder,
-  raiseOverlay,
-  removeOverlay,
-  updateOverlay,
-  wrapLines
-} from "../src/features/stories/storyOverlay.ts";
+  addLocationLayer,
+  addStickerLayer,
+  addTextLayer,
+  addTimeLayer,
+  cycleAlign,
+  cycleHighlight,
+  cycleStyle,
+  layerTransform,
+  MAX_LAYERS,
+  MAX_SCALE,
+  MIN_SCALE,
+  normalizeLayers,
+  raiseLayer,
+  removeLayer,
+  updateLayer
+} from "../src/features/stories/storyLayers.ts";
 
-test("addText crea un elemento centrado y editable", () => {
-  const items = addText([], "  Booyah   hoy  ");
-  assert.equal(items.length, 1);
-  assert.equal(items[0].text, "Booyah hoy");
-  assert.equal(items[0].kind, "text");
-  assert.equal(items[0].x, 0.5);
-  assert.equal(items[0].z, 1);
+test("addTextLayer usa coordenadas normalizadas y recorta espacios", () => {
+  const layers = addTextLayer([], "  Booyah   hoy  ");
+  assert.equal(layers.length, 1);
+  assert.equal(layers[0].kind, "text");
+  assert.equal(layers[0].text, "Booyah hoy");
+  assert.ok(layers[0].x >= 0 && layers[0].x <= 1);
+  assert.ok(layers[0].y >= 0 && layers[0].y <= 1);
 });
 
-test("addText ignora vacíos y respeta el tope", () => {
-  assert.deepEqual(addText([], "   "), []);
-  let items = [];
-  for (let i = 0; i < MAX_OVERLAYS + 3; i += 1) items = addText(items, `t${i}`);
-  assert.equal(items.length, MAX_OVERLAYS);
+test("el editor respeta el tope de capas", () => {
+  let layers = [];
+  for (let index = 0; index < MAX_LAYERS + 3; index += 1) {
+    layers = addTextLayer(layers, `capa ${index}`);
+  }
+  assert.equal(layers.length, MAX_LAYERS);
+  assert.equal(addTimeLayer(layers).length, MAX_LAYERS);
+  assert.equal(addStickerLayer(layers, "🔥").length, MAX_LAYERS);
+  assert.equal(addLocationLayer(layers, "Bermuda").length, MAX_LAYERS);
 });
 
-test("moveOverlay mantiene el elemento dentro del lienzo", () => {
-  const [item] = addText([], "hola");
-  const moved = moveOverlay([item], item.id, 1.4, -0.3);
-  assert.equal(moved[0].x, 0.95);
-  assert.equal(moved[0].y, 0.05);
-  assert.equal(moved[0].size, item.size);
+test("updateLayer acota posición, escala y rotación", () => {
+  const [layer] = addTextLayer([], "hola");
+  const moved = updateLayer([layer], layer.id, { x: 4, y: -2, scale: 99, rotate: 99 })[0];
+  assert.equal(moved.x, 1.2);
+  assert.equal(moved.y, -0.2);
+  assert.equal(moved.scale, MAX_SCALE);
+  assert.ok(moved.rotate <= Math.PI * 2);
+  const tiny = updateLayer([layer], layer.id, { scale: -1 })[0];
+  assert.equal(tiny.scale, MIN_SCALE);
 });
 
-test("updateOverlay acota el tamaño al rango del editor", () => {
-  const [item] = addSticker([], "🔥");
-  const tiny = updateOverlay([item], item.id, { size: -1 });
-  const huge = updateOverlay([item], item.id, { size: 9 });
-  assert.equal(tiny[0].size, MIN_SIZE);
-  assert.equal(huge[0].size, MAX_SIZE);
+test("texto cambia fondo, tipografía y alineación sin perder la capa", () => {
+  const [layer] = addTextLayer([], "uno");
+  const highlighted = cycleHighlight([layer], layer.id)[0];
+  const styled = cycleStyle([layer], layer.id)[0];
+  const aligned = cycleAlign([layer], layer.id)[0];
+  assert.equal(highlighted.kind, "text");
+  assert.equal(highlighted.highlight, 1);
+  assert.equal(styled.style, 1);
+  assert.equal(aligned.align, "center");
 });
 
-test("raiseOverlay reordena el pintado sin perder elementos", () => {
-  let items = addText([], "uno");
-  items = addText(items, "dos");
-  const [first, second] = items;
-  const front = raiseOverlay(items, first.id, "front");
+test("raiseLayer y removeLayer solo afectan la capa pedida", () => {
+  let layers = addTextLayer([], "uno");
+  layers = addTextLayer(layers, "dos");
+  const first = layers[0];
+  const front = raiseLayer(layers, first.id, "front");
   assert.equal(front[front.length - 1].id, first.id);
-  const back = raiseOverlay(front, second.id, "back");
-  assert.equal(paintOrder(back)[0].id, second.id);
-  assert.equal(back.length, 2);
-});
-
-test("removeOverlay elimina solo el elemento pedido", () => {
-  let items = addText([], "uno");
-  items = addText(items, "dos");
-  const remaining = removeOverlay(items, items[0].id);
+  const back = raiseLayer(front, first.id, "back");
+  assert.equal(back[0].id, first.id);
+  const remaining = removeLayer(back, first.id);
   assert.equal(remaining.length, 1);
   assert.equal(remaining[0].text, "dos");
 });
 
-test("normalizeLink solo acepta http(s)", () => {
-  assert.equal(normalizeLink("https://griid.online/torneo"), "https://griid.online/torneo");
-  assert.equal(normalizeLink("http://example.com"), "http://example.com");
-  assert.equal(normalizeLink("javascript:alert(1)"), null);
-  assert.equal(normalizeLink("griid.online"), null);
-  assert.equal(normalizeLink("   "), null);
+test("normalizeLayers descarta datos inválidos y acota los válidos", () => {
+  const layers = normalizeLayers([
+    { id: "a", kind: "text", text: "  hola  ", x: 5, y: -3, scale: 99, style: 9, highlight: 9 },
+    { id: "a", kind: "text", text: "duplicada" },
+    { id: "b", kind: "sticker", sticker: "🔥" },
+    { id: "c", kind: "location", label: "  Bermuda  " },
+    { id: "d", kind: "unknown" },
+    null
+  ]);
+  assert.equal(layers.length, 3);
+  assert.equal(layers[0].text, "hola");
+  assert.equal(layers[0].x, 1.2);
+  assert.equal(layers[0].y, -0.2);
+  assert.equal(layers[0].scale, MAX_SCALE);
+  assert.equal(layers[0].style, 2);
+  assert.equal(layers[1].kind, "sticker");
+  assert.equal(layers[2].label, "Bermuda");
 });
 
-test("normalizeMention valida el formato de usuario", () => {
-  assert.equal(normalizeMention("@kevin_999"), "@kevin_999");
-  assert.equal(normalizeMention("kevin999"), "@kevin999");
-  assert.equal(normalizeMention("@a"), null);
-  assert.equal(normalizeMention("@con espacio"), null);
+test("layerTransform usa fracciones del lienzo, no píxeles fijos", () => {
+  const [layer] = addTextLayer([], "hola");
+  const transform = layerTransform(layer, 1080, 1920);
+  assert.ok(transform.includes(`${layer.x * 1080}px`));
+  assert.ok(transform.includes(`${layer.y * 1920}px`));
 });
 
-test("wrapLines corta por palabras sin perder texto", () => {
-  const lines = wrapLines("una historia con varias palabras", 12);
-  assert.ok(lines.length >= 2);
-  assert.equal(lines.join(" "), "una historia con varias palabras");
+test("el editor no vuelve a posicionar capas con left/top en píxeles", () => {
+  const source = readFileSync(
+    new URL("../src/features/stories/StoryLayerView.tsx", import.meta.url),
+    "utf8"
+  );
+  assert.ok(source.includes("layerTransform"));
+  assert.ok(!source.includes("left: layer.x"));
+  assert.ok(!source.includes("top: layer.y"));
 });

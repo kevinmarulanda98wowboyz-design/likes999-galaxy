@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { backdropStyle } from "./storyMath";
 import styles from "./StoryCanvas.module.css";
 
@@ -19,6 +19,10 @@ export type StoryCanvasProps = {
   onEnded?: () => void;
   /** Con musica de catalogo, el video no aporta una segunda pista de audio. */
   muted?: boolean;
+  /** Editor: cover. Visor: contain para no perder lo publicado. */
+  fit?: "contain" | "cover";
+  /** Capas normalizadas, encima del medio y debajo del cromo. */
+  overlay?: ReactNode;
   className?: string;
 };
 
@@ -41,6 +45,8 @@ export function StoryCanvas({
   active = true,
   onEnded,
   muted = false,
+  fit = "contain",
+  overlay,
   className
 }: StoryCanvasProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -48,13 +54,16 @@ export function StoryCanvas({
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    if (!active) {
-      video.pause();
-      return;
-    }
     video.currentTime = 0;
     void video.play().catch(() => undefined);
-  }, [active, src]);
+  }, [src]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (active) void video.play().catch(() => undefined);
+    else video.pause();
+  }, [active]);
 
   const backdrop = backdropStyle(kind === "image" ? src : poster || "");
   const backdropClass = `${styles.backdrop} ${backdrop ? "" : styles.backdropFallback}`.trim();
@@ -66,7 +75,7 @@ export function StoryCanvas({
         {kind === "video" ? (
           <video
             ref={videoRef}
-            className={styles.media}
+            className={`${styles.media} ${fit === "cover" ? styles.mediaCover : ""}`.trim()}
             src={src}
             poster={poster}
             playsInline
@@ -78,7 +87,7 @@ export function StoryCanvas({
           />
         ) : (
           <img
-            className={styles.media}
+            className={`${styles.media} ${fit === "cover" ? styles.mediaCover : ""}`.trim()}
             src={src}
             alt=""
             decoding="async"
@@ -88,6 +97,7 @@ export function StoryCanvas({
         )}
       </div>
       <div className={styles.shade} aria-hidden="true" />
+      {overlay}
       {musicCredit ? (
         <p className={styles.credit} data-testid="story-music-credit">
           {musicCredit}

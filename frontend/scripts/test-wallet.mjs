@@ -157,6 +157,15 @@ test("la moneda se arrastra, persiste y queda dentro de la pantalla", () => {
   assert.doesNotMatch(coin, /COIN_POSITIONS/);
 });
 
+test("la billetera hereda el tema claro en lugar de fijar superficies oscuras", () => {
+  const css = readFileSync(new URL("../src/features/wallet/Wallet.module.css", import.meta.url), "utf8");
+  assert.match(css, /--text:\s*var\(--griid-on-surface\)/);
+  assert.match(css, /--muted:\s*var\(--griid-on-surface-variant\)/);
+  assert.match(css, /--surface:\s*var\(--griid-surface-container\)/);
+  assert.doesNotMatch(css, /#0b0b0d|#17120a|#0d0d10|#09090b|#f4efe4/);
+  assert.doesNotMatch(css, /\.tabs\s*:global/);
+});
+
 test("la billetera conecta las APIs reales y no usa un saldo de frontend", () => {
   const page = readFileSync(new URL("../src/features/wallet/WalletPage.tsx", import.meta.url), "utf8");
   for (const call of ["api.wallet", "api.missions", "api.rewards", "api.history", "api.claim(", "api.redeem(", "api.adStart()", "api.adClaim("]) {

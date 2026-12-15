@@ -1,47 +1,89 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode
+} from "react";
 import { useNavigate } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { Icon } from "../../components/foundation/Icon";
-import { MusicSheet } from "../music/MusicSheet";
 import { StoryCanvas } from "./StoryCanvas";
+import { StoryLayerView } from "./StoryLayerView";
+import { StoryMusicSheet } from "./StoryMusicSheet";
+import { blobToFile, renderStoryImage, renderStoryPoster } from "./storyExport";
 import {
-  canPublishStory,
-  queueProgress,
-  type StoryMusicSelection
-} from "./storyMath";
+  addLocationLayer,
+  addStickerLayer,
+  addTextLayer,
+  addTimeLayer,
+  clamp,
+  cycleAlign,
+  cycleHighlight,
+  cycleStyle,
+  MAX_LAYERS,
+  MAX_TEXT,
+  raiseLayer,
+  removeLayer,
+  setText,
+  STICKERS,
+  updateLayer,
+  type StoryLayer
+} from "./storyLayers";
+import { audioWindowMs, formatMs, type StoryAudio } from "./storyMusic";
+import { clearDraft, clearDrafts, loadLatestDraft, saveDraft } from "./storyDrafts";
+import { queueProgress } from "./storyMath";
 import {
   clearDeviceSelection,
   clearItems as clearPickedItems,
   getItems,
   setItems as setPickedItems,
-  subscribe
+  subscribe,
+  type PickedItem
 } from "./pickerStore";
 import styles from "./StoryStudio.module.css";
 
-/** Primer fotograma del video como fondo: se decodifica una vez, en pequeño. */
-async function posterFromVideo(url: string): Promise<string> {
+type ItemDraft = { layers: StoryLayer[]; audio: StoryAudio | null };
+type HistoryEntry = { itemId: string; layers: StoryLayer[] };
+type Gesture = {
+  id: string;
+  mode: "drag" | "pinch";
+  startX: number;
+  startY: number;
+  startLayer: StoryLayer;
+  dist: number;
+  angle: number;
+};
+
+const EMPTY_DRAFT: ItemDraft = { layers: [], audio: null };
+
+/** Fotograma 9:16 del video, recortado como el export (cover). */
+async function posterFromVideo(url: string, width = 360, height = 640): Promise<string> {
   return new Promise((resolve) => {
     const video = document.createElement("video");
     video.src = url;
     video.muted = true;
     video.playsInline = true;
     video.preload = "auto";
-    const finish = (value: string) => resolve(value);
-    const fail = () => finish("");
+    const fail = () => resolve("");
     video.onerror = fail;
     video.onloadeddata = () => {
       try {
-        const width = 96;
-        const height = Math.max(1, Math.round((video.videoHeight / Math.max(1, video.videoWidth)) * width));
         const canvas = document.createElement("canvas");
         canvas.width = width;
         canvas.height = height;
         const context = canvas.getContext("2d");
         if (!context) return fail();
-        context.drawImage(video, 0, 0, width, height);
-        finish(canvas.toDataURL("image/jpeg", 0.6));
+        const scale = Math.max(width / video.videoWidth, height / video.videoHeight);
+        const drawWidth = video.videoWidth * scale;
+        const drawHeight = video.videoHeight * scale;
+        context.drawImage(video, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
+        resolve(canvas.toDataURL("image/jpeg", 0.82));
       } catch {
         fail();
       }
@@ -49,91 +91,490 @@ async function posterFromVideo(url: string): Promise<string> {
   });
 }
 
-function formatClock(seconds: number): string {
-  const safe = Math.max(0, Math.round(seconds));
-  return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, "0")}`;
+async function dataUrlToFile(value: string, name: string): Promise<File> {
+  const response = await fetch(value);
+  const blob = await response.blob();
+  return new File([blob], name, { type: blob.type || "image/jpeg" });
 }
 
 function audioErrorMessage(reason: unknown): string {
   if (reason instanceof DOMException && reason.name === "NotAllowedError") {
-    return "Chrome bloqueó el audio. Toca el botón de reproducir otra vez.";
+    return "El navegador bloqueó el audio. Toca reproducir otra vez.";
   }
-  if (reason instanceof DOMException && reason.name === "NotSupportedError") {
-    return "El navegador no puede reproducir este formato de audio.";
-  }
-  return "No se pudo reproducir la pista. Revisa la conexión e inténtalo de nuevo.";
+  return "No se pudo reproducir la pista. Revisa la conexión.";
+}
+
+function BottomSheet({
+  title,
+  onClose,
+  children
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className={styles.sheetBackdrop} role="presentation" onClick={onClose}>
+      <div
+        className={styles.sheetCard}
+        role="dialog"
+        aria-label={title}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <span className={styles.sheetTitle}>{title}</span>
+        {children}
+      </div>
+    </div>
+  );
 }
 
 export function StoryStudio() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useSession();
-
   const items = useSyncExternalStore(subscribe, getItems, getItems);
+
   const [activeIndex, setActiveIndex] = useState(0);
-  const [publishedCount, setPublishedCount] = useState(0);
-  const [poster, setPoster] = useState("");
-  const [body, setBody] = useState("");
+  const [drafts, setDrafts] = useState<Record<string, ItemDraft>>({});
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [textOpen, setTextOpen] = useState(false);
+  const [textEditId, setTextEditId] = useState<string | null>(null);
+  const [textValue, setTextValue] = useState("");
+  const [stickerOpen, setStickerOpen] = useState(false);
+  const [locationOpen, setLocationOpen] = useState(false);
+  const [locationValue, setLocationValue] = useState("");
   const [musicOpen, setMusicOpen] = useState(false);
-  const [music, setMusic] = useState<StoryMusicSelection | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [publishedCount, setPublishedCount] = useState(0);
   const [error, setError] = useState("");
-  //: M123: el video propio exige declaracion de derechos; la musica es opcional.
   const [rights, setRights] = useState(false);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [musicError, setMusicError] = useState("");
-  const [moreOpen, setMoreOpen] = useState(false);
   const [toast, setToast] = useState("");
+  const [videoPoster, setVideoPoster] = useState("");
+  const [guides, setGuides] = useState({ v: false, h: false });
+  const [restoring, setRestoring] = useState(true);
+  const [historyTick, setHistoryTick] = useState(0);
+
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const gestureRef = useRef<Gesture | null>(null);
+  const historyRef = useRef<HistoryEntry[]>([]);
+  const redoRef = useRef<HistoryEntry[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
+  const draftsRef = useRef(drafts);
+  draftsRef.current = drafts;
 
   const picked = items[activeIndex] ?? null;
+  const activeDraft = picked ? drafts[picked.id] ?? EMPTY_DRAFT : EMPTY_DRAFT;
+  const layers = activeDraft.layers;
+  const audio = activeDraft.audio;
+  const layersRef = useRef(layers);
+  layersRef.current = layers;
+  const selectedLayer = layers.find((layer) => layer.id === selectedId) ?? null;
+  const hasVideo = items.some((item) => item.kind === "video");
 
-  const musicStatus = useQuery({
-    queryKey: ["music", "status"],
-    queryFn: () => api.musicStatus(),
-    staleTime: 60_000,
-    retry: 1
-  });
-  const musicConfigured = Boolean(musicStatus.data?.configured);
+  const notify = useCallback((message: string) => {
+    setToast(message);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(""), 2400);
+  }, []);
+
+  const updateDraft = useCallback((itemId: string, patch: Partial<ItemDraft>) => {
+    setDrafts((prev) => ({
+      ...prev,
+      [itemId]: { ...(prev[itemId] ?? EMPTY_DRAFT), ...patch }
+    }));
+  }, []);
+
+  const commit = useCallback(
+    (next: StoryLayer[]) => {
+      if (!picked) return;
+      historyRef.current = [
+        ...historyRef.current.slice(-39),
+        { itemId: picked.id, layers: layersRef.current }
+      ];
+      redoRef.current = [];
+      updateDraft(picked.id, { layers: next });
+      setHistoryTick((value) => value + 1);
+    },
+    [picked, updateDraft]
+  );
+
+  const applyPatch = useCallback(
+    (id: string, patch: Partial<Pick<StoryLayer, "x" | "y" | "scale" | "rotate">>) => {
+      if (!picked) return;
+      setDrafts((prev) => {
+        const draft = prev[picked.id] ?? EMPTY_DRAFT;
+        return {
+          ...prev,
+          [picked.id]: { ...draft, layers: updateLayer(draft.layers, id, patch) }
+        };
+      });
+    },
+    [picked]
+  );
+
+  const undo = useCallback(() => {
+    const entry = historyRef.current.pop();
+    if (!entry) return;
+    const current = draftsRef.current[entry.itemId]?.layers ?? [];
+    redoRef.current.push({ itemId: entry.itemId, layers: current });
+    updateDraft(entry.itemId, { layers: entry.layers });
+    const index = items.findIndex((item) => item.id === entry.itemId);
+    if (index >= 0) setActiveIndex(index);
+    setSelectedId(null);
+    setHistoryTick((value) => value + 1);
+  }, [items, updateDraft]);
+
+  const redo = useCallback(() => {
+    const entry = redoRef.current.pop();
+    if (!entry) return;
+    const current = draftsRef.current[entry.itemId]?.layers ?? [];
+    historyRef.current.push({ itemId: entry.itemId, layers: current });
+    updateDraft(entry.itemId, { layers: entry.layers });
+    const index = items.findIndex((item) => item.id === entry.itemId);
+    if (index >= 0) setActiveIndex(index);
+    setSelectedId(null);
+    setHistoryTick((value) => value + 1);
+  }, [items, updateDraft]);
 
   useEffect(() => {
     if (!user) navigate("/entrar?next=/crear/historia", { replace: true });
   }, [navigate, user]);
 
-  // El selector es su propia pantalla: sin piezas, se vuelve a él.
   useEffect(() => {
-    if (user && items.length === 0) navigate("/crear/historia", { replace: true });
-  }, [items.length, navigate, user]);
+    if (items.length) {
+      setRestoring(false);
+      return;
+    }
+    let cancelled = false;
+    void loadLatestDraft().then((draft) => {
+      if (cancelled) return;
+      if (draft?.file) {
+        const file =
+          draft.file instanceof File
+            ? draft.file
+            : new File([draft.file], draft.fileName, { type: draft.fileType });
+        const item: PickedItem = {
+          id: draft.id,
+          file,
+          kind: draft.kind,
+          url: URL.createObjectURL(file),
+          seconds: null,
+          album: draft.album
+        };
+        setDrafts({ [draft.id]: { layers: draft.layers, audio: draft.audio } });
+        setPickedItems([item]);
+        notify("Borrador recuperado");
+      }
+      setRestoring(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [items.length, notify]);
+
+  useEffect(() => {
+    if (user && !restoring && items.length === 0) navigate("/crear/historia", { replace: true });
+  }, [items.length, navigate, restoring, user]);
+
+  useEffect(() => {
+    setDrafts((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const item of items) {
+        if (!next[item.id]) {
+          next[item.id] = { layers: [], audio: null };
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+    if (activeIndex >= items.length) setActiveIndex(Math.max(0, items.length - 1));
+  }, [activeIndex, items]);
 
   useEffect(() => {
     if (!picked || picked.kind !== "video") {
-      setPoster("");
+      setVideoPoster("");
       return;
     }
     let cancelled = false;
     void posterFromVideo(picked.url).then((value) => {
-      if (!cancelled) setPoster(value);
+      if (!cancelled) setVideoPoster(value);
     });
     return () => {
       cancelled = true;
     };
   }, [picked]);
 
-  const reset = () => {
-    clearPickedItems();
-    clearDeviceSelection();
-    setActiveIndex(0);
-    setPublishedCount(0);
-    setBody("");
-    setMusic(null);
-    setError("");
-    setRights(false);
-    navigate("/crear/historia");
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+      window.clearTimeout(toastTimer.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!items.length) return;
+    const timer = window.setTimeout(() => {
+      for (const item of items) {
+        const draft = draftsRef.current[item.id];
+        if (!draft) continue;
+        void saveDraft({
+          id: item.id,
+          file: item.file,
+          fileName: item.file.name,
+          fileType: item.file.type,
+          kind: item.kind,
+          album: item.album,
+          layers: draft.layers,
+          audio: draft.audio,
+          updatedAt: Date.now()
+        });
+      }
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [drafts, items]);
+
+  useEffect(() => {
+    const element = audioRef.current;
+    if (!element) return;
+    element.pause();
+    setAudioPlaying(false);
+    setMusicError("");
+    if (audio) {
+      element.src = audio.previewUrl;
+      element.load();
+      try {
+        element.currentTime = audio.startMs / 1000;
+      } catch {
+        // El navegador corrige al cargar metadata.
+      }
+    }
+  }, [audio?.previewUrl, audio?.startMs]);
+
+  const selectedText = selectedLayer?.kind === "text" ? selectedLayer : null;
+
+  const openText = () => {
+    if (selectedText) {
+      setTextEditId(selectedText.id);
+      setTextValue(selectedText.text);
+    } else {
+      setTextEditId(null);
+      setTextValue("");
+    }
+    setTextOpen(true);
   };
 
-  const close = () => navigate("/historias");
+  const confirmText = () => {
+    const clean = textValue.replace(/\s+/g, " ").trim();
+    if (!clean) {
+      setTextOpen(false);
+      return;
+    }
+    if (!textEditId && layers.length >= MAX_LAYERS) {
+      notify(`Máximo ${MAX_LAYERS} capas por historia.`);
+      return;
+    }
+    const next = textEditId ? setText(layers, textEditId, clean) : addTextLayer(layers, clean);
+    commit(next);
+    setSelectedId(textEditId ?? next[next.length - 1]?.id ?? null);
+    setTextOpen(false);
+  };
+
+  const addSticker = (sticker: string) => {
+    if (layers.length >= MAX_LAYERS) {
+      notify(`Máximo ${MAX_LAYERS} capas por historia.`);
+      return;
+    }
+    const next = addStickerLayer(layers, sticker);
+    commit(next);
+    setSelectedId(next[next.length - 1]?.id ?? null);
+    setStickerOpen(false);
+  };
+
+  const addTime = () => {
+    if (layers.length >= MAX_LAYERS) {
+      notify(`Máximo ${MAX_LAYERS} capas por historia.`);
+      return;
+    }
+    const next = addTimeLayer(layers);
+    commit(next);
+    setSelectedId(next[next.length - 1]?.id ?? null);
+  };
+
+  const confirmLocation = () => {
+    if (layers.length >= MAX_LAYERS) {
+      notify(`Máximo ${MAX_LAYERS} capas por historia.`);
+      return;
+    }
+    const next = addLocationLayer(layers, locationValue);
+    if (next.length === layers.length) return;
+    commit(next);
+    setSelectedId(next[next.length - 1]?.id ?? null);
+    setLocationOpen(false);
+    setLocationValue("");
+  };
+
+  const deleteSelected = () => {
+    if (!selectedId) return;
+    commit(removeLayer(layers, selectedId));
+    setSelectedId(null);
+  };
+
+  const cycleText = (kind: "highlight" | "style" | "align") => {
+    if (!selectedText) return;
+    const next =
+      kind === "highlight"
+        ? cycleHighlight(layers, selectedText.id)
+        : kind === "style"
+          ? cycleStyle(layers, selectedText.id)
+          : cycleAlign(layers, selectedText.id);
+    commit(next);
+  };
+
+  const onLayerDoubleClick = (id: string) => {
+    const layer = layersRef.current.find((entry) => entry.id === id);
+    if (layer?.kind === "text") commit(cycleHighlight(layersRef.current, id));
+  };
+
+  const beginLayerGesture = (event: ReactPointerEvent<HTMLDivElement>, id: string) => {
+    event.stopPropagation();
+    const stage = stageRef.current;
+    if (!stage) return;
+    stage.setPointerCapture(event.pointerId);
+    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const gestureId = gestureRef.current?.id ?? id;
+    const layer = layersRef.current.find((entry) => entry.id === gestureId);
+    if (!layer) return;
+    setSelectedId(gestureId);
+    if (pointersRef.current.size === 1) {
+      historyRef.current = [
+        ...historyRef.current.slice(-39),
+        { itemId: picked!.id, layers: layersRef.current }
+      ];
+      redoRef.current = [];
+      setHistoryTick((value) => value + 1);
+      gestureRef.current = {
+        id: gestureId,
+        mode: "drag",
+        startX: event.clientX,
+        startY: event.clientY,
+        startLayer: { ...layer },
+        dist: 0,
+        angle: 0
+      };
+      return;
+    }
+    const [a, b] = [...pointersRef.current.values()];
+    gestureRef.current = {
+      id: gestureId,
+      mode: "pinch",
+      startX: event.clientX,
+      startY: event.clientY,
+      startLayer: { ...layer },
+      dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+      angle: Math.atan2(b.y - a.y, b.x - a.x)
+    };
+  };
+
+  const onStagePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if ((event.target as Element).closest("[data-story-layer]")) return;
+    const stage = stageRef.current;
+    if (!stage) return;
+    if (gestureRef.current && pointersRef.current.size === 1) {
+      stage.setPointerCapture(event.pointerId);
+      pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      const [a, b] = [...pointersRef.current.values()];
+      const layer = layersRef.current.find((entry) => entry.id === gestureRef.current!.id);
+      if (!layer) return;
+      gestureRef.current = {
+        ...gestureRef.current,
+        mode: "pinch",
+        startLayer: { ...layer },
+        dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+        angle: Math.atan2(b.y - a.y, b.x - a.x)
+      };
+      return;
+    }
+    setSelectedId(null);
+  };
+
+  const onStagePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!pointersRef.current.has(event.pointerId)) return;
+    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const gesture = gestureRef.current;
+    const stage = stageRef.current;
+    if (!gesture || !stage) return;
+    const rect = stage.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    if (gesture.mode === "pinch" && pointersRef.current.size >= 2) {
+      const [a, b] = [...pointersRef.current.values()];
+      const dist = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+      const angle = Math.atan2(b.y - a.y, b.x - a.x);
+      applyPatch(gesture.id, {
+        scale: gesture.startLayer.scale * (dist / gesture.dist),
+        rotate: gesture.startLayer.rotate + (angle - gesture.angle)
+      });
+      return;
+    }
+    const dx = (event.clientX - gesture.startX) / rect.width;
+    const dy = (event.clientY - gesture.startY) / rect.height;
+    const nx = clamp(gesture.startLayer.x + dx, -0.2, 1.2);
+    const ny = clamp(gesture.startLayer.y + dy, -0.2, 1.2);
+    const sx = Math.abs(nx - 0.5) < 0.015 ? 0.5 : nx;
+    const sy = Math.abs(ny - 0.5) < 0.015 ? 0.5 : ny;
+    setGuides({ v: sx === 0.5, h: sy === 0.5 });
+    applyPatch(gesture.id, { x: sx, y: sy });
+  };
+
+  const onStagePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    pointersRef.current.delete(event.pointerId);
+    if (pointersRef.current.size === 0) {
+      gestureRef.current = null;
+      setGuides({ v: false, h: false });
+      return;
+    }
+    if (pointersRef.current.size === 1 && gestureRef.current) {
+      const [point] = [...pointersRef.current.values()];
+      const layer = layersRef.current.find((entry) => entry.id === gestureRef.current!.id);
+      if (layer) {
+        gestureRef.current = {
+          ...gestureRef.current,
+          mode: "drag",
+          startX: point.x,
+          startY: point.y,
+          startLayer: { ...layer },
+          dist: 0,
+          angle: 0
+        };
+      }
+    }
+  };
+
+  const toggleMusicPreview = () => {
+    const element = audioRef.current;
+    if (!audio || !element) {
+      setMusicError("Esta pista no trae una previsualización reproducible.");
+      return;
+    }
+    if (!element.paused) {
+      element.pause();
+      return;
+    }
+    setMusicError("");
+    element.currentTime = audio.startMs / 1000;
+    void element.play().catch((reason: unknown) => {
+      setAudioPlaying(false);
+      setMusicError(audioErrorMessage(reason));
+    });
+  };
 
   const publish = useCallback(async () => {
     if (!items.length) return;
@@ -143,30 +584,51 @@ export function StoryStudio() {
     let done = 0;
     try {
       for (const item of items) {
-        const uploaded = await api.uploadStoryMedia(item.file);
+        const draft = draftsRef.current[item.id] ?? EMPTY_DRAFT;
+        if (item.kind === "image" && item.file.size > 8 * 1024 * 1024) {
+          throw new Error("La imagen supera 8 MB. Elige una más ligera.");
+        }
+        let mediaKey = "";
+        let posterKey = "";
+        let mediaKind: "image" | "video" = "image";
+        if (item.kind === "video") {
+          const uploaded = await api.uploadStoryMedia(item.file);
+          mediaKey = uploaded.media_key;
+          mediaKind = "video";
+          const poster = await posterFromVideo(item.url);
+          if (poster) {
+            const posterFile = await dataUrlToFile(poster, `${item.id}-poster.jpg`);
+            const uploadedPoster = await api.uploadStoryMedia(posterFile);
+            posterKey = uploadedPoster.media_key;
+          }
+        } else {
+          const image = await renderStoryImage(item.url, draft.layers);
+          const poster = await renderStoryPoster(item.url, draft.layers);
+          const uploaded = await api.uploadStoryMedia(blobToFile(image, `${item.id}.jpg`));
+          const uploadedPoster = await api.uploadStoryMedia(blobToFile(poster, `${item.id}-poster.jpg`));
+          mediaKey = uploaded.media_key;
+          posterKey = uploadedPoster.media_key;
+          mediaKind = "image";
+        }
         await api.createStory({
-          body: body.trim(),
-          media_url: uploaded.media_key,
-          media_kind: item.kind === "video" ? "video" : "image",
-          rights_declared: item.kind === "video" ? rights : false,
-          music: music
-            ? {
-                track_id: music.track_id,
-                title: music.title,
-                artists: music.artists,
-                start_seconds: music.start_seconds,
-                end_seconds: music.end_seconds
-              }
-            : null
+          body: "",
+          media_url: mediaKey,
+          poster_url: posterKey,
+          media_kind: mediaKind,
+          layers: draft.layers,
+          audio: draft.audio,
+          visibility: "public",
+          rights_declared: item.kind === "video" ? rights : false
         });
+        await clearDraft(item.id);
         done += 1;
         setPublishedCount(done);
       }
       await queryClient.invalidateQueries({ queryKey: ["stories"] });
       await queryClient.invalidateQueries({ queryKey: ["home"] });
-      setAudioPlaying(false);
       clearPickedItems();
       clearDeviceSelection();
+      await clearDrafts();
       notify(items.length > 1 ? `Publicadas ${items.length} historias` : "Historia publicada");
       await new Promise((resolve) => window.setTimeout(resolve, 650));
       navigate("/historias", { replace: true });
@@ -177,9 +639,8 @@ export function StoryStudio() {
           : reason instanceof Error
             ? reason.message
             : "No se pudo publicar la historia.";
-      // Lo ya publicado se queda publicado: reintentar solo las piezas que faltan.
-      const remaining = items.slice(done);
       if (done) {
+        const remaining = items.slice(done);
         setPickedItems(remaining);
         setActiveIndex(0);
         setPublishedCount(0);
@@ -188,408 +649,337 @@ export function StoryStudio() {
     } finally {
       setPublishing(false);
     }
-  }, [body, items, music, navigate, queryClient, rights]);
+  }, [items, navigate, notify, queryClient, rights]);
 
-  const hasVideo = items.some((item) => item.kind === "video");
-  const publishable = useMemo(
-    () =>
-      canPublishStory({
-        mediaKey: items.length ? "picked" : "",
-        uploading: false,
-        publishing,
-        musicConfigured,
-        music
-      }) && (!hasVideo || rights),
-    [hasVideo, items.length, music, musicConfigured, publishing, rights]
-  );
+  const discard = async () => {
+    await clearDrafts();
+    clearPickedItems();
+    clearDeviceSelection();
+    navigate("/crear/historia", { replace: true });
+  };
 
-  function notify(message: string) {
-    setToast(message);
-    window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(""), 2400);
-  }
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.pause();
-    setAudioPlaying(false);
-    setMusicError("");
-  }, [music?.track_id]);
-
-  function toggleMusicPreview() {
-    const audio = audioRef.current;
-    if (!audio || !music) {
-      setMusicError("Esta pista no trae una previsualización reproducible.");
-      return;
-    }
-    if (!audio.paused) {
-      audio.pause();
-      return;
-    }
-    setMusicError("");
-    try {
-      if (audio.readyState === 0) audio.load();
-      audio.currentTime = music.start_seconds;
-      const attempt = audio.play();
-      if (attempt) {
-        void attempt.catch((reason: unknown) => {
-          setAudioPlaying(false);
-          setMusicError(audioErrorMessage(reason));
-        });
-      }
-    } catch (reason) {
-      setMusicError(audioErrorMessage(reason));
-    }
-  }
-
-  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+  const publishable = items.length > 0 && !publishing && (!hasVideo || rights);
+  const audioClip = useMemo(() => audioWindowMs(audio), [audio]);
 
   if (!user) return null;
 
   return (
     <div className={styles.page} data-testid="story-studio">
-      {!picked ? null : (
-        <section className={styles.editor} aria-label="Editor de historia">
-          <header className={styles.topBar}>
-            <button type="button" className={styles.iconBtn} onClick={reset} aria-label="Volver a la galería">
-              <Icon name="arrow_back" size={22} />
-            </button>
-            <div className={styles.titleBlock}>
-              <span className={styles.eyebrow}>GRIID Stories</span>
-              <strong>Nueva historia</strong>
-            </div>
-            <button
-              type="button"
-              className={styles.iconBtn}
-              onClick={() => setMoreOpen(true)}
-              aria-label="Opciones de la historia"
-              data-testid="story-more"
-            >
-              <Icon name="more_horiz" size={22} />
-            </button>
-          </header>
+      <header className={styles.topBar}>
+        <button
+          type="button"
+          className={styles.iconBtn}
+          onClick={() => navigate("/crear/historia")}
+          aria-label="Volver a la galería"
+        >
+          <Icon name="arrow_back" size={22} />
+        </button>
+        <div className={styles.titleBlock}>
+          <span className={styles.eyebrow}>GRIID Stories</span>
+          <strong>
+            {items.length > 1 ? `Pieza ${activeIndex + 1} de ${items.length}` : "Nueva historia"}
+          </strong>
+        </div>
+        <button
+          type="button"
+          className={styles.iconBtn}
+          onClick={() => setMoreOpen(true)}
+          aria-label="Opciones de la historia"
+          data-testid="story-more"
+        >
+          <Icon name="more_horiz" size={22} />
+        </button>
+      </header>
 
-          {items.length > 1 ? (
-            <div className={styles.strip} role="tablist" aria-label="Piezas de la historia" data-testid="story-queue">
-              {items.map((item, index) => (
-                <button
-                  key={item.url}
-                  type="button"
-                  role="tab"
-                  aria-selected={index === activeIndex}
-                  aria-label={`Pieza ${index + 1} de ${items.length}`}
-                  className={`${styles.stripItem} ${index === activeIndex ? styles.stripItemActive : ""}`.trim()}
-                  onClick={() => setActiveIndex(index)}
-                >
-                  {item.kind === "video" ? <Icon name="videocam" size={14} /> : <Icon name="photo" size={14} />}
-                  {index + 1}
-                </button>
-              ))}
-            </div>
-          ) : null}
-
-          <div className={styles.stageWrap}>
-            <div className={styles.stage} data-testid="story-stage">
-              <StoryCanvas
-                kind={picked.kind}
-                src={picked.url}
-                poster={poster}
-                body={body}
-                muted={Boolean(music?.preview_url)}
-              />
-            </div>
-          </div>
-
-          {music ? (
-            <div className={styles.musicBar} data-testid="story-music-bar">
-              <button
-                type="button"
-                className={styles.musicMain}
-                onClick={() => setMusicOpen(true)}
-                aria-label="Cambiar la música de la historia"
-              >
-                <span className={`${styles.vinyl} ${audioPlaying ? styles.vinylSpin : ""}`.trim()} aria-hidden="true">
-                  <Icon name="music_note" size={16} />
-                </span>
-                <span className={styles.musicCopy}>
-                  <strong>{music.title || "Pista sin título"}</strong>
-                  <small>
-                    {music.artists || "Artista no informado"}
-                    {music.preview_available ? " · preview" : ""}
-                  </small>
-                </span>
-                <span className={styles.musicTime}>
-                  {formatClock(music.start_seconds)}–{formatClock(music.end_seconds)}
-                </span>
-              </button>
-              <button
-                type="button"
-                className={styles.musicPlay}
-                onClick={toggleMusicPreview}
-                disabled={!music.preview_url}
-                aria-label={audioPlaying ? "Pausar la música" : "Escuchar la música"}
-                data-testid="story-music-toggle"
-              >
-                <Icon name={audioPlaying ? "pause" : "play_arrow"} size={22} />
-              </button>
-              {music.preview_url ? (
-                <audio
-                  key={music.track_id}
-                  ref={audioRef}
-                  className={styles.hiddenAudio}
-                  src={music.preview_url}
-                  preload="auto"
-                  playsInline
-                  onPlay={() => setAudioPlaying(true)}
-                  onPause={() => setAudioPlaying(false)}
-                  onEnded={() => setAudioPlaying(false)}
-                  onError={() => {
-                    setAudioPlaying(false);
-                    setMusicError("No se pudo reproducir el audio de esta pista.");
-                  }}
-                  onTimeUpdate={(event) => {
-                    if (event.currentTarget.currentTime >= music.end_seconds) event.currentTarget.pause();
-                  }}
+      <div className={styles.stageShell}>
+        <div
+          ref={stageRef}
+          className={styles.stage}
+          data-testid="story-stage"
+          onPointerDown={onStagePointerDown}
+          onPointerMove={onStagePointerMove}
+          onPointerUp={onStagePointerUp}
+          onPointerCancel={onStagePointerUp}
+        >
+          {picked ? (
+            <StoryCanvas
+              kind={picked.kind}
+              src={picked.url}
+              poster={picked.kind === "video" ? videoPoster : undefined}
+              fit="cover"
+              overlay={
+                <StoryLayerView
+                  layers={layers}
+                  selectedId={selectedId}
+                  interactive
+                  onSelect={setSelectedId}
+                  onPointerDownLayer={beginLayerGesture}
+                  onDoubleClickLayer={onLayerDoubleClick}
                 />
-              ) : null}
-            </div>
+              }
+            />
           ) : null}
+          <div className={styles.guides} aria-hidden="true">
+            <i data-v={guides.v} />
+            <i data-h={guides.h} />
+          </div>
+        </div>
+      </div>
 
-          {musicError ? (
-            <p className={styles.error} role="alert">
-              {musicError}
-            </p>
-          ) : null}
-
-          {textOpen ? (
-            <label className={styles.textField}>
-              <span>Texto de la historia</span>
-              <input
-                value={body}
-                maxLength={280}
-                onChange={(event) => setBody(event.target.value)}
-                placeholder="Escribe algo breve"
-                data-testid="story-text-input"
-              />
-              <small>{body.length}/280</small>
-            </label>
-          ) : null}
-
-          {picked.kind === "video" ? (
-            <label className={styles.rightsRow} data-testid="story-rights-declaration">
-              <input type="checkbox" checked={rights} onChange={(event) => setRights(event.target.checked)} />
-              <span>
-                Declaro que tengo autorización para usar este video y su audio o música. La biblioteca de GRIID es
-                opcional y no se sustituye tu audio original.
-              </span>
-            </label>
-          ) : null}
-
-          {error ? (
-            <p className={styles.error} role="alert">
-              {error}
-            </p>
-          ) : null}
-
-          <nav className={styles.toolRow} aria-label="Herramientas de la historia">
+      <div className={styles.bottomDock}>
+        {audio ? (
+          <div className={styles.musicBar} data-testid="story-music-bar">
             <button
               type="button"
-              className={`${styles.tool} ${music ? styles.toolActive : ""}`.trim()}
+              className={styles.musicMain}
               onClick={() => setMusicOpen(true)}
-              data-testid="story-tool-music"
+              aria-label="Cambiar la música de la historia"
             >
-              <span className={styles.toolCircle}>
-                <Icon name="music_note" size={22} />
+              <span className={styles.artwork}>
+                {audio.artwork ? <img src={audio.artwork} alt="" /> : <Icon name="music_note" size={16} />}
               </span>
-              <span className={styles.toolLabel}>Música</span>
+              <span className={styles.musicCopy}>
+                <strong>{audio.title || "Pista sin título"}</strong>
+                <small>{audio.artist || "Artista no informado"}</small>
+              </span>
+              <span className={styles.musicTime}>
+                {formatMs(audioClip.start)}–{formatMs(audioClip.end)}
+              </span>
             </button>
             <button
               type="button"
-              className={`${styles.tool} ${textOpen ? styles.toolActive : ""}`.trim()}
-              onClick={() => setTextOpen((value) => !value)}
-              data-testid="story-tool-text"
+              className={styles.musicPlay}
+              onClick={toggleMusicPreview}
+              aria-label={audioPlaying ? "Pausar la música" : "Escuchar la música"}
+              data-testid="story-music-toggle"
             >
-              <span className={styles.toolCircle}>
-                <Icon name="text_fields" size={22} />
-              </span>
-              <span className={styles.toolLabel}>Texto</span>
+              <Icon name={audioPlaying ? "pause" : "play_arrow"} size={22} />
             </button>
-            <button
-              type="button"
-              className={styles.tool}
-              onClick={() => navigate("/crear/historia")}
-              data-testid="story-tool-change"
-            >
-              <span className={styles.toolCircle}>
-                <Icon name="photo_library" size={22} />
-              </span>
-              <span className={styles.toolLabel}>Cambiar</span>
-            </button>
-            <button type="button" className={styles.tool} disabled title="Los stickers llegarán con el lienzo de capas.">
-              <span className={styles.toolCircle}>
-                <Icon name="sentiment_satisfied" size={22} />
-              </span>
-              <span className={styles.toolLabel}>Stickers</span>
-              <span className={styles.toolBadge}>Pronto</span>
-            </button>
-            <button
-              type="button"
-              className={styles.tool}
-              disabled
-              title="Los filtros se aplicarán cuando el servidor procese la imagen."
-            >
-              <span className={styles.toolCircle}>
-                <Icon name="auto_awesome" size={22} />
-              </span>
-              <span className={styles.toolLabel}>Efectos</span>
-              <span className={styles.toolBadge}>Pronto</span>
-            </button>
-            <button
-              type="button"
-              className={styles.tool}
-              disabled
-              title="Mencionar exige búsqueda de usuarios en el servidor."
-            >
-              <span className={styles.toolCircle}>
-                <Icon name="alternate_email" size={22} />
-              </span>
-              <span className={styles.toolLabel}>Mencionar</span>
-              <span className={styles.toolBadge}>Pronto</span>
-            </button>
-          </nav>
+            <audio
+              ref={audioRef}
+              className={styles.hiddenAudio}
+              src={audio.previewUrl}
+              preload="auto"
+              playsInline
+              onPlay={() => setAudioPlaying(true)}
+              onPause={() => setAudioPlaying(false)}
+              onEnded={() => setAudioPlaying(false)}
+              onError={() => {
+                setAudioPlaying(false);
+                setMusicError("No se pudo reproducir el audio de esta pista.");
+              }}
+              onTimeUpdate={(event) => {
+                const element = event.currentTarget;
+                if (element.currentTime >= audioClip.end / 1000) {
+                  element.currentTime = audioClip.start / 1000;
+                }
+              }}
+            />
+          </div>
+        ) : null}
 
-          <div className={styles.bottomBar}>
-            <button
-              type="button"
-              className={styles.softPill}
-              onClick={() => notify("Tus historias son públicas para la comunidad.")}
-            >
-              <Icon name="public" size={18} />
-              Público
-              <Icon name="expand_more" size={16} />
+        {musicError ? <p className={styles.error} role="alert">{musicError}</p> : null}
+
+        {selectedText ? (
+          <div className={styles.inspector} data-testid="story-text-inspector">
+            <button type="button" className={styles.inspectorBtn} onClick={() => cycleText("style")} aria-label="Cambiar tipografía">
+              <strong>Aa</strong>
             </button>
-            <button
-              type="button"
-              className={styles.softPill}
-              onClick={() => notify("Publicar en el feed del clan aún no está disponible.")}
-            >
-              <Icon name="open_in_new" size={18} />
-              Clan
+            <button type="button" className={styles.inspectorBtn} onClick={() => cycleText("align")} aria-label="Cambiar alineación">
+              <Icon name="format_align_center" size={18} />
             </button>
-            <button
-              type="button"
-              className={styles.publish}
-              onClick={() => void publish()}
-              disabled={!publishable}
-              data-testid="story-publish"
-            >
-              {publishing ? (
-                <>
-                  <Icon name="sync" size={20} />
-                  Publicando {queueProgress(publishedCount + 1, items.length)}…
-                </>
-              ) : (
-                <>
-                  <Icon name="send" size={20} />
-                  Compartir
-                </>
-              )}
+            <button type="button" className={styles.inspectorBtn} onClick={() => cycleText("highlight")} aria-label="Cambiar fondo del texto">
+              <Icon name="format_color_fill" size={18} />
+            </button>
+            <button type="button" className={styles.inspectorBtn} onClick={openText} aria-label="Editar texto">
+              <Icon name="edit" size={18} />
+            </button>
+            <button type="button" className={styles.inspectorBtn} onClick={() => commit(raiseLayer(layers, selectedText.id, "front"))} aria-label="Traer al frente">
+              <Icon name="flip_to_front" size={18} />
+            </button>
+            <button type="button" className={`${styles.inspectorBtn} ${styles.inspectorDanger}`} onClick={deleteSelected} aria-label="Eliminar capa">
+              <Icon name="delete" size={18} />
             </button>
           </div>
+        ) : null}
 
-          {music && !musicConfigured ? (
-            <p className={styles.note}>La biblioteca musical no está configurada: quita la música para publicar.</p>
+        {picked?.kind === "video" ? (
+          <label className={styles.rightsRow} data-testid="story-rights-declaration">
+            <input type="checkbox" checked={rights} onChange={(event) => setRights(event.target.checked)} />
+            <span>Declaro que tengo autorización para usar este video y su audio.</span>
+          </label>
+        ) : null}
+
+        {error ? <p className={styles.error} role="alert">{error}</p> : null}
+
+        <nav className={styles.toolRow} aria-label="Herramientas de la historia">
+          <button type="button" className={`${styles.tool} ${audio ? styles.toolActive : ""}`.trim()} onClick={() => setMusicOpen(true)} data-testid="story-tool-music">
+            <span className={styles.toolCircle}><Icon name="music_note" size={21} /></span>
+            <span className={styles.toolLabel}>Música</span>
+          </button>
+          <button type="button" className={`${styles.tool} ${selectedText ? styles.toolActive : ""}`.trim()} onClick={openText} data-testid="story-tool-text">
+            <span className={styles.toolCircle}><Icon name="text_fields" size={21} /></span>
+            <span className={styles.toolLabel}>Texto</span>
+          </button>
+          <button type="button" className={styles.tool} onClick={() => setStickerOpen(true)} data-testid="story-tool-sticker">
+            <span className={styles.toolCircle}><Icon name="sentiment_satisfied" size={21} /></span>
+            <span className={styles.toolLabel}>Stickers</span>
+          </button>
+          <button type="button" className={styles.tool} onClick={addTime} data-testid="story-tool-time">
+            <span className={styles.toolCircle}><Icon name="schedule" size={21} /></span>
+            <span className={styles.toolLabel}>Hora</span>
+          </button>
+          <button type="button" className={styles.tool} onClick={() => setLocationOpen(true)} data-testid="story-tool-location">
+            <span className={styles.toolCircle}><Icon name="location_on" size={21} /></span>
+            <span className={styles.toolLabel}>Lugar</span>
+          </button>
+          <button type="button" className={styles.tool} onClick={undo} disabled={!historyRef.current.length && historyTick === 0} data-testid="story-undo">
+            <span className={styles.toolCircle}><Icon name="undo" size={21} /></span>
+            <span className={styles.toolLabel}>Deshacer</span>
+          </button>
+          <button type="button" className={styles.tool} onClick={redo} disabled={!redoRef.current.length} data-testid="story-redo">
+            <span className={styles.toolCircle}><Icon name="redo" size={21} /></span>
+            <span className={styles.toolLabel}>Rehacer</span>
+          </button>
+          {selectedId ? (
+            <button type="button" className={styles.tool} onClick={deleteSelected} data-testid="story-delete-layer">
+              <span className={styles.toolCircle}><Icon name="delete" size={21} /></span>
+              <span className={styles.toolLabel}>Eliminar</span>
+            </button>
           ) : null}
+        </nav>
 
-          {moreOpen ? (
-            <div className={styles.sheetBackdrop} role="presentation" onClick={() => setMoreOpen(false)}>
-              <div
-                className={styles.sheetCard}
-                role="dialog"
-                aria-label="Más opciones"
-                onClick={(event) => event.stopPropagation()}
-              >
-                <span className={styles.sheetTitle}>Más opciones</span>
-                {music ? (
-                  <button
-                    type="button"
-                    className={styles.sheetItem}
-                    onClick={() => {
-                      setAudioPlaying(false);
-                      setMusic(null);
-                      setMoreOpen(false);
-                      notify("Música quitada");
-                    }}
-                  >
-                    <Icon name="music_off" size={20} /> Quitar música
+        <div className={styles.bottomBar}>
+          <span className={styles.counter}>{layers.length}/{MAX_LAYERS} capas</span>
+          <button type="button" className={styles.softPill} onClick={() => notify("Tus historias son públicas para la comunidad.")}>
+            <Icon name="public" size={17} />
+            Público
+          </button>
+          <button type="button" className={styles.publish} onClick={() => void publish()} disabled={!publishable} data-testid="story-publish">
+            {publishing ? (
+              <>
+                <Icon name="sync" size={20} />
+                Publicando {queueProgress(publishedCount + 1, items.length)}…
+              </>
+            ) : (
+              <>
+                <Icon name="send" size={20} />
+                Compartir
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {textOpen ? (
+        <BottomSheet title={textEditId ? "Editar texto" : "Añadir texto"} onClose={() => setTextOpen(false)}>
+          <textarea
+            className={styles.textArea}
+            value={textValue}
+            maxLength={MAX_TEXT}
+            onChange={(event) => setTextValue(event.target.value)}
+            placeholder="Escribe algo breve"
+            autoFocus
+            data-testid="story-text-input"
+          />
+          <span className={styles.counter}>{textValue.length}/{MAX_TEXT}</span>
+          <div className={styles.sheetActions}>
+            <button type="button" className={styles.softPill} onClick={() => setTextOpen(false)}>Cancelar</button>
+            <button type="button" className={styles.publish} onClick={confirmText}>{textEditId ? "Guardar" : "Añadir"}</button>
+          </div>
+        </BottomSheet>
+      ) : null}
+
+      {stickerOpen ? (
+        <BottomSheet title="Stickers" onClose={() => setStickerOpen(false)}>
+          {Object.entries(STICKERS).map(([group, list]) => (
+            <div key={group} className={styles.stickerGroup}>
+              <span className={styles.stickerTitle}>{group}</span>
+              <div className={styles.stickerGrid}>
+                {list.map((sticker) => (
+                  <button key={sticker} type="button" className={styles.stickerButton} onClick={() => addSticker(sticker)}>
+                    {sticker}
                   </button>
-                ) : null}
-                <button
-                  type="button"
-                  className={styles.sheetItem}
-                  onClick={() => {
-                    setMoreOpen(false);
-                    setTextOpen(true);
-                  }}
-                >
-                  <Icon name="text_fields" size={20} /> Editar texto
-                </button>
-                <button
-                  type="button"
-                  className={styles.sheetItem}
-                  onClick={() => {
-                    setMoreOpen(false);
-                    navigate("/crear/historia");
-                  }}
-                >
-                  <Icon name="photo_library" size={20} /> Cambiar foto o video
-                </button>
-                <button
-                  type="button"
-                  className={styles.sheetItem}
-                  onClick={() => {
-                    setMoreOpen(false);
-                    close();
-                  }}
-                >
-                  <Icon name="close" size={20} /> Cerrar editor
-                </button>
-                <button
-                  type="button"
-                  className={`${styles.sheetItem} ${styles.sheetDanger}`}
-                  onClick={() => {
-                    setMoreOpen(false);
-                    reset();
-                  }}
-                >
-                  <Icon name="delete" size={20} /> Descartar historia
-                </button>
+                ))}
               </div>
             </div>
+          ))}
+        </BottomSheet>
+      ) : null}
+
+      {locationOpen ? (
+        <BottomSheet title="Ubicación" onClose={() => setLocationOpen(false)}>
+          <input
+            className={styles.textArea}
+            value={locationValue}
+            maxLength={80}
+            onChange={(event) => setLocationValue(event.target.value)}
+            placeholder="Ej. Bermuda, zona sur"
+            autoFocus
+          />
+          <div className={styles.sheetActions}>
+            <button type="button" className={styles.softPill} onClick={() => setLocationOpen(false)}>Cancelar</button>
+            <button type="button" className={styles.publish} onClick={confirmLocation}>Añadir</button>
+          </div>
+        </BottomSheet>
+      ) : null}
+
+      {moreOpen ? (
+        <BottomSheet title="Más opciones" onClose={() => setMoreOpen(false)}>
+          {audio ? (
+            <button
+              type="button"
+              className={styles.sheetItem}
+              onClick={() => {
+                if (picked) updateDraft(picked.id, { audio: null });
+                setMoreOpen(false);
+                notify("Música quitada");
+              }}
+            >
+              <Icon name="music_off" size={20} /> Quitar música
+            </button>
           ) : null}
-        </section>
-      )}
+          <button type="button" className={styles.sheetItem} onClick={() => { setMoreOpen(false); openText(); }}>
+            <Icon name="text_fields" size={20} /> {selectedText ? "Editar texto" : "Añadir texto"}
+          </button>
+          <button type="button" className={styles.sheetItem} onClick={() => { setMoreOpen(false); navigate("/crear/historia"); }}>
+            <Icon name="photo_library" size={20} /> Cambiar foto o video
+          </button>
+          <button type="button" className={styles.sheetItem} onClick={() => { setMoreOpen(false); navigate("/historias"); }}>
+            <Icon name="close" size={20} /> Cerrar editor
+          </button>
+          <button type="button" className={`${styles.sheetItem} ${styles.sheetDanger}`} onClick={() => { setMoreOpen(false); setDiscardOpen(true); }}>
+            <Icon name="delete" size={20} /> Descartar historia
+          </button>
+        </BottomSheet>
+      ) : null}
+
+      {discardOpen ? (
+        <BottomSheet title="¿Descartar el borrador?" onClose={() => setDiscardOpen(false)}>
+          <p className={styles.sheetNote}>Se borrarán las capas y la música de esta historia. No se puede deshacer.</p>
+          <div className={styles.sheetActions}>
+            <button type="button" className={styles.softPill} onClick={() => setDiscardOpen(false)}>Seguir editando</button>
+            <button type="button" className={`${styles.publish} ${styles.dangerButton}`} onClick={() => void discard()}>Descartar</button>
+          </div>
+        </BottomSheet>
+      ) : null}
+
+      {musicOpen && picked ? (
+        <StoryMusicSheet
+          current={audio}
+          onClose={() => setMusicOpen(false)}
+          onConfirm={(selection) => {
+            updateDraft(picked.id, { audio: selection });
+            setMusicOpen(false);
+          }}
+        />
+      ) : null}
 
       {toast ? (
         <div className={styles.toast} role="status" data-testid="story-toast">
           <Icon name="verified" size={18} />
           {toast}
         </div>
-      ) : null}
-
-      {musicOpen ? (
-        <MusicSheet
-          current={music}
-          maxSeconds={30}
-          onClose={() => setMusicOpen(false)}
-          onConfirm={(selection) => {
-            setMusicOpen(false);
-            if (!selection) return;
-            setMusic(selection);
-            setAudioPlaying(false);
-          }}
-        />
       ) : null}
     </div>
   );

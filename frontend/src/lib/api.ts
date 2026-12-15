@@ -180,11 +180,29 @@ export type StoryMusic = {
   page_url?: string;
 };
 
+export type StoryAudio = {
+  provider: "itunes" | "deezer";
+  trackId: string;
+  previewUrl: string;
+  startMs: number;
+  title: string;
+  artist: string;
+  artwork: string;
+  store: string;
+};
+
 export type Story = {
   id: number;
   body: string;
   media_url: string;
+  poster_url?: string;
   media_kind?: "image" | "video";
+  layers?: unknown[];
+  audio?: StoryAudio | null;
+  visibility?: string;
+  views?: number;
+  reactions?: Record<string, number>;
+  my_reaction?: string | null;
   music?: StoryMusic | null;
   created_at: string;
   expires_at: string;
@@ -615,6 +633,8 @@ export type Space = {
   category: string;
   visibility: "public" | "private";
   join_mode: "open" | "request" | "invite";
+  invite_code?: string;
+  invite_valid?: boolean;
   region: string;
   min_kd: number;
   schedule: string;
@@ -1144,7 +1164,11 @@ export const api = {
   createStory: (body: {
     body: string;
     media_url?: string;
+    poster_url?: string;
     media_kind?: "image" | "video";
+    layers?: unknown[];
+    audio?: StoryAudio | null;
+    visibility?: "public" | "followers" | "private";
     rights_declared?: boolean;
     music?: {
       track_id: string;
@@ -1180,7 +1204,17 @@ export const api = {
     form.append("file", file);
     return apiRequest<{ url: string }>("/uploads/video", { method: "POST", body: form });
   },
-  viewStory: (id: number) => apiRequest<{ ok: boolean }>(`/stories/${id}/view`, { method: "POST" }),
+  viewStory: (id: number) => apiRequest<{ ok: boolean; views?: number }>(`/stories/${id}/view`, { method: "POST" }),
+  reactStory: (id: number, kind = "heart") =>
+    apiRequest<{ ok: boolean; reactions: Record<string, number>; my_reaction: string | null }>(
+      `/stories/${id}/reaction`,
+      json({ kind })
+    ),
+  unreactStory: (id: number) =>
+    apiRequest<{ ok: boolean; reactions: Record<string, number>; my_reaction: string | null }>(
+      `/stories/${id}/reaction`,
+      { method: "DELETE" }
+    ),
   deleteStory: (id: number) => apiRequest<{ ok: boolean }>(`/stories/${id}`, { method: "DELETE" }),
   profile: (id: number) => apiRequest<{ profile: User; is_owner: boolean; is_following: boolean; restricted: boolean; posts: Post[]; stories: Story[]; stats: Record<string, number>; activity: Record<string, number> }>(`/profiles/${id}`),
   follow: (id: number) => apiRequest<{ following: boolean }>(`/profiles/${id}/follow`, { method: "POST" }),
@@ -1299,11 +1333,15 @@ export const api = {
     const suffix = query.toString() ? `?${query.toString()}` : "";
     return apiRequest<{ items: Space[] }>(`/spaces${suffix}`);
   },
-  space: (id: number) => apiRequest<{ space: Space }>(`/spaces/${id}`),
+  space: (id: number, inviteCode = "") => {
+    const suffix = inviteCode ? `?invite=${encodeURIComponent(inviteCode)}` : "";
+    return apiRequest<{ space: Space }>(`/spaces/${id}${suffix}`);
+  },
   createSpace: (body: Record<string, unknown>) => apiRequest<{ space: Space }>("/spaces", json(body)),
   updateSpace: (id: number, body: Record<string, unknown>) => apiRequest<{ space: Space }>(`/spaces/${id}`, json(body, "PATCH")),
   deleteSpace: (id: number) => apiRequest<{ ok: boolean }>(`/spaces/${id}`, { method: "DELETE" }),
-  joinSpace: (id: number) => apiRequest<{ status: string; space: Space }>(`/spaces/${id}/join`, { method: "POST" }),
+  joinSpace: (id: number, inviteCode = "") => apiRequest<{ status: string; space: Space }>(`/spaces/${id}/join`, json({ invite_code: inviteCode })),
+  spaceInviteLink: (id: number, rotate = false) => apiRequest<{ invite_code: string; space_id: number; kind: SpaceKind }>(`/spaces/${id}/invite${rotate ? "?rotate=true" : ""}`, { method: "POST" }),
   leaveSpace: (id: number) => apiRequest<{ status: string; space: Space }>(`/spaces/${id}/leave`, { method: "POST" }),
   spaceMembers: (id: number) => apiRequest<{ items: SpaceMember[] }>(`/spaces/${id}/members`),
   spaceApplications: (id: number) => apiRequest<{ items: SpaceApplication[] }>(`/spaces/${id}/applications`),

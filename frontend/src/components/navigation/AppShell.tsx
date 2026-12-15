@@ -130,7 +130,7 @@ export function AppShell({
 
       <aside className={styles.rail} aria-label="Navegación principal">
         <Link to="/" className={styles.railBrand} aria-label="GRIID inicio">
-          <img src={asset("griid-mark.png?v=20261215")} alt="" />
+          <img src={asset("griid-mark.png?v=20261213b")} alt="" />
           <span>
             <strong>GRIID.<span className={styles.railBrandOnline}>online</span></strong>
             <small>Tu comunidad Free Fire</small>
@@ -213,7 +213,7 @@ export function AppShell({
         <header className={styles.topbar}>
           <div className={styles.topbarLeft}>
             <Link to="/" className={styles.brand} aria-label="GRIID inicio">
-              <img src={asset("griid-mark.png?v=20261215")} alt="GRIID" />
+              <img src={asset("griid-mark.png?v=20261213b")} alt="GRIID" />
               <span className={styles.brandCopy}>
                 <span className={styles.brandTitle}>GRIID.<span className={styles.brandTitleOnline}>online</span></span>
                 <span className={styles.brandSub}>Tu comunidad Free Fire</span>

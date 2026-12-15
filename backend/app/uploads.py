@@ -41,6 +41,9 @@ DEFAULT_UPLOADS_DIR = Path(__file__).resolve().parent / "static" / "uploads"
 #: necesita mas.
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
+#: La historia se edita en el telefono y admite una foto de camara sin recortar.
+MAX_STORY_MEDIA_BYTES = 8 * 1024 * 1024
+
 #: Tamano maximo para un clip de video. Mas holgado que la imagen, pero acotado:
 #: 30 segundos de un movil rondan los 10-25 MB, y el disco de Render Free es
 #: efimero y compartido.
@@ -365,14 +368,20 @@ def safe_stem(raw_name: str) -> str:
     return stem[:32] or "media"
 
 
-def _store_image_file(data: bytes, *, raw_name: str, upload_dir: Path) -> str:
+def _store_image_file(
+    data: bytes,
+    *,
+    raw_name: str,
+    upload_dir: Path,
+    max_bytes: int = MAX_UPLOAD_BYTES,
+) -> str:
     if not data:
         raise UploadError("vacio", "El archivo llego vacio.")
 
-    if len(data) > MAX_UPLOAD_BYTES:
+    if len(data) > max_bytes:
         raise UploadError(
             "demasiado_grande",
-            f"El archivo supera {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.",
+            f"El archivo supera {max_bytes // (1024 * 1024)} MB.",
         )
 
     kind = detect_image_type(data)
@@ -398,7 +407,12 @@ def store_story_image(
 ) -> str:
     """Guarda una imagen en el namespace privado y devuelve una clave firmada."""
     target_dir = upload_dir or STORY_UPLOADS_DIR
-    filename = _store_image_file(data, raw_name=raw_name, upload_dir=target_dir)
+    filename = _store_image_file(
+        data,
+        raw_name=raw_name,
+        upload_dir=target_dir,
+        max_bytes=MAX_STORY_MEDIA_BYTES,
+    )
     try:
         os.chmod(target_dir / filename, 0o600)
     except OSError as exc:
@@ -439,7 +453,7 @@ def store_story_media(
             "La historia admite una imagen JPG, PNG, GIF o WebP, o un video MP4/WebM.",
         )
     kind, extension = detected
-    limit = MAX_VIDEO_BYTES if kind == "video" else MAX_UPLOAD_BYTES
+    limit = MAX_STORY_MEDIA_BYTES
     if len(data) > limit:
         raise UploadError(
             "demasiado_grande",

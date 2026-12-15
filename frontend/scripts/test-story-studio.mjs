@@ -161,10 +161,11 @@ const studioCss = readFileSync(
 test("el editor usa el lienzo 9:16 con audio real y no datos inventados", () => {
   assert.ok(studioSource.includes('data-testid="story-music-bar"'));
   assert.ok(studioSource.includes('data-testid="story-music-toggle"'));
-  assert.ok(studioSource.includes("music.preview_url"));
-  assert.ok(studioSource.includes("formatClock(music.start_seconds)"));
-  assert.ok(studioSource.includes("audio.play()"));
+  assert.ok(studioSource.includes("audio.previewUrl"));
+  assert.ok(studioSource.includes("formatMs(audioClip.start)"));
+  assert.ok(studioSource.includes("element.play()"));
   assert.ok(studioSource.includes('preload="auto"'));
+  assert.ok(studioSource.includes("StoryLayerView"));
   for (const invented of ["BOOYAH ANTHEM", "DJ ALOK", "BERMUDA PEAK", "0:15 / 0:30", "HI-RES AUDIO"]) {
     assert.ok(!studioSource.includes(invented), `${invented} no puede aparecer: no hay fuente`);
   }
@@ -188,19 +189,22 @@ test("una sola barra superior: sin actionRow, avatar ni boton de cerrar duplicad
   assert.ok(studioSource.includes('data-testid="story-more"'));
 });
 
-test("la fotografia se muestra completa con contain y fondo propio", () => {
+test("el visor conserva contain y el editor usa cover para igualar el export", () => {
   const canvasCss = readFileSync(new URL("../src/features/stories/StoryCanvas.module.css", import.meta.url), "utf8");
   assert.match(canvasCss, /\.media\s*\{[^}]*object-fit:\s*contain/s);
   assert.match(canvasCss, /\.media\s*\{[^}]*max-width:\s*100%/s);
   assert.match(canvasCss, /\.media\s*\{[^}]*max-height:\s*100%/s);
+  assert.match(canvasCss, /\.mediaCover\s*\{[^}]*object-fit:\s*cover/s);
   assert.ok(canvasCss.includes("backdrop"));
-  assert.ok(!canvasCss.includes("object-fit: cover"));
+  assert.ok(studioSource.includes('fit="cover"'));
 });
 
-test("las herramientas sin backend se declaran pronto, no se fingen", () => {
-  const pronto = studioSource.match(/Pronto/g) || [];
-  assert.ok(pronto.length >= 3);
-  assert.ok(studioSource.includes("Mencionar exige"));
+test("las herramientas nuevas son reales: no quedan marcadores Pronto", () => {
+  assert.equal((studioSource.match(/Pronto/g) || []).length, 0);
+  assert.ok(studioSource.includes("StoryMusicSheet"));
+  assert.ok(studioSource.includes("addStickerLayer"));
+  assert.ok(studioSource.includes("addTimeLayer"));
+  assert.ok(studioSource.includes("addLocationLayer"));
 });
 
 const appSource = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
@@ -251,9 +255,12 @@ test("el visor reproduce el preview publicado y respeta el fragmento", () => {
   assert.ok(viewerSource.includes('data-testid="story-music-dock"'));
   assert.ok(viewerSource.includes('data-testid="story-music-toggle"'));
   assert.ok(viewerSource.includes('data-testid="story-music-mute"'));
-  assert.ok(viewerSource.includes("music.credit_line"));
+  assert.ok(viewerSource.includes("music.artist"));
+  assert.ok(viewerSource.includes("StoryLayerView"));
+  assert.ok(viewerSource.includes("normalizeLayers(current?.layers)"));
   assert.ok(!viewerSource.includes("musicLabel={"), "la etiqueta del lienzo no debe duplicar el dock");
-  assert.ok(musicHookSource.includes("music?.preview_url"));
+  assert.ok(musicHookSource.includes("music?.previewUrl"));
+  assert.ok(musicHookSource.includes("STORY_AUDIO_CLIP_MS"));
   assert.ok(musicHookSource.includes("audio.currentTime < start || audio.currentTime >= end"));
   assert.ok(musicHookSource.includes("audio.currentTime = start"));
   assert.ok(musicHookSource.includes("audio.currentTime >= endRef.current"));
@@ -278,6 +285,5 @@ test("con musica, el video no reproduce una segunda pista", () => {
   );
   assert.ok(canvasSource.includes("muted?: boolean"));
   assert.ok(canvasSource.includes("muted={muted}"));
-  assert.ok(viewerSource.includes("muted={Boolean(music?.preview_url)}"));
-  assert.ok(studioSource.includes("muted={Boolean(music?.preview_url)}"));
+  assert.ok(viewerSource.includes("muted={Boolean(music)}"));
 });

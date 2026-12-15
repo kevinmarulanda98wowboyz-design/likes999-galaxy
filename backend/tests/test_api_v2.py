@@ -742,6 +742,73 @@ def test_groups_and_clans_persistence_permissions_and_chat(client):
     assert anonymous.status_code == 401
 
 
+def test_space_invite_link_joins_private_space_and_can_be_rotated(client):
+    owner = _register(client, "invite-owner@example.com", "Invite Owner")
+    clan = client.post(
+        "/api/v2/spaces",
+        json={
+            "kind": "clan",
+            "name": "Invitación Portadora",
+            "tag": "INV",
+            "visibility": "private",
+            "join_mode": "invite",
+        },
+        headers=_headers(owner["csrf"]),
+    )
+    assert clan.status_code == 201, clan.text
+    clan_id = clan.json()["space"]["id"]
+
+    outsider = _register(client, "invite-outsider@example.com", "Invite Outsider")
+    denied = client.post(
+        f"/api/v2/spaces/{clan_id}/invite", headers=_headers(outsider["csrf"])
+    )
+    assert denied.status_code == 403
+
+    owner = _login(client, "invite-owner@example.com")
+    first = client.post(
+        f"/api/v2/spaces/{clan_id}/invite", headers=_headers(owner["csrf"])
+    )
+    assert first.status_code == 200, first.text
+    code = first.json()["invite_code"]
+    assert len(code) == 24
+
+    client.cookies.clear()
+    visible = client.get(f"/api/v2/spaces/{clan_id}?invite={code}")
+    assert visible.status_code == 200, visible.text
+    assert visible.json()["space"]["invite_valid"] is True
+    assert client.get(f"/api/v2/spaces/{clan_id}").status_code == 403
+
+    rotated = client.post(
+        f"/api/v2/spaces/{clan_id}/invite?rotate=true",
+        headers=_headers(_login(client, "invite-owner@example.com")["csrf"]),
+    )
+    assert rotated.status_code == 200, rotated.text
+    new_code = rotated.json()["invite_code"]
+    assert new_code != code
+
+    client.cookies.clear()
+    assert client.get(f"/api/v2/spaces/{clan_id}?invite={code}").status_code == 403
+    assert client.get(f"/api/v2/spaces/{clan_id}?invite={new_code}").status_code == 200
+
+    outsider = _login(client, "invite-outsider@example.com")
+    joined = client.post(
+        f"/api/v2/spaces/{clan_id}/join",
+        json={"invite_code": new_code},
+        headers=_headers(outsider["csrf"]),
+    )
+    assert joined.status_code == 200, joined.text
+    assert joined.json()["status"] == "active"
+    assert joined.json()["space"]["my_role"] == "recruit"
+
+    stranger = _register(client, "invite-stranger@example.com", "Invite Stranger")
+    rejected = client.post(
+        f"/api/v2/spaces/{clan_id}/join",
+        json={"invite_code": "no-es-un-codigo"},
+        headers=_headers(stranger["csrf"]),
+    )
+    assert rejected.status_code == 403
+
+
 def test_profile_avatar_upload_is_persisted_and_validated(client):
     import base64
 

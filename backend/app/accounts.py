@@ -56,11 +56,15 @@ _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MAX_NAME_LENGTH = 60
 
 #: El ``@`` publico es una identidad, no un correo. Se guarda en minusculas y
-#: solo admite caracteres que no rompan una URL ni una mencion.
+#: admite el punto de TikTok (``@kevinff.98``) sin permitir puntos al borde ni
+#: dos seguidos, que rompen una mencion o una URL.
 MIN_HANDLE_LENGTH = 3
 MAX_HANDLE_LENGTH = 24
 _HANDLE_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_")
-_HANDLE_RE = re.compile(rf"^[a-z0-9_]{{{MIN_HANDLE_LENGTH},{MAX_HANDLE_LENGTH}}}$")
+_HANDLE_RE = re.compile(
+    rf"^[a-z0-9_](?:[a-z0-9_.]{{{MIN_HANDLE_LENGTH - 2},{MAX_HANDLE_LENGTH - 2}}}"
+    r"[a-z0-9_])?$"
+)
 
 #: Nombres que no se pueden reclamar: evitan que una cuenta se haga pasar por
 #: la casa o por el equipo de soporte.
@@ -207,10 +211,15 @@ def normalise_handle(raw: object) -> str:
     value = str(raw or "").strip().lower()
     if value.startswith("@"):
         value = value[1:]
-    if not _HANDLE_RE.match(value):
+    if (
+        not MIN_HANDLE_LENGTH <= len(value) <= MAX_HANDLE_LENGTH
+        or not _HANDLE_RE.match(value)
+        or ".." in value
+    ):
         raise AccountError(
             "handle_invalido",
-            "El @ debe tener entre 3 y 24 caracteres: letras minúsculas, números y guion bajo.",
+            "El @ debe tener entre 3 y 24 caracteres: letras minúsculas, "
+            "números, guion bajo y punto (sin punto al inicio, al final ni repetido).",
             422,
         )
     if value in RESERVED_HANDLES:
@@ -225,15 +234,27 @@ def normalise_handle(raw: object) -> str:
     return value
 
 
+def _stored_handle(raw: object) -> str:
+    """Conserva un ``@`` valido ya guardado, incluido el punto de TikTok."""
+    value = str(raw or "").strip().lower().lstrip("@")
+    if (
+        MIN_HANDLE_LENGTH <= len(value) <= MAX_HANDLE_LENGTH
+        and _HANDLE_RE.match(value)
+        and ".." not in value
+    ):
+        return value
+    return _sanitize_handle(value)
+
+
 def public_handle_for(user: User) -> str:
     """``@`` visible de una cuenta. Nunca expone el correo completo."""
-    stored = _sanitize_handle(user.handle)
+    stored = _stored_handle(user.handle)
     return stored or handle_from_email(user.email)
 
 
 def ensure_handle(session: Session, user: User, preferred: object = "") -> str:
     """Asigna un ``@`` unico a una cuenta que aun no tiene uno. Idempotente."""
-    current = _sanitize_handle(user.handle)
+    current = _stored_handle(user.handle)
     if current:
         if user.handle != current:
             user.handle = current

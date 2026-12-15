@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../../../components/foundation/Icon";
+import { MessengerGlyph } from "../../../components/foundation/MessengerGlyph";
 import { asset } from "../../../lib/api";
 import styles from "./navigation.module.css";
 
@@ -196,7 +197,7 @@ export function GriidHeader({
             onPointerDown={() => onPrefetch?.("messages")}
             aria-label="Mensajes"
           >
-            <Icon name="chat_bubble" size={22} filled className={styles.messageGlyph} />
+            <MessengerGlyph size={22} className={styles.messageGlyph} />
             {unreadMessages > 0 ? <span className={styles.messageBadge}>{unreadMessages > 99 ? "99+" : unreadMessages}</span> : null}
           </button>
           <button

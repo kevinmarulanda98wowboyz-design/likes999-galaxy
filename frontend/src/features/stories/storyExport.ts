@@ -1,4 +1,5 @@
 import { HIGHLIGHTS, type StoryLayer } from "./storyLayers";
+import { clampStoryMedia, type StoryMediaTransform } from "./storyMath";
 
 export const STORY_EXPORT_WIDTH = 1080;
 export const STORY_EXPORT_HEIGHT = 1920;
@@ -19,12 +20,45 @@ function drawCover(
   ctx: CanvasRenderingContext2D,
   image: HTMLImageElement,
   width: number,
-  height: number
+  height: number,
+  scaleBoost = 1
 ) {
-  const scale = Math.max(width / image.width, height / image.height);
+  const scale = Math.max(width / image.width, height / image.height) * scaleBoost;
   const drawWidth = image.width * scale;
   const drawHeight = image.height * scale;
   ctx.drawImage(image, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
+}
+
+function drawBlurredBackdrop(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  width: number,
+  height: number
+) {
+  ctx.save();
+  ctx.globalAlpha = 0.62;
+  ctx.filter = "blur(30px) brightness(0.52) saturate(1.15)";
+  drawCover(ctx, image, width, height, 1.08);
+  ctx.restore();
+  ctx.fillStyle = "rgba(14, 14, 16, 0.35)";
+  ctx.fillRect(0, 0, width, height);
+}
+
+function drawContained(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  width: number,
+  height: number,
+  media: StoryMediaTransform
+) {
+  const value = clampStoryMedia(media);
+  const base = Math.min(width / image.width, height / image.height);
+  const scale = base * value.scale;
+  const drawWidth = image.width * scale;
+  const drawHeight = image.height * scale;
+  const x = (width - drawWidth) / 2 + value.x * width;
+  const y = (height - drawHeight) / 2 + value.y * height;
+  ctx.drawImage(image, x, y, drawWidth, drawHeight);
 }
 
 function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
@@ -189,6 +223,7 @@ function drawLayer(ctx: CanvasRenderingContext2D, layer: StoryLayer, width: numb
 export async function renderStoryImage(
   src: string,
   layers: StoryLayer[],
+  media: StoryMediaTransform | null = null,
   width = STORY_EXPORT_WIDTH,
   height = STORY_EXPORT_HEIGHT,
   quality = 0.9
@@ -201,7 +236,12 @@ export async function renderStoryImage(
   if (!ctx) throw new Error("El navegador no permite componer la imagen.");
   ctx.fillStyle = "#0e0e10";
   ctx.fillRect(0, 0, width, height);
-  drawCover(ctx, image, width, height);
+  if (media) {
+    drawBlurredBackdrop(ctx, image, width, height);
+    drawContained(ctx, image, width, height, media);
+  } else {
+    drawCover(ctx, image, width, height);
+  }
   for (const layer of layers) drawLayer(ctx, layer, width, height);
   return new Promise((resolve, reject) => {
     canvas.toBlob(
@@ -212,8 +252,12 @@ export async function renderStoryImage(
   });
 }
 
-export async function renderStoryPoster(src: string, layers: StoryLayer[]): Promise<Blob> {
-  return renderStoryImage(src, layers, STORY_POSTER_WIDTH, STORY_POSTER_HEIGHT, 0.84);
+export async function renderStoryPoster(
+  src: string,
+  layers: StoryLayer[],
+  media: StoryMediaTransform | null = null
+): Promise<Blob> {
+  return renderStoryImage(src, layers, media, STORY_POSTER_WIDTH, STORY_POSTER_HEIGHT, 0.84);
 }
 
 export function blobToFile(blob: Blob, name: string): File {

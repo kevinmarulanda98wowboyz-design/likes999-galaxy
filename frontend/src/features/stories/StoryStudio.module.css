@@ -501,6 +501,28 @@
   border-color: rgba(232, 176, 75, 0.6);
 }
 
+.zoomRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 2px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.zoomRange {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--money);
+}
+
+.zoomValue {
+  min-width: 42px;
+  text-align: right;
+  color: rgba(255, 255, 255, 0.72);
+  font: 700 12px/1 var(--griid-font-head);
+  font-variant-numeric: tabular-nums;
+}
+
 .sheetActions {
   display: flex;
   gap: 8px;

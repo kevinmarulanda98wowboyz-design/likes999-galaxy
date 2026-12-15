@@ -88,6 +88,40 @@ export function backdropStyle(url: string): { backgroundImage: string } | undefi
   return { backgroundImage: `url("${clean.replace(/"/g, "%22")}")` };
 }
 
+export type StoryMediaTransform = { scale: number; x: number; y: number };
+
+export const STORY_MEDIA_MIN_SCALE = 0.5;
+export const STORY_MEDIA_MAX_SCALE = 3;
+export const DEFAULT_STORY_MEDIA: StoryMediaTransform = { scale: 1, x: 0, y: 0 };
+
+/** Limita zoom y desplazamiento a valores que el lienzo y el export comparten. */
+export function clampStoryMedia(input?: Partial<StoryMediaTransform> | null): StoryMediaTransform {
+  const scale = Number(input?.scale);
+  const x = Number(input?.x);
+  const y = Number(input?.y);
+  return {
+    scale: Number.isFinite(scale)
+      ? Math.min(STORY_MEDIA_MAX_SCALE, Math.max(STORY_MEDIA_MIN_SCALE, scale))
+      : 1,
+    x: Number.isFinite(x) ? Math.min(0.75, Math.max(-0.75, x)) : 0,
+    y: Number.isFinite(y) ? Math.min(0.75, Math.max(-0.75, y)) : 0
+  };
+}
+
+export function isDefaultStoryMedia(media?: StoryMediaTransform | null): boolean {
+  const value = clampStoryMedia(media);
+  return value.scale === 1 && value.x === 0 && value.y === 0;
+}
+
+/** Transformación CSS para el contenedor del medio; el fondo difuminado queda detrás. */
+export function storyMediaStyle(media?: StoryMediaTransform | null): { transform?: string } {
+  const value = clampStoryMedia(media);
+  if (isDefaultStoryMedia(value)) return {};
+  return {
+    transform: `translate(${(value.x * 100).toFixed(2)}%, ${(value.y * 100).toFixed(2)}%) scale(${value.scale.toFixed(4)})`
+  };
+}
+
 export function musicTagLabel(music: StoryMusicSelection | null): string {
   if (!music) return "";
   const title = music.title.trim() || "Pista sin título";

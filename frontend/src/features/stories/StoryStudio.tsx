@@ -37,7 +37,12 @@ import {
 } from "./storyLayers";
 import { audioWindowMs, formatMs, type StoryAudio } from "./storyMusic";
 import { clearDraft, clearDrafts, loadLatestDraft, saveDraft } from "./storyDrafts";
-import { queueProgress } from "./storyMath";
+import {
+  clampStoryMedia,
+  DEFAULT_STORY_MEDIA,
+  queueProgress,
+  type StoryMediaTransform
+} from "./storyMath";
 import {
   clearDeviceSelection,
   clearItems as clearPickedItems,
@@ -48,7 +53,7 @@ import {
 } from "./pickerStore";
 import styles from "./StoryStudio.module.css";
 
-type ItemDraft = { layers: StoryLayer[]; audio: StoryAudio | null };
+type ItemDraft = { layers: StoryLayer[]; audio: StoryAudio | null; media: StoryMediaTransform };
 type HistoryEntry = { itemId: string; layers: StoryLayer[] };
 type Gesture = {
   id: string;
@@ -59,8 +64,15 @@ type Gesture = {
   dist: number;
   angle: number;
 };
+type MediaGesture = {
+  mode: "pan" | "pinch";
+  startX: number;
+  startY: number;
+  startMedia: StoryMediaTransform;
+  dist: number;
+};
 
-const EMPTY_DRAFT: ItemDraft = { layers: [], audio: null };
+const EMPTY_DRAFT: ItemDraft = { layers: [], audio: null, media: DEFAULT_STORY_MEDIA };
 
 /** Fotograma 9:16 del video, recortado como el export (cover). */
 async function posterFromVideo(url: string, width = 360, height = 640): Promise<string> {
@@ -141,6 +153,7 @@ export function StoryStudio() {
   const [textEditId, setTextEditId] = useState<string | null>(null);
   const [textValue, setTextValue] = useState("");
   const [stickerOpen, setStickerOpen] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
   const [locationValue, setLocationValue] = useState("");
   const [musicOpen, setMusicOpen] = useState(false);
@@ -161,6 +174,7 @@ export function StoryStudio() {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
   const gestureRef = useRef<Gesture | null>(null);
+  const mediaGestureRef = useRef<MediaGesture | null>(null);
   const historyRef = useRef<HistoryEntry[]>([]);
   const redoRef = useRef<HistoryEntry[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -172,8 +186,11 @@ export function StoryStudio() {
   const activeDraft = picked ? drafts[picked.id] ?? EMPTY_DRAFT : EMPTY_DRAFT;
   const layers = activeDraft.layers;
   const audio = activeDraft.audio;
+  const media = activeDraft.media;
   const layersRef = useRef(layers);
   layersRef.current = layers;
+  const mediaRef = useRef(media);
+  mediaRef.current = media;
   const selectedLayer = layers.find((layer) => layer.id === selectedId) ?? null;
   const hasVideo = items.some((item) => item.kind === "video");
 
@@ -212,6 +229,20 @@ export function StoryStudio() {
         return {
           ...prev,
           [picked.id]: { ...draft, layers: updateLayer(draft.layers, id, patch) }
+        };
+      });
+    },
+    [picked]
+  );
+
+  const setMedia = useCallback(
+    (patch: Partial<StoryMediaTransform>) => {
+      if (!picked) return;
+      setDrafts((prev) => {
+        const draft = prev[picked.id] ?? EMPTY_DRAFT;
+        return {
+          ...prev,
+          [picked.id]: { ...draft, media: clampStoryMedia({ ...draft.media, ...patch }) }
         };
       });
     },
@@ -267,7 +298,13 @@ export function StoryStudio() {
           seconds: null,
           album: draft.album
         };
-        setDrafts({ [draft.id]: { layers: draft.layers, audio: draft.audio } });
+        setDrafts({
+          [draft.id]: {
+            layers: draft.layers,
+            audio: draft.audio,
+            media: clampStoryMedia(draft.media)
+          }
+        });
         setPickedItems([item]);
         notify("Borrador recuperado");
       }
@@ -288,7 +325,7 @@ export function StoryStudio() {
       const next = { ...prev };
       for (const item of items) {
         if (!next[item.id]) {
-          next[item.id] = { layers: [], audio: null };
+          next[item.id] = { layers: [], audio: null, media: DEFAULT_STORY_MEDIA };
           changed = true;
         }
       }
@@ -296,6 +333,13 @@ export function StoryStudio() {
     });
     if (activeIndex >= items.length) setActiveIndex(Math.max(0, items.length - 1));
   }, [activeIndex, items]);
+
+  useEffect(() => {
+    mediaGestureRef.current = null;
+    gestureRef.current = null;
+    pointersRef.current.clear();
+    setGuides({ v: false, h: false });
+  }, [picked?.id]);
 
   useEffect(() => {
     if (!picked || picked.kind !== "video") {
@@ -335,6 +379,7 @@ export function StoryStudio() {
           album: item.album,
           layers: draft.layers,
           audio: draft.audio,
+          media: draft.media,
           updatedAt: Date.now()
         });
       }
@@ -503,17 +548,58 @@ export function StoryStudio() {
       };
       return;
     }
+    if (picked?.kind === "image") {
+      stage.setPointerCapture(event.pointerId);
+      pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      setSelectedId(null);
+      if (pointersRef.current.size === 1) {
+        mediaGestureRef.current = {
+          mode: "pan",
+          startX: event.clientX,
+          startY: event.clientY,
+          startMedia: { ...mediaRef.current },
+          dist: 0
+        };
+        return;
+      }
+      const [a, b] = [...pointersRef.current.values()];
+      mediaGestureRef.current = {
+        mode: "pinch",
+        startX: event.clientX,
+        startY: event.clientY,
+        startMedia: { ...mediaRef.current },
+        dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
+      };
+      return;
+    }
     setSelectedId(null);
   };
 
   const onStagePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!pointersRef.current.has(event.pointerId)) return;
     pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    const gesture = gestureRef.current;
     const stage = stageRef.current;
-    if (!gesture || !stage) return;
+    if (!stage) return;
     const rect = stage.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
+    const mediaGesture = mediaGestureRef.current;
+    if (mediaGesture) {
+      if (mediaGesture.mode === "pinch" && pointersRef.current.size >= 2) {
+        const [a, b] = [...pointersRef.current.values()];
+        const dist = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+        setMedia({ scale: mediaGesture.startMedia.scale * (dist / mediaGesture.dist) });
+        return;
+      }
+      const dx = (event.clientX - mediaGesture.startX) / rect.width;
+      const dy = (event.clientY - mediaGesture.startY) / rect.height;
+      setMedia({
+        x: mediaGesture.startMedia.x + dx,
+        y: mediaGesture.startMedia.y + dy
+      });
+      return;
+    }
+    const gesture = gestureRef.current;
+    if (!gesture) return;
     if (gesture.mode === "pinch" && pointersRef.current.size >= 2) {
       const [a, b] = [...pointersRef.current.values()];
       const dist = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
@@ -536,6 +622,23 @@ export function StoryStudio() {
 
   const onStagePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
     pointersRef.current.delete(event.pointerId);
+    if (mediaGestureRef.current) {
+      if (pointersRef.current.size === 0) {
+        mediaGestureRef.current = null;
+        return;
+      }
+      if (pointersRef.current.size === 1) {
+        const [point] = [...pointersRef.current.values()];
+        mediaGestureRef.current = {
+          mode: "pan",
+          startX: point.x,
+          startY: point.y,
+          startMedia: { ...mediaRef.current },
+          dist: 0
+        };
+      }
+      return;
+    }
     if (pointersRef.current.size === 0) {
       gestureRef.current = null;
       setGuides({ v: false, h: false });
@@ -602,8 +705,8 @@ export function StoryStudio() {
             posterKey = uploadedPoster.media_key;
           }
         } else {
-          const image = await renderStoryImage(item.url, draft.layers);
-          const poster = await renderStoryPoster(item.url, draft.layers);
+          const image = await renderStoryImage(item.url, draft.layers, draft.media);
+          const poster = await renderStoryPoster(item.url, draft.layers, draft.media);
           const uploaded = await api.uploadStoryMedia(blobToFile(image, `${item.id}.jpg`));
           const uploadedPoster = await api.uploadStoryMedia(blobToFile(poster, `${item.id}-poster.jpg`));
           mediaKey = uploaded.media_key;
@@ -706,7 +809,8 @@ export function StoryStudio() {
               kind={picked.kind}
               src={picked.url}
               poster={picked.kind === "video" ? videoPoster : undefined}
-              fit="cover"
+              fit={picked.kind === "image" ? "contain" : "cover"}
+              media={picked.kind === "image" ? media : undefined}
               overlay={
                 <StoryLayerView
                   layers={layers}
@@ -825,6 +929,12 @@ export function StoryStudio() {
             <span className={styles.toolCircle}><Icon name="sentiment_satisfied" size={21} /></span>
             <span className={styles.toolLabel}>Stickers</span>
           </button>
+          {picked?.kind === "image" ? (
+            <button type="button" className={styles.tool} onClick={() => setMediaOpen(true)} data-testid="story-tool-media">
+              <span className={styles.toolCircle}><Icon name="zoom_in" size={21} /></span>
+              <span className={styles.toolLabel}>Ajustar</span>
+            </button>
+          ) : null}
           <button type="button" className={styles.tool} onClick={addTime} data-testid="story-tool-time">
             <span className={styles.toolCircle}><Icon name="schedule" size={21} /></span>
             <span className={styles.toolLabel}>Hora</span>
@@ -904,6 +1014,38 @@ export function StoryStudio() {
               </div>
             </div>
           ))}
+        </BottomSheet>
+      ) : null}
+
+      {mediaOpen && picked?.kind === "image" ? (
+        <BottomSheet title="Ajustar imagen" onClose={() => setMediaOpen(false)}>
+          <p className={styles.sheetNote}>
+            Pellizca o arrastra la foto. Si la reduces, los bordes se rellenan con la misma imagen difuminada.
+          </p>
+          <div className={styles.zoomRow}>
+            <Icon name="zoom_out" size={18} />
+            <input
+              className={styles.zoomRange}
+              type="range"
+              min={0.5}
+              max={3}
+              step={0.01}
+              value={media.scale}
+              onChange={(event) => setMedia({ scale: Number(event.target.value) })}
+              aria-label="Zoom de la imagen"
+              data-testid="story-media-zoom"
+            />
+            <Icon name="zoom_in" size={18} />
+            <span className={styles.zoomValue}>{Math.round(media.scale * 100)}%</span>
+          </div>
+          <div className={styles.sheetActions}>
+            <button type="button" className={styles.softPill} onClick={() => setMedia(DEFAULT_STORY_MEDIA)}>
+              Centrar
+            </button>
+            <button type="button" className={styles.publish} onClick={() => setMediaOpen(false)}>
+              Listo
+            </button>
+          </div>
         </BottomSheet>
       ) : null}
 

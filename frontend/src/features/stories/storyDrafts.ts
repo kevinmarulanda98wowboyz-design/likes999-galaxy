@@ -5,6 +5,7 @@
 
 import type { StoryAudio } from "./storyMusic";
 import type { StoryLayer } from "./storyLayers";
+import type { StoryMediaTransform } from "./storyMath";
 
 const DB_NAME = "griid-story-drafts";
 const STORE = "drafts";
@@ -19,6 +20,7 @@ export type StoryDraft = {
   album: string;
   layers: StoryLayer[];
   audio: StoryAudio | null;
+  media?: StoryMediaTransform;
   updatedAt: number;
 };
 

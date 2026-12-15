@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { backdropStyle } from "./storyMath";
+import { backdropStyle, storyMediaStyle, type StoryMediaTransform } from "./storyMath";
 import styles from "./StoryCanvas.module.css";
 
 export type StoryCanvasProps = {
@@ -21,6 +21,8 @@ export type StoryCanvasProps = {
   muted?: boolean;
   /** Editor: cover. Visor: contain para no perder lo publicado. */
   fit?: "contain" | "cover";
+  /** Zoom y desplazamiento del medio; el fondo difuminado queda detrás. */
+  media?: StoryMediaTransform;
   /** Capas normalizadas, encima del medio y debajo del cromo. */
   overlay?: ReactNode;
   className?: string;
@@ -46,6 +48,7 @@ export function StoryCanvas({
   onEnded,
   muted = false,
   fit = "contain",
+  media,
   overlay,
   className
 }: StoryCanvasProps) {
@@ -72,29 +75,31 @@ export function StoryCanvas({
     <div className={`${styles.canvas} ${className || ""}`.trim()} data-testid="story-canvas">
       <div className={backdropClass} style={backdrop} aria-hidden="true" />
       <div className={styles.mediaWrap}>
-        {kind === "video" ? (
-          <video
-            ref={videoRef}
-            className={`${styles.media} ${fit === "cover" ? styles.mediaCover : ""}`.trim()}
-            src={src}
-            poster={poster}
-            playsInline
-            muted={muted}
-            controls={false}
-            preload="metadata"
-            onEnded={onEnded}
-            data-testid="story-video"
-          />
-        ) : (
-          <img
-            className={`${styles.media} ${fit === "cover" ? styles.mediaCover : ""}`.trim()}
-            src={src}
-            alt=""
-            decoding="async"
-            style={filter ? { filter } : undefined}
-            data-testid="story-image"
-          />
-        )}
+        <div className={styles.mediaTransform} style={storyMediaStyle(media)}>
+          {kind === "video" ? (
+            <video
+              ref={videoRef}
+              className={`${styles.media} ${fit === "cover" ? styles.mediaCover : ""}`.trim()}
+              src={src}
+              poster={poster}
+              playsInline
+              muted={muted}
+              controls={false}
+              preload="metadata"
+              onEnded={onEnded}
+              data-testid="story-video"
+            />
+          ) : (
+            <img
+              className={`${styles.media} ${fit === "cover" ? styles.mediaCover : ""}`.trim()}
+              src={src}
+              alt=""
+              decoding="async"
+              style={filter ? { filter } : undefined}
+              data-testid="story-image"
+            />
+          )}
+        </div>
       </div>
       <div className={styles.shade} aria-hidden="true" />
       {overlay}

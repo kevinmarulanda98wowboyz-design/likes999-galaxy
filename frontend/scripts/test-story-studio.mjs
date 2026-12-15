@@ -6,11 +6,15 @@ import {
   backdropStyle,
   canPublishStory,
   clampSegment,
+  clampStoryMedia,
+  DEFAULT_STORY_MEDIA,
   formatSeconds,
   hasPlayableSelection,
+  isDefaultStoryMedia,
   musicTagLabel,
   queueProgress,
   slideSegment,
+  storyMediaStyle,
   STORY_MAX_FRAGMENT_SECONDS
 } from "../src/features/stories/storyMath.ts";
 import { groupStories } from "../src/components/social/storyGroups.ts";
@@ -55,6 +59,19 @@ test("el fondo difuminado escapa las comillas de la URL", () => {
   const style = backdropStyle('/static/uploads/a".jpg');
   assert.equal(style.backgroundImage, 'url("/static/uploads/a%22.jpg")');
   assert.equal(backdropStyle(""), undefined);
+});
+
+test("el zoom de la imagen se limita y el fondo difuminado sigue visible", () => {
+  assert.deepEqual(clampStoryMedia({ scale: 99, x: -9, y: 9 }), { scale: 3, x: -0.75, y: 0.75 });
+  assert.deepEqual(clampStoryMedia({ scale: 0.1 }), { scale: 0.5, x: 0, y: 0 });
+  assert.deepEqual(clampStoryMedia(null), DEFAULT_STORY_MEDIA);
+  assert.equal(isDefaultStoryMedia(DEFAULT_STORY_MEDIA), true);
+  assert.equal(isDefaultStoryMedia({ scale: 0.8, x: 0, y: 0 }), false);
+  assert.deepEqual(storyMediaStyle(DEFAULT_STORY_MEDIA), {});
+  assert.equal(
+    storyMediaStyle({ scale: 0.8, x: 0.1, y: -0.05 }).transform,
+    "translate(10.00%, -5.00%) scale(0.8000)"
+  );
 });
 
 test("la etiqueta musical no queda vacia", () => {
@@ -189,14 +206,23 @@ test("una sola barra superior: sin actionRow, avatar ni boton de cerrar duplicad
   assert.ok(studioSource.includes('data-testid="story-more"'));
 });
 
-test("el visor conserva contain y el editor usa cover para igualar el export", () => {
+test("el editor y el visor comparten contain y fondo difuminado", () => {
   const canvasCss = readFileSync(new URL("../src/features/stories/StoryCanvas.module.css", import.meta.url), "utf8");
+  const canvasSource = readFileSync(new URL("../src/features/stories/StoryCanvas.tsx", import.meta.url), "utf8");
+  const exportSource = readFileSync(new URL("../src/features/stories/storyExport.ts", import.meta.url), "utf8");
   assert.match(canvasCss, /\.media\s*\{[^}]*object-fit:\s*contain/s);
   assert.match(canvasCss, /\.media\s*\{[^}]*max-width:\s*100%/s);
   assert.match(canvasCss, /\.media\s*\{[^}]*max-height:\s*100%/s);
   assert.match(canvasCss, /\.mediaCover\s*\{[^}]*object-fit:\s*cover/s);
+  assert.match(canvasCss, /\.mediaTransform\s*\{[^}]*transform-origin:\s*center/s);
   assert.ok(canvasCss.includes("backdrop"));
-  assert.ok(studioSource.includes('fit="cover"'));
+  assert.ok(canvasSource.includes("storyMediaStyle(media)"));
+  assert.ok(studioSource.includes('fit={picked.kind === "image" ? "contain" : "cover"}'));
+  assert.ok(studioSource.includes('media={picked.kind === "image" ? media : undefined}'));
+  assert.ok(studioSource.includes("story-media-zoom"));
+  assert.ok(exportSource.includes("drawBlurredBackdrop"));
+  assert.ok(exportSource.includes("drawContained"));
+  assert.ok(exportSource.includes("clampStoryMedia(media)"));
 });
 
 test("las herramientas nuevas son reales: no quedan marcadores Pronto", () => {

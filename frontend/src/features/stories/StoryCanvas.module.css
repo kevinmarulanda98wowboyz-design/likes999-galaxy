@@ -13,7 +13,7 @@
   inset: -28px;
   background-position: center;
   background-size: cover;
-  filter: blur(30px) brightness(0.32) saturate(1.1);
+  filter: blur(30px) brightness(0.52) saturate(1.15);
   transform: scale(1.08);
   z-index: 0;
 }
@@ -29,6 +29,16 @@
   align-items: center;
   justify-content: center;
   z-index: 1;
+}
+
+.mediaTransform {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center;
+  will-change: transform;
 }
 
 .media {

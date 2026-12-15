@@ -3752,7 +3752,7 @@ def head(
 ) -> str:
     # La tarjeta social usa el dominio declarado en la marca y el icono nuevo;
     # nunca el logo antiguo que quedó cacheado en algunos navegadores.
-    share_image = f"https://{BRAND.domain}/v2/assets/stitch/griid-share.png?v=20261213b"
+    share_image = f"https://{BRAND.domain}/v2/assets/stitch/griid-share.png?v=20261213c"
     desc = (
         f'<meta name="description" content="{esc(description)}">'
         f'<meta property="og:description" content="{esc(description)}">'

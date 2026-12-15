@@ -121,7 +121,7 @@ export function LoginScreen() {
           <div>
             <section className={styles.brand} data-purpose="brand-identity">
               <img
-                src={asset("griid-mark.png?v=20261213b")}
+                src={asset("griid-mark.png?v=20261213c")}
                 alt="GRIID Logo"
                 className={styles.brandLogo}
                 loading="eager"

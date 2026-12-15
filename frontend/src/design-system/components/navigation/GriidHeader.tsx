@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { GriidBell } from "../../../components/foundation/GriidBell";
 import { Icon } from "../../../components/foundation/Icon";
-import { MessengerGlyph } from "../../../components/foundation/MessengerGlyph";
+import { IconBell } from "../../../components/foundation/IconBell";
+import { IconMessage } from "../../../components/foundation/IconMessage";
 import { asset } from "../../../lib/api";
 import styles from "./navigation.module.css";
 
@@ -185,9 +185,9 @@ export function GriidHeader({
             onClick={() => closeAndRun(onNotifications)}
             onPointerEnter={() => onPrefetch?.("notifications")}
             onPointerDown={() => onPrefetch?.("notifications")}
-            aria-label="Notificaciones"
+            aria-label={hasUnreadNotifications ? "Notificaciones, hay novedades" : "Notificaciones"}
           >
-            <GriidBell size={23} />
+            <IconBell size={24} filled={hasUnreadNotifications} />
             {hasUnreadNotifications ? <span className={styles.unread} aria-hidden="true" /> : null}
           </button>
           <button
@@ -196,9 +196,9 @@ export function GriidHeader({
             onClick={() => closeAndRun(onMessages)}
             onPointerEnter={() => onPrefetch?.("messages")}
             onPointerDown={() => onPrefetch?.("messages")}
-            aria-label="Mensajes"
+            aria-label={unreadMessages > 0 ? `Mensajes, ${unreadMessages} sin leer` : "Mensajes"}
           >
-            <MessengerGlyph size={22} className={styles.messageGlyph} />
+            <IconMessage size={24} filled={unreadMessages > 0} />
             {unreadMessages > 0 ? <span className={styles.messageBadge}>{unreadMessages > 99 ? "99+" : unreadMessages}</span> : null}
           </button>
           <button

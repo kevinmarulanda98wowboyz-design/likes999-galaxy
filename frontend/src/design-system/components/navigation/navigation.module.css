@@ -181,29 +181,15 @@
   color: var(--griid-on-surface);
 }
 
-.messageAction {
-  color: #b79cff;
+.messageAction,
+.notificationAction {
   border-radius: 50%;
   transition: background-color 140ms ease, color 140ms ease, transform 120ms ease;
 }
 
-.messageAction:hover {
-  background: rgba(139, 92, 246, 0.14);
-  color: #d7c4ff;
-}
-
-.messageAction:active {
+.messageAction:active,
+.notificationAction:active {
   transform: scale(0.94);
-}
-
-.notificationAction {
-  color: #d7ad55;
-  border-radius: 50%;
-}
-
-.notificationAction:hover {
-  background: transparent;
-  color: #d7ad55;
 }
 
 .action:focus-visible,

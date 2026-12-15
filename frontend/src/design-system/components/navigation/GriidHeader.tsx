@@ -187,7 +187,7 @@ export function GriidHeader({
             onPointerDown={() => onPrefetch?.("notifications")}
             aria-label={hasUnreadNotifications ? "Notificaciones, hay novedades" : "Notificaciones"}
           >
-            <IconBell size={24} />
+            <IconBell size={28} />
             {hasUnreadNotifications ? <span className={styles.unread} aria-hidden="true" /> : null}
           </button>
           <button
@@ -198,7 +198,7 @@ export function GriidHeader({
             onPointerDown={() => onPrefetch?.("messages")}
             aria-label={unreadMessages > 0 ? `Mensajes, ${unreadMessages} sin leer` : "Mensajes"}
           >
-            <IconMessage size={24} filled />
+            <IconMessage size={28} />
             {unreadMessages > 0 ? <span className={styles.messageBadge}>{unreadMessages > 99 ? "99+" : unreadMessages}</span> : null}
           </button>
           <button

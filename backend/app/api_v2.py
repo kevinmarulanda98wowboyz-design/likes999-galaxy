@@ -3656,6 +3656,13 @@ def conversation_messages(
         )
     ).scalar_one_or_none()
     other_read_at = _aware(other_participant.last_read_at) if other_participant else None
+    other_delivered_at = (
+        _aware(other_participant.last_delivered_at) if other_participant else None
+    )
+    other_user = (
+        session.get(User, other_participant.user_id) if other_participant else None
+    )
+    other_online = presence.is_online(other_user)
     rows = session.execute(
         select(ChatMessage)
         .where(
@@ -3665,6 +3672,27 @@ def conversation_messages(
         .order_by(ChatMessage.created_at.asc(), ChatMessage.id.asc())
         .limit(200)
     ).scalars().all()
+
+    # El GET del hilo es la prueba de que el visor recibio los mensajes del otro.
+    # Se guarda el instante para que el emisor siga viendo "entregado" aunque el
+    # receptor cierre la sesion antes del siguiente sondeo.
+    me = session.get(ConversationParticipant, (conv.id, auth.user.id))
+    incoming = [row for row in rows if int(row.sender_id) != int(auth.user.id)]
+    if me is not None and incoming:
+        latest_incoming = max(_aware(row.created_at) for row in incoming)
+        delivered_at = _aware(me.last_delivered_at)
+        if delivered_at is None or delivered_at < latest_incoming:
+            me.last_delivered_at = _utcnow()
+            session.commit()
+
+    def delivered(row: ChatMessage) -> bool:
+        created = _aware(row.created_at)
+        if other_read_at and created <= other_read_at:
+            return True
+        if other_online:
+            return True
+        return bool(other_delivered_at and created <= other_delivered_at)
+
     return {
         "conversation": _conversation_card(session, conv, auth.user.id),
         "items": [
@@ -3673,6 +3701,7 @@ def conversation_messages(
                 "body": row.body or "",
                 "sender_id": int(row.sender_id),
                 "mine": int(row.sender_id) == int(auth.user.id),
+                "delivered": delivered(row),
                 "read": bool(other_read_at and _aware(row.created_at) <= other_read_at),
                 "created_at": _iso(row.created_at),
             }
@@ -3701,16 +3730,21 @@ def send_message(
     session.add(message)
     conv.updated_at = _utcnow()
     referrals.activate(session, user=auth.user)
-    other = session.execute(
-        select(ConversationParticipant.user_id).where(
+    other_participant = session.execute(
+        select(ConversationParticipant).where(
             ConversationParticipant.conversation_id == conv.id,
             ConversationParticipant.user_id != auth.user.id,
         )
     ).scalar_one_or_none()
-    if other:
+    delivered = False
+    if other_participant:
+        other_user = session.get(User, other_participant.user_id)
+        if presence.is_online(other_user):
+            other_participant.last_delivered_at = _utcnow()
+            delivered = True
         _notify(
             session,
-            user_id=int(other),
+            user_id=int(other_participant.user_id),
             kind="mensaje",
             title=accounts.display_name_for(auth.user),
             body=body[:140],
@@ -3727,6 +3761,7 @@ def send_message(
             "body": message.body,
             "sender_id": auth.user.id,
             "mine": True,
+            "delivered": delivered,
             "read": False,
             "created_at": _iso(message.created_at),
         },
@@ -3742,7 +3777,9 @@ def read_conversation(
     conv = _conversation_for_user(session, conversation_id, auth.user.id)
     participant = session.get(ConversationParticipant, (conv.id, auth.user.id))
     if participant is not None:
-        participant.last_read_at = _utcnow()
+        now = _utcnow()
+        participant.last_read_at = now
+        participant.last_delivered_at = now
         session.commit()
     return {"ok": True}
 

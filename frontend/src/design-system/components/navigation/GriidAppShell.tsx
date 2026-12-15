@@ -136,7 +136,7 @@ export function GriidAppShell({
         </div>
       ) : null}
       {header}
-      <div className={`${styles.body} ${immersive ? styles.bodyImmersive : ""}`.trim()}>
+      <div className={`${styles.body} ${!showBottomNav ? styles.bodyNoRail : ""} ${immersive ? styles.bodyImmersive : ""}`.trim()}>
         {showBottomNav ? (
           <aside className={styles.desktopRail} aria-label="Navegación de escritorio">
             <span className={styles.railTitle}>Navegar</span>

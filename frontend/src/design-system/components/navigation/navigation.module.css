@@ -181,6 +181,15 @@
   color: var(--griid-on-surface);
 }
 
+.messageAction {
+  color: var(--griid-messenger);
+}
+
+.messageAction:hover {
+  background: color-mix(in srgb, var(--griid-messenger) 14%, transparent);
+  color: var(--griid-messenger);
+}
+
 .action:focus-visible,
 .identity:focus-visible,
 .navItem:focus-visible,
@@ -211,8 +220,8 @@
   padding: 0 4px;
   border: 2px solid var(--griid-surface-lowest);
   border-radius: var(--griid-radius-pill);
-  background: var(--griid-primary);
-  color: var(--griid-on-primary);
+  background: var(--griid-messenger-strong);
+  color: #fff;
   font-family: var(--griid-font-head);
   font-size: var(--griid-fs-label-sm);
   font-weight: 800;
@@ -739,6 +748,19 @@
     max-width: 720px;
     margin: 0;
     padding-bottom: var(--griid-space-xl);
+  }
+}
+
+/* Sin rail de escritorio no hay segunda columna: el main ocupa todo el ancho.
+   Sin esto, el grid de 200px + 720px deja el main en la primera columna. */
+@media (min-width: 900px) {
+  .bodyNoRail {
+    display: block;
+    max-width: none;
+  }
+
+  .bodyNoRail .main {
+    margin-inline: auto;
   }
 }
 

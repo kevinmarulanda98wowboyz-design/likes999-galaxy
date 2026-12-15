@@ -1822,6 +1822,11 @@ class ConversationParticipant(Base):
     last_read_at: Mapped[dt.datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    #: Ultimo instante en que el participante recibio los mensajes del otro.
+    #: Permite separar "enviado" de "entregado" sin marcar como leido.
+    last_delivered_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class ChatMessage(Base):
@@ -2485,6 +2490,7 @@ def _apply_lightweight_migrations() -> None:
     _migrate_users_social_columns()
     _migrate_users_handle_columns()
     _migrate_users_presence_column()
+    _migrate_conversation_participants_delivery_column()
     _migrate_social_posts_columns()
     _migrate_post_likes_columns()
     _migrate_post_media_columns()
@@ -2744,6 +2750,33 @@ def _migrate_users_presence_column() -> None:
         with _engine.begin() as conn:
             conn.execute(text("ALTER TABLE users ADD COLUMN last_seen_at DATETIME"))
         logger.info("Presencia: anadida columna users.last_seen_at")
+
+
+def _migrate_conversation_participants_delivery_column() -> None:
+    """Anade ``conversation_participants.last_delivered_at``. Idempotente.
+
+    Nace en ``NULL``: los mensajes anteriores a la migracion no se inventan como
+    entregados. El primer GET del hilo o el envio a una cuenta en linea lo
+    rellenan.
+    """
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    if "conversation_participants" not in inspector.get_table_names():
+        return
+
+    existing = {col["name"] for col in inspector.get_columns("conversation_participants")}
+    if "last_delivered_at" not in existing:
+        with _engine.begin() as conn:
+            conn.execute(
+                text(
+                    "ALTER TABLE conversation_participants "
+                    "ADD COLUMN last_delivered_at DATETIME"
+                )
+            )
+        logger.info(
+            "Chat: anadida columna conversation_participants.last_delivered_at"
+        )
 
 
 #: Columnas de la publicacion (M90) que se anaden a ``social_posts``.

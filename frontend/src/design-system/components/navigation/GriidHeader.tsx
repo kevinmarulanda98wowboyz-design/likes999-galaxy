@@ -190,7 +190,7 @@ export function GriidHeader({
           </button>
           <button
             type="button"
-            className={styles.action}
+            className={`${styles.action} ${styles.messageAction}`}
             onClick={() => closeAndRun(onMessages)}
             onPointerEnter={() => onPrefetch?.("messages")}
             onPointerDown={() => onPrefetch?.("messages")}

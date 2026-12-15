@@ -482,16 +482,15 @@
 .bubble {
   max-width: 100%;
   padding: 9px 11px;
-  border: var(--griid-border-subtle);
+  border: 0;
   border-radius: 4px 14px 14px 14px;
-  background: var(--griid-surface-container);
+  background: var(--griid-chat-bubble-in);
   color: var(--griid-on-surface);
 }
 
 .bubbleMine {
-  border-color: var(--griid-border-gold);
   border-radius: 14px 4px 14px 14px;
-  background: var(--griid-surface-high);
+  background: var(--griid-chat-bubble-out);
   color: var(--griid-on-surface);
 }
 
@@ -513,11 +512,27 @@
   font-family: var(--griid-font-body);
   font-size: var(--griid-fs-label-xs);
   line-height: var(--griid-lh-label-xs);
+}
+
+.time {
   opacity: 0.72;
 }
 
 .readMark {
-  color: inherit;
+  display: inline-flex;
+  line-height: 1;
+}
+
+.readMarkSent {
+  color: var(--griid-on-surface-variant);
+}
+
+.readMarkDelivered {
+  color: #9aa0a6;
+}
+
+.readMarkRead {
+  color: var(--griid-verified);
 }
 
 .composer {
@@ -939,8 +954,11 @@
 }
 
 .pageChat .layout {
+  width: 100%;
+  max-width: 1280px;
   height: 100%;
   min-height: 0;
+  margin-inline: auto;
 }
 
 .pageChat .thread {
@@ -981,7 +999,7 @@
 }
 
 .bubbleFailed {
-  border-color: var(--griid-error);
+  border: 1px solid var(--griid-error);
   background: var(--griid-error-container);
   color: var(--griid-on-error-container);
 }
@@ -1036,8 +1054,8 @@
   position: relative;
   --chat-bg: var(--griid-surface);
   --chat-header: var(--griid-surface);
-  --chat-in: var(--griid-surface-container);
-  --chat-out: var(--griid-surface-high);
+  --chat-in: var(--griid-chat-bubble-in);
+  --chat-out: var(--griid-chat-bubble-out);
   --chat-text: var(--griid-on-surface);
   --chat-meta: var(--griid-text-muted);
   background: var(--chat-bg);
@@ -1110,7 +1128,7 @@
 
 .pageChat .groupMessages .bubble {
   padding: 7px 10px 6px;
-  border: var(--griid-border-subtle);
+  border: 0;
   border-radius: 10px 10px 10px 3px;
   background: var(--chat-in);
   color: var(--chat-text);
@@ -1118,7 +1136,6 @@
 }
 
 .pageChat .groupMessages .bubbleMine {
-  border-color: var(--griid-border-gold);
   border-radius: 10px 10px 3px 10px;
   background: var(--chat-out);
   color: var(--chat-text);

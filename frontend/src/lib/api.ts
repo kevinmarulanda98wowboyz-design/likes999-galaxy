@@ -280,6 +280,7 @@ export type ChatMessage = {
   body: string;
   sender_id: number;
   mine: boolean;
+  delivered?: boolean;
   read?: boolean;
   created_at: string;
   pending?: boolean;

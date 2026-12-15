@@ -22,6 +22,12 @@
   --griid-surface-variant: #22262b;
   --griid-surface-bright: #353b42;
 
+  /* Burbujas de chat: entrante y saliente se distinguen sin bordes. */
+  --griid-chat-bubble-in: #191c20;
+  --griid-chat-bubble-out: #2f353d;
+  --griid-messenger: #2d8cff;
+  --griid-messenger-strong: #1a73e8;
+
   /* Brand — un solo acento primario (dinero/CTA/activo). */
   --griid-primary: #e8b04b;
   --griid-primary-container: #f6c86b;
@@ -192,6 +198,11 @@ html {
   --griid-surface-highest: #d8dadf;
   --griid-surface-variant: #e4e6eb;
   --griid-surface-bright: #ffffff;
+
+  --griid-chat-bubble-in: #f0f2f5;
+  --griid-chat-bubble-out: #e4e6eb;
+  --griid-messenger: #1877f2;
+  --griid-messenger-strong: #1a73e8;
 
   --griid-primary: #b45309;
   --griid-primary-container: #d97706;

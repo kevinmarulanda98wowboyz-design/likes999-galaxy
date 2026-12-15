@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from app.config import settings
-from app.db import Story
+from app.db import Story, User
 from app.main import app
 
 
@@ -161,6 +161,87 @@ def test_chat_search_read_state_and_access_control(client):
     outsider_items = client.get("/api/v2/conversations").json()["items"]
     assert all(item["other"]["display_name"] != "Peer" for item in outsider_items)
     assert all(item["other"]["display_name"] != "Reader" for item in outsider_items)
+
+
+def test_chat_receipts_sent_delivered_and_read(client, session):
+    first = _register(client, "receipts-first@example.com", "First")
+    second = _register(client, "receipts-second@example.com", "Second")
+    peer_id = int(second["user"]["id"])
+
+    peer = session.get(User, peer_id)
+    peer.last_seen_at = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=10)
+    session.commit()
+
+    client.cookies.clear()
+    first = client.post(
+        "/api/v2/auth/login",
+        json={"email": "receipts-first@example.com", "password": "clave-segura-123"},
+    ).json()
+    conversation_id = client.post(
+        "/api/v2/conversations",
+        json={"user_id": peer_id},
+        headers=_headers(first["csrf"]),
+    ).json()["conversation"]["id"]
+
+    sent = client.post(
+        f"/api/v2/conversations/{conversation_id}/messages",
+        json={"body": "Primer chulito"},
+        headers=_headers(first["csrf"]),
+    ).json()["message"]
+    assert sent["delivered"] is False
+    assert sent["read"] is False
+
+    mine = client.get(
+        f"/api/v2/conversations/{conversation_id}/messages"
+    ).json()["items"][0]
+    assert mine["delivered"] is False
+    assert mine["read"] is False
+
+    client.cookies.clear()
+    peer = client.post(
+        "/api/v2/auth/login",
+        json={"email": "receipts-second@example.com", "password": "clave-segura-123"},
+    ).json()
+    peer_thread = client.get(f"/api/v2/conversations/{conversation_id}/messages").json()
+    assert peer_thread["items"][0]["mine"] is False
+
+    # El GET del receptor ya dejo constancia de la entrega; se prueba con la
+    # cuenta desconectada para no depender de la presencia efimera.
+    peer_row = session.get(User, peer_id)
+    peer_row.last_seen_at = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=10)
+    session.commit()
+
+    client.cookies.clear()
+    first = client.post(
+        "/api/v2/auth/login",
+        json={"email": "receipts-first@example.com", "password": "clave-segura-123"},
+    ).json()
+    mine = client.get(
+        f"/api/v2/conversations/{conversation_id}/messages"
+    ).json()["items"][0]
+    assert mine["delivered"] is True
+    assert mine["read"] is False
+
+    client.cookies.clear()
+    peer = client.post(
+        "/api/v2/auth/login",
+        json={"email": "receipts-second@example.com", "password": "clave-segura-123"},
+    ).json()
+    assert client.post(
+        f"/api/v2/conversations/{conversation_id}/read",
+        headers=_headers(peer["csrf"]),
+    ).status_code == 200
+
+    client.cookies.clear()
+    first = client.post(
+        "/api/v2/auth/login",
+        json={"email": "receipts-first@example.com", "password": "clave-segura-123"},
+    ).json()
+    mine = client.get(
+        f"/api/v2/conversations/{conversation_id}/messages"
+    ).json()["items"][0]
+    assert mine["delivered"] is True
+    assert mine["read"] is True
 
 
 def test_new_account_receives_official_welcome_once(client):

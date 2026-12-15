@@ -121,6 +121,8 @@ function MessageBubble({
   onRetry: (message: ChatMessage) => void;
 }) {
   const mine = message.mine;
+  const receipt = message.read ? "read" : message.delivered ? "delivered" : "sent";
+  const receiptLabel = receipt === "read" ? "Visto" : receipt === "delivered" ? "Entregado" : "Enviado";
   return (
     <div className={`${styles.messageRow} ${mine ? styles.messageMine : ""}`.trim()}>
       {!mine ? <GriidAvatar src={avatarFor(peer)} alt="" size={30} ring="muted" online={peer.is_online} profileId={peer.id} /> : null}
@@ -129,7 +131,7 @@ function MessageBubble({
         <div className={`${styles.bubble} ${mine ? styles.bubbleMine : ""} ${message.failed ? styles.bubbleFailed : ""}`.trim()}>
           <p>{message.body}</p>
           <span className={styles.bubbleMeta} aria-live="polite">
-            {timeLabel(message.created_at)}
+            <span className={styles.time}>{timeLabel(message.created_at)}</span>
             {mine && message.pending ? <span className={styles.messageStatus}>Enviando…</span> : null}
             {mine && message.failed ? (
               <button type="button" className={styles.retry} onClick={() => onRetry(message)}>
@@ -137,7 +139,18 @@ function MessageBubble({
               </button>
             ) : null}
             {mine && !message.pending && !message.failed ? (
-              <Icon name={message.read ? "done_all" : "done"} size={14} className={styles.readMark} />
+              <Icon
+                name={receipt === "sent" ? "done" : "done_all"}
+                size={15}
+                className={`${styles.readMark} ${
+                  receipt === "read"
+                    ? styles.readMarkRead
+                    : receipt === "delivered"
+                      ? styles.readMarkDelivered
+                      : styles.readMarkSent
+                }`.trim()}
+                label={receiptLabel}
+              />
             ) : null}
           </span>
         </div>
@@ -214,6 +227,7 @@ export function MessagesPage() {
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const [starting, setStarting] = useState(0);
+  const [visible, setVisible] = useState(() => document.visibilityState !== "hidden");
   const threadBodyRef = useRef<HTMLDivElement>(null);
   const nearBottom = useRef(true);
   const draftReady = useRef(false);
@@ -222,6 +236,12 @@ export function MessagesPage() {
     const timer = window.setTimeout(() => setSearchTerm(query.trim()), 250);
     return () => window.clearTimeout(timer);
   }, [query]);
+
+  useEffect(() => {
+    const onVisibility = () => setVisible(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
 
   useEffect(() => {
     let draft = "";
@@ -292,16 +312,24 @@ export function MessagesPage() {
 
   useEffect(() => {
     if (!threadQuery.data) return;
+    if ((threadQuery.data.conversation.unread ?? 0) <= 0) return;
+    if (!visible) return;
     let active = true;
     api.readConversation(conversationId)
       .then(() => {
-        if (active) void queryClient.invalidateQueries({ queryKey: ["conversations"] });
+        if (!active) return;
+        queryClient.setQueryData<ThreadData>(["conversation", conversationId], (current) =>
+          current
+            ? { ...current, conversation: { ...current.conversation, unread: 0 } }
+            : current
+        );
+        void queryClient.invalidateQueries({ queryKey: ["conversations"] });
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [conversationId, queryClient, threadQuery.data?.conversation.id]);
+  }, [conversationId, queryClient, threadQuery.data?.conversation.unread, visible]);
 
   useEffect(() => {
     nearBottom.current = true;

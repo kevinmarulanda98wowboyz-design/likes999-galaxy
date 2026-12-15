@@ -311,6 +311,7 @@ export type Plan = {
   name: string;
   price_usd: number;
   likes_per_day: number;
+  published_likes?: number;
   uid_queries_per_day: number | null;
   uid_queries_label: string;
   history: string;

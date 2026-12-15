@@ -1009,56 +1009,116 @@
 }
 
 .vipPlanCard {
+  --plan-a: #8b5cf6;
+  --plan-b: #d946ef;
+  --plan-glow: rgba(168, 85, 247, 0.48);
+  position: relative;
   overflow: hidden;
-  border: 1px solid rgba(184, 167, 217, 0.22);
+  border: 1px solid color-mix(in srgb, var(--plan-a) 52%, transparent);
+  border-top: 3px solid var(--plan-b);
   border-radius: var(--griid-radius-lg);
   background:
-    radial-gradient(circle at 100% 0, rgba(184, 167, 217, 0.14), transparent 36%),
-    linear-gradient(160deg, rgba(34, 31, 44, 0.98), rgba(16, 15, 21, 0.98));
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.32);
+    radial-gradient(circle at 0 0, color-mix(in srgb, var(--plan-a) 34%, transparent), transparent 44%),
+    radial-gradient(circle at 100% 0, color-mix(in srgb, var(--plan-b) 26%, transparent), transparent 40%),
+    linear-gradient(155deg, #1b1027 0%, #0c0911 56%, #140b1d 100%);
+  box-shadow:
+    0 20px 48px rgba(0, 0, 0, 0.55),
+    0 0 42px var(--plan-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.vipPlanCard::before {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 22%, rgba(255, 255, 255, 0.14) 46%, transparent 62%);
+  content: "";
+  opacity: 0.32;
+  pointer-events: none;
+}
+
+.vipPlanCard::after {
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  content: "";
+  pointer-events: none;
+}
+
+.vipPlanCard > * {
+  position: relative;
+  z-index: 1;
+}
+
+.vipPlanCard[data-plan="starter"] {
+  --plan-a: #8b5cf6;
+  --plan-b: #e879f9;
+  --plan-glow: rgba(192, 38, 211, 0.46);
+}
+
+.vipPlanCard[data-plan="pro"] {
+  --plan-a: #f59e0b;
+  --plan-b: #fde047;
+  --plan-glow: rgba(245, 158, 11, 0.46);
+}
+
+.vipPlanCard[data-plan="elite"] {
+  --plan-a: #0ea5e9;
+  --plan-b: #60a5fa;
+  --plan-glow: rgba(14, 165, 233, 0.46);
+}
+
+.vipPlanRecommended {
+  border-color: rgba(253, 224, 71, 0.68);
+  box-shadow:
+    0 22px 54px rgba(0, 0, 0, 0.58),
+    0 0 56px rgba(245, 158, 11, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .vipPlanDisabled {
-  opacity: 0.78;
+  opacity: 0.92;
 }
 
 .vipPlanIcon {
-  background: linear-gradient(145deg, rgba(232, 176, 75, 0.2), rgba(184, 167, 217, 0.12));
-  color: var(--griid-primary);
-}
-
-.vipPlanDisabled .vipPlanIcon {
-  background: rgba(184, 167, 217, 0.12);
-  color: var(--griid-secondary);
+  background: linear-gradient(145deg, var(--plan-a), var(--plan-b));
+  color: #fff;
+  box-shadow:
+    0 0 24px var(--plan-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
 }
 
 .vipPlanName h3 {
   color: #fff;
+  text-shadow: 0 0 20px var(--plan-glow);
 }
 
 .vipPlanCopy p {
-  color: rgba(255, 255, 255, 0.62);
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .vipPlanPriceRow {
-  border: 1px solid rgba(232, 176, 75, 0.16);
-  background: linear-gradient(90deg, rgba(232, 176, 75, 0.08), rgba(184, 167, 217, 0.06));
+  border: 1px solid color-mix(in srgb, var(--plan-a) 46%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--plan-a) 18%, transparent), color-mix(in srgb, var(--plan-b) 12%, transparent));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 .vipPlanPriceRow > span {
-  color: var(--griid-primary);
+  color: var(--plan-b);
+  text-shadow: 0 0 14px var(--plan-glow);
 }
 
 .vipPlanPriceRow strong {
   color: #fff;
+  text-shadow: 0 0 18px var(--plan-glow);
 }
 
 .vipPlanPriceRow strong small {
-  color: rgba(255, 255, 255, 0.58);
+  color: rgba(255, 255, 255, 0.62);
 }
 
 .vipPlanFeatures li {
-  color: rgba(255, 255, 255, 0.74);
+  color: rgba(255, 255, 255, 0.82);
 }
 
 .vipPlanFeatures li:first-child {
@@ -1066,11 +1126,20 @@
 }
 
 .vipPlanFeatures li svg {
-  color: var(--griid-primary);
+  color: var(--plan-b);
+  filter: drop-shadow(0 0 6px var(--plan-glow));
+}
+
+.vipPlanCard > button:disabled {
+  border: 1px solid color-mix(in srgb, var(--plan-b) 42%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--plan-a) 16%, transparent), color-mix(in srgb, var(--plan-b) 12%, transparent));
+  color: rgba(255, 255, 255, 0.9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  opacity: 0.86;
 }
 
 .vipPlanCard .planNote {
-  color: rgba(255, 255, 255, 0.5);
+  color: rgba(255, 255, 255, 0.55);
 }
 
 .premiumBenefits {

@@ -79,18 +79,20 @@ def _plan_card(plan, *, payments_on: bool, index: int, top: bool) -> str:
     se lea monocroma. El boton solo cobra si ``payments_on`` es verdadero.
     """
     url = checkout_url(plan.code)
-    if capacity_in_calibration():
-        capacity_line = (
-            "<li>" + _TICK + "<span>Capacidad en calibración"
-            '<span class="k">El pool todavía no tiene cuentas reclamables: no se '
-            "publica un tope de likes que no se pueda entregar</span></span></li>"
-        )
-    else:
-        capacity_line = (
-            f'<li>{_TICK}<span>hasta {_num(plan.daily_cap)} likes/día según disponibilidad'
-            '<span class="k">Tope de seguridad del servidor y de proteccion de la '
-            "cuenta; se cuenta sobre entregas verificadas</span></span></li>"
-        )
+    capacity_prefix = (
+        "Capacidad actual en calibración"
+        if capacity_in_calibration()
+        else "Capacidad actual"
+    )
+    capacity_line = (
+        f'<li>{_TICK}<span>hasta {_num(plan.display_likes)} likes/día del plan'
+        '<span class="k">Cupo comercial; la entrega se activa cuando el pool '
+        "tenga capacidad verificada</span></span></li>"
+        f'<li>{_TICK}<span>{capacity_prefix}: hasta {_num(plan.daily_cap)} likes/día '
+        "según disponibilidad"
+        '<span class="k">Tope de seguridad del servidor y de proteccion de la '
+        "cuenta; se cuenta sobre entregas verificadas</span></span></li>"
+    )
     features = (
         capacity_line
         + f'<li>{_TICK}<span>{esc(_priority_label(plan))}</span></li>'
@@ -200,7 +202,7 @@ def plans_page(
         "<tr>"
         f"<td>{esc(p.name)}</td>"
         f'<td class="n">${p.price_usd}</td>'
-        f'<td class="n">hasta {_num(p.daily_cap)}/día</td>'
+        f'<td class="n">hasta {_num(p.display_likes)}/día</td>'
         f'<td class="n">{esc(p.uid_queries_label)}</td>'
         f"<td>{esc(p.history)}</td>"
         f"<td>{esc(p.support)}</td>"

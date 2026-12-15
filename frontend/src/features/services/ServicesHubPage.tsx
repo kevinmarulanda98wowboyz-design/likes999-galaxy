@@ -45,8 +45,12 @@ const PLAN_ICONS: Record<string, string> = {
 };
 
 function PlanCard({ plan }: { plan: Plan }) {
+  const likes = plan.published_likes ?? plan.likes_per_day;
   return (
-    <article className={`${styles.vipPlanCard} ${styles.vipPlanDisabled}`.trim()}>
+    <article
+      className={`${styles.vipPlanCard} ${styles.vipPlanDisabled}${plan.recommended ? ` ${styles.vipPlanRecommended}` : ""}`.trim()}
+      data-plan={plan.code}
+    >
       <div className={styles.vipPlanTop}>
         <span className={styles.vipPlanIcon}>
           <Icon name={PLAN_ICONS[plan.code] || "workspace_premium"} size={24} filled />
@@ -60,12 +64,12 @@ function PlanCard({ plan }: { plan: Plan }) {
         </div>
       </div>
       <div className={styles.vipPlanPriceRow}>
-        <span>{plan.likes_per_day ? `${money(plan.likes_per_day)} Likes / día` : "Capacidad en calibración"}</span>
+        <span>{likes ? `${money(likes)} Likes / día` : "Capacidad en calibración"}</span>
         <strong>${plan.price_usd.toFixed(2)} <small>/ mes</small></strong>
       </div>
       <ul className={styles.vipPlanFeatures}>
         <li><VerifiedMark size={16} />Insignia verificada incluida</li>
-        <li><Icon name="favorite" size={16} filled />{plan.likes_per_day ? `${money(plan.likes_per_day)} Likes por día` : "Likes según capacidad real"}</li>
+        <li><Icon name="favorite" size={16} filled />{likes ? `${money(likes)} Likes por día` : "Likes según capacidad real"}</li>
         <li><Icon name="person_search" size={16} />{plan.uid_queries_label} consultas UID / día</li>
         <li><Icon name="history" size={16} />{plan.history}</li>
         <li><Icon name="support_agent" size={16} />{plan.support}</li>
@@ -352,7 +356,7 @@ export function ServicesHubPage({ initialTab = "vip" }: { initialTab?: ServicesT
                   {plans.map((plan) => (
                     <div key={plan.code} className={styles.likesRow}>
                       <span><strong>{plan.name}</strong><small>${plan.price_usd} USD / mes</small></span>
-                      <strong>{money(plan.likes_per_day)}</strong>
+                      <strong>{money(plan.published_likes ?? plan.likes_per_day)}</strong>
                       <small>Likes / día</small>
                     </div>
                   ))}

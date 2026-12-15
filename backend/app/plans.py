@@ -47,11 +47,20 @@ class Plan:
     queue_priority: int = 0
     #: Panel de analitica del cliente.
     analytics: bool = False
+    #: Cupo comercial publicado en la tienda. Se mantiene separado del tope
+    #: operativo (``likes_per_day``) para no prometer capacidad que el pool aun
+    #: no puede entregar; la tienda sigue desactivada hasta que haya entrega.
+    published_likes: int = 0
 
     @property
     def daily_cap(self) -> int:
         """Tope diario de likes del plan (alias explicito de ``likes_per_day``)."""
         return self.likes_per_day
+
+    @property
+    def display_likes(self) -> int:
+        """Cupo que ve el cliente: el publicado si existe, si no el operativo."""
+        return self.published_likes or self.likes_per_day
 
     @property
     def uid_queries_label(self) -> str:
@@ -66,7 +75,8 @@ class Plan:
             "code": self.code,
             "name": self.name,
             "price_usd": self.price_usd,
-            "likes_per_day": self.likes_per_day,
+            "likes_per_day": self.display_likes,
+            "published_likes": self.display_likes,
             "daily_cap": self.daily_cap,
             "delivery_basis": self.delivery_basis,
             "queue_priority": self.queue_priority,
@@ -93,6 +103,7 @@ _BASE_PLANS: tuple[Plan, ...] = (
         name="Starter",
         price_usd=3.99,
         likes_per_day=0,
+        published_likes=600,
         queue_priority=0,
         uid_queries_per_day=10,
         history="Historial basico",
@@ -104,6 +115,7 @@ _BASE_PLANS: tuple[Plan, ...] = (
         name="Pro",
         price_usd=5.99,
         likes_per_day=0,
+        published_likes=1000,
         queue_priority=1,
         uid_queries_per_day=None,
         history="Historial completo",
@@ -116,6 +128,7 @@ _BASE_PLANS: tuple[Plan, ...] = (
         name="Elite",
         price_usd=7.99,
         likes_per_day=0,
+        published_likes=2000,
         queue_priority=2,
         analytics=True,
         uid_queries_per_day=None,

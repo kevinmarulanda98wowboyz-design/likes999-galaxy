@@ -1022,7 +1022,7 @@ def _plan_card(*, can_send: bool, reason: str, remaining: str) -> str:
         + chrome.icon3d(icon, tone=chrome.tone_for(i), size="sm")
         + f"<b>{esc(p.name)}</b>"
         f"<span>${p.price_usd}</span>"
-        f'<i>{_num(p.likes_per_day)} likes/dia</i></a>'
+        f'<i>{_num(p.display_likes)} likes/dia</i></a>'
         for i, (p, icon) in enumerate(zip(current_plans(), ("bolt", "spark", "crown")))
     )
     return (

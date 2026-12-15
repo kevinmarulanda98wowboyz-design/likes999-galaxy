@@ -845,7 +845,7 @@ def account_page(
             f'<div class="apicard"><h3>{esc(p.name)}</h3>'
             f'<p class="dim small">{esc(p.tagline)}</p>'
             f'<div class="price">${p.price_usd}<span class="dim2 small">/mes</span></div>'
-            f'<p class="dim2 small">{p.likes_per_day} likes/dia</p>'
+            f'<p class="dim2 small">{p.display_likes} likes/dia</p>'
             '<a class="btn sec" href="/planes">Ver planes</a></div>'
             for p in current_plans()
         )

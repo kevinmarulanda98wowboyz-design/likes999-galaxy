@@ -717,11 +717,11 @@
   }
 }
 
-/* Tarjeta principal: ónix mate, guilloché grabado y un solo foil. */
+/* Tarjeta principal: grafito mate, guilloché grabado y un solo foil. */
 .boostCard {
-  --bst-0: #16181c;
-  --bst-1: #0e1013;
-  --bst-2: #0b0c0e;
+  --bst-0: #202329;
+  --bst-1: #191c21;
+  --bst-2: #15181c;
   --bst-text: #f4efe4;
   --bst-muted: rgba(244, 239, 228, 0.64);
   --bst-dim: rgba(244, 239, 228, 0.44);
@@ -774,7 +774,7 @@
 .featured {
   border: 1px solid transparent;
   background:
-    linear-gradient(160deg, #1a1710, #0d0c09) padding-box,
+    linear-gradient(160deg, #23262c, #1b1e23 60%, #171a1f) padding-box,
     linear-gradient(140deg, #f6c86b, #8a6220 42%, #f6c86b) border-box;
   box-shadow: 0 12px 34px -20px rgba(246, 200, 107, 0.55);
 }

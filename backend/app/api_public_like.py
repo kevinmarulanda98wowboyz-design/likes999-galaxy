@@ -98,6 +98,7 @@ class GoogleIn(BaseModel):
 
 FALLBACK_ENV = "LIKES999_PUBLIC_LIKE_FALLBACK"
 FALLBACKS = ("operador", "denegar", "cola")
+DEFAULT_FALLBACK = "denegar"
 GOOGLE_CACHE_SECONDS = 300
 _google_cache: tuple[float, dict[str, object]] = (0.0, {})
 _google_lock = threading.Lock()
@@ -107,8 +108,8 @@ _mailer_lock = threading.Lock()
 
 
 def _fallback_policy() -> str:
-    value = str(os.environ.get(FALLBACK_ENV, "operador") or "").strip().lower()
-    return value if value in FALLBACKS else "operador"
+    value = str(os.environ.get(FALLBACK_ENV, DEFAULT_FALLBACK) or "").strip().lower()
+    return value if value in FALLBACKS else DEFAULT_FALLBACK
 
 
 def _user_creds() -> UserCreds:

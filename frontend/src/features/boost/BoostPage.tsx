@@ -138,6 +138,10 @@ function GarenaPoolCard() {
   }
 
   async function pedir() {
+    if (!linked) {
+      setError("Primero vincula una cuenta de Garena para activar los envíos.");
+      return;
+    }
     const target = uid.trim();
     if (!target) {
       setError("Escribe el UID que recibirá los likes.");
@@ -210,6 +214,16 @@ function GarenaPoolCard() {
         </div>
         <GriidBadge tone={boostStateTone(state)}>{boostStateLabel(state)}</GriidBadge>
       </div>
+
+      {!linked ? (
+        <div className={styles.lockNotice} role="status">
+          <strong>Vincula una cuenta para activar los envíos</strong>
+          <span>
+            Sin una cuenta de Garena vinculada no se pueden pedir likes. La
+            primera cuenta desbloquea el envío.
+          </span>
+        </div>
+      ) : null}
 
       <div className={styles.capacityHero}>
         <div className={styles.capacityNumberRow}>
@@ -416,8 +430,9 @@ export function BoostPage() {
           <span className={styles.eyebrow}>Likes para tu cuenta</span>
           <h1>Potenciar cuenta</h1>
           <p>
-            Conecta tu cuenta de Garena y pide likes para tu UID. Cada cuenta
-            vinculada suma capacidad al pool y puede dar un like por perfil al día.
+            Vincular al menos una cuenta de Garena es obligatorio para activar
+            los envíos. Cada cuenta vinculada suma capacidad al pool y puede dar
+            un like por perfil al día.
           </p>
         </header>
 

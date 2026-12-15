@@ -787,6 +787,30 @@
   color: var(--griid-primary-fixed);
 }
 
+.lockNotice {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid rgba(232, 176, 75, 0.28);
+  border-radius: 12px;
+  background: rgba(232, 176, 75, 0.08);
+}
+
+.lockNotice strong {
+  color: var(--griid-primary-fixed);
+  font-family: var(--griid-font-head);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.lockNotice span {
+  color: var(--bst-muted);
+  font-family: var(--griid-font-body);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
 .flag {
   position: absolute;
   top: 0;

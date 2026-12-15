@@ -6,15 +6,16 @@ El visitante escribe su UID, elige la región y resuelve su propio Turnstile en
 el navegador. El token Turnstile viaja en el cuerpo de la petición, se usa una
 vez y **no se guarda** en el vault ni en disco.
 
-Hay dos formas de ejecutar el envío:
+La cuenta vinculada es **obligatoria** para enviar. El usuario registrado
+vincula **su** cuenta de likesffx una vez. El backend guarda **solo el refresh
+token cifrado** en `wire_user_creds`; nunca la contraseña. El cupo pasa a ser
+del usuario (`likesffx:user:<id>`), no del servidor.
 
-1. **Cuenta vinculada (recomendada).** El usuario registrado vincula **su**
-   cuenta de likesffx una vez. El backend guarda **solo el refresh token
-   cifrado** en `wire_user_creds`; nunca la contraseña. El cupo pasa a ser del
-   usuario (`likesffx:user:<id>`), no del servidor.
-2. **Fallback operador.** Si el usuario no vinculó su cuenta y la política lo
-   permite, se usa la cuenta operadora del servidor. Esa cuenta sigue teniendo
-   `limite_dia: 1`, así que solo cubre un despacho por ciclo.
+Sin una cuenta vinculada no hay envío: un usuario autenticado recibe
+`503 sin_cuenta_vinculada` y un anónimo `401 sin_sesion`. El fallback operador
+sigue existiendo solo como compatibilidad explícita
+(`LIKES999_PUBLIC_LIKE_FALLBACK=operador`) y no se activa por defecto. Esa
+cuenta operadora tiene `limite_dia: 1`, así que no sustituye la vinculación.
 
 El registro en GRIID no crea cupo en likesffx. Lo que crea cupo propio es
 vincular una cuenta del proveedor.
@@ -100,7 +101,7 @@ Se canjea con `grant_type=id_token&provider=google`. Errores:
 
 ```json
 {"vinculado": true, "estado": "activo", "relink_requerido": false,
- "fallback": "operador", "fallback_operador": true, "fallback_implementado": true,
+ "fallback": "denegar", "fallback_operador": false, "fallback_implementado": true,
  "google": {"redirigible": false, "motivo": "missing_oauth_secret",
             "authorize_url": "https://…/auth/v1/authorize?provider=google&apikey=…"},
  "mailer": {"email_habilitado": true, "autoconfirm": false,
@@ -143,7 +144,7 @@ LIKES999_WIRE_VAULT_KEY=...       # Fernet estable; recomendado en producción
 LIKES999_WIRE_VAULT=/data/wire/vault.json
 LIKES999_USER_CREDS_DB=/data/wire/user_creds.db
 LIKES999_USER_CREDS_KEY=...       # opcional; si falta usa la clave del vault
-LIKES999_PUBLIC_LIKE_FALLBACK=operador  # operador | denegar
+LIKES999_PUBLIC_LIKE_FALLBACK=denegar  # denegar (defecto) | operador (opt-in)
 LIKES999_PUBLIC_BASE_URL=https://griid.online  # redirect_to de Google
 LIKES999_WIRE_IDEMPOTENCY=/data/wire/idem.json
 LIKES999_WIRE_STATE_DIR=/data/wire/state
@@ -201,11 +202,12 @@ existe, `LIKES999_WIRE_VAULT_KEY` / `<vault>.key`.
   bajo un candado por usuario. Si el proveedor responde `401` dos veces, la fila
   pasa a `needs_relink` y `/like` responde `409 relink_requerido` hasta que el
   usuario vuelva a vincular.
-- `LIKES999_PUBLIC_LIKE_FALLBACK=operador` (defecto): quien no vinculó usa la
-  cuenta operadora. `denegar`: solo usuarios vinculados; un anónimo recibe
-  `401 sin_sesion` y un usuario sin cuenta `503 sin_cuenta_vinculada`.
-  `cola` está declarado pero **no implementado**; el endpoint responde
-  `503 cola_no_implementada` en vez de fingir una cola.
+- `LIKES999_PUBLIC_LIKE_FALLBACK=denegar` (defecto): solo usuarios vinculados;
+  un anónimo recibe `401 sin_sesion` y un usuario sin cuenta
+  `503 sin_cuenta_vinculada`. `operador` es opt-in para pruebas o migraciones:
+  quien no vinculó usa la cuenta operadora. `cola` está declarado pero **no
+  implementado**; el endpoint responde `503 cola_no_implementada` en vez de
+  fingir una cola.
 
 ## Por qué el `dry_run` global no gobierna este endpoint
 
@@ -318,9 +320,10 @@ rechaza, con razón.
   un multiplicador. Para más capacidad sin vincular usuarios habría que añadir
   cuentas operadoras y rotarlas (no implementado).
 - El registro en GRIID **no** crea cupo en likesffx. Lo crea vincular una cuenta
-  del proveedor. Sin vincular, el envío consume el cupo de la cuenta operadora y
-  el primero que despacha agota el día; los demás reciben
-  `limite_dia_alcanzado` (503).
+  del proveedor. Con la política por defecto (`denegar`) no hay envío sin
+  vincular. Si se activa `operador` como compatibilidad, el envío consume el
+  cupo de la cuenta operadora y el primero que despacha agota el día; los demás
+  reciben `limite_dia_alcanzado` (503).
 - Cada usuario puede vincular una sola cuenta por proveedor. Un usuario con
   varias cuentas requeriría una clave `(user_id, provider, alias)` y no está
   implementado.

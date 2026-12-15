@@ -83,6 +83,12 @@ def user_creds(tmp_path, monkeypatch):
     yield path
 
 
+@pytest.fixture()
+def operator_fallback(monkeypatch):
+    """Opt-in legacy path for tests that exercise the operator credential."""
+    monkeypatch.setenv("LIKES999_PUBLIC_LIKE_FALLBACK", "operador")
+
+
 def _register(client: TestClient, email: str = "likes@example.com") -> dict:
     response = client.post(
         "/api/v2/auth/register",
@@ -130,7 +136,9 @@ def test_legacy_public_page_redirects_to_boost(client):
     ]
 
 
-def test_send_uses_client_token_and_marks_uid_for_the_day(client, monkeypatch):
+def test_send_uses_client_token_and_marks_uid_for_the_day(
+    client, monkeypatch, operator_fallback
+):
     registry = FakeRegistry()
     _install(monkeypatch, registry)
 
@@ -157,7 +165,9 @@ def test_send_uses_client_token_and_marks_uid_for_the_day(client, monkeypatch):
     assert len(registry.calls) == 1
 
 
-def test_missing_operator_credentials_is_a_closed_door(client, monkeypatch):
+def test_missing_operator_credentials_is_a_closed_door(
+    client, monkeypatch, operator_fallback
+):
     registry = FakeRegistry(
         entry=FakeEntry(adapter=None, missing=("LIKESFFX_REFRESH_TOKEN",))
     )
@@ -174,7 +184,7 @@ def test_missing_operator_credentials_is_a_closed_door(client, monkeypatch):
     assert registry.calls == []
 
 
-def test_gate_refusal_is_reported_not_faked(client, monkeypatch):
+def test_gate_refusal_is_reported_not_faked(client, monkeypatch, operator_fallback):
     registry = FakeRegistry(
         result={
             "status": "bloqueado_por_puerta",
@@ -296,7 +306,33 @@ def test_linked_user_uses_own_refresh_and_quota(client, user_creds, monkeypatch)
     assert UserCreds().get(account["user"]["id"], "likesffx") == "refresh-rotado"
 
 
-def test_unlinked_user_falls_back_to_operator(client, user_creds, monkeypatch):
+def test_unlinked_user_is_blocked_by_default(client, user_creds, monkeypatch):
+    monkeypatch.delenv("LIKES999_PUBLIC_LIKE_FALLBACK", raising=False)
+    _register(client)
+    registry = FakeRegistry()
+    _install(monkeypatch, registry)
+
+    response = client.post(
+        "/api/v1/public/like",
+        json={"uid": "123456789", "region": "US", "turnstile_token": TOKEN},
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"]["error"] == "sin_cuenta_vinculada"
+    assert registry.calls == []
+
+    client.cookies.clear()
+    anonymous = client.post(
+        "/api/v1/public/like",
+        json={"uid": "123456789", "region": "US", "turnstile_token": TOKEN},
+    )
+    assert anonymous.status_code == 401
+    assert anonymous.json()["detail"]["error"] == "sin_sesion"
+    assert registry.calls == []
+
+
+def test_unlinked_user_falls_back_to_operator_when_enabled(
+    client, user_creds, monkeypatch, operator_fallback
+):
     _register(client)
     registry = FakeRegistry()
     _install(monkeypatch, registry)
@@ -521,6 +557,37 @@ def test_status_reports_google_redirect_capability(client, user_creds, monkeypat
         "autoconfirm": False,
         "estado": "configurado_sin_verificar",
     }
+
+
+def test_pool_order_requires_a_linked_account(client, monkeypatch):
+    from app.db import SessionLocal, User
+    from app.wire import like_pool
+
+    account = _register(client, email="pool-unlinked@example.com")
+    db = SessionLocal()
+    try:
+        user = db.get(User, account["user"]["id"])
+        user.credits_balance = 100
+        db.commit()
+    finally:
+        db.close()
+
+    monkeypatch.setattr(api_public_like, "_user_creds", lambda: object())
+    monkeypatch.setattr(like_pool, "user_sessions", lambda *args: [])
+
+    response = client.post(
+        "/api/v1/public/like/pool/order",
+        json={"uid": "123456789"},
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"]["error"] == "vincula_tu_cuenta"
+
+    db = SessionLocal()
+    try:
+        assert db.get(User, account["user"]["id"]).credits_balance == 100
+    finally:
+        db.close()
 
 
 def test_pool_order_charges_and_uses_all_available_accounts(client, monkeypatch):

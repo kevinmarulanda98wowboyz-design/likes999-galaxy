@@ -1,10 +1,3 @@
-import { useId } from "react";
-
-const BUBBLE =
-  "M12 0C5.24 0 0 4.952 0 11.64c0 3.499 1.434 6.521 3.769 8.61a.96.96 0 0 1 .323.683l.065 2.135a.96.96 0 0 0 1.347.85l2.381-1.053a.96.96 0 0 1 .641-.046A13 13 0 0 0 12 23.28c6.76 0 12-4.952 12-11.64S18.76 0 12 0";
-const BOLT =
-  "M18.806 7.44c.522-.03.971.567.63 1.094l-4.178 6.457a.707.707 0 0 1-.977.208l-3.87-2.504a.44.44 0 0 0-.49.007l-4.363 3.01c-.637.438-1.415-.317-.995-.966l4.179-6.457a.706.706 0 0 1 .977-.21l3.87 2.505c.15.097.344.094.491-.007l4.362-3.008a.7.7 0 0 1 .364-.13";
-
 export function MessengerGlyph({
   size = 22,
   className = ""
@@ -12,26 +5,34 @@ export function MessengerGlyph({
   size?: number;
   className?: string;
 }) {
-  const gradientId = `messenger-${useId().replace(/:/g, "")}`;
-
   return (
     <svg
-      aria-hidden="true"
-      className={className}
       width={size}
       height={size}
-      viewBox="0 0 24 24"
+      viewBox="0 0 64 64"
+      className={className}
       fill="none"
+      aria-hidden="true"
     >
       <defs>
-        <linearGradient id={gradientId} x1="2" y1="1" x2="22" y2="23" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#00c6ff" />
-          <stop offset="0.55" stopColor="#0078ff" />
-          <stop offset="1" stopColor="#8b5cf6" />
+        <linearGradient id="griid-message" x1="8" y1="8" x2="56" y2="56">
+          <stop stopColor="#B78AFF" />
+          <stop offset="1" stopColor="#6335A9" />
         </linearGradient>
       </defs>
-      <path d={BUBBLE} fill={`url(#${gradientId})`} />
-      <path d={BOLT} fill="#ffffff" />
+      <path
+        d="M11 28C11 16 20 9 32 9s21 7 21 19-9 19-21 19c-4 0-7-.7-10-2l-10 7 2-12c-2-3-3-7-3-12Z"
+        fill="url(#griid-message)"
+        stroke="#D7B5FF"
+        strokeWidth="2"
+      />
+      <path
+        d="M23 29h2l4-6 5 13 4-7h4"
+        stroke="#FFE6A0"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

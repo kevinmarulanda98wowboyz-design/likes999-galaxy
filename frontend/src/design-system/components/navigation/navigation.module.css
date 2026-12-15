@@ -196,6 +196,16 @@
   color: var(--griid-messenger);
 }
 
+.notificationAction {
+  color: #d7ad55;
+  filter: drop-shadow(0 0 5px rgba(215, 173, 85, 0.22));
+}
+
+.notificationAction:hover {
+  color: #ffe2a0;
+  background: rgba(215, 173, 85, 0.1);
+}
+
 .action:focus-visible,
 .identity:focus-visible,
 .navItem:focus-visible,

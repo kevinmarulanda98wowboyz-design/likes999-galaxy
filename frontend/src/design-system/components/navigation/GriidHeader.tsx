@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { GriidBell } from "../../../components/foundation/GriidBell";
 import { Icon } from "../../../components/foundation/Icon";
 import { MessengerGlyph } from "../../../components/foundation/MessengerGlyph";
 import { asset } from "../../../lib/api";
@@ -180,13 +181,13 @@ export function GriidHeader({
           ) : null}
           <button
             type="button"
-            className={styles.action}
+            className={`${styles.action} ${styles.notificationAction}`}
             onClick={() => closeAndRun(onNotifications)}
             onPointerEnter={() => onPrefetch?.("notifications")}
             onPointerDown={() => onPrefetch?.("notifications")}
             aria-label="Notificaciones"
           >
-            <Icon name="notifications" size={22} />
+            <GriidBell size={23} />
             {hasUnreadNotifications ? <span className={styles.unread} aria-hidden="true" /> : null}
           </button>
           <button

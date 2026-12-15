@@ -86,19 +86,6 @@
       <span class="boot-hint">Preparando tu comunidad…</span>
     </div>
     <div id="root"></div>
-    <script>
-      (function () {
-        var started = Date.now();
-        function reveal() {
-          var wait = Math.max(0, 500 - (Date.now() - started));
-          setTimeout(function () {
-            document.documentElement.dataset.ready = "true";
-          }, wait);
-        }
-        window.addEventListener("griid:app-mounted", reveal, { once: true });
-        setTimeout(reveal, 8000);
-      })();
-    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

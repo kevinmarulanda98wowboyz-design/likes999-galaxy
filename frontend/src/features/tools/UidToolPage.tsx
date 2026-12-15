@@ -7,8 +7,7 @@ import {
   GriidBadge,
   GriidButton,
   GriidCard,
-  GriidInput,
-  GriidSelect
+  GriidInput
 } from "../../design-system";
 import styles from "./Tools.module.css";
 import {
@@ -22,16 +21,9 @@ import {
   type UidProfile
 } from "./utils";
 
-const REGIONS = [
-  { value: "", label: "Automática" },
-  { value: "LATAM", label: "LATAM" },
-  { value: "EEUU", label: "EE. UU." },
-  { value: "SAC", label: "SAC (Sur)" }
-];
-
 const RECENT_KEY = "griid.tools.uid.recent";
 
-type RecentQuery = { uid: string; region: string; nickname: string };
+type RecentQuery = { uid: string; nickname: string };
 
 function readRecent(): RecentQuery[] {
   try {
@@ -153,7 +145,6 @@ function ProfileCard({ profile, fetchInfo }: { profile: UidProfile; fetchInfo: U
 export function UidToolPage() {
   const toast = useToast();
   const [uid, setUid] = useState("");
-  const [region, setRegion] = useState("");
   const [result, setResult] = useState<UidLookup | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -166,26 +157,26 @@ export function UidToolPage() {
   const validation = useMemo(() => {
     const value = uid.trim();
     if (!value) return "";
-    return /^\d{8,10}$/.test(value) ? "" : "El UID debe tener entre 8 y 10 dígitos.";
+    return /^\d{6,12}$/.test(value) ? "" : "El UID debe tener entre 6 y 12 dígitos.";
   }, [uid]);
 
-  async function lookup(value = uid.trim(), selectedRegion = region) {
-    if (!/^\d{8,10}$/.test(value)) {
-      setError("El UID debe tener entre 8 y 10 dígitos.");
+  async function lookup(value = uid.trim()) {
+    if (!/^\d{6,12}$/.test(value)) {
+      setError("El UID debe tener entre 6 y 12 dígitos.");
       return;
     }
     setBusy(true);
     setError("");
     setResult(null);
     try {
-      const response = (await api.uid(value, selectedRegion)) as unknown as UidLookup;
+      const response = (await api.uid(value)) as unknown as UidLookup;
       setResult(response);
       const nickname = response.fetch.profile
         ? fieldText(response.fetch.profile, "basic", "nickname")
         : "Sin perfil";
       const next = [
-        { uid: value, region: selectedRegion, nickname },
-        ...recent.filter((item) => item.uid !== value || item.region !== selectedRegion)
+        { uid: value, nickname },
+        ...recent.filter((item) => item.uid !== value)
       ].slice(0, 5);
       setRecent(next);
       saveRecent(next);
@@ -220,7 +211,7 @@ export function UidToolPage() {
           <div className={styles.panelHead}>
             <div>
               <h2>Inspección de jugador</h2>
-              <p>Introduce el UID y la región del servidor.</p>
+              <p>Introduce el UID. La región se detecta desde el perfil.</p>
             </div>
             <GriidBadge tone="gold">GRIID 2.0</GriidBadge>
           </div>
@@ -232,25 +223,17 @@ export function UidToolPage() {
               void lookup();
             }}
           >
-            <div className={styles.formRow}>
-              <GriidInput
-                label="UID de Free Fire"
-                value={uid}
-                onChange={(event) => setUid(event.target.value.replace(/\D/g, "").slice(0, 10))}
-                placeholder="12345678"
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={10}
-                error={validation}
-                hint="8–10 dígitos, sin espacios ni letras."
-              />
-              <GriidSelect
-                label="Región"
-                value={region}
-                onChange={(event) => setRegion(event.target.value)}
-                options={REGIONS}
-              />
-            </div>
+            <GriidInput
+              label="UID de Free Fire"
+              value={uid}
+              onChange={(event) => setUid(event.target.value.replace(/\D/g, "").slice(0, 12))}
+              placeholder="12345678"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={12}
+              error={validation}
+              hint="6–12 dígitos, sin espacios ni letras. Funciona con LATAM, Brasil, EE. UU. y SAC."
+            />
             <GriidButton type="submit" loading={busy} disabled={!uid.trim() || Boolean(validation)}>
               <Icon name="troubleshoot" size={18} />
               Inspeccionar jugador
@@ -263,13 +246,12 @@ export function UidToolPage() {
               <div className={styles.chipRow}>
                 {recent.map((item) => (
                   <button
-                    key={`${item.uid}-${item.region}`}
+                    key={item.uid}
                     type="button"
                     className={styles.chip}
                     onClick={() => {
                       setUid(item.uid);
-                      setRegion(item.region);
-                      void lookup(item.uid, item.region);
+                      void lookup(item.uid);
                     }}
                   >
                     <Icon name="history" size={13} />

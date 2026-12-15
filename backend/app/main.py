@@ -187,7 +187,12 @@ from .ratelimit import (
     check_public_read,
     check_public_write,
 )
-from .validation import ValidationError, normalize_region, normalize_uid
+from .validation import (
+    ValidationError,
+    normalize_profile_region_optional,
+    normalize_region,
+    normalize_uid,
+)
 from .webhook_routes import router as webhook_router
 
 logger = logging.getLogger("likes999")
@@ -896,7 +901,7 @@ def get_profile(
     region = ""
     if payload.region:
         try:
-            region = normalize_region(payload.region)
+            region = normalize_profile_region_optional(payload.region)
         except ValidationError as exc:
             invalid = ProfileFetch(
                 uid=uid,
@@ -914,7 +919,8 @@ def get_profile(
     # answer fills it in; an ambiguous one is left to the caller, as everywhere
     # else in this project.
     if not region:
-        result = active_resolver().resolve(uid)
+        resolver = active_resolver()
+        result = resolver.resolve(uid)
         if result.status is ResolutionStatus.RESUELTA and result.region:
             region = result.region
         elif result.status is ResolutionStatus.AMBIGUA:
@@ -936,7 +942,7 @@ def get_profile(
                 region_ambiguous=True,
                 candidate_regions=result.candidate_regions,
             )
-        elif result.status is ResolutionStatus.NO_ENCONTRADO:
+        elif result.status is ResolutionStatus.NO_ENCONTRADO and resolver.is_authoritative:
             fetch = ProfileFetch(
                 uid=uid,
                 status=ProfileFetchStatus.NO_ENCONTRADO,
@@ -1016,7 +1022,7 @@ def public_profile(
     # --- Optional caller-supplied region (fallback only; never "confirmada").
     if payload.region:
         try:
-            region = normalize_region(payload.region)
+            region = normalize_profile_region_optional(payload.region)
         except ValidationError as exc:
             invalid = ProfileFetch(
                 uid=uid,
@@ -1033,14 +1039,16 @@ def public_profile(
                 region_status="desconocida",
                 region_note=exc.message,
             )
-        region_status = "declarada"
-        region_note = (
-            "Region indicada manualmente; no ha sido verificada por ninguna fuente."
-        )
+        if region:
+            region_status = "declarada"
+            region_note = (
+                "Region indicada manualmente; no ha sido verificada por ninguna fuente."
+            )
 
     # --- Automatic region detection.
     if not region:
-        result = active_resolver().resolve(uid)
+        resolver = active_resolver()
+        result = resolver.resolve(uid)
         if result.status is ResolutionStatus.RESUELTA and result.region:
             region = result.region
             region_status = "confirmada"
@@ -1076,7 +1084,7 @@ def public_profile(
                     region_note=result.detail,
                     candidate_regions=result.candidate_regions,
                 )
-        elif result.status is ResolutionStatus.NO_ENCONTRADO:
+        elif result.status is ResolutionStatus.NO_ENCONTRADO and resolver.is_authoritative:
             return _public_profile_response(
                 uid=uid,
                 region="",
@@ -1092,8 +1100,9 @@ def public_profile(
                 region_note="No se pudo determinar la region a partir del UID.",
             )
         else:
-            # INDETERMINADA / ERROR / UID_INVALIDO: no evidence. Say so plainly
-            # and continue with an empty region; the source decides what it can do.
+            # Sin evidencia autoritativa (INDETERMINADA, ERROR, UID_INVALIDO o
+            # un NO_ENCONTRADO de un catalogo offline): se sigue con region
+            # vacia y decide la fuente real.
             region_note = result.detail or (
                 "No se pudo determinar la region a partir del UID."
             )
@@ -2293,7 +2302,7 @@ def record_observation_from_profile(
     region = ""
     if payload.region:
         try:
-            region = normalize_region(payload.region)
+            region = normalize_profile_region_optional(payload.region)
         except ValidationError as exc:
             raise HTTPException(
                 status_code=400, detail={"code": exc.code, "message": exc.message}

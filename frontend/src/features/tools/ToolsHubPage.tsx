@@ -10,11 +10,11 @@ const TOOLS = [
     title: "Consultas UID",
     body: "Consulta el perfil público de Free Fire con la fuente configurada en el servidor.",
     tag: "Servidor",
-    detail: "8–10 dígitos · LATAM, EE. UU. o SAC"
+    detail: "6–12 dígitos · LATAM, EE. UU. o SAC"
   },
   {
     to: "/herramientas/nick",
-    icon: "auto_fix_high",
+    icon: null,
     title: "Generador de Nick",
     body: "Crea variantes con símbolos, corchetes y espacios invisibles para Free Fire.",
     tag: "Local",
@@ -57,9 +57,11 @@ export function ToolsHubPage() {
               <GriidCard className={styles.toolCard}>
                 <div className={styles.toolTop}>
                   <div className={styles.toolIdentity}>
-                    <span className={styles.toolIcon}>
-                      <Icon name={tool.icon} size={24} filled />
-                    </span>
+                    {tool.icon ? (
+                      <span className={styles.toolIcon}>
+                        <Icon name={tool.icon} size={24} filled />
+                      </span>
+                    ) : null}
                     <div className={styles.toolCopy}>
                       <h2>{tool.title}</h2>
                       <p>{tool.body}</p>

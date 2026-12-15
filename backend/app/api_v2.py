@@ -5708,17 +5708,23 @@ def uid_lookup(
 ) -> dict:
     _limit(request, "uid", 20)
     from .galaxy import get_galaxy_service
-    from .validation import ValidationError, normalize_uid
+    from .validation import (
+        ValidationError,
+        normalize_profile_region_optional,
+        normalize_uid,
+    )
 
     try:
         uid = normalize_uid(payload.uid)
     except ValidationError as exc:
         raise _error("uid_invalido", exc.message, 422) from exc
+    try:
+        region = normalize_profile_region_optional(payload.region)
+    except ValidationError as exc:
+        raise _error("region_invalida", exc.message, 422) from exc
     service = get_galaxy_service()
     try:
-        fetch, cache_info = service.fetch_profile(
-            uid, str(payload.region or "").strip().upper()
-        )
+        fetch, cache_info = service.fetch_profile(uid, region)
     except Exception as exc:
         raise _error("fuente_error", f"La fuente no respondio: {type(exc).__name__}.", 503) from exc
     return {

@@ -8,6 +8,7 @@ from app.domain import MAX_LIKES_PER_REQUEST
 from app.validation import (
     ValidationError,
     normalize_amount,
+    normalize_profile_region_optional,
     normalize_region,
     normalize_uid,
     redact,
@@ -73,6 +74,26 @@ class TestNormalizeRegion:
     def test_rejects_empty(self):
         with pytest.raises(ValidationError):
             normalize_region("")
+
+
+class TestNormalizeProfileRegion:
+    @pytest.mark.parametrize("raw", ["LATAM", "latam", "LATAM Sur", "LATAM Norte"])
+    def test_group_label_is_left_to_auto_detection(self, raw):
+        assert normalize_profile_region_optional(raw) == ""
+
+    @pytest.mark.parametrize("raw", ["EEUU", "EE.UU.", "EE. UU.", "USA"])
+    def test_us_alias_maps_to_us(self, raw):
+        assert normalize_profile_region_optional(raw) == "US"
+
+    def test_concrete_region_is_preserved(self):
+        assert normalize_profile_region_optional("br") == "BR"
+
+    def test_blank_is_allowed(self):
+        assert normalize_profile_region_optional("") == ""
+
+    def test_unknown_region_is_rejected(self):
+        with pytest.raises(ValidationError):
+            normalize_profile_region_optional("XX")
 
 
 class TestNormalizeAmount:

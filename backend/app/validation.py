@@ -108,6 +108,32 @@ def normalize_region_optional(raw: object) -> str:
     return normalize_region(raw)
 
 
+#: Etiquetas de grupo que el cliente usa como si fueran una region. ``LATAM``
+#: abarca varios servidores, asi que no se puede enviar como codigo concreto:
+#: se resuelve a ``""`` para que el proveedor de solo lectura lo detecte.
+_PROFILE_REGION_ALIASES = {
+    "EEUU": "US",
+    "EE.UU.": "US",
+    "EE. UU.": "US",
+    "USA": "US",
+}
+
+
+def normalize_profile_region_optional(raw: object) -> str:
+    """Region de consulta de perfil, aceptando etiquetas de grupo.
+
+    ``LATAM`` (y sus variantes) no es un servidor: se devuelve ``""`` para que
+    la fuente de solo lectura resuelva la region desde el propio perfil. Un
+    codigo desconocido sigue rechazandose, igual que en el resto de la API.
+    """
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return ""
+    value = str(raw).strip().upper()
+    if value.startswith("LATAM"):
+        return ""
+    return normalize_region(_PROFILE_REGION_ALIASES.get(value, value))
+
+
 def normalize_amount(raw: object) -> int:
     if raw is None:
         return 0

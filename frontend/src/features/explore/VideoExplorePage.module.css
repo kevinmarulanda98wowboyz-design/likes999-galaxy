@@ -28,7 +28,7 @@
 
 .topBar {
   position: absolute;
-  top: calc(var(--griid-header-height) + env(safe-area-inset-top, 0px));
+  top: calc(env(safe-area-inset-top, 0px) + var(--griid-space-sm));
   right: 0;
   left: 0;
   z-index: 3;

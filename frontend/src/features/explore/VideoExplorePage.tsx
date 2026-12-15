@@ -309,7 +309,7 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
 
                     <div className={styles.copy} data-testid="video-copy">
                       <Link to={`/u/${post.author.id}`} className={styles.author} data-testid="video-author">
-                        @{post.author.handle || post.author.id}
+                        {authorName(post)}
                       </Link>
                       {post.body ? <p>{post.body}</p> : null}
                       <span className={styles.meta}>
@@ -395,7 +395,7 @@ export function VideoExplorePage() {
   };
 
   return (
-    <GriidAppShell active="explorar" headerVariant="hub" immersive>
+    <GriidAppShell active="explorar" headerVariant="hub" immersive showHeader={false}>
       {loading ? (
         <div className={styles.page} data-testid="explore-page">
           <div className={styles.state} aria-busy="true">

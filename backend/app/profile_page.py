@@ -1606,9 +1606,9 @@ def profile_page(
     full_name = " ".join(
         p for p in (str(user.get("first_name", "")), str(user.get("last_name", ""))) if p
     ).strip()
-    # El identificador publico sale del apodo, nunca del correo: la parte local
-    # de un email es un dato de la cuenta y no debe asomar en el perfil.
-    handle = _public_handle(nick)
+    # El identificador publico es el ``@`` editable de la cuenta; si una cuenta
+    # antigua aun no tiene uno, se deriva del apodo, nunca del correo.
+    handle = str(user.get("handle") or "").strip() or _public_handle(nick)
     _idx, level_name, _cur, _nxt = _level_for(movements)
 
     recent = ""

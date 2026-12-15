@@ -29,7 +29,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import moderation
+from . import accounts, moderation
 from .db import (
     CommentLike,
     Follow,
@@ -255,7 +255,7 @@ def _public_card(user: User) -> dict:
     return {
         "id": user.id,
         "display_name": (user.display_name or user.first_name or "").strip() or "Jugador",
-        "handle": (user.email or "").split("@")[0],
+        "handle": accounts.public_handle_for(user),
         "avatar": user.avatar or "",
         "frame": user.frame or "",
         "is_verified": bool(user.is_verified),

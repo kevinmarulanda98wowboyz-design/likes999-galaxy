@@ -1,5 +1,4 @@
 import { useEffect, useId, useState } from "react";
-import { Link } from "react-router-dom";
 import { avatarFor, type Story } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { Icon } from "../foundation/Icon";
@@ -51,7 +50,6 @@ export function StoryRail({
           <h2 id={titleId} className={styles.heading}>{title}</h2>
           {subtitle ? <span className={styles.subheading}>{subtitle}</span> : null}
         </div>
-        <Link to="/historias" className={styles.allLink}>Ver todas</Link>
       </div>
 
       <div className={styles.track} aria-label="Historias activas">

@@ -808,6 +808,19 @@
   resize: vertical;
 }
 
+.fieldHint {
+  color: var(--griid-text-muted);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-label-sm);
+  font-weight: 400;
+  line-height: var(--griid-lh-label-sm);
+}
+
+.field input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .field input:focus,
 .field select:focus,
 .field textarea:focus {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { api, avatarFor, coverFor } from "../../lib/api";
+import { api, avatarFor, coverFor, formatDate } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { ErrorState } from "../../components/feedback/Feedback";
@@ -11,6 +11,7 @@ import { PhotoFramingEditor, type PhotoFramingKind, type PhotoFramingResult } fr
 import styles from "./ProfilePage.module.css";
 
 type Form = {
+  handle: string;
   display_name: string;
   bio: string;
   country: string;
@@ -32,6 +33,7 @@ export function EditProfilePage() {
     retry: 1
   });
   const [form, setForm] = useState<Form>({
+    handle: "",
     display_name: "",
     bio: "",
     country: "",
@@ -50,6 +52,7 @@ export function EditProfilePage() {
   useEffect(() => {
     if (!user) return;
     setForm({
+      handle: user.handle || "",
       display_name: user.display_name || "",
       bio: user.bio || "",
       country: user.country || "",
@@ -65,7 +68,11 @@ export function EditProfilePage() {
 
   if (!user) return null;
 
+  const handleAvailableAt = user.handle_next_change_at ? new Date(user.handle_next_change_at) : null;
+  const handleLocked = Boolean(handleAvailableAt && handleAvailableAt.getTime() > Date.now());
+
   const update = <K extends keyof Form>(key: K, value: Form[K]) => setForm((current) => ({ ...current, [key]: value }));
+  const updateHandle = (value: string) => update("handle", value.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 24));
 
   const currentPhoto = (kind: PhotoFramingKind) => {
     const raw = kind === "avatar" ? avatar : cover;
@@ -205,6 +212,23 @@ export function EditProfilePage() {
                 </div>
               </div>
               <label className={styles.field}>
+                <span>Usuario (@) <small>{handleLocked ? `Cambio: ${formatDate(user.handle_next_change_at)}` : "Cada 30 días"}</small></span>
+                <input
+                  value={form.handle}
+                  onChange={(event) => updateHandle(event.target.value)}
+                  maxLength={24}
+                  minLength={3}
+                  pattern="[a-z0-9_]{3,24}"
+                  placeholder="tu_usuario"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  disabled={handleLocked}
+                  required
+                />
+                <small className={styles.fieldHint}>Tu @ es único y no es tu correo. Letras minúsculas, números y guion bajo.</small>
+              </label>
+              <label className={styles.field}>
                 <span>Nombre público <small>{form.display_name.length}/40</small></span>
                 <input value={form.display_name} onChange={(event) => update("display_name", event.target.value)} maxLength={40} required />
               </label>
@@ -286,7 +310,7 @@ export function EditProfilePage() {
                 <GriidAvatar src={avatar ? avatarFor({ ...user, avatar }) : avatarFor(user)} alt="" size={56} ring="plain" className={styles.avatarPhoto} />
                 <span className={styles.previewCopy}>
                   <strong>{form.display_name.trim() || "Tu nombre público"}</strong>
-                  <small>@{user.handle || user.id}{form.country ? ` · ${options.data.countries.find((item) => item.key === form.country)?.label || form.country}` : ""}</small>
+                  <small>@{form.handle || user.handle || user.id}{form.country ? ` · ${options.data.countries.find((item) => item.key === form.country)?.label || form.country}` : ""}</small>
                   <span>{form.bio.trim() || "Tu biografía aparecerá aquí."}</span>
                 </span>
               </div>

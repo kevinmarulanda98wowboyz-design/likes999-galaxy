@@ -24,7 +24,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .db import Follow, PostMedia, PostMusic, SocialPost, User
-from . import moderation
+from . import accounts, moderation
 
 #: Longitud maxima del cuerpo de una publicacion. Coincide con la columna.
 #: Tope de fotografias por publicacion. El feed las pinta como carrusel.
@@ -362,7 +362,7 @@ def _author_chip(session: Session, user_id: int) -> dict:
         "frame": user.frame or "",
         "is_verified": bool(user.is_verified),
         "is_moderator": bool(user.is_moderator),
-        "handle": (user.email or "").split("@")[0],
+        "handle": accounts.public_handle_for(user),
     }
 
 

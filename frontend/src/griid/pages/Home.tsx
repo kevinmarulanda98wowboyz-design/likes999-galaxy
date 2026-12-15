@@ -27,7 +27,7 @@ export function HomePage() {
       {hero ? <Link to={`/posts/${hero.id}`} className="hero"><img src={hero.media_url || "/v2/assets/stitch/banner-1.png"} alt="" /><div className="hero-copy"><span className="badge badge-gold">Comunicado oficial</span><h2>{hero.body || "Novedades de GRIID"}</h2><p>{relative(hero.created_at)} · información verificada de la comunidad</p><span className="btn btn-primary btn-sm" style={{ alignSelf: "flex-start" }}>Leer comunicado <Ms name="arrow_forward" size={15} /></span></div></Link> : <div className="card card-pad"><Empty icon="campaign" title="Sin comunicados oficiales" body="Cuando el equipo publique una novedad verificada aparecerá aquí." /></div>}
 
       <section>
-        <SectionTitle title="Historias de escuadra" action={<Link className="link" to="/perfiles">Ver todas</Link>} />
+        <SectionTitle title="Historias de escuadra" />
         <StoryRail stories={data.stories} onCreate={() => navigate("/crear/historia")} />
       </section>
 

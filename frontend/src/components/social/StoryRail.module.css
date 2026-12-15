@@ -34,19 +34,6 @@
   line-height: var(--griid-lh-headline-sm);
 }
 
-.allLink {
-  color: var(--griid-primary);
-  font-family: var(--griid-font-head);
-  font-size: var(--griid-fs-label-sm);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.allLink:hover {
-  color: var(--griid-primary-fixed);
-}
-
 .track {
   display: flex;
   gap: var(--griid-space-sm);

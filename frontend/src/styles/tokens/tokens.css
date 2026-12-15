@@ -106,7 +106,7 @@
   --griid-radius-pill: 9999px;
 
   /* Composition — métricas de móvil primero. */
-  --hdr-h: 48px;
+  --hdr-h: 56px;
   --tabbar-h: 52px;
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
@@ -170,7 +170,7 @@
 }
 
 :root[data-density="compact"] {
-  --hdr-h: 44px;
+  --hdr-h: 50px;
   --tabbar-h: 48px;
 }
 
@@ -284,7 +284,7 @@ html {
     --griid-fs-label-xs: 10px;
     --griid-lh-label-xs: 13px;
     --griid-margin: 14px;
-    --hdr-h: 52px;
+    --hdr-h: 58px;
     --tabbar-h: 56px;
   }
 }

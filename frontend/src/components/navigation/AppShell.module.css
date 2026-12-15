@@ -72,6 +72,10 @@
   white-space: nowrap;
 }
 
+.railBrandOnline {
+  color: var(--griid-secondary);
+}
+
 .railBrand small {
   color: var(--griid-on-surface-variant);
   font-family: var(--griid-font-body);
@@ -302,6 +306,10 @@
   text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+.brandTitleOnline {
+  color: var(--griid-secondary);
 }
 
 .brandSub {

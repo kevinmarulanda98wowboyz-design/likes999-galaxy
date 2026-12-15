@@ -119,7 +119,9 @@
 }
 
 .body {
+  display: block;
   padding: 0 14px 10px;
+  text-decoration: none;
   color: var(--griid-on-surface);
   font-family: var(--griid-font-body);
   font-size: var(--griid-fs-body-md);

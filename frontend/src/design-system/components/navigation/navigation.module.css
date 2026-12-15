@@ -41,12 +41,10 @@
 }
 
 .logo {
-  width: 24px;
-  height: 24px;
+  width: 30px;
+  height: 30px;
   flex: 0 0 auto;
-  border-radius: var(--griid-radius-xs);
-  object-fit: cover;
-  outline: 1px solid var(--griid-outline-variant);
+  object-fit: contain;
 }
 
 .brand {
@@ -54,6 +52,10 @@
   min-width: 0;
   flex-direction: column;
   gap: 1px;
+}
+
+.wordmarkOnline {
+  color: var(--griid-secondary);
 }
 
 .wordmark {
@@ -161,8 +163,8 @@
 .action {
   position: relative;
   display: inline-grid;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   place-items: center;
   border: 0;
   border-radius: var(--griid-radius-sm);
@@ -219,8 +221,8 @@
 
 .profile {
   display: inline-flex;
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;

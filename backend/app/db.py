@@ -26,6 +26,7 @@ from sqlalchemy import (
     UniqueConstraint,
     create_engine,
     event,
+    select,
     text,
 )
 from sqlalchemy.orm import (
@@ -364,6 +365,17 @@ class User(Base):
     #: no una imagen subida ni un dato de negocio.
     frame: Mapped[str] = mapped_column(String(32), default="")
 
+    # --- M131: identidad publica editable --- #
+    #: ``@`` visible, independiente del correo. Se guarda en minusculas y es
+    #: unico entre las cuentas que ya lo tienen (indice parcial: las vacias no
+    #: compiten). Vacio = cuenta antigua a la que aun no se le asigno.
+    handle: Mapped[str] = mapped_column(String(24), default="")
+    #: UTC del ultimo cambio manual del ``@``. ``NULL`` = nunca lo cambio; la
+    #: primera eleccion es libre y a partir de ahi rige la espera de 30 dias.
+    handle_updated_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
     # --- M94: referidos --- #
     #: Codigo de referido propio, unico. Se deriva del id de forma determinista
     #: y se guarda para poder buscarlo con un indice. Vacio = aun no asignado
@@ -457,6 +469,13 @@ class User(Base):
             sqlite_where=text("referral_code <> ''"),
             postgresql_where=text("referral_code <> ''"),
         ),
+        Index(
+            "uq_users_handle",
+            "handle",
+            unique=True,
+            sqlite_where=text("handle <> ''"),
+            postgresql_where=text("handle <> ''"),
+        ),
     )
 
     def to_dict(self) -> dict:
@@ -482,6 +501,10 @@ class User(Base):
             "squad": self.squad or "",
             "game_uid": self.game_uid or "",
             "frame": self.frame or "",
+            "handle": self.handle or "",
+            "handle_updated_at": (
+                self.handle_updated_at.isoformat() if self.handle_updated_at else None
+            ),
             "is_verified": bool(self.is_verified),
             "is_moderator": bool(self.is_moderator),
             "muted_until": self.muted_until.isoformat() if self.muted_until else None,
@@ -2453,6 +2476,7 @@ def _apply_lightweight_migrations() -> None:
     _migrate_users_referral_code_unique()
     _migrate_users_verified_column()
     _migrate_users_social_columns()
+    _migrate_users_handle_columns()
     _migrate_social_posts_columns()
     _migrate_post_likes_columns()
     _migrate_post_media_columns()
@@ -2603,6 +2627,96 @@ def _migrate_users_social_columns() -> None:
             with _engine.begin() as conn:
                 conn.execute(text(f"ALTER TABLE users ADD COLUMN {column} {ddl}"))
             logger.info("Migracion M90: anadida columna users.%s", column)
+
+
+#: Columnas del ``@`` editable (M131). Se agregan solo si faltan; la asignacion
+#: de valores se hace despues, con una transaccion aparte, para no reescribir
+#: filas durante el DDL.
+_USER_HANDLE_COLUMNS: dict[str, str] = {
+    "handle": "VARCHAR(24) DEFAULT ''",
+    "handle_updated_at": "DATETIME",
+}
+
+
+def _migrate_users_handle_columns() -> None:
+    """Anade ``handle`` y ``handle_updated_at`` y rellena las cuentas antiguas.
+
+    Las cuentas anteriores a M131 mostraban la parte local del correo como
+    ``@``. Al migrar se les asigna un identificador unico derivado de ese mismo
+    texto, sin tocar el correo ni el nombre publico. El indice es parcial: las
+    filas con ``handle=''`` no compiten, y la espera de 30 dias empieza en
+    ``NULL`` para que la primera eleccion siga siendo libre.
+    """
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    if "users" not in inspector.get_table_names():
+        return
+
+    existing = {col["name"] for col in inspector.get_columns("users")}
+    for column, ddl in _USER_HANDLE_COLUMNS.items():
+        if column not in existing:
+            with _engine.begin() as conn:
+                conn.execute(text(f"ALTER TABLE users ADD COLUMN {column} {ddl}"))
+            logger.info("Migracion M131: anadida columna users.%s", column)
+
+    _backfill_user_handles()
+    _ensure_users_handle_index()
+
+
+def _backfill_user_handles() -> None:
+    """Asigna un ``@`` unico a cada cuenta que aun no tenga uno."""
+    from . import accounts
+
+    session = SessionLocal()
+    try:
+        rows = session.execute(select(User).where(User.handle == "")).scalars().all()
+        if not rows:
+            return
+        taken = {
+            str(value).lower()
+            for value in session.execute(
+                select(User.handle).where(User.handle != "")
+            ).scalars()
+            if value
+        }
+        for user in rows:
+            candidate = accounts.unique_handle(accounts.handle_seed(user), taken)
+            user.handle = candidate
+            taken.add(candidate)
+        session.commit()
+        logger.info("Migracion M131: asignado @ a %s cuentas.", len(rows))
+    finally:
+        session.close()
+
+
+def _ensure_users_handle_index() -> None:
+    """Crea el indice unico parcial del ``@`` si no existe."""
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    names = {index["name"] for index in inspector.get_indexes("users")}
+    if "uq_users_handle" in names:
+        return
+    with _engine.begin() as conn:
+        duplicates = conn.execute(
+            text(
+                "SELECT handle, COUNT(*) AS n FROM users "
+                "WHERE handle <> '' GROUP BY handle HAVING COUNT(*) > 1"
+            )
+        ).all()
+        if duplicates:
+            logger.error(
+                "Migracion M131: hay handles duplicados; no se crea el indice unico."
+            )
+            return
+        conn.execute(
+            text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_handle "
+                "ON users (handle) WHERE handle <> ''"
+            )
+        )
+    logger.info("Migracion M131: creado indice unico de users.handle.")
 
 
 #: Columnas de la publicacion (M90) que se anaden a ``social_posts``.

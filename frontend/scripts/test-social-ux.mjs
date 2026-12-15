@@ -12,6 +12,7 @@ import { uniqueById } from "../src/lib/collections.ts";
 import { nextNavVisibility } from "../src/design-system/components/navigation/smartNav.ts";
 import { buildThreads, commentPage } from "../src/features/social/commentThreads.ts";
 import { groupStories } from "../src/components/social/storyGroups.ts";
+import { feedTimeLabel } from "../src/components/social/postTime.ts";
 import { isStoryViewerInteractiveTarget } from "../src/components/social/storyViewerKeys.ts";
 import {
   addFiles,
@@ -25,6 +26,18 @@ import {
 
 const like = { key: "like", label: "Me gusta", emoji: "old", tone: "#2D8CFF", count: 1 };
 const love = { key: "love", label: "Me encanta", emoji: "old", tone: "#F2536D", count: 2 };
+
+test("feed time is compact like Facebook", () => {
+  const now = new Date(2026, 11, 13, 12, 0, 0).getTime();
+  assert.equal(feedTimeLabel("2026-12-13T11:40:00", now), "20m");
+  assert.equal(feedTimeLabel("2026-12-13T02:00:00", now), "10h");
+  assert.equal(feedTimeLabel("2026-12-12T11:00:00", now), "1d");
+  assert.equal(feedTimeLabel("2026-12-07T12:00:00", now), "6d");
+  assert.equal(feedTimeLabel("2026-12-06T12:00:00", now), "6 dic");
+  assert.equal(feedTimeLabel("2026-11-16T12:00:00", now), "16 nov");
+  assert.equal(feedTimeLabel("2025-11-16T12:00:00", now), "16 nov 2025");
+  assert.equal(feedTimeLabel("2026-12-13T12:00:01", now), "Ahora");
+});
 
 test("reaction breakdown keeps one row per key", () => {
   const normalized = normalizeBreakdown([like, { ...like, count: 3 }, love, { ...love, count: 2 }]);

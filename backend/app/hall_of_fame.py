@@ -31,7 +31,7 @@ import datetime as dt
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import ranks
+from . import accounts, ranks
 from .config import settings
 from .db import PostComment, PostLike, ReferralEvent, SocialPost, User
 from .profile_page import GRAND_MASTER_FRAME
@@ -127,7 +127,7 @@ def _chip(session: Session, user_id: int, score: int, metric: str) -> dict:
         name = (user.display_name or user.first_name or "").strip() or "Jugador"
         avatar = user.avatar or ""
         frame = user.frame or ""
-        handle = (user.email or "").split("@")[0]
+        handle = accounts.public_handle_for(user)
     return {
         "id": int(user_id),
         "name": name,

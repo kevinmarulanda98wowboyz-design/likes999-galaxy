@@ -3176,7 +3176,7 @@ def public_profile_endpoint(
                 "cover": person.cover or "",
                 "bio": person.bio or "",
                 "is_verified": bool(person.is_verified),
-                "handle": (person.email or "").split("@")[0],
+                "handle": accounts.public_handle_for(person),
             },
             rank={
                 "key": person_rank.key,

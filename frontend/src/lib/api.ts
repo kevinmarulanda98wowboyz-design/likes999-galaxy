@@ -3,6 +3,8 @@ export type User = {
   email?: string;
   display_name: string;
   handle?: string;
+  handle_updated_at?: string | null;
+  handle_next_change_at?: string | null;
   avatar: string;
   cover?: string;
   frame?: string;

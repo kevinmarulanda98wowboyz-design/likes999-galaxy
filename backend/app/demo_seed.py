@@ -39,6 +39,7 @@ import datetime as dt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import accounts
 from .config import settings
 from .db import Follow, PostComment, PostLike, ReferralEvent, SocialPost, Story, User
 
@@ -158,6 +159,8 @@ def _ensure_user(session: Session, spec: dict[str, str]) -> User:
         created_at=_past(_ACCOUNT_AGE_HOURS),
     )
     session.add(user)
+    session.flush()
+    accounts.ensure_handle(session, user, preferred=spec["display_name"])
     session.commit()
     return user
 

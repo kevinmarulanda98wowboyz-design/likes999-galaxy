@@ -200,7 +200,7 @@ def _public_user(user: User) -> dict:
     return {
         "id": int(user.id),
         "display_name": accounts.display_name_for(user),
-        "handle": (user.email or "").split("@")[0],
+        "handle": accounts.public_handle_for(user),
         "avatar": user.avatar or "",
         "cover": user.cover or "",
         "frame": user.frame or "",
@@ -228,6 +228,8 @@ def _self_user(user: User) -> dict:
             "credits_balance": int(user.credits_balance or 0),
             "first_name": user.first_name or "",
             "last_name": user.last_name or "",
+            "handle_updated_at": _iso(user.handle_updated_at),
+            "handle_next_change_at": _iso(accounts.handle_change_available_at(user)),
             "muted_until": _iso(user.muted_until),
             "mute_reason": user.mute_reason or "",
         }
@@ -1148,6 +1150,12 @@ def update_account(
     from . import profile_page as pp
 
     user = auth.user
+    if payload.handle is not None:
+        try:
+            accounts.set_handle(session, user, payload.handle)
+        except accounts.AccountError as exc:
+            session.rollback()
+            raise _error(exc.code, exc.message, exc.status_code) from exc
     if payload.display_name is not None:
         nick = accounts.normalise_name(payload.display_name, field="apodo", label="El nombre publico")
         taken = session.execute(
@@ -1690,6 +1698,7 @@ class UidIn(BaseModel):
 
 
 class AccountUpdate(BaseModel):
+    handle: str | None = None
     display_name: str | None = None
     bio: str | None = None
     country: str | None = None
@@ -2695,6 +2704,7 @@ def directory(
                 User.display_name.ilike(term),
                 User.first_name.ilike(term),
                 User.squad.ilike(term),
+                User.handle.ilike(term),
                 User.email.ilike(term),
             )
         )
@@ -2720,7 +2730,12 @@ def search(
         select(User)
         .where(
             User.is_private.is_(False),
-            or_(User.display_name.ilike(like), User.first_name.ilike(like), User.squad.ilike(like)),
+            or_(
+                User.display_name.ilike(like),
+                User.first_name.ilike(like),
+                User.squad.ilike(like),
+                User.handle.ilike(like),
+            ),
         )
         .order_by(User.followers_count.desc())
         .limit(limit)
@@ -3724,7 +3739,12 @@ def user_search(
         select(User)
         .where(
             User.is_private.is_(False),
-            or_(User.display_name.ilike(like), User.first_name.ilike(like), User.email.ilike(like)),
+            or_(
+                User.display_name.ilike(like),
+                User.first_name.ilike(like),
+                User.handle.ilike(like),
+                User.email.ilike(like),
+            ),
         )
         .order_by(User.followers_count.desc())
         .limit(20)
@@ -5762,7 +5782,12 @@ def admin_users(
     if q.strip():
         like = f"%{q.strip()}%"
         stmt = stmt.where(
-            or_(User.email.ilike(like), User.display_name.ilike(like), User.squad.ilike(like))
+            or_(
+                User.email.ilike(like),
+                User.display_name.ilike(like),
+                User.handle.ilike(like),
+                User.squad.ilike(like),
+            )
         )
     rows = session.execute(stmt.order_by(User.id.desc()).limit(limit)).scalars().all()
     return {

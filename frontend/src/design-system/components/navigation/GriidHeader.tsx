@@ -27,7 +27,7 @@ export type GriidHeaderProps = {
   className?: string;
 };
 
-const DEFAULT_LOGO = asset("original/24599ac3baba.jpg");
+const DEFAULT_LOGO = asset("griid-mark.png");
 const DEFAULT_AVATAR = asset("original/0ad60c3c7a48c1298434.jpg");
 
 export function GriidHeader({
@@ -105,7 +105,9 @@ export function GriidHeader({
     >
       <img className={styles.logo} src={logoSrc} alt="GRIID" />
       <span className={styles.brand}>
-        <span className={styles.wordmark}>GRIID.ONLINE</span>
+        <span className={styles.wordmark}>
+          GRIID.<span className={styles.wordmarkOnline}>ONLINE</span>
+        </span>
         <span className={styles.tagline}>TU COMUNIDAD FREE FIRE</span>
       </span>
     </button>

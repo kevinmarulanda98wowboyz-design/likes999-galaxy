@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { api, type Plan, type ResellerPayload } from "../../lib/api";
+import { api, asset, type Plan, type ResellerPayload } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
+import { FullBleedBanner } from "../../components/foundation/FullBleedBanner";
+import { VerifiedMark } from "../../components/foundation/VerifiedMark";
 import {
   GriidAppShell,
   GriidBadge,
@@ -42,25 +44,9 @@ const PLAN_ICONS: Record<string, string> = {
   elite: "military_tech"
 };
 
-function PlanCard({
-  plan,
-  checkoutEnabled,
-  paymentMode,
-  user,
-  busy,
-  onChoose
-}: {
-  plan: Plan;
-  checkoutEnabled: boolean;
-  paymentMode: string;
-  user: boolean;
-  busy: string;
-  onChoose: (plan: Plan) => void;
-}) {
-  const unavailable = !checkoutEnabled;
+function PlanCard({ plan }: { plan: Plan }) {
   return (
-    <article className={`${styles.vipPlanCard} ${plan.recommended ? styles.vipPlanFeatured : ""}`.trim()}>
-      {plan.recommended ? <span className={styles.vipPlanRibbon}>Recomendado</span> : null}
+    <article className={`${styles.vipPlanCard} ${styles.vipPlanDisabled}`.trim()}>
       <div className={styles.vipPlanTop}>
         <span className={styles.vipPlanIcon}>
           <Icon name={PLAN_ICONS[plan.code] || "workspace_premium"} size={24} filled />
@@ -68,53 +54,81 @@ function PlanCard({
         <div className={styles.vipPlanCopy}>
           <div className={styles.vipPlanName}>
             <h3>{plan.name}</h3>
-            <GriidBadge tone={plan.recommended ? "gold" : "neutral"}>
-              {plan.recommended ? "Popular" : plan.code === "elite" ? "VIP" : "Estándar"}
-            </GriidBadge>
+            <GriidBadge tone="neutral">Próximamente</GriidBadge>
           </div>
           <p>{plan.tagline}</p>
         </div>
       </div>
       <div className={styles.vipPlanPriceRow}>
-        <span>{plan.likes_per_day.toLocaleString("es-CO")} Likes / día</span>
+        <span>{plan.likes_per_day ? `${money(plan.likes_per_day)} Likes / día` : "Capacidad en calibración"}</span>
         <strong>${plan.price_usd.toFixed(2)} <small>/ mes</small></strong>
       </div>
       <ul className={styles.vipPlanFeatures}>
-        <li><Icon name="favorite" size={16} filled />{money(plan.likes_per_day)} Likes por día</li>
+        <li><VerifiedMark size={16} />Insignia verificada incluida</li>
+        <li><Icon name="favorite" size={16} filled />{plan.likes_per_day ? `${money(plan.likes_per_day)} Likes por día` : "Likes según capacidad real"}</li>
         <li><Icon name="person_search" size={16} />{plan.uid_queries_label} consultas UID / día</li>
         <li><Icon name="history" size={16} />{plan.history}</li>
         <li><Icon name="support_agent" size={16} />{plan.support}</li>
       </ul>
-      <GriidButton
-        fullWidth
-        variant={plan.recommended ? "primary" : "secondary"}
-        disabled={unavailable || busy === plan.code}
-        loading={busy === plan.code}
-        onClick={() => onChoose(plan)}
-      >
-        {unavailable ? "Pago no disponible" : user ? "Elegir plan" : "Entrar para elegir"}
+      <GriidButton fullWidth variant="secondary" disabled>
+        <Icon name="schedule" size={18} />
+        No disponible aún
       </GriidButton>
-      {unavailable ? (
-        <small className={styles.planNote}>
-          {paymentMode === "sandbox"
-            ? "PayPal Sandbox configurado, pero la entrega real no está autorizada. No se simula ningún cobro."
-            : "El cobro y la entrega real no están habilitados en este entorno. No se simula ningún pago."}
-        </small>
-      ) : null}
+      <small className={styles.planNote}>
+        Se habilitará cuando crezca el pool de cuentas Garena. La insignia verificada ya está incluida en todos los planes.
+      </small>
     </article>
   );
 }
 
-function VipHero() {
+function VerifiedPlanCard({
+  user,
+  busy,
+  onRequest
+}: {
+  user: boolean;
+  busy: boolean;
+  onRequest: () => void;
+}) {
   return (
-    <div className={styles.vipHero}>
-      <span className={styles.vipEmblem}>
-        <Icon name="workspace_premium" size={34} filled />
-        <span className={styles.vipEmblemSpark} aria-hidden="true"><Icon name="bolt" size={14} filled /></span>
-      </span>
-      <h1>Hazte <em>Premium</em> y desbloquea más</h1>
-      <p>Acelera tu rango en Free Fire, badges dorados, salas exclusivas y recompensas sin límites.</p>
-    </div>
+    <article id="plan-verificado" className={styles.verifiedPlanCard}>
+      <span className={styles.verifiedRibbon}>Súper oferta</span>
+      <div className={styles.verifiedHead}>
+        <span className={styles.verifiedIcon}><Icon name="verified" size={30} filled /></span>
+        <div className={styles.verifiedCopy}>
+          <span className={styles.verifiedEyebrow}>Insignia + marcos</span>
+          <h3>Verificado</h3>
+          <p>Tu perfil con la insignia azul y 3 marcos premium.</p>
+        </div>
+        <GriidBadge tone="blue">Nuevo</GriidBadge>
+      </div>
+      <div className={styles.verifiedPrice}>
+        <strong>$3</strong>
+        <span>USD / mes</span>
+        <small>Precio de lanzamiento</small>
+      </div>
+      <ul className={styles.verifiedFeatures}>
+        <li><VerifiedMark size={17} /><span>Insignia verificada en perfil, publicaciones y comentarios.</span></li>
+        <li><Icon name="filter_frames" size={17} filled /><span>3 marcos premium exclusivos para tu avatar.</span></li>
+        <li><Icon name="rocket_launch" size={17} filled /><span>Perfil destacado y mayor visibilidad en el feed.</span></li>
+        <li><Icon name="support_agent" size={17} filled /><span>Soporte prioritario y revisión en 24-48 h.</span></li>
+      </ul>
+      <div className={styles.frameRow} aria-label="Marcos premium incluidos">
+        {[0, 1, 2].map((item) => (
+          <span key={item} className={styles.frameChip}>
+            <Icon name="crop_square" size={18} />
+            <small>Marco {item + 1}</small>
+          </span>
+        ))}
+      </div>
+      <GriidButton fullWidth size="lg" onClick={onRequest} loading={busy}>
+        <Icon name="verified" size={19} filled />
+        {user ? "Solicitar verificación" : "Entrar para solicitar"}
+      </GriidButton>
+      <small className={styles.verifiedNote}>
+        Cobro automático en habilitación. Tu solicitud se registra como ticket para revisión manual.
+      </small>
+    </article>
   );
 }
 
@@ -181,7 +195,7 @@ export function ServicesHubPage({ initialTab = "vip" }: { initialTab?: ServicesT
   const { push } = useToast();
   const queryTab = params.get("tab");
   const tab: ServicesTab = queryTab === "likes" || queryTab === "reapi" || queryTab === "vip" ? queryTab : initialTab;
-  const [busyPlan, setBusyPlan] = useState("");
+  const [requesting, setRequesting] = useState(false);
 
   const plansQuery = useQuery({
     queryKey: ["services", "plans"],
@@ -197,44 +211,52 @@ export function ServicesHubPage({ initialTab = "vip" }: { initialTab?: ServicesT
     retry: 1
   });
 
-  const choosePlan = async (plan: Plan) => {
+  const requestVerification = async () => {
     if (!user) {
       navigate(`/entrar?next=${encodeURIComponent("/planes/vip")}`);
       return;
     }
-    setBusyPlan(plan.code);
+    setRequesting(true);
     try {
-      const data = await api.checkout(plan.code);
-      window.location.assign(data.url);
+      const account = user.handle ? `@${user.handle}` : user.display_name;
+      await api.createTicket({
+        subject: "Solicitud plan Verificado ($3/mes)",
+        category: "pagos",
+        priority: "high",
+        body: `Hola, quiero activar el plan Verificado de $3/mes (insignia verificada + 3 marcos premium) para mi cuenta ${account}.`
+      });
+      push("Solicitud enviada. El equipo revisará tu cuenta.", "success");
     } catch (reason) {
-      push(reason instanceof Error ? reason.message : "No se pudo abrir el cobro.", "error");
+      push(reason instanceof Error ? reason.message : "No se pudo enviar la solicitud.", "error");
     } finally {
-      setBusyPlan("");
+      setRequesting(false);
     }
   };
 
   const plans = plansQuery.data?.items ?? [];
-  const checkoutEnabled = Boolean(plansQuery.data?.checkout_enabled);
-  const paymentMode = plansQuery.data?.payment_mode ?? "off";
-  const recommended = plans.find((plan) => plan.recommended) ?? plans[0];
+  const likesPlans = [...plans].sort((left, right) => right.price_usd - left.price_usd);
 
   return (
     <GriidAppShell active="vip" headerVariant="hub">
       <div className={styles.page} data-testid="services-page">
-        {tab === "vip" ? (
-          <div className={styles.vipSubbar}>
-            <span>PLANES</span>
-            <small>MEMBRESÍAS GRIID</small>
-          </div>
-        ) : (
+        {tab !== "vip" ? (
           <header className={styles.pageHead}>
             <span className={styles.eyebrow}>Productos GRIID</span>
             <h1>VIP y servicios</h1>
             <p>Membresías, servicios de Likes y API para revendedores, cada uno con su propio contrato.</p>
           </header>
+        ) : (
+          <a href="#plan-verificado" className={styles.bannerLink} aria-label="Ir al plan Verificado">
+            <FullBleedBanner
+              src={asset("premium/griid-premium-banner.webp")}
+              alt="GRIID Premium: insignia verificada, likes premium, mayor visibilidad y perfil destacado."
+              width={1672}
+              height={941}
+              bleed
+              priority
+            />
+          </a>
         )}
-
-        {tab === "vip" ? <VipHero /> : null}
 
         <GriidTabs
           value={tab}
@@ -247,61 +269,65 @@ export function ServicesHubPage({ initialTab = "vip" }: { initialTab?: ServicesT
           <section className={styles.section} aria-label="Planes VIP">
             <div className={styles.sectionHead}>
               <div>
-                <span className={styles.eyebrow}>VIP</span>
-                <h2>Elige tu nivel</h2>
+                <span className={styles.eyebrow}>GRIID Premium</span>
+                <h2>Elige tu plan</h2>
               </div>
-              <GriidBadge tone={checkoutEnabled ? "gold" : "neutral"}>
-                {checkoutEnabled ? "Cobro activo" : "Cobro no habilitado"}
-              </GriidBadge>
             </div>
+
+            <VerifiedPlanCard
+              user={Boolean(user)}
+              busy={requesting}
+              onRequest={() => void requestVerification()}
+            />
+
+            <div className={styles.planGroupHead}>
+              <div>
+                <h3>Planes de Likes</h3>
+                <small>Se habilitan cuando el pool de cuentas Garena crezca.</small>
+              </div>
+              <GriidBadge tone="neutral">Próximamente</GriidBadge>
+            </div>
+
             {plansQuery.isLoading ? (
-              <div className={styles.vipPlanStack}>{[0, 1, 2].map((item) => <GriidSkeleton key={item} width="100%" height={220} />)}</div>
+              <div className={styles.vipPlanStack}>
+                {[0, 1, 2].map((item) => <GriidSkeleton key={item} width="100%" height={220} />)}
+              </div>
             ) : plansQuery.isError ? (
               <ErrorState message={errorMessage(plansQuery.error)} onRetry={() => void plansQuery.refetch()} />
-            ) : plans.length ? (
+            ) : likesPlans.length ? (
               <div className={styles.vipPlanStack}>
-                {plans.map((plan) => (
-                  <PlanCard
-                    key={plan.code}
-                    plan={plan}
-                    checkoutEnabled={checkoutEnabled}
-                    paymentMode={paymentMode}
-                    user={Boolean(user)}
-                    busy={busyPlan}
-                    onChoose={(selected) => void choosePlan(selected)}
-                  />
-                ))}
+                {likesPlans.map((plan) => <PlanCard key={plan.code} plan={plan} />)}
               </div>
             ) : (
-              <EmptyState icon="workspace_premium" title="Sin planes configurados" body="El backend no devolvió planes comerciales." />
+              <EmptyState icon="workspace_premium" title="Sin planes de Likes" body="El backend no devolvió planes comerciales." />
             )}
-            {recommended && checkoutEnabled ? (
-              <GriidButton
-                fullWidth
-                size="lg"
-                disabled={Boolean(busyPlan)}
-                loading={busyPlan === recommended.code}
-                onClick={() => void choosePlan(recommended)}
-              >
-                <Icon name="bolt" size={20} filled />
-                {`Suscribirme a ${recommended.name} ($${recommended.price_usd.toFixed(2)})`}
-              </GriidButton>
-            ) : null}
-            <div className={styles.vipBenefits}>
-              <div className={styles.vipBenefitsHead}>
-                <span><Icon name="verified_user" size={18} filled /> Ventajas GRIID Gamer</span>
-                <small>Temporada actual</small>
+
+            <div className={styles.premiumBenefits}>
+              <div className={styles.premiumBenefit}>
+                <span><Icon name="verified" size={20} filled /></span>
+                <strong>Insignia verificada</strong>
+                <small>En perfil, publicaciones y comentarios.</small>
               </div>
-              <div className={styles.vipBenefitGrid}>
-                <span><Icon name="favorite" size={16} filled />{recommended ? `${money(recommended.likes_per_day)} Likes / día` : "Likes incluidos"}</span>
-                <span><Icon name="person_search" size={16} />{recommended ? `${recommended.uid_queries_label} consultas UID` : "Consultas UID"}</span>
-                <span><Icon name="history" size={16} />{recommended?.history || "Historial de actividad"}</span>
-                <span><Icon name="support_agent" size={16} />{recommended?.support || "Soporte GRIID"}</span>
+              <div className={styles.premiumBenefit}>
+                <span><Icon name="filter_frames" size={20} filled /></span>
+                <strong>3 marcos premium</strong>
+                <small>Exclusivos del plan Verificado.</small>
+              </div>
+              <div className={styles.premiumBenefit}>
+                <span><Icon name="rocket_launch" size={20} filled /></span>
+                <strong>Más visibilidad</strong>
+                <small>Tu perfil destaca en el feed.</small>
+              </div>
+              <div className={styles.premiumBenefit}>
+                <span><Icon name="support_agent" size={20} filled /></span>
+                <strong>Soporte prioritario</strong>
+                <small>Revisión y respuesta preferente.</small>
               </div>
             </div>
+
             <div className={styles.note}>
               <Icon name="info" size={18} />
-              <span>Los precios, cuotas y beneficios se leen de la configuración del backend. No se modifican desde la interfaz.</span>
+              <span>El plan Verificado se activa por solicitud mientras habilitamos el cobro automático. Los planes de Likes se abrirán cuando haya más capacidad real.</span>
             </div>
           </section>
         ) : null}

@@ -8,7 +8,6 @@ import { RequireAuth } from "./app/guards/RouteGuards";
 import { HomePage } from "./features/home/HomePage";
 import { AuthPage, NewPasswordScreen, PasswordResetSuccessScreen, VerifyCodeScreen } from "./pages/Auth";
 import { NotFoundPage } from "./features/not-found/NotFoundPage";
-import { WalletCoin } from "./features/wallet/WalletCoin";
 import { rememberReferral } from "./lib/referral";
 
 const AdminPage = lazy(() => import("./features/admin/AdminPage").then((m) => ({ default: m.AdminPage })));
@@ -141,7 +140,6 @@ export default function App() {
         <ReferralCapture />
         <AppErrorBoundary>
           <ScrollRestoration />
-          <WalletCoin />
           <Suspense fallback={<RouteFallback />}>
             <Routes>
             <Route path="entrar" element={<AuthPage />} />

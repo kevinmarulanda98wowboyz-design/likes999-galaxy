@@ -26,7 +26,9 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import math
 import re
+import secrets
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -52,6 +54,34 @@ _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 #: Longitud maxima de un nombre o apodo. Suficiente para nombres compuestos y
 #: corto para que no quepa un parrafo disfrazado de nombre.
 MAX_NAME_LENGTH = 60
+
+#: El ``@`` publico es una identidad, no un correo. Se guarda en minusculas y
+#: solo admite caracteres que no rompan una URL ni una mencion.
+MIN_HANDLE_LENGTH = 3
+MAX_HANDLE_LENGTH = 24
+_HANDLE_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_")
+_HANDLE_RE = re.compile(rf"^[a-z0-9_]{{{MIN_HANDLE_LENGTH},{MAX_HANDLE_LENGTH}}}$")
+
+#: Nombres que no se pueden reclamar: evitan que una cuenta se haga pasar por
+#: la casa o por el equipo de soporte.
+RESERVED_HANDLES = frozenset(
+    {
+        "admin",
+        "administrador",
+        "griid",
+        "oficial",
+        "soporte",
+        "moderador",
+        "moderacion",
+        "sistema",
+        "root",
+        "staff",
+        "team",
+    }
+)
+
+#: Una cuenta puede cambiar su ``@`` como mucho una vez cada 30 dias.
+HANDLE_CHANGE_COOLDOWN_DAYS = 30
 
 
 def normalise_name(raw: object, *, field: str, label: str) -> str:
@@ -105,6 +135,164 @@ class AccountError(Exception):
 
 def _utcnow() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
+
+
+def _aware_utc(value: dt.datetime | None) -> dt.datetime | None:
+    """Normaliza una fecha de SQLite (a menudo sin zona) a UTC consciente."""
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=dt.timezone.utc)
+    return value.astimezone(dt.timezone.utc)
+
+
+def _sanitize_handle(raw: object) -> str:
+    """Convierte un texto libre en la forma canonica de un ``@``.
+
+    No valida para el usuario: solo deja una base segura para proponer un
+    identificador. La validacion estricta vive en :func:`normalise_handle`.
+    """
+    text = str(raw or "").strip().lower().lstrip("@")
+    out: list[str] = []
+    for char in text:
+        out.append(char if char in _HANDLE_CHARS else "_")
+    value = "".join(out)
+    while "__" in value:
+        value = value.replace("__", "_")
+    return value.strip("_")[:MAX_HANDLE_LENGTH]
+
+
+def handle_from_email(email: object) -> str:
+    """Propuesta inicial de ``@`` a partir de la parte local del correo."""
+    base = _sanitize_handle(str(email or "").split("@")[0])
+    if len(base) < MIN_HANDLE_LENGTH:
+        base = (base + "_griid").strip("_")[:MAX_HANDLE_LENGTH]
+    return base or "jugador"
+
+
+def handle_seed(user: User, preferred: object = "") -> str:
+    """Base de ``@`` para una cuenta nueva o antigua, sin consultar la base."""
+    raw = str(preferred or "").strip()
+    if "@" in raw:
+        raw = raw.split("@")[0]
+    if not raw:
+        raw = str(user.email or "").split("@")[0]
+    if not raw:
+        raw = str(user.display_name or user.first_name or "")
+    base = _sanitize_handle(raw)
+    if len(base) < MIN_HANDLE_LENGTH:
+        suffix = str(user.id or secrets.token_hex(2))
+        base = (base + "_" + suffix).strip("_")[:MAX_HANDLE_LENGTH]
+    if len(base) < MIN_HANDLE_LENGTH:
+        base = ("jugador_" + str(user.id or secrets.token_hex(2)))[:MAX_HANDLE_LENGTH]
+    return base
+
+
+def unique_handle(base: str, taken: set[str]) -> str:
+    """Devuelve ``base`` o una variante libre, respetando los nombres reservados."""
+    base = _sanitize_handle(base) or "jugador"
+    if len(base) < MIN_HANDLE_LENGTH:
+        base = (base + "_griid").strip("_")[:MAX_HANDLE_LENGTH]
+    candidate = base
+    suffix = 0
+    while candidate in taken or candidate in RESERVED_HANDLES:
+        suffix += 1
+        tail = f"_{suffix}"
+        candidate = base[: MAX_HANDLE_LENGTH - len(tail)].rstrip("_") + tail
+    return candidate
+
+
+def normalise_handle(raw: object) -> str:
+    """Valida el ``@`` que elige el usuario. Lanza ``AccountError`` si no sirve."""
+    value = str(raw or "").strip().lower()
+    if value.startswith("@"):
+        value = value[1:]
+    if not _HANDLE_RE.match(value):
+        raise AccountError(
+            "handle_invalido",
+            "El @ debe tener entre 3 y 24 caracteres: letras minúsculas, números y guion bajo.",
+            422,
+        )
+    if value in RESERVED_HANDLES:
+        raise AccountError("handle_reservado", "Ese @ está reservado por GRIID.", 422)
+    blocked = moderation.screen_name(value)
+    if blocked is not None:
+        raise AccountError(
+            "handle_invalido",
+            f"Ese @ no es válido: {moderation.BLOCK_MESSAGES[blocked]}",
+            422,
+        )
+    return value
+
+
+def public_handle_for(user: User) -> str:
+    """``@`` visible de una cuenta. Nunca expone el correo completo."""
+    stored = _sanitize_handle(user.handle)
+    return stored or handle_from_email(user.email)
+
+
+def ensure_handle(session: Session, user: User, preferred: object = "") -> str:
+    """Asigna un ``@`` unico a una cuenta que aun no tiene uno. Idempotente."""
+    current = _sanitize_handle(user.handle)
+    if current:
+        if user.handle != current:
+            user.handle = current
+        return current
+    base = handle_seed(user, preferred)
+    taken = {
+        str(value).lower()
+        for value in session.execute(select(User.handle).where(User.handle != "")).scalars()
+        if value
+    }
+    candidate = unique_handle(base, taken)
+    user.handle = candidate
+    return candidate
+
+
+def handle_change_available_at(user: User) -> dt.datetime | None:
+    """UTC del proximo cambio permitido, o ``None`` si puede cambiarlo ya."""
+    moment = _aware_utc(user.handle_updated_at)
+    if moment is None:
+        return None
+    return moment + dt.timedelta(days=HANDLE_CHANGE_COOLDOWN_DAYS)
+
+
+def set_handle(
+    session: Session,
+    user: User,
+    raw: object,
+    *,
+    now: dt.datetime | None = None,
+) -> str:
+    """Cambia el ``@`` con validacion, unicidad y espera de 30 dias."""
+    new_handle = normalise_handle(raw)
+    current = public_handle_for(user)
+    if new_handle == current:
+        if not _sanitize_handle(user.handle):
+            user.handle = new_handle
+        return new_handle
+
+    moment = _aware_utc(now) or _utcnow()
+    available = handle_change_available_at(user)
+    if available is not None and moment < available:
+        remaining = available - moment
+        days = max(1, math.ceil(remaining.total_seconds() / 86400))
+        raise AccountError(
+            "handle_cooldown",
+            f"Solo puedes cambiar tu @ cada {HANDLE_CHANGE_COOLDOWN_DAYS} días. "
+            f"Te faltan {days} días.",
+            429,
+        )
+
+    taken = session.execute(
+        select(User.id).where(User.handle == new_handle, User.id != user.id)
+    ).scalar_one_or_none()
+    if taken is not None:
+        raise AccountError("handle_ocupado", "Ese @ ya está en uso.", 409)
+
+    user.handle = new_handle
+    user.handle_updated_at = moment
+    return new_handle
 
 
 def normalise_email(raw: object) -> str:
@@ -214,6 +402,7 @@ def register(
             409,
         )
 
+    ensure_handle(session, user, preferred=norm_email)
     bonus = grant_welcome_bonus(session, user)
     session.flush()
 
@@ -531,6 +720,7 @@ def login_with_google(
             409,
         )
 
+    ensure_handle(session, user, preferred=nick or norm_email)
     grant_welcome_bonus(session, user)
     session.flush()
     return user, True
@@ -538,24 +728,36 @@ def login_with_google(
 
 __all__ = [
     "AccountError",
+    "HANDLE_CHANGE_COOLDOWN_DAYS",
     "MAX_EMAIL_LENGTH",
+    "MAX_HANDLE_LENGTH",
     "MAX_NAME_LENGTH",
+    "MIN_HANDLE_LENGTH",
     "MIN_PASSWORD_LENGTH",
+    "RESERVED_HANDLES",
     "USER_SUBJECT_PREFIX",
     "authenticate",
     "display_name_for",
+    "ensure_handle",
     "get_user",
+    "handle_change_available_at",
+    "handle_from_email",
+    "handle_seed",
     "login_with_google",
     "normalise_email",
+    "normalise_handle",
     "normalise_name",
+    "public_handle_for",
     "register",
     "set_avatar",
     "set_bio",
     "set_cover",
+    "set_handle",
     "set_player_card",
     "set_private",
     "grant_welcome_bonus",
     "subject_for",
+    "unique_handle",
     "user_id_from_subject",
     "validate_password",
 ]

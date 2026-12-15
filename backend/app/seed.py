@@ -25,6 +25,7 @@ import datetime as dt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import accounts
 from .brand import BRAND
 from .db import SocialPost, Story, User
 
@@ -102,6 +103,7 @@ def ensure_official_account(session: Session, *, commit: bool = True) -> User:
     if user is not None:
         user.display_name = OFFICIAL_DISPLAY_NAME
         user.is_verified = True
+        accounts.ensure_handle(session, user, preferred=OFFICIAL_DISPLAY_NAME)
         if commit:
             session.commit()
         else:
@@ -123,6 +125,8 @@ def ensure_official_account(session: Session, *, commit: bool = True) -> User:
         is_private=False,
     )
     session.add(user)
+    session.flush()
+    accounts.ensure_handle(session, user, preferred=OFFICIAL_DISPLAY_NAME)
     if commit:
         session.commit()
     else:
@@ -274,6 +278,8 @@ def _seed_user(session: Session, spec: dict[str, str]) -> User | None:
         is_private=False,
     )
     session.add(user)
+    session.flush()
+    accounts.ensure_handle(session, user, preferred=spec["display_name"])
     session.commit()
     return user
 

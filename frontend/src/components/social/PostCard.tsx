@@ -6,8 +6,9 @@ import {
   type PointerEvent as ReactPointerEvent
 } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, avatarFor, postMediaFor, relative, type Post, type PostMedia } from "../../lib/api";
+import { api, avatarFor, postMediaFor, type Post, type PostMedia } from "../../lib/api";
 import { MediaFrame } from "./MediaFrame";
+import { feedTimeLabel } from "./postTime";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { useSocial } from "../../features/social/SocialProvider";
@@ -31,11 +32,6 @@ function formatCount(value: number): string {
   return String(value || 0);
 }
 
-function timeLabel(value: string): string {
-  const text = relative(value);
-  return text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}` : "";
-}
-
 function durationLabel(seconds?: number): string {
   if (!seconds || seconds < 1) return "";
   const minutes = Math.floor(seconds / 60);
@@ -45,9 +41,7 @@ function durationLabel(seconds?: number): string {
 function authorContext(post: Post): string {
   const squad = post.author.squad?.trim();
   if (squad) return squad;
-  const mode = post.author.main_mode?.trim();
-  if (mode) return mode;
-  return post.author.handle ? `@${post.author.handle}` : "Miembro GRIID";
+  return post.author.main_mode?.trim() || "";
 }
 
 export function PostCard({
@@ -332,21 +326,16 @@ export function PostCard({
               {post.author.is_verified ? <Icon name="verified" size={16} filled className={styles.verified} /> : null}
             </span>
             <span className={`${styles.meta} ${isHome ? styles.homeMeta : ""}`.trim()}>
-              <span>{timeLabel(post.created_at)}</span>
+              <span>{feedTimeLabel(post.created_at)}</span>
               <span className={styles.metaDot} aria-hidden="true">•</span>
               <span className={styles.visibility}>
                 <Icon name={visibility.icon} size={12} />
                 {visibility.label}
               </span>
-              {isHome ? (
+              {isHome && authorContext(post) ? (
                 <>
                   <span className={styles.metaDot} aria-hidden="true">•</span>
                   <span className={styles.authorContext}>{authorContext(post)}</span>
-                </>
-              ) : post.author.handle ? (
-                <>
-                  <span className={styles.metaDot} aria-hidden="true">•</span>
-                  <span>@{post.author.handle}</span>
                 </>
               ) : null}
             </span>
@@ -363,7 +352,7 @@ export function PostCard({
         </button>
       </header>
 
-      {post.body ? <p className={styles.body}>{post.body}</p> : null}
+      {post.body ? <Link to={detailPath} className={styles.body}>{post.body}</Link> : null}
 
       {post.music ? (
         <p className={styles.musicNote} data-testid="post-music">

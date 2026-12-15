@@ -1048,8 +1048,8 @@ def _screen_perfiles(
         balance = "—" if credits is None else f"{int(credits):,}".replace(",", ".")
         code = esc(str((referral or {}).get("code") or ""))
         earned = int((referral or {}).get("earned") or 0)
-        email = str(user.get("email") or "")
-        handle = "@" + email.split("@")[0] if "@" in email else "Tu cuenta en GRIID"
+        raw_handle = str(user.get("handle") or "").strip()
+        handle = f"@{raw_handle}" if raw_handle else "Tu cuenta en GRIID"
         avatar = _pf_avatar(user)
         cover_key = str(user.get("cover") or "")
         cover = cover_svg(cover_key or DEFAULT_COVER)

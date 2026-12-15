@@ -124,10 +124,10 @@ test("la UI bloquea el anuncio simulado y no inicia tokens", () => {
   assert.match(page, /No se emiten tokens ni se acreditan créditos/);
 });
 
-test("la moneda flotante se monta una sola vez y se oculta en superficies inmersivas", () => {
+test("la moneda flotante permanece desactivada", () => {
   const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
   const coin = readFileSync(new URL("../src/features/wallet/WalletCoin.tsx", import.meta.url), "utf8");
-  assert.equal((app.match(/<WalletCoin \/>/g) || []).length, 1);
+  assert.doesNotMatch(app, /<WalletCoin \/>/);
   assert.match(app, /path="wallet" element=\{<RequireAuth><WalletPage \/><\/RequireAuth>\}/);
   assert.match(app, /path="historial".*tab=history/);
   assert.match(app, /path="recompensas".*tab=rewards/);

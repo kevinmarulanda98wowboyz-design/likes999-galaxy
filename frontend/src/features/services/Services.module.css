@@ -721,7 +721,13 @@
   background: transparent;
 }
 
-.vipPlanStack,
+.vipPlanStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--griid-space-md);
+  border-top: 0;
+}
+
 .planGrid,
 .resellerPlans {
   grid-template-columns: minmax(0, 1fr);
@@ -729,7 +735,6 @@
   border-top: 1px solid var(--griid-divider);
 }
 
-.vipPlanCard,
 .summaryCard,
 .likesCard,
 .loginCard,
@@ -740,23 +745,6 @@
   border-radius: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
-}
-
-.vipPlanFeatured {
-  border: 0 !important;
-  border-bottom: 1px solid var(--griid-divider) !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-
-.vipPlanPriceRow {
-  padding: var(--griid-space-sm) 0;
-  border: 0;
-  border-top: 1px solid var(--griid-divider);
-  border-bottom: 1px solid var(--griid-divider);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
 }
 
 .vipBenefits {
@@ -788,4 +776,364 @@
 
 .loginCard {
   padding: var(--griid-space-xl) 0;
+}
+
+/* GRIID Premium — banner, plan Verificado y tarjetas de Likes. */
+.bannerLink {
+  display: block;
+  text-decoration: none;
+}
+
+.planGroupHead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--griid-space-sm);
+  padding-top: var(--griid-space-xs);
+}
+
+.planGroupHead h3 {
+  margin: 0;
+  color: var(--griid-on-surface);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-headline-sm);
+  font-weight: 800;
+  line-height: var(--griid-lh-headline-sm);
+}
+
+.planGroupHead small {
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-xs);
+  line-height: var(--griid-lh-body-xs);
+}
+
+.verifiedPlanCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--griid-space-md);
+  padding: calc(var(--griid-space-lg) + 6px) var(--griid-space-md) var(--griid-space-md);
+  overflow: hidden;
+  border: 1px solid rgba(184, 167, 217, 0.42);
+  border-radius: var(--griid-radius-lg);
+  background:
+    radial-gradient(circle at 92% 8%, rgba(45, 140, 255, 0.24), transparent 28%),
+    radial-gradient(circle at 8% 0%, rgba(232, 176, 75, 0.22), transparent 32%),
+    linear-gradient(150deg, rgba(76, 58, 112, 0.88), rgba(18, 17, 24, 0.98) 58%);
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px rgba(232, 176, 75, 0.08),
+    0 0 40px rgba(184, 167, 217, 0.16);
+  scroll-margin-top: 90px;
+}
+
+.verifiedPlanCard::after {
+  position: absolute;
+  right: -20%;
+  bottom: -55%;
+  left: 30%;
+  height: 220px;
+  background: radial-gradient(ellipse, rgba(232, 176, 75, 0.16), transparent 65%);
+  content: "";
+  pointer-events: none;
+}
+
+.verifiedRibbon {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 5px 14px 6px;
+  border-bottom-left-radius: 12px;
+  background: linear-gradient(135deg, var(--griid-primary-container), var(--griid-primary));
+  box-shadow: 0 8px 20px rgba(232, 176, 75, 0.25);
+  color: #1b1302;
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-xs);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: var(--griid-lh-label-xs);
+  text-transform: uppercase;
+}
+
+.verifiedHead {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--griid-space-sm);
+}
+
+.verifiedIcon {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(45, 140, 255, 0.3), rgba(76, 58, 112, 0.55));
+  box-shadow:
+    0 0 24px rgba(45, 140, 255, 0.35),
+    inset 0 0 0 1px rgba(45, 140, 255, 0.35);
+  color: var(--griid-verified);
+}
+
+.verifiedCopy {
+  min-width: 0;
+  flex: 1;
+}
+
+.verifiedEyebrow {
+  color: var(--griid-primary);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-xs);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: var(--griid-lh-label-xs);
+  text-transform: uppercase;
+}
+
+.verifiedCopy h3 {
+  margin: 2px 0;
+  color: #fff;
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-headline-lg);
+  font-weight: 800;
+  line-height: var(--griid-lh-headline-lg);
+}
+
+.verifiedCopy p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.7);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-sm);
+  line-height: var(--griid-lh-body-sm);
+}
+
+.verifiedPrice {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: var(--griid-space-sm);
+  border: 1px solid rgba(232, 176, 75, 0.22);
+  border-radius: 14px;
+  background: linear-gradient(90deg, rgba(232, 176, 75, 0.14), rgba(184, 167, 217, 0.08));
+}
+
+.verifiedPrice strong {
+  color: #fff;
+  font-family: var(--griid-font-head);
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: 0 0 20px rgba(232, 176, 75, 0.35);
+}
+
+.verifiedPrice span {
+  color: var(--griid-primary);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-md);
+  font-weight: 800;
+}
+
+.verifiedPrice small {
+  margin-left: auto;
+  color: rgba(255, 255, 255, 0.62);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-xs);
+}
+
+.verifiedFeatures {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.verifiedFeatures li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.86);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-sm);
+  line-height: var(--griid-lh-body-sm);
+}
+
+.verifiedFeatures li svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--griid-primary);
+}
+
+.frameRow {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.frameChip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border: 1px solid rgba(184, 167, 217, 0.26);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--griid-secondary);
+}
+
+.frameChip small {
+  color: rgba(255, 255, 255, 0.66);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-label-xs);
+}
+
+.verifiedNote {
+  position: relative;
+  z-index: 1;
+  color: rgba(255, 255, 255, 0.55);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-xs);
+  line-height: var(--griid-lh-body-xs);
+  text-align: center;
+}
+
+.vipPlanCard {
+  overflow: hidden;
+  border: 1px solid rgba(184, 167, 217, 0.22);
+  border-radius: var(--griid-radius-lg);
+  background:
+    radial-gradient(circle at 100% 0, rgba(184, 167, 217, 0.14), transparent 36%),
+    linear-gradient(160deg, rgba(34, 31, 44, 0.98), rgba(16, 15, 21, 0.98));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.32);
+}
+
+.vipPlanDisabled {
+  opacity: 0.78;
+}
+
+.vipPlanIcon {
+  background: linear-gradient(145deg, rgba(232, 176, 75, 0.2), rgba(184, 167, 217, 0.12));
+  color: var(--griid-primary);
+}
+
+.vipPlanDisabled .vipPlanIcon {
+  background: rgba(184, 167, 217, 0.12);
+  color: var(--griid-secondary);
+}
+
+.vipPlanName h3 {
+  color: #fff;
+}
+
+.vipPlanCopy p {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.vipPlanPriceRow {
+  border: 1px solid rgba(232, 176, 75, 0.16);
+  background: linear-gradient(90deg, rgba(232, 176, 75, 0.08), rgba(184, 167, 217, 0.06));
+}
+
+.vipPlanPriceRow > span {
+  color: var(--griid-primary);
+}
+
+.vipPlanPriceRow strong {
+  color: #fff;
+}
+
+.vipPlanPriceRow strong small {
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.vipPlanFeatures li {
+  color: rgba(255, 255, 255, 0.74);
+}
+
+.vipPlanFeatures li:first-child {
+  color: #fff;
+}
+
+.vipPlanFeatures li svg {
+  color: var(--griid-primary);
+}
+
+.vipPlanCard .planNote {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.premiumBenefits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--griid-space-sm);
+}
+
+.premiumBenefit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--griid-space-sm);
+  border: 1px solid rgba(184, 167, 217, 0.2);
+  border-radius: var(--griid-radius-sm);
+  background: linear-gradient(150deg, rgba(76, 58, 112, 0.26), rgba(16, 15, 21, 0.7));
+}
+
+.premiumBenefit > span {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 10px;
+  background: rgba(232, 176, 75, 0.12);
+  color: var(--griid-primary);
+}
+
+.premiumBenefit strong {
+  color: #fff;
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-md);
+  font-weight: 800;
+}
+
+.premiumBenefit small {
+  color: rgba(255, 255, 255, 0.58);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-xs);
+  line-height: var(--griid-lh-body-xs);
+}
+
+@media (min-width: 760px) {
+  .premiumBenefits {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .verifiedFeatures {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .verifiedPlanCard {
+    padding: calc(var(--griid-space-lg) + 8px) var(--griid-space-lg) var(--griid-space-lg);
+  }
+}
+
+@media (max-width: 420px) {
+  .verifiedPrice {
+    flex-wrap: wrap;
+  }
+
+  .verifiedPrice small {
+    width: 100%;
+    margin-left: 0;
+  }
 }

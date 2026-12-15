@@ -30,6 +30,7 @@ export function QuickComposer() {
           alt={user ? `Avatar de ${user.display_name}` : "Avatar de GRIID"}
           size={42}
           ring={user ? "gold" : "muted"}
+          online={user?.is_online}
         />
         <span className={styles.promptText}>¿Qué estás pensando?</span>
         <span className={styles.promptIcon} aria-hidden="true">

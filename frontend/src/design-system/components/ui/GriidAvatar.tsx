@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { asset } from "../../../lib/api";
+import { PresenceDot } from "../../../components/social/PresenceDot";
 import styles from "../../styles/components.module.css";
 
 export type GriidAvatarRing = "gold" | "violet" | "cyan" | "muted" | "plain";
@@ -19,14 +21,19 @@ export function GriidAvatar({
   alt = "Avatar de GRIID",
   size = 40,
   ring = "muted",
-  className = ""
+  className = "",
+  online,
+  profileId
 }: {
   src?: string;
   alt?: string;
   size?: number;
   ring?: GriidAvatarRing;
   className?: string;
+  online?: boolean;
+  profileId?: number | null;
 }) {
+  const navigate = useNavigate();
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const imageRef = useRef<HTMLImageElement>(null);
@@ -50,10 +57,23 @@ export function GriidAvatar({
     .join("")
     .toUpperCase() || "G";
 
+  const openProfile = (event: MouseEvent<HTMLSpanElement> | KeyboardEvent<HTMLSpanElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (profileId) navigate(`/u/${profileId}`);
+  };
+
   return (
     <span
-      className={`${styles.avatar} ${RING_CLASS[ring]} ${className}`.trim()}
+      className={`${styles.avatar} ${RING_CLASS[ring]} ${profileId ? styles.avatarClickable : ""} ${className}`.trim()}
       style={{ width: size, height: size }}
+      role={profileId ? "link" : undefined}
+      tabIndex={profileId ? 0 : undefined}
+      aria-label={profileId ? `Abrir perfil de ${alt}` : undefined}
+      onClick={profileId ? openProfile : undefined}
+      onKeyDown={profileId ? (event) => {
+        if (event.key === "Enter" || event.key === " ") openProfile(event);
+      } : undefined}
     >
       <span className={styles.avatarWrap}>
         {!loaded || failed ? (
@@ -77,6 +97,7 @@ export function GriidAvatar({
           />
         ) : null}
       </span>
+      <PresenceDot online={online} />
     </span>
   );
 }

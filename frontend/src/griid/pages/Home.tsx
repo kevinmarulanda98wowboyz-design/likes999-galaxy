@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { api, avatarFor, relative, type Post } from "../../lib/api";
+import { appPath } from "../../lib/navigation";
 import { useSession } from "../../lib/session";
 import { PostCard } from "../PostCard";
 import { StoryRail } from "../StoryRail";
@@ -38,7 +39,7 @@ export function HomePage() {
         <Link to="/herramientas" className="tile clickable"><Ms name="build" /><strong>Herramientas</strong><small>UID, nick, ping y caché</small></Link>
       </section>
 
-      {user && data.notifications.length ? <section><SectionTitle title="Para ti" action={<Link className="link" to="/notificaciones">Abrir centro</Link>} /><div className="card card-pad">{data.notifications.slice(0, 3).map((item) => <Link to={item.link || "/notificaciones"} className="list-row" key={item.id}><Ms name={item.kind === "seguidor" ? "person_add" : item.kind === "comentario" ? "chat_bubble" : "notifications"} /><div className="list-main"><strong>{item.title}</strong><p>{item.body}</p></div>{!item.read ? <span className="badge badge-gold">Nueva</span> : null}</Link>)}</div></section> : null}
+      {user && data.notifications.length ? <section><SectionTitle title="Para ti" action={<Link className="link" to="/notificaciones">Abrir centro</Link>} /><div className="card card-pad">{data.notifications.slice(0, 3).map((item) => <Link to={appPath(item.link, "/notificaciones")} className="list-row" key={item.id}><Ms name={item.kind === "seguidor" ? "person_add" : item.kind === "comentario" ? "chat_bubble" : "notifications"} /><div className="list-main"><strong>{item.title}</strong><p>{item.body}</p></div>{!item.read ? <span className="badge badge-gold">Nueva</span> : null}</Link>)}</div></section> : null}
 
       <section>
         <SectionTitle title="Comunicados y campañas" action={<Link className="link" to="/publicaciones?scope=official">Ver todos</Link>} />

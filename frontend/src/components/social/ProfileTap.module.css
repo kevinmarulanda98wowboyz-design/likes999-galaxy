@@ -1,0 +1,12 @@
+.tap {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+.tap:focus-visible {
+  outline: 2px solid var(--griid-primary);
+  outline-offset: 2px;
+}

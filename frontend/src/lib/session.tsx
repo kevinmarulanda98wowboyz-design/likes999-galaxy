@@ -54,6 +54,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("griid:unauthorized", onUnauthorized);
   }, [refresh]);
 
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    const ping = () => {
+      void api.presence().catch(() => undefined);
+    };
+    const interval = window.setInterval(ping, 60_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") ping();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", ping);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", ping);
+    };
+  }, [userId]);
+
   const login = useCallback(async (email: string, password: string) => {
     const data = await api.login({ email, password });
     setUser(data.user);

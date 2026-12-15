@@ -316,9 +316,10 @@ export function PostCard({
               alt={`Avatar de ${post.author.display_name}`}
               size={40}
               ring={post.author.is_verified ? "gold" : "muted"}
+              online={post.author.is_online}
             />
           ) : (
-            <Avatar user={post.author} size={40} ring="gold" />
+            <Avatar user={post.author} size={40} ring="gold" online={post.author.is_online} />
           )}
           <span className={styles.identity}>
             <span className={styles.nameRow}>

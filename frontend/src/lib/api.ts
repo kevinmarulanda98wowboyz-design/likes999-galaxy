@@ -17,6 +17,8 @@ export type User = {
   is_verified: boolean;
   is_moderator?: boolean;
   is_private?: boolean;
+  is_online?: boolean;
+  last_seen_at?: string | null;
   followers_count: number;
   following_count: number;
   likes_received_count: number;
@@ -1025,6 +1027,7 @@ function json(body: unknown, method = "POST"): RequestInit {
 
 export const api = {
   session: () => apiRequest<{ authenticated: boolean; user: User | null; csrf: string; unread?: number; unread_messages?: number }>("/session"),
+  presence: () => apiRequest<{ ok: boolean; online: boolean; window_seconds: number }>("/presence"),
   accountOptions: () => apiRequest<{ avatars: Array<{key:string;label:string}>; frames: Array<{key:string;label:string}>; covers: Array<{key:string;label:string}>; countries: Array<{key:string;label:string}>; play_styles: Array<{key:string;label:string}>; main_modes: Array<{key:string;label:string}> }>("/account/options"),
   updateAccount: (body: Record<string, unknown>) => apiRequest<{ user: User }>("/account", json(body, "PATCH")),
   changePassword: (body: { current_password: string; new_password: string }) => apiRequest<{ ok: boolean }>("/account/password", json(body)),

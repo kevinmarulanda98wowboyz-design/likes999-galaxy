@@ -7,7 +7,16 @@
   border-radius: 9999px;
   padding: 2px;
   background: var(--griid-surface-high);
-  overflow: hidden;
+  overflow: visible;
+}
+
+.clickable {
+  cursor: pointer;
+}
+
+.clickable:focus-visible {
+  outline: 2px solid var(--griid-primary);
+  outline-offset: 2px;
 }
 
 .avatar img {

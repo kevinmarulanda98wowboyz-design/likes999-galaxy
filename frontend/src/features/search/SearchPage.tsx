@@ -48,7 +48,7 @@ function Section({ title, count, children }: { title: string; count: number; chi
 function UserRow({ person }: { person: User }) {
   return (
     <Link to={`/u/${person.id}`} className={styles.row}>
-      <GriidAvatar src={avatarFor(person)} alt="" size={44} ring={person.is_verified ? "gold" : "muted"} />
+      <GriidAvatar src={avatarFor(person)} alt="" size={44} ring={person.is_verified ? "gold" : "muted"} online={person.is_online} />
       <span className={styles.rowCopy}>
         <strong>
           {person.display_name}
@@ -254,7 +254,7 @@ export function SearchPage() {
                         {media ? <img className={styles.postMedia} src={postMediaFor(media)} alt="" loading="lazy" /> : <span className={styles.rowIcon}><Icon name="article" size={22} /></span>}
                         <span className={styles.rowCopy}>
                           <span className={styles.postMeta}>
-                            <GriidAvatar src={avatarFor(post.author)} alt="" size={20} ring="muted" />
+                            <GriidAvatar src={avatarFor(post.author)} alt="" size={20} ring="muted" online={post.author.is_online} profileId={post.author.id} />
                             {post.author?.display_name || "GRIID"}{post.author?.is_verified ? <VerifiedMark size={11} /> : null} · {relative(post.created_at)}
                           </span>
                           <strong className={styles.postBody}>{post.body || "Publicación sin texto"}</strong>

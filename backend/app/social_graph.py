@@ -29,7 +29,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import accounts, moderation
+from . import accounts, moderation, presence
 from .db import (
     CommentLike,
     Follow,
@@ -259,6 +259,7 @@ def _public_card(user: User) -> dict:
         "avatar": user.avatar or "",
         "frame": user.frame or "",
         "is_verified": bool(user.is_verified),
+        "is_online": presence.is_online(user),
     }
 
 
@@ -378,6 +379,7 @@ def comments_for(
                         "avatar": "",
                         "frame": "",
                         "is_verified": False,
+                        "is_online": False,
                     }
                 ),
             }

@@ -6,6 +6,7 @@ import { uniqueById } from "../../lib/collections";
 import { buildThreads, commentPage } from "./commentThreads";
 import { GriidAvatar } from "../../design-system/components/ui/GriidAvatar";
 import { GriidBottomSheet } from "../../design-system/components/ui/GriidBottomSheet";
+import { ProfileTap } from "../../components/social/ProfileTap";
 import { Icon } from "../../components/foundation/Icon";
 import { VerifiedMark } from "../../components/foundation/VerifiedMark";
 import styles from "./PostCommentsSheet.module.css";
@@ -35,11 +36,19 @@ function CommentRow({
 }) {
   return (
     <article className={`${styles.comment} ${compact ? styles.reply : ""}`.trim()}>
-      <GriidAvatar src={avatarFor(comment.author)} alt={`Avatar de ${comment.author.display_name}`} size={compact ? 30 : 36} />
+      <GriidAvatar
+        src={avatarFor(comment.author)}
+        alt={`Avatar de ${comment.author.display_name}`}
+        size={compact ? 30 : 36}
+        online={comment.author.is_online}
+        profileId={comment.author.id}
+      />
       <div className={styles.commentBody}>
         <div className={styles.commentHead}>
           <span className={styles.commentName}>
-            <strong>{comment.author.display_name}</strong>
+            <ProfileTap userId={comment.author.id} label={`Abrir perfil de ${comment.author.display_name}`}>
+              <strong>{comment.author.display_name}</strong>
+            </ProfileTap>
             {comment.author.is_verified ? <VerifiedMark size={13} /> : null}
           </span>
           <span className={styles.commentDate}>{formatDate(comment.created_at)}</span>
@@ -292,7 +301,7 @@ export function PostCommentsSheet({ post, open, onClose, onCountChange }: PostCo
                       onClick={() => insertMention(mention)}
                       role="option"
                     >
-                      <GriidAvatar src={avatarFor(mention)} alt={`Avatar de ${mention.display_name}`} size={28} />
+                      <GriidAvatar src={avatarFor(mention)} alt={`Avatar de ${mention.display_name}`} size={28} online={mention.is_online} />
                       <span>
                         <strong>@{mention.handle || mention.display_name.replace(/\s+/g, "")}{mention.is_verified ? <VerifiedMark size={12} /> : null}</strong>
                         <small>{mention.display_name}</small>
@@ -340,7 +349,7 @@ export function PostCommentsSheet({ post, open, onClose, onCountChange }: PostCo
     >
       {post ? (
         <div className={styles.postContext}>
-          <GriidAvatar src={avatarFor(post.author)} alt={`Avatar de ${post.author.display_name}`} size={38} />
+          <GriidAvatar src={avatarFor(post.author)} alt={`Avatar de ${post.author.display_name}`} size={38} online={post.author.is_online} profileId={post.author.id} />
           <div>
             <strong>{post.author.display_name}{post.author.is_verified ? <VerifiedMark size={13} /> : null}</strong>
             <p>{post.body || "Publicación sin texto"}</p>

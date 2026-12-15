@@ -34,6 +34,7 @@ import datetime as dt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import presence
 from .db import Follow, PostComment, PostLike, SocialPost, User
 
 #: Cuantas alertas se devuelven como maximo. El panel es un resumen, no un
@@ -62,11 +63,12 @@ def _as_aware(value: dt.datetime | None) -> dt.datetime | None:
 def _actor(session: Session, user_id: int) -> dict:
     user = session.get(User, user_id)
     if user is None:
-        return {"id": 0, "display_name": "Cuenta retirada", "is_verified": False}
+        return {"id": 0, "display_name": "Cuenta retirada", "is_verified": False, "is_online": False}
     return {
         "id": user.id,
         "display_name": (user.display_name or user.first_name or "").strip() or "Jugador",
         "is_verified": bool(user.is_verified),
+        "is_online": presence.is_online(user),
     }
 
 
@@ -103,7 +105,7 @@ def collect(session: Session, user_id: int, *, limit: int = MAX_NOTIFICATIONS) -
                 "kind": "seguidor",
                 "actor": _actor(session, row.follower_id),
                 "text": "empezo a seguirte.",
-                "href": "/cuenta",
+                "href": f"/u/{row.follower_id}",
                 "at": _as_aware(row.created_at),
                 "seen": _seen(_as_aware(row.created_at)),
             }
@@ -126,7 +128,7 @@ def collect(session: Session, user_id: int, *, limit: int = MAX_NOTIFICATIONS) -
                 "kind": "comentario",
                 "actor": _actor(session, comment.user_id),
                 "text": "comento tu publicacion.",
-                "href": "/comunidad",
+                "href": f"/p/{comment.post_id}?comment={comment.id}",
                 "at": _as_aware(comment.created_at),
                 "seen": _seen(_as_aware(comment.created_at)),
             }
@@ -145,7 +147,7 @@ def collect(session: Session, user_id: int, *, limit: int = MAX_NOTIFICATIONS) -
                 "kind": "reaccion",
                 "actor": _actor(session, like.user_id),
                 "text": "reacciono a tu publicacion.",
-                "href": "/comunidad",
+                "href": f"/p/{like.post_id}",
                 "at": _as_aware(like.created_at),
                 "seen": _seen(_as_aware(like.created_at)),
             }

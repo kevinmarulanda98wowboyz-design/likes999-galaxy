@@ -35,6 +35,7 @@ const CreateSpacePage = lazy(() => import("./features/spaces/CreateSpacePage").t
 const CreatePage = lazy(() => import("./griid/pages/Create").then((m) => ({ default: m.CreatePage })));
 const RightsPage = lazy(() => import("./griid/pages/Rights").then((m) => ({ default: m.RightsPage })));
 const PostDetailPage = lazy(() => import("./griid/pages/PostDetail").then((m) => ({ default: m.PostDetailPage })));
+const NotificationsPage = lazy(() => import("./griid/pages/Notifications").then((m) => ({ default: m.NotificationsPage })));
 const PhotoViewerPage = lazy(() => import("./features/photo-viewer/PhotoViewerPage").then((m) => ({ default: m.PhotoViewerPage })));
 const DesignSystemShowcase = lazy(() => import("./features/design-system/ShowcasePage").then((m) => ({ default: m.DesignSystemShowcase })));
 const BoostPage = lazy(() => import("./features/boost/BoostPage").then((m) => ({ default: m.BoostPage })));
@@ -185,7 +186,7 @@ export default function App() {
             <Route path="billetera" element={<Navigate to="/wallet" replace />} />
             <Route path="wallet/retiro" element={<Navigate to="/wallet?tab=info" replace />} />
             <Route path="historial" element={<Navigate to="/wallet?tab=history" replace />} />
-            <Route path="notificaciones" element={<RequireAuth><StitchFrame page="notificaciones" /></RequireAuth>} />
+            <Route path="notificaciones" element={<RequireAuth><NotificationsPage /></RequireAuth>} />
             <Route path="notificaciones/centro" element={<RedirectWithSearch to="/notificaciones" />} />
             <Route path="novedades" element={<StitchFrame page="novedades" />} />
             <Route path="herramientas" element={<ToolsHubPage />} />

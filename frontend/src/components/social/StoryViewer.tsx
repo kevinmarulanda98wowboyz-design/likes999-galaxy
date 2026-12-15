@@ -12,6 +12,7 @@ import { useSession } from "../../lib/session";
 import { GriidAvatar } from "../../design-system";
 import { Icon } from "../foundation/Icon";
 import { VerifiedMark } from "../foundation/VerifiedMark";
+import { ProfileTap } from "./ProfileTap";
 import styles from "./StoryViewer.module.css";
 import { isStoryViewerInteractiveTarget } from "./storyViewerKeys";
 import { StoryCanvas } from "../../features/stories/StoryCanvas";
@@ -228,10 +229,14 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
             alt={`Avatar de ${current.author.display_name}`}
             size={40}
             ring={current.author.is_verified ? "gold" : "muted"}
+            online={current.author.is_online}
+            profileId={current.author.id}
           />
           <div className={styles.identity}>
             <div className={styles.nameRow}>
-              <strong>{current.author.display_name}</strong>
+              <ProfileTap userId={current.author.id} label={`Abrir perfil de ${current.author.display_name}`}>
+                <strong>{current.author.display_name}</strong>
+              </ProfileTap>
               {current.author.is_verified ? <VerifiedMark size={15} /> : null}
             </div>
             <span>{relative(current.created_at)}</span>

@@ -267,7 +267,7 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
 
                     <div className={styles.actions} data-testid="video-actions">
                       <Link to={`/u/${post.author.id}`} className={styles.creatorAvatar} aria-label={`Abrir perfil de ${authorName(post)}`}>
-                        <GriidAvatar src={avatarFor(post.author)} alt="" size={48} ring="gold" />
+                        <GriidAvatar src={avatarFor(post.author)} alt="" size={48} ring="gold" online={post.author.is_online} />
                       </Link>
                       <button
                         type="button"

@@ -1,13 +1,9 @@
 import { Link } from "react-router-dom";
 import { api, formatDate } from "../../lib/api";
+import { appPath } from "../../lib/navigation";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
-import { Avatar, Badge, Button, Empty, ErrorState, Loader, Ms, PageHeader, useAsync } from "../ui";
-
-function appPath(link: string) {
-  if (!link) return "/notificaciones";
-  return link.replace(/^\/v2/, "").replace(/^\/v2$/, "/") || "/notificaciones";
-}
+import { Avatar, Button, Empty, ErrorState, Loader, Ms, PageHeader, useAsync } from "../ui";
 
 export function NotificationsPage() {
   const { user } = useSession();

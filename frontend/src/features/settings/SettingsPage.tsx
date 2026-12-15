@@ -163,7 +163,7 @@ export function SettingsPage() {
         </div>
 
         <div className={styles.identity}>
-          <GriidAvatar src={avatarFor(user)} alt={`Avatar de ${user.display_name}`} size={64} ring={user.is_verified ? "gold" : "muted"} />
+          <GriidAvatar src={avatarFor(user)} alt={`Avatar de ${user.display_name}`} size={64} ring={user.is_verified ? "gold" : "muted"} online={user.is_online} profileId={user.id} />
           <div className={styles.identityCopy}>
             <strong>{user.display_name}{user.is_verified ? <Icon name="verified" size={16} filled className={styles.verified} /> : null}</strong>
             <span>@{user.handle || user.id} · {user.email || "Cuenta GRIID"}</span>

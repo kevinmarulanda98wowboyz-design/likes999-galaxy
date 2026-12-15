@@ -34,7 +34,7 @@ function PostCard({ post }: { post: SpacePost }) {
   return (
     <article className={styles.post}>
       <div className={styles.postHead}>
-        <GriidAvatar src={avatarFor(post.author as never)} alt="" size={34} ring="muted" />
+        <GriidAvatar src={avatarFor(post.author as never)} alt="" size={34} ring="muted" online={post.author.is_online} profileId={post.author.id} />
         <span className={styles.postHeadCopy}>
           <strong>{personName(post.author)}{post.author.is_verified ? <VerifiedMark size={12} /> : null}</strong>
           <small>{relative(post.created_at)}</small>
@@ -318,7 +318,7 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
                   <div className={styles.memberList}>
                     {members.map((member) => (
                       <Link to={`/u/${member.user.id}`} className={styles.memberRow} key={member.user.id}>
-                        <GriidAvatar src={avatarFor(member.user)} alt="" size={38} ring={member.role === "leader" || member.role === "owner" ? "gold" : "muted"} />
+                        <GriidAvatar src={avatarFor(member.user)} alt="" size={38} ring={member.role === "leader" || member.role === "owner" ? "gold" : "muted"} online={member.user.is_online} />
                         <span className={styles.memberCopy}>
                           <strong>{personName(member.user)}{member.user.is_verified ? <VerifiedMark size={12} /> : null}</strong>
                           <small>{personHandle(member.user)} · desde {relative(member.joined_at)}</small>

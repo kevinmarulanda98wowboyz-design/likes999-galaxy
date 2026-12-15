@@ -28,6 +28,7 @@ function StoryGroupCard({ group, onOpen }: { group: StoryGroup; onOpen: (group: 
           alt={`Avatar de ${group.author.display_name}`}
           size={42}
           ring={group.author.is_verified ? "gold" : "muted"}
+          online={group.author.is_online}
         />
         <span>
           <span className={styles.nameRow}>

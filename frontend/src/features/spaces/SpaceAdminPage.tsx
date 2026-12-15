@@ -78,7 +78,7 @@ function ApplicationRow({
   return (
     <div>
       <div className={styles.applicationRow}>
-        <GriidAvatar src={avatarFor(application.user)} alt="" size={40} ring="muted" />
+        <GriidAvatar src={avatarFor(application.user)} alt="" size={40} ring="muted" online={application.user.is_online} profileId={application.user.id} />
         <span className={styles.applicationCopy}>
           <strong>{personName(application.user)}{application.user.is_verified ? <VerifiedMark size={12} /> : null}</strong>
           <small>{personHandle(application.user)} · {application.direction === "invite" ? "Invitación" : "Solicitud"} · {relative(application.created_at)}</small>
@@ -353,7 +353,7 @@ export function SpaceAdminPage() {
                 {members.map((member) => (
                   <div className={styles.memberRow} key={member.user.id}>
                     <Link to={`/u/${member.user.id}`} aria-label={`Abrir perfil de ${personName(member.user)}`}>
-                      <GriidAvatar src={avatarFor(member.user)} alt="" size={38} ring={member.role === "leader" || member.role === "owner" ? "gold" : "muted"} />
+                      <GriidAvatar src={avatarFor(member.user)} alt="" size={38} ring={member.role === "leader" || member.role === "owner" ? "gold" : "muted"} online={member.user.is_online} />
                     </Link>
                     <span className={styles.memberCopy}>
                       <strong>{personName(member.user)}{member.user.is_verified ? <VerifiedMark size={12} /> : null}</strong>
@@ -408,7 +408,7 @@ export function SpaceAdminPage() {
                 <div className={styles.inviteResults}>
                   {inviteResults.slice(0, 6).map((person) => (
                     <div className={styles.inviteRow} key={person.id}>
-                      <GriidAvatar src={avatarFor(person)} alt="" size={32} ring="muted" />
+                      <GriidAvatar src={avatarFor(person)} alt="" size={32} ring="muted" online={person.is_online} profileId={person.id} />
                       <span><strong>{personName(person)}{person.is_verified ? <VerifiedMark size={12} /> : null}</strong><small>{personHandle(person)}</small></span>
                       <GriidButton size="sm" variant="outline" loading={inviting === person.id} onClick={() => void invite(person)} icon={<Icon name="person_add" size={16} />}>Invitar</GriidButton>
                     </div>

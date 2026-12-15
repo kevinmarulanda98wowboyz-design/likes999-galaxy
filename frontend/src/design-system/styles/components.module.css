@@ -414,7 +414,16 @@
   border-radius: var(--griid-radius-pill);
   padding: 2px;
   background: var(--griid-surface-high);
-  overflow: hidden;
+  overflow: visible;
+}
+
+.avatarClickable {
+  cursor: pointer;
+}
+
+.avatarClickable:focus-visible {
+  outline: 2px solid var(--griid-primary);
+  outline-offset: 2px;
 }
 
 .avatar img {

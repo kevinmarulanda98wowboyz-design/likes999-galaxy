@@ -16,6 +16,7 @@ import { useToast } from "../../lib/toast";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { VerifiedMark } from "../../components/foundation/VerifiedMark";
+import { ProfileTap } from "../../components/social/ProfileTap";
 import {
   GriidAppShell,
   GriidAvatar,
@@ -92,7 +93,7 @@ function ConversationRow({ conversation, active }: { conversation: Conversation;
       className={`${styles.conversationRow} ${active ? styles.conversationActive : ""}`.trim()}
       aria-current={active ? "page" : undefined}
     >
-      <GriidAvatar src={avatarFor(conversation.other)} alt="" size={44} ring={conversation.unread ? "gold" : "muted"} />
+      <GriidAvatar src={avatarFor(conversation.other)} alt="" size={44} ring={conversation.unread ? "gold" : "muted"} online={conversation.other.is_online} profileId={conversation.other.id} />
       <span className={styles.conversationCopy}>
         <span className={styles.conversationName}>
           <strong>{personName(conversation.other)}</strong>
@@ -122,9 +123,9 @@ function MessageBubble({
   const mine = message.mine;
   return (
     <div className={`${styles.messageRow} ${mine ? styles.messageMine : ""}`.trim()}>
-      {!mine ? <GriidAvatar src={avatarFor(peer)} alt="" size={30} ring="muted" /> : null}
+      {!mine ? <GriidAvatar src={avatarFor(peer)} alt="" size={30} ring="muted" online={peer.is_online} profileId={peer.id} /> : null}
       <div className={styles.messageColumn}>
-        {!mine ? <span className={styles.sender}>{personName(peer)}{peer.is_verified ? <VerifiedMark size={12} /> : null}</span> : null}
+        {!mine ? <span className={styles.sender}><ProfileTap userId={peer.id} label={`Abrir perfil de ${personName(peer)}`}>{personName(peer)}</ProfileTap>{peer.is_verified ? <VerifiedMark size={12} /> : null}</span> : null}
         <div className={`${styles.bubble} ${mine ? styles.bubbleMine : ""} ${message.failed ? styles.bubbleFailed : ""}`.trim()}>
           <p>{message.body}</p>
           <span className={styles.bubbleMeta} aria-live="polite">
@@ -479,7 +480,7 @@ export function MessagesPage() {
                     onClick={() => void startConversation(player.id)}
                     disabled={starting === player.id}
                   >
-                    <GriidAvatar src={avatarFor(player)} alt="" size={34} ring="muted" />
+                    <GriidAvatar src={avatarFor(player)} alt="" size={34} ring="muted" online={player.is_online} />
                     <span><strong>{personName(player)}</strong><small>{personHandle(player)}</small></span>
                     <Icon name={starting === player.id ? "progress_activity" : "add"} size={17} />
                   </button>
@@ -531,7 +532,7 @@ export function MessagesPage() {
                     <Icon name="arrow_back" size={20} />
                   </Link>
                   <Link to={`/u/${conversation.other.id}`} className={styles.peer}>
-                    <GriidAvatar src={avatarFor(conversation.other)} alt="" size={42} ring={conversation.other.is_verified ? "gold" : "muted"} />
+                    <GriidAvatar src={avatarFor(conversation.other)} alt="" size={42} ring={conversation.other.is_verified ? "gold" : "muted"} online={conversation.other.is_online} />
                     <span>
                       <strong>{personName(conversation.other)}{conversation.other.is_verified ? <VerifiedMark size={13} /> : null}</strong>
                       <small>{personHandle(conversation.other)}</small>
@@ -732,9 +733,9 @@ export function SpaceChatPage() {
                 <div className={styles.dayRule}><span>{dayLabel(threadQuery.data?.items[0]?.created_at)}</span></div>
                 {threadQuery.data?.items.length ? threadQuery.data.items.map((message) => (
                   <div className={`${styles.groupMessage} ${message.mine ? styles.groupMessageMine : ""}`.trim()} key={message.id}>
-                    {!message.mine ? <GriidAvatar src={avatarFor(message.sender)} alt="" size={28} ring="muted" /> : null}
+                    {!message.mine ? <GriidAvatar src={avatarFor(message.sender)} alt="" size={28} ring="muted" online={message.sender.is_online} profileId={message.sender.id} /> : null}
                     <div className={styles.messageColumn}>
-                      {!message.mine ? <span className={styles.sender}>{personName(message.sender)}{message.sender.is_verified ? <VerifiedMark size={12} /> : null}</span> : null}
+                      {!message.mine ? <span className={styles.sender}><ProfileTap userId={message.sender.id} label={`Abrir perfil de ${personName(message.sender)}`}>{personName(message.sender)}</ProfileTap>{message.sender.is_verified ? <VerifiedMark size={12} /> : null}</span> : null}
                       <div className={`${styles.bubble} ${message.mine ? styles.bubbleMine : ""}`.trim()}>
                         <p>{message.body}</p>
                         <span className={styles.bubbleMeta}>{timeLabel(message.created_at)}</span>
@@ -810,7 +811,7 @@ export function SpaceChatPage() {
                 {membersQuery.isLoading ? <GriidSkeleton width="100%" height={48} /> : null}
                 {members.map((member) => (
                   <Link key={member.user.id} to={`/u/${member.user.id}`} className={styles.infoMember}>
-                    <GriidAvatar src={avatarFor(member.user)} alt="" size={44} ring={member.role === "owner" ? "gold" : "muted"} />
+                    <GriidAvatar src={avatarFor(member.user)} alt="" size={44} ring={member.role === "owner" ? "gold" : "muted"} online={member.user.is_online} />
                     <span className={styles.infoMemberCopy}>
                       <strong>{personName(member.user)}{member.user.id === user.id ? " (Tú)" : ""}</strong>
                       <small>{personHandle(member.user)} · {member.role_label}</small>

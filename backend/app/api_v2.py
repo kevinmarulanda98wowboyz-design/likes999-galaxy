@@ -35,7 +35,7 @@ from sqlalchemy.orm import Session
 from . import accounts, ad_rewards, boost, credits, missions, mod_ops, moderation, notifications as notifications_mod, password_reset, referrals
 from . import history as history_mod
 from . import operators
-from . import plans, ranks, reseller, rewarded_ads, social_feed, social_graph, uploads
+from . import plans, presence, ranks, reseller, rewarded_ads, social_feed, social_graph, uploads
 from .config import settings
 from .seed import OFFICIAL_EMAIL
 
@@ -213,6 +213,7 @@ def _public_user(user: User) -> dict:
         "is_verified": bool(user.is_verified),
         "is_moderator": bool(user.is_moderator),
         "is_private": bool(user.is_private),
+        "is_online": presence.is_online(user),
         "followers_count": int(user.followers_count or 0),
         "following_count": int(user.following_count or 0),
         "likes_received_count": int(user.likes_received_count or 0),
@@ -239,16 +240,17 @@ def _self_user(user: User) -> dict:
 
 def _actor_card(session: Session, user_id: int | None) -> dict:
     if not user_id:
-        return {"id": 0, "display_name": "GRIID", "avatar": "", "is_verified": True}
+        return {"id": 0, "display_name": "GRIID", "avatar": "", "is_verified": True, "is_online": False}
     user = session.get(User, int(user_id))
     if user is None:
-        return {"id": 0, "display_name": "Cuenta retirada", "avatar": "", "is_verified": False}
+        return {"id": 0, "display_name": "Cuenta retirada", "avatar": "", "is_verified": False, "is_online": False}
     return {
         "id": int(user.id),
         "display_name": accounts.display_name_for(user),
         "avatar": user.avatar or "",
         "frame": user.frame or "",
         "is_verified": bool(user.is_verified),
+        "is_online": presence.is_online(user),
     }
 
 
@@ -414,7 +416,10 @@ def optional_user(request: Request, session: Session = Depends(get_session)) -> 
     if user_id is None:
         return None
     user = accounts.get_user(session, user_id)
-    return Auth(user=user, token=token) if user is not None else None
+    if user is None:
+        return None
+    presence.touch(session, user)
+    return Auth(user=user, token=token)
 
 
 def auth_required(request: Request, session: Session = Depends(get_session)) -> Auth:
@@ -1126,6 +1131,20 @@ def session_state(
     }
 
 
+@router.get("/presence")
+def presence_heartbeat(auth: Auth = Depends(auth_required), session: Session = Depends(get_session)) -> dict:
+    """Latido de presencia. ``optional_user`` ya toca la marca; aqui se confirma.
+
+    Es GET porque solo mantiene viva una sesion ya autenticada y no crea
+    contenido. El cliente lo llama cada minuto mientras la pestana esta abierta.
+    """
+    presence.touch(session, auth.user, force=True)
+    return {
+        "ok": True,
+        "online": True,
+        "window_seconds": int(presence.ONLINE_WINDOW.total_seconds()),
+    }
+
 
 @router.get("/account/options")
 def account_options(auth: Auth = Depends(auth_required)) -> dict:
@@ -1259,6 +1278,7 @@ def register(
     except accounts.AccountError as exc:
         session.rollback()
         raise _error(exc.code, exc.message, exc.status_code) from exc
+    presence.touch(session, user, force=True)
     token = _set_account_cookie(response, user)
     return {"ok": True, "user": _self_user(user), "csrf": csrf_token(token), "bonus": bonus}
 
@@ -1369,7 +1389,7 @@ def login(
     if user is None:
         session.rollback()
         raise _error("credenciales", "Email o contrasena incorrectos.", 401)
-    session.commit()
+    presence.touch(session, user, force=True)
     token = _set_account_cookie(response, user)
     return {"ok": True, "user": _self_user(user), "csrf": csrf_token(token)}
 
@@ -2256,7 +2276,7 @@ def create_comment(
                 kind="comentario",
                 title=accounts.display_name_for(auth.user),
                 body="comento tu publicacion.",
-                link=f"/v2/posts/{post.id}",
+                link=f"/v2/posts/{post.id}?comment={comment.id}",
                 actor_id=auth.user.id,
                 dedupe_key=f"comment:{comment.id}",
             )
@@ -2576,6 +2596,7 @@ def profile(
             "avatar": person.avatar or "",
             "frame": person.frame or "",
             "is_private": True,
+            "is_online": presence.is_online(person),
         }
     return data
 
@@ -4009,7 +4030,7 @@ def _space_payload(
                 .where(SpacePost.space_id == int(space.id), SpacePost.deleted_at.is_(None))
             ).scalar_one()
         ),
-        "online_count": 0,
+        "online_count": presence.online_members_count(session, int(space.id)),
         "owner": _actor_card(session, space.owner_id),
         "owner_id": int(space.owner_id),
         "my_role": role,

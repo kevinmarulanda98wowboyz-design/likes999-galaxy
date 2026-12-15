@@ -454,6 +454,12 @@ class User(Base):
         DateTime(timezone=True), nullable=True
     )
 
+    #: UTC de la ultima senal de actividad de la cuenta. La presencia no se
+    #: guarda como booleano: se deriva de esta marca con una ventana corta.
+    last_seen_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
     __table_args__ = (
         CheckConstraint("credits_balance >= 0", name="ck_users_credits_non_negative"),
         CheckConstraint("sends_today >= 0", name="ck_users_sends_non_negative"),
@@ -489,6 +495,7 @@ class User(Base):
             "last_send_at": self.last_send_at.isoformat() if self.last_send_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "last_login_at": self.last_login_at.isoformat() if self.last_login_at else None,
+            "last_seen_at": self.last_seen_at.isoformat() if self.last_seen_at else None,
             "avatar": self.avatar or "",
             "first_name": self.first_name or "",
             "last_name": self.last_name or "",
@@ -2477,6 +2484,7 @@ def _apply_lightweight_migrations() -> None:
     _migrate_users_verified_column()
     _migrate_users_social_columns()
     _migrate_users_handle_columns()
+    _migrate_users_presence_column()
     _migrate_social_posts_columns()
     _migrate_post_likes_columns()
     _migrate_post_media_columns()
@@ -2717,6 +2725,25 @@ def _ensure_users_handle_index() -> None:
             )
         )
     logger.info("Migracion M131: creado indice unico de users.handle.")
+
+
+def _migrate_users_presence_column() -> None:
+    """Anade ``users.last_seen_at`` a una base ya creada. Idempotente.
+
+    Nace en ``NULL``: ninguna cuenta existente se declara en linea por el mero
+    hecho de migrar. La primera peticion autenticada escribira su marca.
+    """
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    if "users" not in inspector.get_table_names():
+        return
+
+    existing = {col["name"] for col in inspector.get_columns("users")}
+    if "last_seen_at" not in existing:
+        with _engine.begin() as conn:
+            conn.execute(text("ALTER TABLE users ADD COLUMN last_seen_at DATETIME"))
+        logger.info("Presencia: anadida columna users.last_seen_at")
 
 
 #: Columnas de la publicacion (M90) que se anaden a ``social_posts``.

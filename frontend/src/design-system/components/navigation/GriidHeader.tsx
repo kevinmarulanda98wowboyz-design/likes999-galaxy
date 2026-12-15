@@ -28,7 +28,7 @@ export type GriidHeaderProps = {
   className?: string;
 };
 
-const DEFAULT_LOGO = asset("griid-mark.png");
+const DEFAULT_LOGO = asset("griid-mark.png?v=20261215");
 const DEFAULT_AVATAR = asset("original/0ad60c3c7a48c1298434.jpg");
 
 export function GriidHeader({

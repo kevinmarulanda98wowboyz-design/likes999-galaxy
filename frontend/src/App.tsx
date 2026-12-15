@@ -160,7 +160,7 @@ function isPublicRoute(pathname: string) {
 function BootScreen() {
   return (
     <div className="boot-screen" role="status" aria-live="polite">
-      <img src="/v2/assets/stitch/griid-mark.png" alt="" />
+      <img src="/v2/assets/stitch/griid-mark.png?v=20261215" alt="" />
       <span>Comprobando tu sesión…</span>
     </div>
   );

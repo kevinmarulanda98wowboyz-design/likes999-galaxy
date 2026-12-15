@@ -17,7 +17,7 @@ export function AuthShell({ children, backTo, backLabel = "Volver" }: AuthShellP
     <div className={styles.page}>
       <aside className={styles.brandPanel} aria-label="GRIID">
         <div className={styles.brandTop}>
-          <img src={asset("griid-mark.png")} alt="" className={styles.brandLogo} />
+          <img src={asset("griid-mark.png?v=20261215")} alt="" className={styles.brandLogo} />
           <span className={styles.brandName}>GRIID<span>.online</span></span>
         </div>
         <div className={styles.brandCopy}>
@@ -35,7 +35,7 @@ export function AuthShell({ children, backTo, backLabel = "Volver" }: AuthShellP
       <main className={styles.formPanel}>
         <header className={styles.topbar}>
           <Link to="/" className={styles.mobileBrand} aria-label="Volver al inicio de GRIID">
-            <img src={asset("griid-mark.png")} alt="" />
+            <img src={asset("griid-mark.png?v=20261215")} alt="" />
             <span>GRIID<span>.online</span></span>
           </Link>
           <span className={styles.language}>ES LATAM</span>

@@ -28,6 +28,8 @@ import {
   GriidSearchBar,
   GriidSkeleton
 } from "../../design-system";
+import { EmojiPicker } from "./EmojiPicker";
+import { insertEmoji } from "./emoji";
 import styles from "./MessagesPage.module.css";
 
 type ConversationFilter = "all" | "unread";
@@ -173,22 +175,70 @@ function Composer({
   busy: boolean;
   placeholder: string;
 }) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+
+  useEffect(() => {
+    if (!emojiOpen) return;
+    const closeOnOutside = (event: PointerEvent) => {
+      if (!formRef.current?.contains(event.target as Node)) setEmojiOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setEmojiOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [emojiOpen]);
+
+  const addEmoji = (emoji: string) => {
+    const input = inputRef.current;
+    const next = insertEmoji(value, emoji, input?.selectionStart ?? value.length, input?.selectionEnd ?? value.length);
+    onChange(next.value);
+    requestAnimationFrame(() => {
+      input?.focus();
+      input?.setSelectionRange(next.caret, next.caret);
+    });
+  };
+
+  const submit = () => {
+    setEmojiOpen(false);
+    onSubmit();
+  };
+
   return (
     <form
+      ref={formRef}
       className={styles.composer}
       onSubmit={(event) => {
         event.preventDefault();
-        onSubmit();
+        submit();
       }}
     >
+      {emojiOpen ? <EmojiPicker onPick={addEmoji} onClose={() => setEmojiOpen(false)} /> : null}
+      <button
+        type="button"
+        className={styles.emojiButton}
+        aria-label={emojiOpen ? "Cerrar emojis" : "Abrir emojis"}
+        aria-expanded={emojiOpen}
+        aria-controls={emojiOpen ? "chat-emoji-picker" : undefined}
+        onClick={() => setEmojiOpen((open) => !open)}
+      >
+        <Icon name={emojiOpen ? "close" : "mood"} size={22} />
+      </button>
       <textarea
+        ref={inputRef}
         className={styles.composerInput}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
-            onSubmit();
+            submit();
           }
         }}
         placeholder={placeholder}

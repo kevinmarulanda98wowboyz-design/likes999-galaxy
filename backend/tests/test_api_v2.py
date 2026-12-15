@@ -104,6 +104,33 @@ def test_story_chat_and_notifications(client):
     assert any(item["kind"] == "mensaje" for item in notices)
 
 
+def test_chat_accepts_emoji_messages(client):
+    first = _register(client, "emoji-first@example.com", "Emoji Uno")
+    second = _register(client, "emoji-second@example.com", "Emoji Dos")
+
+    client.cookies.clear()
+    first = client.post(
+        "/api/v2/auth/login",
+        json={"email": "emoji-first@example.com", "password": "clave-segura-123"},
+    ).json()
+    conversation_id = client.post(
+        "/api/v2/conversations",
+        json={"user_id": second["user"]["id"]},
+        headers=_headers(first["csrf"]),
+    ).json()["conversation"]["id"]
+
+    body = "Buenas 🔥🎮👑"
+    sent = client.post(
+        f"/api/v2/conversations/{conversation_id}/messages",
+        json={"body": body},
+        headers=_headers(first["csrf"]),
+    )
+    assert sent.status_code == 201, sent.text
+    assert sent.json()["message"]["body"] == body
+    thread = client.get(f"/api/v2/conversations/{conversation_id}/messages").json()
+    assert thread["items"][0]["body"] == body
+
+
 def test_chat_search_read_state_and_access_control(client):
     first = _register(client, "chat-reader@example.com", "Reader")
     second = _register(client, "chat-peer@example.com", "Peer")

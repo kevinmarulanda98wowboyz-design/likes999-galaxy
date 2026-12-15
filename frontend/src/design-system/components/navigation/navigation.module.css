@@ -199,16 +199,11 @@
 .notificationAction {
   color: #d7ad55;
   border-radius: 50%;
-  transition: background-color 140ms ease, color 140ms ease, transform 120ms ease;
 }
 
 .notificationAction:hover {
-  color: #ffe2a0;
-  background: rgba(215, 173, 85, 0.1);
-}
-
-.notificationAction:active {
-  transform: scale(0.94);
+  background: transparent;
+  color: #d7ad55;
 }
 
 .action:focus-visible,

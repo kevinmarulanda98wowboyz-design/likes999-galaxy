@@ -1873,6 +1873,9 @@ class ChatMessage(Base):
     body: Mapped[str] = mapped_column(String(2000), default="")
     audio_url: Mapped[str] = mapped_column(String(255), default="")
     audio_duration_ms: Mapped[int] = mapped_column(Integer, default=0)
+    #: Mensaje citado dentro de la misma conversacion. La integridad se valida
+    #: en la API; no se usa FK para no reconstruir la tabla en cada migracion.
+    reply_to_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, index=True
     )
@@ -2210,6 +2213,8 @@ class SpaceMessage(Base):
     body: Mapped[str] = mapped_column(String(2000), default="")
     audio_url: Mapped[str] = mapped_column(String(255), default="")
     audio_duration_ms: Mapped[int] = mapped_column(Integer, default=0)
+    #: Mensaje citado dentro del mismo espacio. Validado por la API.
+    reply_to_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, index=True
     )
@@ -2528,6 +2533,7 @@ def _apply_lightweight_migrations() -> None:
     _migrate_users_presence_column()
     _migrate_conversation_participants_delivery_column()
     _migrate_chat_voice_columns()
+    _migrate_chat_reply_columns()
     _migrate_social_posts_columns()
     _migrate_post_likes_columns()
     _migrate_post_media_columns()
@@ -2838,6 +2844,32 @@ def _migrate_chat_voice_columns() -> None:
             continue
         existing = {col["name"] for col in inspector.get_columns(table)}
         for column, ddl in _CHAT_VOICE_COLUMNS.items():
+            if column not in existing:
+                with _engine.begin() as conn:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+                logger.info("Chat: anadida columna %s.%s", table, column)
+
+
+_CHAT_REPLY_COLUMNS: dict[str, str] = {
+    "reply_to_id": "INTEGER",
+}
+
+
+def _migrate_chat_reply_columns() -> None:
+    """Anade la cita de mensajes a los dos chats. Idempotente.
+
+    Los mensajes anteriores quedan sin cita (``NULL``): no se inventa una
+    respuesta que nadie escribio.
+    """
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    tables = set(inspector.get_table_names())
+    for table in ("chat_messages", "space_messages"):
+        if table not in tables:
+            continue
+        existing = {col["name"] for col in inspector.get_columns(table)}
+        for column, ddl in _CHAT_REPLY_COLUMNS.items():
             if column not in existing:
                 with _engine.begin() as conn:
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))

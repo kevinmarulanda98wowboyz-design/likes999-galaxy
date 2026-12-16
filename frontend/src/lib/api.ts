@@ -311,6 +311,15 @@ export type Conversation = {
   updated_at: string;
 };
 
+export type MessageReply = {
+  id: number;
+  body: string;
+  audio_url?: string;
+  audio_duration_ms?: number;
+  sender_id: number;
+  sender?: Partial<User> & { display_name?: string; displayName?: string };
+};
+
 export type ChatMessage = {
   id: number;
   body: string;
@@ -321,6 +330,7 @@ export type ChatMessage = {
   delivered?: boolean;
   read?: boolean;
   created_at: string;
+  reply_to?: MessageReply | null;
   pending?: boolean;
   failed?: boolean;
 };
@@ -561,6 +571,7 @@ export type SpaceMessage = {
   sender_id: number;
   mine: boolean;
   created_at: string;
+  reply_to?: MessageReply | null;
   sender: Partial<User> & { display_name?: string; displayName?: string; avatarUrl?: string };
 };
 
@@ -1379,13 +1390,19 @@ export const api = {
   spacePosts: (id: number) => apiRequest<{ items: SpacePost[] }>(`/spaces/${id}/posts`),
   createSpacePost: (id: number, body: string, mediaUrl = "") => apiRequest<{ post: SpacePost }>(`/spaces/${id}/posts`, json({ body, media_url: mediaUrl })),
   spaceMessages: (id: number) => apiRequest<{ space: Space; items: SpaceMessage[] }>(`/spaces/${id}/messages`),
-  sendSpaceMessage: (id: number, body: string, audio?: { url: string; durationMs: number }) =>
+  sendSpaceMessage: (
+    id: number,
+    body: string,
+    audio?: { url: string; durationMs: number },
+    replyToId?: number
+  ) =>
     apiRequest<{ message: SpaceMessage }>(
       `/spaces/${id}/messages`,
       json({
         body,
         audio_url: audio?.url || "",
-        audio_duration_ms: audio?.durationMs || 0
+        audio_duration_ms: audio?.durationMs || 0,
+        reply_to_id: replyToId ?? null
       })
     ),
   readSpace: (id: number) => apiRequest<{ ok: boolean }>(`/spaces/${id}/read`, { method: "POST" }),
@@ -1416,13 +1433,19 @@ export const api = {
   },
   startConversation: (userId: number) => apiRequest<{ conversation: Conversation }>("/conversations", json({ user_id: userId })),
   messages: (id: number) => apiRequest<{ conversation: Conversation; items: ChatMessage[] }>(`/conversations/${id}/messages`),
-  sendMessage: (id: number, body: string, audio?: { url: string; durationMs: number }) =>
+  sendMessage: (
+    id: number,
+    body: string,
+    audio?: { url: string; durationMs: number },
+    replyToId?: number
+  ) =>
     apiRequest<{ message: ChatMessage }>(
       `/conversations/${id}/messages`,
       json({
         body,
         audio_url: audio?.url || "",
-        audio_duration_ms: audio?.durationMs || 0
+        audio_duration_ms: audio?.durationMs || 0,
+        reply_to_id: replyToId ?? null
       })
     ),
   readConversation: (id: number) => apiRequest<{ ok: boolean }>(`/conversations/${id}/read`, { method: "POST" }),

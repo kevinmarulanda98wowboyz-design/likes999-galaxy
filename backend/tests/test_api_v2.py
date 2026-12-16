@@ -242,6 +242,126 @@ def test_space_chat_accepts_voice_note(client):
     assert thread["items"][0]["audio_url"] == url
 
 
+def test_chat_message_can_reply_to_another(client):
+    first = _register(client, "reply-first@example.com", "Reply Uno")
+    second = _register(client, "reply-second@example.com", "Reply Dos")
+
+    client.cookies.clear()
+    first = client.post(
+        "/api/v2/auth/login",
+        json={"email": "reply-first@example.com", "password": "clave-segura-123"},
+    ).json()
+    conversation_id = client.post(
+        "/api/v2/conversations",
+        json={"user_id": second["user"]["id"]},
+        headers=_headers(first["csrf"]),
+    ).json()["conversation"]["id"]
+
+    original = client.post(
+        f"/api/v2/conversations/{conversation_id}/messages",
+        json={"body": "Mensaje original"},
+        headers=_headers(first["csrf"]),
+    )
+    assert original.status_code == 201, original.text
+    original_id = original.json()["message"]["id"]
+
+    reply = client.post(
+        f"/api/v2/conversations/{conversation_id}/messages",
+        json={"body": "Respuesta citada", "reply_to_id": original_id},
+        headers=_headers(first["csrf"]),
+    )
+    assert reply.status_code == 201, reply.text
+    quoted = reply.json()["message"]["reply_to"]
+    assert quoted["id"] == original_id
+    assert quoted["body"] == "Mensaje original"
+    assert quoted["sender_id"] == first["user"]["id"]
+    assert quoted["sender"]["display_name"] == "Reply Uno"
+
+    thread = client.get(f"/api/v2/conversations/{conversation_id}/messages").json()
+    item = next(message for message in thread["items"] if message["id"] == reply.json()["message"]["id"])
+    assert item["reply_to"]["id"] == original_id
+
+    invalid = client.post(
+        f"/api/v2/conversations/{conversation_id}/messages",
+        json={"body": "Cita rota", "reply_to_id": 999999},
+        headers=_headers(first["csrf"]),
+    )
+    assert invalid.status_code == 422
+    assert invalid.json()["detail"]["code"] == "respuesta_invalida"
+
+    third = _register(client, "reply-third@example.com", "Reply Tres")
+    client.cookies.clear()
+    first = client.post(
+        "/api/v2/auth/login",
+        json={"email": "reply-first@example.com", "password": "clave-segura-123"},
+    ).json()
+    other_conversation = client.post(
+        "/api/v2/conversations",
+        json={"user_id": third["user"]["id"]},
+        headers=_headers(first["csrf"]),
+    ).json()["conversation"]["id"]
+    foreign = client.post(
+        f"/api/v2/conversations/{other_conversation}/messages",
+        json={"body": "Mensaje de otro chat"},
+        headers=_headers(first["csrf"]),
+    ).json()["message"]["id"]
+    cross = client.post(
+        f"/api/v2/conversations/{conversation_id}/messages",
+        json={"body": "Cita ajena", "reply_to_id": foreign},
+        headers=_headers(first["csrf"]),
+    )
+    assert cross.status_code == 422
+    assert cross.json()["detail"]["code"] == "respuesta_invalida"
+
+
+def test_space_message_can_reply_to_another(client):
+    owner = _register(client, "reply-space@example.com", "Reply Clan")
+    space = client.post(
+        "/api/v2/spaces",
+        json={
+            "kind": "group",
+            "name": "Citas del grupo",
+            "description": "Respuestas.",
+            "visibility": "public",
+            "join_mode": "open",
+        },
+        headers=_headers(owner["csrf"]),
+    )
+    assert space.status_code == 201, space.text
+    space_id = space.json()["space"]["id"]
+
+    original = client.post(
+        f"/api/v2/spaces/{space_id}/messages",
+        json={"body": "Mensaje del grupo"},
+        headers=_headers(owner["csrf"]),
+    )
+    assert original.status_code == 201, original.text
+    original_id = original.json()["message"]["id"]
+
+    reply = client.post(
+        f"/api/v2/spaces/{space_id}/messages",
+        json={"body": "Respuesta del grupo", "reply_to_id": original_id},
+        headers=_headers(owner["csrf"]),
+    )
+    assert reply.status_code == 201, reply.text
+    quoted = reply.json()["message"]["reply_to"]
+    assert quoted["id"] == original_id
+    assert quoted["body"] == "Mensaje del grupo"
+    assert quoted["sender"]["display_name"] == "Reply Clan"
+
+    thread = client.get(f"/api/v2/spaces/{space_id}/messages").json()
+    item = next(message for message in thread["items"] if message["id"] == reply.json()["message"]["id"])
+    assert item["reply_to"]["id"] == original_id
+
+    invalid = client.post(
+        f"/api/v2/spaces/{space_id}/messages",
+        json={"body": "Cita rota", "reply_to_id": 999999},
+        headers=_headers(owner["csrf"]),
+    )
+    assert invalid.status_code == 422
+    assert invalid.json()["detail"]["code"] == "respuesta_invalida"
+
+
 def test_chat_search_read_state_and_access_control(client):
     first = _register(client, "chat-reader@example.com", "Reader")
     second = _register(client, "chat-peer@example.com", "Peer")

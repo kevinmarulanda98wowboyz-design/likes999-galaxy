@@ -7,6 +7,7 @@ import {
   relative,
   type ChatMessage,
   type Conversation,
+  type MessageReply,
   type Space,
   type SpaceMember,
   type SpaceMessage
@@ -30,6 +31,12 @@ import {
 } from "../../design-system";
 import { EmojiPicker } from "./EmojiPicker";
 import { insertEmoji } from "./emoji";
+import {
+  REPLY_SWIPE_THRESHOLD,
+  clampSwipeOffset,
+  replyAuthor,
+  replyPreview
+} from "./reply";
 import { formatVoiceTime } from "./voice";
 import { useVoiceRecorder, VoiceNotePlayer } from "./VoiceNote";
 import styles from "./MessagesPage.module.css";
@@ -116,16 +123,149 @@ function ConversationRow({ conversation, active }: { conversation: Conversation;
   );
 }
 
+type SwipeHandlers = {
+  onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => void;
+  onPointerMove: (event: React.PointerEvent<HTMLDivElement>) => void;
+  onPointerUp: (event: React.PointerEvent<HTMLDivElement>) => void;
+  onPointerCancel: (event: React.PointerEvent<HTMLDivElement>) => void;
+};
+
+function useReplySwipe(onReply: () => void) {
+  const [offset, setOffset] = useState(0);
+  const [swiping, setSwiping] = useState(false);
+  const offsetRef = useRef(0);
+  const startRef = useRef<{ x: number; y: number; active: boolean; pointerId: number } | null>(null);
+
+  const update = (value: number) => {
+    offsetRef.current = value;
+    setOffset(value);
+  };
+
+  const reset = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    startRef.current = null;
+    setSwiping(false);
+    update(0);
+  };
+
+  const handlers: SwipeHandlers = {
+    onPointerDown(event) {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      if ((event.target as HTMLElement).closest("a, button, audio, input, textarea, select")) return;
+      startRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        active: false,
+        pointerId: event.pointerId
+      };
+    },
+    onPointerMove(event) {
+      const start = startRef.current;
+      if (!start || start.pointerId !== event.pointerId) return;
+      const dx = event.clientX - start.x;
+      const dy = event.clientY - start.y;
+      if (!start.active) {
+        if (Math.abs(dx) < 8 || Math.abs(dy) > Math.abs(dx)) return;
+        if (dx < 0) {
+          startRef.current = null;
+          return;
+        }
+        start.active = true;
+        setSwiping(true);
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }
+      event.preventDefault();
+      update(clampSwipeOffset(dx));
+    },
+    onPointerUp(event) {
+      const start = startRef.current;
+      if (!start || start.pointerId !== event.pointerId) return;
+      const shouldReply = start.active && offsetRef.current >= REPLY_SWIPE_THRESHOLD;
+      reset(event);
+      if (shouldReply) {
+        onReply();
+        navigator.vibrate?.(8);
+      }
+    },
+    onPointerCancel(event) {
+      reset(event);
+    }
+  };
+
+  return { offset, swiping, handlers };
+}
+
+function SwipeReply({
+  messageId,
+  onReply,
+  children
+}: {
+  messageId: number;
+  onReply: () => void;
+  children: (state: { offset: number; swiping: boolean; handlers: SwipeHandlers }) => React.ReactNode;
+}) {
+  const swipe = useReplySwipe(onReply);
+  return (
+    <div className={styles.swipeShell} data-message-id={messageId}>
+      <span
+        className={styles.swipeReplyIcon}
+        style={{ opacity: Math.min(1, swipe.offset / REPLY_SWIPE_THRESHOLD) }}
+        aria-hidden="true"
+      >
+        <Icon name="reply" size={18} />
+      </span>
+      {children(swipe)}
+    </div>
+  );
+}
+
+function QuotedMessage({
+  reply,
+  viewerId,
+  fallbackAuthor,
+  onJump
+}: {
+  reply: MessageReply;
+  viewerId?: number;
+  fallbackAuthor: string;
+  onJump: (messageId: number) => void;
+}) {
+  const author = replyAuthor(reply, viewerId, fallbackAuthor);
+  return (
+    <button
+      type="button"
+      className={styles.quoted}
+      onClick={(event) => {
+        event.stopPropagation();
+        onJump(reply.id);
+      }}
+      aria-label={`Ir al mensaje de ${author}`}
+    >
+      <span className={styles.quotedAuthor}>{author}</span>
+      <span className={styles.quotedText}>{replyPreview(reply)}</span>
+    </button>
+  );
+}
+
 function MessageBubble({
   message,
   peer,
+  viewerId,
+  onReply,
+  onJumpToMessage,
   onRetry
 }: {
   message: ChatMessage;
   peer: Conversation["other"];
+  viewerId?: number;
+  onReply: (message: ChatMessage) => void;
+  onJumpToMessage: (messageId: number) => void;
   onRetry: (message: ChatMessage) => void;
 }) {
   const mine = message.mine;
+  const canReply = !message.pending && !message.failed && message.id > 0;
   const receipt = message.read ? "read" : message.delivered ? "delivered" : "sent";
   const receiptLabel = receipt === "read" ? "Visto" : receipt === "delivered" ? "Entregado" : "Enviado";
   return (
@@ -133,39 +273,66 @@ function MessageBubble({
       {!mine ? <GriidAvatar src={avatarFor(peer)} alt="" size={30} ring="muted" online={peer.is_online} profileId={peer.id} /> : null}
       <div className={styles.messageColumn}>
         {!mine ? <span className={styles.sender}><ProfileTap userId={peer.id} label={`Abrir perfil de ${personName(peer)}`}>{personName(peer)}</ProfileTap>{peer.is_verified ? <VerifiedMark size={12} /> : null}</span> : null}
-        <div className={`${styles.bubble} ${mine ? styles.bubbleMine : ""} ${message.failed ? styles.bubbleFailed : ""}`.trim()}>
-          {message.audio_url ? (
-            <VoiceNotePlayer
-              url={message.audio_url}
-              durationMs={message.audio_duration_ms || 0}
-              mine={mine}
-            />
-          ) : null}
-          {message.body ? <p>{message.body}</p> : null}
-          <span className={styles.bubbleMeta} aria-live="polite">
-            <span className={styles.time}>{timeLabel(message.created_at)}</span>
-            {mine && message.pending ? <span className={styles.messageStatus}>Enviando…</span> : null}
-            {mine && message.failed ? (
-              <button type="button" className={styles.retry} onClick={() => onRetry(message)}>
-                No enviado · Reintentar
-              </button>
-            ) : null}
-            {mine && !message.pending && !message.failed ? (
-              <Icon
-                name={receipt === "sent" ? "done" : "done_all"}
-                size={15}
-                className={`${styles.readMark} ${
-                  receipt === "read"
-                    ? styles.readMarkRead
-                    : receipt === "delivered"
-                      ? styles.readMarkDelivered
-                      : styles.readMarkSent
-                }`.trim()}
-                label={receiptLabel}
-              />
-            ) : null}
-          </span>
-        </div>
+        <SwipeReply messageId={message.id} onReply={() => { if (canReply) onReply(message); }}>
+          {({ offset, swiping, handlers }) => (
+            <div
+              className={`${styles.bubble} ${mine ? styles.bubbleMine : ""} ${message.failed ? styles.bubbleFailed : ""} ${swiping ? styles.bubbleSwiping : ""}`.trim()}
+              style={{ transform: `translateX(${offset}px)` }}
+              {...handlers}
+            >
+              {message.reply_to ? (
+                <QuotedMessage
+                  reply={message.reply_to}
+                  viewerId={viewerId}
+                  fallbackAuthor={personName(peer)}
+                  onJump={onJumpToMessage}
+                />
+              ) : null}
+              {message.audio_url ? (
+                <VoiceNotePlayer
+                  url={message.audio_url}
+                  durationMs={message.audio_duration_ms || 0}
+                  mine={mine}
+                />
+              ) : null}
+              {message.body ? <p>{message.body}</p> : null}
+              <span className={styles.bubbleMeta} aria-live="polite">
+                {canReply ? (
+                  <button
+                    type="button"
+                    className={styles.replyButton}
+                    onClick={() => onReply(message)}
+                    aria-label="Responder mensaje"
+                    title="Responder"
+                  >
+                    <Icon name="reply" size={14} />
+                  </button>
+                ) : null}
+                <span className={styles.time}>{timeLabel(message.created_at)}</span>
+                {mine && message.pending ? <span className={styles.messageStatus}>Enviando…</span> : null}
+                {mine && message.failed ? (
+                  <button type="button" className={styles.retry} onClick={() => onRetry(message)}>
+                    No enviado · Reintentar
+                  </button>
+                ) : null}
+                {mine && !message.pending && !message.failed ? (
+                  <Icon
+                    name={receipt === "sent" ? "done" : "done_all"}
+                    size={15}
+                    className={`${styles.readMark} ${
+                      receipt === "read"
+                        ? styles.readMarkRead
+                        : receipt === "delivered"
+                          ? styles.readMarkDelivered
+                          : styles.readMarkSent
+                    }`.trim()}
+                    label={receiptLabel}
+                  />
+                ) : null}
+              </span>
+            </div>
+          )}
+        </SwipeReply>
       </div>
     </div>
   );
@@ -177,6 +344,9 @@ function Composer({
   onSubmit,
   onVoice,
   onVoiceError,
+  replyTo,
+  replyAuthorName,
+  onCancelReply,
   busy,
   placeholder
 }: {
@@ -185,6 +355,9 @@ function Composer({
   onSubmit: () => void;
   onVoice: (blob: Blob, durationMs: number) => void | Promise<void>;
   onVoiceError: (message: string) => void;
+  replyTo: MessageReply | null;
+  replyAuthorName: string;
+  onCancelReply: () => void;
   busy: boolean;
   placeholder: string;
 }) {
@@ -193,6 +366,10 @@ function Composer({
   const [emojiOpen, setEmojiOpen] = useState(false);
   const recorder = useVoiceRecorder({ onSend: onVoice, onError: onVoiceError });
   const voiceActive = recorder.recording || recorder.uploading;
+
+  useEffect(() => {
+    if (replyTo) inputRef.current?.focus();
+  }, [replyTo?.id]);
 
   useEffect(() => {
     if (!emojiOpen) return;
@@ -241,94 +418,113 @@ function Composer({
       }}
     >
       {emojiOpen ? <EmojiPicker onPick={addEmoji} onClose={() => setEmojiOpen(false)} /> : null}
-      {voiceActive ? (
-        <div className={styles.voiceRecording} role="status" aria-live="polite">
-          {recorder.uploading ? (
-            <>
-              <span className={styles.voiceUploading}><Icon name="progress_activity" size={21} /></span>
-              <span className={styles.voiceTimer}>Enviando nota de voz…</span>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className={styles.voiceAction}
-                onClick={recorder.cancel}
-                aria-label="Cancelar nota de voz"
-              >
-                <Icon name="delete" size={21} />
-              </button>
-              <span className={styles.voiceDot} aria-hidden="true" />
-              <span className={styles.voiceTimer}>{formatVoiceTime(recorder.elapsedMs)}</span>
-              <span className={styles.voiceHint}>Grabando…</span>
-              <button
-                type="button"
-                className={styles.voiceSend}
-                onClick={recorder.send}
-                aria-label="Enviar nota de voz"
-              >
-                <Icon name="send" size={20} />
-              </button>
-            </>
-          )}
-        </div>
-      ) : (
-        <>
+      {replyTo ? (
+        <div className={styles.replyComposer} role="status" aria-live="polite">
+          <span className={styles.replyComposerIcon} aria-hidden="true"><Icon name="reply" size={17} /></span>
+          <span className={styles.replyComposerCopy}>
+            <strong>Respondiendo a {replyAuthorName}</strong>
+            <small>{replyPreview(replyTo)}</small>
+          </span>
           <button
             type="button"
-            className={styles.emojiButton}
-            aria-label={emojiOpen ? "Cerrar emojis" : "Abrir emojis"}
-            aria-expanded={emojiOpen}
-            aria-controls={emojiOpen ? "chat-emoji-picker" : undefined}
-            onClick={() => setEmojiOpen((open) => !open)}
+            className={styles.replyComposerClose}
+            onClick={onCancelReply}
+            aria-label="Cancelar respuesta"
           >
-            <Icon name={emojiOpen ? "close" : "mood"} size={22} />
+            <Icon name="close" size={18} />
           </button>
-          <textarea
-            ref={inputRef}
-            className={styles.composerInput}
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                submit();
-              }
-            }}
-            placeholder={placeholder}
-            maxLength={2000}
-            rows={1}
-            aria-label="Escribir mensaje"
-          />
-          {value.length >= 1700 ? (
-            <span className={styles.composerCounter} role="status" aria-live="polite">
-              {value.length}/2000
-            </span>
-          ) : null}
-          {value.trim() ? (
-            <GriidButton
-              type="submit"
-              size="sm"
-              iconOnly
-              loading={busy}
-              disabled={busy}
-              aria-label="Enviar mensaje"
-              icon={<Icon name="send" size={19} />}
-              className={styles.sendButton}
-            />
-          ) : (
+        </div>
+      ) : null}
+      <div className={styles.composerRow}>
+        {voiceActive ? (
+          <div className={styles.voiceRecording} role="status" aria-live="polite">
+            {recorder.uploading ? (
+              <>
+                <span className={styles.voiceUploading}><Icon name="progress_activity" size={21} /></span>
+                <span className={styles.voiceTimer}>Enviando nota de voz…</span>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className={styles.voiceAction}
+                  onClick={recorder.cancel}
+                  aria-label="Cancelar nota de voz"
+                >
+                  <Icon name="delete" size={21} />
+                </button>
+                <span className={styles.voiceDot} aria-hidden="true" />
+                <span className={styles.voiceTimer}>{formatVoiceTime(recorder.elapsedMs)}</span>
+                <span className={styles.voiceHint}>Grabando…</span>
+                <button
+                  type="button"
+                  className={styles.voiceSend}
+                  onClick={recorder.send}
+                  aria-label="Enviar nota de voz"
+                >
+                  <Icon name="send" size={20} />
+                </button>
+              </>
+            )}
+          </div>
+        ) : (
+          <>
             <button
               type="button"
-              className={styles.sendButton}
-              aria-label="Grabar nota de voz"
-              onClick={startRecording}
-              disabled={busy}
+              className={styles.emojiButton}
+              aria-label={emojiOpen ? "Cerrar emojis" : "Abrir emojis"}
+              aria-expanded={emojiOpen}
+              aria-controls={emojiOpen ? "chat-emoji-picker" : undefined}
+              onClick={() => setEmojiOpen((open) => !open)}
             >
-              <Icon name="mic" size={21} />
+              <Icon name={emojiOpen ? "close" : "mood"} size={22} />
             </button>
-          )}
-        </>
-      )}
+            <textarea
+              ref={inputRef}
+              className={styles.composerInput}
+              value={value}
+              onChange={(event) => onChange(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  submit();
+                }
+              }}
+              placeholder={placeholder}
+              maxLength={2000}
+              rows={1}
+              aria-label="Escribir mensaje"
+            />
+            {value.length >= 1700 ? (
+              <span className={styles.composerCounter} role="status" aria-live="polite">
+                {value.length}/2000
+              </span>
+            ) : null}
+            {value.trim() ? (
+              <GriidButton
+                type="submit"
+                size="sm"
+                iconOnly
+                loading={busy}
+                disabled={busy}
+                aria-label="Enviar mensaje"
+                icon={<Icon name="send" size={19} />}
+                className={styles.sendButton}
+              />
+            ) : (
+              <button
+                type="button"
+                className={styles.sendButton}
+                aria-label="Grabar nota de voz"
+                onClick={startRecording}
+                disabled={busy}
+              >
+                <Icon name="mic" size={21} />
+              </button>
+            )}
+          </>
+        )}
+      </div>
     </form>
   );
 }
@@ -344,6 +540,7 @@ export function MessagesPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filter, setFilter] = useState<ConversationFilter>("all");
   const [body, setBody] = useState("");
+  const [replyTo, setReplyTo] = useState<MessageReply | null>(null);
   const [sending, setSending] = useState(false);
   const [starting, setStarting] = useState(0);
   const [visible, setVisible] = useState(() => document.visibilityState !== "hidden");
@@ -373,6 +570,7 @@ export function MessagesPage() {
     }
     draftReady.current = false;
     setBody(draft);
+    setReplyTo(null);
   }, [conversationId]);
 
   useEffect(() => {
@@ -504,10 +702,19 @@ export function MessagesPage() {
     }
   };
 
+  const jumpToMessage = (messageId: number) => {
+    const element = document.querySelector<HTMLElement>(`[data-message-id="${messageId}"]`);
+    if (!element) return;
+    element.scrollIntoView({ behavior: "smooth", block: "center" });
+    element.classList.add(styles.messageFlash);
+    window.setTimeout(() => element.classList.remove(styles.messageFlash), 1200);
+  };
+
   const deliver = async (
     text: string,
     tempId = -Date.now(),
-    audio?: { url: string; durationMs: number }
+    audio?: { url: string; durationMs: number },
+    reply?: MessageReply | null
   ) => {
     if (!conversationId || sending) return;
     await queryClient.cancelQueries({ queryKey: ["conversation", conversationId] });
@@ -520,7 +727,8 @@ export function MessagesPage() {
       sender_id: user?.id ?? 0,
       mine: true,
       pending: true,
-      created_at: new Date().toISOString()
+      created_at: new Date().toISOString(),
+      reply_to: reply || null
     };
     queryClient.setQueryData<ThreadData>(["conversation", conversationId], (current) => {
       if (!current) return current;
@@ -533,7 +741,7 @@ export function MessagesPage() {
       };
     });
     try {
-      const result = await api.sendMessage(conversationId, text, audio);
+      const result = await api.sendMessage(conversationId, text, audio, reply?.id);
       queryClient.setQueryData<ThreadData>(["conversation", conversationId], (current) => {
         if (!current) return current;
         return {
@@ -578,18 +786,22 @@ export function MessagesPage() {
   const submit = () => {
     const text = body.trim();
     if (!conversationId || !text || sending) return;
+    const pendingReply = replyTo;
     setBody("");
-    void deliver(text);
+    setReplyTo(null);
+    void deliver(text, -Date.now(), undefined, pendingReply);
   };
 
   const sendVoice = async (blob: Blob, durationMs: number) => {
     if (!conversationId || sending) return;
     try {
       const uploaded = await api.uploadAudio(blob, durationMs);
+      const pendingReply = replyTo;
+      setReplyTo(null);
       await deliver("", -Date.now(), {
         url: uploaded.url,
         durationMs: uploaded.duration_ms || durationMs
-      });
+      }, pendingReply);
     } catch (reason) {
       push(errorMessage(reason, "No se pudo enviar la nota de voz."), "error");
     }
@@ -721,13 +933,17 @@ export function MessagesPage() {
                       key={message.id}
                       message={message}
                       peer={conversation.other}
+                      viewerId={user?.id}
+                      onReply={(selected) => setReplyTo(selected)}
+                      onJumpToMessage={jumpToMessage}
                       onRetry={(failed) =>
                         void deliver(
                           failed.body,
                           failed.id,
                           failed.audio_url
                             ? { url: failed.audio_url, durationMs: failed.audio_duration_ms || 0 }
-                            : undefined
+                            : undefined,
+                          failed.reply_to
                         )
                       }
                     />
@@ -743,6 +959,9 @@ export function MessagesPage() {
                   onSubmit={submit}
                   onVoice={sendVoice}
                   onVoiceError={(message) => push(message, "error")}
+                  replyTo={replyTo}
+                  replyAuthorName={replyTo ? replyAuthor(replyTo, user?.id, personName(conversation.other)) : ""}
+                  onCancelReply={() => setReplyTo(null)}
                   busy={sending}
                   placeholder={`Escribe a ${personName(conversation.other)}...`}
                 />
@@ -767,6 +986,7 @@ export function SpaceChatPage() {
   const queryClient = useQueryClient();
   const spaceId = Number(id) || 0;
   const [body, setBody] = useState("");
+  const [replyTo, setReplyTo] = useState<MessageReply | null>(null);
   const [sending, setSending] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
@@ -804,6 +1024,10 @@ export function SpaceChatPage() {
   const memberLabel = space ? `${space.member_count} ${space.member_count === 1 ? "miembro" : "miembros"}` : "Cargando grupo...";
 
   useEffect(() => {
+    setReplyTo(null);
+  }, [spaceId]);
+
+  useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [threadQuery.data?.items.length]);
 
@@ -820,6 +1044,7 @@ export function SpaceChatPage() {
 
   const startChatSwipe = (event: React.TouchEvent<HTMLDivElement>) => {
     if (infoOpen || event.touches.length !== 1) return;
+    if ((event.target as HTMLElement).closest("[data-message-id]")) return;
     const touch = event.touches[0];
     if (touch.clientX <= 28) chatSwipe.current = { x: touch.clientX, y: touch.clientY };
   };
@@ -846,17 +1071,27 @@ export function SpaceChatPage() {
     if (touch.clientX - start.x > 90 && Math.abs(touch.clientY - start.y) < 70) setInfoOpen(false);
   };
 
+  const jumpToMessage = (messageId: number) => {
+    const element = document.querySelector<HTMLElement>(`[data-message-id="${messageId}"]`);
+    if (!element) return;
+    element.scrollIntoView({ behavior: "smooth", block: "center" });
+    element.classList.add(styles.messageFlash);
+    window.setTimeout(() => element.classList.remove(styles.messageFlash), 1200);
+  };
+
   const submit = async () => {
     const text = body.trim();
     if (!spaceId || !text || sending) return;
+    const pendingReply = replyTo;
     setSending(true);
     try {
-      const result = await api.sendSpaceMessage(spaceId, text);
+      const result = await api.sendSpaceMessage(spaceId, text, undefined, pendingReply?.id);
       queryClient.setQueryData<SpaceThreadData>(["space", spaceId, "messages"], (current) => {
         if (!current) return current;
         return { ...current, items: [...current.items, result.message] };
       });
       setBody("");
+      setReplyTo(null);
       playMessageSound("sent");
       push("Mensaje enviado", "success");
     } catch (reason) {
@@ -869,17 +1104,19 @@ export function SpaceChatPage() {
 
   const sendVoice = async (blob: Blob, durationMs: number) => {
     if (!spaceId || sending) return;
+    const pendingReply = replyTo;
     setSending(true);
     try {
       const uploaded = await api.uploadAudio(blob, durationMs);
       const result = await api.sendSpaceMessage(spaceId, "", {
         url: uploaded.url,
         durationMs: uploaded.duration_ms || durationMs
-      });
+      }, pendingReply?.id);
       queryClient.setQueryData<SpaceThreadData>(["space", spaceId, "messages"], (current) => {
         if (!current) return current;
         return { ...current, items: [...current.items, result.message] };
       });
+      setReplyTo(null);
       playMessageSound("sent");
       push("Nota de voz enviada", "success");
     } catch (reason) {
@@ -943,17 +1180,44 @@ export function SpaceChatPage() {
                     {!message.mine ? <GriidAvatar src={avatarFor(message.sender)} alt="" size={28} ring="muted" online={message.sender.is_online} profileId={message.sender.id} /> : null}
                     <div className={styles.messageColumn}>
                       {!message.mine ? <span className={styles.sender}><ProfileTap userId={message.sender.id} label={`Abrir perfil de ${personName(message.sender)}`}>{personName(message.sender)}</ProfileTap>{message.sender.is_verified ? <VerifiedMark size={12} /> : null}</span> : null}
-                      <div className={`${styles.bubble} ${message.mine ? styles.bubbleMine : ""}`.trim()}>
-                        {message.audio_url ? (
-                          <VoiceNotePlayer
-                            url={message.audio_url}
-                            durationMs={message.audio_duration_ms || 0}
-                            mine={message.mine}
-                          />
-                        ) : null}
-                        {message.body ? <p>{message.body}</p> : null}
-                        <span className={styles.bubbleMeta}>{timeLabel(message.created_at)}</span>
-                      </div>
+                      <SwipeReply messageId={message.id} onReply={() => setReplyTo(message)}>
+                        {({ offset, swiping, handlers }) => (
+                          <div
+                            className={`${styles.bubble} ${message.mine ? styles.bubbleMine : ""} ${swiping ? styles.bubbleSwiping : ""}`.trim()}
+                            style={{ transform: `translateX(${offset}px)` }}
+                            {...handlers}
+                          >
+                            {message.reply_to ? (
+                              <QuotedMessage
+                                reply={message.reply_to}
+                                viewerId={user?.id}
+                                fallbackAuthor="Jugador"
+                                onJump={jumpToMessage}
+                              />
+                            ) : null}
+                            {message.audio_url ? (
+                              <VoiceNotePlayer
+                                url={message.audio_url}
+                                durationMs={message.audio_duration_ms || 0}
+                                mine={message.mine}
+                              />
+                            ) : null}
+                            {message.body ? <p>{message.body}</p> : null}
+                            <span className={styles.bubbleMeta}>
+                              <button
+                                type="button"
+                                className={styles.replyButton}
+                                onClick={() => setReplyTo(message)}
+                                aria-label="Responder mensaje"
+                                title="Responder"
+                              >
+                                <Icon name="reply" size={14} />
+                              </button>
+                              {timeLabel(message.created_at)}
+                            </span>
+                          </div>
+                        )}
+                      </SwipeReply>
                     </div>
                   </div>
                 )) : (
@@ -967,6 +1231,9 @@ export function SpaceChatPage() {
                 onSubmit={() => void submit()}
                 onVoice={sendVoice}
                 onVoiceError={(message) => push(message, "error")}
+                replyTo={replyTo}
+                replyAuthorName={replyTo ? replyAuthor(replyTo, user?.id, "Jugador") : ""}
+                onCancelReply={() => setReplyTo(null)}
                 busy={sending}
                 placeholder={`Escribe en ${space?.name || "el grupo"}...`}
               />

@@ -201,8 +201,8 @@ def test_apply_migrations_recupera_una_base_sellada_atrasada(tmp_path):
     assert "story_reactions" in tables
     assert "media_kind" in columns
     assert {"poster_url", "layers", "audio", "visibility", "views"} <= columns
-    assert {"audio_url", "audio_duration_ms"} <= chat_columns
-    assert {"audio_url", "audio_duration_ms"} <= space_columns
+    assert {"audio_url", "audio_duration_ms", "reply_to_id"} <= chat_columns
+    assert {"audio_url", "audio_duration_ms", "reply_to_id"} <= space_columns
     # La cabeza se calcula del grafo de revisiones: anadir una migracion nueva
     # no debe romper esta prueba (antes fijaba el SHA de M123 a mano).
     from alembic.script import ScriptDirectory

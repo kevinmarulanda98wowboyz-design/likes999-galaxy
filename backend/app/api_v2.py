@@ -751,6 +751,7 @@ class MessageIn(BaseModel):
     body: str = ""
     audio_url: str = ""
     audio_duration_ms: int = 0
+    reply_to_id: int | None = None
 
 
 class ConversationIn(BaseModel):
@@ -1124,6 +1125,88 @@ def _active_stories(session: Session, viewer: User | None, *, limit: int = 40) -
         .limit(max(1, min(int(limit), 100)))
     ).scalars()
     return [_story_card(session, story, viewer) for story in rows]
+
+
+def _reply_payload(session: Session, target: ChatMessage | SpaceMessage, sender_id: int) -> dict:
+    """Resumen de un mensaje citado, sin arrastrar el hilo completo."""
+    return {
+        "id": int(target.id),
+        "body": target.body or "",
+        "audio_url": target.audio_url or "",
+        "audio_duration_ms": int(target.audio_duration_ms or 0),
+        "sender_id": int(sender_id),
+        "sender": _actor_card(session, sender_id),
+    }
+
+
+def _chat_reply_target(
+    session: Session, conversation_id: int, raw_id: int | None
+) -> ChatMessage | None:
+    """Valida que la cita pertenezca a esta conversacion y siga visible."""
+    if not raw_id:
+        return None
+    target = session.get(ChatMessage, int(raw_id))
+    if (
+        target is None
+        or int(target.conversation_id) != int(conversation_id)
+        or target.deleted_at is not None
+    ):
+        raise _error(
+            "respuesta_invalida",
+            "El mensaje al que intentas responder ya no esta disponible en este chat.",
+            422,
+        )
+    return target
+
+
+def _space_reply_target(
+    session: Session, space_id: int, raw_id: int | None
+) -> SpaceMessage | None:
+    """Valida que la cita pertenezca a este espacio y siga visible."""
+    if not raw_id:
+        return None
+    target = session.get(SpaceMessage, int(raw_id))
+    if (
+        target is None
+        or int(target.space_id) != int(space_id)
+        or target.deleted_at is not None
+    ):
+        raise _error(
+            "respuesta_invalida",
+            "El mensaje al que intentas responder ya no esta disponible en este grupo.",
+            422,
+        )
+    return target
+
+
+def _chat_reply_payload(
+    session: Session, row: ChatMessage, target: ChatMessage | None = None
+) -> dict | None:
+    if not row.reply_to_id:
+        return None
+    quoted = target if target is not None else session.get(ChatMessage, int(row.reply_to_id))
+    if (
+        quoted is None
+        or quoted.deleted_at is not None
+        or int(quoted.conversation_id) != int(row.conversation_id)
+    ):
+        return None
+    return _reply_payload(session, quoted, int(quoted.sender_id))
+
+
+def _space_reply_payload(
+    session: Session, row: SpaceMessage, target: SpaceMessage | None = None
+) -> dict | None:
+    if not row.reply_to_id:
+        return None
+    quoted = target if target is not None else session.get(SpaceMessage, int(row.reply_to_id))
+    if (
+        quoted is None
+        or quoted.deleted_at is not None
+        or int(quoted.space_id) != int(row.space_id)
+    ):
+        return None
+    return _reply_payload(session, quoted, int(quoted.user_id))
 
 
 def _conversation_card(session: Session, conv: Conversation, viewer_id: int) -> dict:
@@ -4084,6 +4167,19 @@ def conversation_messages(
             return True
         return bool(other_delivered_at and created <= other_delivered_at)
 
+    reply_ids = {int(row.reply_to_id) for row in rows if row.reply_to_id}
+    quoted = {}
+    if reply_ids:
+        quoted = {
+            int(item.id): item
+            for item in session.execute(
+                select(ChatMessage).where(
+                    ChatMessage.id.in_(reply_ids),
+                    ChatMessage.conversation_id == conv.id,
+                )
+            ).scalars().all()
+        }
+
     return {
         "conversation": _conversation_card(session, conv, auth.user.id),
         "items": [
@@ -4097,6 +4193,9 @@ def conversation_messages(
                 "delivered": delivered(row),
                 "read": bool(other_read_at and _aware(row.created_at) <= other_read_at),
                 "created_at": _iso(row.created_at),
+                "reply_to": _chat_reply_payload(
+                    session, row, quoted.get(int(row.reply_to_id or 0))
+                ),
             }
             for row in rows
         ],
@@ -4119,12 +4218,14 @@ def send_message(
     )
     if not body and not audio_url:
         raise _error("vacio", "El mensaje no puede estar vacio.", 422)
+    reply_target = _chat_reply_target(session, conv.id, payload.reply_to_id)
     message = ChatMessage(
         conversation_id=conv.id,
         sender_id=auth.user.id,
         body=body,
         audio_url=audio_url,
         audio_duration_ms=audio_duration_ms,
+        reply_to_id=reply_target.id if reply_target else None,
         created_at=_utcnow(),
     )
     session.add(message)
@@ -4166,6 +4267,7 @@ def send_message(
             "delivered": delivered,
             "read": False,
             "created_at": _iso(message.created_at),
+            "reply_to": _chat_reply_payload(session, message, reply_target),
         },
     }
 
@@ -4280,6 +4382,7 @@ class SpaceMessageIn(BaseModel):
     body: str = ""
     audio_url: str = ""
     audio_duration_ms: int = 0
+    reply_to_id: int | None = None
 
 
 class SpaceJoinIn(BaseModel):
@@ -4420,7 +4523,12 @@ def _space_post_payload(session: Session, row: SpacePost) -> dict:
     }
 
 
-def _space_message_payload(session: Session, row: SpaceMessage, viewer_id: int | None) -> dict:
+def _space_message_payload(
+    session: Session,
+    row: SpaceMessage,
+    viewer_id: int | None,
+    quoted: SpaceMessage | None = None,
+) -> dict:
     return {
         "id": int(row.id),
         "body": row.body or "",
@@ -4430,6 +4538,7 @@ def _space_message_payload(session: Session, row: SpaceMessage, viewer_id: int |
         "mine": bool(viewer_id and int(row.user_id) == int(viewer_id)),
         "created_at": _iso(row.created_at),
         "sender": _actor_card(session, row.user_id),
+        "reply_to": _space_reply_payload(session, row, quoted),
     }
 
 
@@ -5275,9 +5384,26 @@ def space_messages(
     ).scalars().all()
     member.last_read_at = _utcnow()
     session.commit()
+    reply_ids = {int(row.reply_to_id) for row in rows if row.reply_to_id}
+    quoted = {}
+    if reply_ids:
+        quoted = {
+            int(item.id): item
+            for item in session.execute(
+                select(SpaceMessage).where(
+                    SpaceMessage.id.in_(reply_ids),
+                    SpaceMessage.space_id == space.id,
+                )
+            ).scalars().all()
+        }
     return {
         "space": _space_payload(session, space, auth.user.id, detail=False),
-        "items": [_space_message_payload(session, row, auth.user.id) for row in rows],
+        "items": [
+            _space_message_payload(
+                session, row, auth.user.id, quoted.get(int(row.reply_to_id or 0))
+            )
+            for row in rows
+        ],
     }
 
 
@@ -5298,19 +5424,25 @@ def send_space_message(
     )
     if not body and not audio_url:
         raise _error("vacio", "El mensaje no puede estar vacio.", 422)
+    reply_target = _space_reply_target(session, space.id, payload.reply_to_id)
     message = SpaceMessage(
         space_id=space.id,
         user_id=auth.user.id,
         body=body,
         audio_url=audio_url,
         audio_duration_ms=audio_duration_ms,
+        reply_to_id=reply_target.id if reply_target else None,
         created_at=_utcnow(),
     )
     session.add(message)
     member.last_read_at = _utcnow()
     _audit(session, actor_id=auth.user.id, action="space.message", target_type=space.kind, target_id=space.id)
     session.commit()
-    return {"message": _space_message_payload(session, message, auth.user.id)}
+    return {
+        "message": _space_message_payload(
+            session, message, auth.user.id, reply_target
+        )
+    }
 
 
 @router.post("/spaces/{space_id}/read")

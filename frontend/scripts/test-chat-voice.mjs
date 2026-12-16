@@ -38,8 +38,8 @@ test("el compositor ofrece micrófono cuando no hay texto y envía al detener", 
 test("las notas de voz se suben y se envían en ambos chats", () => {
   assert.match(api, /uploadAudio:/);
   assert.match(api, /\/uploads\/audio/);
-  assert.match(api, /sendMessage: \(id: number, body: string, audio\?:/);
-  assert.match(api, /sendSpaceMessage: \(id: number, body: string, audio\?:/);
+  assert.match(api, /sendMessage: \(\s*id: number,\s*body: string,\s*audio\?:/);
+  assert.match(api, /sendSpaceMessage: \(\s*id: number,\s*body: string,\s*audio\?:/);
   assert.match(page, /api\.uploadAudio\(blob, durationMs\)/);
   assert.match(page, /api\.sendSpaceMessage\(spaceId, "", \{/);
 });

@@ -36,6 +36,7 @@ from fastapi import Body, Depends, FastAPI, File, Form, HTTPException, Query, Re
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -2788,11 +2789,10 @@ async def feed_upload_clip(
     file: UploadFile = File(...),
     session: Session = Depends(get_session),
 ) -> Response:
-    """Sube un clip de video corto y devuelve su URL publica.
+    """Sube un clip de video y devuelve su URL publica.
 
-    Igual que la imagen, el tipo se decide por los bytes. La duracion de 30 s la
-    valida el cliente (el servidor no decodifica el contenedor); aqui se acota lo
-    que el servidor si controla: tamano y formato. Ver :mod:`app.uploads`.
+    Igual que la imagen, el tipo se decide por los bytes. El cargador mide la
+    duracion con ffprobe y recodifica los clips grandes. Ver :mod:`app.uploads`.
     """
     limited = _public_limit(request, write=True)
     if limited is not None:
@@ -2806,8 +2806,11 @@ async def feed_upload_clip(
 
     data = await file.read()
     try:
-        url = uploads.store_video(
-            data, raw_name=file.filename or "", upload_dir=_UPLOADS_DIR
+        url = await run_in_threadpool(
+            uploads.store_video,
+            data,
+            raw_name=file.filename or "",
+            upload_dir=_UPLOADS_DIR,
         )
     except uploads.StorageError:
         return JSONResponse(

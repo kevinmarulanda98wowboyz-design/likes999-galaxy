@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { api, avatarFor, type Post } from "../../lib/api";
 import { useSession } from "../../lib/session";
@@ -6,6 +6,13 @@ import { useToast } from "../../lib/toast";
 import { GriidAppShell, GriidAvatar } from "../../design-system";
 import { Icon } from "../../components/foundation/Icon";
 import { MusicSheet, type MusicSelection } from "../../features/music/MusicSheet";
+import {
+  checkVideoFile,
+  MAX_VIDEO_BYTES,
+  MAX_VIDEO_SECONDS,
+  MEDIA_WITH_VIDEO_ACCEPT,
+  VIDEO_ACCEPT
+} from "../../features/media/video";
 import { blurhashFromFile } from "../../features/photo-viewer/blurhash";
 import {
   addFiles,
@@ -21,7 +28,7 @@ import styles from "./Create.module.css";
 type Mode = "post" | "clip";
 
 const MODES: Array<{ id: Mode; label: string; icon: string; hint: string }> = [
-  { id: "post", label: "Publicación", icon: "photo_library", hint: "Texto, fotos y contexto de juego" },
+  { id: "post", label: "Publicación", icon: "photo_library", hint: "Texto, fotos o video y contexto de juego" },
   { id: "clip", label: "Video", icon: "videocam", hint: "Clip corto con portada opcional" }
 ];
 
@@ -74,6 +81,7 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
   const [audience, setAudience] = useState<"public" | "profile">("public");
   const [photos, setPhotos] = useState<GalleryItem[]>([]);
   const [clip, setClip] = useState<File | null>(null);
+  const [clipSeconds, setClipSeconds] = useState<number | null>(null);
   const [poster, setPoster] = useState<File | null>(null);
   const [music, setMusic] = useState<MusicSelection | null>(null);
   const [musicOpen, setMusicOpen] = useState(false);
@@ -108,8 +116,46 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
     setStep(1);
     setPhotos([]);
     setClip(null);
+    setClipSeconds(null);
     setPoster(null);
     setMusic(null);
+  };
+
+  const chooseClip = async (next: File | null) => {
+    if (!next) {
+      setClip(null);
+      setClipSeconds(null);
+      return;
+    }
+    const check = await checkVideoFile(next);
+    if (!check.ok) {
+      push(check.message, "error");
+      return;
+    }
+    setClip(next);
+    setClipSeconds(check.seconds);
+  };
+
+  const chooseGallery = async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = "";
+    if (!files.length) return;
+    const video = files.find((item) => item.type.startsWith("video/"));
+    if (video) {
+      if (files.length > 1) push("Elige el vídeo solo, sin fotos.", "info");
+      const check = await checkVideoFile(video);
+      if (!check.ok) {
+        push(check.message, "error");
+        return;
+      }
+      setMode("clip");
+      setStep(2);
+      setPhotos([]);
+      setClip(video);
+      setClipSeconds(check.seconds);
+      return;
+    }
+    setPhotos((current) => addFiles(current, files));
   };
 
   const publish = async () => {
@@ -128,7 +174,8 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
 
       if (mode === "clip") {
         if (!clip) throw new Error("Selecciona un video para publicar.");
-        if (clip.size > 60 * 1024 * 1024) throw new Error("El clip supera los 60 MB permitidos.");
+        const check = await checkVideoFile(clip);
+        if (!check.ok) throw new Error(check.message);
         if (!rights) throw new Error("Declara que tienes autorizacion para usar el video y su musica.");
         const clip_url = (await api.uploadVideo(clip)).url;
         const clip_poster_url = poster ? (await api.uploadImage(poster)).url : "";
@@ -136,6 +183,7 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
           body: body.trim(),
           clip_url,
           clip_poster_url,
+          clip_seconds: clipSeconds ?? check.seconds ?? 0,
           allow_feed_publish: audience === "public",
           music: musicPayload,
           rights_declared: true
@@ -207,6 +255,7 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
                   setBody("");
                   setPhotos([]);
                   setClip(null);
+                  setClipSeconds(null);
                   setPoster(null);
                   setMusic(null);
                   setStep(1);
@@ -291,7 +340,7 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
             <div className={styles.quickRow}>
               <button type="button" className={styles.quickAction} onClick={() => setStep(2)}>
                 <Icon name={isVideo ? "video_call" : "add_photo_alternate"} size={18} />
-                {isVideo ? "Elegir video" : "Añadir fotos"}
+                {isVideo ? "Elegir video" : "Añadir fotos o video"}
                 {photos.length ? <span className={styles.quickBadge}>{photos.length}</span> : null}
               </button>
               <button type="button" className={styles.quickAction} onClick={() => setMusicOpen(true)}>
@@ -331,15 +380,13 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
             <input
               ref={galleryInput}
               type="file"
-              accept={isVideo ? "video/mp4,video/webm" : "image/png,image/jpeg,image/webp,image/gif"}
+              accept={isVideo ? VIDEO_ACCEPT : MEDIA_WITH_VIDEO_ACCEPT}
               multiple={!isVideo}
               hidden
               data-testid="gallery-input"
               onChange={(event) => {
-                const files = Array.from(event.target.files || []);
-                if (isVideo) setClip(files[0] || null);
-                else setPhotos((current) => addFiles(current, files));
-                event.target.value = "";
+                if (isVideo) void chooseClip(event.target.files?.[0] || null);
+                else void chooseGallery(event);
               }}
             />
 
@@ -352,7 +399,7 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
                     <div className={styles.dropCopy}>
                       <span className={styles.dropIcon}><Icon name="video_call" size={30} filled /></span>
                       <strong>Elegir video del dispositivo</strong>
-                      <small>MP4 o WebM · hasta 60 s · 60 MB · vertical 9:16 recomendado</small>
+                      <small>{`MP4/MOV o WebM · hasta ${MAX_VIDEO_SECONDS / 60} min · ${MAX_VIDEO_BYTES / 1024 / 1024} MB · vertical 9:16 recomendado`}</small>
                     </div>
                   )}
                 </div>
@@ -366,9 +413,9 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
                   <input
                     ref={clipInput}
                     type="file"
-                    accept="video/mp4,video/webm"
+                    accept={VIDEO_ACCEPT}
                     hidden
-                    onChange={(event) => setClip(event.target.files?.[0] || null)}
+                    onChange={(event) => void chooseClip(event.target.files?.[0] || null)}
                   />
                   <input
                     ref={posterInput}
@@ -420,8 +467,8 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
             ) : (
               <button type="button" className={styles.dropZone} onClick={() => galleryInput.current?.click()}>
                 <span className={styles.dropIcon}><Icon name="add_photo_alternate" size={30} filled /></span>
-                <strong>Elegir fotos del dispositivo</strong>
-                <small>{`Hasta ${MAX_PHOTOS} fotos · JPG, PNG, WebP o GIF`}</small>
+                <strong>Elegir fotos o video del dispositivo</strong>
+                <small>{`Hasta ${MAX_PHOTOS} fotos o un video de ${MAX_VIDEO_SECONDS / 60} min`}</small>
               </button>
             )}
 

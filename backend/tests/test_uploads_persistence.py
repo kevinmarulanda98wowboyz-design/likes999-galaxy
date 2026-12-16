@@ -148,6 +148,55 @@ def test_video_upload_is_served_by_public_url(client):
             path.unlink(missing_ok=True)
 
 
+def _fake_tool(path: Path, body: str) -> Path:
+    path.write_text("#!/bin/sh\n" + body)
+    path.chmod(0o755)
+    return path
+
+
+def test_store_video_compresses_when_ffmpeg_is_available(tmp_path, monkeypatch):
+    fake = _fake_tool(
+        tmp_path / "ffmpeg",
+        'out=""\n'
+        'prev=""\n'
+        'for arg in "$@"; do\n'
+        '  if [ "$prev" = "-i" ]; then in="$arg"; fi\n'
+        '  prev="$arg"\n'
+        '  out="$arg"\n'
+        "done\n"
+        "printf '\\000\\000\\000\\030ftypmp42' > \"$out\"\n"
+        "printf 'comprimido' >> \"$out\"\n",
+    )
+    monkeypatch.setenv("LIKES999_FFMPEG_BIN", str(fake))
+    monkeypatch.setattr(uploads, "VIDEO_COMPRESS_THRESHOLD_BYTES", 1)
+    original = MP4 + b"x" * 4096
+
+    url = uploads.store_video(original, raw_name="clip.mp4", upload_dir=tmp_path)
+
+    stored = (tmp_path / url.rsplit("/", 1)[-1]).read_bytes()
+    assert stored.startswith(b"\x00\x00\x00\x18ftypmp42")
+    assert len(stored) < len(original)
+
+
+def test_store_video_keeps_original_without_ffmpeg(tmp_path, monkeypatch):
+    monkeypatch.setenv("LIKES999_FFMPEG_BIN", str(tmp_path / "no-existe"))
+    monkeypatch.setattr(uploads, "VIDEO_COMPRESS_THRESHOLD_BYTES", 1)
+
+    url = uploads.store_video(MP4, raw_name="clip.mp4", upload_dir=tmp_path)
+
+    assert (tmp_path / url.rsplit("/", 1)[-1]).read_bytes() == MP4
+
+
+def test_store_video_rejects_over_two_minutes_with_ffprobe(tmp_path, monkeypatch):
+    fake = _fake_tool(tmp_path / "ffprobe", "echo 121\n")
+    monkeypatch.setenv("LIKES999_FFPROBE_BIN", str(fake))
+
+    with pytest.raises(uploads.UploadError) as caught:
+        uploads.store_video(MP4, raw_name="clip.mp4", upload_dir=tmp_path)
+
+    assert caught.value.code == "demasiado_largo"
+
+
 def test_existing_public_url_format_is_preserved(tmp_path):
     url = uploads.store_image(PNG, raw_name="compat.png", upload_dir=tmp_path)
 

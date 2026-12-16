@@ -761,7 +761,7 @@ def _composer(
         '<label class="gx-attach" for="gx_img">' + _image_svg() + "<span>Imagen</span></label>"
         '<input id="gx_img" type="file" accept="image/png,image/jpeg,image/gif,image/webp" '
         'class="gx-sr" data-upload="/cuenta/feed/subir" data-target="gx_media_url">'
-        '<label class="gx-attach" for="gx_clip">' + _clip_svg() + "<span>Clip 30 s</span></label>"
+        '<label class="gx-attach" for="gx_clip">' + _clip_svg() + "<span>Clip 2 min</span></label>"
         '<input id="gx_clip" type="file" accept="video/mp4,video/webm,video/ogg" '
         'class="gx-sr" data-upload="/cuenta/feed/subir-clip" data-target="gx_clip_url" '
         'data-seconds="gx_clip_seconds">'
@@ -903,22 +903,20 @@ def _moderation_script(nonce: str) -> str:
 
 
 def _uploader_script(nonce: str) -> str:
-    """Adjuntos del compositor: imagen y clip de 30 s.
+    """Adjuntos del compositor: imagen y clip de 2 minutos.
 
     Sube el fichero en cuanto se elige (con ``fetch`` al endpoint que dice el
     ``data-upload``), guarda la URL devuelta en el campo oculto y avisa del
-    estado en un ``aria-live``. El clip se valida aqui a 30 s: el cliente puede
-    leer ``duration`` de un ``<video>`` sin decodificar nada, cosa que el
-    servidor no puede hacer sin arrastrar un decodificador. El servidor valida
-    lo que si controla (bytes y tamano). Sin JS no hay adjunto, pero publicar
-    texto sigue funcionando.
+    estado en un ``aria-live``. El clip se valida aqui a 2 minutos; el cargador
+    vuelve a medirlo con ffprobe cuando esta disponible. Sin JS no hay adjunto,
+    pero publicar texto sigue funcionando.
     """
     if not nonce:
         return ""
     return (
         f'<script nonce="{esc(nonce)}">'
         "(function(){"
-        "var MAXS=30;"
+        "var MAXS=120;"
         "function note(m){var n=document.getElementById('gx_attach_note');"
         "if(n)n.textContent=m||'';}"
         "function readToken(){var t=document.querySelector('input[name=csrf_token]');"

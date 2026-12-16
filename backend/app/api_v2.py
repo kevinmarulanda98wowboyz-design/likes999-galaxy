@@ -27,6 +27,7 @@ from urllib.parse import quote, urlparse
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy import BigInteger, and_, cast, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -2951,7 +2952,12 @@ async def upload_video(
     _limit(request, "upload", 10)
     data = await file.read()
     try:
-        url = uploads.store_video(data, raw_name=file.filename or "", upload_dir=UPLOADS_DIR)
+        url = await run_in_threadpool(
+            uploads.store_video,
+            data,
+            raw_name=file.filename or "",
+            upload_dir=UPLOADS_DIR,
+        )
     except uploads.StorageError:
         raise _error("almacenamiento", "No se pudo guardar el archivo.", 503)
     except uploads.UploadError as exc:

@@ -5,9 +5,9 @@ import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { GriidBottomSheet } from "../../design-system/components/ui/GriidBottomSheet";
 import { Icon } from "../../components/foundation/Icon";
+import { checkVideoFile, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MEDIA_WITH_VIDEO_ACCEPT } from "../media/video";
 import styles from "./PostComposerSheet.module.css";
 
-const MAX_VIDEO = 60 * 1024 * 1024;
 const MAX_IMAGE = 8 * 1024 * 1024;
 
 export function PostComposerSheet({
@@ -24,6 +24,8 @@ export function PostComposerSheet({
   const queryClient = useQueryClient();
   const [body, setBody] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [clipSeconds, setClipSeconds] = useState<number | null>(null);
+  const [rights, setRights] = useState(false);
   const [preview, setPreview] = useState("");
   const [stage, setStage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -46,6 +48,8 @@ export function PostComposerSheet({
     if (!open) return;
     setBody("");
     setFile(initialFile);
+    setClipSeconds(null);
+    setRights(false);
     setStage("");
     setBusy(false);
   }, [open, initialFile]);
@@ -53,17 +57,29 @@ export function PostComposerSheet({
   const reset = () => {
     setBody("");
     setFile(null);
+    setClipSeconds(null);
+    setRights(false);
     setStage("");
   };
 
-  const chooseFile = (next: File | null) => {
+  const chooseFile = async (next: File | null) => {
     if (!next) {
       setFile(null);
+      setClipSeconds(null);
+      setRights(false);
       return;
     }
-    const limit = next.type.startsWith("video/") ? MAX_VIDEO : MAX_IMAGE;
-    if (next.size > limit) {
-      push(`El archivo supera el límite de ${Math.round(limit / 1024 / 1024)} MB.`, "error");
+    if (next.type.startsWith("video/")) {
+      const check = await checkVideoFile(next);
+      if (!check.ok) {
+        push(check.message, "error");
+        if (fileRef.current) fileRef.current.value = "";
+        return;
+      }
+      setClipSeconds(check.seconds);
+      setRights(false);
+    } else if (next.size > MAX_IMAGE) {
+      push(`El archivo supera el límite de ${Math.round(MAX_IMAGE / 1024 / 1024)} MB.`, "error");
       if (fileRef.current) fileRef.current.value = "";
       return;
     }
@@ -76,6 +92,20 @@ export function PostComposerSheet({
     if (!body.trim() && !file) {
       push("Escribe algo o adjunta una foto o un vídeo.", "info");
       return;
+    }
+    let seconds = clipSeconds ?? 0;
+    if (file && isVideo) {
+      const check = await checkVideoFile(file);
+      if (!check.ok) {
+        push(check.message, "error");
+        return;
+      }
+      if (!rights) {
+        push("Declara que tienes autorización para usar el vídeo y su audio.", "error");
+        return;
+      }
+      seconds = check.seconds ?? 0;
+      setClipSeconds(seconds);
     }
     submittingRef.current = true;
     setBusy(true);
@@ -93,6 +123,8 @@ export function PostComposerSheet({
         body: body.trim(),
         media_url,
         clip_url,
+        clip_seconds: isVideo ? seconds : 0,
+        rights_declared: isVideo ? true : undefined,
         allow_feed_publish: true
       });
       await queryClient.invalidateQueries();
@@ -127,7 +159,7 @@ export function PostComposerSheet({
             <button type="button" className={styles.cancel} onClick={() => { if (requestClose()) onClose(); }} disabled={busy}>
               Cancelar
             </button>
-            <button type="submit" form="post-composer" className={styles.publish} disabled={busy || (!body.trim() && !file)}>
+            <button type="submit" form="post-composer" className={styles.publish} disabled={busy || (!body.trim() && !file) || (isVideo && !rights)}>
               <Icon name={busy ? "progress_activity" : "send"} size={18} className={busy ? styles.spin : ""} />
               {busy ? "Publicando…" : "Publicar"}
             </button>
@@ -158,8 +190,8 @@ export function PostComposerSheet({
             ref={fileRef}
             className={styles.fileInput}
             type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/ogg"
-            onChange={(event) => chooseFile(event.target.files?.[0] || null)}
+            accept={MEDIA_WITH_VIDEO_ACCEPT}
+            onChange={(event) => void chooseFile(event.target.files?.[0] || null)}
           />
           {file ? (
             <div className={styles.preview}>
@@ -182,13 +214,19 @@ export function PostComposerSheet({
               Añadir foto o vídeo
             </button>
           )}
+          {isVideo ? (
+            <label className={styles.rights}>
+              <input type="checkbox" checked={rights} onChange={(event) => setRights(event.target.checked)} />
+              <span>Declaro que tengo autorización para usar este vídeo y su audio o música.</span>
+            </label>
+          ) : null}
           {stage ? (
             <div className={styles.progress} role="status">
               <span className={styles.progressBar} />
               <span>{stage}</span>
             </div>
           ) : null}
-          <p className={styles.hint}>Imágenes hasta 8 MB; vídeos hasta 60 s y 60 MB. El servidor valida el contenido real.</p>
+          <p className={styles.hint}>{`Imágenes hasta 8 MB; vídeos hasta ${MAX_VIDEO_SECONDS / 60} min y ${MAX_VIDEO_BYTES / 1024 / 1024} MB. El servidor valida el contenido real.`}</p>
         </form>
       ) : null}
     </GriidBottomSheet>

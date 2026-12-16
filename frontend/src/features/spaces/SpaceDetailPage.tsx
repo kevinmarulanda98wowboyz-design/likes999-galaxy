@@ -8,6 +8,11 @@ import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { VerifiedMark } from "../../components/foundation/VerifiedMark";
 import {
+  checkVideoFile,
+  MAX_VIDEO_SECONDS,
+  MEDIA_WITH_VIDEO_ACCEPT
+} from "../media/video";
+import {
   GriidAppShell,
   GriidAvatar,
   GriidBadge,
@@ -145,6 +150,21 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
     }
   };
 
+  const chooseMedia = async (next: File | null) => {
+    if (!next) {
+      setMediaFile(null);
+      return;
+    }
+    if (next.type.startsWith("video/")) {
+      const check = await checkVideoFile(next);
+      if (!check.ok) {
+        push(check.message, "error");
+        return;
+      }
+    }
+    setMediaFile(next);
+  };
+
   const publish = async () => {
     if (!space || posting || (!postBody.trim() && !mediaFile)) return;
     setPosting(true);
@@ -152,7 +172,8 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
       let mediaUrl = "";
       if (mediaFile) {
         if (mediaFile.type.startsWith("video/")) {
-          if (mediaFile.size > 25 * 1024 * 1024) throw new Error("El vídeo supera los 25 MB permitidos.");
+          const check = await checkVideoFile(mediaFile);
+          if (!check.ok) throw new Error(check.message);
           mediaUrl = (await api.uploadVideo(mediaFile)).url;
         } else {
           mediaUrl = (await api.uploadImage(mediaFile)).url;
@@ -315,11 +336,11 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
                 <div className={styles.formActions}>
                   <label className={styles.composerAttach}>
                     <Icon name="attach_file" size={17} />
-                    Foto o vídeo
+                    {`Foto o vídeo (${MAX_VIDEO_SECONDS / 60} min)`}
                     <input
                       type="file"
-                      accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/ogg"
-                      onChange={(event) => setMediaFile(event.target.files?.[0] ?? null)}
+                      accept={MEDIA_WITH_VIDEO_ACCEPT}
+                      onChange={(event) => void chooseMedia(event.target.files?.[0] ?? null)}
                     />
                   </label>
                   <GriidButton size="sm" loading={posting} disabled={!postBody.trim() && !mediaFile} onClick={() => void publish()} icon={<Icon name="send" size={17} />}>Publicar</GriidButton>

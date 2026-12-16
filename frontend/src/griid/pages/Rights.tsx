@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
+import { MAX_VIDEO_SECONDS } from "../../features/media/video";
 import { PageHeader } from "../ui";
 
 type Policy = Awaited<ReturnType<typeof api.copyrightPolicy>>;
@@ -56,11 +57,13 @@ export function RightsPage() {
       />
 
       <div className="card card-pad stack">
-        <strong className="small">Video propio de hasta {policy?.max_clip_seconds ?? 60} s</strong>
+        <strong className="small">
+          Video propio de hasta {Math.round((policy?.max_clip_seconds ?? MAX_VIDEO_SECONDS) / 60)} minutos
+        </strong>
         <p className="tiny muted" style={{ margin: 0 }}>
           Puedes subir un video ya editado con su audio o música incorporada. La biblioteca musical de
-          GRIID es opcional: no se sustituye ni se elimina tu pista original, y no se altera su calidad
-          ni su sincronización.
+          GRIID es opcional: no se sustituye ni se elimina tu pista original; el audio del archivo se
+          conserva.
         </p>
         <p className="tiny muted" style={{ margin: 0 }}>
           No bloqueamos un video automáticamente por contener música comercial, ni afirmamos tener

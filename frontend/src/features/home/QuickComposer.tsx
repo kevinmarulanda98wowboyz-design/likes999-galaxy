@@ -2,24 +2,33 @@ import { useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { avatarFor } from "../../lib/api";
 import { useSession } from "../../lib/session";
+import { useToast } from "../../lib/toast";
 import { useSocial } from "../social/SocialProvider";
 import { GriidAvatar } from "../../design-system";
 import { Icon } from "../../components/foundation/Icon";
+import { checkVideoFile, MEDIA_WITH_VIDEO_ACCEPT, VIDEO_ACCEPT } from "../media/video";
 import styles from "./QuickComposer.module.css";
-
-const MEDIA_ACCEPT = "image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/ogg";
 
 export function QuickComposer() {
   const { user } = useSession();
+  const { push } = useToast();
   const { openComposer } = useSocial();
   const navigate = useNavigate();
   const photoRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLInputElement>(null);
 
-  const choose = (input: HTMLInputElement | null) => {
+  const choose = async (input: HTMLInputElement | null) => {
     const file = input?.files?.[0] ?? null;
     if (input) input.value = "";
-    if (file) openComposer({ file });
+    if (!file) return;
+    if (file.type.startsWith("video/")) {
+      const check = await checkVideoFile(file);
+      if (!check.ok) {
+        push(check.message, "error");
+        return;
+      }
+    }
+    openComposer({ file });
   };
 
   return (
@@ -41,7 +50,7 @@ export function QuickComposer() {
       <div className={styles.actions} role="group" aria-label="Acciones para publicar">
         <button type="button" className={styles.action} onClick={() => photoRef.current?.click()}>
           <Icon name="photo_library" size={19} />
-          Foto
+          Foto o vídeo
         </button>
         <button type="button" className={styles.action} onClick={() => videoRef.current?.click()}>
           <Icon name="videocam" size={19} />
@@ -57,15 +66,15 @@ export function QuickComposer() {
         ref={photoRef}
         className={styles.fileInput}
         type="file"
-        accept={MEDIA_ACCEPT}
-        aria-label="Elegir foto"
+        accept={MEDIA_WITH_VIDEO_ACCEPT}
+        aria-label="Elegir foto o vídeo"
         onChange={(event) => choose(event.currentTarget)}
       />
       <input
         ref={videoRef}
         className={styles.fileInput}
         type="file"
-        accept="video/mp4,video/webm,video/ogg"
+        accept={VIDEO_ACCEPT}
         aria-label="Elegir vídeo"
         onChange={(event) => choose(event.currentTarget)}
       />

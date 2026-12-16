@@ -1,8 +1,11 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { installTranslationGuard } from "./lib/translationGuard";
 import "./styles/tokens/tokens.css";
 import "./styles/theme.css";
+
+installTranslationGuard();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -1390,6 +1390,113 @@
   color: var(--griid-on-surface-variant);
 }
 
+.photoFrameSection {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--griid-divider);
+}
+
+.photoFrameHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 6px;
+}
+
+.photoFrameHead strong {
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-body-sm);
+}
+
+.photoFrameHead small {
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-xs);
+}
+
+.photoFrameGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.photoFrameOption {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 4px 7px;
+  border: 1px solid var(--griid-divider);
+  border-radius: var(--griid-radius-sm);
+  background: var(--griid-surface-low);
+  color: var(--griid-on-surface);
+  cursor: pointer;
+}
+
+.photoFrameOption:hover:not(:disabled),
+.photoFrameOption:focus-visible {
+  border-color: var(--griid-primary);
+}
+
+.photoFrameOption:focus-visible {
+  outline: 2px solid var(--griid-primary);
+  outline-offset: 2px;
+}
+
+.photoFrameOption:disabled {
+  cursor: not-allowed;
+}
+
+.photoFrameOptionActive {
+  border-color: var(--griid-primary);
+  background: color-mix(in srgb, var(--griid-primary) 12%, var(--griid-surface-low));
+  box-shadow: 0 0 0 1px var(--griid-primary) inset;
+}
+
+.photoFrameOptionLocked {
+  background: var(--griid-surface-container);
+}
+
+.photoFramePreview {
+  position: relative;
+  display: grid;
+  min-height: 68px;
+  place-items: center;
+}
+
+.photoFrameOptionLocked .photoFramePreview {
+  opacity: 0.55;
+}
+
+.photoFrameLock {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  transform: translate(-50%, -50%);
+}
+
+.photoFrameOption strong {
+  width: 100%;
+  min-height: 22px;
+  font-family: var(--griid-font-head);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 11px;
+  text-align: center;
+}
+
 .photoSheetCancel {
   margin-top: 2px;
   padding: 9px 6px 2px;

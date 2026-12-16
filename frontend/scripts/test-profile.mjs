@@ -59,5 +59,13 @@ test("el selector de marcos existe y distingue el predeterminado", () => {
   const overlay = readFileSync(new URL("../src/components/brand/AvatarFrame.tsx", import.meta.url), "utf8");
   assert.ok(overlay.includes("MIN_FRAME_SIZE = 32"));
   assert.ok(overlay.includes("backgroundImage"));
-  assert.ok(overlay.includes('width: "200%"'));
+  assert.ok(overlay.includes("frameScale(size)"));
+  const profile = readFileSync(new URL("../src/features/profile/ProfilePage.tsx", import.meta.url), "utf8");
+  assert.ok(profile.includes('data-testid="profile-photo-frames"'));
+  assert.ok(profile.includes("Elegir marco"));
+  assert.ok(profile.includes("online={!isOwner && person.is_online}"));
+  const avatarCss = readFileSync(new URL("../src/components/brand/Avatar.module.css", import.meta.url), "utf8");
+  assert.ok(avatarCss.includes("isolation: isolate"));
+  const frameCss = readFileSync(new URL("../src/components/brand/AvatarFrame.module.css", import.meta.url), "utf8");
+  assert.ok(frameCss.includes("z-index: -1"));
 });

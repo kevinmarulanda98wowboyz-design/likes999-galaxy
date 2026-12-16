@@ -8,6 +8,7 @@
   padding: 2px;
   background: var(--griid-surface-high);
   overflow: visible;
+  isolation: isolate;
 }
 
 .clickable {

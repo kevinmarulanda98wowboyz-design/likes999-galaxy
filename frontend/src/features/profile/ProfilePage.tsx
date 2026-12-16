@@ -185,6 +185,13 @@ export function ProfilePage() {
     staleTime: 20_000,
     retry: 1
   });
+  const accountOptions = useQuery({
+    queryKey: ["account", "options"],
+    queryFn: () => api.accountOptions(),
+    enabled: Boolean(query.data?.is_owner),
+    staleTime: 300_000,
+    retry: 1
+  });
 
   if (!Number.isFinite(userId)) {
     return (
@@ -226,6 +233,7 @@ export function ProfilePage() {
   const data = query.data;
   const person = data.profile;
   const isOwner = data.is_owner;
+  const frameChoices = (accountOptions.data?.frames ?? []).filter((item) => item.requires_verified);
   const isFollowing = followingOverride ?? data.is_following;
   const stats = data.stats || {};
   const followers = Math.max(0, (stats.followers ?? person.followers_count ?? 0) + followersDelta);
@@ -341,6 +349,21 @@ export function ProfilePage() {
     }
   };
 
+  const saveFrame = async (key: string) => {
+    if (person.frame === key || busy.startsWith("frame:")) return;
+    setBusy(`frame:${key || "default"}`);
+    try {
+      await api.updateAccount({ frame: key });
+      await refresh();
+      await queryClient.invalidateQueries({ queryKey: ["profile", viewerId, userId] });
+      push(key ? "Marco actualizado." : "Marco predeterminado restaurado.", "success");
+    } catch (reason) {
+      push(reason instanceof Error ? reason.message : "No se pudo cambiar el marco.", "error");
+    } finally {
+      setBusy("");
+    }
+  };
+
   const report = async () => {
     if (!user) {
       navigate(`/entrar?next=${encodeURIComponent(`/u/${userId}`)}`);
@@ -430,7 +453,7 @@ export function ProfilePage() {
                 aria-label={isOwner ? "Cambiar foto del perfil" : "Ver foto del perfil"}
                 data-testid="profile-avatar-tap"
               >
-                <GriidAvatar src={avatarFor(person)} alt={`Avatar de ${person.display_name}`} size={avatarSize} ring="plain" online={person.is_online} frame={person.frame} />
+                <GriidAvatar src={avatarFor(person)} alt={`Avatar de ${person.display_name}`} size={avatarSize} ring="plain" online={!isOwner && person.is_online} frame={person.frame} />
               </button>
               {isOwner ? (
                 <Link
@@ -616,6 +639,58 @@ export function ProfilePage() {
               <span className={styles.photoSheetCopy}><strong>Ver foto</strong></span>
               <Icon name="chevron_right" size={20} />
             </button>
+            {photoSheet === "avatar" ? (
+              <div className={styles.photoFrameSection} data-testid="profile-photo-frames">
+                <div className={styles.photoFrameHead}>
+                  <strong>Elegir marco</strong>
+                  <small>{user?.is_verified ? "Se guarda al instante" : "Solo cuentas verificadas"}</small>
+                </div>
+                <div className={styles.photoFrameGrid}>
+                  <button
+                    type="button"
+                    className={`${styles.photoFrameOption} ${!person.frame ? styles.photoFrameOptionActive : ""}`.trim()}
+                    onClick={() => void saveFrame("")}
+                    disabled={busy.startsWith("frame:")}
+                    aria-pressed={!person.frame}
+                    data-testid="profile-frame-default"
+                  >
+                    <span className={styles.photoFramePreview}>
+                      <GriidAvatar src={avatarFor(person)} alt="" size={40} ring="gold" online={false} />
+                    </span>
+                    <strong>Predeterminado</strong>
+                  </button>
+                  {frameChoices.map((item) => {
+                    const locked = !user?.is_verified;
+                    const active = person.frame === item.key;
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        className={`${styles.photoFrameOption} ${active ? styles.photoFrameOptionActive : ""} ${locked ? styles.photoFrameOptionLocked : ""}`.trim()}
+                        onClick={() => void saveFrame(item.key)}
+                        disabled={locked || busy.startsWith("frame:")}
+                        aria-pressed={active}
+                        aria-label={locked ? `${item.label}: solo cuentas verificadas` : `Elegir ${item.label}`}
+                        data-testid={`profile-frame-${item.key}`}
+                      >
+                        <span className={styles.photoFramePreview}>
+                          <GriidAvatar src={avatarFor(person)} alt="" size={40} ring="plain" online={false} frame={item.key} />
+                          {locked ? <span className={styles.photoFrameLock}><Icon name="lock" size={12} /></span> : null}
+                        </span>
+                        <strong>{item.label}</strong>
+                      </button>
+                    );
+                  })}
+                </div>
+                {!user?.is_verified ? (
+                  <p className={styles.frameNote}>
+                    <Icon name="verified" size={16} />
+                    Los marcos premium se activan con la verificación.{" "}
+                    <Link to="/servicios?tab=vip">Ver verificación</Link>
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
             <button type="button" className={styles.photoSheetCancel} onClick={() => setPhotoSheet(null)}>Cancelar</button>
           </div>
         </GriidBottomSheet>

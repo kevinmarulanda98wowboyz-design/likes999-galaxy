@@ -1,13 +1,14 @@
-# M123 — Video propio de hasta 60 s, audio original y derechos de autor
+# M123 — Video propio de hasta 2 minutos, audio original y derechos de autor
 
 ## Qué se permite
 
-- Videos propios de hasta **60 s**, ya editados, con su **audio o música
-  incorporada**.
+- Videos propios de hasta **2 minutos**, ya editados, con su **audio o música
+  incorporada**. Se aceptan MP4/MOV, WebM y OGV.
 - La biblioteca musical de GRIID es **opcional**. No se obliga a usarla ni se
   elimina ni sustituye la pista original del usuario.
-- El servidor **no recodifica** el video ni altera la calidad o sincronización
-  del audio. Solo guarda el archivo tal cual y su duración declarada.
+- El servidor mide la duración real con `ffprobe` cuando está disponible. Los
+  MP4 grandes se recodifican a H.264 conservando la pista de audio original;
+  WebM/OGV se guardan tal cual. La pista de audio nunca se sustituye por otra.
 - No hay bloqueo automático por "contener música comercial". Tampoco se afirma
   que GRIID tenga licencia sobre la música que el usuario incorporó por su
   cuenta.
@@ -69,8 +70,8 @@ el contenido denunciado.
 ## Límites configurables
 
 ```
-LIKES999_MAX_CLIP_SECONDS=60
-LIKES999_MAX_VIDEO_MB=60
+LIKES999_MAX_CLIP_SECONDS=120
+LIKES999_MAX_VIDEO_MB=120
 ```
 
 Ambos se leen con un parser tolerante: un valor inválido usa el defecto y no

@@ -2,6 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--griid-space-md);
+  text-align: left;
 }
 
 .subbar {
@@ -81,6 +82,21 @@
   line-height: var(--griid-lh-body-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.identityHandle {
+  font-weight: 600;
+}
+
+.identityEmail {
+  font-weight: 400;
+}
+
+:global(#griid-main) .page h2,
+:global(#griid-main) .page h3,
+:global(#griid-main) .page [class*="sectionTitle" i] {
+  text-align: left;
+  justify-content: flex-start;
 }
 
 .verified {

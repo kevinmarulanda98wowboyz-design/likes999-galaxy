@@ -223,7 +223,8 @@ export function SettingsPage() {
           <GriidAvatar src={avatarFor(user)} alt={`Avatar de ${user.display_name}`} size={64} ring={user.is_verified ? "gold" : "muted"} online={user.is_online} profileId={user.id} frame={user.frame} />
           <div className={styles.identityCopy}>
             <strong>{user.display_name}{user.is_verified ? <Icon name="verified" size={16} filled className={styles.verified} /> : null}</strong>
-            <span>@{user.handle || user.id} · {user.email || "Cuenta GRIID"}</span>
+            <span className={styles.identityHandle}>@{user.handle || user.id}</span>
+            <span className={styles.identityEmail}>{user.email || "Cuenta GRIID"}</span>
           </div>
           <div className={styles.balance}>
             <Icon name="monetization_on" size={16} filled />

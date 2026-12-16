@@ -14,6 +14,7 @@ import {
 } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
+import { copyText, spaceShareUrl } from "../spaces/spaceShared";
 import { playMessageSound } from "../../lib/messageSound";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
@@ -989,6 +990,7 @@ export function SpaceChatPage() {
   const [replyTo, setReplyTo] = useState<MessageReply | null>(null);
   const [sending, setSending] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [inviteBusy, setInviteBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const infoSwipe = useRef<{ x: number; y: number } | null>(null);
   const chatSwipe = useRef<{ x: number; y: number } | null>(null);
@@ -1127,6 +1129,36 @@ export function SpaceChatPage() {
     }
   };
 
+  const shareInvite = async () => {
+    if (!space || inviteBusy) return;
+    setInviteBusy(true);
+    try {
+      const result = await api.spaceInviteLink(space.id);
+      const url = spaceShareUrl(space, result.invite_code);
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: `Únete a ${space.name}`,
+            text: "Entra al grupo y al chat con este enlace.",
+            url
+          });
+          return;
+        } catch {
+          // Compartir cancelado o sin permiso: se ofrece copiar el enlace.
+        }
+      }
+      if (await copyText(url)) {
+        push("Enlace de invitación copiado.", "success");
+      } else {
+        window.prompt("Copia el enlace de invitación:", url);
+      }
+    } catch (reason) {
+      push(errorMessage(reason, "No se pudo crear el enlace de invitación."), "error");
+    } finally {
+      setInviteBusy(false);
+    }
+  };
+
   const error = threadQuery.error ? errorMessage(threadQuery.error, "No se pudo abrir el chat del grupo.") : "";
 
   return (
@@ -1154,6 +1186,18 @@ export function SpaceChatPage() {
               <small>{memberLabel}{space?.online_count ? ` · ${space.online_count} en línea` : ""}</small>
             </span>
           </button>
+          {space?.can_manage ? (
+            <button
+              type="button"
+              className={styles.smallIcon}
+              onClick={() => void shareInvite()}
+              disabled={inviteBusy}
+              aria-label="Compartir enlace de invitación al grupo"
+              title="Compartir enlace de invitación"
+            >
+              <Icon name={inviteBusy ? "hourglass_top" : "link"} size={20} />
+            </button>
+          ) : null}
           <button type="button" className={styles.smallIcon} onClick={() => setInfoOpen(true)} aria-label="Info del grupo">
             <Icon name="info" size={20} />
           </button>
@@ -1273,6 +1317,22 @@ export function SpaceChatPage() {
               <section className={styles.infoSection}>
                 <h3>Descripción</h3>
                 <p>{space.description}</p>
+              </section>
+            ) : null}
+
+            {space?.can_manage ? (
+              <section className={styles.infoSection}>
+                <h3>Invitar al grupo</h3>
+                <p>Comparte un enlace para que entren al grupo, acepten y pasen directo al chat.</p>
+                <GriidButton
+                  size="sm"
+                  variant="outline"
+                  loading={inviteBusy}
+                  onClick={() => void shareInvite()}
+                  icon={<Icon name="link" size={16} />}
+                >
+                  Compartir enlace
+                </GriidButton>
               </section>
             ) : null}
 

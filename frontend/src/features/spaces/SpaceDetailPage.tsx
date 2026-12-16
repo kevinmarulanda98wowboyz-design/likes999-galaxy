@@ -65,22 +65,22 @@ function JoinAction({ space, joining, onJoin }: { space: Space; joining: boolean
   }
   if (space.membership_status === "pending") {
     if (space.invite_valid) {
-      return <GriidButton loading={joining} onClick={onJoin} icon={<Icon name="link" size={18} />}>Aceptar enlace</GriidButton>;
+      return <GriidButton loading={joining} onClick={onJoin} icon={<Icon name="link" size={18} />}>Aceptar y entrar</GriidButton>;
     }
     return <GriidButton variant="secondary" disabled icon={<Icon name="hourglass_top" size={18} />}>Solicitud pendiente</GriidButton>;
   }
   if (space.membership_status === "invited") {
-    return <GriidButton loading={joining} onClick={onJoin} icon={<Icon name="mark_email_read" size={18} />}>Aceptar invitación</GriidButton>;
+    return <GriidButton loading={joining} onClick={onJoin} icon={<Icon name="mark_email_read" size={18} />}>Aceptar y entrar</GriidButton>;
   }
   if (space.join_mode === "invite") {
     if (space.invite_valid) {
-      return <GriidButton loading={joining} onClick={onJoin} icon={<Icon name="link" size={18} />}>Unirse con enlace</GriidButton>;
+      return <GriidButton loading={joining} onClick={onJoin} icon={<Icon name="link" size={18} />}>Aceptar y entrar</GriidButton>;
     }
     return <GriidButton variant="secondary" disabled icon={<Icon name="lock" size={18} />}>Solo por invitación</GriidButton>;
   }
   return (
     <GriidButton loading={joining} onClick={onJoin} icon={<Icon name="person_add" size={18} />}>
-      {space.join_mode === "request" ? "Solicitar ingreso" : "Unirse"}
+      {space.join_mode === "request" ? "Solicitar ingreso" : "Unirse y entrar"}
     </GriidButton>
   );
 }
@@ -143,7 +143,12 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
     try {
       const result = await api.joinSpace(space.id, inviteCode);
       await refresh();
-      push(result.status === "pending" ? "Solicitud enviada. La administración la revisará." : "Ya eres parte del espacio.", "success");
+      if (result.status === "pending") {
+        push("Solicitud enviada. La administración la revisará.", "success");
+        return;
+      }
+      push("Ya eres parte del espacio. Entrando al chat.", "success");
+      navigate(spaceChatPath(space));
     } catch (reason) {
       push(reason instanceof Error ? reason.message : "No se pudo completar la unión.", "error");
     } finally {

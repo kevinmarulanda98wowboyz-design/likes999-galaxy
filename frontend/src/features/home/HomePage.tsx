@@ -289,7 +289,7 @@ function QuickAccessCarousel() {
   return (
     <section className={styles.quickSection} aria-label="Accesos rápidos" data-testid="home-quick-access">
       <div className={styles.quickHead}>
-        <div>
+        <div className={styles.quickHeadCopy}>
           <span className={styles.quickEyebrow}>Atajos GRIID</span>
           <h2 className={styles.quickTitle}>Accesos rápidos</h2>
         </div>
@@ -610,6 +610,7 @@ export function HomePage() {
               stories={data.stories}
               onCreate={user ? () => navigate("/crear/historia") : undefined}
               onViewed={updateStory}
+              align="left"
             />
 
             <BattleCommunityBanner />

@@ -1216,6 +1216,8 @@ export function MessagesPage() {
                 stories={chatStories}
                 onCreate={() => navigate("/crear/historia")}
                 onViewed={(story) => setStoryOverrides((current) => ({ ...current, [story.id]: story }))}
+                hideHeading
+                actionInline
                 action={
                   <Link to="/historias" className={styles.storiesAll}>
                     Ver todas <Icon name="arrow_forward" size={13} />

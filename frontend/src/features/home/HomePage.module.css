@@ -383,6 +383,16 @@
   gap: var(--griid-space-sm);
 }
 
+.quickHeadCopy {
+  text-align: left;
+}
+
+:global(#griid-main) .quickHeadCopy,
+:global(#griid-main) .quickEyebrow,
+:global(#griid-main) .quickTitle {
+  text-align: left;
+}
+
 .quickEyebrow {
   display: block;
   color: var(--griid-secondary);

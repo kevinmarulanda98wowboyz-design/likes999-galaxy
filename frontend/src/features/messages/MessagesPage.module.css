@@ -1506,7 +1506,7 @@
 }
 
 .inboxHead {
-  padding: var(--griid-space-md) 0 var(--griid-space-sm);
+  padding: 6px 0 4px;
 }
 
 .search {
@@ -2132,7 +2132,7 @@
 }
 
 .chatStories {
-  padding: 8px var(--griid-space-md) 6px;
+  padding: 2px var(--griid-space-md) 2px;
   border-bottom: var(--griid-border-subtle);
 }
 
@@ -2161,7 +2161,7 @@
 
 @media (min-width: 900px) {
   .chatStories {
-    padding: 0 0 6px;
+    padding: 0 0 2px;
   }
 }
 
@@ -2169,15 +2169,15 @@
   justify-content: center;
   align-items: center;
   gap: clamp(14px, 4vw, 28px);
-  padding: 6px 0 12px;
+  padding: 2px 0 6px;
   border-bottom: var(--griid-border-subtle);
 }
 
 .filters .filterChip {
   position: relative;
   min-width: 0;
-  min-height: 30px;
-  padding: 4px 0 10px;
+  min-height: 28px;
+  padding: 2px 0 7px;
   overflow: visible;
   border: 0;
   border-radius: 0;

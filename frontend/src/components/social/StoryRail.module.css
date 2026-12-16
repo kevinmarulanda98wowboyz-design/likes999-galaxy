@@ -11,6 +11,24 @@
   margin-bottom: 8px;
 }
 
+.alignLeft .headingRow {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.alignLeft .headingCopy {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.alignLeft .headingAction {
+  justify-content: flex-start;
+}
+
+:global(#griid-main) .alignLeft .heading {
+  text-align: left;
+}
+
 .headingCopy {
   display: flex;
   align-items: baseline;
@@ -32,6 +50,15 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
+}
+
+.trackAction {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  align-self: center;
+  padding-left: 2px;
+  white-space: nowrap;
 }
 
 .heading {

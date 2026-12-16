@@ -20,7 +20,10 @@ export function StoryRail({
   onViewed,
   title = "Historias",
   subtitle,
-  action
+  action,
+  align = "center",
+  hideHeading = false,
+  actionInline = false
 }: {
   stories: Story[];
   onCreate?: () => void;
@@ -28,6 +31,9 @@ export function StoryRail({
   title?: string;
   subtitle?: string;
   action?: ReactNode;
+  align?: "center" | "left";
+  hideHeading?: boolean;
+  actionInline?: boolean;
 }) {
   const { user } = useSession();
   const viewerId = user?.id;
@@ -46,14 +52,16 @@ export function StoryRail({
   };
 
   return (
-    <section className={styles.wrap} aria-labelledby={titleId} data-testid="story-rail">
-      <div className={styles.headingRow}>
-        <div className={styles.headingCopy}>
-          <h2 id={titleId} className={styles.heading}>{title}</h2>
-          {subtitle ? <span className={styles.subheading}>{subtitle}</span> : null}
+    <section className={`${styles.wrap} ${align === "left" ? styles.alignLeft : ""}`.trim()} aria-labelledby={titleId} data-testid="story-rail">
+      {!hideHeading ? (
+        <div className={styles.headingRow}>
+          <div className={styles.headingCopy}>
+            <h2 id={titleId} className={styles.heading}>{title}</h2>
+            {subtitle ? <span className={styles.subheading}>{subtitle}</span> : null}
+          </div>
+          {action && !actionInline ? <div className={styles.headingAction}>{action}</div> : null}
         </div>
-        {action ? <div className={styles.headingAction}>{action}</div> : null}
-      </div>
+      ) : null}
 
       <div className={styles.track} aria-label="Historias activas">
         {onCreate ? (
@@ -109,6 +117,8 @@ export function StoryRail({
             <span className={styles.emptyText}>Comparte una jugada real con la comunidad.</span>
           </div>
         ) : null}
+
+        {actionInline && action ? <div className={styles.trackAction}>{action}</div> : null}
       </div>
 
       {openGroup ? (

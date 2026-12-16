@@ -498,7 +498,7 @@
   place-items: center;
   margin-top: -16px;
   overflow: visible;
-  border: 1px solid rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(120, 126, 136, 0.62);
   border-radius: var(--griid-radius-pill);
   background: linear-gradient(180deg, #e4e6ea 0%, #cfd3d9 58%, #b9bec7 100%);
   color: #23262b;

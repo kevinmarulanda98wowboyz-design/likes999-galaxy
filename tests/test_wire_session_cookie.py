@@ -184,6 +184,28 @@ class GateOperatorAuthTests(_VaultMixin, unittest.TestCase):
             )
         self.assertTrue(allowed.allowed)
 
+    def test_explicit_operator_cookie_allows_probe_without_vault(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            decision = allow_dispatch(
+                _surface(),
+                region="BR",
+                quota=self._quota(tmp),
+                provided_auth="session_cookie",
+            )
+        self.assertTrue(decision.allowed)
+        self.assertEqual(decision.reason, "sonda")
+
+    def test_explicit_auth_must_match_the_surface(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            decision = allow_dispatch(
+                _surface(),
+                region="BR",
+                quota=self._quota(tmp),
+                provided_auth="api_key",
+            )
+        self.assertFalse(decision.allowed)
+        self.assertEqual(decision.reason, "sin_auth")
+
 
 class _Response:
     def __init__(self, status: int = 200, text: str = '{"ok": true}') -> None:
@@ -413,6 +435,42 @@ class PanelCaptureTests(_VaultMixin, unittest.TestCase):
         clean = redact_text(text)
         self.assertNotIn("abc", clean)
         self.assertNotIn("def", clean)
+
+
+class PanelCaptureCliTests(unittest.TestCase):
+    def test_cookie_only_send_dry_run_does_not_require_vault(self) -> None:
+        import io
+        import json
+        from contextlib import redirect_stdout
+
+        from tools.panel_capture import main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            output = io.StringIO()
+            with redirect_stdout(output):
+                code = main(
+                    [
+                        "--surface",
+                        "likeffbr_panel",
+                        "--cookie",
+                        "sid=operador",
+                        "--get",
+                        "/painel/autolike",
+                        "--send",
+                        "/painel/autolike/novo",
+                        "--form",
+                        "uid=123456789",
+                        "--form",
+                        "regiao=BR",
+                        "--state-dir",
+                        tmp,
+                        "--dry-run",
+                        "--json",
+                    ]
+                )
+        self.assertEqual(code, 0, output.getvalue())
+        rows = json.loads(output.getvalue())
+        self.assertTrue(any(row.get("envio") for row in rows))
 
 
 if __name__ == "__main__":

@@ -274,6 +274,7 @@ def main(argv: list[str] | None = None) -> int:
             quota=quota,
             vault=vault,
             account=args.account,
+            provided_auth=auth.kind if auth.value else "",
         )
         if not decision.allowed:
             print(

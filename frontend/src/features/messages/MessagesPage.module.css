@@ -1558,6 +1558,11 @@
 }
 
 @media (max-width: 899px) {
+  .layoutSolo {
+    height: calc(100dvh - var(--griid-header-height) - var(--griid-margin) - var(--griid-bottom-nav-height) - 2px);
+    min-height: 0;
+  }
+
   .inbox {
     border-right: 0;
   }
@@ -2159,7 +2164,7 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: rgba(244, 246, 249, 0.74);
+  color: var(--griid-on-surface-variant);
   font-family: var(--griid-font-head);
   font-size: 13px;
   font-weight: 700;
@@ -2182,7 +2187,7 @@
 }
 
 .filters .filterChip:hover {
-  color: #ffffff;
+  color: var(--griid-on-surface);
   text-shadow: none;
   transform: none;
 }
@@ -2190,7 +2195,7 @@
 .filters .filterChip[aria-pressed="true"] {
   border: 0;
   background: transparent;
-  color: #ffffff;
+  color: var(--griid-on-surface);
   box-shadow: none;
   text-shadow: none;
 }

@@ -22,7 +22,7 @@ VPS en un almacén de video sin control.
    - El backend emite una URL temporal firmada para un almacén de objetos.
    - El archivo se sube directamente al almacén; no pasa completo por el
      proceso de la API ni por el disco efímero del contenedor.
-   - Límite inicial propuesto: 25 MB por clip y duración máxima de 60 s.
+   - Límite inicial propuesto: 120 MB por clip y duración máxima de 2 minutos.
 
 2. **Validación**
    - Validar tipo MIME y extensión en el backend, no solo en el navegador.

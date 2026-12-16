@@ -27,6 +27,7 @@ from urllib.parse import quote, urlparse
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy import BigInteger, and_, cast, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -1432,6 +1433,21 @@ def session_state(
                 or_(
                     ConversationParticipant.last_read_at.is_(None),
                     ChatMessage.created_at > ConversationParticipant.last_read_at,
+                ),
+            )
+        ).scalar_one()
+    ) + int(
+        session.execute(
+            select(func.count())
+            .select_from(SpaceMessage)
+            .join(SpaceMember, SpaceMember.space_id == SpaceMessage.space_id)
+            .where(
+                SpaceMember.user_id == auth.user.id,
+                SpaceMessage.user_id != auth.user.id,
+                SpaceMessage.deleted_at.is_(None),
+                or_(
+                    SpaceMember.last_read_at.is_(None),
+                    SpaceMessage.created_at > SpaceMember.last_read_at,
                 ),
             )
         ).scalar_one()
@@ -2951,7 +2967,12 @@ async def upload_video(
     _limit(request, "upload", 10)
     data = await file.read()
     try:
-        url = uploads.store_video(data, raw_name=file.filename or "", upload_dir=UPLOADS_DIR)
+        url = await run_in_threadpool(
+            uploads.store_video,
+            data,
+            raw_name=file.filename or "",
+            upload_dir=UPLOADS_DIR,
+        )
     except uploads.StorageError:
         raise _error("almacenamiento", "No se pudo guardar el archivo.", 503)
     except uploads.UploadError as exc:
@@ -4229,6 +4250,7 @@ def send_message(
         created_at=_utcnow(),
     )
     session.add(message)
+    session.flush()
     conv.updated_at = _utcnow()
     referrals.activate(session, user=auth.user)
     other_participant = session.execute(
@@ -4251,7 +4273,7 @@ def send_message(
             body=(body or "Nota de voz")[:140],
             link=f"/v2/chat/{conv.id}",
             actor_id=auth.user.id,
-            dedupe_key=f"message:{message.id if message.id else secrets.token_hex(8)}",
+            dedupe_key=f"message:{message.id}",
         )
     _audit(session, actor_id=auth.user.id, action="chat.message", target_type="conversation", target_id=conv.id)
     session.commit()
@@ -5435,7 +5457,25 @@ def send_space_message(
         created_at=_utcnow(),
     )
     session.add(message)
+    session.flush()
     member.last_read_at = _utcnow()
+    recipients = session.execute(
+        select(SpaceMember.user_id).where(
+            SpaceMember.space_id == int(space.id),
+            SpaceMember.user_id != auth.user.id,
+        )
+    ).scalars().all()
+    for recipient_id in recipients:
+        _notify(
+            session,
+            user_id=int(recipient_id),
+            kind="mensaje",
+            title=accounts.display_name_for(auth.user),
+            body=(body or "Nota de voz")[:140],
+            link=f"{_space_path(space)}/chat",
+            actor_id=auth.user.id,
+            dedupe_key=f"space-message:{message.id}:{recipient_id}",
+        )
     _audit(session, actor_id=auth.user.id, action="space.message", target_type=space.kind, target_id=space.id)
     session.commit()
     return {

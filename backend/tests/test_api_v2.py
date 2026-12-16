@@ -314,6 +314,54 @@ def test_chat_message_can_reply_to_another(client):
     assert cross.json()["detail"]["code"] == "respuesta_invalida"
 
 
+def test_space_message_notifies_members_and_counts_unread(client):
+    owner = _register(client, "notify-owner@example.com", "Notify Owner")
+    group = client.post(
+        "/api/v2/spaces",
+        json={
+            "kind": "group",
+            "name": "Avisos del grupo",
+            "visibility": "public",
+            "join_mode": "open",
+        },
+        headers=_headers(owner["csrf"]),
+    )
+    assert group.status_code == 201, group.text
+    group_id = group.json()["space"]["id"]
+
+    member = _register(client, "notify-member@example.com", "Notify Member")
+    joined = client.post(
+        f"/api/v2/spaces/{group_id}/join", headers=_headers(member["csrf"])
+    )
+    assert joined.status_code == 200, joined.text
+
+    member = _login(client, "notify-member@example.com")
+    before = client.get("/api/v2/session").json()["unread_messages"]
+
+    owner = _login(client, "notify-owner@example.com")
+    sent = client.post(
+        f"/api/v2/spaces/{group_id}/messages",
+        json={"body": "Mensaje para todo el grupo"},
+        headers=_headers(owner["csrf"]),
+    )
+    assert sent.status_code == 201, sent.text
+
+    member = _login(client, "notify-member@example.com")
+    after = client.get("/api/v2/session").json()["unread_messages"]
+    assert after == before + 1
+    notices = client.get("/api/v2/notifications").json()["items"]
+    notice = next(
+        item for item in notices
+        if item["kind"] == "mensaje" and item["body"] == "Mensaje para todo el grupo"
+    )
+    assert notice["title"] == "Notify Owner"
+    assert notice["link"] == f"/v2/grupos/{group_id}/chat"
+
+    read = client.get(f"/api/v2/spaces/{group_id}/messages")
+    assert read.status_code == 200, read.text
+    assert client.get("/api/v2/session").json()["unread_messages"] == before
+
+
 def test_space_message_can_reply_to_another(client):
     owner = _register(client, "reply-space@example.com", "Reply Clan")
     space = client.post(

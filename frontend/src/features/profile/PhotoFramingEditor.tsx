@@ -282,6 +282,7 @@ export function PhotoFramingEditor({
             ref={frameRef}
             className={`${styles.frame} ${kind === "avatar" ? styles.avatarFrame : styles.coverFrame}`.trim()}
             data-testid="photo-framing-frame"
+            data-pinch-zoom
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={finishPointer}

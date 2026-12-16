@@ -20,6 +20,9 @@ import logging
 import os
 import re
 import secrets
+import shutil
+import subprocess
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -44,9 +47,8 @@ MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 #: La historia se edita en el telefono y admite una foto de camara sin recortar.
 MAX_STORY_MEDIA_BYTES = 8 * 1024 * 1024
 
-#: Tamano maximo para un clip de video. Mas holgado que la imagen, pero acotado:
-#: 30 segundos de un movil rondan los 10-25 MB, y el disco de Render Free es
-#: efimero y compartido.
+#: Tamano maximo para un clip de video. Dos minutos de un movil rondan los
+#: 100-150 MB; el tope queda holgado para no rechazar una grabacion normal.
 def _env_int(name: str, default: int) -> int:
     try:
         value = int(os.environ.get(name, ""))
@@ -55,7 +57,17 @@ def _env_int(name: str, default: int) -> int:
     return value if value > 0 else default
 
 
-MAX_VIDEO_BYTES = _env_int("LIKES999_MAX_VIDEO_MB", 60) * 1024 * 1024
+MAX_VIDEO_BYTES = _env_int("LIKES999_MAX_VIDEO_MB", 120) * 1024 * 1024
+
+#: Duracion maxima de un clip. Coincide con ``video_rights.MAX_CLIP_SECONDS``.
+MAX_VIDEO_SECONDS = _env_int("LIKES999_MAX_CLIP_SECONDS", 120)
+
+#: Los clips pequenos no se recodifican: el coste de CPU supera la ganancia.
+VIDEO_COMPRESS_THRESHOLD_BYTES = _env_int("LIKES999_VIDEO_COMPRESS_MB", 12) * 1024 * 1024
+
+#: Ancho maximo de salida. Mantener 1080p conserva la calidad visible en movil
+#: y evita reenviar un 4K que ninguna pantalla de la app va a mostrar.
+VIDEO_MAX_WIDTH = _env_int("LIKES999_VIDEO_MAX_WIDTH", 1920)
 
 #: Una nota de voz no necesita el tamano de un clip: 5 minutos de Opus rondan
 #: 2-4 MB. El tope protege el disco sin cortar conversaciones normales.
@@ -528,15 +540,131 @@ def detect_story_media_from_path(path: Path | None) -> str | None:
     return detected[0] if detected else None
 
 
-def store_video(data: bytes, *, raw_name: str, upload_dir: Path) -> str:
-    """Guarda un clip de video corto si es valido y devuelve su URL publica.
+def _ffmpeg_binary() -> str | None:
+    return shutil.which(os.environ.get("LIKES999_FFMPEG_BIN", "ffmpeg"))
 
-    Mismo criterio que :func:`store_image`: el tipo lo deciden los bytes. La
-    duracion **no** se valida aqui: leerla exige decodificar el contenedor, y
-    meter un decodificador de video en el proceso web es peor negocio que el
-    problema que resuelve. El tope de 30 s se aplica en el cliente (que si
-    puede leer ``duration`` sin coste) y el servidor acota lo que de verdad
-    controla: el tamano y el formato.
+
+def _ffprobe_binary() -> str | None:
+    return shutil.which(os.environ.get("LIKES999_FFPROBE_BIN", "ffprobe"))
+
+
+def _video_seconds(path: Path) -> float | None:
+    """Duracion real del contenedor, si ffprobe esta disponible."""
+    ffprobe = _ffprobe_binary()
+    if ffprobe is None:
+        return None
+    command = [
+        ffprobe,
+        "-v",
+        "error",
+        "-show_entries",
+        "format=duration",
+        "-of",
+        "default=noprint_wrappers=1:nokey=1",
+        str(path),
+    ]
+    try:
+        result = subprocess.run(
+            command, capture_output=True, text=True, timeout=20, check=False
+        )
+        seconds = float(result.stdout.strip())
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    return seconds if seconds > 0 else None
+
+
+def _compress_video(source: Path, *, workdir: Path) -> bytes | None:
+    """Recodifica el video a H.264 sin tocar la pista de audio.
+
+    El audio se copia tal cual; si el contenedor de destino no lo admite,
+    ffmpeg falla y se conserva el archivo original. ``None`` si no se puede.
+    """
+    ffmpeg = _ffmpeg_binary()
+    if ffmpeg is None:
+        return None
+    target = workdir / "optimized.mp4"
+    command = [
+        ffmpeg,
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y",
+        "-i",
+        str(source),
+        "-map",
+        "0:v:0",
+        "-map",
+        "0:a?",
+        "-vf",
+        f"scale=min({VIDEO_MAX_WIDTH}\\,iw):-2",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "23",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "copy",
+        "-movflags",
+        "+faststart",
+        "-threads",
+        "2",
+        str(target),
+    ]
+    try:
+        subprocess.run(
+            command, capture_output=True, timeout=300, check=True
+        )
+    except (OSError, subprocess.SubprocessError):
+        logger.warning("ffmpeg no pudo comprimir el video", exc_info=True)
+        return None
+    if not target.is_file():
+        return None
+    compressed = target.read_bytes()
+    if len(compressed) < 12 or detect_video_type(compressed) != "mp4":
+        return None
+    return compressed
+
+
+def _optimize_video(data: bytes, kind: str) -> tuple[bytes, str]:
+    """Mide la duracion y comprime si el archivo es grande. Nunca falla en cerrado.
+
+    Si ffmpeg/ffprobe no estan instalados o el recodificado falla, se guarda el
+    original. Un video valido no se rechaza por no poder optimizarlo.
+    """
+    try:
+        with tempfile.TemporaryDirectory(prefix="griid-video-") as tmp:
+            source = Path(tmp) / f"source.{kind}"
+            source.write_bytes(data)
+            seconds = _video_seconds(source)
+            if seconds is not None and seconds > MAX_VIDEO_SECONDS + 0.5:
+                raise UploadError(
+                    "demasiado_largo",
+                    f"El video supera los {MAX_VIDEO_SECONDS // 60} minutos permitidos.",
+                )
+            # Solo el MP4 acepta la pista de audio original al recomprimir. En
+            # WebM/OGV se guarda el archivo tal cual para no recodificar audio.
+            if kind != "mp4" or len(data) < VIDEO_COMPRESS_THRESHOLD_BYTES:
+                return data, kind
+            compressed = _compress_video(source, workdir=Path(tmp))
+            if compressed is None or len(compressed) >= len(data):
+                return data, kind
+            logger.info("video comprimido: %s -> %s bytes", len(data), len(compressed))
+            return compressed, "mp4"
+    except OSError:
+        logger.warning("no se pudo optimizar el video", exc_info=True)
+        return data, kind
+
+
+def store_video(data: bytes, *, raw_name: str, upload_dir: Path) -> str:
+    """Guarda un clip de video valido y devuelve su URL publica.
+
+    El tipo lo deciden los bytes. La duracion se mide con ``ffprobe`` cuando
+    esta disponible; si no, se confia en el cliente. Los MP4 grandes se
+    recodifican a H.264 (CRF 23, maximo 1080p) y conservan la pista de audio
+    original; WebM/OGV se guardan tal cual.
     """
     if not data:
         raise UploadError("vacio", "El archivo llego vacio.")
@@ -551,9 +679,10 @@ def store_video(data: bytes, *, raw_name: str, upload_dir: Path) -> str:
     if kind is None:
         raise UploadError(
             "formato_no_soportado",
-            "Solo se aceptan clips MP4, WebM u OGV.",
+            "Solo se aceptan clips MP4/MOV, WebM u OGV.",
         )
 
+    data, kind = _optimize_video(data, kind)
     filename = f"{safe_stem(raw_name)}-{secrets.token_hex(8)}.{kind}"
     return _save(data, filename=filename, upload_dir=upload_dir)
 

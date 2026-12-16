@@ -8,6 +8,12 @@ import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { VerifiedMark } from "../../components/foundation/VerifiedMark";
 import {
+  checkVideoFile,
+  isVideoFile,
+  MAX_VIDEO_SECONDS,
+  MEDIA_WITH_VIDEO_ACCEPT
+} from "../media/video";
+import {
   GriidAppShell,
   GriidAvatar,
   GriidBadge,
@@ -59,22 +65,22 @@ function JoinAction({ space, joining, onJoin }: { space: Space; joining: boolean
   }
   if (space.membership_status === "pending") {
     if (space.invite_valid) {
-      return <GriidButton loading={joining} onClick={onJoin} icon={<Icon name="link" size={18} />}>Aceptar enlace</GriidButton>;
+      return <GriidButton loading={joining} onClick={onJoin} icon={<Icon name="link" size={18} />}>Aceptar y entrar</GriidButton>;
     }
     return <GriidButton variant="secondary" disabled icon={<Icon name="hourglass_top" size={18} />}>Solicitud pendiente</GriidButton>;
   }
   if (space.membership_status === "invited") {
-    return <GriidButton loading={joining} onClick={onJoin} icon={<Icon name="mark_email_read" size={18} />}>Aceptar invitación</GriidButton>;
+    return <GriidButton loading={joining} onClick={onJoin} icon={<Icon name="mark_email_read" size={18} />}>Aceptar y entrar</GriidButton>;
   }
   if (space.join_mode === "invite") {
     if (space.invite_valid) {
-      return <GriidButton loading={joining} onClick={onJoin} icon={<Icon name="link" size={18} />}>Unirse con enlace</GriidButton>;
+      return <GriidButton loading={joining} onClick={onJoin} icon={<Icon name="link" size={18} />}>Aceptar y entrar</GriidButton>;
     }
     return <GriidButton variant="secondary" disabled icon={<Icon name="lock" size={18} />}>Solo por invitación</GriidButton>;
   }
   return (
     <GriidButton loading={joining} onClick={onJoin} icon={<Icon name="person_add" size={18} />}>
-      {space.join_mode === "request" ? "Solicitar ingreso" : "Unirse"}
+      {space.join_mode === "request" ? "Solicitar ingreso" : "Unirse y entrar"}
     </GriidButton>
   );
 }
@@ -137,12 +143,32 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
     try {
       const result = await api.joinSpace(space.id, inviteCode);
       await refresh();
-      push(result.status === "pending" ? "Solicitud enviada. La administración la revisará." : "Ya eres parte del espacio.", "success");
+      if (result.status === "pending") {
+        push("Solicitud enviada. La administración la revisará.", "success");
+        return;
+      }
+      push("Ya eres parte del espacio. Entrando al chat.", "success");
+      navigate(spaceChatPath(space));
     } catch (reason) {
       push(reason instanceof Error ? reason.message : "No se pudo completar la unión.", "error");
     } finally {
       setJoining(false);
     }
+  };
+
+  const chooseMedia = async (next: File | null) => {
+    if (!next) {
+      setMediaFile(null);
+      return;
+    }
+    if (isVideoFile(next)) {
+      const check = await checkVideoFile(next);
+      if (!check.ok) {
+        push(check.message, "error");
+        return;
+      }
+    }
+    setMediaFile(next);
   };
 
   const publish = async () => {
@@ -151,8 +177,9 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
     try {
       let mediaUrl = "";
       if (mediaFile) {
-        if (mediaFile.type.startsWith("video/")) {
-          if (mediaFile.size > 25 * 1024 * 1024) throw new Error("El vídeo supera los 25 MB permitidos.");
+        if (isVideoFile(mediaFile)) {
+          const check = await checkVideoFile(mediaFile);
+          if (!check.ok) throw new Error(check.message);
           mediaUrl = (await api.uploadVideo(mediaFile)).url;
         } else {
           mediaUrl = (await api.uploadImage(mediaFile)).url;
@@ -306,7 +333,7 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
                 />
                 {mediaPreview ? (
                   <div className={styles.composerMedia}>
-                    {mediaFile?.type.startsWith("video/")
+                    {mediaFile && isVideoFile(mediaFile)
                       ? <video src={mediaPreview} controls playsInline />
                       : <img src={mediaPreview} alt="Vista previa del archivo" />}
                     <button type="button" onClick={() => setMediaFile(null)} aria-label="Quitar archivo">Quitar</button>
@@ -315,11 +342,11 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
                 <div className={styles.formActions}>
                   <label className={styles.composerAttach}>
                     <Icon name="attach_file" size={17} />
-                    Foto o vídeo
+                    {`Foto o vídeo (${MAX_VIDEO_SECONDS / 60} min)`}
                     <input
                       type="file"
-                      accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/ogg"
-                      onChange={(event) => setMediaFile(event.target.files?.[0] ?? null)}
+                      accept={MEDIA_WITH_VIDEO_ACCEPT}
+                      onChange={(event) => void chooseMedia(event.target.files?.[0] ?? null)}
                     />
                   </label>
                   <GriidButton size="sm" loading={posting} disabled={!postBody.trim() && !mediaFile} onClick={() => void publish()} icon={<Icon name="send" size={17} />}>Publicar</GriidButton>

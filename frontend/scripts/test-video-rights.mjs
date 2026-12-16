@@ -33,8 +33,9 @@ test("la politica no promete bloqueo automatico", () => {
   assert.match(text, /reclamaci[oó]n no retira el contenido por s[ií] sola/i);
 });
 
-test("el tope de video mostrado es 60 segundos", () => {
+test("la pagina de derechos muestra el tope de video", () => {
   const text = bundleText();
   if (!text) return;
   assert.match(text, /Video propio de hasta/);
+  assert.match(text, /minutos/);
 });

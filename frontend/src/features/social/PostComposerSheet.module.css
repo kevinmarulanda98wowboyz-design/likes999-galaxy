@@ -135,6 +135,21 @@
   line-height: var(--griid-lh-label-xs);
 }
 
+.rights {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--griid-space-xs);
+  color: var(--griid-text-muted);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-label-xs);
+  line-height: var(--griid-lh-label-xs);
+}
+
+.rights input {
+  margin-top: 2px;
+  accent-color: var(--griid-primary);
+}
+
 .footer {
   display: flex;
   width: 100%;

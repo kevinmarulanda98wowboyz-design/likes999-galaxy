@@ -1,4 +1,4 @@
-"""M123: video propio de hasta 60 s con su audio original, y derechos de autor.
+"""M123: video propio de hasta 2 minutos con su audio original, y derechos de autor.
 
 Comprueba la ruta HTTP real: un video sin declaracion no se publica, uno con
 declaracion si; la reclamacion entra sin retirar nada; la moderacion silencia,
@@ -55,9 +55,9 @@ def _publish_clip(client: TestClient, user: dict, *, declared: bool, seconds: in
     )
 
 
-def test_el_tope_de_clip_es_sesenta_segundos():
-    assert clips.CLIP_MAX_SECONDS == 60
-    assert video_rights.MAX_CLIP_SECONDS == 60
+def test_el_tope_de_clip_es_dos_minutos():
+    assert clips.CLIP_MAX_SECONDS == 120
+    assert video_rights.MAX_CLIP_SECONDS == 120
 
 
 def test_video_sin_declaracion_no_se_publica(client, session):
@@ -97,7 +97,7 @@ def test_politica_publica_lo_que_no_se_promete(client):
     body = response.json()
     assert body["library_optional"] is True
     assert body["automatic_blocking"] is False
-    assert body["max_clip_seconds"] == 60
+    assert body["max_clip_seconds"] == 120
     assert "no afirma tener licencia" in " ".join(body["notes"])
 
 
@@ -298,9 +298,9 @@ def test_un_clip_declarado_por_encima_del_tope_no_se_publica(client):
     response = client.post(
         "/api/v2/posts",
         json={
-            "body": "clip de mas de un minuto",
+            "body": "clip de mas de dos minutos",
             "clip_url": "/static/uploads/largo.mp4",
-            "clip_seconds": 61,
+            "clip_seconds": 121,
             "rights_declared": True,
             "allow_feed_publish": True,
         },
@@ -315,9 +315,9 @@ def test_un_clip_dentro_del_tope_si_se_publica(client):
     response = client.post(
         "/api/v2/posts",
         json={
-            "body": "clip de exactamente un minuto",
+            "body": "clip de exactamente dos minutos",
             "clip_url": "/static/uploads/corto.mp4",
-            "clip_seconds": 60,
+            "clip_seconds": 120,
             "rights_declared": True,
             "allow_feed_publish": True,
         },

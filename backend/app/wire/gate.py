@@ -49,6 +49,7 @@ def allow_dispatch(
     quota: Quota | None = None,
     vault: AuthVault | None = None,
     account: str = "",
+    provided_auth: str = "",
     **_ignored: object,
 ) -> ChargeDecision:
     """Permite ejecutar una sonda sin evidencia previa ni delta.
@@ -56,6 +57,10 @@ def allow_dispatch(
     Exige endpoint, región soportada, límite declarado y cupo disponible. La
     procedencia ``pendiente`` o ``probing`` no bloquea: es precisamente el
     estado de trabajo que produce la evidencia.
+
+    ``provided_auth`` cubre la credencial explícita del operador (por ejemplo
+    ``--cookie`` en la CLI) cuando no hay vault. Debe coincidir con el tipo
+    declarado por la superficie.
     """
     if not surface.host or not surface.url:
         return ChargeDecision(False, "sin_host_url")
@@ -70,13 +75,17 @@ def allow_dispatch(
     if quota.remaining(quota_key(surface.name, account), surface.limite_dia) == 0:
         return ChargeDecision(False, "limite_dia_alcanzado")
     if surface.auth != "none":
-        if vault is None:
+        explicit = str(provided_auth or "").strip().lower()
+        if explicit:
+            if explicit != str(surface.auth).strip().lower():
+                return ChargeDecision(False, "sin_auth")
+        elif vault is None:
             return ChargeDecision(False, "sin_auth")
-        if _needs_relink(vault, surface):
+        elif _needs_relink(vault, surface):
             return ChargeDecision(False, "needs_relink")
-        if not vault.valid(surface.auth, surface.name):
+        elif not vault.valid(surface.auth, surface.name):
             return ChargeDecision(False, "sin_auth")
-        if vault.expired(surface.auth, surface.name):
+        elif vault.expired(surface.auth, surface.name):
             return ChargeDecision(False, "token_caducado")
     return ChargeDecision(True, "sonda")
 
@@ -91,11 +100,17 @@ def allow_charge(
     likes_after: int | None = None,
     vault: AuthVault | None = None,
     account: str = "",
+    provided_auth: str = "",
     **_ignored: object,
 ) -> ChargeDecision:
     """Permite cobrar solo con observado + evidencia + delta medido > 0."""
     dispatch = allow_dispatch(
-        surface, region=region, quota=quota, vault=vault, account=account
+        surface,
+        region=region,
+        quota=quota,
+        vault=vault,
+        account=account,
+        provided_auth=provided_auth,
     )
     if not dispatch.allowed:
         return dispatch

@@ -1,8 +1,8 @@
 """M123 — Derechos de autor sobre video propio.
 
-GRIID acepta videos propios de hasta 60 s **ya editados**, con su audio o musica
-incorporada. La biblioteca musical es opcional: no se sustituye ni se elimina la
-pista original del usuario.
+GRIID acepta videos propios de hasta 2 minutos **ya editados**, con su audio o
+musica incorporada. La biblioteca musical es opcional: no se sustituye ni se
+elimina la pista original del usuario.
 
 Reglas de esta capa:
 
@@ -45,7 +45,7 @@ def _env_int(name: str, default: int) -> int:
     return value if value > 0 else default
 
 
-MAX_CLIP_SECONDS = _env_int("LIKES999_MAX_CLIP_SECONDS", 60)
+MAX_CLIP_SECONDS = _env_int("LIKES999_MAX_CLIP_SECONDS", 120)
 
 STATEMENT_TEXT = (
     "Declaro que tengo autorizacion para usar este video y el audio o la musica "
@@ -103,9 +103,9 @@ def ensure_declared(*, declared: bool, clip_url: str = "", media_kind: str = "")
 def ensure_length(*, clip_url: str = "", clip_seconds: int = 0) -> None:
     """Rechaza un video declarado por encima del tope.
 
-    La duracion la aporta el cliente: el servidor no recodifica el archivo, asi
-    que no puede medirla. Se valida lo declarado y se guarda tal cual; un valor
-    ausente (0) no se convierte en rechazo.
+    La duracion la aporta el cliente porque el endpoint de publicacion no
+    recibe el archivo. El cargador mide ademas con ``ffprobe`` cuando esta
+    disponible. Un valor ausente (0) no se convierte en rechazo.
     """
     if not clip_url or not clip_seconds:
         return

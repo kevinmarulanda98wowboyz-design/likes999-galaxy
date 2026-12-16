@@ -799,6 +799,7 @@ export function StoryStudio() {
           ref={stageRef}
           className={styles.stage}
           data-testid="story-stage"
+          data-pinch-zoom
           onPointerDown={onStagePointerDown}
           onPointerMove={onStagePointerMove}
           onPointerUp={onStagePointerUp}

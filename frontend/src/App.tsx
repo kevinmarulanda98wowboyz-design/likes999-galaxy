@@ -5,6 +5,7 @@ import { GriidAppShell, activeFromPath } from "./design-system";
 import { AppProviders } from "./app/providers/AppProviders";
 import { AppErrorBoundary } from "./app/errors/AppErrorBoundary";
 import { RequireAuth } from "./app/guards/RouteGuards";
+import { NotificationBanners } from "./features/notifications/NotificationBanners";
 import { HomePage } from "./features/home/HomePage";
 import { AuthPage, NewPasswordScreen, PasswordResetSuccessScreen, VerifyCodeScreen } from "./pages/Auth";
 import { NotFoundPage } from "./features/not-found/NotFoundPage";
@@ -218,7 +219,12 @@ function AuthGate({ children }: { children: ReactNode }) {
     const next = encodeURIComponent(`${location.pathname}${location.search}`);
     return <Navigate to={`/entrar?next=${next}`} replace />;
   }
-  return <>{children}</>;
+  return (
+    <>
+      {children}
+      <NotificationBanners />
+    </>
+  );
 }
 
 export default function App() {

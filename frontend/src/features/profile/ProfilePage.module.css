@@ -1293,8 +1293,9 @@
   height: 34px;
   border-radius: 50%;
   background: var(--griid-primary, #e6c169);
-  color: #0a0b0e;
+  color: #fff;
   border: 2px solid var(--griid-surface, #0a0b0e);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
   text-decoration: none;
 }

@@ -195,7 +195,7 @@ export function AppShell({
             </Link>
           ) : user ? (
             <Link to={`/u/${user.id}`} className={styles.userChip} aria-label={`Perfil de ${user.display_name}`}>
-              <Avatar user={user} size={34} ring="gold" />
+              <Avatar user={user} size={34} ring={user.frame ? "gold" : "muted"} />
               <span className={styles.userChipCopy}>
                 <strong>{user.display_name}</strong>
                 <small>{user.handle ? `@${user.handle}` : "Jugador GRIID"}</small>
@@ -237,7 +237,7 @@ export function AppShell({
                   <Icon name="chat_bubble" size={22} />
                 </Link>
                 <Link to={`/u/${user.id}`} className={styles.profileAction} aria-label="Mi perfil">
-                  <Avatar user={user} size={32} ring="gold" fit="cover" />
+                  <Avatar user={user} size={32} ring={user.frame ? "gold" : "muted"} fit="cover" />
                 </Link>
               </>
             ) : (

@@ -1112,6 +1112,12 @@
   box-shadow: 0 0 0 1px var(--griid-primary) inset;
 }
 
+.frameOptionDefaultActive {
+  border-color: var(--griid-on-surface-variant);
+  background: var(--griid-surface-high);
+  box-shadow: 0 0 0 1px var(--griid-on-surface-variant) inset;
+}
+
 .frameOptionLocked {
   background: var(--griid-surface-container);
 }
@@ -1455,6 +1461,12 @@
   border-color: var(--griid-primary);
   background: color-mix(in srgb, var(--griid-primary) 12%, var(--griid-surface-low));
   box-shadow: 0 0 0 1px var(--griid-primary) inset;
+}
+
+.photoFrameOptionDefaultActive {
+  border-color: var(--griid-on-surface-variant);
+  background: var(--griid-surface-high);
+  box-shadow: 0 0 0 1px var(--griid-on-surface-variant) inset;
 }
 
 .photoFrameOptionLocked {

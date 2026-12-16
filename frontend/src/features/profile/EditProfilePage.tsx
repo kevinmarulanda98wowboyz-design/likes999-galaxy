@@ -336,7 +336,7 @@ export function EditProfilePage() {
               <div className={styles.frameGrid}>
                 <button
                   type="button"
-                  className={`${styles.frameOption} ${!frame ? styles.frameOptionActive : ""}`.trim()}
+                  className={`${styles.frameOption} ${!frame ? styles.frameOptionDefaultActive : ""}`.trim()}
                   onClick={() => void saveFrame("")}
                   disabled={busy.startsWith("frame:")}
                   aria-pressed={!frame}

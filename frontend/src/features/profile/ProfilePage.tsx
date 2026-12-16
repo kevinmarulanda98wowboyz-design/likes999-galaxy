@@ -648,7 +648,7 @@ export function ProfilePage() {
                 <div className={styles.photoFrameGrid}>
                   <button
                     type="button"
-                    className={`${styles.photoFrameOption} ${!person.frame ? styles.photoFrameOptionActive : ""}`.trim()}
+                    className={`${styles.photoFrameOption} ${!person.frame ? styles.photoFrameOptionDefaultActive : ""}`.trim()}
                     onClick={() => void saveFrame("")}
                     disabled={busy.startsWith("frame:")}
                     aria-pressed={!person.frame}

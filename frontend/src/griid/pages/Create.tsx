@@ -315,7 +315,7 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
         {step === 1 ? (
           <section className={styles.section}>
             <div className={styles.authorRow}>
-              <GriidAvatar src={user ? avatarFor(user) : undefined} alt="" size={44} ring="gold" />
+              <GriidAvatar src={user ? avatarFor(user) : undefined} alt="" size={44} ring={user?.frame ? "gold" : "muted"} />
               <div className={styles.authorCopy}>
                 <strong>{user?.display_name || "Tu cuenta GRIID"}</strong>
                 <small>{mode === "clip" ? "Video vertical" : "Publicación en tu perfil"}</small>
@@ -491,7 +491,7 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
           <section className={styles.section} aria-label="Configuración final">
             <div className={styles.previewCard}>
               <header className={styles.previewHead}>
-                <GriidAvatar src={user ? avatarFor(user) : undefined} alt="" size={38} ring="gold" />
+                <GriidAvatar src={user ? avatarFor(user) : undefined} alt="" size={38} ring={user?.frame ? "gold" : "muted"} />
                 <div>
                   <strong>{user?.display_name || "Tu cuenta"}</strong>
                   <small>{audience === "public" ? "Público · toda la comunidad" : "Solo en tu perfil"}</small>

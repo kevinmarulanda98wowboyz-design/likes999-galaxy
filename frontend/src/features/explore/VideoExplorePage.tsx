@@ -16,7 +16,22 @@ import { useSocial } from "../social/SocialProvider";
 import { GriidAppShell, GriidAvatar } from "../../design-system";
 import styles from "./VideoExplorePage.module.css";
 
+declare global {
+  interface Window {
+    adsbygoogle?: unknown[];
+  }
+}
+
 type Scope = "foryou" | "following";
+
+const ADSENSE_CLIENT = "ca-pub-4628365603985976";
+const ADSENSE_VIDEO_SLOT = "7647337834";
+const ADSENSE_SCRIPT_ID = "griid-adsense-video";
+const ADSENSE_SCRIPT_URL =
+  `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`;
+// Un solo anuncio por carga del feed, despues del sexto clip. No se inserta si
+// quedaria al final: la ultima impresion debe ser contenido, no publicidad.
+const AD_AFTER = 6;
 
 function formatCount(value: number): string {
   return new Intl.NumberFormat("es-CO", { notation: "compact", maximumFractionDigits: 1 }).format(value || 0);
@@ -44,6 +59,52 @@ type ReelFeedProps = {
 };
 
 type HeartBurst = { id: number; postId: number; x: number; y: number };
+type FeedEntry = { kind: "post"; post: Post } | { kind: "ad"; id: string };
+
+function VideoAdSlide({ active }: { active: boolean }) {
+  const [started, setStarted] = useState(false);
+  const pushed = useRef(false);
+
+  useEffect(() => {
+    if (active) setStarted(true);
+  }, [active]);
+
+  useEffect(() => {
+    if (!started || pushed.current) return;
+    pushed.current = true;
+    try {
+      (window.adsbygoogle = window.adsbygoogle || []).push({});
+    } catch {
+      // Si el loader aun no esta listo, Google procesa la cola al cargar.
+    }
+  }, [started]);
+
+  return (
+    <article
+      className={`${styles.slide} ${styles.adSlide}`}
+      aria-hidden={!active}
+      inert={!active}
+      data-testid="video-ad-slide"
+    >
+      <div className={styles.adCard}>
+        <span className={styles.adLabel}>Publicidad</span>
+        {started ? (
+          <ins
+            className="adsbygoogle"
+            style={{ display: "block" }}
+            data-ad-client={ADSENSE_CLIENT}
+            data-ad-slot={ADSENSE_VIDEO_SLOT}
+            data-ad-format="auto"
+            data-full-width-responsive="true"
+          />
+        ) : (
+          <span className={styles.adPlaceholder} aria-hidden="true" />
+        )}
+        <p className={styles.adHint}>Desliza para seguir viendo clips.</p>
+      </div>
+    </article>
+  );
+}
 
 function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch }: ReelFeedProps) {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -62,6 +123,34 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
   const { push } = useToast();
 
   const items = useMemo(() => posts.map((post) => local[post.id] ?? post), [posts, local]);
+  const entries = useMemo<FeedEntry[]>(() => {
+    const out: FeedEntry[] = [];
+    items.forEach((post, index) => {
+      out.push({ kind: "post", post });
+      if (index === AD_AFTER - 1 && items.length > AD_AFTER + 1) {
+        out.push({ kind: "ad", id: `ad-${post.id}` });
+      }
+    });
+    return out;
+  }, [items]);
+  const hasAd = entries.some((entry) => entry.kind === "ad");
+
+  useEffect(() => {
+    if (!hasAd) return;
+    if (document.getElementById(ADSENSE_SCRIPT_ID)) return;
+    const script = document.createElement("script");
+    script.id = ADSENSE_SCRIPT_ID;
+    script.async = true;
+    script.crossOrigin = "anonymous";
+    script.src = ADSENSE_SCRIPT_URL;
+    document.head.appendChild(script);
+    return () => {
+      script.remove();
+      document
+        .querySelectorAll("ins.adsbygoogle, iframe[id^='aswift'], iframe[id^='google_ads_iframe'], [id^='aswift'], [id^='google_ads_iframe'], .adsbygoogle")
+        .forEach((node) => node.remove());
+    };
+  }, [hasAd]);
 
   useEffect(() => {
     setCurrent(0);
@@ -72,9 +161,15 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
   }, [scope, searching, term]);
 
   useEffect(() => {
-    if (!items.length) return;
-    if (current > items.length - 1) setCurrent(items.length - 1);
-  }, [current, items.length]);
+    if (!entries.length) return;
+    if (current > entries.length - 1) setCurrent(entries.length - 1);
+  }, [current, entries.length]);
+
+  useEffect(() => {
+    entries.forEach((entry, index) => {
+      if (entry.kind === "ad") videoRefs.current[index] = null;
+    });
+  }, [entries]);
 
   useEffect(() => {
     videoRefs.current.forEach((video, index) => {
@@ -85,13 +180,13 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
         video.pause();
       }
     });
-  }, [current, items.length]);
+  }, [current, entries.length]);
 
   useEffect(() => {
     videoRefs.current.forEach((video) => {
       if (video) video.muted = muted;
     });
-  }, [muted, items.length]);
+  }, [muted, entries.length]);
 
   useEffect(() => {
     const onVisibility = () => {
@@ -114,7 +209,8 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
     setLocal((value) => ({ ...value, [post.id]: post }));
   };
 
-  const activePost = items[current];
+  const activeEntry = entries[current];
+  const activePost = activeEntry?.kind === "post" ? activeEntry.post : undefined;
   useEffect(() => {
     if (!activePost || viewedRef.current.has(activePost.id)) return;
     const timer = window.setTimeout(() => {
@@ -135,7 +231,7 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
   const onScroll = (event: UIEvent<HTMLDivElement>) => {
     const height = event.currentTarget.clientHeight;
     if (!height) return;
-    const next = Math.max(0, Math.min(items.length - 1, Math.round(event.currentTarget.scrollTop / height)));
+    const next = Math.max(0, Math.min(entries.length - 1, Math.round(event.currentTarget.scrollTop / height)));
     if (next !== current) setCurrent(next);
   };
 
@@ -274,7 +370,7 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
             </div>
           )}
           <div className={styles.topActions}>
-            {items.length > 0 ? <span className={styles.position} aria-live="polite">{current + 1} / {items.length}</span> : null}
+            {entries.length > 0 ? <span className={styles.position} aria-live="polite">{current + 1} / {entries.length}</span> : null}
             <button
               type="button"
               className={styles.roundButton}
@@ -295,8 +391,12 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
             data-testid="video-player"
             aria-label="Reproductor de vídeos"
           >
-            {items.map((post, index) => {
+            {entries.map((entry, index) => {
               const active = index === current;
+              if (entry.kind === "ad") {
+                return <VideoAdSlide key={entry.id} active={active} />;
+              }
+              const post = entry.post;
               return (
                 <article
                   key={post.id}

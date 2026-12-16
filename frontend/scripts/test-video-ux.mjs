@@ -12,7 +12,16 @@ test("video explorer is an inline reel, not a thumbnail grid or modal", () => {
   assert.doesNotMatch(source, /VideoThumb|styles\.grid|role="dialog"|const \[selected/);
   assert.match(source, /data-testid="video-player"/);
   assert.match(source, /data-testid="video-slide"/);
-  assert.match(source, /items\.map\(/);
+  assert.match(source, /entries\.map\(/);
+});
+
+test("video ads stay in one small, labelled slot and never end the feed", () => {
+  assert.match(source, /data-testid="video-ad-slide"/);
+  assert.match(source, /const AD_AFTER = 6/);
+  assert.match(source, /items\.length > AD_AFTER \+ 1/);
+  assert.match(source, /data-ad-slot=\{ADSENSE_VIDEO_SLOT\}/);
+  assert.match(css, /\.adCard :global\(ins\.adsbygoogle:not\(\[data-ad-status="filled"\]\)\)/);
+  assert.doesNotMatch(source, /AD_EVERY/);
 });
 
 test("the reel exposes minimal tabs and all requested controls", () => {

@@ -43,10 +43,19 @@ from .html import build_meta, esc
 #: vista. La fija el middleware de seguridad, que ya recibe el ``Request``.
 _ACTIVE_PATH: ContextVar[str] = ContextVar("chrome_active_path", default="")
 
+#: Nonce CSP de la respuesta en curso. El pie lo necesita para autorizar el
+#: push de la unidad manual de AdSense sin abrir `unsafe-inline`.
+_CSP_NONCE: ContextVar[str] = ContextVar("chrome_csp_nonce", default="")
+
 
 def set_active_path(path: str) -> None:
     """Fija la ruta activa de esta peticion (la llama el middleware)."""
     _ACTIVE_PATH.set(path or "")
+
+
+def set_csp_nonce(nonce: str) -> None:
+    """Fija el nonce CSP de esta peticion (la llama el middleware)."""
+    _CSP_NONCE.set(nonce or "")
 
 
 def reset_svg_uids() -> None:
@@ -539,6 +548,12 @@ h2,.galhead h2{letter-spacing:.2px}
 .adslot.adsense-slot{padding:12px 14px;margin:14px 0;min-height:0}
 .adsense-slot ins.adsbygoogle{display:block;min-height:0}
 .adsense-slot:has(ins.adsbygoogle[data-ad-status="unfilled"]){display:none}
+/* Unidad 120x50 del pie: centrada, sin caja ni overlay. Se oculta hasta que
+   Google confirma que hay creatividad, para no dejar un hueco vacio. */
+.footad{display:flex;flex-direction:column;align-items:center;gap:3px;margin:10px auto 2px;min-height:0}
+.footad-label{font-size:9.5px;letter-spacing:1px;text-transform:uppercase;color:var(--dim2)}
+.footad ins.adsbygoogle{display:inline-block;width:120px;height:50px}
+.footad:has(ins.adsbygoogle:not([data-ad-status="filled"])){display:none}
 /* M76 — result / status screen. A calm, high-contrast log: one row per fact,
    each with its icon, and a prominent status flag. */
 .resultcard{position:relative;border:1px solid var(--line2);border-radius:var(--r);
@@ -4318,6 +4333,11 @@ def footer(*, tabdock_bar: bool = True, note: str | None = None) -> str:
         "Free Fire LATAM y Brasil. "
         '<a href="/herramientas">Herramientas</a>'
     )
+    footer_ad = (
+        adsense.footer_unit_html(nonce=_CSP_NONCE.get())
+        if adsense.allowed_path(_ACTIVE_PATH.get())
+        else ""
+    )
     return (
         '<footer class="foot"><div class="footin">'
         '<div class="footrow">'
@@ -4327,6 +4347,7 @@ def footer(*, tabdock_bar: bool = True, note: str | None = None) -> str:
         + "</div>"
         f'<p class="footnote">{note_html}</p>'
         f'<p class="footcopy">{BRAND.copyright_line}</p>'
-        "</div></footer>"
+        + footer_ad
+        + "</div></footer>"
         + (tabdock() if tabdock_bar else "")
     )

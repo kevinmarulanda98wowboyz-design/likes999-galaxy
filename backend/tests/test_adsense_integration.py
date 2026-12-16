@@ -74,18 +74,53 @@ def test_csp_only_widens_for_the_five_adsense_pages(client):
     not V2_BUILT,
     reason="frontend/dist no compilado; /v2 responde 503 sin upstream local",
 )
-def test_v2_shell_keeps_its_original_csp_without_adsense(client):
+def test_v2_shell_allows_adsense_for_the_video_feed(client):
     response = client.get("/v2")
     assert response.status_code == 200
     assert adsense.ADSENSE_SCRIPT_URL not in response.text
     csp = response.headers["Content-Security-Policy"]
     assert "default-src 'self'" in csp
     assert "script-src 'self'" in csp
-    assert "pagead2.googlesyndication.com" not in csp
+    assert "pagead2.googlesyndication.com" in csp
     source = (
         Path(__file__).resolve().parents[2] / "frontend" / "index.html"
     ).read_text(encoding="utf-8")
     assert adsense.ADSENSE_SCRIPT_URL not in source
+
+
+def test_video_feed_has_the_publishers_manual_unit():
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "frontend"
+        / "src"
+        / "features"
+        / "explore"
+        / "VideoExplorePage.tsx"
+    ).read_text(encoding="utf-8")
+    assert "7647337834" in source
+    assert "adsbygoogle" in source
+    assert "AD_AFTER" in source
+
+
+def test_footer_unit_uses_the_publishers_120x50_slot(monkeypatch):
+    monkeypatch.setenv("LIKES999_ADSENSE_SLOT_FOOTER", "8028637904")
+    unit = adsense.footer_unit_html(nonce="n1")
+    assert 'style="display:inline-block;width:120px;height:50px"' in unit
+    assert 'data-ad-client="ca-pub-4628365603985976"' in unit
+    assert 'data-ad-slot="8028637904"' in unit
+    assert 'nonce="n1"' in unit
+
+
+def test_footer_ad_is_only_emitted_on_allowed_pages(client, monkeypatch):
+    monkeypatch.setenv("LIKES999_ADSENSE_SLOT_FOOTER", "8028637904")
+    allowed = client.get("/consulta")
+    assert allowed.status_code == 200
+    assert 'class="footad"' in allowed.text
+    assert 'data-ad-slot="8028637904"' in allowed.text
+    excluded = client.get("/soporte")
+    assert excluded.status_code == 200
+    assert 'class="footad"' not in excluded.text
+    assert 'data-ad-slot="8028637904"' not in excluded.text
 
 
 def test_ads_txt_names_the_publisher(client):

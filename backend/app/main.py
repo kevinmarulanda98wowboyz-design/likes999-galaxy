@@ -546,6 +546,7 @@ async def _security_headers(request: Request, call_next):
     url = getattr(request, "url", None)
     if url is not None:
         chrome.set_active_path(url.path)
+    chrome.set_csp_nonce(nonce)
     include_adsense = bool(
         url is not None and adsense.allowed_path(getattr(url, "path", ""))
     )

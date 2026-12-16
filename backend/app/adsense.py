@@ -26,7 +26,8 @@ ADSENSE_SCRIPT_URL = (
 )
 
 #: Hosts the AdSense loader and its ad frames need. Keep this list narrow: it is
-#: only added to pages where the loader is actually present.
+#: only added to responses that can host a manual unit (legacy ad pages and the
+#: /v2 shell; the unit itself is mounted only on the public video feed).
 ADSENSE_CSP_SOURCES: tuple[str, ...] = (
     "https://pagead2.googlesyndication.com",
     "https://googleads.g.doubleclick.net",
@@ -40,9 +41,10 @@ ADSENSE_CSP_SOURCES: tuple[str, ...] = (
     "https://www.gstatic.com",
 )
 
-#: Exactly the five manual placements announced by this PR. Every other
-#: surface, including /v2, profiles, search, tools and support, stays without
-#: the loader and without advertising hosts in its CSP.
+#: Public paths that carry the server-rendered AdSense loader. The React video
+#: feed loads its own manual unit in the client; its CSP is widened separately
+#: in :mod:`app.v2_surface`. Profiles, search, tools and support stay without
+#: the loader and without advertising hosts in their CSP.
 _ADSENSE_PATHS = frozenset(
     {
         "/galaxy",
@@ -70,6 +72,10 @@ NAMED_SLOTS: dict[str, str] = {
     "griid_comunidad_footer": "LIKES999_ADSENSE_SLOT_COMUNIDAD_FOOTER",
     "griid_consulta_footer": "LIKES999_ADSENSE_SLOT_CONSULTA_FOOTER",
     "griid_directorio_footer": "LIKES999_ADSENSE_SLOT_DIRECTORIO_FOOTER",
+    # Un solo bloque pequeno 120x50 para el pie de las paginas publicas.
+    # Es independiente de los anteriores para no reutilizar un id con otro
+    # tamano ni encender ubicaciones que el operador no haya aprobado.
+    "griid_footer": "LIKES999_ADSENSE_SLOT_FOOTER",
 }
 
 _SLOT_FORMATS: dict[str, str] = {
@@ -106,6 +112,30 @@ def slot_html(name: str, *, nonce: str = "") -> str:
         nonce=nonce,
         label="Publicidad",
         format=_SLOT_FORMATS.get(name, "horizontal"),
+    )
+
+
+def footer_unit_html(*, nonce: str = "", label: str = "Publicidad") -> str:
+    """Small 120x50 manual unit for the public footer.
+
+    It uses the exact size supplied by the publisher. The inline push script is
+    authorised by the response nonce; the loader itself is emitted by the page
+    head only on AdSense-enabled paths.
+    """
+    slot = slot_id("griid_footer")
+    if not slot:
+        return ""
+    nonce_attr = f' nonce="{esc(nonce)}"' if nonce else ""
+    return (
+        '<aside class="footad" role="complementary" '
+        f'aria-label="{esc(label)}">'
+        f'<span class="footad-label">{esc(label)}</span>'
+        '<ins class="adsbygoogle" '
+        'style="display:inline-block;width:120px;height:50px" '
+        f'data-ad-client="{ADSENSE_CLIENT}" '
+        f'data-ad-slot="{esc(slot)}"></ins>'
+        f'<script{nonce_attr}>(adsbygoogle=window.adsbygoogle||[]).push({{}});</script>'
+        "</aside>"
     )
 
 
@@ -156,6 +186,7 @@ __all__ = [
     "ADSENSE_SCRIPT_URL",
     "NAMED_SLOTS",
     "allowed_path",
+    "footer_unit_html",
     "manual_unit_html",
     "script_tag",
     "slot_html",

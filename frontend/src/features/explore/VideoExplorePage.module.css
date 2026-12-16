@@ -552,6 +552,75 @@
   }
 }
 
+
+/* Anuncio manual entre clips: una tarjeta centrada, nunca encima del video.
+   La etiqueta y el hint evitan que el hueco parezca contenido roto. */
+.adSlide {
+  align-items: center;
+  justify-content: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 72px) var(--griid-space-lg)
+    calc(env(safe-area-inset-bottom, 0px) + 96px);
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(230, 193, 105, 0.1), rgba(0, 0, 0, 0.98) 64%),
+    #000;
+}
+
+.adCard {
+  display: flex;
+  width: 100%;
+  max-width: 420px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--griid-space-sm);
+  padding: var(--griid-space-lg) var(--griid-space-md);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--griid-radius-lg);
+  background: rgba(17, 18, 22, 0.92);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+  text-align: center;
+}
+
+.adLabel {
+  color: var(--griid-primary);
+  font-family: var(--griid-font-head);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.adCard :global(.adsbygoogle) {
+  width: 100%;
+  min-height: 250px;
+}
+
+/* Google deja un iframe blanco cuando no hay fill. Ocultarlo hasta que confirme
+   creatividad evita el bloque blanco sobre el fondo negro del feed. */
+.adCard :global(ins.adsbygoogle:not([data-ad-status="filled"])) {
+  display: none !important;
+}
+
+.adPlaceholder {
+  width: 100%;
+  height: 250px;
+  border-radius: var(--griid-radius);
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0.04),
+    rgba(255, 255, 255, 0.09),
+    rgba(255, 255, 255, 0.04)
+  );
+}
+
+.adHint {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.55);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-sm);
+  line-height: var(--griid-lh-body-sm);
+}
+
 /* Escritorio: escenario vertical centrado 9:16 sobre fondo obsidiana. */
 @media (min-width: 720px) {
   .slide {

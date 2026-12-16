@@ -14,6 +14,8 @@ from fastapi import APIRouter, FastAPI
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from . import adsense
+
 _HERE = Path(__file__).resolve()
 ROOT = _HERE.parents[1] if (_HERE.parents[1] / "frontend" / "dist").exists() else _HERE.parents[2]
 DIST = ROOT / "frontend" / "dist"
@@ -23,18 +25,23 @@ ASSETS = DIST / "assets"
 #: hidratar. Sin el hash, `script-src 'self'` bloquea el arranque del tema.
 _THEME_BOOT_HASH = "sha256-eu8sg7tKJmSxwCrrxpOX0lhs4M80QkCfLZOSDABGH58="
 
+_ADSENSE_SOURCES = " ".join(adsense.ADSENSE_CSP_SOURCES)
+
 V2_CSP = (
     "default-src 'self'; "
-    f"script-src 'self' '{_THEME_BOOT_HASH}'; "
+    # La unica superficie del SPA que carga AdSense es el feed publico de
+    # videos. La CSP debe permitir los hosts desde la respuesta inicial porque
+    # la navegacion es cliente y no vuelve a pedir cabeceras.
+    f"script-src 'self' '{_THEME_BOOT_HASH}' {_ADSENSE_SOURCES}; "
     "style-src 'self' 'unsafe-inline'; "
-    "img-src 'self' data: blob:; "
+    f"img-src 'self' data: blob: {_ADSENSE_SOURCES}; "
     "font-src 'self'; "
     # El visor reproduce el preview de musica de Uncommon Ear. Se abre solo ese
     # host exacto; el audio no se descarga ni se mezcla en el servidor.
     "media-src 'self' https://media.uncommonear.com; "
-    "connect-src 'self'; "
+    f"connect-src 'self' {_ADSENSE_SOURCES}; "
     "form-action 'self'; "
-    "frame-src 'self'; "
+    f"frame-src 'self' {_ADSENSE_SOURCES}; "
     "base-uri 'self'; "
     "frame-ancestors 'none'"
 )

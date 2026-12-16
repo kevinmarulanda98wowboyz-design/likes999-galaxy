@@ -6,6 +6,7 @@ account/session/CSRF paths. They do not mock services.
 
 from __future__ import annotations
 
+import base64
 import datetime as dt
 
 from fastapi.testclient import TestClient
@@ -178,6 +179,106 @@ def test_story_chat_and_notifications(client):
     assert any(item["kind"] == "mensaje" for item in notices)
 
 
+def test_conversation_preferences_pin_archive_mute_and_delete(client):
+    first = _register(client, "prefs-first@example.com", "Prefs Uno")
+    second = _register(client, "prefs-second@example.com", "Prefs Dos")
+
+    client.cookies.clear()
+    first = client.post(
+        "/api/v2/auth/login",
+        json={"email": "prefs-first@example.com", "password": "clave-segura-123"},
+    ).json()
+    conversation_id = client.post(
+        "/api/v2/conversations",
+        json={"user_id": second["user"]["id"]},
+        headers=_headers(first["csrf"]),
+    ).json()["conversation"]["id"]
+
+    pinned = client.patch(
+        f"/api/v2/conversations/{conversation_id}/preferences",
+        json={"pinned": True},
+        headers=_headers(first["csrf"]),
+    )
+    assert pinned.status_code == 200, pinned.text
+    assert pinned.json()["conversation"]["pinned"] is True
+
+    archived = client.patch(
+        f"/api/v2/conversations/{conversation_id}/preferences",
+        json={"archived": True, "pinned": False},
+        headers=_headers(first["csrf"]),
+    )
+    assert archived.status_code == 200, archived.text
+    card = next(
+        item
+        for item in client.get("/api/v2/conversations").json()["items"]
+        if item["id"] == conversation_id
+    )
+    assert card["archived"] is True
+
+    muted = client.patch(
+        f"/api/v2/conversations/{conversation_id}/preferences",
+        json={"muted": True, "archived": False},
+        headers=_headers(first["csrf"]),
+    )
+    assert muted.status_code == 200, muted.text
+    assert muted.json()["conversation"]["muted"] is True
+
+    client.cookies.clear()
+    second = client.post(
+        "/api/v2/auth/login",
+        json={"email": "prefs-second@example.com", "password": "clave-segura-123"},
+    ).json()
+    sent = client.post(
+        f"/api/v2/conversations/{conversation_id}/messages",
+        json={"body": "Mensaje con el chat silenciado"},
+        headers=_headers(second["csrf"]),
+    )
+    assert sent.status_code == 201, sent.text
+
+    client.cookies.clear()
+    first = client.post(
+        "/api/v2/auth/login",
+        json={"email": "prefs-first@example.com", "password": "clave-segura-123"},
+    ).json()
+    notices = client.get("/api/v2/notifications").json()["items"]
+    assert not any(
+        item["kind"] == "mensaje" and str(conversation_id) in item.get("link", "")
+        for item in notices
+    )
+
+    deleted = client.patch(
+        f"/api/v2/conversations/{conversation_id}/preferences",
+        json={"deleted": True, "muted": False},
+        headers=_headers(first["csrf"]),
+    )
+    assert deleted.status_code == 200, deleted.text
+    assert deleted.json()["conversation"]["hidden"] is True
+    assert conversation_id not in {
+        item["id"] for item in client.get("/api/v2/conversations").json()["items"]
+    }
+
+    client.cookies.clear()
+    second = client.post(
+        "/api/v2/auth/login",
+        json={"email": "prefs-second@example.com", "password": "clave-segura-123"},
+    ).json()
+    reopened = client.post(
+        f"/api/v2/conversations/{conversation_id}/messages",
+        json={"body": "Este mensaje reabre el chat"},
+        headers=_headers(second["csrf"]),
+    )
+    assert reopened.status_code == 201, reopened.text
+
+    client.cookies.clear()
+    first = client.post(
+        "/api/v2/auth/login",
+        json={"email": "prefs-first@example.com", "password": "clave-segura-123"},
+    ).json()
+    assert conversation_id in {
+        item["id"] for item in client.get("/api/v2/conversations").json()["items"]
+    }
+
+
 def test_chat_accepts_emoji_messages(client):
     first = _register(client, "emoji-first@example.com", "Emoji Uno")
     second = _register(client, "emoji-second@example.com", "Emoji Dos")
@@ -314,6 +415,121 @@ def test_space_chat_accepts_voice_note(client):
 
     thread = client.get(f"/api/v2/spaces/{space_id}/messages").json()
     assert thread["items"][0]["audio_url"] == url
+
+
+def test_chat_image_upload_send_and_preview(client):
+    first = _register(client, "image-first@example.com", "Foto Uno")
+    second = _register(client, "image-second@example.com", "Foto Dos")
+
+    client.cookies.clear()
+    first = client.post(
+        "/api/v2/auth/login",
+        json={"email": "image-first@example.com", "password": "clave-segura-123"},
+    ).json()
+    conversation_id = client.post(
+        "/api/v2/conversations",
+        json={"user_id": second["user"]["id"]},
+        headers=_headers(first["csrf"]),
+    ).json()["conversation"]["id"]
+
+    png = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nXQAAAAASUVORK5CYII="
+    )
+    uploaded = client.post(
+        "/api/v2/uploads/image",
+        files={"file": ("foto.png", png, "image/png")},
+        headers=_headers(first["csrf"]),
+    )
+    assert uploaded.status_code == 200, uploaded.text
+    url = uploaded.json()["url"]
+    assert url.startswith("/static/uploads/")
+
+    sent = client.post(
+        f"/api/v2/conversations/{conversation_id}/messages",
+        json={"body": "", "image_url": url, "image_width": 1, "image_height": 1},
+        headers=_headers(first["csrf"]),
+    )
+    assert sent.status_code == 201, sent.text
+    message = sent.json()["message"]
+    assert message["body"] == ""
+    assert message["image_url"] == url
+    assert message["image_width"] == 1
+    assert message["image_height"] == 1
+
+    thread = client.get(f"/api/v2/conversations/{conversation_id}/messages").json()
+    assert thread["items"][0]["image_url"] == url
+    assert thread["items"][0]["image_width"] == 1
+
+    cards = client.get("/api/v2/conversations").json()["items"]
+    card = next(item for item in cards if item["id"] == conversation_id)
+    assert card["last_message"]["image_url"] == url
+    assert card["last_message"]["body"] == ""
+
+    reply = client.post(
+        f"/api/v2/conversations/{conversation_id}/messages",
+        json={"body": "Mira esta foto", "reply_to_id": message["id"]},
+        headers=_headers(first["csrf"]),
+    )
+    assert reply.status_code == 201, reply.text
+    quoted = reply.json()["message"]["reply_to"]
+    assert quoted["image_url"] == url
+    assert quoted["body"] == ""
+
+    empty = client.post(
+        f"/api/v2/conversations/{conversation_id}/messages",
+        json={"body": ""},
+        headers=_headers(first["csrf"]),
+    )
+    assert empty.status_code == 422
+    assert empty.json()["detail"]["code"] == "vacio"
+
+    invalid = client.post(
+        f"/api/v2/conversations/{conversation_id}/messages",
+        json={"body": "", "image_url": "/static/uploads/no-existe.png"},
+        headers=_headers(first["csrf"]),
+    )
+    assert invalid.status_code == 422
+    assert invalid.json()["detail"]["code"] == "imagen_invalida"
+
+
+def test_space_chat_accepts_image(client):
+    owner = _register(client, "image-space@example.com", "Foto Clan")
+    space = client.post(
+        "/api/v2/spaces",
+        json={
+            "kind": "group",
+            "name": "Fotos del grupo",
+            "description": "Fotos.",
+            "visibility": "public",
+            "join_mode": "open",
+        },
+        headers=_headers(owner["csrf"]),
+    )
+    assert space.status_code == 201, space.text
+    space_id = space.json()["space"]["id"]
+
+    png = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nXQAAAAASUVORK5CYII="
+    )
+    uploaded = client.post(
+        "/api/v2/uploads/image",
+        files={"file": ("grupo.png", png, "image/png")},
+        headers=_headers(owner["csrf"]),
+    )
+    assert uploaded.status_code == 200, uploaded.text
+    url = uploaded.json()["url"]
+
+    sent = client.post(
+        f"/api/v2/spaces/{space_id}/messages",
+        json={"body": "", "image_url": url, "image_width": 1, "image_height": 1},
+        headers=_headers(owner["csrf"]),
+    )
+    assert sent.status_code == 201, sent.text
+    assert sent.json()["message"]["image_url"] == url
+    assert sent.json()["message"]["image_width"] == 1
+
+    thread = client.get(f"/api/v2/spaces/{space_id}/messages").json()
+    assert thread["items"][0]["image_url"] == url
 
 
 def test_chat_message_can_reply_to_another(client):

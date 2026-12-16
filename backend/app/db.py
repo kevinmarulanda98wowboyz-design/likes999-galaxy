@@ -1860,6 +1860,19 @@ class ConversationParticipant(Base):
     last_delivered_at: Mapped[dt.datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    archived_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    pinned_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    muted_until: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    #: Oculta el chat solo para este participante. Un mensaje nuevo lo reabre.
+    hidden_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class ChatMessage(Base):
@@ -1875,6 +1888,9 @@ class ChatMessage(Base):
     body: Mapped[str] = mapped_column(String(2000), default="")
     audio_url: Mapped[str] = mapped_column(String(255), default="")
     audio_duration_ms: Mapped[int] = mapped_column(Integer, default=0)
+    image_url: Mapped[str] = mapped_column(String(255), default="")
+    image_width: Mapped[int] = mapped_column(Integer, default=0)
+    image_height: Mapped[int] = mapped_column(Integer, default=0)
     #: Mensaje citado dentro de la misma conversacion. La integridad se valida
     #: en la API; no se usa FK para no reconstruir la tabla en cada migracion.
     reply_to_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -2239,6 +2255,9 @@ class SpaceMessage(Base):
     body: Mapped[str] = mapped_column(String(2000), default="")
     audio_url: Mapped[str] = mapped_column(String(255), default="")
     audio_duration_ms: Mapped[int] = mapped_column(Integer, default=0)
+    image_url: Mapped[str] = mapped_column(String(255), default="")
+    image_width: Mapped[int] = mapped_column(Integer, default=0)
+    image_height: Mapped[int] = mapped_column(Integer, default=0)
     #: Mensaje citado dentro del mismo espacio. Validado por la API.
     reply_to_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(

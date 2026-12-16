@@ -174,6 +174,39 @@ def _valid_audio_url(value: str) -> bool:
     return uploads.detect_audio_type(head) is not None
 
 
+def _valid_image_url(value: str) -> bool:
+    """Acepta solo una imagen real dentro de ``/static/uploads``."""
+    if not _valid_upload_url(value):
+        return False
+    name = value.rsplit("/", 1)[-1]
+    try:
+        with (UPLOADS_DIR / name).open("rb") as handle:
+            head = handle.read(12)
+    except OSError:
+        return False
+    return uploads.detect_image_type(head) is not None
+
+
+def _message_image(
+    image_url: object, image_width: object, image_height: object
+) -> tuple[str, int, int]:
+    """Normaliza la imagen declarada por el cliente. Vacio = sin imagen."""
+    url = str(image_url or "").strip()
+    if not url:
+        return "", 0, 0
+    if not _valid_image_url(url):
+        raise _error("imagen_invalida", "La imagen no es valida.", 422)
+
+    def dimension(raw: object) -> int:
+        try:
+            value = int(raw or 0)
+        except (TypeError, ValueError):
+            return 0
+        return max(0, min(value, 12_000))
+
+    return url[:255], dimension(image_width), dimension(image_height)
+
+
 def _message_audio(audio_url: object, audio_duration_ms: object) -> tuple[str, int]:
     """Normaliza el audio declarado por el cliente. Vacio = mensaje de texto."""
     url = str(audio_url or "").strip()
@@ -762,11 +795,21 @@ class MessageIn(BaseModel):
     body: str = ""
     audio_url: str = ""
     audio_duration_ms: int = 0
+    image_url: str = ""
+    image_width: int = 0
+    image_height: int = 0
     reply_to_id: int | None = None
 
 
 class ConversationIn(BaseModel):
     user_id: int
+
+
+class ConversationPreferencesIn(BaseModel):
+    pinned: bool | None = None
+    archived: bool | None = None
+    muted: bool | None = None
+    deleted: bool = False
 
 
 class ReportIn(BaseModel):
@@ -1145,6 +1188,9 @@ def _reply_payload(session: Session, target: ChatMessage | SpaceMessage, sender_
         "body": target.body or "",
         "audio_url": target.audio_url or "",
         "audio_duration_ms": int(target.audio_duration_ms or 0),
+        "image_url": target.image_url or "",
+        "image_width": int(target.image_width or 0),
+        "image_height": int(target.image_height or 0),
         "sender_id": int(sender_id),
         "sender": _actor_card(session, sender_id),
     }
@@ -1262,15 +1308,27 @@ def _conversation_card(session: Session, conv: Conversation, viewer_id: int) -> 
                 )
             ).scalar_one()
         )
+    hidden_at = _aware(me.hidden_at) if me else None
+    hidden = bool(
+        hidden_at is not None
+        and (last is None or _aware(last.created_at) <= hidden_at)
+    )
     return {
         "id": int(conv.id),
         "other": _public_user(other) if other else _actor_card(session, None),
+        "pinned": bool(me and me.pinned_at),
+        "archived": bool(me and me.archived_at),
+        "muted": bool(me and me.muted_until and _aware(me.muted_until) > _utcnow()),
+        "hidden": hidden,
         "last_message": (
             {
                 "id": int(last.id),
                 "body": last.body or "",
                 "audio_url": last.audio_url or "",
                 "audio_duration_ms": int(last.audio_duration_ms or 0),
+                "image_url": last.image_url or "",
+                "image_width": int(last.image_width or 0),
+                "image_height": int(last.image_height or 0),
                 "sender_id": int(last.sender_id),
                 "created_at": _iso(last.created_at),
             }
@@ -4218,18 +4276,22 @@ def conversations(
     auth: Auth = Depends(auth_required),
     session: Session = Depends(get_session),
 ) -> dict:
-    ids = session.execute(
-        select(ConversationParticipant.conversation_id).where(
-            ConversationParticipant.user_id == auth.user.id
-        )
-    ).scalars().all()
     rows = session.execute(
         select(Conversation)
-        .where(Conversation.id.in_(list(ids)) if ids else Conversation.id == -1)
-        .order_by(Conversation.updated_at.desc())
+        .join(
+            ConversationParticipant,
+            ConversationParticipant.conversation_id == Conversation.id,
+        )
+        .where(ConversationParticipant.user_id == auth.user.id)
+        .order_by(
+            ConversationParticipant.pinned_at.is_(None),
+            ConversationParticipant.pinned_at.desc(),
+            Conversation.updated_at.desc(),
+        )
         .limit(60)
     ).scalars().all()
     items = [_conversation_card(session, row, auth.user.id) for row in rows]
+    items = [item for item in items if not item["hidden"]]
     term = q.strip().lower()
     if term:
         items = [
@@ -4269,6 +4331,39 @@ def start_conversation(
         )
         _audit(session, actor_id=auth.user.id, action="chat.create", target_type="conversation", target_id=conv.id)
         session.commit()
+    return {"ok": True, "conversation": _conversation_card(session, conv, auth.user.id)}
+
+
+@router.patch("/conversations/{conversation_id}/preferences")
+def update_conversation_preferences(
+    conversation_id: int,
+    payload: ConversationPreferencesIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    conv = _conversation_for_user(session, conversation_id, auth.user.id)
+    participant = session.get(ConversationParticipant, (conv.id, auth.user.id))
+    if participant is None:
+        raise _error("sin_acceso", "No participas en esta conversación.", 403)
+    now = _utcnow()
+    if payload.pinned is not None:
+        participant.pinned_at = now if payload.pinned else None
+    if payload.archived is not None:
+        participant.archived_at = now if payload.archived else None
+    if payload.muted is not None:
+        participant.muted_until = now + dt.timedelta(days=365) if payload.muted else None
+    if payload.deleted:
+        participant.hidden_at = now
+        participant.archived_at = None
+        participant.pinned_at = None
+    _audit(
+        session,
+        actor_id=auth.user.id,
+        action="chat.preferences",
+        target_type="conversation",
+        target_id=conv.id,
+    )
+    session.commit()
     return {"ok": True, "conversation": _conversation_card(session, conv, auth.user.id)}
 
 
@@ -4344,6 +4439,9 @@ def conversation_messages(
                 "body": row.body or "",
                 "audio_url": row.audio_url or "",
                 "audio_duration_ms": int(row.audio_duration_ms or 0),
+                "image_url": row.image_url or "",
+                "image_width": int(row.image_width or 0),
+                "image_height": int(row.image_height or 0),
                 "sender_id": int(row.sender_id),
                 "mine": int(row.sender_id) == int(auth.user.id),
                 "delivered": delivered(row),
@@ -4372,7 +4470,10 @@ def send_message(
     audio_url, audio_duration_ms = _message_audio(
         payload.audio_url, payload.audio_duration_ms
     )
-    if not body and not audio_url:
+    image_url, image_width, image_height = _message_image(
+        payload.image_url, payload.image_width, payload.image_height
+    )
+    if not body and not audio_url and not image_url:
         raise _error("vacio", "El mensaje no puede estar vacio.", 422)
     reply_target = _chat_reply_target(session, conv.id, payload.reply_to_id)
     message = ChatMessage(
@@ -4381,6 +4482,9 @@ def send_message(
         body=body,
         audio_url=audio_url,
         audio_duration_ms=audio_duration_ms,
+        image_url=image_url,
+        image_width=image_width,
+        image_height=image_height,
         reply_to_id=reply_target.id if reply_target else None,
         created_at=_utcnow(),
     )
@@ -4400,16 +4504,21 @@ def send_message(
         if presence.is_online(other_user):
             other_participant.last_delivered_at = _utcnow()
             delivered = True
-        _notify(
-            session,
-            user_id=int(other_participant.user_id),
-            kind="mensaje",
-            title=accounts.display_name_for(auth.user),
-            body=(body or "Nota de voz")[:140],
-            link=f"/v2/chat/{conv.id}",
-            actor_id=auth.user.id,
-            dedupe_key=f"message:{message.id}",
+        muted = bool(
+            other_participant.muted_until
+            and _aware(other_participant.muted_until) > _utcnow()
         )
+        if not muted:
+            _notify(
+                session,
+                user_id=int(other_participant.user_id),
+                kind="mensaje",
+                title=accounts.display_name_for(auth.user),
+                body=(body or ("Foto" if image_url else "Nota de voz"))[:140],
+                link=f"/v2/chat/{conv.id}",
+                actor_id=auth.user.id,
+                dedupe_key=f"message:{message.id}",
+            )
     _audit(session, actor_id=auth.user.id, action="chat.message", target_type="conversation", target_id=conv.id)
     session.commit()
     return {
@@ -4419,6 +4528,9 @@ def send_message(
             "body": message.body,
             "audio_url": message.audio_url or "",
             "audio_duration_ms": int(message.audio_duration_ms or 0),
+            "image_url": message.image_url or "",
+            "image_width": int(message.image_width or 0),
+            "image_height": int(message.image_height or 0),
             "sender_id": auth.user.id,
             "mine": True,
             "delivered": delivered,
@@ -4539,6 +4651,9 @@ class SpaceMessageIn(BaseModel):
     body: str = ""
     audio_url: str = ""
     audio_duration_ms: int = 0
+    image_url: str = ""
+    image_width: int = 0
+    image_height: int = 0
     reply_to_id: int | None = None
 
 
@@ -4691,6 +4806,9 @@ def _space_message_payload(
         "body": row.body or "",
         "audio_url": row.audio_url or "",
         "audio_duration_ms": int(row.audio_duration_ms or 0),
+        "image_url": row.image_url or "",
+        "image_width": int(row.image_width or 0),
+        "image_height": int(row.image_height or 0),
         "sender_id": int(row.user_id),
         "mine": bool(viewer_id and int(row.user_id) == int(viewer_id)),
         "created_at": _iso(row.created_at),
@@ -5579,7 +5697,10 @@ def send_space_message(
     audio_url, audio_duration_ms = _message_audio(
         payload.audio_url, payload.audio_duration_ms
     )
-    if not body and not audio_url:
+    image_url, image_width, image_height = _message_image(
+        payload.image_url, payload.image_width, payload.image_height
+    )
+    if not body and not audio_url and not image_url:
         raise _error("vacio", "El mensaje no puede estar vacio.", 422)
     reply_target = _space_reply_target(session, space.id, payload.reply_to_id)
     message = SpaceMessage(
@@ -5588,6 +5709,9 @@ def send_space_message(
         body=body,
         audio_url=audio_url,
         audio_duration_ms=audio_duration_ms,
+        image_url=image_url,
+        image_width=image_width,
+        image_height=image_height,
         reply_to_id=reply_target.id if reply_target else None,
         created_at=_utcnow(),
     )
@@ -5606,7 +5730,7 @@ def send_space_message(
             user_id=int(recipient_id),
             kind="mensaje",
             title=accounts.display_name_for(auth.user),
-            body=(body or "Nota de voz")[:140],
+            body=(body or ("Foto" if image_url else "Nota de voz"))[:140],
             link=f"{_space_path(space)}/chat",
             actor_id=auth.user.id,
             dedupe_key=f"space-message:{message.id}:{recipient_id}",

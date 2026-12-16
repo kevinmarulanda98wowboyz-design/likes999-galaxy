@@ -304,10 +304,16 @@ export type Conversation = {
     body: string;
     audio_url?: string;
     audio_duration_ms?: number;
+    image_url?: string;
+    image_width?: number;
+    image_height?: number;
     sender_id: number;
     created_at: string;
   } | null;
   unread: number;
+  pinned?: boolean;
+  archived?: boolean;
+  muted?: boolean;
   updated_at: string;
 };
 
@@ -316,8 +322,17 @@ export type MessageReply = {
   body: string;
   audio_url?: string;
   audio_duration_ms?: number;
+  image_url?: string;
+  image_width?: number;
+  image_height?: number;
   sender_id: number;
   sender?: Partial<User> & { display_name?: string; displayName?: string };
+};
+
+export type ChatImage = {
+  url: string;
+  width: number;
+  height: number;
 };
 
 export type ChatMessage = {
@@ -325,6 +340,9 @@ export type ChatMessage = {
   body: string;
   audio_url?: string;
   audio_duration_ms?: number;
+  image_url?: string;
+  image_width?: number;
+  image_height?: number;
   sender_id: number;
   mine: boolean;
   delivered?: boolean;
@@ -568,6 +586,9 @@ export type SpaceMessage = {
   body: string;
   audio_url?: string;
   audio_duration_ms?: number;
+  image_url?: string;
+  image_width?: number;
+  image_height?: number;
   sender_id: number;
   mine: boolean;
   created_at: string;
@@ -1399,7 +1420,8 @@ export const api = {
     id: number,
     body: string,
     audio?: { url: string; durationMs: number },
-    replyToId?: number
+    replyToId?: number,
+    image?: ChatImage
   ) =>
     apiRequest<{ message: SpaceMessage }>(
       `/spaces/${id}/messages`,
@@ -1407,6 +1429,9 @@ export const api = {
         body,
         audio_url: audio?.url || "",
         audio_duration_ms: audio?.durationMs || 0,
+        image_url: image?.url || "",
+        image_width: image?.width || 0,
+        image_height: image?.height || 0,
         reply_to_id: replyToId ?? null
       })
     ),
@@ -1442,7 +1467,8 @@ export const api = {
     id: number,
     body: string,
     audio?: { url: string; durationMs: number },
-    replyToId?: number
+    replyToId?: number,
+    image?: ChatImage
   ) =>
     apiRequest<{ message: ChatMessage }>(
       `/conversations/${id}/messages`,
@@ -1450,10 +1476,17 @@ export const api = {
         body,
         audio_url: audio?.url || "",
         audio_duration_ms: audio?.durationMs || 0,
+        image_url: image?.url || "",
+        image_width: image?.width || 0,
+        image_height: image?.height || 0,
         reply_to_id: replyToId ?? null
       })
     ),
   readConversation: (id: number) => apiRequest<{ ok: boolean }>(`/conversations/${id}/read`, { method: "POST" }),
+  updateConversationPreferences: (
+    id: number,
+    body: { pinned?: boolean; archived?: boolean; muted?: boolean; deleted?: boolean }
+  ) => apiRequest<{ conversation: Conversation }>(`/conversations/${id}/preferences`, json(body, "PATCH")),
   userSearch: (q: string) => apiRequest<{ items: User[] }>(`/users/search?q=${encodeURIComponent(q)}`),
   tournaments: () => apiRequest<{ items: Tournament[] }>("/tournaments"),
   registerTournament: (id: number, team_name = "") => apiRequest<{ tournament: Tournament }>(`/tournaments/${id}/register`, json({ team_name })),

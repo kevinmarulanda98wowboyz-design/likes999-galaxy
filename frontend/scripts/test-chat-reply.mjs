@@ -47,7 +47,7 @@ test("los dos chats envían y pintan la cita", () => {
   assert.match(page, /message\.reply_to/);
   assert.match(page, /const canReply = !message\.pending/);
   assert.match(page, /Respondiendo a \{replyAuthorName\}/);
-  assert.match(page, /api\.sendMessage\(conversationId, text, audio, reply\?\.id\)/);
+  assert.match(page, /api\.sendMessage\(conversationId, text, audio, reply\?\.id, image\)/);
   assert.match(page, /api\.sendSpaceMessage\(spaceId, text, undefined, pendingReply\?\.id\)/);
   assert.match(page, /api\.sendSpaceMessage\(spaceId, "", \{[\s\S]*?\}, pendingReply\?\.id\)/);
 });

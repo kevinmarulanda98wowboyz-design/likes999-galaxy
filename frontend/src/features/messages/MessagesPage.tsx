@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   api,
   avatarFor,
   relative,
+  type ChatImage,
   type ChatMessage,
   type Conversation,
   type MessageReply,
@@ -24,6 +26,7 @@ import {
   GriidAppShell,
   GriidAvatar,
   GriidBadge,
+  GriidBottomSheet,
   GriidButton,
   GriidCard,
   GriidChip,
@@ -42,7 +45,7 @@ import { formatVoiceTime } from "./voice";
 import { useVoiceRecorder, VoiceNotePlayer } from "./VoiceNote";
 import styles from "./MessagesPage.module.css";
 
-type ConversationFilter = "all" | "unread";
+type ConversationFilter = "all" | "unread" | "archived";
 type ThreadData = { conversation: Conversation; items: ChatMessage[] };
 type SpaceThreadData = { space: Space; items: SpaceMessage[] };
 
@@ -82,6 +85,27 @@ function personHandle(person: { handle?: string; squad?: string }): string {
   return person.handle ? `@${person.handle}` : person.squad || "Jugador GRIID";
 }
 
+function imageRatio(width?: number, height?: number): number {
+  if (!width || !height) return 4 / 5;
+  return Math.max(0.62, Math.min(2.2, width / height));
+}
+
+function readImageSize(file: File): Promise<{ width: number; height: number }> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      resolve({ width: image.naturalWidth, height: image.naturalHeight });
+      URL.revokeObjectURL(url);
+    };
+    image.onerror = () => {
+      resolve({ width: 0, height: 0 });
+      URL.revokeObjectURL(url);
+    };
+    image.src = url;
+  });
+}
+
 function ConversationSkeleton() {
   return (
     <div className={styles.skeletonList} aria-busy="true" aria-label="Cargando conversaciones">
@@ -98,13 +122,81 @@ function ConversationSkeleton() {
   );
 }
 
-function ConversationRow({ conversation, active }: { conversation: Conversation; active: boolean }) {
+function ConversationRow({
+  conversation,
+  active,
+  onLongPress
+}: {
+  conversation: Conversation;
+  active: boolean;
+  onLongPress: (conversation: Conversation) => void;
+}) {
   const last = conversation.last_message;
+  const holdTimer = useRef<number | null>(null);
+  const startPoint = useRef<{ x: number; y: number } | null>(null);
+  const longPressed = useRef(false);
+
+  const cancelHold = () => {
+    if (holdTimer.current !== null) {
+      window.clearTimeout(holdTimer.current);
+      holdTimer.current = null;
+    }
+    startPoint.current = null;
+  };
+
+  useEffect(() => cancelHold, []);
+
+  const beginHold = (event: React.PointerEvent<HTMLAnchorElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    cancelHold();
+    longPressed.current = false;
+    startPoint.current = { x: event.clientX, y: event.clientY };
+    holdTimer.current = window.setTimeout(() => {
+      longPressed.current = true;
+      onLongPress(conversation);
+    }, 480);
+  };
+
+  const trackHold = (event: React.PointerEvent<HTMLAnchorElement>) => {
+    const start = startPoint.current;
+    if (!start) return;
+    if (Math.abs(event.clientX - start.x) > 10 || Math.abs(event.clientY - start.y) > 10) {
+      cancelHold();
+    }
+  };
+
+  const handleClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!longPressed.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    longPressed.current = false;
+  };
+
+  const openMenu = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    cancelHold();
+    onLongPress(conversation);
+  };
+
   return (
     <Link
       to={`/chat/${conversation.id}`}
       className={`${styles.conversationRow} ${active ? styles.conversationActive : ""}`.trim()}
       aria-current={active ? "page" : undefined}
+      aria-haspopup="menu"
+      onPointerDown={beginHold}
+      onPointerMove={trackHold}
+      onPointerUp={cancelHold}
+      onPointerLeave={cancelHold}
+      onPointerCancel={cancelHold}
+      onClick={handleClick}
+      onContextMenu={openMenu}
+      onKeyDown={(event) => {
+        if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+          event.preventDefault();
+          onLongPress(conversation);
+        }
+      }}
     >
       <GriidAvatar src={avatarFor(conversation.other)} alt="" size={44} ring={conversation.unread ? "gold" : "muted"} online={conversation.other.is_online} profileId={conversation.other.id} frame={conversation.other.frame} />
       <span className={styles.conversationCopy}>
@@ -113,10 +205,18 @@ function ConversationRow({ conversation, active }: { conversation: Conversation;
           {conversation.other.is_verified ? <Icon name="verified" size={14} filled className={styles.verified} /> : null}
         </span>
         <small className={last ? styles.preview : styles.previewMuted}>
-          {last?.audio_url ? "Nota de voz" : last?.body || "Sin mensajes todavía"}
+          {last?.image_url
+            ? last.body || "Foto"
+            : last?.audio_url
+              ? "Nota de voz"
+              : last?.body || "Sin mensajes todavía"}
         </small>
       </span>
       <span className={styles.conversationMeta}>
+        <span className={styles.conversationFlags}>
+          {conversation.pinned ? <Icon name="push_pin" size={12} /> : null}
+          {conversation.muted ? <Icon name="notifications_off" size={12} /> : null}
+        </span>
         {conversation.unread ? <b className={styles.unread}>{conversation.unread > 99 ? "99+" : conversation.unread}</b> : null}
         <small>{relative(conversation.updated_at)}</small>
       </span>
@@ -250,6 +350,88 @@ function QuotedMessage({
   );
 }
 
+function ChatImageCard({
+  url,
+  width,
+  height,
+  pending
+}: {
+  url: string;
+  width?: number;
+  height?: number;
+  pending?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <>
+      <button
+        type="button"
+        className={styles.imageCard}
+        style={{ aspectRatio: `${imageRatio(width, height)}` }}
+        onClick={(event) => {
+          event.stopPropagation();
+          setOpen(true);
+        }}
+        aria-label="Abrir foto del chat"
+      >
+        <img src={url} alt="Foto del chat" loading="lazy" />
+        <span className={styles.imageCardShade} aria-hidden="true" />
+        <span className={styles.imageCardHint} aria-hidden="true">
+          <Icon name="open_in_full" size={14} /> Ver foto
+        </span>
+        {pending ? (
+          <span className={styles.imageCardPending} aria-hidden="true">
+            <Icon name="progress_activity" size={22} />
+          </span>
+        ) : null}
+      </button>
+      {open ? createPortal(
+        <div
+          className={styles.imageViewer}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Foto del chat"
+          onClick={() => setOpen(false)}
+        >
+          <div className={styles.imageViewerTop} onClick={(event) => event.stopPropagation()}>
+            <span>Foto</span>
+            <span className={styles.imageViewerActions}>
+              <a href={url} download className={styles.imageViewerAction} aria-label="Descargar foto">
+                <Icon name="download" size={20} />
+              </a>
+              <button type="button" className={styles.imageViewerAction} onClick={() => setOpen(false)} aria-label="Cerrar foto">
+                <Icon name="close" size={21} />
+              </button>
+            </span>
+          </div>
+          <img
+            className={styles.imageViewerImage}
+            src={url}
+            alt="Foto del chat"
+            onClick={(event) => event.stopPropagation()}
+          />
+        </div>,
+        document.body
+      ) : null}
+    </>
+  );
+}
+
 function MessageBubble({
   message,
   peer,
@@ -269,6 +451,8 @@ function MessageBubble({
   const canReply = !message.pending && !message.failed && message.id > 0;
   const receipt = message.read ? "read" : message.delivered ? "delivered" : "sent";
   const receiptLabel = receipt === "read" ? "Visto" : receipt === "delivered" ? "Entregado" : "Enviado";
+  const hasImage = Boolean(message.image_url);
+  const imageWithText = hasImage && (Boolean(message.body) || Boolean(message.reply_to));
   return (
     <div className={`${styles.messageRow} ${mine ? styles.messageMine : ""}`.trim()}>
       {!mine ? <GriidAvatar src={avatarFor(peer)} alt="" size={30} ring="muted" online={peer.is_online} profileId={peer.id} /> : null}
@@ -277,7 +461,7 @@ function MessageBubble({
         <SwipeReply messageId={message.id} onReply={() => { if (canReply) onReply(message); }}>
           {({ offset, swiping, handlers }) => (
             <div
-              className={`${styles.bubble} ${mine ? styles.bubbleMine : ""} ${message.failed ? styles.bubbleFailed : ""} ${swiping ? styles.bubbleSwiping : ""}`.trim()}
+              className={`${styles.bubble} ${mine ? styles.bubbleMine : ""} ${hasImage ? (imageWithText ? styles.bubbleImageCaption : styles.bubbleImage) : ""} ${message.failed ? styles.bubbleFailed : ""} ${swiping ? styles.bubbleSwiping : ""}`.trim()}
               style={{ transform: `translateX(${offset}px)` }}
               {...handlers}
             >
@@ -294,6 +478,14 @@ function MessageBubble({
                   url={message.audio_url}
                   durationMs={message.audio_duration_ms || 0}
                   mine={mine}
+                />
+              ) : null}
+              {message.image_url ? (
+                <ChatImageCard
+                  url={message.image_url}
+                  width={message.image_width}
+                  height={message.image_height}
+                  pending={message.pending}
                 />
               ) : null}
               {message.body ? <p>{message.body}</p> : null}
@@ -344,26 +536,31 @@ function Composer({
   onChange,
   onSubmit,
   onVoice,
+  onImage,
   onVoiceError,
   replyTo,
   replyAuthorName,
   onCancelReply,
   busy,
+  imageBusy,
   placeholder
 }: {
   value: string;
   onChange: (value: string) => void;
   onSubmit: () => void;
   onVoice: (blob: Blob, durationMs: number) => void | Promise<void>;
+  onImage: (file: File) => void | Promise<void>;
   onVoiceError: (message: string) => void;
   replyTo: MessageReply | null;
   replyAuthorName: string;
   onCancelReply: () => void;
   busy: boolean;
+  imageBusy?: boolean;
   placeholder: string;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const recorder = useVoiceRecorder({ onSend: onVoice, onError: onVoiceError });
   const voiceActive = recorder.recording || recorder.uploading;
@@ -409,6 +606,22 @@ function Composer({
     void recorder.start();
   };
 
+  const pickImage = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp|gif)$/i.test(file.type)) {
+      onVoiceError("Usa una imagen JPG, PNG, WebP o GIF.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      onVoiceError("La imagen supera los 5 MB.");
+      return;
+    }
+    setEmojiOpen(false);
+    void onImage(file);
+  };
+
   return (
     <form
       ref={formRef}
@@ -418,6 +631,15 @@ function Composer({
         submit();
       }}
     >
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        className={styles.imageInput}
+        onChange={pickImage}
+        tabIndex={-1}
+        aria-hidden="true"
+      />
       {emojiOpen ? <EmojiPicker onPick={addEmoji} onClose={() => setEmojiOpen(false)} /> : null}
       {replyTo ? (
         <div className={styles.replyComposer} role="status" aria-live="polite">
@@ -501,6 +723,21 @@ function Composer({
                 {value.length}/2000
               </span>
             ) : null}
+            <button
+              type="button"
+              className={styles.imageButton}
+              onClick={() => imageInputRef.current?.click()}
+              disabled={busy}
+              aria-label="Enviar imagen"
+              title="Enviar imagen"
+              aria-busy={imageBusy || undefined}
+            >
+              <Icon
+                name={imageBusy ? "progress_activity" : "image"}
+                size={22}
+                className={imageBusy ? styles.imageButtonBusy : ""}
+              />
+            </button>
             {value.trim() ? (
               <GriidButton
                 type="submit"
@@ -543,7 +780,11 @@ export function MessagesPage() {
   const [body, setBody] = useState("");
   const [replyTo, setReplyTo] = useState<MessageReply | null>(null);
   const [sending, setSending] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [starting, setStarting] = useState(0);
+  const [actionConversation, setActionConversation] = useState<Conversation | null>(null);
+  const [prefBusy, setPrefBusy] = useState(false);
+  const [showScrollDown, setShowScrollDown] = useState(false);
   const [visible, setVisible] = useState(() => document.visibilityState !== "hidden");
   const threadBodyRef = useRef<HTMLDivElement>(null);
   const nearBottom = useRef(true);
@@ -620,7 +861,11 @@ export function MessagesPage() {
 
   const conversations = useMemo(() => {
     const items = conversationsQuery.data?.items ?? [];
-    return filter === "unread" ? items.filter((item) => item.unread > 0) : items;
+    const scoped = filter === "archived"
+      ? items.filter((item) => item.archived)
+      : items.filter((item) => !item.archived);
+    const filtered = filter === "unread" ? scoped.filter((item) => item.unread > 0) : scoped;
+    return [...filtered].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
   }, [conversationsQuery.data?.items, filter]);
 
   const playerResults = useMemo(
@@ -651,13 +896,16 @@ export function MessagesPage() {
 
   useEffect(() => {
     nearBottom.current = true;
+    setShowScrollDown(false);
   }, [conversationId]);
 
   useEffect(() => {
     const element = threadBodyRef.current;
     if (!element) return;
     const onScroll = () => {
-      nearBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 96;
+      const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
+      nearBottom.current = distance < 96;
+      setShowScrollDown(distance > 220);
     };
     element.addEventListener("scroll", onScroll, { passive: true });
     return () => element.removeEventListener("scroll", onScroll);
@@ -667,7 +915,15 @@ export function MessagesPage() {
     const element = threadBodyRef.current;
     if (!element || !nearBottom.current) return;
     element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
+    setShowScrollDown(false);
   }, [threadQuery.data?.items.length]);
+
+  const scrollToBottom = () => {
+    const element = threadBodyRef.current;
+    if (!element) return;
+    element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
+    setShowScrollDown(false);
+  };
 
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -703,6 +959,50 @@ export function MessagesPage() {
     }
   };
 
+  const applyChatPreference = async (
+    patch: { pinned?: boolean; archived?: boolean; muted?: boolean; deleted?: boolean },
+    message: string
+  ) => {
+    const target = actionConversation;
+    if (!target || prefBusy) return;
+    setPrefBusy(true);
+    try {
+      await api.updateConversationPreferences(target.id, patch);
+      await queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      if (patch.deleted && target.id === conversationId) navigate("/chat");
+      push(message, "success");
+      setActionConversation(null);
+    } catch (reason) {
+      push(errorMessage(reason, "No se pudo actualizar el chat."), "error");
+    } finally {
+      setPrefBusy(false);
+    }
+  };
+
+  const markChatRead = async () => {
+    const target = actionConversation;
+    if (!target || prefBusy) return;
+    setPrefBusy(true);
+    try {
+      await api.readConversation(target.id);
+      await queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      await queryClient.invalidateQueries({ queryKey: ["conversation", target.id] });
+      push("Chat marcado como leído", "success");
+      setActionConversation(null);
+    } catch (reason) {
+      push(errorMessage(reason, "No se pudo marcar el chat como leído."), "error");
+    } finally {
+      setPrefBusy(false);
+    }
+  };
+
+  const deleteChat = async () => {
+    const target = actionConversation;
+    if (!target) return;
+    if (!window.confirm("¿Eliminar este chat? Desaparecerá de tu bandeja hasta que llegue un mensaje nuevo.")) return;
+    await applyChatPreference({ deleted: true }, "Chat eliminado");
+  };
+
   const jumpToMessage = (messageId: number) => {
     const element = document.querySelector<HTMLElement>(`[data-message-id="${messageId}"]`);
     if (!element) return;
@@ -715,7 +1015,8 @@ export function MessagesPage() {
     text: string,
     tempId = -Date.now(),
     audio?: { url: string; durationMs: number },
-    reply?: MessageReply | null
+    reply?: MessageReply | null,
+    image?: ChatImage
   ) => {
     if (!conversationId || sending) return;
     await queryClient.cancelQueries({ queryKey: ["conversation", conversationId] });
@@ -725,6 +1026,9 @@ export function MessagesPage() {
       body: text,
       audio_url: audio?.url,
       audio_duration_ms: audio?.durationMs,
+      image_url: image?.url,
+      image_width: image?.width,
+      image_height: image?.height,
       sender_id: user?.id ?? 0,
       mine: true,
       pending: true,
@@ -742,7 +1046,7 @@ export function MessagesPage() {
       };
     });
     try {
-      const result = await api.sendMessage(conversationId, text, audio, reply?.id);
+      const result = await api.sendMessage(conversationId, text, audio, reply?.id, image);
       queryClient.setQueryData<ThreadData>(["conversation", conversationId], (current) => {
         if (!current) return current;
         return {
@@ -754,6 +1058,9 @@ export function MessagesPage() {
               body: result.message.body,
               audio_url: result.message.audio_url,
               audio_duration_ms: result.message.audio_duration_ms,
+              image_url: result.message.image_url,
+              image_width: result.message.image_width,
+              image_height: result.message.image_height,
               sender_id: result.message.sender_id,
               created_at: result.message.created_at
             },
@@ -794,7 +1101,7 @@ export function MessagesPage() {
   };
 
   const sendVoice = async (blob: Blob, durationMs: number) => {
-    if (!conversationId || sending) return;
+    if (!conversationId || sending || uploadingImage) return;
     try {
       const uploaded = await api.uploadAudio(blob, durationMs);
       const pendingReply = replyTo;
@@ -805,6 +1112,25 @@ export function MessagesPage() {
       }, pendingReply);
     } catch (reason) {
       push(errorMessage(reason, "No se pudo enviar la nota de voz."), "error");
+    }
+  };
+
+  const sendImage = async (file: File) => {
+    if (!conversationId || sending || uploadingImage) return;
+    setUploadingImage(true);
+    const pendingReply = replyTo;
+    try {
+      const size = await readImageSize(file);
+      const uploaded = await api.uploadImage(file);
+      setReplyTo(null);
+      await deliver("", -Date.now(), undefined, pendingReply, {
+        url: uploaded.url,
+        ...size
+      });
+    } catch (reason) {
+      push(errorMessage(reason, "No se pudo enviar la imagen."), "error");
+    } finally {
+      setUploadingImage(false);
     }
   };
 
@@ -823,8 +1149,8 @@ export function MessagesPage() {
       <div className={`${styles.page} ${conversationId ? styles.pageChat : ""}`.trim()} data-testid="messages-page">
         <div className={styles.pageIntro}>
           <span className={styles.eyebrow}>Mensajes</span>
-          <h1>Tu squad, en privado</h1>
-          <p>Conversaciones directas entre jugadores de GRIID. Los mensajes se actualizan automáticamente.</p>
+          <h1>Tus chats privados</h1>
+          <p>Habla en privado con otros jugadores. Todo se actualiza al instante.</p>
         </div>
 
         <div className={styles.layout}>
@@ -848,8 +1174,9 @@ export function MessagesPage() {
             />
 
             <div className={styles.filters} role="group" aria-label="Filtrar conversaciones">
-              <GriidChip selected={filter === "all"} onClick={() => setFilter("all")}>Todos</GriidChip>
-              <GriidChip selected={filter === "unread"} onClick={() => setFilter("unread")}>No leídos</GriidChip>
+              <GriidChip className={styles.filterChip} selected={filter === "all"} onClick={() => setFilter("all")}>Todos</GriidChip>
+              <GriidChip className={styles.filterChip} selected={filter === "unread"} onClick={() => setFilter("unread")}>No leídos</GriidChip>
+              <GriidChip className={styles.filterChip} selected={filter === "archived"} onClick={() => setFilter("archived")}>Archivados</GriidChip>
             </div>
 
             {!conversationId && searchTerm.length >= 2 ? (
@@ -879,13 +1206,28 @@ export function MessagesPage() {
               {conversationsQuery.isLoading ? <ConversationSkeleton /> : null}
               {listError ? <ErrorState message={listError} onRetry={() => void conversationsQuery.refetch()} /> : null}
               {!conversationsQuery.isLoading && !listError && conversations.map((item) => (
-                <ConversationRow key={item.id} conversation={item} active={item.id === conversationId} />
+                <ConversationRow
+                  key={item.id}
+                  conversation={item}
+                  active={item.id === conversationId}
+                  onLongPress={setActionConversation}
+                />
               ))}
               {!conversationsQuery.isLoading && !listError && !conversations.length ? (
                 <EmptyState
-                  icon="forum"
-                  title={filter === "unread" ? "Sin mensajes pendientes" : "Sin conversaciones"}
-                  body="Busca a un jugador para abrir el primer mensaje."
+                  icon={filter === "archived" ? "archive" : "forum"}
+                  title={
+                    filter === "unread"
+                      ? "Sin mensajes pendientes"
+                      : filter === "archived"
+                        ? "Sin chats archivados"
+                        : "Sin conversaciones"
+                  }
+                  body={
+                    filter === "archived"
+                      ? "Los chats que archives aparecerán aquí."
+                      : "Busca a un jugador para abrir el primer mensaje."
+                  }
                 />
               ) : null}
             </div>
@@ -944,7 +1286,10 @@ export function MessagesPage() {
                           failed.audio_url
                             ? { url: failed.audio_url, durationMs: failed.audio_duration_ms || 0 }
                             : undefined,
-                          failed.reply_to
+                          failed.reply_to,
+                          failed.image_url
+                            ? { url: failed.image_url, width: failed.image_width || 0, height: failed.image_height || 0 }
+                            : undefined
                         )
                       }
                     />
@@ -954,16 +1299,30 @@ export function MessagesPage() {
                   <div />
                 </div>
 
+                {showScrollDown ? (
+                  <button
+                    type="button"
+                    className={styles.scrollDown}
+                    onClick={scrollToBottom}
+                    aria-label="Ir al final del chat"
+                    title="Ir al final del chat"
+                  >
+                    <Icon name="arrow_downward" size={20} />
+                  </button>
+                ) : null}
+
                 <Composer
                   value={body}
                   onChange={setBody}
                   onSubmit={submit}
                   onVoice={sendVoice}
+                  onImage={sendImage}
                   onVoiceError={(message) => push(message, "error")}
                   replyTo={replyTo}
                   replyAuthorName={replyTo ? replyAuthor(replyTo, user?.id, personName(conversation.other)) : ""}
                   onCancelReply={() => setReplyTo(null)}
-                  busy={sending}
+                  busy={sending || uploadingImage}
+                  imageBusy={uploadingImage}
                   placeholder={`Escribe a ${personName(conversation.other)}...`}
                 />
               </>
@@ -972,9 +1331,77 @@ export function MessagesPage() {
         </div>
 
         <p className={styles.limitNote}>
-          <Icon name="info" size={15} /> Los mensajes directos aceptan texto y notas de voz. Los archivos adjuntos todavía no tienen soporte en la API.
+          <Icon name="info" size={15} /> Los mensajes directos aceptan texto, fotos y notas de voz.
         </p>
       </div>
+
+      <GriidBottomSheet
+        open={Boolean(actionConversation)}
+        onClose={() => setActionConversation(null)}
+        title={actionConversation ? personName(actionConversation.other) : "Chat"}
+        description="Gestiona este chat sin salir de tu bandeja."
+        compact
+      >
+        {actionConversation ? (
+          <div className={styles.sheetActions} role="menu" aria-label="Opciones del chat">
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.sheetAction}
+              disabled={prefBusy}
+              onClick={() => void applyChatPreference(
+                { pinned: !actionConversation.pinned },
+                actionConversation.pinned ? "Chat desfijado" : "Chat fijado"
+              )}
+            >
+              <span className={styles.sheetActionIcon}><Icon name="push_pin" size={19} /></span>
+              <span><strong>{actionConversation.pinned ? "Desfijar chat" : "Fijar chat"}</strong><small>Mantenerlo arriba en tu bandeja</small></span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.sheetAction}
+              disabled={prefBusy}
+              onClick={() => void applyChatPreference(
+                { archived: !actionConversation.archived },
+                actionConversation.archived ? "Chat desarchivado" : "Chat archivado"
+              )}
+            >
+              <span className={styles.sheetActionIcon}><Icon name="archive" size={19} /></span>
+              <span><strong>{actionConversation.archived ? "Desarchivar chat" : "Archivar chat"}</strong><small>Guardarlo sin borrar los mensajes</small></span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.sheetAction}
+              disabled={prefBusy}
+              onClick={() => void applyChatPreference(
+                { muted: !actionConversation.muted },
+                actionConversation.muted ? "Notificaciones activadas" : "Chat silenciado"
+              )}
+            >
+              <span className={styles.sheetActionIcon}><Icon name={actionConversation.muted ? "notifications_off" : "notifications"} size={19} /></span>
+              <span><strong>{actionConversation.muted ? "Activar notificaciones" : "Silenciar chat"}</strong><small>{actionConversation.muted ? "Volver a recibir avisos" : "No recibir avisos de este chat"}</small></span>
+            </button>
+            {actionConversation.unread ? (
+              <button type="button" role="menuitem" className={styles.sheetAction} disabled={prefBusy} onClick={() => void markChatRead()}>
+                <span className={styles.sheetActionIcon}><Icon name="check" size={19} /></span>
+                <span><strong>Marcar como leído</strong><small>Quitar el contador de pendientes</small></span>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              role="menuitem"
+              className={`${styles.sheetAction} ${styles.sheetDanger}`}
+              disabled={prefBusy}
+              onClick={() => void deleteChat()}
+            >
+              <span className={styles.sheetActionIcon}><Icon name="delete" size={19} /></span>
+              <span><strong>Eliminar chat</strong><small>Ocultarlo hasta que llegue un mensaje nuevo</small></span>
+            </button>
+          </div>
+        ) : null}
+      </GriidBottomSheet>
     </GriidAppShell>
   );
 }
@@ -989,9 +1416,12 @@ export function SpaceChatPage() {
   const [body, setBody] = useState("");
   const [replyTo, setReplyTo] = useState<MessageReply | null>(null);
   const [sending, setSending] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [inviteBusy, setInviteBusy] = useState(false);
-  const endRef = useRef<HTMLDivElement>(null);
+  const [showScrollDown, setShowScrollDown] = useState(false);
+  const groupBodyRef = useRef<HTMLDivElement>(null);
+  const groupNearBottom = useRef(true);
   const infoSwipe = useRef<{ x: number; y: number } | null>(null);
   const chatSwipe = useRef<{ x: number; y: number } | null>(null);
 
@@ -1027,11 +1457,35 @@ export function SpaceChatPage() {
 
   useEffect(() => {
     setReplyTo(null);
+    groupNearBottom.current = true;
+    setShowScrollDown(false);
   }, [spaceId]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    const element = groupBodyRef.current;
+    if (!element) return;
+    const onScroll = () => {
+      const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
+      groupNearBottom.current = distance < 96;
+      setShowScrollDown(distance > 220);
+    };
+    element.addEventListener("scroll", onScroll, { passive: true });
+    return () => element.removeEventListener("scroll", onScroll);
+  }, [spaceId, threadQuery.data?.items.length]);
+
+  useEffect(() => {
+    const element = groupBodyRef.current;
+    if (!element || !groupNearBottom.current) return;
+    element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
+    setShowScrollDown(false);
   }, [threadQuery.data?.items.length]);
+
+  const scrollToBottom = () => {
+    const element = groupBodyRef.current;
+    if (!element) return;
+    element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
+    setShowScrollDown(false);
+  };
 
   useEffect(() => {
     if (!infoOpen) return;
@@ -1105,7 +1559,7 @@ export function SpaceChatPage() {
   };
 
   const sendVoice = async (blob: Blob, durationMs: number) => {
-    if (!spaceId || sending) return;
+    if (!spaceId || sending || uploadingImage) return;
     const pendingReply = replyTo;
     setSending(true);
     try {
@@ -1126,6 +1580,32 @@ export function SpaceChatPage() {
       push(errorMessage(reason, "No se pudo enviar la nota de voz."), "error");
     } finally {
       setSending(false);
+    }
+  };
+
+  const sendImage = async (file: File) => {
+    if (!spaceId || sending || uploadingImage) return;
+    setUploadingImage(true);
+    const pendingReply = replyTo;
+    try {
+      const size = await readImageSize(file);
+      const uploaded = await api.uploadImage(file);
+      const result = await api.sendSpaceMessage(spaceId, "", undefined, pendingReply?.id, {
+        url: uploaded.url,
+        ...size
+      });
+      queryClient.setQueryData<SpaceThreadData>(["space", spaceId, "messages"], (current) => {
+        if (!current) return current;
+        return { ...current, items: [...current.items, result.message] };
+      });
+      setReplyTo(null);
+      playMessageSound("sent");
+      push("Foto enviada", "success");
+    } catch (reason) {
+      playMessageSound("failed");
+      push(errorMessage(reason, "No se pudo enviar la imagen."), "error");
+    } finally {
+      setUploadingImage(false);
     }
   };
 
@@ -1217,7 +1697,7 @@ export function SpaceChatPage() {
             </div>
           ) : (
             <>
-              <div className={styles.groupMessages}>
+              <div className={styles.groupMessages} ref={groupBodyRef}>
                 <div className={styles.dayRule}><span>{dayLabel(threadQuery.data?.items[0]?.created_at)}</span></div>
                 {threadQuery.data?.items.length ? threadQuery.data.items.map((message) => (
                   <div className={`${styles.groupMessage} ${message.mine ? styles.groupMessageMine : ""}`.trim()} key={message.id}>
@@ -1227,7 +1707,7 @@ export function SpaceChatPage() {
                       <SwipeReply messageId={message.id} onReply={() => setReplyTo(message)}>
                         {({ offset, swiping, handlers }) => (
                           <div
-                            className={`${styles.bubble} ${message.mine ? styles.bubbleMine : ""} ${swiping ? styles.bubbleSwiping : ""}`.trim()}
+                            className={`${styles.bubble} ${message.mine ? styles.bubbleMine : ""} ${message.image_url ? (message.body || message.reply_to ? styles.bubbleImageCaption : styles.bubbleImage) : ""} ${swiping ? styles.bubbleSwiping : ""}`.trim()}
                             style={{ transform: `translateX(${offset}px)` }}
                             {...handlers}
                           >
@@ -1244,6 +1724,13 @@ export function SpaceChatPage() {
                                 url={message.audio_url}
                                 durationMs={message.audio_duration_ms || 0}
                                 mine={message.mine}
+                              />
+                            ) : null}
+                            {message.image_url ? (
+                              <ChatImageCard
+                                url={message.image_url}
+                                width={message.image_width}
+                                height={message.image_height}
                               />
                             ) : null}
                             {message.body ? <p>{message.body}</p> : null}
@@ -1267,18 +1754,30 @@ export function SpaceChatPage() {
                 )) : (
                   <EmptyState icon="forum" title="Sala vacía" body="Sé la primera persona en escribir en este grupo." />
                 )}
-                <div ref={endRef} />
               </div>
+              {showScrollDown ? (
+                <button
+                  type="button"
+                  className={styles.scrollDown}
+                  onClick={scrollToBottom}
+                  aria-label="Ir al final del chat"
+                  title="Ir al final del chat"
+                >
+                  <Icon name="arrow_downward" size={20} />
+                </button>
+              ) : null}
               <Composer
                 value={body}
                 onChange={setBody}
                 onSubmit={() => void submit()}
                 onVoice={sendVoice}
+                onImage={sendImage}
                 onVoiceError={(message) => push(message, "error")}
                 replyTo={replyTo}
                 replyAuthorName={replyTo ? replyAuthor(replyTo, user?.id, "Jugador") : ""}
                 onCancelReply={() => setReplyTo(null)}
-                busy={sending}
+                busy={sending || uploadingImage}
+                imageBusy={uploadingImage}
                 placeholder={`Escribe en ${space?.name || "el grupo"}...`}
               />
             </>

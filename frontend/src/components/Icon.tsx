@@ -43,7 +43,12 @@ const paths: Record<string, string[]> = {
   filter: ["M4 5h16", "M7 12h10", "M10 19h4"],
   globe: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M3 12h18", "M12 3c2.5 2.5 3.8 5.6 3.8 9S14.5 18.5 12 21c-2.5-2.5-3.8-5.6-3.8-9S9.5 5.5 12 3Z"],
   gamepad: ["M6 12h4", "M8 10v4", "M15 11h.01", "M18 13h.01", "M7 6h10a5 5 0 0 1 4.6 7l-1.4 3.2a2.5 2.5 0 0 1-4.3.7L14 14h-4l-1.9 2.9a2.5 2.5 0 0 1-4.3-.7L2.4 13A5 5 0 0 1 7 6Z"],
-  camera: ["M4 7h3l2-3h6l2 3h3v13H4V7Z", "M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"]
+  camera: ["M4 7h3l2-3h6l2 3h3v13H4V7Z", "M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"],
+  pin: ["M12 17v5", "M9 3h6l1 7 3 3H5l3-3 1-7Z"],
+  archive: ["M3 5h18v4H3z", "M5 9v11h14V9", "M9 13h6"],
+  trash: ["M3 6h18", "M8 6V4h8v2", "M19 6l-1 15H6L5 6", "M10 11v6", "M14 11v6"],
+  volume_off: ["M11 5 6 9H3v6h3l5 4V5Z", "m22 9-6 6", "m16 9 6 6"],
+  arrow_down: ["M12 5v14", "m6 13 6 6 6-6"]
 };
 
 export function Icon({ name, size = 20, ...props }: SVGProps<SVGSVGElement> & { name: string; size?: number }) {

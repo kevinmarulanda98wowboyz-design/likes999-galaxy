@@ -8,6 +8,7 @@ export function clampSwipeOffset(dx: number): number {
 }
 
 export function replyPreview(reply: MessageReply): string {
+  if (reply.image_url) return reply.body.trim() || "Foto";
   if (reply.audio_url) return "Nota de voz";
   return reply.body.trim() || "Mensaje";
 }

@@ -23,8 +23,8 @@
 .spaceCardFeatured { border-color: rgba(232, 176, 75, 0.32); }
 .spaceBanner { position: relative; display: block; height: 128px; overflow: hidden; background: var(--griid-surface-high); }
 .spaceCardFeatured .spaceBanner { height: 196px; }
-.spaceBanner img { width: 100%; height: 100%; object-fit: cover; opacity: 0.72; }
-.spaceBannerShade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(14, 14, 16, 0.04) 18%, rgba(14, 14, 16, 0.92) 100%); }
+.spaceBanner img { width: 100%; height: 100%; object-fit: cover; opacity: 1; }
+.spaceBannerShade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(14, 14, 16, 0) 55%, rgba(14, 14, 16, 0.84) 100%); }
 .spaceBanner > span:last-child { position: absolute; top: var(--griid-space-sm); left: var(--griid-space-sm); }
 .spaceCardBody { display: flex; flex-direction: column; gap: var(--griid-space-sm); padding: var(--griid-space-md); }
 .spaceCardIdentity { display: flex; align-items: center; gap: var(--griid-space-sm); min-width: 0; }
@@ -41,13 +41,13 @@
 .featuredFooter span { display: inline-flex; align-items: center; gap: 4px; }
 .featuredCta { color: var(--griid-primary); font-weight: 700; }
 .banner { position: relative; min-height: 196px; overflow: hidden; border: var(--griid-border-subtle); border-radius: var(--griid-radius); background: var(--griid-surface-high); }
-.banner > img { width: 100%; height: 100%; min-height: 196px; object-fit: cover; opacity: 0.7; }
-.bannerShade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(14, 14, 16, 0.04) 16%, rgba(14, 14, 16, 0.94) 100%); }
+.banner > img { width: 100%; height: 100%; min-height: 196px; object-fit: cover; opacity: 1; }
+.bannerShade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(14, 14, 16, 0) 48%, rgba(14, 14, 16, 0.88) 78%, rgba(14, 14, 16, 0.97) 100%); }
 .bannerContent { position: absolute; right: var(--griid-space-md); bottom: var(--griid-space-md); left: var(--griid-space-md); display: flex; align-items: flex-end; gap: var(--griid-space-sm); }
 .bannerEmblem { width: 82px; height: 82px; flex: 0 0 auto; border: 3px solid var(--griid-surface); border-radius: var(--griid-radius); object-fit: cover; box-shadow: var(--griid-shadow-md); }
 .bannerCopy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
-.bannerCopy strong { overflow: hidden; color: var(--griid-on-media); font-family: var(--griid-font-head); font-size: var(--griid-fs-headline-md); font-weight: 700; line-height: var(--griid-lh-headline-md); text-overflow: ellipsis; white-space: nowrap; }
-.bannerCopy small { color: var(--griid-on-media-muted); font-family: var(--griid-font-body); font-size: var(--griid-fs-body-xs); line-height: var(--griid-lh-body-xs); }
+.bannerCopy strong { overflow: hidden; color: var(--griid-on-media); font-family: var(--griid-font-head); font-size: var(--griid-fs-headline-md); font-weight: 700; line-height: var(--griid-lh-headline-md); text-overflow: ellipsis; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.72); white-space: nowrap; }
+.bannerCopy small { color: var(--griid-on-media-muted); font-family: var(--griid-font-body); font-size: var(--griid-fs-body-xs); line-height: var(--griid-lh-body-xs); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); }
 .bannerBadge { position: absolute; top: var(--griid-space-sm); right: var(--griid-space-sm); }
 .identityBlock { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--griid-space-sm); }
 .identityCopy { display: flex; min-width: 0; flex-direction: column; gap: var(--griid-space-xs); }
@@ -265,6 +265,10 @@
 }
 
 /* Detalle de espacio — portada a sangre y lectura editorial. */
+.spaceDetailPage {
+  overflow-x: clip;
+}
+
 .spaceDetailPage > .banner {
   margin: 0 calc(-1 * var(--griid-margin));
 }

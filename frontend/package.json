@@ -25,6 +25,7 @@
     "test:emoji": "node --experimental-strip-types --test scripts/test-chat-emoji.mjs",
     "test:voice": "node --experimental-strip-types --test scripts/test-chat-voice.mjs",
     "test:reply": "node --experimental-strip-types --test scripts/test-chat-reply.mjs",
+    "test:images": "node --experimental-strip-types --test scripts/test-chat-images.mjs",
     "test:translate": "node --experimental-strip-types --test scripts/test-translation-guard.mjs",
     "test:zoom": "node --experimental-strip-types --test scripts/test-zoom-guard.mjs",
     "test:stitch-channel": "node --experimental-strip-types --test scripts/test-stitch-channel.mjs",

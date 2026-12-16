@@ -491,23 +491,54 @@
 }
 
 .create {
+  position: relative;
   display: grid;
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   place-items: center;
-  margin-top: -12px;
-  border: 1px solid var(--griid-primary);
+  margin-top: -16px;
+  overflow: visible;
+  border: 1px solid rgba(255, 255, 255, 0.48);
   border-radius: var(--griid-radius-pill);
-  background: var(--griid-surface-container);
-  color: var(--money);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+  background: linear-gradient(145deg, #fff2c2 0%, #f6c86b 28%, #e8b04b 62%, #b7791f 100%);
+  color: #211506;
+  box-shadow: 0 0 0 4px rgba(232, 176, 75, 0.12), 0 10px 28px rgba(0, 0, 0, 0.42),
+    0 0 28px rgba(232, 176, 75, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 0 -9px 18px rgba(122, 75, 10, 0.3);
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform 150ms ease;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.create::before {
+  position: absolute;
+  inset: 5px;
+  border-radius: inherit;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.38), transparent 46%);
+  content: "";
+  pointer-events: none;
+}
+
+.create::after {
+  position: absolute;
+  inset: -5px;
+  border: 1px solid rgba(232, 176, 75, 0.4);
+  border-radius: inherit;
+  content: "";
+  pointer-events: none;
+}
+
+.create :global(.material-symbols-outlined) {
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.55));
 }
 
 .create:hover {
-  transform: translateY(-1px);
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 0 0 5px rgba(232, 176, 75, 0.16), 0 14px 32px rgba(0, 0, 0, 0.46),
+    0 0 36px rgba(232, 176, 75, 0.66), inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -9px 18px rgba(122, 75, 10, 0.28);
 }
 
 .create:active {

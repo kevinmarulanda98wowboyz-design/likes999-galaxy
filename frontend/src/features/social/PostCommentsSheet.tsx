@@ -67,7 +67,7 @@ function CommentRow({
             <span>{formatCount(comment.likes || 0)}</span>
           </button>
           <button type="button" onClick={() => onReply(comment)}>Responder</button>
-          {canDelete ? <button type="button" onClick={() => onDelete(comment)}>Eliminar</button> : null}
+          {canDelete ? <button type="button" className={styles.commentDelete} onClick={() => onDelete(comment)}>Eliminar</button> : null}
         </div>
       </div>
     </article>

@@ -240,6 +240,8 @@
   border-bottom: var(--griid-border-subtle);
   color: var(--griid-on-surface);
   text-decoration: none;
+  -webkit-touch-callout: none;
+  user-select: none;
 }
 
 .conversationRow:hover {
@@ -637,6 +639,192 @@
   line-height: var(--griid-lh-label-xs);
 }
 
+.bubbleImage,
+.bubbleImageCaption {
+  position: relative;
+  width: min(300px, 72vw);
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--griid-surface-container-high);
+  color: var(--griid-on-surface);
+}
+
+.bubbleImageCaption {
+  padding: 4px;
+}
+
+.bubbleImage .quoted,
+.bubbleImageCaption .quoted {
+  margin: 0 0 4px;
+}
+
+.bubbleImageCaption p {
+  padding: 5px 5px 0;
+}
+
+.bubbleImage .bubbleMeta {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  backdrop-filter: blur(7px);
+}
+
+.bubbleImage .bubbleMeta .replyButton,
+.bubbleImage .bubbleMeta .time {
+  color: #fff;
+}
+
+.bubbleImageCaption .bubbleMeta {
+  padding: 0 4px;
+}
+
+.imageCard {
+  position: relative;
+  display: block;
+  width: min(300px, 72vw);
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 12px;
+  background: var(--griid-surface-container-high);
+  cursor: zoom-in;
+  isolation: isolate;
+}
+
+.imageCard img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 260ms ease;
+}
+
+.imageCard:hover img {
+  transform: scale(1.025);
+}
+
+.imageCard:focus-visible {
+  outline: 2px solid var(--griid-primary);
+  outline-offset: 2px;
+}
+
+.bubbleImage .imageCard {
+  width: 100%;
+  border-radius: 0;
+}
+
+.bubbleImageCaption .imageCard {
+  width: 100%;
+  border-radius: 11px;
+}
+
+.imageCardShade {
+  position: absolute;
+  inset: auto 0 0;
+  height: 44%;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.5));
+  pointer-events: none;
+}
+
+.imageCardHint {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.58);
+  color: #fff;
+  font-family: var(--griid-font-head);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(3px);
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.imageCard:hover .imageCardHint,
+.imageCard:focus-visible .imageCardHint {
+  opacity: 1;
+  transform: none;
+}
+
+.imageCardPending {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.46);
+  color: #fff;
+  animation: voiceSpin 1s linear infinite;
+}
+
+.imageViewer {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 12px;
+  padding: max(12px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom));
+  background: rgba(4, 6, 10, 0.94);
+  backdrop-filter: blur(14px);
+}
+
+.imageViewerTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #fff;
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-md);
+}
+
+.imageViewerActions {
+  display: flex;
+  gap: 8px;
+}
+
+.imageViewerAction {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.imageViewerAction:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.imageViewerImage {
+  align-self: center;
+  justify-self: center;
+  width: min(92vw, 720px);
+  height: auto;
+  max-height: calc(100vh - 120px);
+  border-radius: 14px;
+  object-fit: contain;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+}
+
 .time {
   opacity: 0.72;
 }
@@ -767,6 +955,43 @@
 .emojiButton:focus-visible {
   outline: 2px solid var(--griid-primary);
   outline-offset: 2px;
+}
+
+.imageInput {
+  display: none;
+}
+
+.imageButton {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--griid-on-surface-variant);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.imageButton:hover:not(:disabled) {
+  background: var(--griid-accent-soft);
+  color: var(--money);
+}
+
+.imageButton:focus-visible {
+  outline: 2px solid var(--griid-primary);
+  outline-offset: 2px;
+}
+
+.imageButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.imageButtonBusy {
+  animation: voiceSpin 1s linear infinite;
 }
 
 .composerInput {
@@ -1336,10 +1561,13 @@
 }
 
 .pageChat {
+  position: relative;
   height: 100%;
   min-height: 0;
   gap: 0;
   padding: 0;
+  overflow: hidden;
+  overscroll-behavior-x: none;
 }
 
 .pageChat .pageIntro,
@@ -1551,6 +1779,36 @@
   opacity: 1;
 }
 
+.pageChat .groupMessages .bubbleImage,
+.pageChat .groupMessages .bubbleImageCaption {
+  padding: 0;
+  border-radius: 14px;
+  background: var(--griid-surface-container-high);
+  color: var(--griid-on-surface);
+}
+
+.pageChat .groupMessages .bubbleImageCaption {
+  padding: 4px;
+}
+
+.pageChat .groupMessages .bubbleImage .bubbleMeta {
+  color: #fff;
+}
+
+.pageChat .groupMessages .bubbleImageCaption .bubbleMeta {
+  color: var(--chat-meta);
+}
+
+.pageChat .groupMessages .bubbleImage .imageCard {
+  width: 100%;
+  border-radius: 0;
+}
+
+.pageChat .groupMessages .bubbleImageCaption .imageCard {
+  width: 100%;
+  border-radius: 11px;
+}
+
 .pageChat .sender {
   padding-left: 4px;
   color: var(--griid-on-surface-variant);
@@ -1586,7 +1844,7 @@
 }
 
 .groupInfo {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 80;
   display: flex;
@@ -1805,4 +2063,202 @@
   font-size: 14px;
   font-weight: 700;
   text-decoration: none;
+}
+
+/* Bandeja centrada con filtros de borde premium. */
+.pageIntro {
+  align-items: center;
+  text-align: center;
+}
+
+.pageIntro p {
+  margin-inline: auto;
+}
+
+.inboxHead {
+  position: relative;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.inboxHead > div {
+  align-items: center;
+  text-align: center;
+}
+
+.inboxHead > .smallIcon {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+}
+
+.filters {
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0 12px;
+  border-bottom: 0;
+}
+
+.filters .filterChip {
+  position: relative;
+  min-width: 132px;
+  padding: 10px 20px;
+  overflow: hidden;
+  border: 1px solid rgba(232, 176, 75, 0.28);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012));
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-head);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: border-color 160ms ease, background 160ms ease, color 160ms ease,
+    box-shadow 160ms ease, transform 160ms ease;
+}
+
+.filters .filterChip:hover {
+  border-color: rgba(232, 176, 75, 0.55);
+  color: var(--griid-on-surface);
+  transform: translateY(-1px);
+}
+
+.filters .filterChip[aria-pressed="true"] {
+  border-color: rgba(232, 176, 75, 0.9);
+  background: linear-gradient(135deg, rgba(232, 176, 75, 0.24), rgba(232, 176, 75, 0.06));
+  color: #ffd479;
+  box-shadow: 0 0 0 1px rgba(232, 176, 75, 0.12), 0 8px 24px rgba(232, 176, 75, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.filters .filterChip:focus-visible {
+  outline: 2px solid var(--griid-primary);
+  outline-offset: 2px;
+}
+
+/* Acciones de chat y ayudas de desplazamiento. */
+.conversationFlags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--griid-primary);
+}
+
+.scrollDown {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(var(--griid-kb, 0px) + 196px);
+  z-index: 40;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid rgba(232, 176, 75, 0.52);
+  border-radius: 999px;
+  background: rgba(18, 20, 23, 0.92);
+  color: var(--griid-primary);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42), 0 0 18px rgba(232, 176, 75, 0.18);
+  backdrop-filter: blur(10px);
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.scrollDown:hover {
+  background: rgba(232, 176, 75, 0.16);
+  color: #ffd479;
+  transform: translateY(-1px);
+}
+
+.scrollDown:active {
+  transform: scale(0.94);
+}
+
+.scrollDown:focus-visible {
+  outline: 2px solid var(--griid-primary);
+  outline-offset: 3px;
+}
+
+.sheetActions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sheetAction {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--griid-on-surface);
+  text-align: left;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.sheetAction:hover:not(:disabled) {
+  background: var(--griid-state-hover);
+}
+
+.sheetAction:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.sheetActionIcon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(232, 176, 75, 0.22);
+  border-radius: 11px;
+  background: rgba(232, 176, 75, 0.09);
+  color: var(--griid-primary);
+}
+
+.sheetAction span:last-child {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sheetAction strong {
+  font-family: var(--griid-font-head);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.sheetAction small {
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: 12px;
+}
+
+.sheetDanger,
+.sheetDanger .sheetActionIcon {
+  color: var(--griid-error);
+}
+
+.sheetDanger .sheetActionIcon {
+  border-color: rgba(229, 96, 90, 0.3);
+  background: rgba(229, 96, 90, 0.1);
+}
+
+.filters .filterChip {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 140px;
+  padding: 10px 10px;
+  font-size: 10.5px;
+  letter-spacing: 0.07em;
 }

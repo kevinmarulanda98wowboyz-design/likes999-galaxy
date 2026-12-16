@@ -125,6 +125,14 @@
   opacity: var(--griid-state-disabled);
 }
 
+.commentActions .commentDelete {
+  color: var(--griid-error);
+}
+
+.commentActions .commentDelete:hover {
+  color: #ff8a84;
+}
+
 .commentActions button,
 .expand,
 .state button {

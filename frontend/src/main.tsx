@@ -2,10 +2,12 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { installTranslationGuard } from "./lib/translationGuard";
+import { installZoomGuard } from "./lib/zoomGuard";
 import "./styles/tokens/tokens.css";
 import "./styles/theme.css";
 
 installTranslationGuard();
+installZoomGuard();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

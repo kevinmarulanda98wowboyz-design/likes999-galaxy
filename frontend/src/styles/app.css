@@ -24,6 +24,7 @@
 
 * { box-sizing: border-box; }
 html { background: var(--bg); scroll-behavior: smooth; }
+html, body { touch-action: pan-x pan-y; }
 body {
   margin: 0;
   min-width: 320px;

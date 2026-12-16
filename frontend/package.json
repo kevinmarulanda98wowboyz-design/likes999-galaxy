@@ -26,6 +26,7 @@
     "test:voice": "node --experimental-strip-types --test scripts/test-chat-voice.mjs",
     "test:reply": "node --experimental-strip-types --test scripts/test-chat-reply.mjs",
     "test:translate": "node --experimental-strip-types --test scripts/test-translation-guard.mjs",
+    "test:zoom": "node --experimental-strip-types --test scripts/test-zoom-guard.mjs",
     "test:stitch-channel": "node --experimental-strip-types --test scripts/test-stitch-channel.mjs",
     "test:economy": "node --experimental-strip-types --test scripts/test-economy.mjs",
     "test:contrast": "node --experimental-strip-types --test scripts/test-contrast.mjs",

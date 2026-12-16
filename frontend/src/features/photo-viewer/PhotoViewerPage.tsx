@@ -452,6 +452,7 @@ export function PhotoViewerPage() {
     <div
       className={styles.pv}
       data-dragging={dragging}
+      data-pinch-zoom
       role="dialog"
       aria-modal="true"
       aria-label={`Foto de ${post.author.display_name}`}
@@ -516,7 +517,7 @@ export function PhotoViewerPage() {
         ) : null}
         {hint ? (
           <p className={styles.hint} role="status">
-            Pellizca para ampliar
+            Pellizca o toca dos veces para ampliar
           </p>
         ) : null}
       </div>

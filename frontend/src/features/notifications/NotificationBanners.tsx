@@ -162,21 +162,22 @@ function BannerCard({
         </span>
       </button>
 
-      <div className={styles.actions}>
-        {target ? (
+      <button type="button" className={styles.close} onClick={() => onDismiss(banner.key)} aria-label="Cerrar notificación">
+        <Icon name="close" size={18} />
+      </button>
+
+      {target ? (
+        <div className={styles.footer}>
           <button
             type="button"
             className={styles.reply}
             onClick={() => setReplyOpen((current) => !current)}
             aria-expanded={replyOpen}
           >
-            Responder
+            {replyOpen ? "Cancelar" : "Responder"}
           </button>
-        ) : null}
-        <button type="button" className={styles.close} onClick={() => onDismiss(banner.key)} aria-label="Cerrar notificación">
-          <Icon name="close" size={18} />
-        </button>
-      </div>
+        </div>
+      ) : null}
 
       {replyOpen && target ? (
         <form className={styles.replyForm} onSubmit={send}>

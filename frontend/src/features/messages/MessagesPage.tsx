@@ -12,7 +12,8 @@ import {
   type MessageReply,
   type Space,
   type SpaceMember,
-  type SpaceMessage
+  type SpaceMessage,
+  type Story
 } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
@@ -22,6 +23,7 @@ import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { VerifiedMark } from "../../components/foundation/VerifiedMark";
 import { ProfileTap } from "../../components/social/ProfileTap";
+import { StoryRail } from "../../components/social/StoryRail";
 import {
   GriidAppShell,
   GriidAvatar,
@@ -784,6 +786,7 @@ export function MessagesPage() {
   const [starting, setStarting] = useState(0);
   const [actionConversation, setActionConversation] = useState<Conversation | null>(null);
   const [prefBusy, setPrefBusy] = useState(false);
+  const [storyOverrides, setStoryOverrides] = useState<Record<number, Story>>({});
   const [showScrollDown, setShowScrollDown] = useState(false);
   const [visible, setVisible] = useState(() => document.visibilityState !== "hidden");
   const threadBodyRef = useRef<HTMLDivElement>(null);
@@ -838,6 +841,14 @@ export function MessagesPage() {
     retry: 1
   });
 
+  const storiesQuery = useQuery({
+    queryKey: ["stories", "chat", user?.id ?? "guest"],
+    queryFn: () => api.stories(),
+    enabled: Boolean(user),
+    staleTime: 30_000,
+    retry: 1
+  });
+
   const playersQuery = useQuery({
     queryKey: ["user-search", searchTerm],
     queryFn: () => api.userSearch(searchTerm),
@@ -871,6 +882,11 @@ export function MessagesPage() {
   const playerResults = useMemo(
     () => (playersQuery.data?.items ?? []).filter((player) => player.id !== user?.id),
     [playersQuery.data?.items, user?.id]
+  );
+
+  const chatStories = useMemo(
+    () => (storiesQuery.data?.items ?? []).map((story) => storyOverrides[story.id] ?? story),
+    [storiesQuery.data?.items, storyOverrides]
   );
 
   useEffect(() => {
@@ -1173,6 +1189,19 @@ export function MessagesPage() {
               className={styles.search}
             />
 
+            <div className={styles.chatStories}>
+              <StoryRail
+                stories={chatStories}
+                onCreate={() => navigate("/crear/historia")}
+                onViewed={(story) => setStoryOverrides((current) => ({ ...current, [story.id]: story }))}
+                action={
+                  <Link to="/historias" className={styles.storiesAll}>
+                    Ver todas <Icon name="arrow_forward" size={13} />
+                  </Link>
+                }
+              />
+            </div>
+
             <div className={styles.filters} role="group" aria-label="Filtrar conversaciones">
               <GriidChip className={styles.filterChip} selected={filter === "all"} onClick={() => setFilter("all")}>Todos</GriidChip>
               <GriidChip className={styles.filterChip} selected={filter === "unread"} onClick={() => setFilter("unread")}>No leídos</GriidChip>
@@ -1307,7 +1336,7 @@ export function MessagesPage() {
                     aria-label="Ir al final del chat"
                     title="Ir al final del chat"
                   >
-                    <Icon name="arrow_downward" size={20} />
+                    <Icon name="arrow_downward" size={18} />
                   </button>
                 ) : null}
 
@@ -1763,7 +1792,7 @@ export function SpaceChatPage() {
                   aria-label="Ir al final del chat"
                   title="Ir al final del chat"
                 >
-                  <Icon name="arrow_downward" size={20} />
+                  <Icon name="arrow_downward" size={18} />
                 </button>
               ) : null}
               <Composer

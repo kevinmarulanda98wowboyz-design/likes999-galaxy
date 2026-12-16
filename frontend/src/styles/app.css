@@ -956,3 +956,53 @@ select:focus-visible,
   outline: 0 !important;
   box-shadow: none !important;
 }
+
+/* Jerarquía editorial centrada: encabezados de página y de sección.
+   El contenido operativo (listas, mensajes y formularios) conserva alineación
+   inicial para no perder legibilidad. */
+#griid-main h1,
+#griid-main h2,
+#griid-main h3 {
+  text-align: center;
+}
+
+#griid-main h1 + p,
+#griid-main h2 + p,
+#griid-main h3 + p {
+  margin-inline: auto;
+  text-align: center;
+}
+
+#griid-main > div > header,
+#griid-main > div > [class*="pageintro" i],
+#griid-main > div > [class*="pagehead" i] {
+  text-align: center;
+}
+
+#griid-main > div > [class*="pageintro" i] {
+  align-items: center;
+}
+
+#griid-main > div > header > div:first-child,
+#griid-main > div > [class*="pagehead" i] > div:first-child {
+  flex: 1 1 auto;
+  text-align: center;
+}
+
+#griid-main > div > header [class*="eyebrow" i],
+#griid-main > div > [class*="pageintro" i] [class*="eyebrow" i],
+#griid-main > div > [class*="pagehead" i] [class*="eyebrow" i] {
+  text-align: center;
+}
+
+#griid-main [class*="sectionhead" i] > div:first-child,
+#griid-main [class*="panelhead" i] > div:first-child,
+#griid-main [class*="quickhead" i] > div:first-child {
+  flex: 1 1 auto;
+  text-align: center;
+}
+
+#griid-main [class*="sectiontitle" i] {
+  justify-content: center;
+  text-align: center;
+}

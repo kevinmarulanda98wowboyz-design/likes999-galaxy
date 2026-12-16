@@ -3,9 +3,10 @@
 }
 
 .headingRow {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 12px;
   margin-bottom: 8px;
 }
@@ -13,8 +14,10 @@
 .headingCopy {
   display: flex;
   align-items: baseline;
+  justify-content: center;
   gap: 6px;
   min-width: 0;
+  text-align: center;
 }
 
 .subheading {
@@ -22,6 +25,16 @@
   font-family: var(--griid-font-body);
   font-size: var(--griid-fs-body-sm);
   line-height: var(--griid-lh-body-sm);
+}
+
+.headingAction {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transform: translateY(-50%);
 }
 
 .heading {

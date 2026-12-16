@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { avatarFor, type Story } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { Icon } from "../foundation/Icon";
@@ -19,13 +19,15 @@ export function StoryRail({
   onCreate,
   onViewed,
   title = "Historias",
-  subtitle
+  subtitle,
+  action
 }: {
   stories: Story[];
   onCreate?: () => void;
   onViewed?: (story: Story) => void;
   title?: string;
   subtitle?: string;
+  action?: ReactNode;
 }) {
   const { user } = useSession();
   const viewerId = user?.id;
@@ -50,6 +52,7 @@ export function StoryRail({
           <h2 id={titleId} className={styles.heading}>{title}</h2>
           {subtitle ? <span className={styles.subheading}>{subtitle}</span> : null}
         </div>
+        {action ? <div className={styles.headingAction}>{action}</div> : null}
       </div>
 
       <div className={styles.track} aria-label="Historias activas">

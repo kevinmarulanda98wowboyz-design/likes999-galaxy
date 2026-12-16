@@ -762,7 +762,7 @@ def _composer(
         '<input id="gx_img" type="file" accept="image/png,image/jpeg,image/gif,image/webp" '
         'class="gx-sr" data-upload="/cuenta/feed/subir" data-target="gx_media_url">'
         '<label class="gx-attach" for="gx_clip">' + _clip_svg() + "<span>Clip 2 min</span></label>"
-        '<input id="gx_clip" type="file" accept="video/mp4,video/webm,video/ogg" '
+        '<input id="gx_clip" type="file" accept="video/mp4,video/webm,video/ogg,video/quicktime" '
         'class="gx-sr" data-upload="/cuenta/feed/subir-clip" data-target="gx_clip_url" '
         'data-seconds="gx_clip_seconds">'
         '<span class="gx-attach-note" id="gx_attach_note" role="status" aria-live="polite"></span>'

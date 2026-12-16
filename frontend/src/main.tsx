@@ -9,6 +9,12 @@ import "./styles/theme.css";
 installTranslationGuard();
 installZoomGuard();
 
+if ("serviceWorker" in navigator) {
+  void navigator.serviceWorker
+    .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
+    .catch(() => undefined);
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />

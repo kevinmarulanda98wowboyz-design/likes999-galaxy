@@ -62,6 +62,80 @@ def test_register_session_and_feed(client):
     assert any(item["id"] == post["id"] for item in feed["items"])
 
 
+def test_push_subscription_endpoints_store_and_remove_the_device(client, session):
+    from app.db import PushSubscription
+
+    account = _register(client, "push@example.com", "Push")
+    key = client.get("/api/v2/push/public-key")
+    assert key.status_code == 200
+    assert key.json()["enabled"] is False
+    assert key.json()["public_key"] == ""
+
+    endpoint = "https://push.example.test/subscription/abc"
+    subscribed = client.post(
+        "/api/v2/push/subscribe",
+        json={"endpoint": endpoint, "p256dh": "clave-publica", "auth": "secreto"},
+        headers=_headers(account["csrf"]),
+    )
+    assert subscribed.status_code == 200, subscribed.text
+    row = session.query(PushSubscription).one()
+    assert row.user_id == account["user"]["id"]
+    assert row.endpoint == endpoint
+    assert row.p256dh == "clave-publica"
+
+    removed = client.post(
+        "/api/v2/push/unsubscribe",
+        json={"endpoint": endpoint},
+        headers=_headers(account["csrf"]),
+    )
+    assert removed.status_code == 200, removed.text
+    assert session.query(PushSubscription).count() == 0
+
+
+def test_push_subscription_rejects_a_non_https_endpoint(client):
+    account = _register(client, "push-bad@example.com", "Push Bad")
+    response = client.post(
+        "/api/v2/push/subscribe",
+        json={"endpoint": "http://insecure.test/x", "p256dh": "x", "auth": "y"},
+        headers=_headers(account["csrf"]),
+    )
+    assert response.status_code == 422
+
+
+def test_push_is_queued_only_after_the_transaction_commits(session, monkeypatch):
+    from sqlalchemy import select
+
+    from app import accounts, push
+
+    user, _ = accounts.register(
+        session, email="push-commit@example.com", password="clave-segura-123"
+    )
+    session.commit()
+    calls = []
+    monkeypatch.setattr(push, "enabled", lambda: True)
+    monkeypatch.setattr(
+        push,
+        "notify_user",
+        lambda session, user_id, **kwargs: calls.append((user_id, kwargs)),
+    )
+    session.execute(select(1))
+    push.queue_notification(
+        session,
+        user.id,
+        kind="seguidor",
+        title="Nuevo seguidor",
+        body="Te sigue.",
+        link="/v2/u/1",
+        tag="follow:1:2",
+    )
+    assert calls == []
+    session.commit()
+    assert len(calls) == 1
+    assert calls[0][0] == user.id
+    assert calls[0][1]["kind"] == "seguidor"
+    assert calls[0][1]["tag"] == "follow:1:2"
+
+
 def test_story_chat_and_notifications(client):
     first = _register(client, "story@example.com", "Story")
     second = _register(client, "chat@example.com", "Chat")

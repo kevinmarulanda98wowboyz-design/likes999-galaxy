@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { MAX_VIDEO_SECONDS } from "../../features/media/video";
+import { GriidAppShell } from "../../design-system";
+import { useBack } from "../../lib/useBack";
 import { PageHeader } from "../ui";
 
 type Policy = Awaited<ReturnType<typeof api.copyrightPolicy>>;
 
 export function RightsPage() {
+  const back = useBack("/");
   const [policy, setPolicy] = useState<Policy | null>(null);
   const [targetType, setTargetType] = useState<"post" | "story">("post");
   const [targetId, setTargetId] = useState("");
@@ -49,7 +52,8 @@ export function RightsPage() {
   };
 
   return (
-    <div className="pad stack">
+    <GriidAppShell headerVariant="stack" title="Derechos de autor" onBack={back}>
+      <div className="pad stack">
       <PageHeader
         eyebrow="Contenido"
         title="Derechos de autor"
@@ -152,6 +156,7 @@ export function RightsPage() {
           Cada decisión queda en el registro de moderación con fecha, responsable y motivo.
         </p>
       </div>
-    </div>
+      </div>
+    </GriidAppShell>
   );
 }

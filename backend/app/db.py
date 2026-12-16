@@ -2043,6 +2043,30 @@ class AppNotification(Base):
     )
 
 
+class PushSubscription(Base):
+    """Suscripción Web Push del navegador o PWA de un usuario.
+
+    ``endpoint`` identifica el servicio de push del navegador y es único: una
+    misma cuenta puede tener varias suscripciones (móvil y escritorio) y cada
+    una se actualiza si el navegador rota sus claves.
+    """
+
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    endpoint: Mapped[str] = mapped_column(String(500), unique=True, index=True)
+    p256dh: Mapped[str] = mapped_column(String(200), default="")
+    auth: Mapped[str] = mapped_column(String(100), default="")
+    user_agent: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
+    )
+
+
 class ContentReport(Base):
     """Reporte de contenido o cuenta para la cola de moderación."""
 

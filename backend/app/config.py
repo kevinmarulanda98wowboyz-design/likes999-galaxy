@@ -505,6 +505,27 @@ class Settings:
         default_factory=lambda: _env_float("LIKES999_SMTP_TIMEOUT", 10.0)
     )
 
+    # ------------------------------------------------------------------ #
+    # Web Push (notificaciones del navegador/PWA)
+    # ------------------------------------------------------------------ #
+    #: Par de claves VAPID. Sin ellas el push queda desactivado y la app sigue
+    #: funcionando con el centro de notificaciones y los avisos en pantalla.
+    #: La privada nunca se sirve al cliente; la pública sí, para suscribirse.
+    vapid_private_key: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_VAPID_PRIVATE_KEY", "").strip()
+    )
+    vapid_public_key: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_VAPID_PUBLIC_KEY", "").strip()
+    )
+    vapid_subject: str = field(
+        default_factory=lambda: os.environ.get(
+            "LIKES999_VAPID_SUBJECT", "mailto:soporte@griid.online"
+        ).strip()
+    )
+    push_timeout_seconds: float = field(
+        default_factory=lambda: _env_float("LIKES999_PUSH_TIMEOUT", 5.0)
+    )
+
     #: Pepper para HMAC del codigo de seis digitos. Si falta se usa el secreto
     #: de sesion (obligatorio en produccion), nunca se guarda el codigo en claro.
     password_reset_pepper: str = field(

@@ -1,9 +1,10 @@
-type MessageSound = "sent" | "failed";
+type MessageSound = "sent" | "failed" | "notification";
 
 // Pixabay Content License. "New Notification 040" and "Error 08" by Universfield.
 const FILES: Record<MessageSound, string> = {
   sent: `${import.meta.env.BASE_URL}assets/sounds/message-sent.mp3`,
-  failed: `${import.meta.env.BASE_URL}assets/sounds/message-failed.mp3`
+  failed: `${import.meta.env.BASE_URL}assets/sounds/message-failed.mp3`,
+  notification: `${import.meta.env.BASE_URL}assets/sounds/message-sent.mp3`
 };
 
 const players = new Map<MessageSound, HTMLAudioElement>();
@@ -19,7 +20,7 @@ export function playMessageSound(kind: MessageSound): void {
     if (!audio) {
       audio = new Audio(FILES[kind]);
       audio.preload = "auto";
-      audio.volume = kind === "sent" ? 0.45 : 0.4;
+      audio.volume = kind === "notification" ? 0.55 : kind === "sent" ? 0.45 : 0.4;
       players.set(kind, audio);
     }
     audio.currentTime = 0;

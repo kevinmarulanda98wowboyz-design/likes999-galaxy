@@ -275,3 +275,18 @@
     flex-direction: column;
   }
 }
+.settingsLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--griid-primary);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-xs);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.settingsLink:hover {
+  text-decoration: underline;
+}

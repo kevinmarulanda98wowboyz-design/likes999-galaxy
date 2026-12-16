@@ -12,6 +12,7 @@ import {
   GriidSearchBar,
   GriidSkeleton
 } from "../../design-system";
+import { useBack } from "../../lib/useBack";
 import styles from "./UsersDirectoryPage.module.css";
 
 const PAGE_SIZE = 24;
@@ -69,6 +70,7 @@ function UserCard({ person }: { person: User }) {
 }
 
 export function UsersDirectoryPage() {
+  const back = useBack("/comunidad");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<DirectorySort>("oldest");
@@ -102,7 +104,12 @@ export function UsersDirectoryPage() {
   };
 
   return (
-    <GriidAppShell active="comunidad" headerVariant="hub">
+    <GriidAppShell
+      active="comunidad"
+      headerVariant="stack"
+      title="Usuarios GRIID"
+      onBack={back}
+    >
       <div className={styles.page} data-testid="users-directory-page">
         <header className={styles.head}>
           <span className={styles.eyebrow}>Comunidad · GRIID</span>

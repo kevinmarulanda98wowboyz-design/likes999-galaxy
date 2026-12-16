@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { avatarFor } from "../../../lib/api";
 import { useSession } from "../../../lib/session";
 import { prefetchRoute } from "../../../lib/prefetch";
+import { useBack } from "../../../lib/useBack";
 import { Icon } from "../../../components/foundation/Icon";
 import { GRIID_NAV_ITEMS, GriidBottomNav, type GriidNavId } from "./GriidBottomNav";
 import { CreateMenu } from "./CreateMenu";
@@ -50,6 +51,7 @@ export function GriidAppShell({
 }: GriidAppShellProps) {
   const navigate = useNavigate();
   const location = useLocation();
+  const goBack = useBack("/");
   const { user, unread, unreadMessages } = useSession();
   const current = active ?? activeFromPath(location.pathname);
   const navHidden = useSmartBottomNav(location.pathname);
@@ -107,7 +109,7 @@ export function GriidAppShell({
       hasUnreadNotifications={unread > 0}
       unreadMessages={unreadMessages}
       onHome={() => navigate("/")}
-      onBack={onBack ?? (() => navigate(-1))}
+      onBack={onBack ?? goBack}
       onNotifications={() => navigate("/notificaciones")}
       onMessages={() => navigate(user ? "/chat" : "/entrar?next=%2Fchat")}
       onProfile={() => navigate(user ? `/u/${user.id}` : "/entrar")}

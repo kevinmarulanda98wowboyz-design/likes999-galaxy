@@ -11,6 +11,7 @@ import {
   GriidCard,
   GriidSkeleton
 } from "../../design-system";
+import { useBack } from "../../lib/useBack";
 import styles from "./Boost.module.css";
 import {
   boostOrderState,
@@ -414,8 +415,9 @@ function GarenaPoolCard() {
 }
 
 export function BoostPage() {
+  const back = useBack("/");
   return (
-    <GriidAppShell title="Potenciar cuenta">
+    <GriidAppShell headerVariant="stack" title="Potenciar cuenta" onBack={back}>
       <div className={styles.page} data-testid="boost-page">
         <FullBleedBanner
           src={asset("boost/griid-potenciar-cuenta-banner.webp")}

@@ -1276,6 +1276,11 @@ export const api = {
   search: (q: string) => apiRequest<{ users: User[]; posts: Post[]; rewards: Reward[] }>(`/search?q=${encodeURIComponent(q)}`),
   notifications: () => apiRequest<{ items: Notification[]; unread: number }>("/notifications"),
   seen: () => apiRequest<{ ok: boolean }>("/notifications/seen", { method: "POST" }),
+  pushKey: () => apiRequest<{ enabled: boolean; public_key: string }>("/push/public-key"),
+  pushSubscribe: (body: { endpoint: string; p256dh: string; auth: string }) =>
+    apiRequest<{ ok: boolean }>("/push/subscribe", json(body)),
+  pushUnsubscribe: (body: { endpoint: string }) =>
+    apiRequest<{ ok: boolean }>("/push/unsubscribe", json(body)),
   missions: () => apiRequest<{ snapshot: MissionSnapshot; balance: number }>("/missions"),
   claim: (key: string) => apiRequest<{ credits: number; balance: number }>(`/missions/${key}/claim`, { method: "POST" }),
   wallet: () => apiRequest<WalletPayload>("/wallet"),

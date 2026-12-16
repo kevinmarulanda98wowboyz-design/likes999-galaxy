@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 
 from app import accounts, boost, credits, db as db_module, providers
 from app.config import settings
-from app.db import CreditLedger, LikeRequest
+from app.db import AppNotification, CreditLedger, LikeRequest
 from app.main import app
 
 
@@ -138,6 +138,42 @@ class TestBoostState:
         assert payload["cooldown_remaining"] > 0
         assert payload["can_send"] is False
         assert payload["reason"] == "cooldown_activo"
+
+    def test_a_simulated_send_leaves_a_real_notification(self, client, session, state_home):
+        auth = _register(client)
+        user = session.get(db_module.User, auth["user"]["id"])
+        user.credits_balance = 200
+        session.commit()
+
+        assert _send(client, auth).status_code == 200
+        session.expire_all()
+        note = (
+            session.query(AppNotification)
+            .filter(AppNotification.user_id == user.id, AppNotification.kind == "likes")
+            .one()
+        )
+        assert "simulado" in note.title.lower()
+        assert note.link == "/v2/perfil/potenciador"
+
+    def test_a_failed_delivery_leaves_a_failure_notification(
+        self, client, session, state_home, monkeypatch
+    ):
+        monkeypatch.setattr(boost, "pool_ready", lambda: (False, "sin_capacidad"))
+        auth = _register(client, "boost-fail@example.com")
+        user = session.get(db_module.User, auth["user"]["id"])
+        user.credits_balance = 200
+        session.commit()
+
+        response = _send(client, auth)
+        assert response.status_code == 409
+        session.expire_all()
+        note = (
+            session.query(AppNotification)
+            .filter(AppNotification.user_id == user.id, AppNotification.kind == "likes")
+            .one()
+        )
+        assert "no completado" in note.title.lower()
+        assert "No se ha cobrado" in note.body
 
     def test_insufficient_balance_is_reported_without_reserving(self, client, session):
         auth = _register(client)

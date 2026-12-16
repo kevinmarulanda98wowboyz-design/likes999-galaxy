@@ -36,7 +36,7 @@ from sqlalchemy.orm import Session
 from . import accounts, ad_rewards, boost, credits, missions, mod_ops, moderation, notifications as notifications_mod, password_reset, referrals
 from . import history as history_mod
 from . import operators
-from . import plans, presence, ranks, reseller, rewarded_ads, social_feed, social_graph, uploads
+from . import plans, presence, push as push_mod, ranks, reseller, rewarded_ads, social_feed, social_graph, uploads
 from .config import settings
 from .seed import OFFICIAL_EMAIL
 
@@ -58,6 +58,7 @@ from .db import (
     PhotoView,
     PlatformAudit,
     PostMedia,
+    PushSubscription,
     PostMusic,
     PostComment,
     PostLike,
@@ -409,6 +410,15 @@ def _notify(
             actor_id=actor_id,
             dedupe_key=key[:120],
         )
+    )
+    push_mod.queue_notification(
+        session,
+        int(user_id),
+        kind=kind,
+        title=title,
+        body=body,
+        link=link,
+        tag=key,
     )
 
 
@@ -2363,7 +2373,11 @@ def create_post(
                 user_id=int(follower_id),
                 kind="publicacion",
                 title=accounts.display_name_for(auth.user),
-                body="publico algo nuevo en GRIID.",
+                body=(
+                    "publico un video nuevo en GRIID."
+                    if payload.clip_url
+                    else "publico algo nuevo en GRIID."
+                ),
                 link=f"/v2/u/{auth.user.id}",
                 actor_id=auth.user.id,
                 dedupe_key=f"post:{post.id}:{follower_id}",
@@ -3307,6 +3321,67 @@ def notifications_seen(
     return {"ok": True}
 
 
+class PushSubscriptionIn(BaseModel):
+    endpoint: str = Field(..., min_length=1, max_length=500)
+    p256dh: str = Field(..., min_length=1, max_length=200)
+    auth: str = Field(..., min_length=1, max_length=100)
+
+
+class PushUnsubscribeIn(BaseModel):
+    endpoint: str = Field(..., min_length=1, max_length=500)
+
+
+@router.get("/push/public-key")
+def push_public_key(auth: Auth = Depends(auth_required)) -> dict:
+    return {
+        "enabled": push_mod.enabled(),
+        "public_key": push_mod.public_key() if push_mod.enabled() else "",
+    }
+
+
+@router.post("/push/subscribe")
+def push_subscribe(
+    payload: PushSubscriptionIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    endpoint = payload.endpoint.strip()
+    parsed = urlparse(endpoint)
+    if parsed.scheme != "https" or not parsed.netloc:
+        raise _error("suscripcion_invalida", "El endpoint de push no es valido.", 422)
+    row = session.execute(
+        select(PushSubscription).where(PushSubscription.endpoint == endpoint)
+    ).scalar_one_or_none()
+    if row is None:
+        row = PushSubscription(user_id=auth.user.id, endpoint=endpoint)
+        session.add(row)
+    else:
+        row.user_id = auth.user.id
+    row.p256dh = payload.p256dh.strip()[:200]
+    row.auth = payload.auth.strip()[:100]
+    row.user_agent = (request.headers.get("user-agent") or "")[:255]
+    row.updated_at = _utcnow()
+    session.commit()
+    return {"ok": True}
+
+
+@router.post("/push/unsubscribe")
+def push_unsubscribe(
+    payload: PushUnsubscribeIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    session.execute(
+        delete(PushSubscription).where(
+            PushSubscription.user_id == auth.user.id,
+            PushSubscription.endpoint == payload.endpoint.strip(),
+        )
+    )
+    session.commit()
+    return {"ok": True}
+
+
 # --------------------------------------------------------------------------- #
 # Missions, wallet, plans and rewards
 # --------------------------------------------------------------------------- #
@@ -3928,10 +4003,47 @@ def likes_boost_send(
         )
     except credits.CreditError as exc:
         session.rollback()
+        if exc.code in {"envio_fallido", "entrega_no_disponible", "envio_rechazado"}:
+            _notify(
+                session,
+                user_id=auth.user.id,
+                kind="likes",
+                title="Envío de likes no completado",
+                body=exc.message,
+                link="/v2/perfil/potenciador",
+                dedupe_key=f"boost-fail:{auth.user.id}:{int(_utcnow().timestamp())}",
+            )
+            session.commit()
         raise _error(exc.code, exc.message, exc.status_code) from exc
     state = boost.state(session, auth.user)
     for row in state["history"]:
         row["uid"] = _mask_uid(row.get("uid", ""))
+    status = str(result.get("status") or "")
+    if result.get("confirmed"):
+        title = "Likes enviados y confirmados"
+        body = f"{int(result.get('delivered_likes') or 0)} likes medidos en el perfil."
+    elif status == "simulado":
+        title = "Envío de likes simulado"
+        body = "El servidor está en modo simulado: no se envió nada a Free Fire."
+    elif result.get("uncertain"):
+        title = "Envío de likes en revisión"
+        body = "El proveedor no confirmó el resultado. No se marca como entregado."
+    elif result.get("refunded"):
+        title = "Envío de likes no confirmado"
+        body = "No se midió la entrega y los créditos fueron reembolsados."
+    else:
+        title = "Solicitud de likes registrada"
+        body = f"Estado: {status or 'pendiente'}."
+    _notify(
+        session,
+        user_id=auth.user.id,
+        kind="likes",
+        title=title,
+        body=body,
+        link="/v2/perfil/potenciador",
+        dedupe_key=f"boost:{result.get('operation_id') or auth.user.id}",
+    )
+    session.commit()
     return {"result": result, "state": state}
 
 

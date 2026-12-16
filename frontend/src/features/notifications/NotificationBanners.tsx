@@ -5,12 +5,23 @@ import { api, avatarFor, type Notification } from "../../lib/api";
 import { appPath } from "../../lib/navigation";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
+import { playMessageSound } from "../../lib/messageSound";
+import { isPushSubscribed, showLocalNotification, syncPushSubscription } from "../../lib/push";
 import { Icon } from "../../components/foundation/Icon";
 import { GriidAvatar } from "../../design-system";
 import styles from "./NotificationBanners.module.css";
 
 const MAX_BANNERS = 3;
 const AUTO_DISMISS_MS = 7000;
+const SOUND_KEY = "griid.notify.sound";
+
+function soundEnabled(): boolean {
+  try {
+    return localStorage.getItem(SOUND_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
 
 type Banner = {
   key: string;
@@ -192,6 +203,7 @@ export function NotificationBanners() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [banners, setBanners] = useState<Banner[]>([]);
+  const [pushReady, setPushReady] = useState(false);
   const seen = useRef<Set<string>>(new Set());
   const initialized = useRef(false);
   const path = useRef(location.pathname);
@@ -211,6 +223,35 @@ export function NotificationBanners() {
     path.current = location.pathname;
     if (location.pathname.startsWith("/notificaciones")) setBanners([]);
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!user) {
+      setPushReady(false);
+      return;
+    }
+    let alive = true;
+    void syncPushSubscription()
+      .then(() => isPushSubscribed())
+      .then((subscribed) => {
+        if (alive) setPushReady(subscribed);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; link?: string } | null;
+      if (data?.type === "griid:notification-click" && data.link) {
+        navigate(appPath(data.link, "/notificaciones"));
+      }
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, [navigate]);
 
   const notificationsQuery = useQuery({
     queryKey: ["notifications"],
@@ -242,20 +283,30 @@ export function NotificationBanners() {
       if (item.read) continue;
       const created = new Date(item.created_at).getTime();
       if (Number.isFinite(created) && Date.now() - created > 10 * 60_000) continue;
-      if (appPath(item.link) === path.current) continue;
-      if (path.current.startsWith("/notificaciones")) continue;
       fresh.push(item);
     }
     if (!fresh.length) return;
 
-    setBanners((current) =>
-      [
-        ...fresh.map((item) => ({ key: item.id, item })),
-        ...current.filter((banner) => !fresh.some((item) => item.id === banner.key))
-      ].slice(0, MAX_BANNERS)
+    if (soundEnabled()) playMessageSound("notification");
+    if (document.visibilityState !== "visible" && !pushReady) {
+      for (const item of fresh.slice(0, MAX_BANNERS)) {
+        showLocalNotification(item, () => navigate(appPath(item.link, "/notificaciones")));
+      }
+    }
+
+    const bannable = fresh.filter(
+      (item) => !path.current.startsWith("/notificaciones") && appPath(item.link) !== path.current
     );
+    if (bannable.length) {
+      setBanners((current) =>
+        [
+          ...bannable.map((item) => ({ key: item.id, item })),
+          ...current.filter((banner) => !bannable.some((item) => item.id === banner.key))
+        ].slice(0, MAX_BANNERS)
+      );
+    }
     void refresh();
-  }, [notificationsQuery.data, refresh]);
+  }, [navigate, notificationsQuery.data, pushReady, refresh]);
 
   if (!user) return null;
 

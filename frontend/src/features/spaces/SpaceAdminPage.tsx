@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, avatarFor, relative, type Space, type SpaceApplication, type User } from "../../lib/api";
 import { useToast } from "../../lib/toast";
+import { useBack } from "../../lib/useBack";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { VerifiedMark } from "../../components/foundation/VerifiedMark";
@@ -98,6 +99,7 @@ function ApplicationRow({
 
 export function SpaceAdminPage() {
   const { id } = useParams();
+  const back = useBack("/comunidad");
   const spaceId = Number(id) || 0;
   const queryClient = useQueryClient();
   const { push } = useToast();
@@ -274,7 +276,12 @@ export function SpaceAdminPage() {
 
   if (spaceQuery.isLoading) {
     return (
-      <GriidAppShell active="comunidad" headerVariant="hub">
+      <GriidAppShell
+        active="comunidad"
+        headerVariant="stack"
+        title="Gestión del espacio"
+        onBack={back}
+      >
         <div className={styles.page} data-testid="space-admin-page">
           <div className={styles.loading} aria-busy="true">
             <GriidSkeleton width="100%" height={110} />
@@ -288,7 +295,12 @@ export function SpaceAdminPage() {
 
   if (error || !space) {
     return (
-      <GriidAppShell active="comunidad" headerVariant="hub">
+      <GriidAppShell
+        active="comunidad"
+        headerVariant="stack"
+        title="Gestión del espacio"
+        onBack={back}
+      >
         <div className={styles.page} data-testid="space-admin-page">
           <ErrorState message={error || "No se pudo abrir la gestión del espacio."} onRetry={() => void spaceQuery.refetch()} />
         </div>

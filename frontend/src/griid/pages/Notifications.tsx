@@ -8,6 +8,7 @@ import { useToast } from "../../lib/toast";
 import { Icon } from "../../components/foundation/Icon";
 import { EmptyState, ErrorState, Skeleton } from "../../components/feedback/Feedback";
 import { GriidAppShell, GriidAvatar, GriidButton, GriidCard } from "../../design-system";
+import { useBack } from "../../lib/useBack";
 import styles from "./Notifications.module.css";
 
 type Filter = "all" | "messages" | "activity" | "system";
@@ -110,6 +111,7 @@ function NotificationRow({ item, onOpen }: { item: Notification; onOpen: () => v
 }
 
 export function NotificationsPage() {
+  const back = useBack("/");
   const { user, refresh } = useSession();
   const { push } = useToast();
   const queryClient = useQueryClient();
@@ -171,7 +173,7 @@ export function NotificationsPage() {
 
   if (!user) {
     return (
-      <GriidAppShell>
+      <GriidAppShell headerVariant="stack" title="Notificaciones" onBack={back}>
         <div className={styles.page}>
           <EmptyState
             icon="lock"
@@ -185,13 +187,17 @@ export function NotificationsPage() {
   }
 
   return (
-    <GriidAppShell>
+    <GriidAppShell headerVariant="stack" title="Notificaciones" onBack={back}>
       <div className={styles.page} data-testid="notifications-page">
         <header className={styles.head}>
           <div>
             <span className={styles.eyebrow}>Centro de alertas</span>
             <h1>Notificaciones</h1>
             <p>Mensajes, actividad y avisos reales de tu cuenta.</p>
+            <Link className={styles.settingsLink} to="/ajustes/notificaciones">
+              <Icon name="notifications_active" size={16} />
+              Activar avisos con sonido
+            </Link>
           </div>
           {query.data?.unread ? (
             <GriidButton size="sm" variant="secondary" onClick={() => void markAll()} icon={<Icon name="done_all" size={16} />}>

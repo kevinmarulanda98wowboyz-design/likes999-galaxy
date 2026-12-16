@@ -7,6 +7,7 @@ import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { VerifiedMark } from "../../components/foundation/VerifiedMark";
 import { GriidAppShell, GriidBadge, GriidInput, GriidSkeleton } from "../../design-system";
+import { useBack } from "../../lib/useBack";
 import {
   ANALYSIS_META,
   TOOL_CATEGORY_META,
@@ -104,6 +105,7 @@ function SkeletonGrid() {
 
 export function CommunityToolsPage() {
   const navigate = useNavigate();
+  const back = useBack("/comunidad");
   const { user } = useSession();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<CommunityToolCategory | "">("");
@@ -127,7 +129,12 @@ export function CommunityToolsPage() {
     : 0;
 
   return (
-    <GriidAppShell active="comunidad">
+    <GriidAppShell
+      active="comunidad"
+      headerVariant="stack"
+      title="Herramientas de la comunidad"
+      onBack={back}
+    >
       <div className={styles.page}>
         <section
           className={styles.hero}

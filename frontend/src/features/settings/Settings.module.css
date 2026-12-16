@@ -652,3 +652,12 @@
     padding: 0 var(--griid-space-sm);
   }
 }
+
+.rowDisabled {
+  cursor: default;
+  opacity: 0.72;
+}
+
+.rowDisabled:hover {
+  background: transparent;
+}

@@ -32,3 +32,6 @@ protobuf==5.29.5
 
 # likesffx usa curl_cffi con impersonate=chrome para el transporte.
 curl_cffi>=0.7
+
+# Web Push con VAPID para las notificaciones del navegador/PWA.
+pywebpush>=2.0

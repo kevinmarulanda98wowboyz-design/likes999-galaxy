@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, asset, type Plan, type ResellerPayload } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
+import { useBack } from "../../lib/useBack";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { FullBleedBanner } from "../../components/foundation/FullBleedBanner";
@@ -199,6 +200,8 @@ export function ServicesHubPage({ initialTab = "vip" }: { initialTab?: ServicesT
   const { push } = useToast();
   const queryTab = params.get("tab");
   const tab: ServicesTab = queryTab === "likes" || queryTab === "reapi" || queryTab === "vip" ? queryTab : initialTab;
+  const back = useBack("/servicios");
+  const isSubTab = tab !== "vip";
   const [requesting, setRequesting] = useState(false);
 
   const plansQuery = useQuery({
@@ -241,7 +244,12 @@ export function ServicesHubPage({ initialTab = "vip" }: { initialTab?: ServicesT
   const likesPlans = [...plans].sort((left, right) => right.price_usd - left.price_usd);
 
   return (
-    <GriidAppShell active="vip" headerVariant="hub">
+    <GriidAppShell
+      active="vip"
+      headerVariant={isSubTab ? "stack" : "hub"}
+      title={isSubTab ? "Servicios" : undefined}
+      onBack={isSubTab ? back : undefined}
+    >
       <div className={styles.page} data-testid="services-page">
         {tab !== "vip" ? (
           <header className={styles.pageHead}>

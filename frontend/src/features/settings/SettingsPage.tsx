@@ -4,6 +4,8 @@ import { api, avatarFor, type ReferralStats } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useTheme, type DensityPreference, type ThemePreference } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
+import { playMessageSound } from "../../lib/messageSound";
+import { disablePush, enablePush, getPushState, type PushState } from "../../lib/push";
 import { Icon } from "../../components/foundation/Icon";
 import {
   GriidAppShell,
@@ -31,9 +33,10 @@ type RowProps = {
   onClick?: () => void;
   trailing?: ReactNode;
   danger?: boolean;
+  disabled?: boolean;
 };
 
-function SettingsRow({ icon, title, body, to, onClick, trailing, danger = false }: RowProps) {
+function SettingsRow({ icon, title, body, to, onClick, trailing, danger = false, disabled = false }: RowProps) {
   const content = (
     <>
       <span className={`${styles.rowIcon} ${danger ? styles.rowIconDanger : ""}`.trim()}>
@@ -49,6 +52,9 @@ function SettingsRow({ icon, title, body, to, onClick, trailing, danger = false 
 
   if (to) {
     return <Link to={to} className={styles.row}>{content}</Link>;
+  }
+  if (disabled) {
+    return <div className={`${styles.row} ${styles.rowDisabled}`.trim()}>{content}</div>;
   }
   return (
     <button type="button" className={styles.row} onClick={onClick}>
@@ -66,6 +72,16 @@ function Section({ id, title, children }: { id: string; title: string; children:
   );
 }
 
+function pushBody(state: PushState | null, busy: boolean): string {
+  if (busy) return "Activando el permiso de este dispositivo…";
+  if (!state) return "Comprobando el permiso de este dispositivo…";
+  if (!state.supported) return "Este navegador no admite notificaciones push.";
+  if (state.permission === "denied") return "El permiso está bloqueado. Actívalo en los ajustes del navegador.";
+  if (!state.serverEnabled) return "El servidor aún no tiene las claves de push configuradas.";
+  if (state.subscribed) return "Activadas en este dispositivo. Toca para desactivarlas.";
+  return "Toca para activar avisos con sonido en este dispositivo.";
+}
+
 export function SettingsPage() {
   const { user, refresh, logout } = useSession();
   const { preference, theme, setPreference, density, setDensity } = useTheme();
@@ -75,6 +91,28 @@ export function SettingsPage() {
   const [privateBusy, setPrivateBusy] = useState(false);
   const [referral, setReferral] = useState<ReferralStats | null>(null);
   const [referralError, setReferralError] = useState(false);
+  const [pushState, setPushState] = useState<PushState | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [soundOn, setSoundOn] = useState(() => {
+    try {
+      return localStorage.getItem("griid.notify.sound") !== "off";
+    } catch {
+      return true;
+    }
+  });
+
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    void getPushState()
+      .then((state) => {
+        if (alive) setPushState(state);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     const section = location.pathname.split("/").filter(Boolean).pop() || "";
@@ -138,6 +176,25 @@ export function SettingsPage() {
       push(reason instanceof Error ? reason.message : "No se pudo cambiar la privacidad.", "error");
     } finally {
       setPrivateBusy(false);
+    }
+  };
+
+  const togglePush = async (enable: boolean) => {
+    setPushBusy(true);
+    try {
+      if (enable) {
+        const result = await enablePush();
+        setPushState(result.state);
+        push(result.message, result.ok ? "success" : "error");
+      } else {
+        await disablePush();
+        setPushState(await getPushState());
+        push("Notificaciones desactivadas en este dispositivo.", "success");
+      }
+    } catch (reason) {
+      push(reason instanceof Error ? reason.message : "No se pudo cambiar el permiso.", "error");
+    } finally {
+      setPushBusy(false);
     }
   };
 
@@ -268,9 +325,61 @@ export function SettingsPage() {
             body="Alertas reales de actividad y mensajes."
             to="/notificaciones"
           />
+          <div className={styles.row}>
+            <span className={styles.rowIcon}>
+              <Icon name="volume_up" size={20} />
+            </span>
+            <span className={styles.rowCopy}>
+              <strong>Sonido de notificaciones</strong>
+              <small>Suena al llegar mensajes, seguidores, publicaciones y avisos.</small>
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={soundOn}
+              aria-label="Sonido de notificaciones"
+              className={`${styles.switch} ${soundOn ? styles.switchOn : ""}`.trim()}
+              onClick={() => {
+                const next = !soundOn;
+                setSoundOn(next);
+                try {
+                  localStorage.setItem("griid.notify.sound", next ? "on" : "off");
+                } catch {
+                  // El navegador puede bloquear el almacenamiento.
+                }
+                if (next) playMessageSound("notification");
+              }}
+            >
+              <span />
+            </button>
+          </div>
+          <SettingsRow
+            icon="notifications_active"
+            title="Notificaciones del sistema"
+            body={pushBody(pushState, pushBusy)}
+            onClick={
+              pushBusy || !pushState?.supported || pushState.permission === "denied"
+                ? undefined
+                : pushState.subscribed
+                  ? () => void togglePush(false)
+                  : pushState.serverEnabled
+                    ? () => void togglePush(true)
+                    : undefined
+            }
+            disabled={
+              pushBusy ||
+              !pushState?.supported ||
+              pushState.permission === "denied" ||
+              (!pushState.subscribed && !pushState.serverEnabled)
+            }
+            trailing={pushBusy ? <Icon name="hourglass_top" size={18} /> : undefined}
+          />
           <div className={styles.note}>
             <Icon name="info" size={18} />
-            <span>Las preferencias por tipo de alerta todavía no tienen endpoint. No mostramos interruptores que no guarden nada.</span>
+            <span>
+              En Android, acepta el permiso y, si quieres avisos con la app cerrada, instala GRIID desde el menú del navegador.
+              En iPhone, añádela a la pantalla de inicio y abre los ajustes de notificaciones de la app.
+            </span>
           </div>
         </Section>
 

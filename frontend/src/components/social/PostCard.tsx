@@ -317,6 +317,7 @@ export function PostCard({
               size={40}
               ring={post.author.is_verified ? "gold" : "muted"}
               online={post.author.is_online}
+              frame={post.author.frame}
             />
           ) : (
             <Avatar user={post.author} size={40} ring="gold" online={post.author.is_online} />

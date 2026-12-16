@@ -46,6 +46,7 @@ function UserCard({ person }: { person: User }) {
           size={54}
           ring={person.is_verified ? "gold" : "muted"}
           online={person.is_online}
+          frame={person.frame}
         />
         <span className={styles.identity}>
           <strong>

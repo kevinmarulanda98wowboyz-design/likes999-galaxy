@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { asset } from "../../../lib/api";
+import { AvatarFrame } from "../../../components/brand/AvatarFrame";
 import { PresenceDot } from "../../../components/social/PresenceDot";
 import styles from "../../styles/components.module.css";
 
@@ -23,7 +24,8 @@ export function GriidAvatar({
   ring = "muted",
   className = "",
   online,
-  profileId
+  profileId,
+  frame
 }: {
   src?: string;
   alt?: string;
@@ -32,6 +34,7 @@ export function GriidAvatar({
   className?: string;
   online?: boolean;
   profileId?: number | null;
+  frame?: string | null;
 }) {
   const navigate = useNavigate();
   const [loaded, setLoaded] = useState(false);
@@ -97,6 +100,7 @@ export function GriidAvatar({
           />
         ) : null}
       </span>
+      <AvatarFrame frame={frame} size={size} />
       <PresenceDot online={online} />
     </span>
   );

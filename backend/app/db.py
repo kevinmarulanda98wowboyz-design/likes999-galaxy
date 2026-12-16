@@ -488,6 +488,8 @@ class User(Base):
 
     def to_dict(self) -> dict:
         """Serializa sin exponer nunca el hash de la contrasena."""
+        from .accounts import visible_frame
+
         return {
             "id": self.id,
             "email": self.email,
@@ -509,7 +511,7 @@ class User(Base):
             "main_mode": self.main_mode or "",
             "squad": self.squad or "",
             "game_uid": self.game_uid or "",
-            "frame": self.frame or "",
+            "frame": visible_frame(self.frame or "", bool(self.is_verified)),
             "handle": self.handle or "",
             "handle_updated_at": (
                 self.handle_updated_at.isoformat() if self.handle_updated_at else None

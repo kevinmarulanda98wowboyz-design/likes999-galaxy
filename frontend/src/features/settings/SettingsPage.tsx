@@ -220,7 +220,7 @@ export function SettingsPage() {
         </div>
 
         <div className={styles.identity}>
-          <GriidAvatar src={avatarFor(user)} alt={`Avatar de ${user.display_name}`} size={64} ring={user.is_verified ? "gold" : "muted"} online={user.is_online} profileId={user.id} />
+          <GriidAvatar src={avatarFor(user)} alt={`Avatar de ${user.display_name}`} size={64} ring={user.is_verified ? "gold" : "muted"} online={user.is_online} profileId={user.id} frame={user.frame} />
           <div className={styles.identityCopy}>
             <strong>{user.display_name}{user.is_verified ? <Icon name="verified" size={16} filled className={styles.verified} /> : null}</strong>
             <span>@{user.handle || user.id} · {user.email || "Cuenta GRIID"}</span>
@@ -384,6 +384,12 @@ export function SettingsPage() {
         </Section>
 
         <Section id="apariencia" title="Apariencia">
+          <SettingsRow
+            icon="star"
+            title="Marco de perfil"
+            body={user.is_verified ? "Elige entre los marcos premium disponibles." : "Los marcos premium se activan con la verificación de cuenta."}
+            to="/cuenta/editar"
+          />
           <div className={styles.themePicker} role="radiogroup" aria-label="Tema de la interfaz">
             {THEMES.map((item) => {
               const selected = preference === item.id;

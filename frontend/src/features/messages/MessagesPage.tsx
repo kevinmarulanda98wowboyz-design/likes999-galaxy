@@ -106,7 +106,7 @@ function ConversationRow({ conversation, active }: { conversation: Conversation;
       className={`${styles.conversationRow} ${active ? styles.conversationActive : ""}`.trim()}
       aria-current={active ? "page" : undefined}
     >
-      <GriidAvatar src={avatarFor(conversation.other)} alt="" size={44} ring={conversation.unread ? "gold" : "muted"} online={conversation.other.is_online} profileId={conversation.other.id} />
+      <GriidAvatar src={avatarFor(conversation.other)} alt="" size={44} ring={conversation.unread ? "gold" : "muted"} online={conversation.other.is_online} profileId={conversation.other.id} frame={conversation.other.frame} />
       <span className={styles.conversationCopy}>
         <span className={styles.conversationName}>
           <strong>{personName(conversation.other)}</strong>
@@ -916,7 +916,7 @@ export function MessagesPage() {
                     <Icon name="arrow_back" size={20} />
                   </Link>
                   <Link to={`/u/${conversation.other.id}`} className={styles.peer}>
-                    <GriidAvatar src={avatarFor(conversation.other)} alt="" size={42} ring={conversation.other.is_verified ? "gold" : "muted"} online={conversation.other.is_online} />
+                    <GriidAvatar src={avatarFor(conversation.other)} alt="" size={42} ring={conversation.other.is_verified ? "gold" : "muted"} online={conversation.other.is_online} frame={conversation.other.frame} />
                     <span>
                       <strong>{personName(conversation.other)}{conversation.other.is_verified ? <VerifiedMark size={13} /> : null}</strong>
                       <small>{personHandle(conversation.other)}</small>
@@ -1354,7 +1354,7 @@ export function SpaceChatPage() {
                 {membersQuery.isLoading ? <GriidSkeleton width="100%" height={48} /> : null}
                 {members.map((member) => (
                   <Link key={member.user.id} to={`/u/${member.user.id}`} className={styles.infoMember}>
-                    <GriidAvatar src={avatarFor(member.user)} alt="" size={44} ring={member.role === "owner" ? "gold" : "muted"} online={member.user.is_online} />
+                    <GriidAvatar src={avatarFor(member.user)} alt="" size={44} ring={member.role === "owner" ? "gold" : "muted"} online={member.user.is_online} frame={member.user.frame} />
                     <span className={styles.infoMemberCopy}>
                       <strong>{personName(member.user)}{member.user.id === user.id ? " (Tú)" : ""}</strong>
                       <small>{personHandle(member.user)} · {member.role_label}</small>

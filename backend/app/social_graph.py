@@ -257,7 +257,7 @@ def _public_card(user: User) -> dict:
         "display_name": (user.display_name or user.first_name or "").strip() or "Jugador",
         "handle": accounts.public_handle_for(user),
         "avatar": user.avatar or "",
-        "frame": user.frame or "",
+        "frame": accounts.visible_frame(user.frame or "", bool(user.is_verified)),
         "is_verified": bool(user.is_verified),
         "is_online": presence.is_online(user),
     }

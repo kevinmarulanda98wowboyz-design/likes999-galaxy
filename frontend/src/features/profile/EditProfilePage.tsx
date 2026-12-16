@@ -46,6 +46,7 @@ export function EditProfilePage() {
   });
   const [avatar, setAvatar] = useState("");
   const [cover, setCover] = useState("");
+  const [frame, setFrame] = useState("");
   const [busy, setBusy] = useState("");
   const [photoError, setPhotoError] = useState("");
   const [editor, setEditor] = useState<{ kind: PhotoFramingKind; file?: File; src: string } | null>(null);
@@ -65,6 +66,7 @@ export function EditProfilePage() {
     });
     setAvatar(user.avatar || "");
     setCover(user.cover || "");
+    setFrame(user.frame || "");
   }, [user]);
 
   if (!user) return null;
@@ -123,6 +125,21 @@ export function EditProfilePage() {
       const message = reason instanceof Error ? reason.message : "No se pudo subir la imagen.";
       setPhotoError(message);
       push(message, "error");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const saveFrame = async (key: string) => {
+    if (key === frame || busy.startsWith("frame:")) return;
+    setBusy(`frame:${key || "default"}`);
+    try {
+      await api.updateAccount({ frame: key });
+      setFrame(key);
+      await refresh();
+      push(key ? "Marco actualizado." : "Marco predeterminado restaurado.", "success");
+    } catch (reason) {
+      push(reason instanceof Error ? reason.message : "No se pudo cambiar el marco.", "error");
     } finally {
       setBusy("");
     }
@@ -192,7 +209,7 @@ export function EditProfilePage() {
             </div>
           </div>
           <div className={styles.editAvatar}>
-            <GriidAvatar src={avatar ? avatarFor({ ...user, avatar }) : avatarFor(user)} alt="" size={92} ring="plain" className={styles.avatarPhoto} online={user.is_online} />
+            <GriidAvatar src={avatar ? avatarFor({ ...user, avatar }) : avatarFor(user)} alt="" size={92} ring="plain" className={styles.avatarPhoto} online={user.is_online} frame={frame} />
             <label className={styles.avatarUpload} aria-label="Cambiar avatar">
               <Icon name="photo_camera" size={16} />
               <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => chooseFile(event, "avatar")} />
@@ -308,16 +325,72 @@ export function EditProfilePage() {
               </label>
             </section>
 
-            <section className={styles.editSection}>
+            <section className={styles.editSection} data-testid="frame-selector">
               <div className={styles.editSectionHead}>
                 <span className={styles.editStep}>04</span>
+                <div>
+                  <h2>Marco de perfil</h2>
+                  <p>Elige el marco que acompaña a tu avatar en el perfil público. Se guarda al instante.</p>
+                </div>
+              </div>
+              <div className={styles.frameGrid}>
+                <button
+                  type="button"
+                  className={`${styles.frameOption} ${!frame ? styles.frameOptionActive : ""}`.trim()}
+                  onClick={() => void saveFrame("")}
+                  disabled={busy.startsWith("frame:")}
+                  aria-pressed={!frame}
+                  data-testid="frame-option-default"
+                >
+                  <span className={styles.framePreview}>
+                    <GriidAvatar src={avatar ? avatarFor({ ...user, avatar }) : avatarFor(user)} alt="" size={72} ring="gold" online={user.is_online} />
+                  </span>
+                  <strong>Predeterminado</strong>
+                  <small>El aro GRIID de siempre</small>
+                </button>
+                {options.data.frames.filter((item) => item.requires_verified).map((item) => {
+                  const locked = !user.is_verified;
+                  const active = frame === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      className={`${styles.frameOption} ${active ? styles.frameOptionActive : ""} ${locked ? styles.frameOptionLocked : ""}`.trim()}
+                      onClick={() => void saveFrame(item.key)}
+                      disabled={locked || busy.startsWith("frame:")}
+                      aria-pressed={active}
+                      aria-label={locked ? `${item.label}: solo cuentas verificadas` : `Elegir ${item.label}`}
+                      data-testid={`frame-option-${item.key}`}
+                    >
+                      <span className={`${styles.framePreview} ${locked ? styles.framePreviewLocked : ""}`.trim()}>
+                        <GriidAvatar src={avatar ? avatarFor({ ...user, avatar }) : avatarFor(user)} alt="" size={72} ring="plain" online={user.is_online} frame={item.key} />
+                        {locked ? <span className={styles.frameLock}><Icon name="lock" size={16} /></span> : null}
+                      </span>
+                      <strong>{item.label}</strong>
+                      <small>{locked ? "Solo cuentas verificadas" : active ? "Seleccionado" : "Premium"}</small>
+                    </button>
+                  );
+                })}
+              </div>
+              {!user.is_verified ? (
+                <p className={styles.frameNote}>
+                  <Icon name="verified" size={16} />
+                  Los marcos premium se activan con la verificación de cuenta.{" "}
+                  <Link to="/servicios?tab=vip">Ver verificación</Link>
+                </p>
+              ) : null}
+            </section>
+
+            <section className={styles.editSection}>
+              <div className={styles.editSectionHead}>
+                <span className={styles.editStep}>05</span>
                 <div>
                   <h2>Vista previa pública</h2>
                   <p>Estos datos se publican en tu perfil de GRIID al guardar.</p>
                 </div>
               </div>
               <div className={styles.previewPublic}>
-                <GriidAvatar src={avatar ? avatarFor({ ...user, avatar }) : avatarFor(user)} alt="" size={56} ring="plain" className={styles.avatarPhoto} online={user.is_online} />
+                <GriidAvatar src={avatar ? avatarFor({ ...user, avatar }) : avatarFor(user)} alt="" size={72} ring="plain" className={styles.avatarPhoto} online={user.is_online} frame={frame} />
                 <span className={styles.previewCopy}>
                   <strong>{form.display_name.trim() || "Tu nombre público"}</strong>
                   <small>@{form.handle || user.handle || user.id}{form.country ? ` · ${options.data.countries.find((item) => item.key === form.country)?.label || form.country}` : ""}</small>

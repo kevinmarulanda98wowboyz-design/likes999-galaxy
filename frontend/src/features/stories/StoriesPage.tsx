@@ -29,6 +29,7 @@ function StoryGroupCard({ group, onOpen }: { group: StoryGroup; onOpen: (group: 
           size={42}
           ring={group.author.is_verified ? "gold" : "muted"}
           online={group.author.is_online}
+          frame={group.author.frame}
         />
         <span>
           <span className={styles.nameRow}>

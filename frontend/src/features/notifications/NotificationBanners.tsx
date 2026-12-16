@@ -145,6 +145,7 @@ function BannerCard({
             size={44}
             ring={banner.item.kind === "mensaje" ? "gold" : "muted"}
             online={actor.is_online}
+            frame={actor.frame}
           />
         ) : (
           <span className={styles.kindIcon}>

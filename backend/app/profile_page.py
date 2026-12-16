@@ -256,8 +256,10 @@ class Frame:
     extra: str = ""
     #: Como se consigue. Vacio = disponible para cualquiera desde el perfil.
     unlock: str = ""
-    #: SVG v2 que se superpone al avatar. Vacio = marco dibujado con CSS.
+    #: SVG o PNG v2 que se superpone al avatar. Vacio = marco dibujado con CSS.
     art: str = ""
+    #: Marco premium reservado a cuentas verificadas. No concede verificacion.
+    requires_verified: bool = False
 
 
 #: Coleccion de marcos. El marco es una **eleccion guardada** (columna
@@ -286,6 +288,31 @@ FRAMES: tuple[Frame, ...] = (
     Frame("v2-vip", "VIP", "#D7B56D", "rgba(215,181,109,.78)", art="frames/frame-10-vip.svg"),
     Frame("v2-frost", "Frost", "#C7D3E3", "rgba(199,211,227,.70)", art="frames/frame-11-frost.svg"),
     Frame("v2-royal", "Royal", "#B58CFF", "rgba(181,140,255,.78)", art="frames/frame-12-royal.svg"),
+    # --- Marcos premium reservados a cuentas verificadas ------------------ #
+    Frame(
+        "v2-premium-royal",
+        "Royal Premium",
+        "#D7B56D",
+        "rgba(215,181,109,.72)",
+        art="frames/griid-frame-royal.png",
+        requires_verified=True,
+    ),
+    Frame(
+        "v2-premium-master",
+        "Master Premium",
+        "#B58CFF",
+        "rgba(181,140,255,.78)",
+        art="frames/griid-frame-master.png",
+        requires_verified=True,
+    ),
+    Frame(
+        "v2-premium-legendary",
+        "Legendary Premium",
+        "#FFD98A",
+        "rgba(255,217,138,.80)",
+        art="frames/griid-frame-legendary.png",
+        requires_verified=True,
+    ),
     # --- Marcos de recompensa (no se eligen: se desbloquean) --------------- #
     Frame(
         "semanal",
@@ -746,17 +773,36 @@ def is_valid_frame(key: str) -> bool:
     return key == "" or key in _FRAMES_BY_KEY
 
 
-def is_selectable_frame(key: str) -> bool:
-    """True si el usuario puede **elegir** ese marco desde su perfil.
+def frame_requires_verification(key: str) -> bool:
+    """True si el marco es premium y exige una cuenta verificada."""
+    f = _FRAMES_BY_KEY.get(key)
+    return bool(f is not None and f.requires_verified)
+
+
+def is_selectable_frame(key: str, *, verified: bool = False) -> bool:
+    """True si la cuenta puede **elegir** ese marco desde su perfil.
 
     Los marcos de recompensa (``unlock`` no vacio) quedan fuera: los otorga una
-    mision o el Salon de la Fama, no un clic. Vacio si es elegible (quitarse el
-    marco).
+    mision o el Salon de la Fama, no un clic. Los premium exigen verificacion.
+    Vacio es elegible (quitarse el marco).
     """
     if key == "":
         return True
     f = _FRAMES_BY_KEY.get(key)
-    return f is not None and not f.unlock
+    if f is None or f.unlock:
+        return False
+    return not f.requires_verified or verified
+
+
+def visible_frame(key: str, verified: bool) -> str:
+    """Marco publico visible: oculta un premium si la cuenta no esta verificada.
+
+    La verificacion se consulta en cada lectura. Asi, si un operador la retira,
+    el marco deja de mostrarse sin borrar la eleccion guardada.
+    """
+    if frame_requires_verification(key) and not verified:
+        return ""
+    return key
 
 
 def resolve_frame(key: str) -> Frame | None:
@@ -1197,16 +1243,16 @@ def _avatar_picker(current: str, *, csrf: str) -> str:
     )
 
 
-def _frame_picker(current: str, *, csrf: str) -> str:
+def _frame_picker(current: str, *, csrf: str, verified: bool = False) -> str:
     """Rejilla de marcos. Cada uno es un boton POST que guarda su clave.
 
     Incluye una celda "Sin marco" que envia el campo vacio: quitarse el marco es
     una eleccion legitima, no un estado sin salida.
 
-    Los marcos de recompensa aparecen en la rejilla pero **bloqueados**: se ven
-    (para que se entienda que existen y como se ganan) pero no son un boton, y
-    el servidor tampoco los aceptaria. Si el usuario lleva uno puesto, se marca
-    como equipado.
+    Los marcos de recompensa y los premium sin verificacion aparecen en la
+    rejilla pero **bloqueados**: se ven (para que se entienda que existen y como
+    se consiguen) pero no son un boton, y el servidor tampoco los aceptaria. Si
+    el usuario lleva uno puesto, se marca como equipado.
     """
     cells = []
     for f in FRAMES:
@@ -1221,12 +1267,15 @@ def _frame_picker(current: str, *, csrf: str) -> str:
         if not f.extra:
             swatch += f'<span class="avfrm-in" style="background:{f.glow}"></span>'
         swatch += "</span>"
-        if f.unlock:
+        lock_reason = f.unlock
+        if f.requires_verified and not verified:
+            lock_reason = "Solo cuentas verificadas."
+        if lock_reason:
             cells.append(
-                f'<div class="avcell locked{on}" title="{esc(f.unlock)}">'
+                f'<div class="avcell locked{on}" title="{esc(lock_reason)}">'
                 f"{swatch}"
                 f'<span class="avnm">{esc(f.label)}</span>'
-                f'<span class="avlock">{chrome.icon("lock")}{esc(f.unlock)}</span></div>'
+                f'<span class="avlock">{chrome.icon("lock")}{esc(lock_reason)}</span></div>'
             )
             continue
         cells.append(
@@ -1594,7 +1643,7 @@ def profile_page(
     """Render de ``/cuenta/perfil``. Requiere sesion: el llamante ya la ha verificado."""
     current = str(user.get("avatar", "")) or DEFAULT_AVATAR
     avatar = resolve_avatar(current)
-    frame_key = str(user.get("frame", ""))
+    frame_key = visible_frame(str(user.get("frame", "")), bool(user.get("is_verified")))
     frame_css = frame_style(frame_key)
     frame_attr = f' style="{frame_css}"' if frame_css else ""
     frame_shape = frame_shape_attr(frame_key)
@@ -1696,7 +1745,7 @@ def profile_page(
         + '<div id="personalizacion"></div>'
         + _cover_picker(cover, csrf=csrf)
         + _avatar_picker(current, csrf=csrf)
-        + _frame_picker(frame_key, csrf=csrf)
+        + _frame_picker(frame_key, csrf=csrf, verified=bool(user.get("is_verified")))
         + _noir_collection()
         + _level_card(movements, days=days)
         + _rank_card(

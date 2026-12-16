@@ -87,6 +87,12 @@ FRAMES_CSS = r"""
   animation:frPulse 3.2s var(--ease-soft,cubic-bezier(.4,0,.2,1)) infinite,
     frSpin 18s linear infinite}
 
+/* Los PNG premium normalizan su hueco interior al 50% del lienzo: el arte se
+   superpone al avatar al doble de su tamano, nunca se recorta ni se deforma. */
+body[data-noir] [data-frame^="v2-premium-"]::after{inset:-50%}
+.avfrm[data-frame^="v2-premium-"]{clip-path:none;background:var(--frame-art) center/contain no-repeat}
+.avfrm[data-frame^="v2-premium-"] .avfrm-in{display:none}
+
 @keyframes frPulse{0%,100%{opacity:.82}50%{opacity:1}}
 @keyframes frSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 

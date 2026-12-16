@@ -326,7 +326,7 @@ def _public_user(user: User) -> dict:
         "handle": accounts.public_handle_for(user),
         "avatar": user.avatar or "",
         "cover": user.cover or "",
-        "frame": user.frame or "",
+        "frame": accounts.visible_frame(user.frame or "", bool(user.is_verified)),
         "bio": user.bio or "",
         "country": user.country or "",
         "play_style": user.play_style or "",
@@ -371,7 +371,7 @@ def _actor_card(session: Session, user_id: int | None) -> dict:
         "id": int(user.id),
         "display_name": accounts.display_name_for(user),
         "avatar": user.avatar or "",
-        "frame": user.frame or "",
+        "frame": accounts.visible_frame(user.frame or "", bool(user.is_verified)),
         "is_verified": bool(user.is_verified),
         "is_online": presence.is_online(user),
     }
@@ -1489,10 +1489,21 @@ def presence_heartbeat(auth: Auth = Depends(auth_required), session: Session = D
 @router.get("/account/options")
 def account_options(auth: Auth = Depends(auth_required)) -> dict:
     from . import profile_page as pp
+    from .griid_assets import v2_url
 
+    verified = bool(auth.user.is_verified)
     return {
         "avatars": [{"key": item.key, "label": item.label} for item in pp.AVATARS],
-        "frames": [{"key": item.key, "label": item.label} for item in pp.FRAMES],
+        "frames": [
+            {
+                "key": item.key,
+                "label": item.label,
+                "art": v2_url(item.art) if item.art else "",
+                "requires_verified": bool(item.requires_verified),
+                "selectable": pp.is_selectable_frame(item.key, verified=verified),
+            }
+            for item in pp.FRAMES
+        ],
         "covers": [{"key": item.key, "label": item.label} for item in pp.COVERS],
         "countries": [{"key": key, "label": label} for key, label in pp.COUNTRIES],
         "play_styles": [{"key": key, "label": label} for key, label in pp.PLAY_STYLES],
@@ -1562,6 +1573,18 @@ def update_account(
     if payload.frame is not None:
         if payload.frame and not pp.is_valid_frame(payload.frame):
             raise _error("marco_invalido", "Ese marco no esta en el catalogo.", 422)
+        if payload.frame and pp.frame_requires_verification(payload.frame) and not user.is_verified:
+            raise _error(
+                "marco_solo_verificados",
+                "Solo las cuentas verificadas pueden usar este marco.",
+                403,
+            )
+        if not pp.is_selectable_frame(payload.frame, verified=bool(user.is_verified)):
+            raise _error(
+                "marco_no_elegible",
+                "Ese marco se gana con una mision y no se elige a mano.",
+                422,
+            )
         user.frame = payload.frame
     _audit(session, actor_id=user.id, action="account.update", target_type="user", target_id=user.id)
     session.commit()
@@ -3072,7 +3095,7 @@ def profile(
             "id": int(person.id),
             "display_name": accounts.display_name_for(person),
             "avatar": person.avatar or "",
-            "frame": person.frame or "",
+            "frame": accounts.visible_frame(person.frame or "", bool(person.is_verified)),
             "is_private": True,
             "is_online": presence.is_online(person),
         }

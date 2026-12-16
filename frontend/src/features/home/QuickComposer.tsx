@@ -40,6 +40,7 @@ export function QuickComposer() {
           size={42}
           ring={user ? "gold" : "muted"}
           online={user?.is_online}
+          frame={user?.frame}
         />
         <span className={styles.promptText}>¿Qué estás pensando?</span>
         <span className={styles.promptIcon} aria-hidden="true">

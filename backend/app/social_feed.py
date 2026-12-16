@@ -360,7 +360,7 @@ def _author_chip(session: Session, user_id: int) -> dict:
         "id": int(user.id),
         "display_name": name or "Jugador",
         "avatar": user.avatar or "",
-        "frame": user.frame or "",
+        "frame": accounts.visible_frame(user.frame or "", bool(user.is_verified)),
         "is_verified": bool(user.is_verified),
         "is_moderator": bool(user.is_moderator),
         "is_online": presence.is_online(user),

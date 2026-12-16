@@ -48,7 +48,7 @@ function Section({ title, count, children }: { title: string; count: number; chi
 function UserRow({ person }: { person: User }) {
   return (
     <Link to={`/u/${person.id}`} className={styles.row}>
-      <GriidAvatar src={avatarFor(person)} alt="" size={44} ring={person.is_verified ? "gold" : "muted"} online={person.is_online} />
+      <GriidAvatar src={avatarFor(person)} alt="" size={44} ring={person.is_verified ? "gold" : "muted"} online={person.is_online} frame={person.frame} />
       <span className={styles.rowCopy}>
         <strong>
           {person.display_name}

@@ -421,16 +421,16 @@ export function ProfilePage() {
         </div>
 
         <section className={styles.profilePanel} aria-label="Información del perfil">
-          <div className={styles.identity}>
+          <div className={`${styles.identity} ${person.frame ? styles.identityFramed : ""}`.trim()}>
             <div className={styles.avatarWrap} data-testid="profile-avatar">
               <button
                 type="button"
-                className={styles.avatarButton}
+                className={`${styles.avatarButton} ${person.frame ? styles.avatarButtonFramed : ""}`.trim()}
                 onClick={() => openPhoto("avatar")}
                 aria-label={isOwner ? "Cambiar foto del perfil" : "Ver foto del perfil"}
                 data-testid="profile-avatar-tap"
               >
-                <GriidAvatar src={avatarFor(person)} alt={`Avatar de ${person.display_name}`} size={avatarSize} ring="plain" online={person.is_online} />
+                <GriidAvatar src={avatarFor(person)} alt={`Avatar de ${person.display_name}`} size={avatarSize} ring="plain" online={person.is_online} frame={person.frame} />
               </button>
               {isOwner ? (
                 <Link
@@ -661,7 +661,7 @@ function ConnectionRow({ person }: { person: Partial<User> }) {
   return (
     <GriidCard className={styles.connectionRow}>
       <Link to={`/u/${person.id}`} className={styles.connectionUser}>
-        <GriidAvatar src={avatarFor(person)} alt="" size={44} ring="plain" className={styles.avatarPhoto} online={person.is_online} />
+        <GriidAvatar src={avatarFor(person)} alt="" size={44} ring="plain" className={styles.avatarPhoto} online={person.is_online} frame={person.frame} />
         <span className={styles.connectionCopy}>
           <strong>{person.display_name}{person.is_verified ? <Icon name="verified" size={14} filled className={styles.verified} /> : null}</strong>
           <small>{person.handle ? `@${person.handle}` : `Jugador #${person.id}`} · {compact(person.followers_count)} seguidores</small>

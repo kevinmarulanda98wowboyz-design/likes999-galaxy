@@ -349,7 +349,7 @@ export function PostCommentsSheet({ post, open, onClose, onCountChange }: PostCo
     >
       {post ? (
         <div className={styles.postContext}>
-          <GriidAvatar src={avatarFor(post.author)} alt={`Avatar de ${post.author.display_name}`} size={38} online={post.author.is_online} profileId={post.author.id} />
+          <GriidAvatar src={avatarFor(post.author)} alt={`Avatar de ${post.author.display_name}`} size={38} online={post.author.is_online} profileId={post.author.id} frame={post.author.frame} />
           <div>
             <strong>{post.author.display_name}{post.author.is_verified ? <VerifiedMark size={13} /> : null}</strong>
             <p>{post.body || "Publicación sin texto"}</p>

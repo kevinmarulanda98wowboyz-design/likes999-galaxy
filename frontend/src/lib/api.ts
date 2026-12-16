@@ -1083,7 +1083,7 @@ function json(body: unknown, method = "POST"): RequestInit {
 export const api = {
   session: () => apiRequest<{ authenticated: boolean; user: User | null; csrf: string; unread?: number; unread_messages?: number }>("/session"),
   presence: () => apiRequest<{ ok: boolean; online: boolean; window_seconds: number }>("/presence"),
-  accountOptions: () => apiRequest<{ avatars: Array<{key:string;label:string}>; frames: Array<{key:string;label:string}>; covers: Array<{key:string;label:string}>; countries: Array<{key:string;label:string}>; play_styles: Array<{key:string;label:string}>; main_modes: Array<{key:string;label:string}> }>("/account/options"),
+  accountOptions: () => apiRequest<{ avatars: Array<{key:string;label:string}>; frames: Array<{key:string;label:string;art?:string;requires_verified?:boolean;selectable?:boolean}>; covers: Array<{key:string;label:string}>; countries: Array<{key:string;label:string}>; play_styles: Array<{key:string;label:string}>; main_modes: Array<{key:string;label:string}> }>("/account/options"),
   updateAccount: (body: Record<string, unknown>) => apiRequest<{ user: User }>("/account", json(body, "PATCH")),
   changePassword: (body: { current_password: string; new_password: string }) => apiRequest<{ ok: boolean }>("/account/password", json(body)),
   register: (body: Record<string, unknown>) => apiRequest<{ user: User; csrf: string; bonus: number }>("/auth/register", json(body)),
@@ -1489,6 +1489,14 @@ export const api = {
 
 export const asset = (name: string) => `${import.meta.env.BASE_URL}assets/stitch/${name}`;
 export const uploadAsset = (path: string) => (path ? toBackendUrl(path) : "");
+
+const FRAME_ART: Record<string, string> = {
+  "v2-premium-royal": "/static/design/noir/v2/frames/griid-frame-royal.png",
+  "v2-premium-master": "/static/design/noir/v2/frames/griid-frame-master.png",
+  "v2-premium-legendary": "/static/design/noir/v2/frames/griid-frame-legendary.png"
+};
+
+export const frameArtFor = (key?: string | null) => (key ? FRAME_ART[key] || "" : "");
 export const avatarFor = (user?: Partial<User> | null, seed = 1) => {
   const raw = user?.avatar || "";
   if (raw.startsWith("/") || raw.startsWith("http") || raw.startsWith("data:")) return raw;

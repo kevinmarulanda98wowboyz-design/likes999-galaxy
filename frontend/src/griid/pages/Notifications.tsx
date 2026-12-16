@@ -81,6 +81,7 @@ function NotificationRow({ item, onOpen }: { item: Notification; onOpen: () => v
           ring={item.read ? "muted" : "gold"}
           online={item.actor.is_online}
           profileId={item.actor.id ?? null}
+          frame={item.actor.frame}
         />
       ) : (
         <span className={styles.kindIcon}>

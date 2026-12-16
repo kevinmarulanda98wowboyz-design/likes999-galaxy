@@ -251,6 +251,7 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
             ring={current.author.is_verified ? "gold" : "muted"}
             online={current.author.is_online}
             profileId={current.author.id}
+            frame={current.author.frame}
           />
           <div className={styles.identity}>
             <div className={styles.nameRow}>

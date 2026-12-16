@@ -146,7 +146,7 @@ function OfficialPostCard({ post }: { post: Post }) {
   return (
     <Link to={`/p/${post.id}`} className={`${styles.recommendCard} ${styles.recommendCommunity}`}>
       <span className={styles.communityThumb}>
-        <GriidAvatar src={avatarFor(post.author)} alt="" size={64} ring="violet" online={post.author.is_online} profileId={post.author.id} />
+        <GriidAvatar src={avatarFor(post.author)} alt="" size={64} ring="violet" online={post.author.is_online} profileId={post.author.id} frame={post.author.frame} />
         <span className={styles.communityLabel}>GRIID</span>
       </span>
       <span className={styles.recommendCopy}>
@@ -168,7 +168,7 @@ function TrendingCreator({ person }: { person: User }) {
   return (
     <Link to={`/u/${person.id}`} className={styles.creatorCard}>
       <span className={styles.creatorAvatarWrap}>
-        <GriidAvatar src={avatarFor(person)} alt="" size={56} ring={person.is_verified ? "gold" : "cyan"} online={person.is_online} />
+        <GriidAvatar src={avatarFor(person)} alt="" size={56} ring={person.is_verified ? "gold" : "cyan"} online={person.is_online} frame={person.frame} />
         <span className={styles.creatorMark} aria-hidden="true">
           <Icon name={person.is_verified ? "verified" : "bolt"} size={12} filled />
         </span>
@@ -183,7 +183,7 @@ function CreatorRow({ person }: { person: User }) {
   return (
     <GriidCard className={styles.userRow}>
       <Link to={`/u/${person.id}`} className={styles.userLink}>
-        <GriidAvatar src={avatarFor(person)} alt="" size={44} ring={person.is_verified ? "gold" : "muted"} online={person.is_online} />
+        <GriidAvatar src={avatarFor(person)} alt="" size={44} ring={person.is_verified ? "gold" : "muted"} online={person.is_online} frame={person.frame} />
         <span className={styles.userCopy}>
           <strong className={styles.userName}>
             {person.display_name}

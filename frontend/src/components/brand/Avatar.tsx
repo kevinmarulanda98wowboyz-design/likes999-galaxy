@@ -2,6 +2,7 @@ import type { KeyboardEvent, MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { avatarFor, type User } from "../../lib/api";
 import { PresenceDot } from "../social/PresenceDot";
+import { AvatarFrame } from "./AvatarFrame";
 import styles from "./Avatar.module.css";
 
 const DEFAULT_AVATAR = `${import.meta.env.BASE_URL}assets/stitch/original/0ad60c3c7a48c1298434.jpg`;
@@ -54,6 +55,7 @@ export function Avatar({
       <span className={styles.imageWrap}>
         <img src={source} alt={label} loading="lazy" style={{ objectFit: fit }} />
       </span>
+      <AvatarFrame frame={user?.frame} size={size} />
       <PresenceDot online={isOnline} />
     </span>
   );

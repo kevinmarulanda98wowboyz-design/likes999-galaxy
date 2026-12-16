@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { frameArtFor } from "../src/lib/api.ts";
 import { HANDLE_PATTERN, handleError, normalizeHandleInput } from "../src/features/profile/handle.ts";
 
 test("el @ acepta punto interno y guion bajo como TikTok", () => {
@@ -40,4 +41,23 @@ test("la biografía del perfil centra cada línea y respeta los saltos", () => {
   const edit = readFileSync(new URL("../src/features/profile/EditProfilePage.tsx", import.meta.url), "utf8");
   assert.ok(edit.includes('data-testid="handle-input"'));
   assert.ok(edit.includes("soykevinff.98_"));
+});
+
+test("los tres marcos premium apuntan al arte real del backend", () => {
+  for (const key of ["v2-premium-royal", "v2-premium-master", "v2-premium-legendary"]) {
+    assert.match(frameArtFor(key), /^\/static\/design\/noir\/v2\/frames\/griid-frame-[\w-]+\.png$/);
+  }
+  assert.equal(frameArtFor("v2-royal"), "");
+  assert.equal(frameArtFor(undefined), "");
+});
+
+test("el selector de marcos existe y distingue el predeterminado", () => {
+  const edit = readFileSync(new URL("../src/features/profile/EditProfilePage.tsx", import.meta.url), "utf8");
+  assert.ok(edit.includes('data-testid="frame-selector"'));
+  assert.ok(edit.includes('data-testid="frame-option-default"'));
+  assert.ok(edit.includes("Solo cuentas verificadas"));
+  const overlay = readFileSync(new URL("../src/components/brand/AvatarFrame.tsx", import.meta.url), "utf8");
+  assert.ok(overlay.includes("MIN_FRAME_SIZE = 32"));
+  assert.ok(overlay.includes("backgroundImage"));
+  assert.ok(overlay.includes("scaleFor"));
 });

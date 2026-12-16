@@ -531,16 +531,24 @@ def set_frame(session: Session, user: User, key: str) -> bool:
 
     Solo se aceptan marcos **elegibles**: los de recompensa (Semanal, Mensual,
     Gran Maestro) los otorga el sistema al cumplir una condicion, y dejarlos
-    poner a mano los vaciaria de significado.
+    poner a mano los vaciaria de significado. Los premium exigen que la cuenta
+    ya este verificada; elegir un marco nunca concede la verificacion.
     """
     from .profile_page import is_selectable_frame
 
-    if not is_selectable_frame(key):
+    if not is_selectable_frame(key, verified=bool(user.is_verified)):
         return False
     user.frame = key
     session.add(user)
     session.commit()
     return True
+
+
+def visible_frame(key: str, verified: bool) -> str:
+    """Marco publico visible, ocultando premium si la cuenta no esta verificada."""
+    from .profile_page import visible_frame as _visible_frame
+
+    return _visible_frame(key, verified)
 
 
 def set_bio(session: Session, user: User, text: object) -> str:

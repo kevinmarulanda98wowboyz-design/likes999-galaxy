@@ -6,7 +6,7 @@ import { useToast } from "../../lib/toast";
 import { useSocial } from "../social/SocialProvider";
 import { GriidAvatar } from "../../design-system";
 import { Icon } from "../../components/foundation/Icon";
-import { checkVideoFile, MEDIA_WITH_VIDEO_ACCEPT, VIDEO_ACCEPT } from "../media/video";
+import { checkVideoFile, isVideoFile, MEDIA_WITH_VIDEO_ACCEPT, VIDEO_ACCEPT } from "../media/video";
 import styles from "./QuickComposer.module.css";
 
 export function QuickComposer() {
@@ -21,7 +21,7 @@ export function QuickComposer() {
     const file = input?.files?.[0] ?? null;
     if (input) input.value = "";
     if (!file) return;
-    if (file.type.startsWith("video/")) {
+    if (isVideoFile(file)) {
       const check = await checkVideoFile(file);
       if (!check.ok) {
         push(check.message, "error");

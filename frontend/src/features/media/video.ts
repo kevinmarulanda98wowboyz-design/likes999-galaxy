@@ -8,6 +8,12 @@ export type VideoCheck =
   | { ok: true; seconds: number | null }
   | { ok: false; message: string };
 
+const VIDEO_NAME = /\.(mp4|m4v|mov|webm|ogv|ogg)$/i;
+
+export function isVideoFile(file: File): boolean {
+  return file.type.startsWith("video/") || VIDEO_NAME.test(file.name);
+}
+
 export function videoDuration(file: File): Promise<number | null> {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(file);
@@ -40,7 +46,7 @@ function durationLabel(seconds: number): string {
 }
 
 export async function checkVideoFile(file: File): Promise<VideoCheck> {
-  if (!file.type.startsWith("video/")) {
+  if (!isVideoFile(file)) {
     return { ok: false, message: "El archivo seleccionado no es un vídeo." };
   }
   if (file.size > MAX_VIDEO_BYTES) {

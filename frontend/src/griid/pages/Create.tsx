@@ -8,6 +8,7 @@ import { Icon } from "../../components/foundation/Icon";
 import { MusicSheet, type MusicSelection } from "../../features/music/MusicSheet";
 import {
   checkVideoFile,
+  isVideoFile,
   MAX_VIDEO_BYTES,
   MAX_VIDEO_SECONDS,
   MEDIA_WITH_VIDEO_ACCEPT,
@@ -140,7 +141,7 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
     const files = Array.from(event.target.files || []);
     event.target.value = "";
     if (!files.length) return;
-    const video = files.find((item) => item.type.startsWith("video/"));
+    const video = files.find(isVideoFile);
     if (video) {
       if (files.length > 1) push("Elige el vídeo solo, sin fotos.", "info");
       const check = await checkVideoFile(video);

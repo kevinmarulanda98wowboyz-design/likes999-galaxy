@@ -5,7 +5,7 @@ import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { GriidBottomSheet } from "../../design-system/components/ui/GriidBottomSheet";
 import { Icon } from "../../components/foundation/Icon";
-import { checkVideoFile, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MEDIA_WITH_VIDEO_ACCEPT } from "../media/video";
+import { checkVideoFile, isVideoFile, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MEDIA_WITH_VIDEO_ACCEPT } from "../media/video";
 import styles from "./PostComposerSheet.module.css";
 
 const MAX_IMAGE = 8 * 1024 * 1024;
@@ -32,7 +32,7 @@ export function PostComposerSheet({
   const fileRef = useRef<HTMLInputElement>(null);
   const submittingRef = useRef(false);
 
-  const isVideo = Boolean(file?.type.startsWith("video/"));
+  const isVideo = Boolean(file && isVideoFile(file));
 
   useEffect(() => {
     if (!file) {
@@ -69,7 +69,7 @@ export function PostComposerSheet({
       setRights(false);
       return;
     }
-    if (next.type.startsWith("video/")) {
+    if (isVideoFile(next)) {
       const check = await checkVideoFile(next);
       if (!check.ok) {
         push(check.message, "error");

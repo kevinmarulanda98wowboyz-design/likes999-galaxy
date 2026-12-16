@@ -9,6 +9,7 @@ import { Icon } from "../../components/foundation/Icon";
 import { VerifiedMark } from "../../components/foundation/VerifiedMark";
 import {
   checkVideoFile,
+  isVideoFile,
   MAX_VIDEO_SECONDS,
   MEDIA_WITH_VIDEO_ACCEPT
 } from "../media/video";
@@ -155,7 +156,7 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
       setMediaFile(null);
       return;
     }
-    if (next.type.startsWith("video/")) {
+    if (isVideoFile(next)) {
       const check = await checkVideoFile(next);
       if (!check.ok) {
         push(check.message, "error");
@@ -171,7 +172,7 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
     try {
       let mediaUrl = "";
       if (mediaFile) {
-        if (mediaFile.type.startsWith("video/")) {
+        if (isVideoFile(mediaFile)) {
           const check = await checkVideoFile(mediaFile);
           if (!check.ok) throw new Error(check.message);
           mediaUrl = (await api.uploadVideo(mediaFile)).url;
@@ -327,7 +328,7 @@ export function SpaceDetailPage({ kind }: { kind: Space["kind"] }) {
                 />
                 {mediaPreview ? (
                   <div className={styles.composerMedia}>
-                    {mediaFile?.type.startsWith("video/")
+                    {mediaFile && isVideoFile(mediaFile)
                       ? <video src={mediaPreview} controls playsInline />
                       : <img src={mediaPreview} alt="Vista previa del archivo" />}
                     <button type="button" onClick={() => setMediaFile(null)} aria-label="Quitar archivo">Quitar</button>

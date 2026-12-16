@@ -59,5 +59,5 @@ test("el selector de marcos existe y distingue el predeterminado", () => {
   const overlay = readFileSync(new URL("../src/components/brand/AvatarFrame.tsx", import.meta.url), "utf8");
   assert.ok(overlay.includes("MIN_FRAME_SIZE = 32"));
   assert.ok(overlay.includes("backgroundImage"));
-  assert.ok(overlay.includes("scaleFor"));
+  assert.ok(overlay.includes('width: "200%"'));
 });

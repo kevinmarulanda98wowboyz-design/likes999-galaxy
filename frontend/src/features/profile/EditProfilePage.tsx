@@ -179,7 +179,7 @@ export function EditProfilePage() {
 
   return (
     <GriidAppShell showHeader={false}>
-      <div className={styles.page} data-testid="edit-profile-page">
+      <div className={`${styles.page} ${styles.editPage}`} data-testid="edit-profile-page">
         <div className={styles.subbar}>
           <Link to={`/u/${user.id}`} className={styles.iconButton} aria-label="Volver al perfil">
             <Icon name="arrow_back" size={20} />
@@ -194,9 +194,9 @@ export function EditProfilePage() {
         </div>
 
         <div className={styles.editPreview}>
-          <div className={styles.editCover}>
-            <img src={cover || coverFor(user)} alt="" />
-            <div className={styles.coverTools}>
+          <div className={styles.coverTools}>
+            <span className={styles.coverToolsTitle}>Portada</span>
+            <div className={styles.coverActions}>
               <label className={styles.uploadBadge}>
                 <Icon name="photo_camera" size={15} />
                 Cambiar portada
@@ -207,6 +207,9 @@ export function EditProfilePage() {
                 Ajustar
               </button>
             </div>
+          </div>
+          <div className={styles.editCover}>
+            <img src={cover || coverFor(user)} alt="" />
           </div>
           <div className={styles.editAvatar}>
             <GriidAvatar src={avatar ? avatarFor({ ...user, avatar }) : avatarFor(user)} alt="" size={92} ring="plain" className={styles.avatarPhoto} online={user.is_online} frame={frame} />

@@ -707,13 +707,27 @@
 }
 
 .coverTools {
-  position: absolute;
-  right: var(--griid-space-sm);
-  bottom: var(--griid-space-sm);
-  left: var(--griid-space-sm);
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
+  gap: var(--griid-space-xs);
+  padding: var(--griid-space-xs) var(--griid-space-sm);
+  border-radius: var(--griid-radius) var(--griid-radius) 0 0;
+  background: var(--griid-surface-low);
+}
+
+.coverToolsTitle {
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-sm);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.coverActions {
+  display: flex;
+  align-items: center;
   gap: var(--griid-space-xs);
 }
 
@@ -1039,6 +1053,14 @@
   font-size: var(--griid-fs-headline-sm);
   font-weight: 700;
   line-height: var(--griid-lh-headline-sm);
+}
+
+:global(#griid-main) .editPage h2,
+:global(#griid-main) .editPage h3,
+:global(#griid-main) .editPage h2 + p,
+:global(#griid-main) .editPage h3 + p {
+  margin-inline: 0;
+  text-align: left;
 }
 
 .editSectionHead p {

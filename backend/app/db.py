@@ -1871,6 +1871,8 @@ class ChatMessage(Base):
     )
     sender_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     body: Mapped[str] = mapped_column(String(2000), default="")
+    audio_url: Mapped[str] = mapped_column(String(255), default="")
+    audio_duration_ms: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, index=True
     )
@@ -2206,6 +2208,8 @@ class SpaceMessage(Base):
     )
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     body: Mapped[str] = mapped_column(String(2000), default="")
+    audio_url: Mapped[str] = mapped_column(String(255), default="")
+    audio_duration_ms: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, index=True
     )
@@ -2523,6 +2527,7 @@ def _apply_lightweight_migrations() -> None:
     _migrate_users_handle_columns()
     _migrate_users_presence_column()
     _migrate_conversation_participants_delivery_column()
+    _migrate_chat_voice_columns()
     _migrate_social_posts_columns()
     _migrate_post_likes_columns()
     _migrate_post_media_columns()
@@ -2810,6 +2815,33 @@ def _migrate_conversation_participants_delivery_column() -> None:
         logger.info(
             "Chat: anadida columna conversation_participants.last_delivered_at"
         )
+
+
+_CHAT_VOICE_COLUMNS: dict[str, str] = {
+    "audio_url": "VARCHAR(255) DEFAULT ''",
+    "audio_duration_ms": "INTEGER NOT NULL DEFAULT 0",
+}
+
+
+def _migrate_chat_voice_columns() -> None:
+    """Anade las columnas de notas de voz a los dos chats. Idempotente.
+
+    Los mensajes anteriores quedan con ``audio_url`` vacio y duracion cero: no
+    se inventa audio donde solo habia texto.
+    """
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    tables = set(inspector.get_table_names())
+    for table in ("chat_messages", "space_messages"):
+        if table not in tables:
+            continue
+        existing = {col["name"] for col in inspector.get_columns(table)}
+        for column, ddl in _CHAT_VOICE_COLUMNS.items():
+            if column not in existing:
+                with _engine.begin() as conn:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+                logger.info("Chat: anadida columna %s.%s", table, column)
 
 
 #: Columnas de la publicacion (M90) que se anaden a ``social_posts``.

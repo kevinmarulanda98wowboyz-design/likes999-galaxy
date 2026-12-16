@@ -30,6 +30,8 @@ import {
 } from "../../design-system";
 import { EmojiPicker } from "./EmojiPicker";
 import { insertEmoji } from "./emoji";
+import { formatVoiceTime } from "./voice";
+import { useVoiceRecorder, VoiceNotePlayer } from "./VoiceNote";
 import styles from "./MessagesPage.module.css";
 
 type ConversationFilter = "all" | "unread";
@@ -103,7 +105,7 @@ function ConversationRow({ conversation, active }: { conversation: Conversation;
           {conversation.other.is_verified ? <Icon name="verified" size={14} filled className={styles.verified} /> : null}
         </span>
         <small className={last ? styles.preview : styles.previewMuted}>
-          {last?.body || "Sin mensajes todavía"}
+          {last?.audio_url ? "Nota de voz" : last?.body || "Sin mensajes todavía"}
         </small>
       </span>
       <span className={styles.conversationMeta}>
@@ -132,7 +134,14 @@ function MessageBubble({
       <div className={styles.messageColumn}>
         {!mine ? <span className={styles.sender}><ProfileTap userId={peer.id} label={`Abrir perfil de ${personName(peer)}`}>{personName(peer)}</ProfileTap>{peer.is_verified ? <VerifiedMark size={12} /> : null}</span> : null}
         <div className={`${styles.bubble} ${mine ? styles.bubbleMine : ""} ${message.failed ? styles.bubbleFailed : ""}`.trim()}>
-          <p>{message.body}</p>
+          {message.audio_url ? (
+            <VoiceNotePlayer
+              url={message.audio_url}
+              durationMs={message.audio_duration_ms || 0}
+              mine={mine}
+            />
+          ) : null}
+          {message.body ? <p>{message.body}</p> : null}
           <span className={styles.bubbleMeta} aria-live="polite">
             <span className={styles.time}>{timeLabel(message.created_at)}</span>
             {mine && message.pending ? <span className={styles.messageStatus}>Enviando…</span> : null}
@@ -166,18 +175,24 @@ function Composer({
   value,
   onChange,
   onSubmit,
+  onVoice,
+  onVoiceError,
   busy,
   placeholder
 }: {
   value: string;
   onChange: (value: string) => void;
   onSubmit: () => void;
+  onVoice: (blob: Blob, durationMs: number) => void | Promise<void>;
+  onVoiceError: (message: string) => void;
   busy: boolean;
   placeholder: string;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const recorder = useVoiceRecorder({ onSend: onVoice, onError: onVoiceError });
+  const voiceActive = recorder.recording || recorder.uploading;
 
   useEffect(() => {
     if (!emojiOpen) return;
@@ -206,8 +221,14 @@ function Composer({
   };
 
   const submit = () => {
+    if (voiceActive) return;
     setEmojiOpen(false);
     onSubmit();
+  };
+
+  const startRecording = () => {
+    setEmojiOpen(false);
+    void recorder.start();
   };
 
   return (
@@ -220,47 +241,94 @@ function Composer({
       }}
     >
       {emojiOpen ? <EmojiPicker onPick={addEmoji} onClose={() => setEmojiOpen(false)} /> : null}
-      <button
-        type="button"
-        className={styles.emojiButton}
-        aria-label={emojiOpen ? "Cerrar emojis" : "Abrir emojis"}
-        aria-expanded={emojiOpen}
-        aria-controls={emojiOpen ? "chat-emoji-picker" : undefined}
-        onClick={() => setEmojiOpen((open) => !open)}
-      >
-        <Icon name={emojiOpen ? "close" : "mood"} size={22} />
-      </button>
-      <textarea
-        ref={inputRef}
-        className={styles.composerInput}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.shiftKey) {
-            event.preventDefault();
-            submit();
-          }
-        }}
-        placeholder={placeholder}
-        maxLength={2000}
-        rows={1}
-        aria-label="Escribir mensaje"
-      />
-      {value.length >= 1700 ? (
-        <span className={styles.composerCounter} role="status" aria-live="polite">
-          {value.length}/2000
-        </span>
-      ) : null}
-      <GriidButton
-        type="submit"
-        size="sm"
-        iconOnly
-        loading={busy}
-        disabled={!value.trim()}
-        aria-label="Enviar mensaje"
-        icon={<Icon name="send" size={19} />}
-        className={styles.sendButton}
-      />
+      {voiceActive ? (
+        <div className={styles.voiceRecording} role="status" aria-live="polite">
+          {recorder.uploading ? (
+            <>
+              <span className={styles.voiceUploading}><Icon name="progress_activity" size={21} /></span>
+              <span className={styles.voiceTimer}>Enviando nota de voz…</span>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className={styles.voiceAction}
+                onClick={recorder.cancel}
+                aria-label="Cancelar nota de voz"
+              >
+                <Icon name="delete" size={21} />
+              </button>
+              <span className={styles.voiceDot} aria-hidden="true" />
+              <span className={styles.voiceTimer}>{formatVoiceTime(recorder.elapsedMs)}</span>
+              <span className={styles.voiceHint}>Grabando…</span>
+              <button
+                type="button"
+                className={styles.voiceSend}
+                onClick={recorder.send}
+                aria-label="Enviar nota de voz"
+              >
+                <Icon name="send" size={20} />
+              </button>
+            </>
+          )}
+        </div>
+      ) : (
+        <>
+          <button
+            type="button"
+            className={styles.emojiButton}
+            aria-label={emojiOpen ? "Cerrar emojis" : "Abrir emojis"}
+            aria-expanded={emojiOpen}
+            aria-controls={emojiOpen ? "chat-emoji-picker" : undefined}
+            onClick={() => setEmojiOpen((open) => !open)}
+          >
+            <Icon name={emojiOpen ? "close" : "mood"} size={22} />
+          </button>
+          <textarea
+            ref={inputRef}
+            className={styles.composerInput}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                submit();
+              }
+            }}
+            placeholder={placeholder}
+            maxLength={2000}
+            rows={1}
+            aria-label="Escribir mensaje"
+          />
+          {value.length >= 1700 ? (
+            <span className={styles.composerCounter} role="status" aria-live="polite">
+              {value.length}/2000
+            </span>
+          ) : null}
+          {value.trim() ? (
+            <GriidButton
+              type="submit"
+              size="sm"
+              iconOnly
+              loading={busy}
+              disabled={busy}
+              aria-label="Enviar mensaje"
+              icon={<Icon name="send" size={19} />}
+              className={styles.sendButton}
+            />
+          ) : (
+            <button
+              type="button"
+              className={styles.sendButton}
+              aria-label="Grabar nota de voz"
+              onClick={startRecording}
+              disabled={busy}
+            >
+              <Icon name="mic" size={21} />
+            </button>
+          )}
+        </>
+      )}
     </form>
   );
 }
@@ -436,13 +504,19 @@ export function MessagesPage() {
     }
   };
 
-  const deliver = async (text: string, tempId = -Date.now()) => {
+  const deliver = async (
+    text: string,
+    tempId = -Date.now(),
+    audio?: { url: string; durationMs: number }
+  ) => {
     if (!conversationId || sending) return;
     await queryClient.cancelQueries({ queryKey: ["conversation", conversationId] });
     setSending(true);
     const optimistic: ChatMessage = {
       id: tempId,
       body: text,
+      audio_url: audio?.url,
+      audio_duration_ms: audio?.durationMs,
       sender_id: user?.id ?? 0,
       mine: true,
       pending: true,
@@ -459,7 +533,7 @@ export function MessagesPage() {
       };
     });
     try {
-      const result = await api.sendMessage(conversationId, text);
+      const result = await api.sendMessage(conversationId, text, audio);
       queryClient.setQueryData<ThreadData>(["conversation", conversationId], (current) => {
         if (!current) return current;
         return {
@@ -469,6 +543,8 @@ export function MessagesPage() {
             last_message: {
               id: result.message.id,
               body: result.message.body,
+              audio_url: result.message.audio_url,
+              audio_duration_ms: result.message.audio_duration_ms,
               sender_id: result.message.sender_id,
               created_at: result.message.created_at
             },
@@ -504,6 +580,19 @@ export function MessagesPage() {
     if (!conversationId || !text || sending) return;
     setBody("");
     void deliver(text);
+  };
+
+  const sendVoice = async (blob: Blob, durationMs: number) => {
+    if (!conversationId || sending) return;
+    try {
+      const uploaded = await api.uploadAudio(blob, durationMs);
+      await deliver("", -Date.now(), {
+        url: uploaded.url,
+        durationMs: uploaded.duration_ms || durationMs
+      });
+    } catch (reason) {
+      push(errorMessage(reason, "No se pudo enviar la nota de voz."), "error");
+    }
   };
 
   const threadError = threadQuery.error ? errorMessage(threadQuery.error, "No se pudo abrir la conversación.") : "";
@@ -632,7 +721,15 @@ export function MessagesPage() {
                       key={message.id}
                       message={message}
                       peer={conversation.other}
-                      onRetry={(failed) => void deliver(failed.body, failed.id)}
+                      onRetry={(failed) =>
+                        void deliver(
+                          failed.body,
+                          failed.id,
+                          failed.audio_url
+                            ? { url: failed.audio_url, durationMs: failed.audio_duration_ms || 0 }
+                            : undefined
+                        )
+                      }
                     />
                   )) : (
                     <EmptyState icon="waving_hand" title="Rompe el hielo" body="Todavía no hay mensajes en esta conversación." />
@@ -644,6 +741,8 @@ export function MessagesPage() {
                   value={body}
                   onChange={setBody}
                   onSubmit={submit}
+                  onVoice={sendVoice}
+                  onVoiceError={(message) => push(message, "error")}
                   busy={sending}
                   placeholder={`Escribe a ${personName(conversation.other)}...`}
                 />
@@ -653,7 +752,7 @@ export function MessagesPage() {
         </div>
 
         <p className={styles.limitNote}>
-          <Icon name="info" size={15} /> Los mensajes directos aceptan texto. Los adjuntos todavía no tienen soporte en la API.
+          <Icon name="info" size={15} /> Los mensajes directos aceptan texto y notas de voz. Los archivos adjuntos todavía no tienen soporte en la API.
         </p>
       </div>
     </GriidAppShell>
@@ -768,6 +867,29 @@ export function SpaceChatPage() {
     }
   };
 
+  const sendVoice = async (blob: Blob, durationMs: number) => {
+    if (!spaceId || sending) return;
+    setSending(true);
+    try {
+      const uploaded = await api.uploadAudio(blob, durationMs);
+      const result = await api.sendSpaceMessage(spaceId, "", {
+        url: uploaded.url,
+        durationMs: uploaded.duration_ms || durationMs
+      });
+      queryClient.setQueryData<SpaceThreadData>(["space", spaceId, "messages"], (current) => {
+        if (!current) return current;
+        return { ...current, items: [...current.items, result.message] };
+      });
+      playMessageSound("sent");
+      push("Nota de voz enviada", "success");
+    } catch (reason) {
+      playMessageSound("failed");
+      push(errorMessage(reason, "No se pudo enviar la nota de voz."), "error");
+    } finally {
+      setSending(false);
+    }
+  };
+
   const error = threadQuery.error ? errorMessage(threadQuery.error, "No se pudo abrir el chat del grupo.") : "";
 
   return (
@@ -822,7 +944,14 @@ export function SpaceChatPage() {
                     <div className={styles.messageColumn}>
                       {!message.mine ? <span className={styles.sender}><ProfileTap userId={message.sender.id} label={`Abrir perfil de ${personName(message.sender)}`}>{personName(message.sender)}</ProfileTap>{message.sender.is_verified ? <VerifiedMark size={12} /> : null}</span> : null}
                       <div className={`${styles.bubble} ${message.mine ? styles.bubbleMine : ""}`.trim()}>
-                        <p>{message.body}</p>
+                        {message.audio_url ? (
+                          <VoiceNotePlayer
+                            url={message.audio_url}
+                            durationMs={message.audio_duration_ms || 0}
+                            mine={message.mine}
+                          />
+                        ) : null}
+                        {message.body ? <p>{message.body}</p> : null}
                         <span className={styles.bubbleMeta}>{timeLabel(message.created_at)}</span>
                       </div>
                     </div>
@@ -836,6 +965,8 @@ export function SpaceChatPage() {
                 value={body}
                 onChange={setBody}
                 onSubmit={() => void submit()}
+                onVoice={sendVoice}
+                onVoiceError={(message) => push(message, "error")}
                 busy={sending}
                 placeholder={`Escribe en ${space?.name || "el grupo"}...`}
               />

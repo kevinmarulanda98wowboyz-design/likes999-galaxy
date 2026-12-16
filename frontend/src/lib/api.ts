@@ -299,7 +299,14 @@ export type TicketMessage = {
 export type Conversation = {
   id: number;
   other: User;
-  last_message: { id: number; body: string; sender_id: number; created_at: string } | null;
+  last_message: {
+    id: number;
+    body: string;
+    audio_url?: string;
+    audio_duration_ms?: number;
+    sender_id: number;
+    created_at: string;
+  } | null;
   unread: number;
   updated_at: string;
 };
@@ -307,6 +314,8 @@ export type Conversation = {
 export type ChatMessage = {
   id: number;
   body: string;
+  audio_url?: string;
+  audio_duration_ms?: number;
   sender_id: number;
   mine: boolean;
   delivered?: boolean;
@@ -547,6 +556,8 @@ export type SpacePost = {
 export type SpaceMessage = {
   id: number;
   body: string;
+  audio_url?: string;
+  audio_duration_ms?: number;
   sender_id: number;
   mine: boolean;
   created_at: string;
@@ -1204,6 +1215,23 @@ export const api = {
     form.append("file", file);
     return apiRequest<{ url: string }>("/uploads/video", { method: "POST", body: form });
   },
+  uploadAudio: (file: Blob, durationMs: number) => {
+    const type = file.type || "audio/webm";
+    const extension = type.includes("ogg")
+      ? "ogg"
+      : type.includes("mp4") || type.includes("aac")
+        ? "m4a"
+        : type.includes("wav")
+          ? "wav"
+          : "webm";
+    const form = new FormData();
+    form.append("file", file, `nota-de-voz.${extension}`);
+    form.append("duration_ms", String(Math.max(0, Math.round(durationMs))));
+    return apiRequest<{ ok: boolean; url: string; duration_ms: number }>("/uploads/audio", {
+      method: "POST",
+      body: form
+    });
+  },
   viewStory: (id: number) => apiRequest<{ ok: boolean; views?: number }>(`/stories/${id}/view`, { method: "POST" }),
   reactStory: (id: number, kind = "heart") =>
     apiRequest<{ ok: boolean; reactions: Record<string, number>; my_reaction: string | null }>(
@@ -1351,7 +1379,15 @@ export const api = {
   spacePosts: (id: number) => apiRequest<{ items: SpacePost[] }>(`/spaces/${id}/posts`),
   createSpacePost: (id: number, body: string, mediaUrl = "") => apiRequest<{ post: SpacePost }>(`/spaces/${id}/posts`, json({ body, media_url: mediaUrl })),
   spaceMessages: (id: number) => apiRequest<{ space: Space; items: SpaceMessage[] }>(`/spaces/${id}/messages`),
-  sendSpaceMessage: (id: number, body: string) => apiRequest<{ message: SpaceMessage }>(`/spaces/${id}/messages`, json({ body })),
+  sendSpaceMessage: (id: number, body: string, audio?: { url: string; durationMs: number }) =>
+    apiRequest<{ message: SpaceMessage }>(
+      `/spaces/${id}/messages`,
+      json({
+        body,
+        audio_url: audio?.url || "",
+        audio_duration_ms: audio?.durationMs || 0
+      })
+    ),
   readSpace: (id: number) => apiRequest<{ ok: boolean }>(`/spaces/${id}/read`, { method: "POST" }),
   setSpaceRole: (id: number, userId: number, role: string) => apiRequest<{ member: SpaceMember }>(`/spaces/${id}/members/${userId}`, json({ role }, "PATCH")),
   kickSpaceMember: (id: number, userId: number) => apiRequest<{ ok: boolean }>(`/spaces/${id}/members/${userId}`, { method: "DELETE" }),
@@ -1380,7 +1416,15 @@ export const api = {
   },
   startConversation: (userId: number) => apiRequest<{ conversation: Conversation }>("/conversations", json({ user_id: userId })),
   messages: (id: number) => apiRequest<{ conversation: Conversation; items: ChatMessage[] }>(`/conversations/${id}/messages`),
-  sendMessage: (id: number, body: string) => apiRequest<{ message: ChatMessage }>(`/conversations/${id}/messages`, json({ body })),
+  sendMessage: (id: number, body: string, audio?: { url: string; durationMs: number }) =>
+    apiRequest<{ message: ChatMessage }>(
+      `/conversations/${id}/messages`,
+      json({
+        body,
+        audio_url: audio?.url || "",
+        audio_duration_ms: audio?.durationMs || 0
+      })
+    ),
   readConversation: (id: number) => apiRequest<{ ok: boolean }>(`/conversations/${id}/read`, { method: "POST" }),
   userSearch: (q: string) => apiRequest<{ items: User[] }>(`/users/search?q=${encodeURIComponent(q)}`),
   tournaments: () => apiRequest<{ items: Tournament[] }>("/tournaments"),

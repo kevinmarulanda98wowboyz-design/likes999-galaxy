@@ -159,6 +159,33 @@ def _valid_upload_url(value: str) -> bool:
     return (UPLOADS_DIR / name).is_file()
 
 
+def _valid_audio_url(value: str) -> bool:
+    """Acepta solo una nota de voz real dentro de ``/static/uploads``."""
+    if not _valid_upload_url(value):
+        return False
+    name = value.rsplit("/", 1)[-1]
+    try:
+        with (UPLOADS_DIR / name).open("rb") as handle:
+            head = handle.read(12)
+    except OSError:
+        return False
+    return uploads.detect_audio_type(head) is not None
+
+
+def _message_audio(audio_url: object, audio_duration_ms: object) -> tuple[str, int]:
+    """Normaliza el audio declarado por el cliente. Vacio = mensaje de texto."""
+    url = str(audio_url or "").strip()
+    if not url:
+        return "", 0
+    if not _valid_audio_url(url):
+        raise _error("audio_invalido", "La nota de voz no es valida.", 422)
+    try:
+        duration = int(audio_duration_ms or 0)
+    except (TypeError, ValueError):
+        duration = 0
+    return url[:255], max(0, min(duration, 300_000))
+
+
 def _valid_story_media(value: str, *, owner_id: int) -> bool:
     filename = uploads.parse_story_media_key(value, owner_id=owner_id)
     if filename is None:
@@ -192,9 +219,13 @@ def _verify_story_music(session: Session, user_id: int, music: dict) -> dict:
         raise _error(exc.code, exc.message, 503 if exc.code == "musica_no_configurada" else 422) from None
 
 
-def _clean_text(raw: object, *, limit: int, label: str = "El texto") -> str:
+def _clean_text(
+    raw: object, *, limit: int, label: str = "El texto", allow_empty: bool = False
+) -> str:
     text = " ".join(str(raw or "").split()).strip()
     if not text:
+        if allow_empty:
+            return ""
         raise _error("vacio", f"{label} no puede estar vacio.", 422)
     if len(text) > limit:
         raise _error("largo", f"{label} no puede pasar de {limit} caracteres.", 422)
@@ -717,7 +748,9 @@ class StoryIn(BaseModel):
 
 
 class MessageIn(BaseModel):
-    body: str
+    body: str = ""
+    audio_url: str = ""
+    audio_duration_ms: int = 0
 
 
 class ConversationIn(BaseModel):
@@ -1142,6 +1175,8 @@ def _conversation_card(session: Session, conv: Conversation, viewer_id: int) -> 
             {
                 "id": int(last.id),
                 "body": last.body or "",
+                "audio_url": last.audio_url or "",
+                "audio_duration_ms": int(last.audio_duration_ms or 0),
                 "sender_id": int(last.sender_id),
                 "created_at": _iso(last.created_at),
             }
@@ -2841,6 +2876,36 @@ async def upload_video(
     return {"ok": True, "url": url}
 
 
+@router.post("/uploads/audio")
+async def upload_audio(
+    request: Request,
+    file: UploadFile = File(...),
+    duration_ms: int = Form(0),
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Sube una nota de voz y devuelve su URL publica.
+
+    La duracion la declara el cliente porque el servidor no decodifica audio;
+    se acota para que un valor absurdo no rompa la interfaz.
+    """
+    _limit(request, "upload", 20)
+    data = await file.read()
+    try:
+        url = uploads.store_audio(
+            data, raw_name=file.filename or "nota-de-voz", upload_dir=UPLOADS_DIR
+        )
+    except uploads.StorageError:
+        raise _error("almacenamiento", "No se pudo guardar el archivo.", 503)
+    except uploads.UploadError as exc:
+        raise _error(exc.code, exc.message, 422) from exc
+    return {
+        "ok": True,
+        "url": url,
+        "duration_ms": max(0, min(int(duration_ms or 0), 300_000)),
+    }
+
+
 # --------------------------------------------------------------------------- #
 # Profiles, directory and search
 # --------------------------------------------------------------------------- #
@@ -4025,6 +4090,8 @@ def conversation_messages(
             {
                 "id": int(row.id),
                 "body": row.body or "",
+                "audio_url": row.audio_url or "",
+                "audio_duration_ms": int(row.audio_duration_ms or 0),
                 "sender_id": int(row.sender_id),
                 "mine": int(row.sender_id) == int(auth.user.id),
                 "delivered": delivered(row),
@@ -4046,11 +4113,18 @@ def send_message(
 ) -> dict:
     _limit(request, "message", 40)
     conv = _conversation_for_user(session, conversation_id, auth.user.id)
-    body = _clean_text(payload.body, limit=2000, label="El mensaje")
+    body = _clean_text(payload.body, limit=2000, label="El mensaje", allow_empty=True)
+    audio_url, audio_duration_ms = _message_audio(
+        payload.audio_url, payload.audio_duration_ms
+    )
+    if not body and not audio_url:
+        raise _error("vacio", "El mensaje no puede estar vacio.", 422)
     message = ChatMessage(
         conversation_id=conv.id,
         sender_id=auth.user.id,
         body=body,
+        audio_url=audio_url,
+        audio_duration_ms=audio_duration_ms,
         created_at=_utcnow(),
     )
     session.add(message)
@@ -4073,7 +4147,7 @@ def send_message(
             user_id=int(other_participant.user_id),
             kind="mensaje",
             title=accounts.display_name_for(auth.user),
-            body=body[:140],
+            body=(body or "Nota de voz")[:140],
             link=f"/v2/chat/{conv.id}",
             actor_id=auth.user.id,
             dedupe_key=f"message:{message.id if message.id else secrets.token_hex(8)}",
@@ -4085,6 +4159,8 @@ def send_message(
         "message": {
             "id": message.id,
             "body": message.body,
+            "audio_url": message.audio_url or "",
+            "audio_duration_ms": int(message.audio_duration_ms or 0),
             "sender_id": auth.user.id,
             "mine": True,
             "delivered": delivered,
@@ -4201,7 +4277,9 @@ class SpacePostIn(BaseModel):
 
 
 class SpaceMessageIn(BaseModel):
-    body: str
+    body: str = ""
+    audio_url: str = ""
+    audio_duration_ms: int = 0
 
 
 class SpaceJoinIn(BaseModel):
@@ -4346,6 +4424,8 @@ def _space_message_payload(session: Session, row: SpaceMessage, viewer_id: int |
     return {
         "id": int(row.id),
         "body": row.body or "",
+        "audio_url": row.audio_url or "",
+        "audio_duration_ms": int(row.audio_duration_ms or 0),
         "sender_id": int(row.user_id),
         "mine": bool(viewer_id and int(row.user_id) == int(viewer_id)),
         "created_at": _iso(row.created_at),
@@ -5212,11 +5292,18 @@ def send_space_message(
     _limit(request, "space-message", 60)
     space = _space_or_404(session, space_id)
     member = _space_member_required(session, space, auth.user.id)
-    body = _clean_text(payload.body, limit=2000, label="El mensaje")
+    body = _clean_text(payload.body, limit=2000, label="El mensaje", allow_empty=True)
+    audio_url, audio_duration_ms = _message_audio(
+        payload.audio_url, payload.audio_duration_ms
+    )
+    if not body and not audio_url:
+        raise _error("vacio", "El mensaje no puede estar vacio.", 422)
     message = SpaceMessage(
         space_id=space.id,
         user_id=auth.user.id,
         body=body,
+        audio_url=audio_url,
+        audio_duration_ms=audio_duration_ms,
         created_at=_utcnow(),
     )
     session.add(message)

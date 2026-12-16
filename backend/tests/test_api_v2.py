@@ -131,6 +131,117 @@ def test_chat_accepts_emoji_messages(client):
     assert thread["items"][0]["body"] == body
 
 
+def test_chat_voice_note_upload_send_and_preview(client):
+    first = _register(client, "voice-first@example.com", "Voz Uno")
+    second = _register(client, "voice-second@example.com", "Voz Dos")
+
+    client.cookies.clear()
+    first = client.post(
+        "/api/v2/auth/login",
+        json={"email": "voice-first@example.com", "password": "clave-segura-123"},
+    ).json()
+    conversation_id = client.post(
+        "/api/v2/conversations",
+        json={"user_id": second["user"]["id"]},
+        headers=_headers(first["csrf"]),
+    ).json()["conversation"]["id"]
+
+    audio = b"OggS" + b"\x00" * 64
+    uploaded = client.post(
+        "/api/v2/uploads/audio",
+        files={"file": ("nota.ogg", audio, "audio/ogg")},
+        data={"duration_ms": "2400"},
+        headers=_headers(first["csrf"]),
+    )
+    assert uploaded.status_code == 200, uploaded.text
+    url = uploaded.json()["url"]
+    assert url.startswith("/static/uploads/")
+    assert uploaded.json()["duration_ms"] == 2400
+
+    sent = client.post(
+        f"/api/v2/conversations/{conversation_id}/messages",
+        json={"body": "", "audio_url": url, "audio_duration_ms": 2400},
+        headers=_headers(first["csrf"]),
+    )
+    assert sent.status_code == 201, sent.text
+    message = sent.json()["message"]
+    assert message["body"] == ""
+    assert message["audio_url"] == url
+    assert message["audio_duration_ms"] == 2400
+
+    thread = client.get(f"/api/v2/conversations/{conversation_id}/messages").json()
+    assert thread["items"][0]["audio_url"] == url
+    assert thread["items"][0]["audio_duration_ms"] == 2400
+
+    cards = client.get("/api/v2/conversations").json()["items"]
+    card = next(item for item in cards if item["id"] == conversation_id)
+    assert card["last_message"]["audio_url"] == url
+    assert card["last_message"]["body"] == ""
+
+    empty = client.post(
+        f"/api/v2/conversations/{conversation_id}/messages",
+        json={"body": ""},
+        headers=_headers(first["csrf"]),
+    )
+    assert empty.status_code == 422
+    assert empty.json()["detail"]["code"] == "vacio"
+
+    invalid = client.post(
+        f"/api/v2/conversations/{conversation_id}/messages",
+        json={"body": "", "audio_url": "/static/uploads/no-existe.ogg"},
+        headers=_headers(first["csrf"]),
+    )
+    assert invalid.status_code == 422
+    assert invalid.json()["detail"]["code"] == "audio_invalido"
+
+    rejected = client.post(
+        "/api/v2/uploads/audio",
+        files={"file": ("nota.txt", b"no soy audio", "audio/ogg")},
+        headers=_headers(first["csrf"]),
+    )
+    assert rejected.status_code == 422
+    assert rejected.json()["detail"]["code"] == "formato_no_soportado"
+
+
+def test_space_chat_accepts_voice_note(client):
+    owner = _register(client, "voice-space@example.com", "Voz Clan")
+    space = client.post(
+        "/api/v2/spaces",
+        json={
+            "kind": "group",
+            "name": "Voz del grupo",
+            "description": "Notas de voz.",
+            "visibility": "public",
+            "join_mode": "open",
+        },
+        headers=_headers(owner["csrf"]),
+    )
+    assert space.status_code == 201, space.text
+    space_id = space.json()["space"]["id"]
+
+    audio = b"\x1a\x45\xdf\xa3" + b"\x00" * 64
+    uploaded = client.post(
+        "/api/v2/uploads/audio",
+        files={"file": ("nota.webm", audio, "audio/webm")},
+        data={"duration_ms": "1500"},
+        headers=_headers(owner["csrf"]),
+    )
+    assert uploaded.status_code == 200, uploaded.text
+    url = uploaded.json()["url"]
+
+    sent = client.post(
+        f"/api/v2/spaces/{space_id}/messages",
+        json={"body": "", "audio_url": url, "audio_duration_ms": 1500},
+        headers=_headers(owner["csrf"]),
+    )
+    assert sent.status_code == 201, sent.text
+    assert sent.json()["message"]["audio_url"] == url
+    assert sent.json()["message"]["audio_duration_ms"] == 1500
+
+    thread = client.get(f"/api/v2/spaces/{space_id}/messages").json()
+    assert thread["items"][0]["audio_url"] == url
+
+
 def test_chat_search_read_state_and_access_control(client):
     first = _register(client, "chat-reader@example.com", "Reader")
     second = _register(client, "chat-peer@example.com", "Peer")

@@ -57,6 +57,10 @@ def _env_int(name: str, default: int) -> int:
 
 MAX_VIDEO_BYTES = _env_int("LIKES999_MAX_VIDEO_MB", 60) * 1024 * 1024
 
+#: Una nota de voz no necesita el tamano de un clip: 5 minutos de Opus rondan
+#: 2-4 MB. El tope protege el disco sin cortar conversaciones normales.
+MAX_AUDIO_BYTES = _env_int("LIKES999_MAX_AUDIO_MB", 12) * 1024 * 1024
+
 #: Firma (magic bytes) -> extension canonica. Es la unica fuente de verdad del
 #: tipo: el ``Content-Type`` y la extension que manda el cliente se ignoran.
 _SIGNATURES: tuple[tuple[bytes, str], ...] = (
@@ -340,6 +344,26 @@ def detect_video_type(data: bytes) -> str | None:
     return None
 
 
+def detect_audio_type(data: bytes) -> str | None:
+    """Devuelve ``webm``/``ogg``/``m4a``/``wav`` o ``None``.
+
+    Los contenedores de audio comparten firmas con los de video. No se intenta
+    distinguir pistas: si el navegador puede grabarlo y reproducirlo, el
+    contenedor es suficiente. El ``Content-Type`` del cliente no se usa.
+    """
+    if len(data) < 12:
+        return None
+    if data.startswith(b"\x1a\x45\xdf\xa3"):
+        return "webm"
+    if data.startswith(b"OggS"):
+        return "ogg"
+    if data[4:8] == b"ftyp":
+        return "m4a"
+    if data.startswith(b"RIFF") and data[8:12] == b"WAVE":
+        return "wav"
+    return None
+
+
 def detect_image_type(data: bytes) -> str | None:
     """Devuelve ``jpg``/``png``/``gif``/``webp`` o ``None`` si no es una imagen.
 
@@ -481,6 +505,9 @@ _MEDIA_TYPES = {
     "mp4": "video/mp4",
     "webm": "video/webm",
     "ogv": "video/ogg",
+    "ogg": "audio/ogg",
+    "m4a": "audio/mp4",
+    "wav": "audio/wav",
 }
 
 
@@ -525,6 +552,33 @@ def store_video(data: bytes, *, raw_name: str, upload_dir: Path) -> str:
         raise UploadError(
             "formato_no_soportado",
             "Solo se aceptan clips MP4, WebM u OGV.",
+        )
+
+    filename = f"{safe_stem(raw_name)}-{secrets.token_hex(8)}.{kind}"
+    return _save(data, filename=filename, upload_dir=upload_dir)
+
+
+def store_audio(data: bytes, *, raw_name: str, upload_dir: Path) -> str:
+    """Guarda una nota de voz y devuelve su URL publica.
+
+    La duracion no se lee aqui: el servidor no decodifica contenedores. Se
+    acota lo que si controla, el tamano y el formato, y el cliente declara la
+    duracion solo para pintarla.
+    """
+    if not data:
+        raise UploadError("vacio", "La nota de voz llego vacia.")
+
+    if len(data) > MAX_AUDIO_BYTES:
+        raise UploadError(
+            "demasiado_grande",
+            f"La nota de voz supera {MAX_AUDIO_BYTES // (1024 * 1024)} MB.",
+        )
+
+    kind = detect_audio_type(data)
+    if kind is None:
+        raise UploadError(
+            "formato_no_soportado",
+            "Solo se aceptan notas de voz WebM, OGG, M4A o WAV.",
         )
 
     filename = f"{safe_stem(raw_name)}-{secrets.token_hex(8)}.{kind}"

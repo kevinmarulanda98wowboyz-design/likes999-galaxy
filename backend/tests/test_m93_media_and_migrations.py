@@ -22,6 +22,10 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 40
 JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 40
 GIF = b"GIF89a" + b"\x00" * 40
 WEBP = b"RIFF" + b"\x00\x00\x00\x00" + b"WEBP" + b"\x00" * 20
+OGG = b"OggS" + b"\x00" * 40
+WEBM = b"\x1a\x45\xdf\xa3" + b"\x00" * 40
+M4A = b"\x00\x00\x00\x18ftypM4A " + b"\x00" * 28
+WAV = b"RIFF" + b"\x00\x00\x00\x00" + b"WAVE" + b"\x00" * 20
 
 
 @pytest.mark.parametrize(
@@ -41,6 +45,32 @@ def test_riff_que_no_es_webp_se_rechaza():
     """RIFF tambien es WAV/AVI: sin la marca WEBP no es una imagen aceptable."""
     wav = b"RIFF" + b"\x00\x00\x00\x00" + b"WAVE" + b"\x00" * 20
     assert uploads.detect_image_type(wav) is None
+
+
+@pytest.mark.parametrize(
+    "data,expected",
+    [(OGG, "ogg"), (WEBM, "webm"), (M4A, "m4a"), (WAV, "wav")],
+)
+def test_detect_audio_type_por_firma(data, expected):
+    assert uploads.detect_audio_type(data) == expected
+
+
+def test_audio_disfrazado_de_ogg_se_rechaza():
+    assert uploads.detect_audio_type(b"no soy audio") is None
+
+
+def test_store_audio_rechaza_no_audio(tmp_path):
+    with pytest.raises(uploads.UploadError) as exc:
+        uploads.store_audio(b"<script>x</script>", raw_name="nota.ogg", upload_dir=tmp_path)
+    assert exc.value.code == "formato_no_soportado"
+
+
+def test_store_audio_nombra_el_servidor_y_guarda(tmp_path):
+    url = uploads.store_audio(OGG, raw_name="Mi Nota!.ogg", upload_dir=tmp_path)
+    assert url.startswith("/static/uploads/")
+    assert url.endswith(".ogg")
+    assert "Mi Nota!" not in url
+    assert (tmp_path / url.rsplit("/", 1)[-1]).read_bytes() == OGG
 
 
 def test_safe_stem_no_deja_travesia_de_rutas():
@@ -161,10 +191,18 @@ def test_apply_migrations_recupera_una_base_sellada_atrasada(tmp_path):
         columns = {
             row[1] for row in connection.exec_driver_sql("pragma table_info(stories)")
         }
+        chat_columns = {
+            row[1] for row in connection.exec_driver_sql("pragma table_info(chat_messages)")
+        }
+        space_columns = {
+            row[1] for row in connection.exec_driver_sql("pragma table_info(space_messages)")
+        }
     assert "story_music" in tables
     assert "story_reactions" in tables
     assert "media_kind" in columns
     assert {"poster_url", "layers", "audio", "visibility", "views"} <= columns
+    assert {"audio_url", "audio_duration_ms"} <= chat_columns
+    assert {"audio_url", "audio_duration_ms"} <= space_columns
     # La cabeza se calcula del grafo de revisiones: anadir una migracion nueva
     # no debe romper esta prueba (antes fijaba el SHA de M123 a mano).
     from alembic.script import ScriptDirectory

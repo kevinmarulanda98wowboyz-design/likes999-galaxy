@@ -343,10 +343,10 @@ export function EditProfilePage() {
                   data-testid="frame-option-default"
                 >
                   <span className={styles.framePreview}>
-                    <GriidAvatar src={avatar ? avatarFor({ ...user, avatar }) : avatarFor(user)} alt="" size={72} ring="gold" online={user.is_online} />
+                    <GriidAvatar src={avatar ? avatarFor({ ...user, avatar }) : avatarFor(user)} alt="" size={72} ring="plain" online={user.is_online} />
                   </span>
                   <strong>Predeterminado</strong>
-                  <small>El aro GRIID de siempre</small>
+                  <small>Tu foto sin marco</small>
                 </button>
                 {options.data.frames.filter((item) => item.requires_verified).map((item) => {
                   const locked = !user.is_verified;

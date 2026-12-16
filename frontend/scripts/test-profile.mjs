@@ -64,6 +64,8 @@ test("el selector de marcos existe y distingue el predeterminado", () => {
   assert.ok(profile.includes('data-testid="profile-photo-frames"'));
   assert.ok(profile.includes("Elegir marco"));
   assert.ok(profile.includes("online={!isOwner && person.is_online}"));
+  assert.ok(!profile.includes('size={40} ring="gold"'));
+  assert.ok(!edit.includes('size={72} ring="gold"'));
   const avatarCss = readFileSync(new URL("../src/components/brand/Avatar.module.css", import.meta.url), "utf8");
   assert.ok(avatarCss.includes("isolation: isolate"));
   const frameCss = readFileSync(new URL("../src/components/brand/AvatarFrame.module.css", import.meta.url), "utf8");

@@ -655,7 +655,7 @@ export function ProfilePage() {
                     data-testid="profile-frame-default"
                   >
                     <span className={styles.photoFramePreview}>
-                      <GriidAvatar src={avatarFor(person)} alt="" size={40} ring="gold" online={false} />
+                      <GriidAvatar src={avatarFor(person)} alt="" size={40} ring="plain" online={false} />
                     </span>
                     <strong>Predeterminado</strong>
                   </button>

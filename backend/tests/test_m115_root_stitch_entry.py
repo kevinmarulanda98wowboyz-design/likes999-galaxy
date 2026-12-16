@@ -102,6 +102,20 @@ class TestV2StaysTheOnlyMount:
         assert "frame-ancestors 'none'" in csp
         assert r.headers["cache-control"] == "no-store"
 
+    def test_the_service_worker_is_served_as_javascript(self, client):
+        r = client.get("/v2/sw.js")
+        assert r.status_code == 200
+        assert "javascript" in r.headers["content-type"]
+        assert 'addEventListener("push"' in r.text
+        assert r.headers["cache-control"] == "no-cache"
+        assert r.headers["service-worker-allowed"] == "/v2/"
+
+    def test_the_manifest_is_served_as_a_manifest(self, client):
+        r = client.get("/v2/manifest.webmanifest")
+        assert r.status_code == 200
+        assert "application/manifest+json" in r.headers["content-type"]
+        assert '"start_url"' in r.text
+
     def test_the_legacy_console_is_not_the_document_served_at_v2(self, client):
         shell = client.get("/v2").text
         assert 'id="scr-inicio"' not in shell

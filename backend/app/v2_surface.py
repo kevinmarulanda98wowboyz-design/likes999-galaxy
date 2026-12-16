@@ -68,9 +68,33 @@ def _shell() -> Response:
     return response
 
 
+def _root_file(name: str, media_type: str) -> Response:
+    path = DIST / name
+    if not path.exists():
+        return Response(status_code=404)
+    response = FileResponse(path, media_type=media_type)
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 @router.api_route("/v2", methods=["GET", "HEAD"], include_in_schema=False)
 def v2_root() -> Response:
     return _shell()
+
+
+@router.api_route("/v2/sw.js", methods=["GET", "HEAD"], include_in_schema=False)
+def v2_service_worker() -> Response:
+    response = _root_file("sw.js", "text/javascript")
+    if response.status_code == 200:
+        response.headers["Service-Worker-Allowed"] = "/v2/"
+    return response
+
+
+@router.api_route(
+    "/v2/manifest.webmanifest", methods=["GET", "HEAD"], include_in_schema=False
+)
+def v2_manifest() -> Response:
+    return _root_file("manifest.webmanifest", "application/manifest+json")
 
 
 @router.api_route("/v2/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)

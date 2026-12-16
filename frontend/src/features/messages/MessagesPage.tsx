@@ -778,6 +778,7 @@ export function MessagesPage() {
   const conversationId = Number(id) || 0;
   const [query, setQuery] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [filter, setFilter] = useState<ConversationFilter>("all");
   const [body, setBody] = useState("");
   const [replyTo, setReplyTo] = useState<MessageReply | null>(null);
@@ -1164,7 +1165,6 @@ export function MessagesPage() {
     >
       <div className={`${styles.page} ${conversationId ? styles.pageChat : ""}`.trim()} data-testid="messages-page">
         <div className={styles.pageIntro}>
-          <span className={styles.eyebrow}>Mensajes</span>
           <h1>Tus chats privados</h1>
           <p>Habla en privado con otros jugadores. Todo se actualiza al instante.</p>
         </div>
@@ -1173,21 +1173,43 @@ export function MessagesPage() {
           <aside className={styles.inbox} data-thread={conversationId ? "true" : "false"}>
             <div className={styles.inboxHead}>
               <div>
-                <span className={styles.eyebrow}>Bandeja</span>
+                <span className={styles.eyebrow}>Mensajes</span>
                 <strong>{conversations.length ? `${conversations.length} ${conversations.length === 1 ? "conversación" : "conversaciones"}` : "Mensajes"}</strong>
               </div>
-              <Link to="/comunidad" className={styles.smallIcon} aria-label="Ir a comunidad">
-                <Icon name="group" size={18} />
-              </Link>
+              <div className={styles.inboxActions}>
+                <button
+                  type="button"
+                  className={`${styles.smallIcon} ${styles.searchToggle}`.trim()}
+                  onClick={() => {
+                    if (searchOpen) {
+                      setSearchOpen(false);
+                      setQuery("");
+                      setSearchTerm("");
+                    } else {
+                      setSearchOpen(true);
+                    }
+                  }}
+                  aria-label={searchOpen ? "Cerrar búsqueda" : "Buscar conversación o jugador"}
+                  aria-expanded={searchOpen}
+                >
+                  <Icon name={searchOpen ? "close" : "search"} size={18} />
+                </button>
+                <Link to="/comunidad" className={styles.smallIcon} aria-label="Ir a comunidad">
+                  <Icon name="group" size={18} />
+                </Link>
+              </div>
             </div>
 
-            <GriidSearchBar
-              value={query}
-              onChange={setQuery}
-              placeholder="Buscar conversación o jugador"
-              label="Buscar conversación o jugador"
-              className={styles.search}
-            />
+            {searchOpen ? (
+              <GriidSearchBar
+                value={query}
+                onChange={setQuery}
+                placeholder="Buscar conversación o jugador"
+                label="Buscar conversación o jugador"
+                className={styles.search}
+                autoFocus
+              />
+            ) : null}
 
             <div className={styles.chatStories}>
               <StoryRail

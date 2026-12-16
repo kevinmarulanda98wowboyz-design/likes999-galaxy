@@ -9,6 +9,7 @@ export type GriidSearchBarProps = {
   placeholder?: string;
   label?: string;
   disabled?: boolean;
+  autoFocus?: boolean;
   className?: string;
 };
 
@@ -20,6 +21,7 @@ export function GriidSearchBar({
   placeholder = "Buscar jugadores, clanes o publicaciones",
   label = "Buscar",
   disabled = false,
+  autoFocus = false,
   className = ""
 }: GriidSearchBarProps) {
   return (
@@ -42,6 +44,7 @@ export function GriidSearchBar({
         placeholder={placeholder}
         aria-label={label}
         disabled={disabled}
+        autoFocus={autoFocus}
       />
       {value ? (
         <button

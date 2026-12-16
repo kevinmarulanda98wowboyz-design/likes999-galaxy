@@ -97,6 +97,23 @@
   gap: 2px;
 }
 
+.inboxActions {
+  flex: 0 0 auto;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px !important;
+}
+
+.smallIcon.searchToggle {
+  background: transparent;
+}
+
+.smallIcon.searchToggle:hover,
+.smallIcon.searchToggle[aria-expanded="true"] {
+  background: var(--griid-state-hover);
+  color: var(--griid-on-surface);
+}
+
 .inboxHead strong {
   overflow: hidden;
   color: var(--griid-on-surface);
@@ -2106,7 +2123,8 @@
   text-align: center;
 }
 
-.inboxHead > .smallIcon {
+.inboxHead > .smallIcon,
+.inboxHead > .inboxActions {
   position: absolute;
   top: 50%;
   right: 0;

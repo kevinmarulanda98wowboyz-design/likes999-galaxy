@@ -1169,7 +1169,7 @@ export function MessagesPage() {
           <p>Habla en privado con otros jugadores. Todo se actualiza al instante.</p>
         </div>
 
-        <div className={styles.layout}>
+        <div className={`${styles.layout} ${conversationId ? "" : styles.layoutSolo}`.trim()}>
           <aside className={styles.inbox} data-thread={conversationId ? "true" : "false"}>
             <div className={styles.inboxHead}>
               <div>

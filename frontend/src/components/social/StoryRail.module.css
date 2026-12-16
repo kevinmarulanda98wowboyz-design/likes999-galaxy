@@ -3,11 +3,11 @@
 }
 
 .headingRow {
-  position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 2px;
   margin-bottom: 8px;
 }
 
@@ -28,13 +28,10 @@
 }
 
 .headingAction {
-  position: absolute;
-  top: 50%;
-  right: 0;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  transform: translateY(-50%);
 }
 
 .heading {

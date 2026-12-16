@@ -49,6 +49,18 @@
   height: calc(100dvh - 264px);
 }
 
+.layoutSolo {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.layoutSolo .thread {
+  display: none;
+}
+
+.layoutSolo .inbox {
+  border-right: 0;
+}
+
 .inbox,
 .thread {
   display: flex;
@@ -2147,11 +2159,11 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--griid-on-surface-variant);
+  color: rgba(244, 246, 249, 0.74);
   font-family: var(--griid-font-head);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   text-transform: none;
   box-shadow: none;
   transition: color 160ms ease, text-shadow 160ms ease;
@@ -2170,17 +2182,17 @@
 }
 
 .filters .filterChip:hover {
-  color: var(--griid-on-surface);
-  text-shadow: 0 1px 10px rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  text-shadow: none;
   transform: none;
 }
 
 .filters .filterChip[aria-pressed="true"] {
   border: 0;
   background: transparent;
-  color: #ffd479;
+  color: #ffffff;
   box-shadow: none;
-  text-shadow: 0 0 14px rgba(232, 176, 75, 0.42), 0 1px 0 rgba(0, 0, 0, 0.35);
+  text-shadow: none;
 }
 
 .filters .filterChip[aria-pressed="true"]::after {
@@ -2311,6 +2323,6 @@
 .filters .filterChip {
   flex: 0 0 auto;
   padding: 4px 2px 10px;
-  font-size: 12px;
-  letter-spacing: 0.02em;
+  font-size: 13px;
+  letter-spacing: 0.01em;
 }

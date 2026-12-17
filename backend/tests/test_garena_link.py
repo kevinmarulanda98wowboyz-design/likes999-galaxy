@@ -312,3 +312,31 @@ def test_major_login_retries_ob56_on_500(monkeypatch):
     )
     assert session.token == "jwt"
     assert calls[-1]["ob56"] is True
+
+
+def test_pagostore_code_uses_the_discountstore_eat(monkeypatch):
+    eat = "e" * 128
+    monkeypatch.setattr(garena_link, "_eat_from_code", lambda code: eat)
+    seen = {}
+
+    def link_eat(value, **kwargs):
+        seen["eat"] = value
+        return garena_link.GarenaSession(
+            access_token="access",
+            refresh_token="refresh",
+            open_id="open",
+            uid="8587184740",
+            platform="3",
+            jwt="jwt",
+            server_url="",
+            region="SAC",
+            platform_type="3",
+        )
+
+    monkeypatch.setattr(garena_link, "_link_eat", link_eat)
+    session = garena_link.link_from_callback(
+        "https://api-recompensas-br.pagostore.com/oauth/callback_redirect1/"
+        "?code=" + "a" * 64 + "&app_id=100067"
+    )
+    assert seen["eat"] == eat
+    assert session.region == "SAC"

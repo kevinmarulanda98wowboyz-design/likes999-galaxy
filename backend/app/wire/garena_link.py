@@ -38,6 +38,11 @@ PAGOSTORE_SITE = "https://api-recompensas-br.pagostore.com/oauth/callback_redire
 PAGOSTORE_REDIRECT = (
     "https://api.ff.garena.co.id/auth/auth/callback_n?site=" + PAGOSTORE_SITE
 )
+#: El callback de discountstore sí canjea el code por un EAT de juego.
+DISCOUNTSTORE_SITE = (
+    "https://api-discountstore.kiosgamer.gameid.garena.co.id"
+    "/oauth/callback_redirect/"
+)
 FACEBOOK_EXCHANGE_URL = "https://auth.garena.com/oauth/token/facebook/exchange"
 TOKEN_URL = "https://100067.connect.garena.com/oauth/token"
 SUPPORT_CALLBACK_URL = "https://api-otrss.garena.com/support/callback/"
@@ -725,6 +730,30 @@ def _link_eat(
     )
 
 
+def _eat_from_code(code: str) -> str:
+    """Pide a discountstore el EAT de juego para un code de pagostore."""
+    try:
+        response = httpx.get(
+            DISCOUNTSTORE_SITE,
+            params={"code": code, "app_id": APP_ID},
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=TIMEOUT,
+            follow_redirects=False,
+        )
+    except httpx.HTTPError:
+        return ""
+    eat = _extract_eat(response.headers.get("location") or "")
+    if not eat and response.status_code == 200:
+        eat = _extract_eat(response.text)
+    logger.warning(
+        "SSO discountstore status=%s eat=%s len=%s",
+        response.status_code,
+        bool(eat),
+        len(response.content),
+    )
+    return eat
+
+
 def _exchange_code_with_fallbacks(code: str, redirect: str) -> dict:
     """Prueba el redirect derivado y, si Garena lo ató a otro, los del relay."""
     candidates = [redirect]
@@ -789,6 +818,15 @@ def link_from_callback(
             code = sso.extract_code(value)
         except ValueError as exc:
             raise LinkFailure("sso_missing", "code_ausente") from exc
+        if not value.startswith("gop100067://") and not value.startswith("{"):
+            eat = _eat_from_code(code)
+            if eat:
+                return _link_eat(
+                    eat,
+                    default_region=default_region,
+                    region_lookup=region_lookup,
+                    uid_region_lookup=uid_region_lookup,
+                )
         # El login universal usa un redirect fijo; el code pegado no conserva
         # la query original, así que el canje repite el redirect configurado.
         is_url_callback = parsed.scheme in ("http", "https") and bool(parsed.netloc)

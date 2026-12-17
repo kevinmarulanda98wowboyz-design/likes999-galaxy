@@ -393,9 +393,12 @@ function GarenaPoolCard() {
               e inicia con Garena, Facebook o Google.
             </li>
             <li>
-              Al terminar, Garena intentará abrir Free Fire. Cancela y copia la
-              dirección completa que empieza por{" "}
-              <code>gop100067://auth/?code=...</code>.
+              Al terminar, Garena te manda a pagostore. Copia la dirección
+              completa que empieza por{" "}
+              <code>
+                https://api-recompensas-br.pagostore.com/oauth/callback_redirect1/?code=...
+              </code>
+              .
             </li>
             <li>Vuelve aquí, pégala y pulsa Vincular cuenta.</li>
           </ol>

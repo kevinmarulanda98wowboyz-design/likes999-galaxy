@@ -216,3 +216,19 @@ def test_redirect_override_wins_for_json(monkeypatch):
         redirect_override="https://griid.online/sso/done",
     )
     assert calls[0][1]["redirect_uri"] == "https://griid.online/sso/done"
+
+
+def test_pagostore_callback_exchanges_against_its_own_redirect(monkeypatch):
+    calls: list[tuple[str, dict]] = []
+    redirect = "https://api-recompensas-br.pagostore.com/oauth/callback_redirect1/"
+    callback = redirect + "?code=pagostore-code&app_id=100067"
+
+    def post(url, form, headers=None):
+        calls.append((url, form))
+        return {"access_token": "access", "open_id": "open", "platform": "3"}
+
+    _fake_login(monkeypatch)
+    monkeypatch.setattr(garena_link, "_post_form", post)
+    garena_link.link_from_callback(callback)
+    assert calls[0][1]["code"] == "pagostore-code"
+    assert calls[0][1]["redirect_uri"] == redirect

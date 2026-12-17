@@ -759,8 +759,17 @@ def test_sso_done_page_hands_the_code_to_local_storage(client):
     assert "nonce-" in response.headers["content-security-policy"]
 
 
-def test_sso_start_uses_the_registered_app_scheme_without_a_public_base(client):
+def test_sso_start_uses_the_pagostore_web_callback(client):
     response = client.get("/sso/start", follow_redirects=False)
+    assert response.status_code == 302
+    assert "redirect_uri=https%3A%2F%2Fapi-recompensas-br.pagostore.com" in (
+        response.headers["location"]
+    )
+    assert "format=json" not in response.headers["location"]
+
+
+def test_sso_start_can_still_use_the_app_scheme(client):
+    response = client.get("/sso/start?flow=app", follow_redirects=False)
     assert response.status_code == 302
     assert "redirect_uri=gop100067%3A%2F%2Fauth%2F" in response.headers["location"]
     assert "format=json" in response.headers["location"]

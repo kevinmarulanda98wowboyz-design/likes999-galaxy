@@ -31,6 +31,9 @@ from ..guests import garena, login, oauth, register, sso
 
 APP_ID = "100067"
 DEFAULT_REDIRECT = "gop100067://auth/"
+#: Callback web que Garena sí acepta para el cliente 100067. Deja el code
+#: en la barra de direcciones sin abrir la app de Free Fire.
+PAGOSTORE_REDIRECT = "https://api-recompensas-br.pagostore.com/oauth/callback_redirect1/"
 FACEBOOK_EXCHANGE_URL = "https://auth.garena.com/oauth/token/facebook/exchange"
 TOKEN_URL = "https://100067.connect.garena.com/oauth/token"
 SUPPORT_CALLBACK_URL = "https://api-otrss.garena.com/support/callback/"
@@ -612,6 +615,10 @@ def link_from_callback(
             # ``format=json`` no conserva la query original; el code pertenece
             # al redirect del cliente de juego.
             redirect = DEFAULT_REDIRECT
+        elif os.environ.get("GARENA_SSO_REDIRECT"):
+            redirect = sso.redirect_uri()
+        elif parsed.scheme in ("http", "https") and parsed.netloc:
+            redirect = _redirect_from(value)
         else:
             redirect = sso.redirect_uri()
     tokens = _exchange_code(code, redirect)

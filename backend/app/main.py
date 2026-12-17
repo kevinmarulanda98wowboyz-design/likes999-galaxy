@@ -3083,21 +3083,19 @@ def public_profile_page(
 def sso_start(request: Request) -> RedirectResponse:
     """Login del cliente de juego, no del portal de recompensas.
 
-    Se usa el esquema registrado ``gop100067://auth/`` con ``format=json``.
-    El redirect web ``/sso/done`` existe para pruebas explícitas con
-    ``?flow=web``, pero Garena lo rechaza como redirect OAuth.
+    Por defecto usa el callback web de pagostore, que Garena acepta y deja
+    el ``code`` en la barra de direcciones. ``?flow=app`` conserva el esquema
+    registrado ``gop100067://auth/`` para clientes que lo necesiten.
     """
     from .guests import sso
-    from .wire.garena_link import DEFAULT_REDIRECT
+    from .wire.garena_link import DEFAULT_REDIRECT, PAGOSTORE_REDIRECT
 
-    # Garena rechaza redirects web no registrados con
-    # ``login_invalid_redirect_uri``. El esquema de la app es el único
-    # redirect que el cliente 100067 tiene autorizado.
-    candidates: list[tuple[str, str]] = []
-    base = settings.google_redirect_base
-    if base and request.query_params.get("flow") == "web":
-        candidates.append((f"{base}/sso/done", "web"))
-    candidates.append((DEFAULT_REDIRECT, "app"))
+    # El callback de pagostore es un redirect web registrado para el cliente
+    # 100067: Garena deja el code ahí en vez de entregarlo a la app.
+    if request.query_params.get("flow") == "app":
+        candidates: list[tuple[str, str]] = [(DEFAULT_REDIRECT, "app")]
+    else:
+        candidates = [(PAGOSTORE_REDIRECT, "web")]
     redirect_uri, kind = sso.choose_redirect(candidates)
     return RedirectResponse(
         sso.auth_url(

@@ -844,15 +844,20 @@ def link_sso(
     same_alias = next((item for item in existing if item["alias"] == alias), None)
     if same_alias is not None and same_alias["uid"] != session.uid:
         _fail("alias_ocupado", "alias_de_otra_cuenta", alias=alias)
-    creds.put(
-        auth.user.id,
-        "garena",
-        session.to_store(),
-        alias=alias,
-        uid=session.uid,
-        nivel=level,
-        region=region or session.region,
-    )
+    try:
+        creds.put(
+            auth.user.id,
+            "garena",
+            session.to_store(),
+            alias=alias,
+            uid=session.uid,
+            nivel=level,
+            region=region or session.region,
+        )
+    except UserCredsError as exc:
+        if str(exc) == "cuenta_ya_en_pool":
+            _fail("cuenta_ya_en_pool", "cuenta_ajena", alias=alias)
+        raise
     if same_uid is not None and same_uid["alias"] != alias:
         creds.delete(auth.user.id, "garena", alias=same_uid["alias"])
     return _finish(
@@ -941,15 +946,20 @@ def link_guest(
     same_alias = next((item for item in existing if item["alias"] == alias), None)
     if same_alias is not None and same_alias["uid"] != session.uid:
         raise _error(409, "alias_ocupado", alias=alias)
-    creds.put(
-        auth.user.id,
-        "garena",
-        session.to_store(),
-        alias=alias,
-        uid=session.uid,
-        nivel=level,
-        region=region or session.region,
-    )
+    try:
+        creds.put(
+            auth.user.id,
+            "garena",
+            session.to_store(),
+            alias=alias,
+            uid=session.uid,
+            nivel=level,
+            region=region or session.region,
+        )
+    except UserCredsError as exc:
+        if str(exc) == "cuenta_ya_en_pool":
+            raise _error(409, "cuenta_ya_en_pool", alias=alias) from exc
+        raise
     if same_uid is not None and same_uid["alias"] != alias:
         creds.delete(auth.user.id, "garena", alias=same_uid["alias"])
     return {

@@ -169,6 +169,19 @@ class UserCreds:
             raise ValueError("refresh obligatorio")
         name = self._alias(alias)
         with self._write_lock, closing(self._connect()) as db, db:
+            if uid:
+                owner = db.execute(
+                    "SELECT user_id,alias FROM wire_user_creds"
+                    " WHERE provider=? AND garena_uid=? AND user_id<>? LIMIT 1",
+                    (str(provider), str(uid), str(user_id)),
+                ).fetchone()
+                if owner is not None:
+                    raise UserCredsError("cuenta_ya_en_pool")
+                db.execute(
+                    "DELETE FROM wire_user_creds"
+                    " WHERE user_id=? AND provider=? AND garena_uid=? AND alias<>?",
+                    (str(user_id), str(provider), str(uid), name),
+                )
             db.execute(
                 "INSERT INTO wire_user_creds"
                 "(user_id,provider,alias,refresh_enc,status,garena_uid,nivel,region,"

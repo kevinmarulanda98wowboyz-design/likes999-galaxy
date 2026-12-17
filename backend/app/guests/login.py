@@ -74,17 +74,22 @@ def encode_login_payload(
 
 
 OB56_RELEASE = "OB56"
-OB56_VERSION = "1.135.21"
-OB56_VERSION_CODE = "2019121229"
+OB56_VERSION = "1.135.1"
+OB56_VERSION_CODE = "2019121489"
 OB56_CLIENT_USING = "7428b253defc164018c604a1ebbfebdf"
 OB56_UNITY = "2018.4.12f1"
 OB56_HOST = "https://loginbp.ppmainecoonghj.com"
 OB56_SIGNS = {
     "US": "1.9346773058e02f4a",
+    "NA": "1.9346773058e02f4a",
     "SAC": "1.d0f201b305dd516a",
     "BR": "1.d0f201b305dd516a",
-    "ME": "1.f03abb0051baf3c6",
+    "IND": "1.763c4ba554933976",
     "BD": "1.ca0297f5195a4bdf",
+    "ME": "1.414b928132d7753c",
+    "PK": "1.414b928132d7753c",
+    "SG": "1.f03abb0051baf3c6",
+    "ID": "1.f03abb0051baf3c6",
 }
 
 

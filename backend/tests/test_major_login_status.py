@@ -164,6 +164,6 @@ def test_ob56_usa_host_headers_y_payload_completo():
     assert seen["release"] == "OB56"
     assert seen["unity"] == "2018.4.12f1"
     assert "UnityPlayer/2018.4.12f1" in seen["ua"]
-    assert b"1.135.21" in seen["plain"]
-    assert b"2019121229" in seen["plain"]
+    assert b"1.135.1" in seen["plain"]
+    assert b"2019121489" in seen["plain"]
     assert b"SAC" in seen["plain"]

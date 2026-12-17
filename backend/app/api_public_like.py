@@ -648,11 +648,17 @@ def _clean_alias(value: str) -> str:
     return re.sub(r"[^A-Za-z0-9_-]", "", str(value or "").strip())[:64]
 
 
-def _allowed_sso_redirect(value: str) -> bool:
+def _allowed_sso_redirect(value: str, request: Request) -> bool:
     if value == garena_link.DEFAULT_REDIRECT:
         return True
     parsed = urllib.parse.urlsplit(value)
-    return parsed.scheme == "https" and parsed.path.rstrip("/") == "/sso/done"
+    if parsed.scheme != "https" or parsed.path.rstrip("/") != "/sso/done":
+        return False
+    hosts = {request.url.hostname}
+    configured = urllib.parse.urlsplit(settings.google_redirect_base)
+    if configured.hostname:
+        hosts.add(configured.hostname)
+    return parsed.hostname in hosts
 
 
 @router.post("/like/link/sso")
@@ -669,7 +675,7 @@ def link_sso(
     if body.alias and not alias:
         raise _error(422, "alias_invalido")
     redirect = str(body.redirect or "").strip()
-    if redirect and not _allowed_sso_redirect(redirect):
+    if redirect and not _allowed_sso_redirect(redirect, request):
         raise _error(422, "redirect_invalido")
 
     identity = garena_link.callback_identity(callback)

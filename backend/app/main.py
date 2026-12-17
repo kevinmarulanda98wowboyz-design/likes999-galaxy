@@ -3155,7 +3155,9 @@ a{{color:#f3c969}}
       at: Date.now()
     }}));
   }} catch (e) {{}}
-  navigator.clipboard?.writeText(code).catch(function () {{}});
+  try {{
+    navigator.clipboard?.writeText(code).catch(function () {{}});
+  }} catch (e) {{}}
   document.getElementById("box").textContent = code;
   document.getElementById("msg").textContent =
     "Código guardado. Vuelve a GRIID y pulsa Vincular cuenta.";

@@ -565,6 +565,27 @@ def _link_eat(
         platform_type=platform,
     )
 
+
+def _exchange_code_with_fallbacks(code: str, redirect: str) -> dict:
+    """Prueba el redirect derivado y, si Garena lo ató a otro, los del relay."""
+    candidates = [redirect]
+    for candidate in (PAGOSTORE_REDIRECT, PAGOSTORE_SITE):
+        if candidate not in candidates:
+            candidates.append(candidate)
+    tokens: dict = {}
+    for candidate in candidates:
+        tokens = _exchange_code(code, candidate)
+        error = str(tokens.get("error") or "").strip()
+        if not error:
+            return tokens
+        logger.warning(
+            "SSO code exchange redirect=%s error=%s", candidate, error[:80]
+        )
+        if error != "invalid_grant":
+            break
+    return tokens
+
+
 def callback_identity(raw: str) -> str:
     """Identidad estable del callback para deduplicar sin guardar el código."""
     value = str(raw or "").strip()
@@ -611,7 +632,9 @@ def link_from_callback(
             raise LinkFailure("sso_missing", "code_ausente") from exc
         # El login universal usa un redirect fijo; el code pegado no conserva
         # la query original, así que el canje repite el redirect configurado.
-        if redirect_override:
+        is_url_callback = parsed.scheme in ("http", "https") and bool(parsed.netloc)
+        if redirect_override and not is_url_callback:
+            # Sólo el JSON o un code suelto necesitan el redirect guardado.
             redirect = redirect_override
         elif value.startswith("gop100067://"):
             redirect = _redirect_from(value)
@@ -622,22 +645,14 @@ def link_from_callback(
         elif os.environ.get("GARENA_SSO_REDIRECT"):
             redirect = sso.redirect_uri()
         elif parsed.hostname == "api-recompensas-br.pagostore.com":
-            # Pagostore recibe el code del relay; el canje se hace contra el
-            # redirect registrado en Garena (callback_n), no contra pagostore.
             redirect = PAGOSTORE_REDIRECT
-        elif parsed.scheme in ("http", "https") and parsed.netloc:
+        elif is_url_callback:
             redirect = _redirect_from(value)
         else:
             # Un code suelto no conserva de qué callback vino; el flujo web
-            # actual es pagostore. El JSON sigue siendo del esquema de la app.
+            # actual es el relay a pagostore.
             redirect = PAGOSTORE_REDIRECT
-    tokens = _exchange_code(code, redirect)
-    if (
-        str(tokens.get("error") or "") == "invalid_grant"
-        and redirect == PAGOSTORE_REDIRECT
-    ):
-        # Garena puede atar el code al ``site`` final del relay, no al relay.
-        tokens = _exchange_code(code, PAGOSTORE_SITE)
+    tokens = _exchange_code_with_fallbacks(code, redirect)
     error = str(tokens.get("error") or "").strip()
     if error == "invalid_grant":
         raise LinkFailure("sso_expired", "invalid_grant")

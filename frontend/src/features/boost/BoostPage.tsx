@@ -154,7 +154,7 @@ function GarenaPoolCard() {
       const result = await api.garenaPoolLink(
         value,
         alias.trim(),
-        pendingRedirect
+        value.startsWith("http") ? "" : pendingRedirect
       );
       setCallback("");
       setPendingRedirect("");
@@ -433,7 +433,10 @@ function GarenaPoolCard() {
               spellCheck={false}
               placeholder="Pega el enlace, el JSON o solo el code"
               value={callback}
-              onChange={(event) => setCallback(event.target.value)}
+              onChange={(event) => {
+                setCallback(event.target.value);
+                setPendingRedirect("");
+              }}
             />
           </label>
           <div className={styles.poolActions}>

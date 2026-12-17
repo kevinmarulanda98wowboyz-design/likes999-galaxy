@@ -22,6 +22,7 @@ import os
 import re
 import time
 import urllib.parse
+import uuid
 from dataclasses import asdict, dataclass
 import httpx
 
@@ -242,6 +243,11 @@ def _inspect_token(access: str) -> dict:
     return payload
 
 
+def _device_id(open_id: str) -> str:
+    """Identidad estable: un device nuevo por login dispara la protección."""
+    return f"Google|{uuid.uuid5(uuid.NAMESPACE_URL, f'likes999:garena:{open_id}')}"
+
+
 def _major_login(
     client: garena.GarenaClient,
     *,
@@ -251,6 +257,8 @@ def _major_login(
     region: str = "US",
 ):
     """MajorLogin clásico y, si Garena exige OB56, el payload completo."""
+    device_id = _device_id(open_id)
+    client_ip = os.environ.get("LIKES999_GARENA_CLIENT_IP", "").strip()
     try:
         return client.major_login(
             open_id=open_id,
@@ -258,6 +266,8 @@ def _major_login(
             access_token=access,
             open_id_type="1",
             platform_type=platform,
+            device_id=device_id,
+            client_ip=client_ip,
         )
     except login.LoginTransientError as exc:
         if "BR_LOGIN_VERSION_NOT_ALLOW" not in str(exc):
@@ -279,6 +289,8 @@ def _major_login(
                     platform_type=platform,
                     ob56=True,
                     region=region,
+                    device_id=device_id,
+                    client_ip=client_ip,
                     **extra,
                 )
             except login.LoginTransientError as variant_exc:

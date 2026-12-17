@@ -544,6 +544,8 @@ class GarenaClient:
         region: str = "US",
         ob56_sign: str | None = None,
         ob56_version: str | None = None,
+        device_id: str = "",
+        client_ip: str = "",
     ) -> "login.LoginSession":
         """MajorLogin: cambia ``login_token`` por un JWT de sesión.
 
@@ -567,6 +569,8 @@ class GarenaClient:
                 open_id_type=type_value,
                 platform_type=platform_value,
                 region=region,
+                client_ip=client_ip,
+                device_id=device_id,
                 sign=ob56_sign,
                 client_version=ob56_version,
             )
@@ -577,11 +581,11 @@ class GarenaClient:
                 "Accept": "*/*",
                 "Accept-Encoding": "deflate, gzip",
                 "Authorization": "Bearer",
-                "Content-Type": "application/x-www-form-urlencoded",
+                "Content-Type": "application/octet-stream",
                 "ReleaseVersion": login.OB56_RELEASE,
                 "User-Agent": (
                     f"UnityPlayer/{login.OB56_UNITY} "
-                    "(UnityWebRequest/1.0, libcurl/8.5.0-DEV)"
+                    "(UnityWebRequest/1.0, libcurl/7.52.0-DEV 0.50.1-DEV)"
                 ),
                 "X-GA": "v1 1",
                 "X-GA-SV": str(int(time.time())),

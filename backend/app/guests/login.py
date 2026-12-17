@@ -204,11 +204,7 @@ def encode_login_payload_ob56(
         ),
         _field_bytes(107, sign or OB56_SIGNS.get(area, OB56_SIGNS["US"])),
     ]
-    security_info = (
-        _field_bytes(5, "55")
-        + _field_varint(6, 55)
-        + _field_varint(8, 3602980918476556118)
-    )
+    security_info = _field_varint(8, 3602980918476556118)
     fields.append(_field_bytes_raw(102, security_info))
     return b"".join(fields)
 

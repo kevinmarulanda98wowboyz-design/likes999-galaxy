@@ -544,6 +544,7 @@ class GarenaClient:
         region: str = "US",
         ob56_sign: str | None = None,
         ob56_version: str | None = None,
+        ob56_version_code: str | None = None,
         device_id: str = "",
         client_ip: str = "",
     ) -> "login.LoginSession":
@@ -573,6 +574,7 @@ class GarenaClient:
                 device_id=device_id,
                 sign=ob56_sign,
                 client_version=ob56_version,
+                client_version_code=ob56_version_code,
             )
             url = f"{login.OB56_HOST}/MajorLogin"
             method = "POST"
@@ -580,12 +582,12 @@ class GarenaClient:
                 "Host": "loginbp.ppmainecoonghj.com",
                 "Accept": "*/*",
                 "Accept-Encoding": "deflate, gzip",
-                "Authorization": "Bearer",
-                "Content-Type": "application/octet-stream",
+                "Authorization": "Bearer ",
+                "Content-Type": "application/x-www-form-urlencoded",
                 "ReleaseVersion": login.OB56_RELEASE,
                 "User-Agent": (
                     f"UnityPlayer/{login.OB56_UNITY} "
-                    "(UnityWebRequest/1.0, libcurl/7.52.0-DEV 0.50.1-DEV)"
+                    "(UnityWebRequest/1.0, libcurl/8.5.0-DEV)"
                 ),
                 "X-GA": "v1 1",
                 "X-GA-SV": str(int(time.time())),

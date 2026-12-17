@@ -248,6 +248,58 @@ def _device_id(open_id: str) -> str:
     return f"Google|{uuid.uuid5(uuid.NAMESPACE_URL, f'likes999:garena:{open_id}')}"
 
 
+_OB56_CONFIG: dict[str, tuple[float, dict]] = {}
+
+
+def _ob56_config(region: str) -> dict:
+    """Firma y versión vigentes para la región.
+
+    La firma del campo 107 rota y cambia según el host de versión. Usar la
+    constante vieja produce HTTP 500 aunque el access token sea válido.
+    """
+    region = str(region or "US").upper()
+    cached = _OB56_CONFIG.get(region)
+    if cached and time.time() - cached[0] < 600:
+        return cached[1]
+    cfg = {
+        "sign": login.OB56_SIGNS.get(region, login.OB56_SIGNS["US"]),
+        "version": login.OB56_VERSION,
+        "signs": [login.OB56_SIGNS.get(region, login.OB56_SIGNS["US"])],
+    }
+    signs: list[str] = []
+    try:
+        for _ in range(3):
+            response = httpx.get(
+                login.OB56_VERSION_URL,
+                params={
+                    "version": "1.135.1",
+                    "lang": "es" if region in ("SAC", "BR") else "en",
+                    "device": "android",
+                    "channel": "android",
+                    "appstore": "googleplay",
+                    "region": region,
+                },
+                headers={"Accept": "application/json"},
+                timeout=8.0,
+            )
+            payload = response.json()
+            if not isinstance(payload, dict):
+                continue
+            sign = str(payload.get("vercfg_sign") or "").strip()
+            version = str(payload.get("remote_version") or "").strip()
+            if sign and sign not in signs:
+                signs.append(sign)
+            if version:
+                cfg["version"] = version
+    except (httpx.HTTPError, ValueError):
+        logger.warning("No se pudo leer vercfg para region=%s; usando firma local", region)
+    if signs:
+        cfg["sign"] = signs[0]
+        cfg["signs"] = signs
+    _OB56_CONFIG[region] = (time.time(), cfg)
+    return cfg
+
+
 def _major_login(
     client: garena.GarenaClient,
     *,
@@ -255,10 +307,13 @@ def _major_login(
     access: str,
     platform: str,
     region: str = "US",
+    ob56_sign: str | None = None,
+    ob56_signs: list[str] | None = None,
+    ob56_version: str | None = None,
 ):
     """MajorLogin clásico y, si Garena exige OB56, el payload completo."""
     device_id = _device_id(open_id)
-    client_ip = os.environ.get("LIKES999_GARENA_CLIENT_IP", "").strip()
+    client_ip = login.ob56_client_ip(region)
     try:
         return client.major_login(
             open_id=open_id,
@@ -272,31 +327,56 @@ def _major_login(
     except login.LoginTransientError as exc:
         if "BR_LOGIN_VERSION_NOT_ALLOW" not in str(exc):
             raise
-        logger.warning("MajorLogin exige OB56; reintentando region=%s", region)
-        variants = (
-            {"open_id_type": platform},
-            {"open_id_type": platform, "ob56_sign": "1.0fa24c98c01c340c"},
-            {"open_id_type": "1"},
-            {"open_id_type": platform, "ob56_version": "1.135.3"},
+        logger.warning(
+            "MajorLogin exige OB56; reintentando region=%s sign=%s version=%s",
+            region,
+            ob56_sign or "local",
+            ob56_version or login.OB56_VERSION,
         )
+        local_sign = login.OB56_SIGNS.get(region.upper(), login.OB56_SIGNS["US"])
+        signs = ob56_signs or ([ob56_sign] if ob56_sign else [local_sign])
+        if local_sign not in signs:
+            signs.append(local_sign)
+        versions = [
+            (ob56_version or login.OB56_VERSION, login.OB56_VERSION_CODE),
+            ("1.135.21", "2019121229"),
+        ]
+        seen: set[tuple[str, str]] = set()
         last = exc
-        for extra in variants:
-            try:
-                return client.major_login(
-                    open_id=open_id,
-                    login_token=access,
-                    access_token=access,
-                    platform_type=platform,
-                    ob56=True,
-                    region=region,
-                    device_id=device_id,
-                    client_ip=client_ip,
-                    **extra,
-                )
-            except login.LoginTransientError as variant_exc:
-                last = variant_exc
-                if "HTTP 500" not in str(variant_exc):
-                    raise
+        attempt = 0
+        for version, code in versions:
+            if (version, code) in seen:
+                continue
+            seen.add((version, code))
+            for sign in signs[:3]:
+                for _ in range(2):
+                    # Un device nuevo por intento: Garena rechaza combinaciones
+                    # repetidas con 500 y acepta otras del mismo payload.
+                    device = (
+                        device_id if attempt == 0 else f"Google|{uuid.uuid4()}"
+                    )
+                    ip = login.ob56_client_ip(region, attempt)
+                    try:
+                        return client.major_login(
+                            open_id=open_id,
+                            login_token=access,
+                            access_token=access,
+                            open_id_type=platform if attempt % 2 == 0 else "1",
+                            platform_type=platform,
+                            ob56=True,
+                            region=region,
+                            ob56_sign=sign,
+                            ob56_version=version,
+                            ob56_version_code=code,
+                            device_id=device,
+                            client_ip=ip,
+                        )
+                    except login.LoginTransientError as variant_exc:
+                        last = variant_exc
+                        if "HTTP 500" not in str(variant_exc):
+                            raise
+                    finally:
+                        attempt += 1
         raise last
 
 
@@ -312,13 +392,30 @@ def _link_eat(eat: str) -> GarenaSession:
     ).strip()
     if not open_id:
         raise GarenaLinkRejected("eat_sin_open_id")
+    region = str(
+        inspected.get("region")
+        or inspected.get("lock_region")
+        or inspected.get("country_code")
+        or token.get("region")
+        or "US"
+    ).strip().upper() or "US"
+    cfg = _ob56_config(region)
+    logger.warning(
+        "SSO link: region=%s sign=%s version=%s",
+        region,
+        cfg["sign"],
+        cfg["version"],
+    )
     try:
         session = _major_login(
             garena.GarenaClient(),
             open_id=open_id,
             access=access,
             platform=platform,
-            region=str(token.get("region") or "US"),
+            region=region,
+            ob56_sign=cfg["sign"],
+            ob56_signs=cfg.get("signs"),
+            ob56_version=cfg["version"],
         )
     except login.LoginConfigError as exc:
         raise GarenaLinkConfigError(str(exc)) from exc
@@ -332,7 +429,7 @@ def _link_eat(eat: str) -> GarenaSession:
         platform=platform,
         jwt=str(session.token or ""),
         server_url=str(session.server_url or ""),
-        region=str(session.lock_region or token["region"]).upper(),
+        region=str(session.lock_region or region).upper(),
         platform_type=platform,
     )
 

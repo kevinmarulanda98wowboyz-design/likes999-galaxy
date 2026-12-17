@@ -79,6 +79,7 @@ OB56_VERSION_CODE = "2019121489"
 OB56_CLIENT_USING = "7428b253defc164018c604a1ebbfebdf"
 OB56_UNITY = "2018.4.12f1"
 OB56_HOST = "https://loginbp.ppmainecoonghj.com"
+OB56_VERSION_URL = "https://version.ggwhitehawk.com/live/ver.php"
 OB56_SIGNS = {
     "US": "1.9346773058e02f4a",
     "NA": "1.9346773058e02f4a",
@@ -91,6 +92,35 @@ OB56_SIGNS = {
     "SG": "1.f03abb0051baf3c6",
     "ID": "1.f03abb0051baf3c6",
 }
+#: IPs públicas de cada región. El servidor usa el campo 20 para geolocalizar
+#: la sesión; enviar la IP del VPS con una cuenta SAC/BD hace saltar la
+#: protección de MajorLogin.
+OB56_REGIONAL_IPS = {
+    "US": ("8.8.8.8", "1.1.1.1"),
+    "NA": ("8.8.8.8", "1.1.1.1"),
+    "SAC": ("177.54.144.10", "189.84.0.1", "200.147.0.1"),
+    "BR": ("177.54.144.10", "189.84.0.1", "200.147.0.1"),
+    "BD": ("103.145.210.140", "103.191.178.178", "103.205.180.12"),
+    "IND": ("103.212.144.10", "49.36.128.45", "106.51.72.18"),
+    "ME": ("178.130.120.15", "82.167.12.33", "212.100.220.14"),
+    "PK": ("110.37.224.15", "182.185.120.25"),
+    "SG": ("103.252.112.5", "118.189.15.22", "165.225.112.44"),
+    "ID": ("103.10.66.12", "180.252.88.19", "114.124.200.55"),
+}
+
+
+def ob56_client_ip(region: str, attempt: int = 0) -> str:
+    """IP de la región de la cuenta, no la del host que ejecuta el backend."""
+    region = str(region or "US").upper()
+    override = os.environ.get(f"LIKES999_GARENA_CLIENT_IP_{region}", "").strip()
+    if not override:
+        global_override = os.environ.get("LIKES999_GARENA_CLIENT_IP", "").strip()
+        if global_override and region in ("US", "NA"):
+            override = global_override
+    if override:
+        return override
+    pool = OB56_REGIONAL_IPS.get(region) or OB56_REGIONAL_IPS["US"]
+    return pool[attempt % len(pool)]
 
 
 def _field_varint(field: int, value: int) -> bytes:
@@ -111,15 +141,17 @@ def encode_login_payload_ob56(
     device_id: str = "",
     sign: str | None = None,
     client_version: str | None = None,
+    client_version_code: str | None = None,
 ) -> bytes:
     """MajorLogin OB56: el payload mínimo ya no pasa el gate de versión."""
     platform = str(platform_type or PLATFORM_VALUE)
     platform_int = int(platform) if platform.isdigit() else 4
     open_id_type = str(open_id_type or platform)
     client_version = str(client_version or OB56_VERSION)
+    client_version_code = str(client_version_code or OB56_VERSION_CODE)
     area = (region or "US").strip().upper() or "US"
     device = device_id or f"Google|{uuid.uuid4()}"
-    ip = client_ip or os.environ.get("LIKES999_GARENA_CLIENT_IP", "8.8.8.8")
+    ip = client_ip or ob56_client_ip(area)
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
     lib_path = (
         "/data/app/com.dts.freefireth-cXks8_q21Wm61sLpm1Mwkw==/lib/arm64"
@@ -174,7 +206,7 @@ def encode_login_payload_ob56(
         _field_varint(78, 3),
         _field_varint(79, 2),
         _field_bytes(81, "64"),
-        _field_bytes(83, OB56_VERSION_CODE),
+        _field_bytes(83, client_version_code),
         _field_varint(85, 3),
         _field_bytes(86, "OpenGLES2"),
         _field_varint(87, 4095),
@@ -238,6 +270,7 @@ def build_login_request_ob56(
     device_id: str = "",
     sign: str | None = None,
     client_version: str | None = None,
+    client_version_code: str | None = None,
 ) -> bytes:
     from . import cipher
 
@@ -257,6 +290,7 @@ def build_login_request_ob56(
         device_id=device_id,
         sign=sign,
         client_version=client_version,
+        client_version_code=client_version_code,
     )
     return cipher.encrypt_cbc(payload, key, iv)
 

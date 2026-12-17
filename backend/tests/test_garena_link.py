@@ -246,3 +246,19 @@ def test_bare_pagostore_code_uses_the_pagostore_redirect(monkeypatch):
     monkeypatch.setattr(garena_link, "_post_form", post)
     garena_link.link_from_callback("a" * 64)
     assert calls[0][1]["redirect_uri"] == garena_link.PAGOSTORE_REDIRECT
+
+
+def test_pagostore_code_falls_back_to_the_site_redirect(monkeypatch):
+    calls: list[str] = []
+    def post(url, form, headers=None):
+        calls.append(form["redirect_uri"])
+        if len(calls) == 1:
+            return {"error": "invalid_grant"}
+        return {"access_token": "access", "open_id": "open", "platform": "3"}
+    _fake_login(monkeypatch)
+    monkeypatch.setattr(garena_link, "_post_form", post)
+    garena_link.link_from_callback(
+        "https://api-recompensas-br.pagostore.com/oauth/callback_redirect1/"
+        "?code=" + "a" * 64 + "&app_id=100067"
+    )
+    assert calls == [garena_link.PAGOSTORE_REDIRECT, garena_link.PAGOSTORE_SITE]

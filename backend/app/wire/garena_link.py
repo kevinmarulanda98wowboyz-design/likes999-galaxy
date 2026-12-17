@@ -632,6 +632,12 @@ def link_from_callback(
             # actual es pagostore. El JSON sigue siendo del esquema de la app.
             redirect = PAGOSTORE_REDIRECT
     tokens = _exchange_code(code, redirect)
+    if (
+        str(tokens.get("error") or "") == "invalid_grant"
+        and redirect == PAGOSTORE_REDIRECT
+    ):
+        # Garena puede atar el code al ``site`` final del relay, no al relay.
+        tokens = _exchange_code(code, PAGOSTORE_SITE)
     error = str(tokens.get("error") or "").strip()
     if error == "invalid_grant":
         raise LinkFailure("sso_expired", "invalid_grant")

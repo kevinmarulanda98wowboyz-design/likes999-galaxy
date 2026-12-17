@@ -124,22 +124,27 @@ def encode_login_payload_ob56(
         _field_bytes(4, "free fire"),
         _field_varint(5, 1 if platform in ("1", "4") else platform_int),
         _field_bytes(7, OB56_VERSION),
-        _field_bytes(8, "Android OS 13 / API-33 (TP1A.220624.014)"),
+        _field_bytes(8, "Android OS 10 / API-29 (QQ3A.200805.001/135998ea76)"),
         _field_bytes(9, "Handheld"),
         _field_bytes(11, "WIFI"),
-        _field_varint(12, 1080),
-        _field_varint(13, 2400),
-        _field_bytes(14, "420"),
-        _field_bytes(15, "ARM64 FP ASIMD AES VMH | 2865 | 8"),
+        _field_varint(12, 1666),
+        _field_varint(13, 750),
+        _field_bytes(14, "400"),
+        _field_bytes(15, "ARM64 FP ASIMD AES | 2304 | 8"),
         _field_varint(16, 5602),
-        _field_bytes(17, "Adreno (TM) 640"),
-        _field_bytes(18, "OpenGL ES 3.2"),
+        _field_bytes(17, "Adreno (TM) 618"),
+        _field_bytes(
+            18,
+            "OpenGL ES 3.2 V@415.0 (GIT@29668c6, I386ada412e, 1599643163) "
+            "(Date:09/09/20)",
+        ),
         _field_bytes(19, device),
         _field_bytes(20, ip),
         _field_bytes(21, "en"),
         _field_bytes(22, open_id),
-        _field_bytes(23, open_id_type),
+        _field_bytes(23, platform),
         _field_bytes(24, "Handheld"),
+        _field_bytes(25, "Xiaomi POCO X3"),
         _field_bytes(26, area),
         _field_bytes(29, login_token),
         _field_varint(30, 1),
@@ -165,9 +170,17 @@ def encode_login_payload_ob56(
         _field_bytes(86, "OpenGLES2"),
         _field_varint(87, 4095),
         _field_varint(88, platform_int),
+        _field_bytes(90, "Mymensingh"),
+        _field_bytes(91, "H"),
         _field_varint(92, 5000),
         _field_bytes(93, "android"),
         _field_varint(95, 111207),
+        _field_bytes(
+            94,
+            "KqsHTwUcsotzm7T5wpHoa7zprR/0nb96MPMDflVhet3xaqMVtM9nR8cyff0bn0DL/"
+            "AqN+M57YFwW+60+kUocBgoAwICMqslgRX9NHghmHqoVcF9O",
+        ),
+        _field_bytes(96, '{"cur_rate":[50,30,60,90,120],"support_etc2":false}'),
         _field_varint(97, 1),
         _field_varint(98, 0),
         _field_bytes(99, platform),
@@ -182,8 +195,6 @@ def encode_login_payload_ob56(
         ),
         _field_bytes(107, OB56_SIGNS.get(area, OB56_SIGNS["US"])),
     ]
-    security = _field_varint(6, 55) + _field_varint(8, 81)
-    fields.append(_field_bytes_raw(25, security))
     fields.append(_field_bytes_raw(102, _field_varint(8, 3602980918476556118)))
     return b"".join(fields)
 

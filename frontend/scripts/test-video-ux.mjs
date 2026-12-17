@@ -18,7 +18,10 @@ test("video explorer is an inline reel, not a thumbnail grid or modal", () => {
 test("video ads stay in one small, labelled slot and never end the feed", () => {
   assert.match(source, /data-testid="video-ad-slide"/);
   assert.match(source, /const AD_AFTER = 6/);
+  assert.match(source, /const AD_SECONDS = 20/);
   assert.match(source, /items\.length > AD_AFTER \+ 1/);
+  assert.match(source, /onFinished/);
+  assert.match(css, /\.adProgress/);
   assert.match(source, /data-ad-slot=\{ADSENSE_VIDEO_SLOT\}/);
   assert.match(css, /\.adCard :global\(ins\.adsbygoogle:not\(\[data-ad-status="filled"\]\)\)/);
   assert.doesNotMatch(source, /AD_EVERY/);

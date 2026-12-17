@@ -550,6 +550,10 @@
   .reelTrack {
     scroll-behavior: auto;
   }
+
+  .adProgress > span {
+    transition: none;
+  }
 }
 
 
@@ -581,6 +585,14 @@
   text-align: center;
 }
 
+.adMeta {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--griid-space-sm);
+}
+
 .adLabel {
   color: var(--griid-primary);
   font-family: var(--griid-font-head);
@@ -588,6 +600,31 @@
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
+}
+
+.adCount {
+  color: var(--griid-primary);
+  font-family: var(--griid-font-head);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.adProgress {
+  display: block;
+  width: 100%;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.adProgress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--griid-primary);
+  transition: width 0.25s linear;
 }
 
 .adCard :global(.adsbygoogle) {

@@ -32,6 +32,10 @@ const ADSENSE_SCRIPT_URL =
 // Un solo anuncio por carga del feed, despues del sexto clip. No se inserta si
 // quedaria al final: la ultima impresion debe ser contenido, no publicidad.
 const AD_AFTER = 6;
+// Duracion del bloque de video, alineada con LIKES999_AD_MIN_WATCH_SECONDS.
+const AD_SECONDS = 20;
+const AD_FILL_TIMEOUT_MS = 6000;
+const AD_UNFILLED_TIMEOUT_MS = 1200;
 
 function formatCount(value: number): string {
   return new Intl.NumberFormat("es-CO", { notation: "compact", maximumFractionDigits: 1 }).format(value || 0);
@@ -61,9 +65,19 @@ type ReelFeedProps = {
 type HeartBurst = { id: number; postId: number; x: number; y: number };
 type FeedEntry = { kind: "post"; post: Post } | { kind: "ad"; id: string };
 
-function VideoAdSlide({ active }: { active: boolean }) {
+function VideoAdSlide({ active, onFinished }: { active: boolean; onFinished: () => void }) {
   const [started, setStarted] = useState(false);
+  const [filled, setFilled] = useState(false);
+  const [unfilled, setUnfilled] = useState(false);
+  const [remaining, setRemaining] = useState(AD_SECONDS);
   const pushed = useRef(false);
+  const completed = useRef(false);
+  const insRef = useRef<HTMLModElement | null>(null);
+  const onFinishedRef = useRef(onFinished);
+
+  useEffect(() => {
+    onFinishedRef.current = onFinished;
+  }, [onFinished]);
 
   useEffect(() => {
     if (active) setStarted(true);
@@ -79,6 +93,53 @@ function VideoAdSlide({ active }: { active: boolean }) {
     }
   }, [started]);
 
+  useEffect(() => {
+    const node = insRef.current;
+    if (!started || !node) return;
+    const sync = () => {
+      const status = node.getAttribute("data-ad-status");
+      if (status === "filled") {
+        setFilled(true);
+        setUnfilled(false);
+      } else if (status === "unfilled") {
+        setUnfilled(true);
+      }
+    };
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(node, { attributes: true, attributeFilter: ["data-ad-status"] });
+    return () => observer.disconnect();
+  }, [started]);
+
+  useEffect(() => {
+    if (!active || !started || filled || completed.current) return;
+    const timer = window.setTimeout(() => {
+      if (completed.current) return;
+      completed.current = true;
+      onFinishedRef.current();
+    }, unfilled ? AD_UNFILLED_TIMEOUT_MS : AD_FILL_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [active, started, filled, unfilled]);
+
+  useEffect(() => {
+    if (!active || !filled || completed.current) return;
+    const startedAt = Date.now();
+    setRemaining(AD_SECONDS);
+    const tick = () => {
+      const left = Math.max(0, AD_SECONDS - Math.floor((Date.now() - startedAt) / 1000));
+      setRemaining(left);
+      if (left <= 0 && !completed.current) {
+        completed.current = true;
+        onFinishedRef.current();
+      }
+    };
+    tick();
+    const timer = window.setInterval(tick, 250);
+    return () => window.clearInterval(timer);
+  }, [active, filled]);
+
+  const progress = Math.min(100, Math.max(0, ((AD_SECONDS - remaining) / AD_SECONDS) * 100));
+
   return (
     <article
       className={`${styles.slide} ${styles.adSlide}`}
@@ -87,9 +148,18 @@ function VideoAdSlide({ active }: { active: boolean }) {
       data-testid="video-ad-slide"
     >
       <div className={styles.adCard}>
-        <span className={styles.adLabel}>Publicidad</span>
+        <div className={styles.adMeta}>
+          <span className={styles.adLabel}>Publicidad</span>
+          {filled ? <span className={styles.adCount}>{remaining}s</span> : null}
+        </div>
+        {filled ? (
+          <span className={styles.adProgress} aria-hidden="true">
+            <span style={{ width: `${progress}%` }} />
+          </span>
+        ) : null}
         {started ? (
           <ins
+            ref={insRef}
             className="adsbygoogle"
             style={{ display: "block" }}
             data-ad-client={ADSENSE_CLIENT}
@@ -100,7 +170,9 @@ function VideoAdSlide({ active }: { active: boolean }) {
         ) : (
           <span className={styles.adPlaceholder} aria-hidden="true" />
         )}
-        <p className={styles.adHint}>Desliza para seguir viendo clips.</p>
+        <p className={styles.adHint}>
+          {filled ? "El siguiente clip empieza en unos segundos." : "Desliza para seguir viendo clips."}
+        </p>
       </div>
     </article>
   );
@@ -328,6 +400,14 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
     }
   };
 
+  const scrollToEntry = (index: number) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const target = Math.max(0, Math.min(entries.length - 1, index));
+    track.scrollTo({ top: track.clientHeight * target, behavior: "smooth" });
+    setCurrent(target);
+  };
+
   const emptyBody = searching
     ? "Prueba con otro término o vuelve a Para ti."
     : scope === "following" && !user
@@ -394,7 +474,13 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
             {entries.map((entry, index) => {
               const active = index === current;
               if (entry.kind === "ad") {
-                return <VideoAdSlide key={entry.id} active={active} />;
+                return (
+                  <VideoAdSlide
+                    key={entry.id}
+                    active={active}
+                    onFinished={() => scrollToEntry(index + 1)}
+                  />
+                );
               }
               const post = entry.post;
               return (

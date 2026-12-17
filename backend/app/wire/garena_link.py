@@ -319,7 +319,9 @@ def _ob56_config(region: str) -> dict:
             version = str(payload.get("remote_version") or "").strip()
             if sign and sign not in signs:
                 signs.append(sign)
-            if version:
+            # La versión del APK manda: ``remote_version`` puede ser un
+            # hotfix que no coincide con el versionCode del cliente.
+            if version and os.environ.get("LIKES999_GARENA_OB56_VERSION"):
                 cfg["version"] = version
     except (httpx.HTTPError, ValueError):
         logger.warning("No se pudo leer vercfg para region=%s; usando firma local", region)
@@ -336,6 +338,7 @@ def _major_login(
     open_id: str,
     access: str,
     platform: str,
+    open_id_type: str | None = None,
     region: str = "US",
     ob56_sign: str | None = None,
     ob56_signs: list[str] | None = None,
@@ -349,7 +352,7 @@ def _major_login(
             open_id=open_id,
             login_token=access,
             access_token=access,
-            open_id_type="1",
+            open_id_type=str(open_id_type or "1"),
             platform_type=platform,
             device_id=device_id,
             client_ip=client_ip,
@@ -394,7 +397,10 @@ def _major_login(
                             open_id=open_id,
                             login_token=access,
                             access_token=access,
-                            open_id_type=platform if attempt % 2 == 0 else "1",
+                            open_id_type=(
+                                open_id_type
+                                or (platform if attempt % 2 == 0 else "1")
+                            ),
                             platform_type=platform,
                             ob56=True,
                             region=region,
@@ -458,43 +464,71 @@ def _login_with_token(
                 candidates.append(candidate)
     session = None
     last_error: Exception | None = None
+    inspect_type = str(
+        inspected.get("login_type") or inspected.get("open_id_type") or ""
+    ).strip()
+    inspect_platform = str(
+        inspected.get("login_platform") or inspected.get("platform") or platform
+    ).strip()
+    pairs: list[tuple[str, str]] = []
+    for pair in (
+        (inspect_type or "1", inspect_platform or platform),
+        ("1", platform),
+        ("1", "3"),
+        ("1", "4"),
+        ("3", "3"),
+        ("3", "4"),
+        ("4", "4"),
+    ):
+        if pair not in pairs:
+            pairs.append(pair)
     logger.warning(
-        "SSO code link: region=%s saved=%r default=%r candidates=%s inspect=%s",
+        "SSO code link: region=%s saved=%r default=%r candidates=%s "
+        "inspect=%s type=%s platform=%s",
         region,
         saved_region,
         default_region,
         ",".join(candidates),
         ",".join(sorted(inspected))[:120],
+        inspect_type or "-",
+        inspect_platform or "-",
     )
     for candidate in candidates:
         cfg = _ob56_config(candidate)
-        logger.warning(
-            "SSO code link try: region=%s sign=%s version=%s",
-            candidate,
-            cfg["sign"],
-            cfg["version"],
-        )
-        try:
-            session = _major_login(
-                garena.GarenaClient(timeout=5.0, retries=0),
-                open_id=open_id,
-                access=access,
-                platform=platform,
-                region=candidate,
-                ob56_sign=cfg["sign"],
-                ob56_signs=cfg.get("signs"),
-                ob56_version=cfg["version"],
+        for open_id_type, platform_type in pairs:
+            logger.warning(
+                "SSO code link try: region=%s type=%s platform=%s "
+                "sign=%s version=%s",
+                candidate,
+                open_id_type,
+                platform_type,
+                cfg["sign"],
+                cfg["version"],
             )
-            region = candidate
-            break
-        except login.LoginConfigError:
-            raise
-        except login.LoginTransientError as exc:
-            last_error = exc
-            if "HTTP 500" not in str(exc):
+            try:
+                session = _major_login(
+                    garena.GarenaClient(timeout=5.0, retries=0),
+                    open_id=open_id,
+                    access=access,
+                    platform=platform_type,
+                    open_id_type=open_id_type,
+                    region=candidate,
+                    ob56_sign=cfg["sign"],
+                    ob56_signs=cfg.get("signs"),
+                    ob56_version=cfg["version"],
+                )
+                region = candidate
                 break
-        except login.LoginError as exc:
-            last_error = exc
+            except login.LoginConfigError:
+                raise
+            except login.LoginTransientError as exc:
+                last_error = exc
+                if "HTTP 500" not in str(exc):
+                    break
+            except login.LoginError as exc:
+                last_error = exc
+                break
+        if session is not None:
             break
     if session is None:
         detail = str(last_error or "login_fallido")

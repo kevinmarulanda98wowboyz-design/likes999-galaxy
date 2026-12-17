@@ -23,6 +23,9 @@ import {
 import { LikesReceiptCard, LikesSendingCard } from "./LikesReceiptCard";
 import { extractCode } from "./ssoCode";
 
+const SSO_BOOKMARKLET =
+  "javascript:(()=>{const u=location.href;navigator.clipboard.writeText(u).then(()=>{document.title='COPIADO';alert('Copiado. Vuelve a GRIID y pega la URL.')}).catch(()=>prompt('Copia esta URL:',u))})()";
+
 function errorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
   if (!message || /failed to fetch|networkerror|load failed/i.test(message)) {
@@ -374,6 +377,13 @@ function GarenaPoolCard() {
 
       {!linked || showLink ? (
         <div className={styles.linkBlock}>
+          <div className={styles.warning} role="alert">
+            <strong>Cuando aparezca “Abrir Free Fire”, NO lo abras.</strong>
+            <span>
+              Pulsa Cancelar. Si abres la app, Free Fire consume el código y ya
+              no sirve para GRIID.
+            </span>
+          </div>
           <ol className={styles.steps}>
             <li>
               Entra a{" "}
@@ -383,14 +393,22 @@ function GarenaPoolCard() {
               e inicia con Garena, Facebook o Google.
             </li>
             <li>
-              Cuando llegues a la página final de Garena, copia el enlace, el
-              JSON o solo el <code>code</code> y vuelve aquí.
+              Al terminar, Garena intentará abrir Free Fire. Cancela y copia la
+              dirección completa que empieza por{" "}
+              <code>gop100067://auth/?code=...</code>.
             </li>
-            <li>Listo: tu cuenta queda conectada y suma al pool.</li>
+            <li>Vuelve aquí, pégala y pulsa Vincular cuenta.</li>
           </ol>
+          <details className={styles.helper}>
+            <summary>No puedo copiar la barra de direcciones</summary>
+            <p>
+              Guarda este texto como marcador. En la pantalla de Garena, antes
+              de cancelar, abre el marcador: copia la URL por ti.
+            </p>
+            <code className={styles.bookmarklet}>{SSO_BOOKMARKLET}</code>
+          </details>
           <p className={styles.hint}>
-            Si Garena no vuelve a GRIID, copia el JSON o solo el code y pégalo
-            aquí.
+            También puedes pegar el JSON de Garena o solo el <code>code</code>.
           </p>
           <label className={styles.field}>
             <span>Nombre de la cuenta (opcional)</span>

@@ -126,6 +126,9 @@ def auth_url(
         "response_type": "code",
         "locale": "en-SG",
         "scope": str(os.environ.get("GARENA_SSO_SCOPE") or DEFAULT_SCOPE).strip(),
+        # Garena ignora ``format=json`` en la entrada, pero ``display=touch``
+        # evita que el layout de escritorio esconda el paso de copiar la URL.
+        "display": "touch",
     }
     if json_mode:
         params["format"] = "json"

@@ -540,6 +540,8 @@ class GarenaClient:
         access_token: str = "",
         open_id_type: str | None = None,
         platform_type: str | None = None,
+        ob56: bool = False,
+        region: str = "US",
     ) -> "login.LoginSession":
         """MajorLogin: cambia ``login_token`` por un JWT de sesión.
 
@@ -554,30 +556,56 @@ class GarenaClient:
         """
         from . import login
 
-        try:
-            ep = endpoint("login", path=self._path)
-        except (EndpointPending, EndpointTemplateError, KeyError) as exc:
-            raise login.LoginConfigError(f"endpoint login no usable: {exc}") from exc
-
         type_value = str(open_id_type or login.PLATFORM_VALUE)
         platform_value = str(platform_type or type_value)
-        body = login.build_login_request(
-            open_id=open_id,
-            login_token=login_token,
-            open_id_type=type_value,
-            platform_type=platform_value,
-        )
-        values = {
-            "open_id": str(open_id),
-            "open_id_type": type_value,
-            "login_token": str(login_token),
-            login.PLATFORM_MARKER: platform_value,
-            "origin_platform_type": platform_value,
-            "access_token": access_token or login_token,
-        }
-        url = f"{ep.host.rstrip('/')}{ep.path}"
-        headers = dict(render_template(ep.headers, values))
-        headers.setdefault("Content-Type", "application/octet-stream")
+        if ob56:
+            body = login.build_login_request_ob56(
+                open_id=open_id,
+                login_token=login_token,
+                open_id_type=type_value,
+                platform_type=platform_value,
+                region=region,
+            )
+            url = f"{login.OB56_HOST}/MajorLogin"
+            headers = {
+                "Host": "loginbp.ppmainecoonghj.com",
+                "Accept": "*/*",
+                "Accept-Encoding": "deflate, gzip",
+                "Authorization": "Bearer",
+                "Content-Type": "application/x-www-form-urlencoded",
+                "ReleaseVersion": login.OB56_RELEASE,
+                "User-Agent": (
+                    f"UnityPlayer/{login.OB56_UNITY} "
+                    "(UnityWebRequest/1.0, libcurl/8.5.0-DEV)"
+                ),
+                "X-GA": "v1 1",
+                "X-GA-SV": str(int(time.time())),
+                "X-Unity-Version": login.OB56_UNITY,
+            }
+        else:
+            try:
+                ep = endpoint("login", path=self._path)
+            except (EndpointPending, EndpointTemplateError, KeyError) as exc:
+                raise login.LoginConfigError(
+                    f"endpoint login no usable: {exc}"
+                ) from exc
+            body = login.build_login_request(
+                open_id=open_id,
+                login_token=login_token,
+                open_id_type=type_value,
+                platform_type=platform_value,
+            )
+            values = {
+                "open_id": str(open_id),
+                "open_id_type": type_value,
+                "login_token": str(login_token),
+                login.PLATFORM_MARKER: platform_value,
+                "origin_platform_type": platform_value,
+                "access_token": access_token or login_token,
+            }
+            url = f"{ep.host.rstrip('/')}{ep.path}"
+            headers = dict(render_template(ep.headers, values))
+            headers.setdefault("Content-Type", "application/octet-stream")
 
         import httpx
 

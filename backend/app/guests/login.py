@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import datetime as dt
+import os
+import uuid
 from dataclasses import dataclass
 
 KEY_ENV = "GARENA_MAIN_KEY"
@@ -70,6 +73,121 @@ def encode_login_payload(
     )
 
 
+OB56_RELEASE = "OB56"
+OB56_VERSION = "1.135.21"
+OB56_VERSION_CODE = "2019121229"
+OB56_CLIENT_USING = "7428b253defc164018c604a1ebbfebdf"
+OB56_UNITY = "2018.4.12f1"
+OB56_HOST = "https://loginbp.ppmainecoonghj.com"
+OB56_SIGNS = {
+    "US": "1.9346773058e02f4a",
+    "SAC": "1.d0f201b305dd516a",
+    "BR": "1.d0f201b305dd516a",
+    "ME": "1.f03abb0051baf3c6",
+    "BD": "1.ca0297f5195a4bdf",
+}
+
+
+def _field_varint(field: int, value: int) -> bytes:
+    return _varint(field << 3) + _varint(int(value))
+
+
+def _field_bytes_raw(field: int, value: bytes) -> bytes:
+    return _varint((field << 3) | 2) + _varint(len(value)) + value
+
+
+def encode_login_payload_ob56(
+    open_id: str,
+    login_token: str,
+    open_id_type: str = PLATFORM_VALUE,
+    platform_type: str | None = None,
+    region: str = "US",
+    client_ip: str = "",
+    device_id: str = "",
+) -> bytes:
+    """MajorLogin OB56: el payload mínimo ya no pasa el gate de versión."""
+    platform = str(platform_type or PLATFORM_VALUE)
+    platform_int = int(platform) if platform.isdigit() else 4
+    area = (region or "US").strip().upper() or "US"
+    device = device_id or f"Google|{uuid.uuid4()}"
+    ip = client_ip or os.environ.get("LIKES999_GARENA_CLIENT_IP", "8.8.8.8")
+    now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    lib_path = (
+        "/data/app/com.dts.freefireth-cXks8_q21Wm61sLpm1Mwkw==/lib/arm64"
+    )
+    lib_token = (
+        "b8e0cd5e295eee42f5860d3c86e483dd|"
+        "/data/app/com.dts.freefireth-cXks8_q21Wm61sLpm1Mwkw==/base.apk"
+    )
+    fields = [
+        _field_bytes(3, now),
+        _field_bytes(4, "free fire"),
+        _field_varint(5, 1 if platform in ("1", "4") else platform_int),
+        _field_bytes(7, OB56_VERSION),
+        _field_bytes(8, "Android OS 13 / API-33 (TP1A.220624.014)"),
+        _field_bytes(9, "Handheld"),
+        _field_bytes(11, "WIFI"),
+        _field_varint(12, 1080),
+        _field_varint(13, 2400),
+        _field_bytes(14, "420"),
+        _field_bytes(15, "ARM64 FP ASIMD AES VMH | 2865 | 8"),
+        _field_varint(16, 5602),
+        _field_bytes(17, "Adreno (TM) 640"),
+        _field_bytes(18, "OpenGL ES 3.2"),
+        _field_bytes(19, device),
+        _field_bytes(20, ip),
+        _field_bytes(21, "en"),
+        _field_bytes(22, open_id),
+        _field_bytes(23, open_id_type),
+        _field_bytes(24, "Handheld"),
+        _field_bytes(26, area),
+        _field_bytes(29, login_token),
+        _field_varint(30, 1),
+        _field_bytes(42, "WIFI"),
+        _field_bytes(57, OB56_CLIENT_USING),
+        _field_varint(60, 107339),
+        _field_varint(61, 98183),
+        _field_varint(62, 2477),
+        _field_varint(63, 673),
+        _field_varint(64, 98311),
+        _field_varint(65, 107339),
+        _field_varint(66, 98311),
+        _field_varint(67, 107339),
+        _field_varint(73, 2),
+        _field_bytes(74, lib_path),
+        _field_varint(76, 1),
+        _field_bytes(77, lib_token),
+        _field_varint(78, 3),
+        _field_varint(79, 2),
+        _field_bytes(81, "64"),
+        _field_bytes(83, OB56_VERSION_CODE),
+        _field_varint(85, 3),
+        _field_bytes(86, "OpenGLES2"),
+        _field_varint(87, 4095),
+        _field_varint(88, platform_int),
+        _field_varint(92, 5000),
+        _field_bytes(93, "android"),
+        _field_varint(95, 111207),
+        _field_varint(97, 1),
+        _field_varint(98, 0),
+        _field_bytes(99, platform),
+        _field_bytes(100, platform),
+        _field_varint(104, 25589),
+        _field_varint(105, 1),
+        _field_bytes(
+            106,
+            "https://dl-bs.ggpolarbear.com/live/ABHotUpdates/|"
+            "https://core-bs.ggpolarbear.com/live/ABHotUpdates/|"
+            "a4332cb1c1a84e51dd77441e4856ed5a",
+        ),
+        _field_bytes(107, OB56_SIGNS.get(area, OB56_SIGNS["US"])),
+    ]
+    security = _field_varint(6, 55) + _field_varint(8, 81)
+    fields.append(_field_bytes_raw(25, security))
+    fields.append(_field_bytes_raw(102, _field_varint(8, 3602980918476556118)))
+    return b"".join(fields)
+
+
 def build_login_request(
     open_id: str,
     login_token: str,
@@ -86,6 +204,35 @@ def build_login_request(
         )
     payload = encode_login_payload(open_id, login_token, open_id_type, platform_type)
     # ``cuerpo: cifrado``: protobuf -> PKCS7 -> AES-CBC, igual que el like.
+    return cipher.encrypt_cbc(payload, key, iv)
+
+
+def build_login_request_ob56(
+    open_id: str,
+    login_token: str,
+    open_id_type: str = PLATFORM_VALUE,
+    platform_type: str | None = None,
+    region: str = "US",
+    client_ip: str = "",
+    device_id: str = "",
+) -> bytes:
+    from . import cipher
+
+    key = cipher.main_key()
+    iv = cipher.main_iv()
+    if key is None or iv is None:
+        raise LoginConfigError(
+            f"Faltan {KEY_ENV}/{IV_ENV} o tienen longitud invalida"
+        )
+    payload = encode_login_payload_ob56(
+        open_id,
+        login_token,
+        open_id_type,
+        platform_type,
+        region=region,
+        client_ip=client_ip,
+        device_id=device_id,
+    )
     return cipher.encrypt_cbc(payload, key, iv)
 
 

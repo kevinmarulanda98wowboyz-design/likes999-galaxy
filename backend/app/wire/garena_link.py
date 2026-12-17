@@ -17,6 +17,7 @@ sesión resultante se guarda cifrada por ``UserCreds``; aquí solo se devuelve.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import time
@@ -38,6 +39,8 @@ PUBLIC_CLIENT_SECRET = (
     "2ee44819e9b4598845141067b281621874d0d5d7af9d8f7e00c1e54715b7d1e3"
 )
 TIMEOUT = 30.0
+
+logger = logging.getLogger("likes999.garena_link")
 
 
 class GarenaLinkError(RuntimeError):
@@ -239,6 +242,38 @@ def _inspect_token(access: str) -> dict:
     return payload
 
 
+def _major_login(
+    client: garena.GarenaClient,
+    *,
+    open_id: str,
+    access: str,
+    platform: str,
+    region: str = "US",
+):
+    """MajorLogin clásico y, si Garena exige OB56, el payload completo."""
+    try:
+        return client.major_login(
+            open_id=open_id,
+            login_token=access,
+            access_token=access,
+            open_id_type="1",
+            platform_type=platform,
+        )
+    except login.LoginTransientError as exc:
+        if "BR_LOGIN_VERSION_NOT_ALLOW" not in str(exc):
+            raise
+        logger.warning("MajorLogin exige OB56; reintentando region=%s", region)
+        return client.major_login(
+            open_id=open_id,
+            login_token=access,
+            access_token=access,
+            open_id_type="1",
+            platform_type=platform,
+            ob56=True,
+            region=region,
+        )
+
+
 def _link_eat(eat: str) -> GarenaSession:
     token = _support_token(eat)
     access = token["access_token"]
@@ -252,12 +287,12 @@ def _link_eat(eat: str) -> GarenaSession:
     if not open_id:
         raise GarenaLinkRejected("eat_sin_open_id")
     try:
-        session = garena.GarenaClient().major_login(
+        session = _major_login(
+            garena.GarenaClient(),
             open_id=open_id,
-            login_token=access,
-            access_token=access,
-            open_id_type="1",
-            platform_type=platform,
+            access=access,
+            platform=platform,
+            region=str(token.get("region") or "US"),
         )
     except login.LoginConfigError as exc:
         raise GarenaLinkConfigError(str(exc)) from exc
@@ -306,12 +341,12 @@ def link_from_callback(raw: str) -> GarenaSession:
         raise GarenaLinkRejected("token_incompleto")
     platform = str(tokens.get("platform") or "1").strip()
     try:
-        session = garena.GarenaClient().major_login(
+        session = _major_login(
+            garena.GarenaClient(),
             open_id=open_id,
-            login_token=access,
-            access_token=access,
-            open_id_type="1",
-            platform_type=platform,
+            access=access,
+            platform=platform,
+            region=str(tokens.get("region") or "US"),
         )
     except login.LoginConfigError as exc:
         raise GarenaLinkConfigError(str(exc)) from exc
@@ -363,12 +398,12 @@ def link_guest(uid: str, password: str) -> GarenaSession:
     except oauth.OAuthError as exc:
         raise GarenaLinkRejected(str(exc)) from exc
     try:
-        session = garena.GarenaClient().major_login(
+        session = _major_login(
+            garena.GarenaClient(),
             open_id=token.open_id,
-            login_token=token.access_token,
-            access_token=token.access_token,
-            open_id_type="1",
-            platform_type="1",
+            access=token.access_token,
+            platform="1",
+            region="US",
         )
     except login.LoginConfigError as exc:
         raise GarenaLinkConfigError(str(exc)) from exc
@@ -390,12 +425,12 @@ def link_guest(uid: str, password: str) -> GarenaSession:
 def refresh_session(session: GarenaSession) -> GarenaSession:
     """Rehace el MajorLogin con el access token guardado."""
     try:
-        fresh = garena.GarenaClient().major_login(
+        fresh = _major_login(
+            garena.GarenaClient(),
             open_id=session.open_id,
-            login_token=session.access_token,
-            access_token=session.access_token,
-            open_id_type=session.open_id_type or "1",
-            platform_type=session.platform_type or session.platform or "1",
+            access=session.access_token,
+            platform=session.platform_type or session.platform or "1",
+            region=session.region or "US",
         )
     except login.LoginConfigError as exc:
         raise GarenaLinkConfigError(str(exc)) from exc

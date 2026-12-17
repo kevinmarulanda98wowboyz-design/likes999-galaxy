@@ -64,3 +64,37 @@ def test_respuesta_valida_devuelve_sesion():
     ses = login.parse_login_response(raw)
     assert ses.token == jwt
     assert ses.server_url == "https://srv"
+
+
+def test_payload_ob56_incluye_version_y_codigo():
+    raw = login.encode_login_payload_ob56(
+        "1", "token", open_id_type="1", platform_type="3", region="US"
+    )
+    assert b"1.135.21" in raw
+    assert b"2019121229" in raw
+    assert b"7428b253defc164018c604a1ebbfebdf" in raw
+
+
+def test_major_login_reintenta_ob56_tras_gate_de_version():
+    from app.wire import garena_link
+
+    class FakeClient:
+        def __init__(self):
+            self.calls = []
+
+        def major_login(self, **kwargs):
+            self.calls.append(kwargs)
+            if len(self.calls) == 1:
+                raise login.LoginTransientError(
+                    "MajorLogin HTTP 400: b'BR_LOGIN_VERSION_NOT_ALLOW\\n'"
+                )
+            return login.LoginSession(token="jwt")
+
+    client = FakeClient()
+    session = garena_link._major_login(
+        client, open_id="1", access="token", platform="3", region="SAC"
+    )
+    assert session.token == "jwt"
+    assert len(client.calls) == 2
+    assert client.calls[1]["ob56"] is True
+    assert client.calls[1]["region"] == "SAC"

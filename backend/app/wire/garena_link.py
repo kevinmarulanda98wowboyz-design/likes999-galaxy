@@ -407,32 +407,36 @@ def _major_login(
                     device = (
                         device_id if attempt == 0 else f"Google|{uuid.uuid4()}"
                     )
-                    ip = client_ip or login.ob56_client_ip(region, attempt)
-                    try:
-                        return client.major_login(
-                            open_id=open_id,
-                            login_token=access,
-                            access_token=access,
-                            open_id_type=(
-                                open_id_type
-                                or (platform if attempt % 2 == 0 else "1")
-                            ),
-                            platform_type=platform,
-                            ob56=True,
-                            region=region,
-                            ob56_sign=sign,
-                            ob56_version=version,
-                            ob56_version_code=code,
-                            ob56_host=ob56_host or None,
-                            device_id=device,
-                            client_ip=ip,
-                        )
-                    except login.LoginTransientError as variant_exc:
-                        last = variant_exc
-                        if "HTTP 500" not in str(variant_exc):
-                            raise
-                    finally:
-                        attempt += 1
+                    ips = [client_ip] if client_ip else []
+                    for candidate_ip in ("", login.ob56_client_ip(region, attempt)):
+                        if candidate_ip not in ips:
+                            ips.append(candidate_ip)
+                    for ip in ips:
+                        try:
+                            return client.major_login(
+                                open_id=open_id,
+                                login_token=access,
+                                access_token=access,
+                                open_id_type=(
+                                    open_id_type
+                                    or (platform if attempt % 2 == 0 else "1")
+                                ),
+                                platform_type=platform,
+                                ob56=True,
+                                region=region,
+                                ob56_sign=sign,
+                                ob56_version=version,
+                                ob56_version_code=code,
+                                ob56_host=ob56_host or None,
+                                device_id=device,
+                                client_ip=ip,
+                            )
+                        except login.LoginTransientError as variant_exc:
+                            last = variant_exc
+                            if "HTTP 500" not in str(variant_exc):
+                                raise
+                        finally:
+                            attempt += 1
         raise last
 
 

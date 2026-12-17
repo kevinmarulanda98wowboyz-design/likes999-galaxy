@@ -26,6 +26,16 @@ class LoginAuthError(LoginError):
 class LoginTransientError(LoginError):
     """Error transitorio de red o servidor."""
 
+    def __init__(
+        self,
+        message: str,
+        status: int | None = None,
+        body: bytes = b"",
+    ) -> None:
+        super().__init__(message)
+        self.status = status
+        self.body = body
+
 
 class LoginSignError(LoginTransientError):
     """Error de firma o versión (host-wide); no debe quemar la cuenta guest."""

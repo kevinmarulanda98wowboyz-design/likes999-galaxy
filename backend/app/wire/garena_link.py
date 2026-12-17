@@ -57,6 +57,15 @@ class GarenaLinkRejected(GarenaLinkError):
     code = "sso_rechazado"
 
 
+class LinkFailure(GarenaLinkRejected):
+    """Fallo con una etapa concreta y diagnóstico sin secretos."""
+
+    def __init__(self, code: str, message: str = "", **diagnostic):
+        super().__init__(message or code)
+        self.code = code
+        self.diagnostic = diagnostic
+
+
 @dataclass
 class GarenaSession:
     access_token: str
@@ -204,9 +213,11 @@ def _support_token(eat: str) -> dict[str, str]:
             follow_redirects=False,
         )
     except httpx.HTTPError as exc:
-        raise GarenaLinkError("proveedor_no_disponible") from exc
+        raise LinkFailure("eat_failed", "proveedor_no_disponible") from exc
     if response.status_code not in (301, 302, 303, 307, 308):
-        raise GarenaLinkRejected("eat_rechazado")
+        raise LinkFailure(
+            "eat_failed", "eat_rechazado", major_status=response.status_code
+        )
     location = response.headers.get("location") or ""
     query = urllib.parse.parse_qs(urllib.parse.urlsplit(location).query)
     access = str((query.get("access_token") or [""])[0]).strip()
@@ -214,9 +225,9 @@ def _support_token(eat: str) -> dict[str, str]:
     region = str((query.get("region") or [""])[0]).strip().upper()
     nickname = str((query.get("nickname") or [""])[0]).strip()
     if not access:
-        raise GarenaLinkRejected("eat_sin_token")
+        raise LinkFailure("eat_failed", "eat_sin_token")
     if not account_id:
-        raise GarenaLinkRejected("eat_sin_cuenta")
+        raise LinkFailure("eat_failed", "eat_sin_cuenta")
     return {
         "access_token": access,
         "account_id": account_id,
@@ -234,13 +245,15 @@ def _inspect_token(access: str) -> dict:
             timeout=TIMEOUT,
         )
     except httpx.HTTPError as exc:
-        raise GarenaLinkError("proveedor_no_disponible") from exc
+        raise LinkFailure("eat_failed", "proveedor_no_disponible") from exc
     try:
         payload = response.json()
     except ValueError as exc:
-        raise GarenaLinkRejected("inspect_invalido") from exc
+        raise LinkFailure("eat_failed", "inspect_invalido") from exc
     if response.status_code != 200 or not isinstance(payload, dict):
-        raise GarenaLinkRejected("inspect_rechazado")
+        raise LinkFailure(
+            "eat_failed", "inspect_rechazado", major_status=response.status_code
+        )
     return payload
 
 
@@ -393,13 +406,42 @@ def _link_eat(
     logger.warning("SSO inspect keys=%s", ",".join(sorted(inspected))[:200])
     open_id = str(inspected.get("open_id") or "").strip()
     uid_hint = str(inspected.get("uid") or "").strip()
-    platform = str(
-        inspected.get("platform")
-        or inspected.get("main_active_platform")
-        or "3"
-    ).strip()
+    platform = str(inspected.get("platform") or "3").strip()
+    main_platform = str(inspected.get("main_active_platform") or "").strip()
+    scope = str(inspected.get("scope") or "")
+    try:
+        created = int(inspected.get("create_time") or 0)
+        expires = int(inspected.get("expiry_time") or 0)
+    except (TypeError, ValueError):
+        created = expires = 0
+    if created > 10_000_000_000:
+        created //= 1000
+    if expires > 10_000_000_000:
+        expires //= 1000
+    ttl = expires - created if created and expires else 0
+    age = int(time.time()) - created if created else 0
+    logger.warning(
+        "SSO eat ttl=%ss age=%ss scope=%s login_type=%s platform=%s main=%s",
+        ttl,
+        age,
+        scope[:80],
+        inspected.get("login_type"),
+        platform,
+        main_platform,
+    )
     if not open_id:
-        raise GarenaLinkRejected("eat_sin_open_id")
+        raise LinkFailure("eat_failed", "eat_sin_open_id")
+    if ttl > 0 and age > ttl - 3:
+        raise LinkFailure("eat_expired", "eat_caducado", eat_ttl=ttl, eat_age=age)
+    if scope and not any(key in scope for key in ("game", "login")):
+        raise LinkFailure("scope_missing", "scope_sin_juego", scope=scope[:120])
+    if main_platform and main_platform != platform:
+        raise LinkFailure(
+            "platform_mismatch",
+            "plataforma_principal_distinta",
+            platform=platform,
+            main_active_platform=main_platform,
+        )
     saved_region = ""
     if region_lookup is not None:
         try:
@@ -467,7 +509,23 @@ def _link_eat(
             last_error = exc
             break
     if session is None:
-        raise GarenaLinkRejected(str(last_error or "login_fallido"))
+        detail = str(last_error or "login_fallido")
+        status = getattr(last_error, "status", None)
+        body = getattr(last_error, "body", b"") or b""
+        if "SignError" in detail or "BR_LOGIN_VERSION_NOT_ALLOW" in detail:
+            code = "major_login_version"
+        elif status == 500 or "HTTP 500" in detail:
+            code = "major_login_5xx"
+        else:
+            code = "region_exhausted"
+        raise LinkFailure(
+            code,
+            detail[:200],
+            region_used=",".join(candidates),
+            major_status=status,
+            major_len=len(body),
+            major_hex=bytes(body).hex()[:400],
+        )
     return GarenaSession(
         access_token=access,
         refresh_token="",
@@ -480,6 +538,23 @@ def _link_eat(
         platform_type=platform,
     )
 
+def callback_identity(raw: str) -> str:
+    """Identidad estable del callback para deduplicar sin guardar el código."""
+    value = str(raw or "").strip()
+    if not value:
+        return ""
+    eat = _extract_eat(value)
+    if eat:
+        return f"eat:{eat}"
+    parsed = urllib.parse.urlsplit(value)
+    if parsed.hostname == "auth.garena.com" and "/oauth/facebook" in parsed.path:
+        return f"facebook:{value}"
+    try:
+        return f"code:{sso.extract_code(value)}"
+    except ValueError:
+        return ""
+
+
 def link_from_callback(
     raw: str,
     default_region: str = "",
@@ -489,7 +564,7 @@ def link_from_callback(
     """Canjea el callback pegado por el usuario y devuelve la sesión de juego."""
     value = str(raw or "").strip()
     if not value:
-        raise GarenaLinkError("callback_vacio")
+        raise LinkFailure("sso_missing", "callback_vacio")
     eat = _extract_eat(value)
     if eat:
         return _link_eat(
@@ -505,7 +580,7 @@ def link_from_callback(
         try:
             code = sso.extract_code(value)
         except ValueError as exc:
-            raise GarenaLinkError("code_ausente") from exc
+            raise LinkFailure("sso_missing", "code_ausente") from exc
         # El login universal usa un redirect fijo (relay de Garena); el code
         # pegado ya viene de vuelta a nuestro callback y no conserva la query
         # original, así que el canje debe repetir el redirect configurado.
@@ -514,10 +589,15 @@ def link_from_callback(
         else:
             redirect = sso.redirect_uri()
     tokens = _exchange_code(code, redirect)
+    error = str(tokens.get("error") or "").strip()
+    if error == "invalid_grant":
+        raise LinkFailure("sso_expired", "invalid_grant")
+    if error:
+        raise LinkFailure("sso_missing", error[:80])
     access = str(tokens.get("access_token") or "").strip()
     open_id = str(tokens.get("open_id") or "").strip()
     if not access or not open_id:
-        raise GarenaLinkRejected("token_incompleto")
+        raise LinkFailure("eat_failed", "token_incompleto")
     platform = str(tokens.get("platform") or "1").strip()
     try:
         session = _major_login(
@@ -530,7 +610,23 @@ def link_from_callback(
     except login.LoginConfigError as exc:
         raise GarenaLinkConfigError(str(exc)) from exc
     except login.LoginError as exc:
-        raise GarenaLinkRejected(str(exc)) from exc
+        detail = str(exc)
+        status = getattr(exc, "status", None)
+        body = getattr(exc, "body", b"") or b""
+        code = (
+            "major_login_version"
+            if "SignError" in detail or "BR_LOGIN_VERSION_NOT_ALLOW" in detail
+            else "major_login_5xx"
+            if status == 500 or "HTTP 500" in detail
+            else "region_exhausted"
+        )
+        raise LinkFailure(
+            code,
+            detail[:200],
+            major_status=status,
+            major_len=len(body),
+            major_hex=bytes(body).hex()[:400],
+        ) from exc
     return GarenaSession(
         access_token=access,
         refresh_token=str(tokens.get("refresh_token") or ""),

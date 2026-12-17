@@ -42,6 +42,7 @@ function GarenaPoolCard() {
   const [alias, setAlias] = useState("");
   const [uid, setUid] = useState("");
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [error, setError] = useState("");
   const [showLink, setShowLink] = useState(false);
   const [receipt, setReceipt] = useState<{
@@ -104,11 +105,13 @@ function GarenaPoolCard() {
   );
 
   async function vincular() {
+    if (busyRef.current) return;
     const value = callback.trim();
     if (value.length < 10 || !/(eat|code|access_token)=/.test(value)) {
       setError("Pega la URL final completa de Garena (debe incluir eat= o code=).");
       return;
     }
+    busyRef.current = true;
     setBusy(true);
     setError("");
     try {
@@ -124,6 +127,7 @@ function GarenaPoolCard() {
     } catch (err) {
       setError(errorMessage(err));
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
@@ -136,6 +140,7 @@ function GarenaPoolCard() {
   }
 
   async function quitar(accountAlias: string) {
+    busyRef.current = true;
     setBusy(true);
     setError("");
     try {
@@ -163,6 +168,7 @@ function GarenaPoolCard() {
       setError("No hay cuentas disponibles para este objetivo hoy.");
       return;
     }
+    busyRef.current = true;
     setBusy(true);
     setError("");
     setReceipt(null);

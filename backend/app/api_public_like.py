@@ -37,7 +37,7 @@ from .db import get_session
 from .providers.tier_registry import TierRegistry, likesffx_public_config
 from .ratelimit import check_login_attempt, check_public_write
 from .shared_state import check_and_increment, peek
-from .wire import garena_link, like_pool
+from .wire import garena_link, like_pool, sso_attempts
 from .wire.user_vault import STATUS_RELINK, UserCreds, UserCredsError
 
 logger = logging.getLogger("likes999.public_like")
@@ -388,6 +388,18 @@ _ERROR_MESSAGES: dict[str, str] = {
         "Garena ya consumió ese enlace (invalid_grant). Genera uno nuevo y "
         "pégalo una sola vez, sin recargar la página."
     ),
+    "sso_missing": "El enlace no trae un código de Garena válido.",
+    "sso_expired": "El enlace de Garena caducó. Genera uno nuevo.",
+    "sso_consumed": "Ese enlace ya se usó. Genera uno nuevo.",
+    "eat_failed": "Garena no devolvió el token de juego. Reintenta.",
+    "eat_expired": "Garena tardó demasiado en entregar el token. Reintenta.",
+    "scope_missing": "El enlace no trae permiso de juego. Genera uno nuevo.",
+    "platform_mismatch": "Esta cuenta ya no inicia sesión con la plataforma vinculada.",
+    "major_login_5xx": "Garena rechazó el login de juego (500).",
+    "major_login_version": "La versión del cliente cambió. Estamos actualizando.",
+    "region_exhausted": "Ninguna región aceptó la cuenta.",
+    "sso_en_proceso": "Ese enlace se está procesando. Espera un momento.",
+    "link_error": "No se pudo completar la vinculación.",
     "sso_invalido": "El enlace de Garena no es válido o ya se usó. Genera uno nuevo.",
     "sso_no_configurado": "La vinculación con Garena no está configurada.",
     "sso_sin_uid": "Garena no devolvió el UID de la cuenta.",
@@ -416,6 +428,39 @@ def _error(status_code: int, code: str, **extra: object) -> HTTPException:
         detail["retry_after"] = retry
         headers = {"Retry-After": str(retry)}
     return HTTPException(status_code=status_code, detail=detail, headers=headers)
+
+
+_LINK_HTTP = {
+    "sso_no_configurado": 503,
+    "nivel_bajo": 422,
+    "cuenta_ya_en_pool": 409,
+    "alias_ocupado": 409,
+    "sso_missing": 422,
+    "sso_expired": 400,
+    "sso_consumed": 400,
+    "eat_failed": 502,
+    "eat_expired": 400,
+    "scope_missing": 422,
+    "platform_mismatch": 409,
+    "major_login_5xx": 502,
+    "major_login_version": 503,
+    "region_exhausted": 502,
+    "sso_en_proceso": 409,
+    "link_error": 502,
+}
+
+
+def _link_http(code: str) -> int:
+    return _LINK_HTTP.get(code, 400)
+
+
+def _raise_link(code: str, reason: str = "", **diagnostic: object) -> None:
+    raise _error(
+        _link_http(code),
+        code,
+        reason=reason[:200],
+        **{key: value for key, value in diagnostic.items() if value is not None},
+    )
 
 
 def _settle_pool_order(order: dict) -> None:
@@ -614,12 +659,77 @@ def link_sso(
     alias = _clean_alias(body.alias)
     if body.alias and not alias:
         raise _error(422, "alias_invalido")
+
+    identity = garena_link.callback_identity(callback)
+    if not identity:
+        if "invalid_grant" in callback:
+            raise _error(400, "sso_consumed", reason="invalid_grant")
+        raise _error(422, "sso_missing")
+
+    sso_attempts.init()
+    code_hash = sso_attempts.digest(identity)
+
+    def _row_diag(row: dict) -> dict:
+        keys = (
+            "region_used",
+            "eat_ttl",
+            "eat_age",
+            "scope",
+            "platform",
+            "main_active_platform",
+            "major_status",
+            "major_len",
+            "major_hex",
+        )
+        return {key: row.get(key) for key in keys if row.get(key) is not None}
+
+    def _finish(result: dict, **fields: object) -> dict:
+        sso_attempts.update(
+            code_hash,
+            state=sso_attempts.STATE_LINKED,
+            result=result,
+            **fields,
+        )
+        return result
+
+    def _fail(code: str, reason: str = "", **diagnostic: object) -> None:
+        sso_attempts.update(
+            code_hash,
+            state=sso_attempts.STATE_FAILED,
+            error_code=code,
+            **diagnostic,
+        )
+        _raise_link(code, reason, **diagnostic)
+
+    claimed, row = sso_attempts.claim(code_hash)
+    if not claimed and row is not None:
+        state = str(row.get("state") or "")
+        if state == sso_attempts.STATE_LINKED and isinstance(row.get("result"), dict):
+            return {**row["result"], "replay": True}
+        if state == sso_attempts.STATE_FAILED:
+            code = str(row.get("error_code") or "link_error")
+            if code == "sso_expired":
+                code = "sso_consumed"
+            _raise_link(code, "reintento", **_row_diag(row))
+        row = sso_attempts.wait(code_hash)
+        if row is not None and row.get("state") == sso_attempts.STATE_LINKED:
+            result = row.get("result")
+            if isinstance(result, dict):
+                return {**result, "replay": True}
+        if row is not None and row.get("state") == sso_attempts.STATE_FAILED:
+            code = str(row.get("error_code") or "link_error")
+            if code == "sso_expired":
+                code = "sso_consumed"
+            _raise_link(code, "reintento", **_row_diag(row))
+        raise _error(409, "sso_en_proceso")
+
     creds = _user_creds()
     existing = _account_rows(creds, auth.user.id)
     default_region = next(
         (str(item.get("region") or "") for item in existing if item.get("region")),
         "",
     )
+
     def _saved_region(open_id: str) -> str:
         return creds.find_region_by_open_id("garena", open_id)
 
@@ -635,43 +745,57 @@ def link_sso(
             uid_region_lookup=_uid_region,
         )
     except garena_link.GarenaLinkConfigError as exc:
-        raise _error(503, "sso_no_configurado", reason=str(exc)[:80]) from exc
+        _fail("sso_no_configurado", str(exc))
+    except garena_link.LinkFailure as exc:
+        logger.warning("SSO link failed stage=%s: %s", exc.code, str(exc)[:200])
+        _fail(exc.code, str(exc), **exc.diagnostic)
     except garena_link.GarenaLinkRejected as exc:
-        logger.warning("SSO link rejected: %s", str(exc)[:80])
+        logger.warning("SSO link rejected: %s", str(exc)[:120])
         if "invalid_grant" in str(exc):
-            raise _error(400, "enlace_ya_usado", reason="invalid_grant") from exc
-        raise _error(400, "sso_rechazado", reason=str(exc)[:80]) from exc
+            _fail("sso_expired", "invalid_grant")
+        _fail(getattr(exc, "code", "link_error"), str(exc))
     except garena_link.GarenaLinkError as exc:
-        logger.warning("SSO link error: %s", str(exc)[:80])
-        if "invalid_grant" in str(exc) or "invalid_grant" in callback:
-            raise _error(400, "enlace_ya_usado", reason="invalid_grant") from exc
-        raise _error(400, "sso_invalido", reason=str(exc)[:80]) from exc
+        logger.warning("SSO link error: %s", str(exc)[:120])
+        _fail(getattr(exc, "code", "link_error"), str(exc))
+    except Exception as exc:
+        logger.exception("SSO link unexpected")
+        _fail("link_error", str(exc)[:120])
+
     if not session.uid:
-        raise _error(502, "sso_sin_uid")
+        _fail("eat_failed", "sso_sin_uid")
     level, region = garena_link.profile_meta(session)
     if level is not None and level < like_pool.min_level():
-        raise _error(422, "nivel_bajo", nivel=level, minimo=like_pool.min_level())
+        _fail(
+            "nivel_bajo",
+            "nivel_insuficiente",
+            nivel=level,
+            minimo=like_pool.min_level(),
+        )
     owner = creds.find_account_by_uid("garena", session.uid)
     if owner is not None and owner["user_id"] != str(auth.user.id):
-        raise _error(409, "cuenta_ya_en_pool", alias=owner["alias"])
+        _fail("cuenta_ya_en_pool", "cuenta_ajena", alias=owner["alias"])
     same_uid = next((item for item in existing if item["uid"] == session.uid), None)
     if same_uid is not None and same_uid.get("status", "activo") == "activo":
-        return {
-            "ok": True,
-            "vinculado": True,
-            "uid": session.uid,
-            "region": region or session.region,
-            "platform": session.platform,
-            "alias": same_uid["alias"],
-            "already": True,
-        }
+        return _finish(
+            {
+                "ok": True,
+                "vinculado": True,
+                "uid": session.uid,
+                "region": region or session.region,
+                "platform": session.platform,
+                "alias": same_uid["alias"],
+                "already": True,
+            },
+            open_id=session.open_id,
+            region_used=region or session.region,
+        )
     if same_uid is not None and not alias:
         alias = same_uid["alias"]
     if not alias:
         alias = session.uid
     same_alias = next((item for item in existing if item["alias"] == alias), None)
     if same_alias is not None and same_alias["uid"] != session.uid:
-        raise _error(409, "alias_ocupado", alias=alias)
+        _fail("alias_ocupado", "alias_de_otra_cuenta", alias=alias)
     creds.put(
         auth.user.id,
         "garena",
@@ -683,15 +807,50 @@ def link_sso(
     )
     if same_uid is not None and same_uid["alias"] != alias:
         creds.delete(auth.user.id, "garena", alias=same_uid["alias"])
-    return {
-        "ok": True,
-        "vinculado": True,
-        "uid": session.uid,
-        "region": region or session.region,
-        "platform": session.platform,
-        "alias": alias,
-        "nivel": level,
-    }
+    return _finish(
+        {
+            "ok": True,
+            "vinculado": True,
+            "uid": session.uid,
+            "region": region or session.region,
+            "platform": session.platform,
+            "alias": alias,
+            "nivel": level,
+        },
+        open_id=session.open_id,
+        region_used=region or session.region,
+    )
+
+
+@router.get("/like/link/diag")
+def link_diag(
+    code: str = "",
+    auth: Auth = Depends(auth_required),
+) -> dict:
+    """Diagnóstico de un intento SSO, sin tokens ni códigos."""
+    identity = garena_link.callback_identity(code)
+    if not identity:
+        raise _error(404, "intento_no_encontrado")
+    sso_attempts.init()
+    row = sso_attempts.get(sso_attempts.digest(identity))
+    if row is None:
+        raise _error(404, "intento_no_encontrado")
+    keys = (
+        "state",
+        "region_used",
+        "error_code",
+        "eat_ttl",
+        "eat_age",
+        "scope",
+        "platform",
+        "main_active_platform",
+        "major_status",
+        "major_len",
+        "major_hex",
+        "created_at",
+        "updated_at",
+    )
+    return {"ok": True, **{key: row.get(key) for key in keys}}
 
 
 @router.post("/like/link/guest")

@@ -3090,13 +3090,12 @@ def sso_start(request: Request) -> RedirectResponse:
     from .guests import sso
     from .wire.garena_link import DEFAULT_REDIRECT, PAGOSTORE_REDIRECT
 
-    # Discountstore canjea el code por un EAT de juego; pagostore solo deja
-    # un code que produce un token de perfil. ``?flow=pagostore`` conserva
-    # el callback web para quien no quiera el salto a la app.
-    if request.query_params.get("flow") == "pagostore":
-        candidates: list[tuple[str, str]] = [(PAGOSTORE_REDIRECT, "web")]
+    # El flujo web deja el code en la barra de direcciones para pegarlo en
+    # GRIID sin abrir Free Fire. ``?flow=app`` usa el esquema de la app.
+    if request.query_params.get("flow") == "app":
+        candidates: list[tuple[str, str]] = [(DEFAULT_REDIRECT, "app")]
     else:
-        candidates = [(DEFAULT_REDIRECT, "app")]
+        candidates = [(PAGOSTORE_REDIRECT, "web")]
     redirect_uri, kind = sso.choose_redirect(candidates)
     return RedirectResponse(
         sso.auth_url(

@@ -361,7 +361,7 @@ def _major_login(
     device_id = _device_id(open_id)
     client_ip = client_ip or login.ob56_client_ip(region)
     classic_error: Exception | None = None
-    for release in ("OB55", "OB54"):
+    for release in ("OB56", "OB55", "OB54"):
         for classic_type, classic_platform in (("1", platform),):
             for marker in (False, True):
                 try:

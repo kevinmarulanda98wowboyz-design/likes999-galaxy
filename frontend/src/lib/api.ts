@@ -817,6 +817,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   major_login_5xx: "Garena rechazó el login de juego (500).",
   major_login_version: "La versión del cliente cambió. Estamos actualizando.",
   region_exhausted: "Ninguna región aceptó la cuenta.",
+  limitelike_no_valido:
+    "El motor no pudo validar la cuenta. Si ya la verificaste antes, pide revisión; no generes otro código.",
   sso_en_proceso: "Ese enlace se está procesando. Espera un momento.",
   url_invalida: "Pega la URL final completa de Garena (debe incluir eat= o code=).",
   alias_invalido: "El nombre de cuenta solo admite letras, números, guion y guion bajo.",

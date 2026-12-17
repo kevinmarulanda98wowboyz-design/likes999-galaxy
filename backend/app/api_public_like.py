@@ -397,6 +397,10 @@ _ERROR_MESSAGES: dict[str, str] = {
     "eat_expired": "Garena tardó demasiado en entregar el token. Reintenta.",
     "scope_missing": "El enlace no trae permiso de juego. Genera uno nuevo.",
     "platform_mismatch": "Esta cuenta ya no inicia sesión con la plataforma vinculada.",
+    "limitelike_no_valido": (
+        "El motor no pudo validar la cuenta. Si ya la verificaste antes, "
+        "pide revisión; no generes otro código."
+    ),
     "major_login_5xx": "Garena rechazó el login de juego (500).",
     "major_login_version": "La versión del cliente cambió. Estamos actualizando.",
     "region_exhausted": "Ninguna región aceptó la cuenta.",
@@ -444,6 +448,7 @@ _LINK_HTTP = {
     "eat_expired": 400,
     "scope_missing": 422,
     "platform_mismatch": 409,
+    "limitelike_no_valido": 409,
     "major_login_5xx": 502,
     "major_login_version": 503,
     "region_exhausted": 502,
@@ -756,6 +761,7 @@ def link_sso(
         return str(found.get("region") or "") if found else ""
 
     engine = garena_link.verify_limitelike(callback)
+    parsed_callback = urllib.parse.urlsplit(str(callback or "").strip())
     if engine is not None:
         uid = str(engine.get("uid") or "").strip()
         region = str(engine.get("region") or default_region or "US").upper()
@@ -771,6 +777,11 @@ def link_sso(
             region=region,
             platform_type="3",
         )
+    elif parsed_callback.hostname in (
+        "api-recompensas-br.pagostore.com",
+        "discstore.kiosgamer.co.id",
+    ):
+        _fail("limitelike_no_valido", "engine_no_valido")
     else:
         try:
             session = garena_link.link_from_callback(

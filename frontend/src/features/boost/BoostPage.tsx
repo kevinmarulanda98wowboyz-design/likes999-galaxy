@@ -95,9 +95,13 @@ function GarenaPoolCard() {
   const state = boostOrderState({ linked, available: availableForTarget, cost, balance, queued });
   const meter = capacityMeter(availableForTarget, activeAccounts);
   const eliteAlias =
-    data?.accounts.find((account) => /activo/i.test(account.status))?.alias ??
-    data?.accounts[0]?.alias ??
-    "";
+    data?.accounts.find((account) => /activo/i.test(account.status))?.alias ?? "";
+  const relinkCount = Math.max(
+    0,
+    data?.cuentas_relink ??
+      data?.accounts.filter((account) => account.status !== "activo").length ??
+      0
+  );
 
   async function vincular() {
     const value = callback.trim();
@@ -122,6 +126,13 @@ function GarenaPoolCard() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function revincular(accountAlias: string) {
+    setAlias(accountAlias);
+    setCallback("");
+    setError("");
+    setShowLink(true);
   }
 
   async function quitar(accountAlias: string) {
@@ -267,30 +278,52 @@ function GarenaPoolCard() {
         </div>
       </div>
 
+      {relinkCount > 0 ? (
+        <p className={styles.hint} data-testid="garena-pool-relink-note">
+          {relinkCount} cuenta(s) del pool requieren revincular. Siguen guardadas,
+          pero Garena rechazó su sesión y no cuentan como capacidad.
+        </p>
+      ) : null}
+
       {data.accounts.length > 0 ? (
         <div className={styles.accountsRow} aria-label="Cuentas vinculadas">
-          {data.accounts.map((account, index) => (
-            <article
-              key={account.alias}
-              className={`${styles.accountCard} ${account.alias === eliteAlias ? styles.elite : ""}`.trim()}
-            >
-              {account.alias === eliteAlias ? <span className={styles.accountFlag}>Principal</span> : null}
-              <span className={styles.accountLabel}>{account.alias || `Cuenta ${index + 1}`}</span>
-              <strong className={styles.accountUid}>UID {account.uid}</strong>
-              <span className={styles.accountMeta}>
-                Nivel {account.nivel ?? "?"} · {account.region || "Región desconocida"}
-              </span>
-              <span className={styles.accountMeta}>{account.status}</span>
-              <button
-                type="button"
-                className={styles.poolRemove}
-                disabled={busy}
-                onClick={() => void quitar(account.alias)}
+          {data.accounts.map((account, index) => {
+            const needsRelink = account.status !== "activo";
+            return (
+              <article
+                key={`${account.alias}:${account.uid}`}
+                className={`${styles.accountCard} ${account.alias === eliteAlias ? styles.elite : ""} ${needsRelink ? styles.accountWarn : ""}`.trim()}
               >
-                Quitar
-              </button>
-            </article>
-          ))}
+                {account.alias === eliteAlias ? <span className={styles.accountFlag}>Principal</span> : null}
+                <span className={styles.accountLabel}>{account.alias || `Cuenta ${index + 1}`}</span>
+                <strong className={styles.accountUid}>UID {account.uid}</strong>
+                <span className={styles.accountMeta}>
+                  Nivel {account.nivel ?? "?"} · {account.region || "Región desconocida"}
+                </span>
+                <span className={styles.accountMeta}>
+                  {needsRelink ? "Requiere revincular" : "Activa"}
+                </span>
+                {needsRelink ? (
+                  <button
+                    type="button"
+                    className={styles.poolRelink}
+                    disabled={busy}
+                    onClick={() => revincular(account.alias)}
+                  >
+                    Revincular
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className={styles.poolRemove}
+                  disabled={busy}
+                  onClick={() => void quitar(account.alias)}
+                >
+                  Quitar
+                </button>
+              </article>
+            );
+          })}
         </div>
       ) : null}
 

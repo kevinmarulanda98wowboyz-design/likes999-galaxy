@@ -382,6 +382,10 @@ _ERROR_MESSAGES: dict[str, str] = {
     "nivel_bajo": "La cuenta no alcanza el nivel mínimo para dar likes.",
     "guest_rechazado": "Garena rechazó la cuenta de invitado.",
     "guest_invalido": "Los datos de la cuenta de invitado no son válidos.",
+    "sso_rechazado": "Garena rechazó el enlace. Pudo caducar o ya usarse; genera uno nuevo.",
+    "sso_invalido": "El enlace de Garena no es válido o ya se usó. Genera uno nuevo.",
+    "sso_no_configurado": "La vinculación con Garena no está configurada.",
+    "sso_sin_uid": "Garena no devolvió el UID de la cuenta.",
     "email_deshabilitado": "El acceso por email está deshabilitado.",
     "google_no_habilitado": "Google no está habilitado en el proveedor.",
     "limite_ip": "Demasiados intentos desde esta conexión. Espera un momento.",
@@ -574,6 +578,17 @@ def like_status(auth: Auth = Depends(auth_required)) -> dict:
     }
 
 
+def _account_rows(creds: UserCreds, user_id: str | int) -> list[dict]:
+    """Todas las cuentas Garena del usuario, incluidas las que requieren relink."""
+    method = getattr(creds, "list_user_accounts_with_status", None)
+    if callable(method):
+        return method(user_id, "garena")
+    return [
+        {**item, "status": "activo", "failures": 0, "last_error": ""}
+        for item in creds.list_user_accounts(user_id, "garena")
+    ]
+
+
 @router.post("/like/link/sso")
 def link_sso(
     body: SsoIn,
@@ -586,8 +601,10 @@ def link_sso(
     except garena_link.GarenaLinkConfigError as exc:
         raise _error(503, "sso_no_configurado", reason=str(exc)[:80]) from exc
     except garena_link.GarenaLinkRejected as exc:
+        logger.warning("SSO link rejected: %s", str(exc)[:80])
         raise _error(400, "sso_rechazado", reason=str(exc)[:80]) from exc
     except garena_link.GarenaLinkError as exc:
+        logger.warning("SSO link error: %s", str(exc)[:80])
         raise _error(400, "sso_invalido", reason=str(exc)[:80]) from exc
     if not session.uid:
         raise _error(502, "sso_sin_uid")
@@ -595,13 +612,13 @@ def link_sso(
     if level is not None and level < like_pool.min_level():
         raise _error(422, "nivel_bajo", nivel=level, minimo=like_pool.min_level())
     creds = _user_creds()
-    alias = str(body.alias or "").strip() or session.uid
+    alias = str(body.alias or "").strip()
     owner = creds.find_account_by_uid("garena", session.uid)
     if owner is not None and owner["user_id"] != str(auth.user.id):
         raise _error(409, "cuenta_ya_en_pool", alias=owner["alias"])
-    existing = creds.list_user_accounts(auth.user.id, "garena")
+    existing = _account_rows(creds, auth.user.id)
     same_uid = next((item for item in existing if item["uid"] == session.uid), None)
-    if same_uid is not None:
+    if same_uid is not None and same_uid.get("status", "activo") == "activo":
         return {
             "ok": True,
             "vinculado": True,
@@ -611,6 +628,10 @@ def link_sso(
             "alias": same_uid["alias"],
             "already": True,
         }
+    if same_uid is not None and not alias:
+        alias = same_uid["alias"]
+    if not alias:
+        alias = session.uid
     same_alias = next((item for item in existing if item["alias"] == alias), None)
     if same_alias is not None and same_alias["uid"] != session.uid:
         raise _error(409, "alias_ocupado", alias=alias)
@@ -623,6 +644,8 @@ def link_sso(
         nivel=level,
         region=region or session.region,
     )
+    if same_uid is not None and same_uid["alias"] != alias:
+        creds.delete(auth.user.id, "garena", alias=same_uid["alias"])
     return {
         "ok": True,
         "vinculado": True,
@@ -646,8 +669,10 @@ def link_guest(
     except garena_link.GarenaLinkConfigError as exc:
         raise _error(503, "sso_no_configurado", reason=str(exc)[:80]) from exc
     except garena_link.GarenaLinkRejected as exc:
+        logger.warning("Guest link rejected: %s", str(exc)[:80])
         raise _error(400, "guest_rechazado", reason=str(exc)[:80]) from exc
     except garena_link.GarenaLinkError as exc:
+        logger.warning("Guest link error: %s", str(exc)[:80])
         raise _error(400, "guest_invalido", reason=str(exc)[:80]) from exc
     if not session.uid:
         raise _error(502, "guest_sin_uid")
@@ -655,13 +680,17 @@ def link_guest(
     if level is not None and level < like_pool.min_level():
         raise _error(422, "nivel_bajo", nivel=level, minimo=like_pool.min_level())
     creds = _user_creds()
-    alias = str(body.alias or "").strip() or f"invitado-{session.uid}"
+    alias = str(body.alias or "").strip()
     owner = creds.find_account_by_uid("garena", session.uid)
     if owner is not None and owner["user_id"] != str(auth.user.id):
         raise _error(409, "cuenta_ya_en_pool", alias=owner["alias"])
-    existing = creds.list_user_accounts(auth.user.id, "garena")
+    existing = _account_rows(creds, auth.user.id)
     same_uid = next((item for item in existing if item["uid"] == session.uid), None)
-    if same_uid is not None and same_uid["alias"] != alias:
+    if same_uid is not None and not alias:
+        alias = same_uid["alias"]
+    if not alias:
+        alias = f"invitado-{session.uid}"
+    if same_uid is not None and same_uid.get("status", "activo") == "activo" and same_uid["alias"] != alias:
         raise _error(409, "cuenta_ya_vinculada", alias=same_uid["alias"])
     same_alias = next((item for item in existing if item["alias"] == alias), None)
     if same_alias is not None and same_alias["uid"] != session.uid:
@@ -675,6 +704,8 @@ def link_guest(
         nivel=level,
         region=region or session.region,
     )
+    if same_uid is not None and same_uid["alias"] != alias:
+        creds.delete(auth.user.id, "garena", alias=same_uid["alias"])
     return {
         "ok": True,
         "vinculado": True,
@@ -697,19 +728,23 @@ def pool_status(auth: Auth = Depends(auth_required)) -> dict:
     first = sessions[0] if sessions else None
     accounts = [
         {
-            "alias": session.alias,
-            "uid": session.uid,
-            "nivel": session.nivel,
-            "region": session.region,
-            "status": "activo",
+            "alias": item["alias"],
+            "uid": item["uid"],
+            "nivel": item["nivel"],
+            "region": item["region"],
+            "status": item["status"],
+            "failures": item.get("failures", 0),
+            "last_error": item.get("last_error", ""),
         }
-        for session in sessions
+        for item in _account_rows(creds, auth.user.id)
     ]
+    relink_user = sum(1 for item in accounts if item["status"] != "activo")
     return {
         "vinculado": bool(sessions),
         "uid": first.uid if first else "",
         "region": first.region if first else "",
         "cuentas_usuario": len(sessions),
+        "cuentas_usuario_relink": relink_user,
         "aliases": [session.alias for session in sessions],
         "accounts": accounts,
         "cost": max(0, int(settings.send_cost_credits)),

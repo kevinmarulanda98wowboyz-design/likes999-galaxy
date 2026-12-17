@@ -968,6 +968,10 @@
   background: linear-gradient(160deg, #14161a 0%, #0c0d10 100%);
 }
 
+.accountCard.accountWarn {
+  border-color: rgba(245, 158, 11, 0.55);
+}
+
 .accountCard.elite {
   border: 1px solid transparent;
   background:
@@ -1017,11 +1021,31 @@
   white-space: nowrap;
 }
 
-.accountCard .poolRemove {
+.accountCard .poolRemove,
+.accountCard .poolRelink {
   align-self: flex-start;
   margin-top: 2px;
   padding: 2px 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--griid-fs-label-sm);
+  font-weight: 700;
+}
+
+.accountCard .poolRemove {
   color: var(--griid-primary-fixed);
+}
+
+.accountCard .poolRelink {
+  color: var(--griid-primary);
+}
+
+.accountCard .poolRemove:disabled,
+.accountCard .poolRelink:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .linkBlock,

@@ -376,6 +376,43 @@ class UserCreds:
                 continue
         return out
 
+    def list_user_accounts_with_status(
+        self, user_id: str | int, provider: str
+    ) -> list[dict]:
+        """Metadatos de todas las cuentas del usuario, incluidas las que
+        necesitan revincular. No descifra ni devuelve tokens."""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT user_id,alias,garena_uid,nivel,region,status,failures,last_error"
+                " FROM wire_user_creds WHERE user_id=? AND provider=? ORDER BY alias",
+                (str(user_id), str(provider)),
+            ).fetchall()
+        return [
+            {
+                "user_id": str(row["user_id"]),
+                "alias": str(row["alias"]),
+                "uid": str(row["garena_uid"] or ""),
+                "nivel": int(row["nivel"]) if row["nivel"] is not None else None,
+                "region": str(row["region"] or "").upper(),
+                "status": str(row["status"]),
+                "failures": int(row["failures"] or 0),
+                "last_error": str(row["last_error"] or ""),
+            }
+            for row in rows
+        ]
+
+    def status_counts(self, provider: str) -> dict[str, int]:
+        """Conteo por estado para mostrar el pool completo sin exponer cuentas."""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT status,COUNT(*) AS n FROM wire_user_creds"
+                " WHERE provider=? GROUP BY status",
+                (str(provider),),
+            ).fetchall()
+        counts = {str(row["status"]): int(row["n"]) for row in rows}
+        counts["total"] = sum(counts.values())
+        return counts
+
     def list_active(self, provider: str) -> list[tuple[str, str]]:
         """Devuelve ``(user_id, valor_descifrado)`` de las cuentas activas."""
         with closing(self._connect()) as db:

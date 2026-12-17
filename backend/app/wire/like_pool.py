@@ -289,9 +289,18 @@ def capacity(
     suspicious = {str(row["uid"]) for row in rows}
     active = [session for session in sessions if session.uid not in suspicious]
     cap = daily_cap()
+    counts: dict[str, int] = {}
+    counter = getattr(vault, "status_counts", None)
+    if callable(counter):
+        try:
+            counts = counter("garena")
+        except Exception:
+            counts = {}
     return {
         "cuentas": len(active),
         "cuentas_activas": len(active),
+        "cuentas_totales": int(counts.get("total", len(sessions))),
+        "cuentas_relink": int(counts.get("needs_relink", 0)),
         "limite_diario": cap,
         "capacidad": len(active) * cap,
         "capacidad_hoy": len(active) * cap,

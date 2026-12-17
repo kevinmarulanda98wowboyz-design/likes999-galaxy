@@ -123,6 +123,24 @@ def test_account_metadata_roundtrip(tmp_path):
     assert account["region"] == "US"
 
 
+def test_status_list_keeps_relink_accounts_visible(tmp_path):
+    db = _creds(tmp_path)
+    db.put(7, "garena", "session-a", alias="a", uid="111", nivel=20, region="US")
+    db.put(7, "garena", "session-b", alias="b", uid="222", nivel=20, region="US")
+    db.mark(7, "garena", STATUS_RELINK, alias="b")
+
+    rows = db.list_user_accounts_with_status(7, "garena")
+    assert [(row["alias"], row["status"]) for row in rows] == [
+        ("a", STATUS_ACTIVE),
+        ("b", STATUS_RELINK),
+    ]
+    assert db.status_counts("garena") == {
+        STATUS_ACTIVE: 1,
+        STATUS_RELINK: 1,
+        "total": 2,
+    }
+
+
 def test_find_account_by_uid_across_users(tmp_path):
     db = _creds(tmp_path)
     db.put(7, "garena", "session-a", alias="a", uid="111", nivel=20, region="US")

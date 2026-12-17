@@ -209,7 +209,7 @@ def _extract_eat(raw: str) -> str:
     match = re.search(r"[?&]eat=([^&#\s]+)", value)
     if match:
         return urllib.parse.unquote(match.group(1)).strip()
-    if re.fullmatch(r"[0-9a-fA-F]{64,}", value):
+    if re.fullmatch(r"[0-9a-fA-F]{128,}", value):
         return value
     return ""
 
@@ -620,7 +620,9 @@ def link_from_callback(
         elif parsed.scheme in ("http", "https") and parsed.netloc:
             redirect = _redirect_from(value)
         else:
-            redirect = sso.redirect_uri()
+            # Un code suelto no conserva de qué callback vino; el flujo web
+            # actual es pagostore. El JSON sigue siendo del esquema de la app.
+            redirect = PAGOSTORE_REDIRECT
     tokens = _exchange_code(code, redirect)
     error = str(tokens.get("error") or "").strip()
     if error == "invalid_grant":

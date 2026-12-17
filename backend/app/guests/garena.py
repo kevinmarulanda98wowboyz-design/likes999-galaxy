@@ -548,6 +548,7 @@ class GarenaClient:
         ob56_host: str | None = None,
         device_id: str = "",
         client_ip: str = "",
+        classic_marker: bool = False,
     ) -> "login.LoginSession":
         """MajorLogin: cambia ``login_token`` por un JWT de sesión.
 
@@ -606,7 +607,7 @@ class GarenaClient:
                 login_token=login_token,
                 open_id_type=type_value,
                 platform_type=platform_value,
-                include_platform_marker=False,
+                include_platform_marker=classic_marker,
             )
             url = f"{ep.host.rstrip('/')}{ep.path}"
             method = ep.method.upper()

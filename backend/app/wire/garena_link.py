@@ -363,24 +363,29 @@ def _major_login(
     classic_error: Exception | None = None
     for release in ("OB54",):
         for classic_type, classic_platform in (("1", platform),):
-            try:
-                return client.major_login(
-                    open_id=open_id,
-                    login_token=access,
-                    access_token=access,
-                    open_id_type=classic_type,
-                    platform_type=classic_platform,
-                    device_id=device_id,
-                    client_ip=client_ip,
-                    ob56_version=release,
-                )
-            except login.LoginTransientError as exc:
-                classic_error = exc
-                if (
-                    "BR_LOGIN_VERSION_NOT_ALLOW" not in str(exc)
-                    and "HTTP 500" not in str(exc)
-                ):
-                    raise
+            for marker in (False, True):
+                try:
+                    return client.major_login(
+                        open_id=open_id,
+                        login_token=access,
+                        access_token=access,
+                        open_id_type=classic_type,
+                        platform_type=classic_platform,
+                        device_id=device_id,
+                        client_ip=client_ip,
+                        ob56_version=release,
+                        classic_marker=marker,
+                    )
+                except login.LoginTransientError as exc:
+                    classic_error = exc
+                    detail = str(exc)
+                    retryable = (
+                        "HTTP 500" in detail
+                        or "BR_LOGIN_VERSION_NOT_ALLOW" in detail
+                        or ("HTTP 400" in detail and "invalid request body" in detail)
+                    )
+                    if not retryable:
+                        raise
     if classic_error is None:
         raise login.LoginTransientError("MajorLogin clásico sin respuesta")
     logger.warning(

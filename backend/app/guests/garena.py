@@ -606,19 +606,25 @@ class GarenaClient:
                 login_token=login_token,
                 open_id_type=type_value,
                 platform_type=platform_value,
+                include_platform_marker=False,
             )
-            values = {
-                "open_id": str(open_id),
-                "open_id_type": type_value,
-                "login_token": str(login_token),
-                login.PLATFORM_MARKER: platform_value,
-                "origin_platform_type": platform_value,
-                "access_token": access_token or login_token,
-            }
             url = f"{ep.host.rstrip('/')}{ep.path}"
             method = ep.method.upper()
-            headers = dict(render_template(ep.headers, values))
-            headers.setdefault("Content-Type", "application/octet-stream")
+            headers = {
+                "Host": ep.host.split("://", 1)[-1],
+                "Accept": "*/*",
+                "Accept-Encoding": "gzip",
+                "Content-Type": "application/octet-stream",
+                "Authorization": "Bearer",
+                "ReleaseVersion": ob56_version or "OB54",
+                "User-Agent": (
+                    "Dalvik/2.1.0 (Linux; U; Android 13; "
+                    "A063 Build/TKQ1.221220.001)"
+                ),
+                "X-GA": "v1 1",
+                "X-GA-SV": str(int(time.time())),
+                "X-Unity-Version": "2018.4.11f1",
+            }
 
         import httpx
 

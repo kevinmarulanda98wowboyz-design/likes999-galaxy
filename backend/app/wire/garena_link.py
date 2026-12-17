@@ -360,84 +360,97 @@ def _major_login(
     """MajorLogin clásico y, si Garena exige OB56, el payload completo."""
     device_id = _device_id(open_id)
     client_ip = client_ip or login.ob56_client_ip(region)
-    try:
-        return client.major_login(
-            open_id=open_id,
-            login_token=access,
-            access_token=access,
-            open_id_type=str(open_id_type or "1"),
-            platform_type=platform,
-            device_id=device_id,
-            client_ip=client_ip,
-        )
-    except login.LoginTransientError as exc:
-        if (
-            "BR_LOGIN_VERSION_NOT_ALLOW" not in str(exc)
-            and "HTTP 500" not in str(exc)
+    classic_error: Exception | None = None
+    for release in login.CLASSIC_RELEASES:
+        for classic_type, classic_platform in (
+            ("4", "4"),
+            ("4", platform),
+            ("3", platform),
+            ("1", platform),
         ):
-            raise
-        logger.warning(
-            "MajorLogin exige OB56; reintentando region=%s sign=%s version=%s",
-            region,
-            ob56_sign or "local",
+            try:
+                return client.major_login(
+                    open_id=open_id,
+                    login_token=access,
+                    access_token=access,
+                    open_id_type=classic_type,
+                    platform_type=classic_platform,
+                    device_id=device_id,
+                    client_ip=client_ip,
+                    ob56_version=release,
+                )
+            except login.LoginTransientError as exc:
+                classic_error = exc
+                if (
+                    "BR_LOGIN_VERSION_NOT_ALLOW" not in str(exc)
+                    and "HTTP 500" not in str(exc)
+                ):
+                    raise
+    if classic_error is None:
+        raise login.LoginTransientError("MajorLogin clásico sin respuesta")
+    logger.warning(
+        "MajorLogin clásico falló; reintentando OB56 region=%s sign=%s version=%s",
+        region,
+        ob56_sign or "local",
+        ob56_version or login.OB56_VERSION,
+    )
+    exc = classic_error
+    local_sign = login.OB56_SIGNS.get(region.upper(), login.OB56_SIGNS["US"])
+    signs = ob56_signs or ([ob56_sign] if ob56_sign else [local_sign])
+    if local_sign not in signs:
+        signs.append(local_sign)
+    versions = [
+        (
             ob56_version or login.OB56_VERSION,
-        )
-        local_sign = login.OB56_SIGNS.get(region.upper(), login.OB56_SIGNS["US"])
-        signs = ob56_signs or ([ob56_sign] if ob56_sign else [local_sign])
-        if local_sign not in signs:
-            signs.append(local_sign)
-        versions = [
-            (
-                ob56_version or login.OB56_VERSION,
-                ob56_version_code or login.OB56_VERSION_CODE,
-            ),
-            ("1.135.21", "2019121229"),
-        ]
-        seen: set[tuple[str, str]] = set()
-        last = exc
-        attempt = 0
-        for version, code in versions:
-            if (version, code) in seen:
-                continue
-            seen.add((version, code))
-            for sign in signs[:2]:
-                for _ in range(1):
-                    # Un device nuevo por intento: Garena rechaza combinaciones
-                    # repetidas con 500 y acepta otras del mismo payload.
-                    device = (
-                        device_id if attempt == 0 else f"Google|{uuid.uuid4()}"
-                    )
-                    ips = [client_ip] if client_ip else []
-                    for candidate_ip in ("", login.ob56_client_ip(region, attempt)):
-                        if candidate_ip not in ips:
-                            ips.append(candidate_ip)
-                    for ip in ips:
-                        try:
-                            return client.major_login(
-                                open_id=open_id,
-                                login_token=access,
-                                access_token=access,
-                                open_id_type=(
-                                    open_id_type
-                                    or (platform if attempt % 2 == 0 else "1")
-                                ),
-                                platform_type=platform,
-                                ob56=True,
-                                region=region,
-                                ob56_sign=sign,
-                                ob56_version=version,
-                                ob56_version_code=code,
-                                ob56_host=ob56_host or None,
-                                device_id=device,
-                                client_ip=ip,
-                            )
-                        except login.LoginTransientError as variant_exc:
-                            last = variant_exc
-                            if "HTTP 500" not in str(variant_exc):
-                                raise
-                        finally:
-                            attempt += 1
-        raise last
+            ob56_version_code or login.OB56_VERSION_CODE,
+        ),
+        ("1.135.21", "2019121229"),
+    ]
+    seen: set[tuple[str, str]] = set()
+    last = exc
+    attempt = 0
+    for version, code in versions:
+        if (version, code) in seen:
+            continue
+        seen.add((version, code))
+        for sign in signs[:2]:
+            for _ in range(1):
+                # Un device nuevo por intento: Garena rechaza combinaciones
+                # repetidas con 500 y acepta otras del mismo payload.
+                device = (
+                    device_id if attempt == 0 else f"Google|{uuid.uuid4()}"
+                )
+                ips = [client_ip] if client_ip else []
+                for candidate_ip in ("", login.ob56_client_ip(region, attempt)):
+                    if candidate_ip not in ips:
+                        ips.append(candidate_ip)
+                for ip in ips:
+                    try:
+                        return client.major_login(
+                            open_id=open_id,
+                            login_token=access,
+                            access_token=access,
+                            open_id_type=(
+                                open_id_type
+                                or (platform if attempt % 2 == 0 else "1")
+                            ),
+                            platform_type=platform,
+                            ob56=True,
+                            region=region,
+                            ob56_sign=sign,
+                            ob56_version=version,
+                            ob56_version_code=code,
+                            ob56_host=ob56_host or None,
+                            device_id=device,
+                            client_ip=ip,
+                        )
+                    except login.LoginTransientError as variant_exc:
+                        last = variant_exc
+                        if "HTTP 500" not in str(variant_exc):
+                            raise
+                    finally:
+                        attempt += 1
+    raise last
 
 
 def _login_with_token(

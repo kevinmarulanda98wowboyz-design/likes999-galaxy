@@ -69,19 +69,26 @@ def encode_login_payload(
     login_token: str,
     open_id_type: str = PLATFORM_VALUE,
     platform_type: str | None = None,
+    *,
+    include_platform_marker: bool = True,
 ) -> bytes:
-    """Wire exacto de MajorLogin: campos 22, 23, 29, 77 y 99."""
+    """Wire de MajorLogin: 22/23/29/99 y, en variantes viejas, 77."""
     platform = str(platform_type or PLATFORM_VALUE)
-    return b"".join(
-        [
-            _field_bytes(22, open_id),
-            _field_bytes(23, open_id_type),
-            _field_bytes(29, login_token),
-            _field_bytes(77, platform),
-            _field_bytes(99, platform),
-        ]
-    )
+    fields = [
+        _field_bytes(22, open_id),
+        _field_bytes(23, open_id_type),
+        _field_bytes(29, login_token),
+    ]
+    if include_platform_marker:
+        fields.append(_field_bytes(77, platform))
+    fields.append(_field_bytes(99, platform))
+    return b"".join(fields)
 
+
+#: Claves del cliente de juego (ffapis settings.json). No son las del like.
+LOGIN_KEY = b"Yg&tc%DEuh6%Zc^8"
+LOGIN_IV = b"6oyZDr22E3ychjM%"
+CLASSIC_RELEASES = ("OB54", "OB56")
 
 OB56_RELEASE = "OB56"
 OB56_VERSION = "1.135.1"
@@ -306,17 +313,22 @@ def build_login_request(
     login_token: str,
     open_id_type: str = PLATFORM_VALUE,
     platform_type: str | None = None,
+    *,
+    key: bytes | None = None,
+    iv: bytes | None = None,
+    include_platform_marker: bool = True,
 ) -> bytes:
     from . import cipher
 
-    key = cipher.main_key()
-    iv = cipher.main_iv()
-    if key is None or iv is None:
-        raise LoginConfigError(
-            f"Faltan {KEY_ENV}/{IV_ENV} o tienen longitud invalida"
-        )
-    payload = encode_login_payload(open_id, login_token, open_id_type, platform_type)
-    # ``cuerpo: cifrado``: protobuf -> PKCS7 -> AES-CBC, igual que el like.
+    key = key or LOGIN_KEY
+    iv = iv or LOGIN_IV
+    payload = encode_login_payload(
+        open_id,
+        login_token,
+        open_id_type,
+        platform_type,
+        include_platform_marker=include_platform_marker,
+    )
     return cipher.encrypt_cbc(payload, key, iv)
 
 
@@ -334,12 +346,8 @@ def build_login_request_ob56(
 ) -> bytes:
     from . import cipher
 
-    key = cipher.main_key()
-    iv = cipher.main_iv()
-    if key is None or iv is None:
-        raise LoginConfigError(
-            f"Faltan {KEY_ENV}/{IV_ENV} o tienen longitud invalida"
-        )
+    key = LOGIN_KEY
+    iv = LOGIN_IV
     payload = encode_login_payload_ob56(
         open_id,
         login_token,

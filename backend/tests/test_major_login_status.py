@@ -148,6 +148,7 @@ def test_ob56_usa_host_headers_y_payload_completo():
         seen["release"] = request.headers.get("ReleaseVersion")
         seen["unity"] = request.headers.get("X-Unity-Version")
         seen["ua"] = request.headers.get("User-Agent")
+        seen["ct"] = request.headers.get("Content-Type")
         seen["plain"] = cipher.decrypt_cbc(
             request.content, cipher.main_key(), cipher.main_iv()
         )
@@ -156,7 +157,12 @@ def test_ob56_usa_host_headers_y_payload_completo():
         )
 
     ses = _client(handler).major_login(
-        open_id="1", login_token="t", platform_type="3", ob56=True, region="SAC"
+        open_id="1",
+        login_token="t",
+        platform_type="3",
+        ob56=True,
+        region="SAC",
+        device_id="Google|fixed-device",
     )
     assert ses.token == JWT
     assert seen["url"] == "https://loginbp.ppmainecoonghj.com/MajorLogin"
@@ -164,6 +170,8 @@ def test_ob56_usa_host_headers_y_payload_completo():
     assert seen["release"] == "OB56"
     assert seen["unity"] == "2018.4.12f1"
     assert "UnityPlayer/2018.4.12f1" in seen["ua"]
+    assert seen["ct"] == "application/octet-stream"
+    assert b"Google|fixed-device" in seen["plain"]
     assert b"1.135.1" in seen["plain"]
     assert b"2019121489" in seen["plain"]
     assert b"SAC" in seen["plain"]

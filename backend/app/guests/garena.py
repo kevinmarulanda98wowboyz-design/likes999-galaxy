@@ -567,6 +567,7 @@ class GarenaClient:
                 region=region,
             )
             url = f"{login.OB56_HOST}/MajorLogin"
+            method = "POST"
             headers = {
                 "Host": "loginbp.ppmainecoonghj.com",
                 "Accept": "*/*",
@@ -604,6 +605,7 @@ class GarenaClient:
                 "access_token": access_token or login_token,
             }
             url = f"{ep.host.rstrip('/')}{ep.path}"
+            method = ep.method.upper()
             headers = dict(render_template(ep.headers, values))
             headers.setdefault("Content-Type", "application/octet-stream")
 
@@ -616,7 +618,7 @@ class GarenaClient:
                     timeout=self._timeout, transport=self._transport
                 ) as client:
                     response = client.request(
-                        ep.method.upper(), url, headers=headers, content=body
+                        method, url, headers=headers, content=body
                     )
             except (httpx.TimeoutException, httpx.TransportError) as exc:
                 if attempt < self._retries:

@@ -135,3 +135,35 @@ def test_open_id_type_configurable():
 
     _client(handler).major_login(open_id="1", login_token="t", open_id_type="1")
     assert b"\xba\x01\x01\x31" in seen["plain"]
+
+
+def test_ob56_usa_host_headers_y_payload_completo():
+    from app.guests import cipher
+
+    seen = {}
+
+    def handler(request):
+        seen["url"] = str(request.url)
+        seen["method"] = request.method
+        seen["release"] = request.headers.get("ReleaseVersion")
+        seen["unity"] = request.headers.get("X-Unity-Version")
+        seen["ua"] = request.headers.get("User-Agent")
+        seen["plain"] = cipher.decrypt_cbc(
+            request.content, cipher.main_key(), cipher.main_iv()
+        )
+        return httpx.Response(
+            200, content=login_pb2.LoginRes(token=JWT).SerializeToString()
+        )
+
+    ses = _client(handler).major_login(
+        open_id="1", login_token="t", platform_type="3", ob56=True, region="SAC"
+    )
+    assert ses.token == JWT
+    assert seen["url"] == "https://loginbp.ppmainecoonghj.com/MajorLogin"
+    assert seen["method"] == "POST"
+    assert seen["release"] == "OB56"
+    assert seen["unity"] == "2018.4.12f1"
+    assert "UnityPlayer/2018.4.12f1" in seen["ua"]
+    assert b"1.135.21" in seen["plain"]
+    assert b"2019121229" in seen["plain"]
+    assert b"SAC" in seen["plain"]

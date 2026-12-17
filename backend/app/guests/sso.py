@@ -133,6 +133,43 @@ def auth_url(
     return f"{base}{'&' if '?' in base else '?'}{query}"
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def choose_redirect(
+    candidates: Sequence[tuple[str, str]], *, timeout: float = 3.0
+) -> tuple[str, str]:
+    """Devuelve el primer ``(redirect_uri, kind)`` que Garena no rechaza.
+
+    El sondeo es de solo lectura y no consume ningún code. Si Garena responde
+    con un error de redirect, se prueba el siguiente candidato.
+    """
+    opener = urllib.request.build_opener(_NoRedirect)
+    for uri, kind in candidates:
+        url = auth_url("", redirect_uri=uri, json_mode=(kind == "app"))
+        request = urllib.request.Request(
+            url, headers={"User-Agent": "GarenaMSDK/4.0.19P9(Android 13;en;US;)"}
+        )
+        try:
+            with opener.open(request, timeout=timeout) as response:
+                status = int(getattr(response, "status", 0) or 0)
+                body = response.read(4096).decode("utf-8", "replace").lower()
+        except urllib.error.HTTPError as exc:
+            status = int(exc.code)
+            body = (exc.read(4096) if exc.fp else b"").decode(
+                "utf-8", "replace"
+            ).lower()
+        except (OSError, ValueError):
+            continue
+        if status in (301, 302, 303, 307, 308):
+            return uri, kind
+        if "invalid_redirect" not in body and "invalid redirect" not in body:
+            return uri, kind
+    return candidates[-1]
+
+
 def extract_code(pegado: str) -> str:
     """Extract ``code`` from a URL, fragment, raw query or JSON body.
 
@@ -169,6 +206,8 @@ def extract_code(pegado: str) -> str:
         code = urllib.parse.unquote(match.group(1)).strip()
         if code:
             return code
+    if re.fullmatch(r"[A-Za-z0-9._~-]{8,}", raw):
+        return raw
     raise ValueError("la URL no trae code=")
 
 

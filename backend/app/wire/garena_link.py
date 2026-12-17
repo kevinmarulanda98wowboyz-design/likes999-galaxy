@@ -194,6 +194,15 @@ def _exchange_code(code: str, redirect: str) -> dict:
 def _extract_eat(raw: str) -> str:
     """Devuelve el EAT de una URL de discstore o de un token pegado."""
     value = str(raw or "").strip()
+    if value.startswith("{"):
+        try:
+            data = json.loads(value)
+        except (TypeError, ValueError):
+            data = None
+        if isinstance(data, dict):
+            eat = str(data.get("eat") or "").strip()
+            if eat:
+                return eat
     match = re.search(r"[?&]eat=([^&#\s]+)", value)
     if match:
         return urllib.parse.unquote(match.group(1)).strip()
@@ -571,6 +580,7 @@ def link_from_callback(
     default_region: str = "",
     region_lookup: Callable[[str], str] | None = None,
     uid_region_lookup: Callable[[str], str] | None = None,
+    redirect_override: str | None = None,
 ) -> GarenaSession:
     """Canjea el callback pegado por el usuario y devuelve la sesión de juego."""
     value = str(raw or "").strip()
@@ -592,10 +602,11 @@ def link_from_callback(
             code = sso.extract_code(value)
         except ValueError as exc:
             raise LinkFailure("sso_missing", "code_ausente") from exc
-        # El login universal usa un redirect fijo (relay de Garena); el code
-        # pegado ya viene de vuelta a nuestro callback y no conserva la query
-        # original, así que el canje debe repetir el redirect configurado.
-        if value.startswith("gop100067://"):
+        # El login universal usa un redirect fijo; el code pegado no conserva
+        # la query original, así que el canje repite el redirect configurado.
+        if redirect_override:
+            redirect = redirect_override
+        elif value.startswith("gop100067://"):
             redirect = _redirect_from(value)
         elif value.startswith("{"):
             # ``format=json`` no conserva la query original; el code pertenece

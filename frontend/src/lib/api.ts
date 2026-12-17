@@ -1362,7 +1362,7 @@ export const api = {
     ),
   garenaPoolStatus: () =>
     apiRequest<GarenaPoolStatus>("/api/v1/public/like/pool/status", { root: true }),
-  garenaPoolLink: (url: string, alias = "") =>
+  garenaPoolLink: (url: string, alias = "", redirect = "") =>
     apiRequest<{
       ok: boolean;
       vinculado: boolean;
@@ -1372,7 +1372,14 @@ export const api = {
       nivel: number | null;
     }>(
       "/api/v1/public/like/link/sso",
-      { ...json(alias ? { url, alias } : { url }), root: true }
+      {
+        ...json({
+          url,
+          ...(alias ? { alias } : {}),
+          ...(redirect ? { redirect } : {})
+        }),
+        root: true
+      }
     ),
   garenaPoolGuest: (body: { uid: string; password: string; alias?: string }) =>
     apiRequest<{

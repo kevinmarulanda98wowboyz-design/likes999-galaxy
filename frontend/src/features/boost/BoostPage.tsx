@@ -21,6 +21,7 @@ import {
   formatBoostNumber
 } from "./boostMath";
 import { LikesReceiptCard, LikesSendingCard } from "./LikesReceiptCard";
+import { extractCode } from "./ssoCode";
 
 function errorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
@@ -39,6 +40,7 @@ function GarenaPoolCard() {
     retry: false
   });
   const [callback, setCallback] = useState("");
+  const [pendingRedirect, setPendingRedirect] = useState("");
   const [alias, setAlias] = useState("");
   const [uid, setUid] = useState("");
   const [busy, setBusy] = useState(false);
@@ -56,6 +58,37 @@ function GarenaPoolCard() {
     if (!sending && !receipt) return;
     feedbackRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [sending, receipt?.order.order_id]);
+
+  useEffect(() => {
+    let raw = "";
+    try {
+      raw = window.localStorage.getItem("sso:pending") ?? "";
+    } catch {
+      return;
+    }
+    if (!raw) return;
+    try {
+      const pending = JSON.parse(raw) as {
+        code?: unknown;
+        redirect?: unknown;
+        at?: unknown;
+      };
+      const code = typeof pending.code === "string" ? pending.code.trim() : "";
+      const at = typeof pending.at === "number" ? pending.at : 0;
+      if (!code || Date.now() - at > 10 * 60_000) {
+        window.localStorage.removeItem("sso:pending");
+        return;
+      }
+      setCallback(code);
+      setPendingRedirect(
+        typeof pending.redirect === "string" ? pending.redirect : ""
+      );
+      setShowLink(true);
+      window.localStorage.removeItem("sso:pending");
+    } catch {
+      window.localStorage.removeItem("sso:pending");
+    }
+  }, []);
 
   useEffect(() => {
     if (!receipt) return;
@@ -107,16 +140,21 @@ function GarenaPoolCard() {
   async function vincular() {
     if (busyRef.current) return;
     const value = callback.trim();
-    if (value.length < 10 || !/(eat|code|access_token)=/.test(value)) {
-      setError("Pega la URL final completa de Garena (debe incluir eat= o code=).");
+    if (!extractCode(value)) {
+      setError("Pega el enlace, el JSON o solo el code de Garena.");
       return;
     }
     busyRef.current = true;
     setBusy(true);
     setError("");
     try {
-      const result = await api.garenaPoolLink(value, alias.trim());
+      const result = await api.garenaPoolLink(
+        value,
+        alias.trim(),
+        pendingRedirect
+      );
       setCallback("");
+      setPendingRedirect("");
       setAlias("");
       setShowLink(false);
       await queryClient.invalidateQueries({ queryKey: ["garena-pool-status"] });
@@ -135,6 +173,7 @@ function GarenaPoolCard() {
   function revincular(accountAlias: string) {
     setAlias(accountAlias);
     setCallback("");
+    setPendingRedirect("");
     setError("");
     setShowLink(true);
   }
@@ -344,8 +383,8 @@ function GarenaPoolCard() {
               e inicia con Garena, Facebook o Google.
             </li>
             <li>
-              Cuando llegues a la página final de Garena, copia la URL completa
-              o el JSON con el <code>code</code> y vuelve aquí.
+              Cuando llegues a la página final de Garena, copia el enlace, el
+              JSON o solo el <code>code</code> y vuelve aquí.
             </li>
             <li>Listo: tu cuenta queda conectada y suma al pool.</li>
           </ol>
@@ -362,12 +401,12 @@ function GarenaPoolCard() {
             />
           </label>
           <label className={styles.field}>
-            <span>URL final de Garena</span>
+            <span>Enlace, JSON o code de Garena</span>
             <input
               className={`${styles.input} ${styles.boostInput}`}
               autoComplete="off"
               spellCheck={false}
-              placeholder="Pega la URL final con eat=..."
+              placeholder="Pega el enlace, el JSON o solo el code"
               value={callback}
               onChange={(event) => setCallback(event.target.value)}
             />

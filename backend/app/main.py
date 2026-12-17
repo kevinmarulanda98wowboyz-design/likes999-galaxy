@@ -3080,19 +3080,89 @@ def public_profile_page(
 
 
 @app.get("/sso/start")
-def sso_start() -> RedirectResponse:
+def sso_start(request: Request) -> RedirectResponse:
     """Login del cliente de juego, no del portal de recompensas.
 
-    ``gop100067://auth/`` es el redirect registrado para el app 100067 y
-    ``format=json`` deja el code en el cuerpo para copiarlo. El callback de
-    recompensas devolvía un EAT con scope de perfil y MajorLogin lo rechazaba.
+    Se intenta primero un redirect web propio: si Garena lo acepta, el code
+    llega a ``/sso/done`` y no hay que copiar nada. Si no, se usa el esquema
+    registrado ``gop100067://auth/`` con ``format=json`` como respaldo.
     """
     from .guests import sso
     from .wire.garena_link import DEFAULT_REDIRECT
 
+    candidates: list[tuple[str, str]] = []
+    base = settings.google_redirect_base
+    if base and request.query_params.get("flow") != "app":
+        candidates.append((f"{base}/sso/done", "web"))
+    candidates.append((DEFAULT_REDIRECT, "app"))
+    redirect_uri, kind = sso.choose_redirect(candidates)
     return RedirectResponse(
-        sso.auth_url("", redirect_uri=DEFAULT_REDIRECT, json_mode=True),
+        sso.auth_url(
+            "",
+            redirect_uri=redirect_uri,
+            json_mode=(kind == "app"),
+        ),
         status_code=302,
+    )
+
+
+@app.get("/sso/done", response_class=HTMLResponse)
+def sso_done(request: Request) -> HTMLResponse:
+    """Recibe el code del redirect web y lo deja listo para Potenciar cuenta.
+
+    No canjea el code ni navega a la app: lo guarda en ``localStorage`` para
+    que la pestaña de GRIID lo recoja. Así el diálogo "Abrir Free Fire" no
+    puede quedarse con el único code.
+    """
+    nonce = getattr(request.state, "csp_nonce", "")
+    return HTMLResponse(
+        f"""<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Garena autorizado · GRIID</title>
+<style>
+body{{margin:0;background:#0b0b0d;color:#f5f1e8;font:16px/1.5 system-ui,sans-serif}}
+main{{max-width:32rem;margin:12vh auto;padding:1.5rem}}
+h1{{font-size:1.35rem;margin:0 0 .75rem}}
+code{{display:block;overflow-wrap:anywhere;background:#1a1a20;border-radius:.6rem;padding:.8rem;margin:1rem 0}}
+a{{color:#f3c969}}
+</style>
+</head>
+<body>
+<main>
+<h1>Garena autorizó la cuenta</h1>
+<p id="msg">Vuelve a GRIID; el código ya está guardado en este navegador.</p>
+<code id="box">Esperando el código…</code>
+<p><a href="/v2/perfil/potenciador">Volver a Potenciar cuenta</a></p>
+</main>
+<script nonce="{nonce}">
+(function () {{
+  const params = new URLSearchParams(
+    location.search || location.hash.replace(/^#/, "")
+  );
+  const code = params.get("code") || "";
+  if (!code) {{
+    document.getElementById("msg").textContent =
+      "No llegó ningún código. Genera un enlace nuevo desde Potenciar cuenta.";
+    return;
+  }}
+  try {{
+    localStorage.setItem("sso:pending", JSON.stringify({{
+      code: code,
+      redirect: location.origin + "/sso/done",
+      at: Date.now()
+    }}));
+  }} catch (e) {{}}
+  navigator.clipboard?.writeText(code).catch(function () {{}});
+  document.getElementById("box").textContent = code;
+  document.getElementById("msg").textContent =
+    "Código guardado. Vuelve a GRIID y pulsa Vincular cuenta.";
+}})();
+</script>
+</body>
+</html>"""
     )
 
 

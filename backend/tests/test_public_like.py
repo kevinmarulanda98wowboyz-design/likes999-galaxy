@@ -749,3 +749,18 @@ def test_sso_link_replays_the_first_result_without_second_garena_call(
     assert second.status_code == 200, second.text
     assert second.json()["replay"] is True
     assert calls == ["call"]
+
+
+def test_sso_done_page_hands_the_code_to_local_storage(client):
+    response = client.get("/sso/done?code=abc123")
+    assert response.status_code == 200
+    assert 'localStorage.setItem("sso:pending"' in response.text
+    assert "sso:pending" in response.text
+    assert "nonce-" in response.headers["content-security-policy"]
+
+
+def test_sso_start_uses_the_registered_app_scheme_without_a_public_base(client):
+    response = client.get("/sso/start", follow_redirects=False)
+    assert response.status_code == 302
+    assert "redirect_uri=gop100067%3A%2F%2Fauth%2F" in response.headers["location"]
+    assert "format=json" in response.headers["location"]

@@ -21,6 +21,7 @@ import os
 import re
 import threading
 import time
+import urllib.parse
 from contextlib import nullcontext
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
@@ -71,6 +72,7 @@ class LinkIn(BaseModel):
 class SsoIn(BaseModel):
     url: str = Field(default="", max_length=16384)
     alias: str = Field(default="", max_length=64)
+    redirect: str = Field(default="", max_length=512)
 
 
 class PoolOrderIn(BaseModel):
@@ -646,6 +648,13 @@ def _clean_alias(value: str) -> str:
     return re.sub(r"[^A-Za-z0-9_-]", "", str(value or "").strip())[:64]
 
 
+def _allowed_sso_redirect(value: str) -> bool:
+    if value == garena_link.DEFAULT_REDIRECT:
+        return True
+    parsed = urllib.parse.urlsplit(value)
+    return parsed.scheme == "https" and parsed.path.rstrip("/") == "/sso/done"
+
+
 @router.post("/like/link/sso")
 def link_sso(
     body: SsoIn,
@@ -659,6 +668,9 @@ def link_sso(
     alias = _clean_alias(body.alias)
     if body.alias and not alias:
         raise _error(422, "alias_invalido")
+    redirect = str(body.redirect or "").strip()
+    if redirect and not _allowed_sso_redirect(redirect):
+        raise _error(422, "redirect_invalido")
 
     identity = garena_link.callback_identity(callback)
     if not identity:
@@ -743,6 +755,7 @@ def link_sso(
             default_region=default_region,
             region_lookup=_saved_region,
             uid_region_lookup=_uid_region,
+            redirect_override=redirect or None,
         )
     except garena_link.GarenaLinkConfigError as exc:
         _fail("sso_no_configurado", str(exc))

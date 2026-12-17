@@ -187,3 +187,32 @@ def test_json_code_uses_the_game_redirect(monkeypatch):
     monkeypatch.setattr(garena_link, "_post_form", post)
     garena_link.link_from_callback('{"code":"json-code"}')
     assert calls[0][1]["redirect_uri"] == "gop100067://auth/"
+
+
+def test_raw_code_is_accepted(monkeypatch):
+    calls: list[tuple[str, dict]] = []
+
+    def post(url, form, headers=None):
+        calls.append((url, form))
+        return {"access_token": "access", "open_id": "open", "platform": "3"}
+
+    _fake_login(monkeypatch)
+    monkeypatch.setattr(garena_link, "_post_form", post)
+    garena_link.link_from_callback("abcdefghijk")
+    assert calls[0][1]["code"] == "abcdefghijk"
+
+
+def test_redirect_override_wins_for_json(monkeypatch):
+    calls: list[tuple[str, dict]] = []
+
+    def post(url, form, headers=None):
+        calls.append((url, form))
+        return {"access_token": "access", "open_id": "open", "platform": "3"}
+
+    _fake_login(monkeypatch)
+    monkeypatch.setattr(garena_link, "_post_form", post)
+    garena_link.link_from_callback(
+        '{"code":"json-code"}',
+        redirect_override="https://griid.online/sso/done",
+    )
+    assert calls[0][1]["redirect_uri"] == "https://griid.online/sso/done"

@@ -806,7 +806,10 @@ const ERROR_MESSAGES: Record<string, string> = {
   sso_rechazado: "Garena rechazó el enlace. Pudo caducar o ya usarse; genera uno nuevo.",
   sso_invalido: "El enlace de Garena no es válido o ya se usó. Genera uno nuevo.",
   sso_no_configurado: "La vinculación con Garena no está configurada.",
-  sso_sin_uid: "Garena no devolvió el UID de la cuenta."
+  sso_sin_uid: "Garena no devolvió el UID de la cuenta.",
+  url_invalida: "Pega la URL final completa de Garena (debe incluir eat= o code=).",
+  alias_invalido: "El nombre de cuenta solo admite letras, números, guion y guion bajo.",
+  datos_invalidos: "Revisa los datos del formulario."
 };
 
 export class ApiError extends Error {
@@ -916,13 +919,25 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
       message?: string;
     } | null;
     const detail = body?.detail;
+    const detailList = Array.isArray(detail)
+      ? (detail as Array<{ msg?: string }>)
+      : [];
     const detailCode =
-      typeof detail === "object" ? detail?.code || detail?.error || "" : "";
+      detail && !Array.isArray(detail) && typeof detail === "object"
+        ? detail.code || detail.error || ""
+        : "";
     const code = detailCode || "error";
     const friendly = detailCode ? ERROR_MESSAGES[detailCode] : "";
+    const validation = detailList[0]?.msg || "";
     const message =
-      (typeof detail === "object" ? detail?.message : detail) ||
+      (detail && !Array.isArray(detail) && typeof detail === "object"
+        ? detail.message
+        : typeof detail === "string"
+          ? detail
+          : "") ||
       friendly ||
+      validation ||
+      (detailList.length ? ERROR_MESSAGES.datos_invalidos : "") ||
       body?.message ||
       `HTTP ${status}`;
     if (status === 401 && !path.startsWith("/admin/")) {

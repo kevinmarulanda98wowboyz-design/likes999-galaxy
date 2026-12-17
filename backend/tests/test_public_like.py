@@ -698,3 +698,12 @@ def test_pool_order_reports_insufficient_balance_with_a_message(client, monkeypa
     detail = response.json()["detail"]
     assert detail["error"] == "creditos_insuficientes"
     assert "creditos" in detail["message"].lower()
+
+
+def test_sso_alias_se_limpia_y_url_corta_es_422():
+    body = api_public_like.SsoIn(url="https://x/eat=1", alias="mi cuenta!")
+    assert api_public_like._clean_alias(body.alias) == "micuenta"
+    exc = api_public_like._error(422, "url_invalida")
+    assert exc.status_code == 422
+    assert exc.detail["error"] == "url_invalida"
+    assert exc.detail["message"].startswith("Pega la URL final")

@@ -105,8 +105,8 @@ function GarenaPoolCard() {
 
   async function vincular() {
     const value = callback.trim();
-    if (!value) {
-      setError("Pega la URL final de Garena con eat=...");
+    if (value.length < 10 || !/(eat|code|access_token)=/.test(value)) {
+      setError("Pega la URL final completa de Garena (debe incluir eat= o code=).");
       return;
     }
     setBusy(true);
@@ -350,7 +350,9 @@ function GarenaPoolCard() {
               autoComplete="off"
               placeholder="Ej. cuenta-1"
               value={alias}
-              onChange={(event) => setAlias(event.target.value)}
+              onChange={(event) =>
+                setAlias(event.target.value.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64))
+              }
             />
           </label>
           <label className={styles.field}>

@@ -18,6 +18,7 @@ import datetime as dt
 import json
 import logging
 import os
+import re
 import threading
 import time
 from contextlib import nullcontext
@@ -68,8 +69,8 @@ class LinkIn(BaseModel):
 
 
 class SsoIn(BaseModel):
-    url: str = Field(min_length=10, max_length=16384)
-    alias: str = Field(default="", max_length=64, pattern=r"^[A-Za-z0-9_-]*$")
+    url: str = Field(default="", max_length=16384)
+    alias: str = Field(default="", max_length=64)
 
 
 class PoolOrderIn(BaseModel):
@@ -81,7 +82,7 @@ class PoolOrderIn(BaseModel):
 class GuestIn(BaseModel):
     uid: str = Field(min_length=5, max_length=14, pattern=r"^\d+$")
     password: str = Field(min_length=1, max_length=256)
-    alias: str = Field(default="", max_length=64, pattern=r"^[A-Za-z0-9_-]*$")
+    alias: str = Field(default="", max_length=64)
 
 
 class RefreshIn(BaseModel):
@@ -386,6 +387,9 @@ _ERROR_MESSAGES: dict[str, str] = {
     "sso_invalido": "El enlace de Garena no es válido o ya se usó. Genera uno nuevo.",
     "sso_no_configurado": "La vinculación con Garena no está configurada.",
     "sso_sin_uid": "Garena no devolvió el UID de la cuenta.",
+    "url_invalida": "Pega la URL final completa de Garena (debe incluir eat= o code=).",
+    "alias_invalido": "El nombre de cuenta solo admite letras, números, guion y guion bajo.",
+    "datos_invalidos": "Revisa los datos del formulario.",
     "email_deshabilitado": "El acceso por email está deshabilitado.",
     "google_no_habilitado": "Google no está habilitado en el proveedor.",
     "limite_ip": "Demasiados intentos desde esta conexión. Espera un momento.",
@@ -589,6 +593,10 @@ def _account_rows(creds: UserCreds, user_id: str | int) -> list[dict]:
     ]
 
 
+def _clean_alias(value: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_-]", "", str(value or "").strip())[:64]
+
+
 @router.post("/like/link/sso")
 def link_sso(
     body: SsoIn,
@@ -596,8 +604,14 @@ def link_sso(
     auth: Auth = Depends(csrf_required),
 ) -> dict:
     _guard_link(request)
+    callback = str(body.url or "").strip()
+    if len(callback) < 10:
+        raise _error(422, "url_invalida")
+    alias = _clean_alias(body.alias)
+    if body.alias and not alias:
+        raise _error(422, "alias_invalido")
     try:
-        session = garena_link.link_from_callback(body.url)
+        session = garena_link.link_from_callback(callback)
     except garena_link.GarenaLinkConfigError as exc:
         raise _error(503, "sso_no_configurado", reason=str(exc)[:80]) from exc
     except garena_link.GarenaLinkRejected as exc:
@@ -612,7 +626,6 @@ def link_sso(
     if level is not None and level < like_pool.min_level():
         raise _error(422, "nivel_bajo", nivel=level, minimo=like_pool.min_level())
     creds = _user_creds()
-    alias = str(body.alias or "").strip()
     owner = creds.find_account_by_uid("garena", session.uid)
     if owner is not None and owner["user_id"] != str(auth.user.id):
         raise _error(409, "cuenta_ya_en_pool", alias=owner["alias"])
@@ -664,6 +677,9 @@ def link_guest(
     auth: Auth = Depends(csrf_required),
 ) -> dict:
     _guard_link(request)
+    alias = _clean_alias(body.alias)
+    if body.alias and not alias:
+        raise _error(422, "alias_invalido")
     try:
         session = garena_link.link_guest(body.uid, body.password)
     except garena_link.GarenaLinkConfigError as exc:
@@ -680,7 +696,6 @@ def link_guest(
     if level is not None and level < like_pool.min_level():
         raise _error(422, "nivel_bajo", nivel=level, minimo=like_pool.min_level())
     creds = _user_creds()
-    alias = str(body.alias or "").strip()
     owner = creds.find_account_by_uid("garena", session.uid)
     if owner is not None and owner["user_id"] != str(auth.user.id):
         raise _error(409, "cuenta_ya_en_pool", alias=owner["alias"])

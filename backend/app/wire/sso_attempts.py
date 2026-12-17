@@ -119,6 +119,17 @@ def claim(code_hash: str) -> tuple[bool, dict[str, Any] | None]:
             "SELECT * FROM sso_attempts WHERE code_hash=?", (code_hash,)
         ).fetchone()
         if existing is not None:
+            stale = (
+                existing["state"] in (STATE_RECEIVED, STATE_EXCHANGING)
+                and now - int(existing["updated_at"] or 0) > 120
+            )
+            if stale:
+                db.execute(
+                    "UPDATE sso_attempts SET state=?, updated_at=? WHERE code_hash=?",
+                    (STATE_EXCHANGING, now, code_hash),
+                )
+                db.commit()
+                return True, None
             db.commit()
             return False, _row(existing)
         db.execute(

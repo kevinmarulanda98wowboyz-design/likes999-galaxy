@@ -79,6 +79,18 @@ OB56_VERSION_CODE = "2019121489"
 OB56_CLIENT_USING = "7428b253defc164018c604a1ebbfebdf"
 OB56_UNITY = "2018.4.12f1"
 OB56_HOST = "https://loginbp.ppmainecoonghj.com"
+OB56_HOSTS = {
+    "SAC": "https://loginbp.ppmainecoonghj.com",
+    "BR": "https://loginbp.ggblueshark.com",
+    "US": "https://loginbp.ggblueshark.com",
+    "NA": "https://loginbp.ggblueshark.com",
+    "IND": "https://loginbp.ggblueshark.com",
+    "BD": "https://loginbp.ggblueshark.com",
+    "ME": "https://loginbp.ggblueshark.com",
+    "PK": "https://loginbp.ggblueshark.com",
+    "SG": "https://loginbp.ggblueshark.com",
+    "ID": "https://loginbp.ggblueshark.com",
+}
 OB56_VERSION_URL = "https://version.ggwhitehawk.com/live/ver.php"
 OB56_SIGNS = {
     "US": "1.9346773058e02f4a",
@@ -109,6 +121,10 @@ OB56_REGIONAL_IPS = {
 }
 
 
+def ob56_host(region: str) -> str:
+    return OB56_HOSTS.get(str(region or "US").upper(), OB56_HOST)
+
+
 def ob56_client_ip(region: str, attempt: int = 0) -> str:
     """IP de la región de la cuenta, no la del host que ejecuta el backend."""
     region = str(region or "US").upper()
@@ -121,6 +137,37 @@ def ob56_client_ip(region: str, attempt: int = 0) -> str:
         return override
     pool = OB56_REGIONAL_IPS.get(region) or OB56_REGIONAL_IPS["US"]
     return pool[attempt % len(pool)]
+
+
+def decrypt_error_body(raw: bytes) -> str:
+    """Texto del error cifrado que Garena devuelve en un 500.
+
+    El cuerpo de error usa el mismo AES-CBC del cliente; si no descifra se
+    devuelve vacío y el llamador conserva solo el código HTTP.
+    """
+    from . import cipher
+
+    key, iv = cipher.main_key(), cipher.main_iv()
+    if key is None or iv is None:
+        return ""
+    data = bytes(raw or b"").rstrip(b"\r\n")
+    if not data or len(data) % cipher.BLOCK_SIZE:
+        return ""
+    for use_key, use_iv in (
+        (key, iv),
+        (key[::-1], iv[::-1]),
+        (iv, key) if len(iv) in cipher.VALID_KEY_SIZES else (key, iv),
+    ):
+        try:
+            text = cipher.decrypt_cbc(data, use_key, use_iv).decode(
+                "utf-8", "replace"
+            )
+        except Exception:
+            continue
+        text = "".join(ch if ch.isprintable() else "." for ch in text).strip()
+        if text:
+            return text[:300]
+    return ""
 
 
 def _field_varint(field: int, value: int) -> bytes:

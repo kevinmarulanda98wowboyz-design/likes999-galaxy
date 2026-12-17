@@ -545,6 +545,7 @@ class GarenaClient:
         ob56_sign: str | None = None,
         ob56_version: str | None = None,
         ob56_version_code: str | None = None,
+        ob56_host: str | None = None,
         device_id: str = "",
         client_ip: str = "",
     ) -> "login.LoginSession":
@@ -576,10 +577,11 @@ class GarenaClient:
                 client_version=ob56_version,
                 client_version_code=ob56_version_code,
             )
-            url = f"{login.OB56_HOST}/MajorLogin"
+            host = (ob56_host or login.ob56_host(region)).rstrip("/")
+            url = f"{host}/MajorLogin"
             method = "POST"
             headers = {
-                "Host": "loginbp.ppmainecoonghj.com",
+                "Host": host.split("://", 1)[-1],
                 "Accept": "*/*",
                 "Accept-Encoding": "deflate, gzip",
                 "Authorization": "Bearer",
@@ -660,7 +662,9 @@ class GarenaClient:
                     attempt += 1
                     time.sleep(0.05 * attempt)
                     continue
-                raise login.LoginTransientError(f"MajorLogin HTTP {status}")
+                detail = login.decrypt_error_body(raw)
+                suffix = f": {detail}" if detail else ""
+                raise login.LoginTransientError(f"MajorLogin HTTP {status}{suffix}")
             if status != 200:
                 raise login.LoginTransientError(
                     f"MajorLogin HTTP {status}: {raw[:120]!r}"

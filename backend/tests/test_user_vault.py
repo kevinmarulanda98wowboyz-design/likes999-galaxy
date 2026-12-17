@@ -154,3 +154,19 @@ def test_find_account_by_uid_across_users(tmp_path):
         "region": "BR",
     }
     assert db.find_account_by_uid("garena", "999") is None
+
+
+def test_find_region_by_open_id(tmp_path):
+    import json
+
+    db = _creds(tmp_path)
+    db.put(
+        7,
+        "garena",
+        json.dumps({"open_id": "oid-sac", "region": "SAC"}),
+        alias="a",
+        uid="111",
+        region="SAC",
+    )
+    assert db.find_region_by_open_id("garena", "oid-sac") == "SAC"
+    assert db.find_region_by_open_id("garena", "otro") == ""

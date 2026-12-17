@@ -23,6 +23,7 @@ import re
 import time
 import urllib.parse
 import uuid
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 import httpx
 
@@ -380,7 +381,11 @@ def _major_login(
         raise last
 
 
-def _link_eat(eat: str, default_region: str = "") -> GarenaSession:
+def _link_eat(
+    eat: str,
+    default_region: str = "",
+    region_lookup: Callable[[str], str] | None = None,
+) -> GarenaSession:
     token = _support_token(eat)
     access = token["access_token"]
     inspected = _inspect_token(access)
@@ -393,10 +398,17 @@ def _link_eat(eat: str, default_region: str = "") -> GarenaSession:
     ).strip()
     if not open_id:
         raise GarenaLinkRejected("eat_sin_open_id")
+    saved_region = ""
+    if region_lookup is not None:
+        try:
+            saved_region = region_lookup(open_id)
+        except Exception:
+            saved_region = ""
     region = str(
         inspected.get("region")
         or inspected.get("lock_region")
         or inspected.get("country_code")
+        or saved_region
         or default_region
         or token.get("region")
         or "US"
@@ -436,14 +448,22 @@ def _link_eat(eat: str, default_region: str = "") -> GarenaSession:
     )
 
 
-def link_from_callback(raw: str, default_region: str = "") -> GarenaSession:
+def link_from_callback(
+    raw: str,
+    default_region: str = "",
+    region_lookup: Callable[[str], str] | None = None,
+) -> GarenaSession:
     """Canjea el callback pegado por el usuario y devuelve la sesión de juego."""
     value = str(raw or "").strip()
     if not value:
         raise GarenaLinkError("callback_vacio")
     eat = _extract_eat(value)
     if eat:
-        return _link_eat(eat, default_region=default_region)
+        return _link_eat(
+            eat,
+            default_region=default_region,
+            region_lookup=region_lookup,
+        )
     parsed = urllib.parse.urlsplit(value)
     if parsed.hostname == "auth.garena.com" and "/oauth/facebook" in parsed.path:
         code, redirect = _facebook_code(value)

@@ -7,6 +7,7 @@ vez y solo persiste el refresh token cifrado. La base es independiente de
 
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 import tempfile
@@ -350,6 +351,26 @@ class UserCreds:
             "nivel": int(row["nivel"]) if row["nivel"] is not None else None,
             "region": str(row["region"] or "").upper(),
         }
+
+    def find_region_by_open_id(self, provider: str, open_id: str) -> str:
+        """Región guardada para un ``open_id`` ya vinculado, sin exponer tokens."""
+        target = str(open_id or "").strip()
+        if not target:
+            return ""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT refresh_enc,region FROM wire_user_creds"
+                " WHERE provider=? AND status=?",
+                (str(provider), STATUS_ACTIVE),
+            ).fetchall()
+        for row in rows:
+            try:
+                data = json.loads(self._dec(row["refresh_enc"]))
+            except (InvalidToken, ValueError, TypeError):
+                continue
+            if isinstance(data, dict) and str(data.get("open_id") or "") == target:
+                return str(row["region"] or "").upper()
+        return ""
 
     def list_user_accounts(self, user_id: str | int, provider: str) -> list[dict]:
         with closing(self._connect()) as db:

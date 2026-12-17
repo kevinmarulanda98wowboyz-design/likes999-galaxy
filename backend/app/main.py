@@ -3090,12 +3090,13 @@ def sso_start(request: Request) -> RedirectResponse:
     from .guests import sso
     from .wire.garena_link import DEFAULT_REDIRECT, PAGOSTORE_REDIRECT
 
-    # El callback de pagostore es un redirect web registrado para el cliente
-    # 100067: Garena deja el code ahí en vez de entregarlo a la app.
-    if request.query_params.get("flow") == "app":
-        candidates: list[tuple[str, str]] = [(DEFAULT_REDIRECT, "app")]
+    # Discountstore canjea el code por un EAT de juego; pagostore solo deja
+    # un code que produce un token de perfil. ``?flow=pagostore`` conserva
+    # el callback web para quien no quiera el salto a la app.
+    if request.query_params.get("flow") == "pagostore":
+        candidates: list[tuple[str, str]] = [(PAGOSTORE_REDIRECT, "web")]
     else:
-        candidates = [(PAGOSTORE_REDIRECT, "web")]
+        candidates = [(DEFAULT_REDIRECT, "app")]
     redirect_uri, kind = sso.choose_redirect(candidates)
     return RedirectResponse(
         sso.auth_url(

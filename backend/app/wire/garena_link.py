@@ -597,6 +597,10 @@ def link_from_callback(
         # original, así que el canje debe repetir el redirect configurado.
         if value.startswith("gop100067://"):
             redirect = _redirect_from(value)
+        elif value.startswith("{"):
+            # ``format=json`` no conserva la query original; el code pertenece
+            # al redirect del cliente de juego.
+            redirect = DEFAULT_REDIRECT
         else:
             redirect = sso.redirect_uri()
     tokens = _exchange_code(code, redirect)

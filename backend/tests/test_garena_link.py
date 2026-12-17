@@ -174,3 +174,16 @@ def test_auth_url_requests_game_scopes(monkeypatch):
     assert "get_user_info" in scope
     assert "payment" in scope
     assert "send_request" in scope
+
+
+def test_json_code_uses_the_game_redirect(monkeypatch):
+    calls: list[tuple[str, dict]] = []
+
+    def post(url, form, headers=None):
+        calls.append((url, form))
+        return {"access_token": "access", "open_id": "open", "platform": "3"}
+
+    _fake_login(monkeypatch)
+    monkeypatch.setattr(garena_link, "_post_form", post)
+    garena_link.link_from_callback('{"code":"json-code"}')
+    assert calls[0][1]["redirect_uri"] == "gop100067://auth/"

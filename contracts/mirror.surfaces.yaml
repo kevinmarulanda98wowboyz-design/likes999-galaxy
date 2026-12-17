@@ -14,9 +14,9 @@ superficies:
   - nombre: limitelike
     procedencia: pendiente
     habilitado_cobro: false
-    host: limitelike.app
+    host: limitelikefree.win
     metodo: POST
-    url: https://limitelike.app/api/enviar
+    url: https://limitelikefree.win/api/enviar
     evidencia: []
     limite_dia: 20
     region_soportada: [US, BR, SAC, NA]

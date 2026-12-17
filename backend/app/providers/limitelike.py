@@ -57,18 +57,34 @@ class LimiteLikeProvider:
     def __init__(
         self,
         get_code: Callable[[], str | None],
-        post_fn: PostJsonFn = _default_post,
-        get_fn: GetJsonFn = _default_get,
+        post_fn: PostJsonFn | None = None,
+        get_fn: GetJsonFn | None = None,
         *,
         poll_attempts: int = 12,
         poll_interval: float = 5.0,
+        client: httpx.AsyncClient | None = None,
     ) -> None:
         self._get_code = get_code
-        self._post = post_fn
-        self._get = get_fn
+        self._client = client or httpx.AsyncClient(timeout=40)
+        self._post = post_fn or self._client_post
+        self._get = get_fn or self._client_get
         self.base_url = BASE_URL
         self._poll_attempts = max(1, int(poll_attempts))
         self._poll_interval = max(0.0, float(poll_interval))
+
+    async def _client_post(
+        self, url: str, payload: dict[str, Any], headers: dict[str, str]
+    ) -> tuple[int, dict[str, Any]]:
+        resp = await self._client.post(url, json=payload, headers=headers)
+        data = resp.json() if resp.content else {}
+        return resp.status_code, data
+
+    async def _client_get(
+        self, url: str, params: dict[str, Any], headers: dict[str, str]
+    ) -> tuple[int, dict[str, Any]]:
+        resp = await self._client.get(url, params=params, headers=headers)
+        data = resp.json() if resp.content else {}
+        return resp.status_code, data
 
     def is_ready(self) -> bool:
         return bool(self._get_code() and self.base_url)

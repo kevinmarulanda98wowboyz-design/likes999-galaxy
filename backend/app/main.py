@@ -3098,7 +3098,7 @@ def sso_start(request: Request) -> RedirectResponse:
     elif flow == "web":
         candidates = [(PAGOSTORE_REDIRECT, "web")]
     else:
-        candidates = [(DEFAULT_REDIRECT, "game")]
+        candidates = [(sso.DEFAULT_REDIRECT, "game")]
     redirect_uri, kind = sso.choose_redirect(candidates)
     return RedirectResponse(
         sso.auth_url(

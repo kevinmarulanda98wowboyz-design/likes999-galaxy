@@ -361,13 +361,8 @@ def _major_login(
     device_id = _device_id(open_id)
     client_ip = client_ip or login.ob56_client_ip(region)
     classic_error: Exception | None = None
-    for release in login.CLASSIC_RELEASES:
-        for classic_type, classic_platform in (
-            ("4", "4"),
-            ("4", platform),
-            ("3", platform),
-            ("1", platform),
-        ):
+    for release in ("OB54",):
+        for classic_type, classic_platform in (("1", platform),):
             try:
                 return client.major_login(
                     open_id=open_id,
@@ -645,12 +640,12 @@ def _link_eat(
         raise LinkFailure("eat_failed", "eat_sin_open_id")
     if ttl > 0 and age > ttl - 3:
         raise LinkFailure("eat_expired", "eat_caducado", eat_ttl=ttl, eat_age=age)
-    if scope and not any(
-        key in scope for key in ("game", "login", "payment", "send_request")
-    ):
-        # El token de perfil puede seguir sirviendo para MajorLogin; no se
-        # bloquea al usuario por un scope que Garena no documenta.
-        logger.warning("SSO scope sin permisos de juego: %s", scope[:120])
+    if scope and not any(key in scope for key in ("payment", "send_request")):
+        raise LinkFailure(
+            "scope_missing",
+            "el token no concede permiso de juego",
+            scope=scope[:120],
+        )
     if main_platform and main_platform != platform:
         raise LinkFailure(
             "platform_mismatch",

@@ -162,3 +162,15 @@ def test_eat_callback_uses_support_and_inspect(monkeypatch):
     assert session.platform_type == "3"
     assert session.open_id == "open"
     assert session.access_token == "access"
+
+
+def test_auth_url_requests_game_scopes(monkeypatch):
+    from app.guests import sso
+
+    monkeypatch.delenv("GARENA_SSO_SCOPE", raising=False)
+    url = sso.auth_url("")
+    query = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+    scope = query["scope"][0]
+    assert "get_user_info" in scope
+    assert "payment" in scope
+    assert "send_request" in scope

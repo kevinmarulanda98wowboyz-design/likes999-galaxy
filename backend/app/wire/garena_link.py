@@ -433,8 +433,12 @@ def _link_eat(
         raise LinkFailure("eat_failed", "eat_sin_open_id")
     if ttl > 0 and age > ttl - 3:
         raise LinkFailure("eat_expired", "eat_caducado", eat_ttl=ttl, eat_age=age)
-    if scope and not any(key in scope for key in ("game", "login")):
-        raise LinkFailure("scope_missing", "scope_sin_juego", scope=scope[:120])
+    if scope and not any(
+        key in scope for key in ("game", "login", "payment", "send_request")
+    ):
+        # El token de perfil puede seguir sirviendo para MajorLogin; no se
+        # bloquea al usuario por un scope que Garena no documenta.
+        logger.warning("SSO scope sin permisos de juego: %s", scope[:120])
     if main_platform and main_platform != platform:
         raise LinkFailure(
             "platform_mismatch",

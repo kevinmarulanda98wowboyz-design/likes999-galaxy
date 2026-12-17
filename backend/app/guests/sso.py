@@ -22,6 +22,13 @@ DEFAULT_APP_ID = "100067"
 DEFAULT_AUTH_URL = "https://auth.garena.com/universal/oauth"
 DEFAULT_TOKEN_URL = "https://100067.connect.garena.com/oauth/token"
 DEFAULT_PLATFORM = "4"
+#: Scopes del login universal de Free Fire. Sin ``payment``/``send_request``
+#: Garena emite un token solo de perfil (``get_user_info``/``get_friends``) y
+#: ``MajorLogin`` lo rechaza con 500. El valor es configurable para no atar el
+#: flujo a una lista que Garena pueda cambiar.
+DEFAULT_SCOPE = (
+    "get_friends_info get_user_info get_friends payment send_request"
+)
 #: El relay de Garena solo acepta ``site`` de su lista blanca. Este callback
 #: de Garena deja el code en la barra de direcciones para copiarlo.
 DEFAULT_REDIRECT = (
@@ -118,10 +125,11 @@ def auth_url(
         "redirect_uri": redirect,
         "response_type": "code",
         "locale": "en-SG",
+        "scope": str(os.environ.get("GARENA_SSO_SCOPE") or DEFAULT_SCOPE).strip(),
     }
     if json_mode:
         params["format"] = "json"
-    query = urllib.parse.urlencode(params)
+    query = urllib.parse.urlencode(params, quote_via=urllib.parse.quote)
     return f"{base}{'&' if '?' in base else '?'}{query}"
 
 

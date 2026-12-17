@@ -21,6 +21,11 @@ def _fake_login(monkeypatch):
         )
 
     monkeypatch.setattr(garena.GarenaClient, "major_login", major_login)
+    monkeypatch.setattr(
+        garena_link,
+        "_inspect_token",
+        lambda access: {"open_id": "open", "platform": 3, "region": "US"},
+    )
 
 
 def test_code_callback_exchanges_and_builds_session(monkeypatch):
@@ -279,3 +284,31 @@ def test_pagostore_code_falls_back_to_the_site_redirect(monkeypatch):
         "?code=" + "a" * 64 + "&app_id=100067"
     )
     assert calls == [garena_link.PAGOSTORE_REDIRECT, garena_link.PAGOSTORE_SITE]
+
+
+def test_major_login_retries_ob56_on_500(monkeypatch):
+    calls: list[dict] = []
+
+    def major_login(self, **kwargs):
+        calls.append(kwargs)
+        if not kwargs.get("ob56"):
+            raise login.LoginTransientError(
+                "MajorLogin HTTP 500", status=500, body=b""
+            )
+        return login.LoginSession(
+            token="jwt",
+            server_url="https://client.us.freefiremobile.com",
+            account_id="8587184740",
+            lock_region="US",
+        )
+
+    monkeypatch.setattr(garena.GarenaClient, "major_login", major_login)
+    session = garena_link._major_login(
+        garena.GarenaClient(),
+        open_id="open",
+        access="access",
+        platform="3",
+        region="US",
+    )
+    assert session.token == "jwt"
+    assert calls[-1]["ob56"] is True

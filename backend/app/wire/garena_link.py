@@ -355,7 +355,10 @@ def _major_login(
             client_ip=client_ip,
         )
     except login.LoginTransientError as exc:
-        if "BR_LOGIN_VERSION_NOT_ALLOW" not in str(exc):
+        if (
+            "BR_LOGIN_VERSION_NOT_ALLOW" not in str(exc)
+            and "HTTP 500" not in str(exc)
+        ):
             raise
         logger.warning(
             "MajorLogin exige OB56; reintentando region=%s sign=%s version=%s",
@@ -408,6 +411,128 @@ def _major_login(
                     finally:
                         attempt += 1
         raise last
+
+
+def _login_with_token(
+    *,
+    access: str,
+    open_id: str,
+    platform: str,
+    refresh_token: str = "",
+    default_region: str = "",
+    region_lookup: Callable[[str], str] | None = None,
+    uid_region_lookup: Callable[[str], str] | None = None,
+) -> GarenaSession:
+    """MajorLogin con la región real del token, probando las de Free Fire."""
+    inspected: dict = {}
+    try:
+        inspected = _inspect_token(access)
+    except LinkFailure:
+        inspected = {}
+    open_id = str(inspected.get("open_id") or open_id).strip()
+    platform = str(inspected.get("platform") or platform or "1").strip()
+    uid_hint = str(inspected.get("uid") or "").strip()
+    saved_region = ""
+    if region_lookup is not None:
+        try:
+            saved_region = region_lookup(open_id)
+        except Exception:
+            saved_region = ""
+    if not saved_region and uid_region_lookup is not None and uid_hint:
+        try:
+            saved_region = uid_region_lookup(uid_hint)
+        except Exception:
+            saved_region = ""
+    region = str(
+        inspected.get("region")
+        or inspected.get("lock_region")
+        or inspected.get("country_code")
+        or saved_region
+        or default_region
+        or "US"
+    ).strip().upper() or "US"
+    candidates = [region]
+    if not saved_region:
+        for candidate in ("SAC", "BR", "US"):
+            if candidate not in candidates:
+                candidates.append(candidate)
+    session = None
+    last_error: Exception | None = None
+    logger.warning(
+        "SSO code link: region=%s saved=%r default=%r candidates=%s inspect=%s",
+        region,
+        saved_region,
+        default_region,
+        ",".join(candidates),
+        ",".join(sorted(inspected))[:120],
+    )
+    for candidate in candidates:
+        cfg = _ob56_config(candidate)
+        logger.warning(
+            "SSO code link try: region=%s sign=%s version=%s",
+            candidate,
+            cfg["sign"],
+            cfg["version"],
+        )
+        try:
+            session = _major_login(
+                garena.GarenaClient(timeout=5.0, retries=0),
+                open_id=open_id,
+                access=access,
+                platform=platform,
+                region=candidate,
+                ob56_sign=cfg["sign"],
+                ob56_signs=cfg.get("signs"),
+                ob56_version=cfg["version"],
+            )
+            region = candidate
+            break
+        except login.LoginConfigError:
+            raise
+        except login.LoginTransientError as exc:
+            last_error = exc
+            if "HTTP 500" not in str(exc):
+                break
+        except login.LoginError as exc:
+            last_error = exc
+            break
+    if session is None:
+        detail = str(last_error or "login_fallido")
+        status = getattr(last_error, "status", None)
+        body = getattr(last_error, "body", b"") or b""
+        code = (
+            "major_login_version"
+            if "SignError" in detail or "BR_LOGIN_VERSION_NOT_ALLOW" in detail
+            else "major_login_5xx"
+            if status == 500 or "HTTP 500" in detail
+            else "region_exhausted"
+        )
+        logger.warning(
+            "SSO code link failure code=%s status=%s len=%s hex=%s",
+            code,
+            status,
+            len(body),
+            bytes(body).hex()[:400],
+        )
+        raise LinkFailure(
+            code,
+            detail[:200],
+            region_used=",".join(candidates),
+            major_status=status,
+            major_len=len(body),
+            major_hex=bytes(body).hex()[:400],
+        )
+    return GarenaSession(
+        access_token=access,
+        refresh_token=refresh_token,
+        open_id=open_id,
+        uid=str(session.account_id or uid_hint),
+        platform=platform,
+        jwt=str(session.token or ""),
+        server_url=str(session.server_url or ""),
+        region=str(session.lock_region or region).upper(),
+        platform_type=platform,
+    )
 
 
 def _link_eat(
@@ -662,45 +787,14 @@ def link_from_callback(
     open_id = str(tokens.get("open_id") or "").strip()
     if not access or not open_id:
         raise LinkFailure("eat_failed", "token_incompleto")
-    platform = str(tokens.get("platform") or "1").strip()
-    try:
-        session = _major_login(
-            garena.GarenaClient(timeout=5.0, retries=0),
-            open_id=open_id,
-            access=access,
-            platform=platform,
-            region=str(tokens.get("region") or default_region or "US"),
-        )
-    except login.LoginConfigError as exc:
-        raise GarenaLinkConfigError(str(exc)) from exc
-    except login.LoginError as exc:
-        detail = str(exc)
-        status = getattr(exc, "status", None)
-        body = getattr(exc, "body", b"") or b""
-        code = (
-            "major_login_version"
-            if "SignError" in detail or "BR_LOGIN_VERSION_NOT_ALLOW" in detail
-            else "major_login_5xx"
-            if status == 500 or "HTTP 500" in detail
-            else "region_exhausted"
-        )
-        raise LinkFailure(
-            code,
-            detail[:200],
-            major_status=status,
-            major_len=len(body),
-            major_hex=bytes(body).hex()[:400],
-        ) from exc
-    return GarenaSession(
-        access_token=access,
-        refresh_token=str(tokens.get("refresh_token") or ""),
+    return _login_with_token(
+        access=access,
         open_id=open_id,
-        uid=str(session.account_id or ""),
-        platform=platform,
-        jwt=str(session.token or ""),
-        server_url=str(session.server_url or ""),
-        region=str(session.lock_region or "").upper(),
-        platform_type=platform,
+        platform=str(tokens.get("platform") or "1").strip(),
+        refresh_token=str(tokens.get("refresh_token") or ""),
+        default_region=default_region,
+        region_lookup=region_lookup,
+        uid_region_lookup=uid_region_lookup,
     )
 
 

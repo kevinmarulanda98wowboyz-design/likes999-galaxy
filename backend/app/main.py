@@ -3092,7 +3092,7 @@ def sso_start(request: Request) -> RedirectResponse:
 
     # El flujo web deja el code en la barra de direcciones para pegarlo en
     # GRIID sin abrir Free Fire. ``?flow=app`` usa el esquema de la app.
-    flow = request.query_params.get("flow") or "facebook"
+    flow = request.query_params.get("flow") or "discount"
     if flow == "app":
         candidates: list[tuple[str, str]] = [(DEFAULT_REDIRECT, "app")]
         redirect_uri, kind = sso.choose_redirect(candidates)
@@ -3101,7 +3101,12 @@ def sso_start(request: Request) -> RedirectResponse:
             status_code=302,
             headers={"Cache-Control": "no-store"},
         )
-    candidates = [(PAGOSTORE_REDIRECT, "web")]
+    if flow == "pagostore":
+        candidates = [(PAGOSTORE_REDIRECT, "web")]
+    elif flow == "facebook":
+        candidates = [(PAGOSTORE_REDIRECT, "web")]
+    else:
+        candidates = [(sso.DEFAULT_REDIRECT, "discount")]
     redirect_uri, _ = sso.choose_redirect(candidates)
     return RedirectResponse(
         sso.auth_url("", redirect_uri=redirect_uri),

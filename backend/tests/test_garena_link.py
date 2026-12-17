@@ -340,3 +340,11 @@ def test_pagostore_code_uses_the_discountstore_eat(monkeypatch):
     )
     assert seen["eat"] == eat
     assert session.region == "SAC"
+
+
+def test_auth_url_encodes_scopes_with_plus(monkeypatch):
+    from app.guests import sso
+
+    monkeypatch.delenv("GARENA_SSO_SCOPE", raising=False)
+    url = sso.auth_url("")
+    assert "scope=get_friends_info+get_user_info" in url

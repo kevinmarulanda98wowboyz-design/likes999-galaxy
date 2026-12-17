@@ -132,7 +132,9 @@ def auth_url(
     }
     if json_mode:
         params["format"] = "json"
-    query = urllib.parse.urlencode(params, quote_via=urllib.parse.quote)
+    # Garena separa los scopes con ``+``; con ``%20`` los ignora y emite un
+    # token de perfil, que MajorLogin rechaza con 500.
+    query = urllib.parse.urlencode(params, quote_via=urllib.parse.quote_plus)
     return f"{base}{'&' if '?' in base else '?'}{query}"
 
 

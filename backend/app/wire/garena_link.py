@@ -301,6 +301,7 @@ def _ob56_config(region: str) -> dict:
         "version": login.OB56_VERSION,
         "version_code": login.OB56_VERSION_CODE,
         "signs": [login.OB56_SIGNS.get(region, login.OB56_SIGNS["US"])],
+        "host": login.ob56_host(region),
     }
     try:
         response = httpx.get(
@@ -321,6 +322,9 @@ def _ob56_config(region: str) -> dict:
         if isinstance(payload, dict):
             sign = str(payload.get("vercfg_sign") or "").strip()
             version = str(payload.get("remote_version") or "").strip()
+            host = str(payload.get("server_url") or "").strip()
+            if host:
+                cfg["host"] = host.rstrip("/")
             # ver.php devuelve firmas de regiones distintas de forma
             # intermitente; la constante local es la estable.
             logger.warning(
@@ -350,6 +354,7 @@ def _major_login(
     ob56_signs: list[str] | None = None,
     ob56_version: str | None = None,
     ob56_version_code: str | None = None,
+    ob56_host: str = "",
     client_ip: str = "",
 ):
     """MajorLogin clásico y, si Garena exige OB56, el payload completo."""
@@ -418,6 +423,7 @@ def _major_login(
                             ob56_sign=sign,
                             ob56_version=version,
                             ob56_version_code=code,
+                            ob56_host=ob56_host or None,
                             device_id=device,
                             client_ip=ip,
                         )
@@ -527,6 +533,7 @@ def _login_with_token(
                     ob56_signs=cfg.get("signs"),
                     ob56_version=cfg["version"],
                     ob56_version_code=cfg.get("version_code"),
+                    ob56_host=cfg.get("host", ""),
                     client_ip=client_ip,
                 )
                 region = candidate
@@ -566,7 +573,7 @@ def _login_with_token(
             region_used=",".join(candidates),
             major_status=status,
             major_len=len(body),
-            major_hex=bytes(body).hex()[:400],
+            major_hex=bytes(body).hex(),
         )
     return GarenaSession(
         access_token=access,
@@ -689,6 +696,7 @@ def _link_eat(
                 ob56_signs=cfg.get("signs"),
                 ob56_version=cfg["version"],
                 ob56_version_code=cfg.get("version_code"),
+                ob56_host=cfg.get("host", ""),
                 client_ip=client_ip,
             )
             region = candidate
@@ -725,7 +733,7 @@ def _link_eat(
             region_used=",".join(candidates),
             major_status=status,
             major_len=len(body),
-            major_hex=bytes(body).hex()[:400],
+            major_hex=bytes(body).hex(),
         )
     return GarenaSession(
         access_token=access,

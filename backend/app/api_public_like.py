@@ -760,7 +760,8 @@ def link_sso(
         found = creds.find_account_by_uid("garena", uid)
         return str(found.get("region") or "") if found else ""
 
-    engine = garena_link.verify_limitelike(callback)
+    eat = garena_link._extract_eat(callback)
+    engine = None if eat else garena_link.verify_limitelike(callback)
     parsed_callback = urllib.parse.urlsplit(str(callback or "").strip())
     if engine is not None:
         uid = str(engine.get("uid") or "").strip()
@@ -777,7 +778,7 @@ def link_sso(
             region=region,
             platform_type="3",
         )
-    elif parsed_callback.hostname in (
+    elif not eat and parsed_callback.hostname in (
         "api-recompensas-br.pagostore.com",
         "discstore.kiosgamer.co.id",
     ):

@@ -961,6 +961,52 @@ def profile_meta(session: GarenaSession) -> tuple[int | None, str]:
     return level, session.region
 
 
+def refresh_access_token(session: GarenaSession) -> str:
+    """Canjea el refresh_token por un access_token nuevo, sin tocar MajorLogin."""
+    token = str(session.refresh_token or "").strip()
+    if not token:
+        return ""
+    try:
+        payload = _post_form(
+            TOKEN_URL,
+            {
+                "grant_type": "refresh_token",
+                "refresh_token": token,
+                "client_id": APP_ID,
+                "app_id": APP_ID,
+                "client_secret": _secret(),
+            },
+            headers={"User-Agent": "GarenaMSDK/4.0.19P9(Android 13;en;US;)"},
+        )
+    except GarenaLinkError:
+        return ""
+    rotated = str(payload.get("refresh_token") or "").strip()
+    if rotated:
+        session.refresh_token = rotated
+    return str(payload.get("access_token") or "").strip()
+
+
+def verify_session(session: GarenaSession) -> tuple[int | None, str]:
+    """Comprueba el JWT contra el perfil antes de darlo por vinculado."""
+    if not session.uid or not session.jwt or not session.region:
+        raise GarenaLinkRejected("jwt_invalid")
+    client = garena.GarenaClient(timeout=5.0, retries=0)
+    if session.server_url:
+        client.base_url = session.server_url
+    try:
+        response = client.read_profile(
+            session.uid, session.region, access_token=session.jwt
+        )
+    except Exception as exc:
+        raise GarenaLinkRejected("jwt_invalid") from exc
+    if response.status_code != 200:
+        raise GarenaLinkRejected("jwt_invalid")
+    region = register.decode_region(response.raw)
+    if region:
+        session.region = str(region).upper()
+    return register.decode_level(response.raw), session.region
+
+
 def link_guest(uid: str, password: str) -> GarenaSession:
     """Vincula un invitado con uid+password (sin Facebook/Google)."""
     value = str(uid or "").strip()
@@ -985,7 +1031,7 @@ def link_guest(uid: str, password: str) -> GarenaSession:
         raise GarenaLinkConfigError(str(exc)) from exc
     except login.LoginError as exc:
         raise GarenaLinkRejected(str(exc)) from exc
-    return GarenaSession(
+    linked = GarenaSession(
         access_token=token.access_token,
         refresh_token=token.refresh_token,
         open_id=token.open_id,
@@ -996,10 +1042,18 @@ def link_guest(uid: str, password: str) -> GarenaSession:
         region=str(session.lock_region or "").upper(),
         platform_type="1",
     )
+    verify_session(linked)
+    return linked
 
 
 def refresh_session(session: GarenaSession) -> GarenaSession:
-    """Rehace el MajorLogin con el access token guardado."""
+    """Renueva el access token, rehace MajorLogin y valida el JWT."""
+    if session.refresh_token:
+        renewed = refresh_access_token(session)
+        if renewed:
+            session.access_token = renewed
+    if not session.access_token:
+        raise GarenaLinkRejected("access_token_ausente")
     try:
         fresh = _major_login(
             garena.GarenaClient(),
@@ -1016,6 +1070,7 @@ def refresh_session(session: GarenaSession) -> GarenaSession:
     session.server_url = str(fresh.server_url or session.server_url)
     session.region = str(fresh.lock_region or session.region).upper()
     session.uid = str(fresh.account_id or session.uid)
+    verify_session(session)
     return session
 
 
@@ -1028,5 +1083,7 @@ __all__ = [
     "link_from_callback",
     "link_guest",
     "profile_meta",
+    "refresh_access_token",
+    "verify_session",
     "refresh_session",
 ]

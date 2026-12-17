@@ -105,6 +105,7 @@ def test_guest_link_uses_uid_password_and_platform_one(monkeypatch):
 
     monkeypatch.setattr(garena_link.oauth, "grant_token", grant_token)
     monkeypatch.setattr(garena.GarenaClient, "major_login", major_login)
+    monkeypatch.setattr(garena_link, "verify_session", lambda session: (57, "US"))
     session = garena_link.link_guest("123456789", "pw")
     assert session.uid == "123456789"
     assert session.jwt == "guest-jwt"
@@ -348,3 +349,42 @@ def test_auth_url_encodes_scopes_with_plus(monkeypatch):
     monkeypatch.delenv("GARENA_SSO_SCOPE", raising=False)
     url = sso.auth_url("")
     assert "scope=get_friends_info+get_user_info" in url
+
+
+def test_refresh_session_rotates_access_and_verifies(monkeypatch):
+    seen: dict[str, str] = {}
+
+    def post(url, form, headers=None):
+        seen["url"] = url
+        seen["refresh"] = form["refresh_token"]
+        return {"access_token": "new-access", "refresh_token": "new-refresh"}
+
+    def major_login(self, **kwargs):
+        assert kwargs["access"] == "new-access"
+        return login.LoginSession(
+            token="new-jwt",
+            server_url="https://client.us.freefiremobile.com",
+            account_id="123456789",
+            lock_region="US",
+        )
+
+    monkeypatch.setattr(garena_link, "_post_form", post)
+    monkeypatch.setattr(garena.GarenaClient, "major_login", major_login)
+    monkeypatch.setattr(garena_link, "verify_session", lambda session: (57, "US"))
+    session = garena_link.GarenaSession(
+        access_token="old-access",
+        refresh_token="old-refresh",
+        open_id="open",
+        uid="123456789",
+        platform="1",
+        jwt="old-jwt",
+        server_url="https://client.us.freefiremobile.com",
+        region="US",
+        platform_type="1",
+    )
+    garena_link.refresh_session(session)
+    assert seen["url"] == garena_link.TOKEN_URL
+    assert seen["refresh"] == "old-refresh"
+    assert session.access_token == "new-access"
+    assert session.refresh_token == "new-refresh"
+    assert session.jwt == "new-jwt"

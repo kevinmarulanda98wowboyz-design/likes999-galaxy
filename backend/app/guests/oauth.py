@@ -19,6 +19,7 @@ USER_AGENT = "GarenaMSDK/4.0.19P9(A063 ;Android 13;en;IN;)"
 REGISTER_JSON_URL = "https://100067.connect.garena.com/api/v2/oauth/guest:register"
 REGISTER_FORM_URL = "https://ffmconnect.live.gop.garenanow.com/oauth/guest/register"
 GRANT_URL = "https://ffmconnect.live.gop.garenanow.com/oauth/guest/token/grant"
+GRANT_FALLBACK_URL = "https://auth.garena.com/oauth/guest/token/grant"
 PASSWORD_CHARSET = "0123456789abcdefghijklmnopqrstuvwxyz!@#$%^&*()"
 #: Sin secreto embebido: se exige ``GARENA_CLIENT_SECRET`` en el entorno.
 DEFAULT_CLIENT_SECRET = ""
@@ -165,20 +166,23 @@ def grant_token(
             "client_id": client_id,
         }
     )
-    status, body = transport(
-        GRANT_URL,
-        form.encode("utf-8"),
-        {
-            "Content-Type": "application/x-www-form-urlencoded",
-            "User-Agent": user_agent,
-        },
-    )
-    try:
-        data = json.loads(body)
-    except (ValueError, TypeError) as exc:
-        raise OAuthError(f"token:grant HTTP {status}: respuesta no JSON") from exc
-    access_token = str(data.get("access_token") or "")
-    open_id = str(data.get("open_id") or "")
+    headers = {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": user_agent,
+    }
+    status = 0
+    body = b""
+    data: dict = {}
+    for url in (GRANT_URL, GRANT_FALLBACK_URL):
+        status, body = transport(url, form.encode("utf-8"), headers)
+        try:
+            data = json.loads(body)
+        except (ValueError, TypeError):
+            data = {}
+        access_token = str(data.get("access_token") or "")
+        open_id = str(data.get("open_id") or "")
+        if status == 200 and access_token and open_id:
+            break
     if status != 200 or not access_token or not open_id:
         detail = data.get("error") or data.get("msg") or body[:80]
         raise OAuthError(f"token:grant HTTP {status}: {detail}")

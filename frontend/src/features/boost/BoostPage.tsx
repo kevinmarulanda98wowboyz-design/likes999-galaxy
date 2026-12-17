@@ -45,6 +45,8 @@ function GarenaPoolCard() {
   const [callback, setCallback] = useState("");
   const [pendingRedirect, setPendingRedirect] = useState("");
   const [alias, setAlias] = useState("");
+  const [guestUid, setGuestUid] = useState("");
+  const [guestPassword, setGuestPassword] = useState("");
   const [uid, setUid] = useState("");
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -158,6 +160,39 @@ function GarenaPoolCard() {
       );
       setCallback("");
       setPendingRedirect("");
+      setAlias("");
+      setShowLink(false);
+      await queryClient.invalidateQueries({ queryKey: ["garena-pool-status"] });
+      toast.push(
+        `Cuenta ${result.alias} (UID ${result.uid}, nivel ${result.nivel ?? "?"}) vinculada.`,
+        "success"
+      );
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function vincularInvitado() {
+    if (busyRef.current) return;
+    const guest = guestUid.trim();
+    if (!/^\d{5,15}$/.test(guest) || !guestPassword.trim()) {
+      setError("Escribe el UID y la contraseña de la cuenta de invitado.");
+      return;
+    }
+    busyRef.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api.garenaPoolGuest({
+        uid: guest,
+        password: guestPassword,
+        ...(alias.trim() ? { alias: alias.trim() } : {})
+      });
+      setGuestUid("");
+      setGuestPassword("");
       setAlias("");
       setShowLink(false);
       await queryClient.invalidateQueries({ queryKey: ["garena-pool-status"] });
@@ -449,6 +484,42 @@ function GarenaPoolCard() {
               </GriidButton>
             ) : null}
           </div>
+          <details className={styles.helper}>
+            <summary>Vincular con cuenta de invitado (UID + contraseña)</summary>
+            <p>
+              Solo funciona con cuentas que tengan contraseña de Garena. GRIID
+              valida el JWT contra el perfil antes de guardarla.
+            </p>
+            <label className={styles.field}>
+              <span>UID de la cuenta de invitado</span>
+              <input
+                className={`${styles.input} ${styles.boostInput}`}
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="Ej. 449151906"
+                value={guestUid}
+                onChange={(event) => setGuestUid(event.target.value.replace(/\D/g, ""))}
+              />
+            </label>
+            <label className={styles.field}>
+              <span>Contraseña de Garena</span>
+              <input
+                className={`${styles.input} ${styles.boostInput}`}
+                type="password"
+                autoComplete="current-password"
+                placeholder="Contraseña de la cuenta"
+                value={guestPassword}
+                onChange={(event) => setGuestPassword(event.target.value)}
+              />
+            </label>
+            <GriidButton
+              loading={busy}
+              disabled={!guestUid.trim() || !guestPassword.trim()}
+              onClick={() => void vincularInvitado()}
+            >
+              Vincular invitado
+            </GriidButton>
+          </details>
         </div>
       ) : (
         <div className={styles.orderBlock}>

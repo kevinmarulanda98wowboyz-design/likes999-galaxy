@@ -3092,20 +3092,35 @@ def sso_start(request: Request) -> RedirectResponse:
 
     # El flujo web deja el code en la barra de direcciones para pegarlo en
     # GRIID sin abrir Free Fire. ``?flow=app`` usa el esquema de la app.
-    flow = request.query_params.get("flow") or "game"
+    flow = request.query_params.get("flow") or "facebook"
     if flow == "app":
         candidates: list[tuple[str, str]] = [(DEFAULT_REDIRECT, "app")]
-    elif flow == "web":
-        candidates = [(PAGOSTORE_REDIRECT, "web")]
-    else:
-        candidates = [(sso.DEFAULT_REDIRECT, "game")]
-    redirect_uri, kind = sso.choose_redirect(candidates)
+        redirect_uri, kind = sso.choose_redirect(candidates)
+        return RedirectResponse(
+            sso.auth_url("", redirect_uri=redirect_uri, json_mode=(kind == "app")),
+            status_code=302,
+            headers={"Cache-Control": "no-store"},
+        )
+    if flow == "web":
+        redirect_uri, _ = sso.choose_redirect([(PAGOSTORE_REDIRECT, "web")])
+        return RedirectResponse(
+            sso.auth_url("", redirect_uri=redirect_uri),
+            status_code=302,
+            headers={"Cache-Control": "no-store"},
+        )
+    state = secrets.token_hex(16) + "-" + urlencode(
+        {"redirect_uri": PAGOSTORE_REDIRECT, "client_id": sso.DEFAULT_APP_ID}
+    )
+    query = urlencode(
+        {
+            "client_id": sso.DEFAULT_APP_ID,
+            "response_type": "code",
+            "redirect_uri": PAGOSTORE_REDIRECT,
+            "state": state,
+        }
+    )
     return RedirectResponse(
-        sso.auth_url(
-            "",
-            redirect_uri=redirect_uri,
-            json_mode=(kind == "app"),
-        ),
+        "https://auth.garena.com/universal/oauth/facebook?" + query,
         status_code=302,
         headers={"Cache-Control": "no-store"},
     )

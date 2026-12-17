@@ -88,16 +88,16 @@ def encode_login_payload(
 #: Claves del cliente de juego (ffapis settings.json). No son las del like.
 LOGIN_KEY = b"Yg&tc%DEuh6%Zc^8"
 LOGIN_IV = b"6oyZDr22E3ychjM%"
-CLASSIC_RELEASES = ("OB54", "OB56")
+CLASSIC_RELEASES = ("OB55", "OB54", "OB56")
 
 OB56_RELEASE = "OB56"
 OB56_VERSION = "1.135.1"
 OB56_VERSION_CODE = "2019121489"
 OB56_CLIENT_USING = "7428b253defc164018c604a1ebbfebdf"
-OB56_UNITY = "2018.4.12f1"
-OB56_HOST = "https://loginbp.ppmainecoonghj.com"
+OB56_UNITY = "2018.4.11f1"
+OB56_HOST = "https://loginbp.ggblueshark.com"
 OB56_HOSTS = {
-    "SAC": "https://loginbp.ppmainecoonghj.com",
+    "SAC": "https://loginbp.ggblueshark.com",
     "BR": "https://loginbp.ggblueshark.com",
     "US": "https://loginbp.ggblueshark.com",
     "NA": "https://loginbp.ggblueshark.com",
@@ -108,7 +108,7 @@ OB56_HOSTS = {
     "SG": "https://loginbp.ggblueshark.com",
     "ID": "https://loginbp.ggblueshark.com",
 }
-OB56_VERSION_URL = "https://version.ggwhitehawk.com/live/ver.php"
+OB56_VERSION_URL = "https://version.common.redflamenco.com/live/ver.php"
 OB56_SIGNS = {
     "US": "1.9346773058e02f4a",
     "NA": "1.9346773058e02f4a",

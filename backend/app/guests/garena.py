@@ -592,7 +592,7 @@ class GarenaClient:
                     "(UnityWebRequest/1.0, libcurl/8.5.0-DEV)"
                 ),
                 "X-GA": "v1 1",
-                "X-GA-SV": str(int(time.time())),
+                "X-GA-SV": "1",
                 "X-Unity-Version": login.OB56_UNITY,
             }
         else:
@@ -623,7 +623,7 @@ class GarenaClient:
                     "A063 Build/TKQ1.221220.001)"
                 ),
                 "X-GA": "v1 1",
-                "X-GA-SV": str(int(time.time())),
+                "X-GA-SV": "1",
                 "X-Unity-Version": "2018.4.11f1",
             }
 

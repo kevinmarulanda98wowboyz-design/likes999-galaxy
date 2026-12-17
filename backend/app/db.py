@@ -3273,6 +3273,11 @@ def get_session() -> Iterator[Session]:
         session.close()
 
 
+def current_database_url() -> str:
+    """URL del motor vivo; ``reset_engine`` la cambia en pruebas."""
+    return str(_engine.url)
+
+
 def reset_engine(database_url: str) -> None:
     """Rebind the engine. Used by tests to point at a throwaway database."""
     global _engine, SessionLocal

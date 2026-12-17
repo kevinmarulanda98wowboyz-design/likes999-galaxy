@@ -16,7 +16,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-from ..config import settings
+from .. import db as db_module
 
 STATE_RECEIVED = "received"
 STATE_EXCHANGING = "exchanging"
@@ -64,7 +64,7 @@ _FIELDS = {
 
 
 def _db_path() -> Path:
-    url = str(settings.database_url or "")
+    url = str(db_module.current_database_url() or "")
     prefix = "sqlite:///"
     if not url.startswith(prefix):
         raise RuntimeError("sso_attempts solo soporta SQLite")

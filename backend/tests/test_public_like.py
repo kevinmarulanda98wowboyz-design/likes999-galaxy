@@ -707,3 +707,45 @@ def test_sso_alias_se_limpia_y_url_corta_es_422():
     assert exc.status_code == 422
     assert exc.detail["error"] == "url_invalida"
     assert exc.detail["message"].startswith("Pega la URL final")
+
+
+def test_sso_link_replays_the_first_result_without_second_garena_call(
+    client, user_creds, monkeypatch
+):
+    account = _register(client)
+    session = api_public_like.garena_link.GarenaSession(
+        access_token="access",
+        refresh_token="",
+        open_id="oid-1",
+        uid="123456",
+        platform="3",
+        jwt="jwt",
+        server_url="",
+        region="SAC",
+        platform_type="3",
+    )
+    calls: list[str] = []
+
+    def _link_once(*args, **kwargs):
+        calls.append("call")
+        return session
+
+    monkeypatch.setattr(api_public_like.garena_link, "link_from_callback", _link_once)
+    monkeypatch.setattr(
+        api_public_like.garena_link, "profile_meta", lambda value: (10, "SAC")
+    )
+    callback = "https://x/?eat=" + "a" * 64
+    headers = {"X-CSRF-Token": account["csrf"]}
+
+    first = client.post(
+        "/api/v1/public/like/link/sso", json={"url": callback}, headers=headers
+    )
+    assert first.status_code == 200, first.text
+    assert first.json()["vinculado"] is True
+
+    second = client.post(
+        "/api/v1/public/like/link/sso", json={"url": callback}, headers=headers
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()["replay"] is True
+    assert calls == ["call"]

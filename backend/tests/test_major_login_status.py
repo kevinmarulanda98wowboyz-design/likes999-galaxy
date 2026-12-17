@@ -166,12 +166,12 @@ def test_ob56_usa_host_headers_y_payload_completo():
         device_id="Google|fixed-device",
     )
     assert ses.token == JWT
-    assert seen["url"] == "https://loginbp.ppmainecoonghj.com/MajorLogin"
+    assert seen["url"] == "https://loginbp.ggblueshark.com/MajorLogin"
     assert seen["authorization"] is None
     assert seen["method"] == "POST"
     assert seen["release"] == "OB56"
-    assert seen["unity"] == "2018.4.12f1"
-    assert "UnityPlayer/2018.4.12f1" in seen["ua"]
+    assert seen["unity"] == "2018.4.11f1"
+    assert "UnityPlayer/2018.4.11f1" in seen["ua"]
     assert seen["ct"] == "application/octet-stream"
     assert b"Google|fixed-device" in seen["plain"]
     assert b"1.135.1" in seen["plain"]

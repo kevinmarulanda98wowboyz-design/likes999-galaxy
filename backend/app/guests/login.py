@@ -257,11 +257,17 @@ def encode_login_payload_ob56(
     sign: str | None = None,
     client_version: str | None = None,
     client_version_code: str | None = None,
+    client_using: str | None = None,
 ) -> bytes:
     """MajorLogin OB56: el payload mínimo ya no pasa el gate de versión."""
     platform = str(platform_type or PLATFORM_VALUE)
     platform_int = int(platform) if platform.isdigit() else 4
     open_id_type = str(open_id_type or platform)
+    # Facebook/Google llevan su plataforma en 5/23/57/88. El invitado usa el
+    # hash del cliente que ya está validado contra MajorLogin.
+    client_using = str(
+        client_using or (platform if platform not in ("1", "4") else OB56_CLIENT_USING)
+    )
     client_version = str(client_version or OB56_VERSION)
     client_version_code = str(client_version_code or OB56_VERSION_CODE)
     area = (region or "US").strip().upper() or "US"
@@ -305,7 +311,7 @@ def encode_login_payload_ob56(
         _field_bytes(29, login_token),
         _field_varint(30, 1),
         _field_bytes(42, "WIFI"),
-        _field_bytes(57, OB56_CLIENT_USING),
+        _field_bytes(57, client_using),
         _field_varint(60, 107339),
         _field_varint(61, 98183),
         _field_varint(62, 2477),
@@ -391,6 +397,7 @@ def build_login_request_ob56(
     sign: str | None = None,
     client_version: str | None = None,
     client_version_code: str | None = None,
+    client_using: str | None = None,
 ) -> bytes:
     from . import cipher
 
@@ -407,6 +414,7 @@ def build_login_request_ob56(
         sign=sign,
         client_version=client_version,
         client_version_code=client_version_code,
+        client_using=client_using,
     )
     return cipher.encrypt_cbc(payload, key, iv)
 

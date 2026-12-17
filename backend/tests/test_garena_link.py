@@ -11,7 +11,7 @@ from app.wire import garena_link
 def _fake_login(monkeypatch):
     def major_login(self, **kwargs):
         assert kwargs["open_id"] == "open"
-        assert kwargs["open_id_type"] == "1"
+        assert kwargs["open_id_type"] == "3"
         assert kwargs["platform_type"] == "3"
         return login.LoginSession(
             token="jwt",

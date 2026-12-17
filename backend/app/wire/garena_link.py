@@ -322,9 +322,8 @@ def _ob56_config(region: str) -> dict:
         if isinstance(payload, dict):
             sign = str(payload.get("vercfg_sign") or "").strip()
             version = str(payload.get("remote_version") or "").strip()
-            host = str(payload.get("server_url") or "").strip()
-            if host:
-                cfg["host"] = host.rstrip("/")
+            # ver.php devuelve hosts de otros clientes (ppmainecoonghj);
+            # MajorLogin de Free Fire vive en loginbp.ggblueshark.com.
             # ver.php devuelve firmas de regiones distintas de forma
             # intermitente; la constante local es la estable.
             logger.warning(
@@ -356,13 +355,14 @@ def _major_login(
     ob56_version_code: str | None = None,
     ob56_host: str = "",
     client_ip: str = "",
+    client_using: str | None = None,
 ):
     """MajorLogin clásico y, si Garena exige OB56, el payload completo."""
     device_id = _device_id(open_id)
     client_ip = client_ip or login.ob56_client_ip(region)
     classic_error: Exception | None = None
     for release in ("OB56", "OB55", "OB54"):
-        for classic_type, classic_platform in (("1", platform),):
+        for classic_type, classic_platform in ((platform, platform),):
             for marker in (False, True):
                 try:
                     return client.major_login(
@@ -430,11 +430,9 @@ def _major_login(
                             open_id=open_id,
                             login_token=access,
                             access_token=access,
-                            open_id_type=(
-                                open_id_type
-                                or (platform if attempt % 2 == 0 else "1")
-                            ),
+                            open_id_type=open_id_type or platform,
                             platform_type=platform,
+                            client_using=platform,
                             ob56=True,
                             region=region,
                             ob56_sign=sign,
@@ -505,16 +503,11 @@ def _login_with_token(
     inspect_platform = str(
         inspected.get("login_platform") or inspected.get("platform") or platform
     ).strip()
-    pairs: list[tuple[str, str]] = []
-    for pair in (
-        (inspect_type or "1", inspect_platform or platform),
-        ("1", platform),
-        ("2", platform),
-        ("3", platform),
-        ("4", platform),
-    ):
-        if pair not in pairs:
-            pairs.append(pair)
+    # El servidor cruza 5/23/57/88 con la plataforma del token. Mezclar un
+    # open_id_type de invitado con un token de Facebook produce 500.
+    pairs: list[tuple[str, str]] = [(platform, platform)]
+    if inspect_type and (inspect_type, inspect_platform) not in pairs:
+        pairs.append((inspect_type, inspect_platform))
     logger.warning(
         "SSO code link: region=%s saved=%r default=%r candidates=%s "
         "inspect=%s type=%s platform=%s",

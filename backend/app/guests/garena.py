@@ -549,6 +549,7 @@ class GarenaClient:
         device_id: str = "",
         client_ip: str = "",
         classic_marker: bool = False,
+        client_using: str | None = None,
     ) -> "login.LoginSession":
         """MajorLogin: cambia ``login_token`` por un JWT de sesión.
 
@@ -577,6 +578,7 @@ class GarenaClient:
                 sign=ob56_sign,
                 client_version=ob56_version,
                 client_version_code=ob56_version_code,
+                client_using=client_using,
             )
             host = (ob56_host or login.ob56_host(region)).rstrip("/")
             url = f"{host}/MajorLogin"

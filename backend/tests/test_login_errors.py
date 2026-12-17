@@ -72,7 +72,7 @@ def test_payload_ob56_incluye_version_y_codigo():
     )
     assert b"1.135.1" in raw
     assert b"2019121489" in raw
-    assert b"7428b253defc164018c604a1ebbfebdf" in raw
+    assert b"\xca\x03\x01\x33" in raw  # campo 57 = plataforma 3
 
 
 def test_major_login_reintenta_ob56_tras_gate_de_version():

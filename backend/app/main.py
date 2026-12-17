@@ -3081,10 +3081,19 @@ def public_profile_page(
 
 @app.get("/sso/start")
 def sso_start() -> RedirectResponse:
-    """Redirige al login universal de Garena; el code se copia al volver."""
-    from .guests import sso
+    """Login del cliente de juego, no del portal de recompensas.
 
-    return RedirectResponse(sso.auth_url(""), status_code=302)
+    ``gop100067://auth/`` es el redirect registrado para el app 100067 y
+    ``format=json`` deja el code en el cuerpo para copiarlo. El callback de
+    recompensas devolvía un EAT con scope de perfil y MajorLogin lo rechazaba.
+    """
+    from .guests import sso
+    from .wire.garena_link import DEFAULT_REDIRECT
+
+    return RedirectResponse(
+        sso.auth_url("", redirect_uri=DEFAULT_REDIRECT, json_mode=True),
+        status_code=302,
+    )
 
 
 @app.get("/recibir-like")

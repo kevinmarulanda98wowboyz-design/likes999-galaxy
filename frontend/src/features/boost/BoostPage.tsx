@@ -378,7 +378,7 @@ function GarenaPoolCard() {
       {!linked || showLink ? (
         <div className={styles.linkBlock}>
           <div className={styles.warning} role="alert">
-            <strong>Cuando aparezca “Abrir Free Fire”, NO lo abras.</strong>
+            <strong>Si aparece “Abrir Free Fire”, NO lo abras.</strong>
             <span>
               Pulsa Cancelar. Si abres la app, Free Fire consume el código y ya
               no sirve para GRIID.

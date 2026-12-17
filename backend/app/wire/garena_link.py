@@ -421,7 +421,9 @@ def _link_eat(
         or "US"
     ).strip().upper() or "US"
     candidates = [region]
-    if not saved_region and not default_region:
+    if not saved_region:
+        # ``default_region`` puede ser de otra cuenta del mismo usuario; no
+        # sirve para identificar la región de este open_id.
         for candidate in ("SAC", "BR", "US"):
             if candidate not in candidates:
                 candidates.append(candidate)

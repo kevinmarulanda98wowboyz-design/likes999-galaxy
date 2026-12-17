@@ -542,6 +542,8 @@ class GarenaClient:
         platform_type: str | None = None,
         ob56: bool = False,
         region: str = "US",
+        ob56_sign: str | None = None,
+        ob56_version: str | None = None,
     ) -> "login.LoginSession":
         """MajorLogin: cambia ``login_token`` por un JWT de sesión.
 
@@ -565,6 +567,8 @@ class GarenaClient:
                 open_id_type=type_value,
                 platform_type=platform_value,
                 region=region,
+                sign=ob56_sign,
+                client_version=ob56_version,
             )
             url = f"{login.OB56_HOST}/MajorLogin"
             method = "POST"

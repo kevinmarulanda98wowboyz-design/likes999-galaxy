@@ -99,15 +99,19 @@ def _field_bytes_raw(field: int, value: bytes) -> bytes:
 def encode_login_payload_ob56(
     open_id: str,
     login_token: str,
-    open_id_type: str = PLATFORM_VALUE,
+    open_id_type: str | None = None,
     platform_type: str | None = None,
     region: str = "US",
     client_ip: str = "",
     device_id: str = "",
+    sign: str | None = None,
+    client_version: str | None = None,
 ) -> bytes:
     """MajorLogin OB56: el payload mínimo ya no pasa el gate de versión."""
     platform = str(platform_type or PLATFORM_VALUE)
     platform_int = int(platform) if platform.isdigit() else 4
+    open_id_type = str(open_id_type or platform)
+    client_version = str(client_version or OB56_VERSION)
     area = (region or "US").strip().upper() or "US"
     device = device_id or f"Google|{uuid.uuid4()}"
     ip = client_ip or os.environ.get("LIKES999_GARENA_CLIENT_IP", "8.8.8.8")
@@ -123,7 +127,7 @@ def encode_login_payload_ob56(
         _field_bytes(3, now),
         _field_bytes(4, "free fire"),
         _field_varint(5, 1 if platform in ("1", "4") else platform_int),
-        _field_bytes(7, OB56_VERSION),
+        _field_bytes(7, client_version),
         _field_bytes(8, "Android OS 10 / API-29 (QQ3A.200805.001/135998ea76)"),
         _field_bytes(9, "Handheld"),
         _field_bytes(11, "WIFI"),
@@ -142,7 +146,7 @@ def encode_login_payload_ob56(
         _field_bytes(20, ip),
         _field_bytes(21, "en"),
         _field_bytes(22, open_id),
-        _field_bytes(23, platform),
+        _field_bytes(23, open_id_type),
         _field_bytes(24, "Handheld"),
         _field_bytes(25, "Xiaomi POCO X3"),
         _field_bytes(26, area),
@@ -193,9 +197,14 @@ def encode_login_payload_ob56(
             "https://core-bs.ggpolarbear.com/live/ABHotUpdates/|"
             "a4332cb1c1a84e51dd77441e4856ed5a",
         ),
-        _field_bytes(107, OB56_SIGNS.get(area, OB56_SIGNS["US"])),
+        _field_bytes(107, sign or OB56_SIGNS.get(area, OB56_SIGNS["US"])),
     ]
-    fields.append(_field_bytes_raw(102, _field_varint(8, 3602980918476556118)))
+    security_info = (
+        _field_bytes(5, "55")
+        + _field_varint(6, 55)
+        + _field_varint(8, 3602980918476556118)
+    )
+    fields.append(_field_bytes_raw(102, security_info))
     return b"".join(fields)
 
 
@@ -221,11 +230,13 @@ def build_login_request(
 def build_login_request_ob56(
     open_id: str,
     login_token: str,
-    open_id_type: str = PLATFORM_VALUE,
+    open_id_type: str | None = None,
     platform_type: str | None = None,
     region: str = "US",
     client_ip: str = "",
     device_id: str = "",
+    sign: str | None = None,
+    client_version: str | None = None,
 ) -> bytes:
     from . import cipher
 
@@ -243,6 +254,8 @@ def build_login_request_ob56(
         region=region,
         client_ip=client_ip,
         device_id=device_id,
+        sign=sign,
+        client_version=client_version,
     )
     return cipher.encrypt_cbc(payload, key, iv)
 

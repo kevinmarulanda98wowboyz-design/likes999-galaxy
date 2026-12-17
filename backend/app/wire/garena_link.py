@@ -263,15 +263,29 @@ def _major_login(
         if "BR_LOGIN_VERSION_NOT_ALLOW" not in str(exc):
             raise
         logger.warning("MajorLogin exige OB56; reintentando region=%s", region)
-        return client.major_login(
-            open_id=open_id,
-            login_token=access,
-            access_token=access,
-            open_id_type="1",
-            platform_type=platform,
-            ob56=True,
-            region=region,
+        variants = (
+            {"open_id_type": platform},
+            {"open_id_type": platform, "ob56_sign": "1.0fa24c98c01c340c"},
+            {"open_id_type": "1"},
+            {"open_id_type": platform, "ob56_version": "1.135.3"},
         )
+        last = exc
+        for extra in variants:
+            try:
+                return client.major_login(
+                    open_id=open_id,
+                    login_token=access,
+                    access_token=access,
+                    platform_type=platform,
+                    ob56=True,
+                    region=region,
+                    **extra,
+                )
+            except login.LoginTransientError as variant_exc:
+                last = variant_exc
+                if "HTTP 500" not in str(variant_exc):
+                    raise
+        raise last
 
 
 def _link_eat(eat: str) -> GarenaSession:

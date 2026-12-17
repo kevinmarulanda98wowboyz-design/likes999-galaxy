@@ -36,8 +36,7 @@ DEFAULT_REDIRECT = "gop100067://auth/"
 #: direcciones sin abrir Free Fire.
 PAGOSTORE_SITE = "https://api-recompensas-br.pagostore.com/oauth/callback_redirect1/"
 PAGOSTORE_REDIRECT = (
-    "https://api.ff.garena.co.id/auth/auth/callback_n"
-    "?site=https://api-recompensas-br.pagostore.com/oauth/callback_redirect1/"
+    "https://api.ff.garena.co.id/auth/auth/callback_n?site=" + PAGOSTORE_SITE
 )
 FACEBOOK_EXCHANGE_URL = "https://auth.garena.com/oauth/token/facebook/exchange"
 TOKEN_URL = "https://100067.connect.garena.com/oauth/token"

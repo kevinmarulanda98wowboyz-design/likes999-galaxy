@@ -175,3 +175,18 @@ def test_ob56_usa_host_headers_y_payload_completo():
     assert b"1.135.1" in seen["plain"]
     assert b"2019121489" in seen["plain"]
     assert b"SAC" in seen["plain"]
+
+
+def test_ob56_envia_x_ga_sv_uno():
+    seen = {}
+
+    def handler(request):
+        seen["sv"] = request.headers.get("X-GA-SV")
+        return httpx.Response(
+            200, content=login_pb2.LoginRes(token=JWT).SerializeToString()
+        )
+
+    _client(handler).major_login(
+        open_id="1", login_token="t", ob56=True, platform_type="3", region="US"
+    )
+    assert seen["sv"] == "1"

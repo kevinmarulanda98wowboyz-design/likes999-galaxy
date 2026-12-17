@@ -397,8 +397,8 @@ def _link_eat(eat: str, default_region: str = "") -> GarenaSession:
         inspected.get("region")
         or inspected.get("lock_region")
         or inspected.get("country_code")
-        or token.get("region")
         or default_region
+        or token.get("region")
         or "US"
     ).strip().upper() or "US"
     cfg = _ob56_config(region)

@@ -3106,6 +3106,7 @@ def sso_start(request: Request) -> RedirectResponse:
             json_mode=(kind == "app"),
         ),
         status_code=302,
+        headers={"Cache-Control": "no-store"},
     )
 
 
@@ -3167,7 +3168,8 @@ a{{color:#f3c969}}
 }})();
 </script>
 </body>
-</html>"""
+</html>""",
+        headers={"Cache-Control": "no-store"},
     )
 
 

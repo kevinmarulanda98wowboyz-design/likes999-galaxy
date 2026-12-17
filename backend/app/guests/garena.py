@@ -584,8 +584,7 @@ class GarenaClient:
                 "Host": host.split("://", 1)[-1],
                 "Accept": "*/*",
                 "Accept-Encoding": "deflate, gzip",
-                "Authorization": "Bearer",
-                "Content-Type": "application/x-www-form-urlencoded",
+                "Content-Type": "application/octet-stream",
                 "ReleaseVersion": login.OB56_RELEASE,
                 "User-Agent": (
                     f"UnityPlayer/{login.OB56_UNITY} "

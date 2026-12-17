@@ -299,32 +299,41 @@ def _ob56_config(region: str) -> dict:
     cfg = {
         "sign": login.OB56_SIGNS.get(region, login.OB56_SIGNS["US"]),
         "version": login.OB56_VERSION,
+        "version_code": login.OB56_VERSION_CODE,
         "signs": [login.OB56_SIGNS.get(region, login.OB56_SIGNS["US"])],
     }
-    # El endpoint de versión geolocaliza por IP y puede devolver la firma de
-    # otra región. Las constantes locales son las del APK y mandan.
-    if os.environ.get("LIKES999_GARENA_USE_REMOTE_SIGN"):
-        try:
-            response = httpx.get(
-                login.OB56_VERSION_URL,
-                params={
-                    "version": "1.135.1",
-                    "lang": "es" if region in ("SAC", "BR") else "en",
-                    "device": "android",
-                    "channel": "android",
-                    "appstore": "googleplay",
-                    "region": region,
-                },
-                headers={"Accept": "application/json"},
-                timeout=4.0,
+    try:
+        response = httpx.get(
+            login.OB56_VERSION_URL,
+            params={
+                "version": login.OB56_VERSION,
+                "lang": "es" if region in ("SAC", "BR") else "en",
+                "device": "android",
+                "channel": "android",
+                "appstore": "googleplay",
+                "region": region,
+                "app_id": APP_ID,
+            },
+            headers={"Accept": "application/json"},
+            timeout=4.0,
+        )
+        payload = response.json()
+        if isinstance(payload, dict):
+            sign = str(payload.get("vercfg_sign") or "").strip()
+            version = str(payload.get("remote_version") or "").strip()
+            # ver.php devuelve firmas de regiones distintas de forma
+            # intermitente; la constante local es la estable.
+            logger.warning(
+                "SSO vercfg region=%s remote_sign=%s local_sign=%s version=%s",
+                region,
+                sign or "-",
+                cfg["sign"],
+                version or "-",
             )
-            payload = response.json()
-            sign = str(payload.get("vercfg_sign") or "").strip() if isinstance(payload, dict) else ""
-            if sign:
-                cfg["sign"] = sign
-                cfg["signs"] = [sign]
-        except (httpx.HTTPError, ValueError):
-            logger.warning("No se pudo leer vercfg para region=%s; usando firma local", region)
+            if version:
+                cfg["version"] = version
+    except (httpx.HTTPError, ValueError):
+        logger.warning("No se pudo leer vercfg para region=%s; usando firma local", region)
     _OB56_CONFIG[region] = (time.time(), cfg)
     return cfg
 
@@ -340,10 +349,12 @@ def _major_login(
     ob56_sign: str | None = None,
     ob56_signs: list[str] | None = None,
     ob56_version: str | None = None,
+    ob56_version_code: str | None = None,
+    client_ip: str = "",
 ):
     """MajorLogin clásico y, si Garena exige OB56, el payload completo."""
     device_id = _device_id(open_id)
-    client_ip = login.ob56_client_ip(region)
+    client_ip = client_ip or login.ob56_client_ip(region)
     try:
         return client.major_login(
             open_id=open_id,
@@ -371,7 +382,10 @@ def _major_login(
         if local_sign not in signs:
             signs.append(local_sign)
         versions = [
-            (ob56_version or login.OB56_VERSION, login.OB56_VERSION_CODE),
+            (
+                ob56_version or login.OB56_VERSION,
+                ob56_version_code or login.OB56_VERSION_CODE,
+            ),
             ("1.135.21", "2019121229"),
         ]
         seen: set[tuple[str, str]] = set()
@@ -388,7 +402,7 @@ def _major_login(
                     device = (
                         device_id if attempt == 0 else f"Google|{uuid.uuid4()}"
                     )
-                    ip = login.ob56_client_ip(region, attempt)
+                    ip = client_ip or login.ob56_client_ip(region, attempt)
                     try:
                         return client.major_login(
                             open_id=open_id,
@@ -425,6 +439,7 @@ def _login_with_token(
     default_region: str = "",
     region_lookup: Callable[[str], str] | None = None,
     uid_region_lookup: Callable[[str], str] | None = None,
+    client_ip: str = "",
 ) -> GarenaSession:
     """MajorLogin con la región real del token, probando las de Free Fire."""
     inspected: dict = {}
@@ -471,6 +486,9 @@ def _login_with_token(
     for pair in (
         (inspect_type or "1", inspect_platform or platform),
         ("1", platform),
+        ("2", platform),
+        ("3", platform),
+        ("4", platform),
     ):
         if pair not in pairs:
             pairs.append(pair)
@@ -508,6 +526,8 @@ def _login_with_token(
                     ob56_sign=cfg["sign"],
                     ob56_signs=cfg.get("signs"),
                     ob56_version=cfg["version"],
+                    ob56_version_code=cfg.get("version_code"),
+                    client_ip=client_ip,
                 )
                 region = candidate
                 break
@@ -566,6 +586,7 @@ def _link_eat(
     default_region: str = "",
     region_lookup: Callable[[str], str] | None = None,
     uid_region_lookup: Callable[[str], str] | None = None,
+    client_ip: str = "",
 ) -> GarenaSession:
     token = _support_token(eat)
     access = token["access_token"]
@@ -667,6 +688,8 @@ def _link_eat(
                 ob56_sign=cfg["sign"],
                 ob56_signs=cfg.get("signs"),
                 ob56_version=cfg["version"],
+                ob56_version_code=cfg.get("version_code"),
+                client_ip=client_ip,
             )
             region = candidate
             break
@@ -784,6 +807,7 @@ def link_from_callback(
     region_lookup: Callable[[str], str] | None = None,
     uid_region_lookup: Callable[[str], str] | None = None,
     redirect_override: str | None = None,
+    client_ip: str = "",
 ) -> GarenaSession:
     """Canjea el callback pegado por el usuario y devuelve la sesión de juego."""
     value = str(raw or "").strip()
@@ -796,6 +820,7 @@ def link_from_callback(
             default_region=default_region,
             region_lookup=region_lookup,
             uid_region_lookup=uid_region_lookup,
+            client_ip=client_ip,
         )
     parsed = urllib.parse.urlsplit(value)
     if parsed.hostname == "auth.garena.com" and "/oauth/facebook" in parsed.path:
@@ -813,6 +838,7 @@ def link_from_callback(
                     default_region=default_region,
                     region_lookup=region_lookup,
                     uid_region_lookup=uid_region_lookup,
+                    client_ip=client_ip,
                 )
         # El login universal usa un redirect fijo; el code pegado no conserva
         # la query original, así que el canje repite el redirect configurado.
@@ -854,6 +880,7 @@ def link_from_callback(
         default_region=default_region,
         region_lookup=region_lookup,
         uid_region_lookup=uid_region_lookup,
+        client_ip=client_ip,
     )
 
 

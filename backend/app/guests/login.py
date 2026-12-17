@@ -163,13 +163,16 @@ def decrypt_error_body(raw: bytes) -> str:
     data = bytes(raw or b"").rstrip(b"\r\n")
     if not data or len(data) % cipher.BLOCK_SIZE:
         return ""
-    for use_key, use_iv in (
-        (key, iv),
-        (key[::-1], iv[::-1]),
-        (iv, key) if len(iv) in cipher.VALID_KEY_SIZES else (key, iv),
-    ):
+    variants = [
+        (data, key, iv),
+        (data, key[::-1], iv[::-1]),
+        (data, iv, key) if len(iv) in cipher.VALID_KEY_SIZES else (data, key, iv),
+    ]
+    if len(data) >= 32:
+        variants.append((data[16:], key, data[:16]))
+    for payload, use_key, use_iv in variants:
         try:
-            text = cipher.decrypt_cbc(data, use_key, use_iv).decode(
+            text = cipher.decrypt_cbc(payload, use_key, use_iv).decode(
                 "utf-8", "replace"
             )
         except Exception:

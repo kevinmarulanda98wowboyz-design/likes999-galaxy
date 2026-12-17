@@ -762,6 +762,7 @@ def link_sso(
             region_lookup=_saved_region,
             uid_region_lookup=_uid_region,
             redirect_override=redirect or None,
+            client_ip=_client_ip(request),
         )
     except garena_link.GarenaLinkConfigError as exc:
         _fail("sso_no_configurado", str(exc))

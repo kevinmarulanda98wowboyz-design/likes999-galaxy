@@ -972,12 +972,13 @@ def pool_status(auth: Auth = Depends(auth_required)) -> dict:
         }
         for item in _account_rows(creds, auth.user.id)
     ]
+    bound = next((item for item in accounts if item["status"] == "activo"), None)
     relink_user = sum(1 for item in accounts if item["status"] != "activo")
     return {
-        "vinculado": bool(sessions),
-        "uid": first.uid if first else "",
-        "region": first.region if first else "",
-        "cuentas_usuario": len(sessions),
+        "vinculado": bool(accounts),
+        "uid": first.uid if first else (bound["uid"] if bound else ""),
+        "region": first.region if first else (bound["region"] if bound else ""),
+        "cuentas_usuario": len(accounts),
         "cuentas_usuario_relink": relink_user,
         "aliases": [session.alias for session in sessions],
         "accounts": accounts,

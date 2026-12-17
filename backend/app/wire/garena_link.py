@@ -518,6 +518,13 @@ def _link_eat(
             code = "major_login_5xx"
         else:
             code = "region_exhausted"
+        logger.warning(
+            "SSO link failure code=%s status=%s len=%s hex=%s",
+            code,
+            status,
+            len(body),
+            bytes(body).hex()[:400],
+        )
         raise LinkFailure(
             code,
             detail[:200],

@@ -3101,26 +3101,10 @@ def sso_start(request: Request) -> RedirectResponse:
             status_code=302,
             headers={"Cache-Control": "no-store"},
         )
-    if flow == "web":
-        redirect_uri, _ = sso.choose_redirect([(PAGOSTORE_REDIRECT, "web")])
-        return RedirectResponse(
-            sso.auth_url("", redirect_uri=redirect_uri),
-            status_code=302,
-            headers={"Cache-Control": "no-store"},
-        )
-    state = secrets.token_hex(16) + "-" + urlencode(
-        {"redirect_uri": PAGOSTORE_REDIRECT, "client_id": sso.DEFAULT_APP_ID}
-    )
-    query = urlencode(
-        {
-            "client_id": sso.DEFAULT_APP_ID,
-            "response_type": "code",
-            "redirect_uri": PAGOSTORE_REDIRECT,
-            "state": state,
-        }
-    )
+    candidates = [(PAGOSTORE_REDIRECT, "web")]
+    redirect_uri, _ = sso.choose_redirect(candidates)
     return RedirectResponse(
-        "https://auth.garena.com/universal/oauth/facebook?" + query,
+        sso.auth_url("", redirect_uri=redirect_uri),
         status_code=302,
         headers={"Cache-Control": "no-store"},
     )

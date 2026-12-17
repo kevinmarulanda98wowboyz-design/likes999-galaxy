@@ -156,36 +156,84 @@ def ob56_client_ip(region: str, attempt: int = 0) -> str:
     return pool[attempt % len(pool)]
 
 
-def decrypt_error_body(raw: bytes) -> str:
-    """Texto del error cifrado que Garena devuelve en un 500.
+def _read_varint(data: bytes, index: int) -> tuple[int, int]:
+    value = shift = 0
+    while index < len(data):
+        byte = data[index]
+        index += 1
+        value |= (byte & 0x7F) << shift
+        if not byte & 0x80:
+            return value, index
+        shift += 7
+    raise ValueError("varint truncado")
 
-    El cuerpo de error usa el mismo AES-CBC del cliente; si no descifra se
-    devuelve vacío y el llamador conserva solo el código HTTP.
-    """
+
+def _protobuf_text(raw: bytes) -> str:
+    """Extrae un mensaje legible de un protobuf de error (campo LEN)."""
+    index = 0
+    found: list[str] = []
+    try:
+        while index < len(raw):
+            tag, index = _read_varint(raw, index)
+            field, wire = tag >> 3, tag & 7
+            if wire == 0:
+                _, index = _read_varint(raw, index)
+            elif wire == 2:
+                length, index = _read_varint(raw, index)
+                value = raw[index:index + length]
+                index += length
+                text = value.decode("utf-8", "replace").strip()
+                if field in (1, 2) and len(text) >= 4 and text.isprintable():
+                    found.append(text)
+            elif wire == 1:
+                index += 8
+            elif wire == 5:
+                index += 4
+            else:
+                break
+    except (IndexError, ValueError):
+        return ""
+    return found[0][:300] if found else ""
+
+
+def decrypt_error_body(raw: bytes) -> str:
+    """Texto del error de MajorLogin: protobuf plano o AES-CBC del cliente."""
     from . import cipher
 
-    key, iv = cipher.main_key(), cipher.main_iv()
-    if key is None or iv is None:
-        return ""
     data = bytes(raw or b"").rstrip(b"\r\n")
-    if not data or len(data) % cipher.BLOCK_SIZE:
+    if not data:
         return ""
-    variants = [
-        (data, key, iv),
-        (data, key[::-1], iv[::-1]),
-        (data, iv, key) if len(iv) in cipher.VALID_KEY_SIZES else (data, key, iv),
-    ]
-    if len(data) >= 32:
-        variants.append((data[16:], key, data[:16]))
+    plain = _protobuf_text(data)
+    if plain:
+        return plain
+    keys: list[tuple[bytes, bytes]] = [(LOGIN_KEY, LOGIN_IV)]
+    main_key, main_iv = cipher.main_key(), cipher.main_iv()
+    if main_key and main_iv:
+        keys.append((main_key, main_iv))
+    variants: list[tuple[bytes, bytes, bytes]] = []
+    for key, iv in keys:
+        variants.extend(
+            [
+                (data, key, iv),
+                (data, key[::-1], iv[::-1]),
+                (data, iv, key) if len(iv) in cipher.VALID_KEY_SIZES else (data, key, iv),
+            ]
+        )
+        if len(data) >= 32:
+            variants.append((data[16:], key, data[:16]))
     for payload, use_key, use_iv in variants:
+        if len(payload) % cipher.BLOCK_SIZE:
+            continue
         try:
-            text = cipher.decrypt_cbc(payload, use_key, use_iv).decode(
-                "utf-8", "replace"
-            )
+            decrypted = cipher.decrypt_cbc(payload, use_key, use_iv)
         except Exception:
             continue
+        plain = _protobuf_text(decrypted)
+        if plain:
+            return plain
+        text = decrypted.decode("utf-8", "replace")
         text = "".join(ch if ch.isprintable() else "." for ch in text).strip()
-        if text:
+        if len(text) >= 4 and sum(ch.isalpha() for ch in text) >= 3:
             return text[:300]
     return ""
 

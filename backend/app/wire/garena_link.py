@@ -641,11 +641,9 @@ def _link_eat(
     if ttl > 0 and age > ttl - 3:
         raise LinkFailure("eat_expired", "eat_caducado", eat_ttl=ttl, eat_age=age)
     if scope and not any(key in scope for key in ("payment", "send_request")):
-        raise LinkFailure(
-            "scope_missing",
-            "el token no concede permiso de juego",
-            scope=scope[:120],
-        )
+        # El scope de perfil también aparece en el flujo de Facebook que sí
+        # funciona; se registra, pero no bloquea MajorLogin.
+        logger.warning("SSO scope solo perfil: %s", scope[:120])
     if main_platform and main_platform != platform:
         raise LinkFailure(
             "platform_mismatch",

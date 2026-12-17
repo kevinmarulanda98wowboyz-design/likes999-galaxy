@@ -31,9 +31,14 @@ from ..guests import garena, login, oauth, register, sso
 
 APP_ID = "100067"
 DEFAULT_REDIRECT = "gop100067://auth/"
-#: Callback web que Garena sí acepta para el cliente 100067. Deja el code
-#: en la barra de direcciones sin abrir la app de Free Fire.
-PAGOSTORE_REDIRECT = "https://api-recompensas-br.pagostore.com/oauth/callback_redirect1/"
+#: El relay de Garena sí está registrado para el cliente 100067. Reenvía el
+#: ``code`` al callback web de pagostore, que lo deja en la barra de
+#: direcciones sin abrir Free Fire.
+PAGOSTORE_SITE = "https://api-recompensas-br.pagostore.com/oauth/callback_redirect1/"
+PAGOSTORE_REDIRECT = (
+    "https://api.ff.garena.co.id/auth/auth/callback_n"
+    "?site=https://api-recompensas-br.pagostore.com/oauth/callback_redirect1/"
+)
 FACEBOOK_EXCHANGE_URL = "https://auth.garena.com/oauth/token/facebook/exchange"
 TOKEN_URL = "https://100067.connect.garena.com/oauth/token"
 SUPPORT_CALLBACK_URL = "https://api-otrss.garena.com/support/callback/"
@@ -617,6 +622,10 @@ def link_from_callback(
             redirect = DEFAULT_REDIRECT
         elif os.environ.get("GARENA_SSO_REDIRECT"):
             redirect = sso.redirect_uri()
+        elif parsed.hostname == "api-recompensas-br.pagostore.com":
+            # Pagostore recibe el code del relay; el canje se hace contra el
+            # redirect registrado en Garena (callback_n), no contra pagostore.
+            redirect = PAGOSTORE_REDIRECT
         elif parsed.scheme in ("http", "https") and parsed.netloc:
             redirect = _redirect_from(value)
         else:

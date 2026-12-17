@@ -762,10 +762,11 @@ def test_sso_done_page_hands_the_code_to_local_storage(client):
 def test_sso_start_uses_the_pagostore_web_callback(client):
     response = client.get("/sso/start", follow_redirects=False)
     assert response.status_code == 302
-    assert "redirect_uri=https%3A%2F%2Fapi-recompensas-br.pagostore.com" in (
-        response.headers["location"]
-    )
-    assert "format=json" not in response.headers["location"]
+    location = response.headers["location"]
+    assert "redirect_uri=https%3A%2F%2Fapi.ff.garena.co.id" in location
+    assert "callback_n" in location
+    assert "pagostore.com" in location
+    assert "format=json" not in location
 
 
 def test_sso_start_can_still_use_the_app_scheme(client):

@@ -220,8 +220,11 @@ def test_redirect_override_wins_for_json(monkeypatch):
 
 def test_pagostore_callback_exchanges_against_its_own_redirect(monkeypatch):
     calls: list[tuple[str, dict]] = []
-    redirect = "https://api-recompensas-br.pagostore.com/oauth/callback_redirect1/"
-    callback = redirect + "?code=pagostore-code&app_id=100067"
+    redirect = garena_link.PAGOSTORE_REDIRECT
+    callback = (
+        "https://api-recompensas-br.pagostore.com/oauth/callback_redirect1/"
+        "?code=pagostore-code&app_id=100067"
+    )
 
     def post(url, form, headers=None):
         calls.append((url, form))

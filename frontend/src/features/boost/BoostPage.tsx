@@ -389,8 +389,8 @@ function GarenaPoolCard() {
             <li>Listo: tu cuenta queda conectada y suma al pool.</li>
           </ol>
           <p className={styles.hint}>
-            Si Garena no vuelve a GRIID, usa el{" "}
-            <a href="/sso/start?flow=app">modo app</a> y pega el JSON o el code.
+            Si Garena no vuelve a GRIID, copia el JSON o solo el code y pégalo
+            aquí.
           </p>
           <label className={styles.field}>
             <span>Nombre de la cuenta (opcional)</span>

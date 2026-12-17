@@ -3083,16 +3083,19 @@ def public_profile_page(
 def sso_start(request: Request) -> RedirectResponse:
     """Login del cliente de juego, no del portal de recompensas.
 
-    Se intenta primero un redirect web propio: si Garena lo acepta, el code
-    llega a ``/sso/done`` y no hay que copiar nada. Si no, se usa el esquema
-    registrado ``gop100067://auth/`` con ``format=json`` como respaldo.
+    Se usa el esquema registrado ``gop100067://auth/`` con ``format=json``.
+    El redirect web ``/sso/done`` existe para pruebas explícitas con
+    ``?flow=web``, pero Garena lo rechaza como redirect OAuth.
     """
     from .guests import sso
     from .wire.garena_link import DEFAULT_REDIRECT
 
+    # Garena rechaza redirects web no registrados con
+    # ``login_invalid_redirect_uri``. El esquema de la app es el único
+    # redirect que el cliente 100067 tiene autorizado.
     candidates: list[tuple[str, str]] = []
     base = settings.google_redirect_base
-    if base and request.query_params.get("flow") != "app":
+    if base and request.query_params.get("flow") == "web":
         candidates.append((f"{base}/sso/done", "web"))
     candidates.append((DEFAULT_REDIRECT, "app"))
     redirect_uri, kind = sso.choose_redirect(candidates)

@@ -384,6 +384,10 @@ _ERROR_MESSAGES: dict[str, str] = {
     "guest_rechazado": "Garena rechazó la cuenta de invitado.",
     "guest_invalido": "Los datos de la cuenta de invitado no son válidos.",
     "sso_rechazado": "Garena rechazó el enlace. Pudo caducar o ya usarse; genera uno nuevo.",
+    "enlace_ya_usado": (
+        "Garena ya consumió ese enlace (invalid_grant). Genera uno nuevo y "
+        "pégalo una sola vez, sin recargar la página."
+    ),
     "sso_invalido": "El enlace de Garena no es válido o ya se usó. Genera uno nuevo.",
     "sso_no_configurado": "La vinculación con Garena no está configurada.",
     "sso_sin_uid": "Garena no devolvió el UID de la cuenta.",
@@ -629,9 +633,13 @@ def link_sso(
         raise _error(503, "sso_no_configurado", reason=str(exc)[:80]) from exc
     except garena_link.GarenaLinkRejected as exc:
         logger.warning("SSO link rejected: %s", str(exc)[:80])
+        if "invalid_grant" in str(exc):
+            raise _error(400, "enlace_ya_usado", reason="invalid_grant") from exc
         raise _error(400, "sso_rechazado", reason=str(exc)[:80]) from exc
     except garena_link.GarenaLinkError as exc:
         logger.warning("SSO link error: %s", str(exc)[:80])
+        if "invalid_grant" in str(exc) or "invalid_grant" in callback:
+            raise _error(400, "enlace_ya_usado", reason="invalid_grant") from exc
         raise _error(400, "sso_invalido", reason=str(exc)[:80]) from exc
     if not session.uid:
         raise _error(502, "sso_sin_uid")

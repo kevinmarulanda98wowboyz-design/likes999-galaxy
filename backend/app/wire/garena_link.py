@@ -40,7 +40,7 @@ INSPECT_URL = "https://100067.connect.garena.com/oauth/token/inspect"
 PUBLIC_CLIENT_SECRET = (
     "2ee44819e9b4598845141067b281621874d0d5d7af9d8f7e00c1e54715b7d1e3"
 )
-TIMEOUT = 30.0
+TIMEOUT = 8.0
 
 logger = logging.getLogger("likes999.garena_link")
 
@@ -269,7 +269,7 @@ def _ob56_config(region: str) -> dict:
     }
     signs: list[str] = []
     try:
-        for _ in range(3):
+        for _ in range(1):
             response = httpx.get(
                 login.OB56_VERSION_URL,
                 params={
@@ -281,7 +281,7 @@ def _ob56_config(region: str) -> dict:
                     "region": region,
                 },
                 headers={"Accept": "application/json"},
-                timeout=8.0,
+                timeout=4.0,
             )
             payload = response.json()
             if not isinstance(payload, dict):
@@ -296,7 +296,7 @@ def _ob56_config(region: str) -> dict:
         logger.warning("No se pudo leer vercfg para region=%s; usando firma local", region)
     if signs:
         cfg["sign"] = signs[0]
-        cfg["signs"] = signs
+        cfg["signs"] = signs[:1]
     _OB56_CONFIG[region] = (time.time(), cfg)
     return cfg
 
@@ -349,8 +349,8 @@ def _major_login(
             if (version, code) in seen:
                 continue
             seen.add((version, code))
-            for sign in signs[:3]:
-                for _ in range(2):
+            for sign in signs[:2]:
+                for _ in range(1):
                     # Un device nuevo por intento: Garena rechaza combinaciones
                     # repetidas con 500 y acepta otras del mismo payload.
                     device = (
@@ -422,7 +422,7 @@ def _link_eat(
     )
     try:
         session = _major_login(
-            garena.GarenaClient(),
+            garena.GarenaClient(timeout=5.0, retries=0),
             open_id=open_id,
             access=access,
             platform=platform,
@@ -487,7 +487,7 @@ def link_from_callback(
     platform = str(tokens.get("platform") or "1").strip()
     try:
         session = _major_login(
-            garena.GarenaClient(),
+            garena.GarenaClient(timeout=5.0, retries=0),
             open_id=open_id,
             access=access,
             platform=platform,

@@ -344,8 +344,8 @@ function GarenaPoolCard() {
               e inicia con Garena, Facebook o Google.
             </li>
             <li>
-              Cuando llegues a la página final de Garena, copia la barra de
-              direcciones completa (contiene <code>eat=...</code>) y vuelve aquí.
+              Cuando llegues a la página final de Garena, copia la URL completa
+              o el JSON con el <code>code</code> y vuelve aquí.
             </li>
             <li>Listo: tu cuenta queda conectada y suma al pool.</li>
           </ol>

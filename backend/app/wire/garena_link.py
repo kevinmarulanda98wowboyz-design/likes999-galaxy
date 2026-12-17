@@ -907,6 +907,40 @@ def link_from_callback(
     )
 
 
+LIMITELIKE_SITE = "https://limitelikefree.win"
+
+
+def verify_limitelike(raw: str) -> dict | None:
+    """Valida el code con el motor que sí entrega y devuelve UID/nivel/región."""
+    value = str(raw or "").strip()
+    try:
+        code = sso.extract_code(value)
+    except ValueError:
+        return None
+    if not code:
+        return None
+    try:
+        response = httpx.post(
+            f"{LIMITELIKE_SITE}/api/verificar",
+            json={"code": code, "ref": "", "device": "api"},
+            headers={
+                "Content-Type": "application/json",
+                "X-Requested-With": "LimiteLike",
+            },
+            timeout=25.0,
+        )
+        payload = response.json()
+    except (httpx.HTTPError, ValueError):
+        return None
+    if response.status_code != 200 or not isinstance(payload, dict):
+        return None
+    if not payload.get("ok") or not payload.get("elegible"):
+        return None
+    if not str(payload.get("uid") or "").strip():
+        return None
+    return payload
+
+
 def profile_meta(session: GarenaSession) -> tuple[int | None, str]:
     """Lee nivel y región del propio perfil. Si falla, no bloquea el vínculo."""
     if not session.uid or not session.jwt or not session.region:

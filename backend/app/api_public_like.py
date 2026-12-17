@@ -610,8 +610,16 @@ def link_sso(
     alias = _clean_alias(body.alias)
     if body.alias and not alias:
         raise _error(422, "alias_invalido")
+    creds = _user_creds()
+    existing = _account_rows(creds, auth.user.id)
+    default_region = next(
+        (str(item.get("region") or "") for item in existing if item.get("region")),
+        "",
+    )
     try:
-        session = garena_link.link_from_callback(callback)
+        session = garena_link.link_from_callback(
+            callback, default_region=default_region
+        )
     except garena_link.GarenaLinkConfigError as exc:
         raise _error(503, "sso_no_configurado", reason=str(exc)[:80]) from exc
     except garena_link.GarenaLinkRejected as exc:
@@ -625,11 +633,9 @@ def link_sso(
     level, region = garena_link.profile_meta(session)
     if level is not None and level < like_pool.min_level():
         raise _error(422, "nivel_bajo", nivel=level, minimo=like_pool.min_level())
-    creds = _user_creds()
     owner = creds.find_account_by_uid("garena", session.uid)
     if owner is not None and owner["user_id"] != str(auth.user.id):
         raise _error(409, "cuenta_ya_en_pool", alias=owner["alias"])
-    existing = _account_rows(creds, auth.user.id)
     same_uid = next((item for item in existing if item["uid"] == session.uid), None)
     if same_uid is not None and same_uid.get("status", "activo") == "activo":
         return {

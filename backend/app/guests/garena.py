@@ -582,7 +582,7 @@ class GarenaClient:
                 "Host": "loginbp.ppmainecoonghj.com",
                 "Accept": "*/*",
                 "Accept-Encoding": "deflate, gzip",
-                "Authorization": "Bearer ",
+                "Authorization": "Bearer",
                 "Content-Type": "application/x-www-form-urlencoded",
                 "ReleaseVersion": login.OB56_RELEASE,
                 "User-Agent": (

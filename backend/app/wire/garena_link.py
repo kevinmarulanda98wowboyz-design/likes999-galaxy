@@ -380,10 +380,11 @@ def _major_login(
         raise last
 
 
-def _link_eat(eat: str) -> GarenaSession:
+def _link_eat(eat: str, default_region: str = "") -> GarenaSession:
     token = _support_token(eat)
     access = token["access_token"]
     inspected = _inspect_token(access)
+    logger.warning("SSO inspect keys=%s", ",".join(sorted(inspected))[:200])
     open_id = str(inspected.get("open_id") or "").strip()
     platform = str(
         inspected.get("platform")
@@ -397,6 +398,7 @@ def _link_eat(eat: str) -> GarenaSession:
         or inspected.get("lock_region")
         or inspected.get("country_code")
         or token.get("region")
+        or default_region
         or "US"
     ).strip().upper() or "US"
     cfg = _ob56_config(region)
@@ -434,14 +436,14 @@ def _link_eat(eat: str) -> GarenaSession:
     )
 
 
-def link_from_callback(raw: str) -> GarenaSession:
+def link_from_callback(raw: str, default_region: str = "") -> GarenaSession:
     """Canjea el callback pegado por el usuario y devuelve la sesión de juego."""
     value = str(raw or "").strip()
     if not value:
         raise GarenaLinkError("callback_vacio")
     eat = _extract_eat(value)
     if eat:
-        return _link_eat(eat)
+        return _link_eat(eat, default_region=default_region)
     parsed = urllib.parse.urlsplit(value)
     if parsed.hostname == "auth.garena.com" and "/oauth/facebook" in parsed.path:
         code, redirect = _facebook_code(value)
@@ -469,7 +471,7 @@ def link_from_callback(raw: str) -> GarenaSession:
             open_id=open_id,
             access=access,
             platform=platform,
-            region=str(tokens.get("region") or "US"),
+            region=str(tokens.get("region") or default_region or "US"),
         )
     except login.LoginConfigError as exc:
         raise GarenaLinkConfigError(str(exc)) from exc

@@ -301,9 +301,10 @@ def _ob56_config(region: str) -> dict:
         "version": login.OB56_VERSION,
         "signs": [login.OB56_SIGNS.get(region, login.OB56_SIGNS["US"])],
     }
-    signs: list[str] = []
-    try:
-        for _ in range(1):
+    # El endpoint de versión geolocaliza por IP y puede devolver la firma de
+    # otra región. Las constantes locales son las del APK y mandan.
+    if os.environ.get("LIKES999_GARENA_USE_REMOTE_SIGN"):
+        try:
             response = httpx.get(
                 login.OB56_VERSION_URL,
                 params={
@@ -318,21 +319,12 @@ def _ob56_config(region: str) -> dict:
                 timeout=4.0,
             )
             payload = response.json()
-            if not isinstance(payload, dict):
-                continue
-            sign = str(payload.get("vercfg_sign") or "").strip()
-            version = str(payload.get("remote_version") or "").strip()
-            if sign and sign not in signs:
-                signs.append(sign)
-            # La versión del APK manda: ``remote_version`` puede ser un
-            # hotfix que no coincide con el versionCode del cliente.
-            if version and os.environ.get("LIKES999_GARENA_OB56_VERSION"):
-                cfg["version"] = version
-    except (httpx.HTTPError, ValueError):
-        logger.warning("No se pudo leer vercfg para region=%s; usando firma local", region)
-    if signs:
-        cfg["sign"] = signs[0]
-        cfg["signs"] = signs[:1]
+            sign = str(payload.get("vercfg_sign") or "").strip() if isinstance(payload, dict) else ""
+            if sign:
+                cfg["sign"] = sign
+                cfg["signs"] = [sign]
+        except (httpx.HTTPError, ValueError):
+            logger.warning("No se pudo leer vercfg para region=%s; usando firma local", region)
     _OB56_CONFIG[region] = (time.time(), cfg)
     return cfg
 
@@ -479,11 +471,6 @@ def _login_with_token(
     for pair in (
         (inspect_type or "1", inspect_platform or platform),
         ("1", platform),
-        ("1", "3"),
-        ("1", "4"),
-        ("3", "3"),
-        ("3", "4"),
-        ("4", "4"),
     ):
         if pair not in pairs:
             pairs.append(pair)

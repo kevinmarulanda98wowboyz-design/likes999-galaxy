@@ -623,11 +623,16 @@ def link_sso(
     def _saved_region(open_id: str) -> str:
         return creds.find_region_by_open_id("garena", open_id)
 
+    def _uid_region(uid: str) -> str:
+        found = creds.find_account_by_uid("garena", uid)
+        return str(found.get("region") or "") if found else ""
+
     try:
         session = garena_link.link_from_callback(
             callback,
             default_region=default_region,
             region_lookup=_saved_region,
+            uid_region_lookup=_uid_region,
         )
     except garena_link.GarenaLinkConfigError as exc:
         raise _error(503, "sso_no_configurado", reason=str(exc)[:80]) from exc

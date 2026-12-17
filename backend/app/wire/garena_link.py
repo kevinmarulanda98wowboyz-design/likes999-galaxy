@@ -385,12 +385,14 @@ def _link_eat(
     eat: str,
     default_region: str = "",
     region_lookup: Callable[[str], str] | None = None,
+    uid_region_lookup: Callable[[str], str] | None = None,
 ) -> GarenaSession:
     token = _support_token(eat)
     access = token["access_token"]
     inspected = _inspect_token(access)
     logger.warning("SSO inspect keys=%s", ",".join(sorted(inspected))[:200])
     open_id = str(inspected.get("open_id") or "").strip()
+    uid_hint = str(inspected.get("uid") or "").strip()
     platform = str(
         inspected.get("platform")
         or inspected.get("main_active_platform")
@@ -404,6 +406,11 @@ def _link_eat(
             saved_region = region_lookup(open_id)
         except Exception:
             saved_region = ""
+    if not saved_region and uid_region_lookup is not None and uid_hint:
+        try:
+            saved_region = uid_region_lookup(uid_hint)
+        except Exception:
+            saved_region = ""
     region = str(
         inspected.get("region")
         or inspected.get("lock_region")
@@ -413,28 +420,52 @@ def _link_eat(
         or token.get("region")
         or "US"
     ).strip().upper() or "US"
-    cfg = _ob56_config(region)
+    candidates = [region]
+    if not saved_region and not default_region:
+        for candidate in ("SAC", "BR", "US"):
+            if candidate not in candidates:
+                candidates.append(candidate)
     logger.warning(
-        "SSO link: region=%s sign=%s version=%s",
+        "SSO link: region=%s saved=%r default=%r candidates=%s",
         region,
-        cfg["sign"],
-        cfg["version"],
+        saved_region,
+        default_region,
+        ",".join(candidates),
     )
-    try:
-        session = _major_login(
-            garena.GarenaClient(timeout=5.0, retries=0),
-            open_id=open_id,
-            access=access,
-            platform=platform,
-            region=region,
-            ob56_sign=cfg["sign"],
-            ob56_signs=cfg.get("signs"),
-            ob56_version=cfg["version"],
+    session = None
+    last_error: Exception | None = None
+    for candidate in candidates:
+        cfg = _ob56_config(candidate)
+        logger.warning(
+            "SSO link try: region=%s sign=%s version=%s",
+            candidate,
+            cfg["sign"],
+            cfg["version"],
         )
-    except login.LoginConfigError as exc:
-        raise GarenaLinkConfigError(str(exc)) from exc
-    except login.LoginError as exc:
-        raise GarenaLinkRejected(str(exc)) from exc
+        try:
+            session = _major_login(
+                garena.GarenaClient(timeout=5.0, retries=0),
+                open_id=open_id,
+                access=access,
+                platform=platform,
+                region=candidate,
+                ob56_sign=cfg["sign"],
+                ob56_signs=cfg.get("signs"),
+                ob56_version=cfg["version"],
+            )
+            region = candidate
+            break
+        except login.LoginConfigError:
+            raise
+        except login.LoginTransientError as exc:
+            last_error = exc
+            if "HTTP 500" not in str(exc):
+                break
+        except login.LoginError as exc:
+            last_error = exc
+            break
+    if session is None:
+        raise GarenaLinkRejected(str(last_error or "login_fallido"))
     return GarenaSession(
         access_token=access,
         refresh_token="",
@@ -447,11 +478,11 @@ def _link_eat(
         platform_type=platform,
     )
 
-
 def link_from_callback(
     raw: str,
     default_region: str = "",
     region_lookup: Callable[[str], str] | None = None,
+    uid_region_lookup: Callable[[str], str] | None = None,
 ) -> GarenaSession:
     """Canjea el callback pegado por el usuario y devuelve la sesión de juego."""
     value = str(raw or "").strip()
@@ -463,6 +494,7 @@ def link_from_callback(
             eat,
             default_region=default_region,
             region_lookup=region_lookup,
+            uid_region_lookup=uid_region_lookup,
         )
     parsed = urllib.parse.urlsplit(value)
     if parsed.hostname == "auth.garena.com" and "/oauth/facebook" in parsed.path:

@@ -594,6 +594,7 @@ class GarenaClient:
                 "Host": host.split("://", 1)[-1],
                 "Accept": "*/*",
                 "Accept-Encoding": "deflate, gzip",
+                "Authorization": "Bearer",
                 "Content-Type": (
                     "application/x-www-form-urlencoded"
                     if release_version == "OB55"

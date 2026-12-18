@@ -169,7 +169,7 @@ def test_ob56_usa_host_headers_y_payload_completo():
     )
     assert ses.token == JWT
     assert seen["url"] == "https://loginbp.ggblueshark.com/MajorLogin"
-    assert seen["authorization"] is None
+    assert seen["authorization"] == "Bearer"
     assert seen["method"] == "POST"
     assert seen["release"] == "OB56"
     assert seen["unity"] == "2018.4.11f1"

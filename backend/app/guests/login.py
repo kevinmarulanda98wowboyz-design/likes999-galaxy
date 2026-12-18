@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import os
 import uuid
 from dataclasses import dataclass
@@ -264,7 +265,9 @@ def encode_login_payload_ob56(
     open_id_type = str(open_id_type or platform)
     # Facebook/Google llevan su plataforma en 5/23/57/88. El invitado usa el
     # hash del cliente que ya está validado contra MajorLogin.
-    client_using = str(client_using or platform)
+    client_using = str(client_using or "").strip()
+    if not (len(client_using) == 32 and all(c in "0123456789abcdef" for c in client_using.lower())):
+        client_using = hashlib.md5(device.encode("utf-8")).hexdigest()
     client_version = str(client_version or OB56_VERSION)
     client_version_code = str(client_version_code or OB56_VERSION_CODE)
     area = (region or "US").strip().upper() or "US"

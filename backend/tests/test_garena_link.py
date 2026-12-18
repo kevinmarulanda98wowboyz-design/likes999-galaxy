@@ -462,7 +462,7 @@ def test_ob56_payload_uses_the_token_platform_everywhere():
     assert fields[22] == [b"open"]
     assert fields[29] == [b"access"]
     assert fields[23] == [b"3"]
-    assert fields[57] == [b"3"]
+    assert len(fields[57][0]) == 32
     assert fields[5] == [3]
     assert fields[88] == [3]
 
@@ -491,7 +491,7 @@ def test_dump_builds_major_login_without_sending(monkeypatch):
     assert dump["open_id"] == "open"
     assert dump["headers"]["X-GA-SV"] == "1"
     assert dump["body_pb"]["22"] == [b"open".hex()]
-    assert dump["body_pb"]["57"] == [b"3".hex()]
+    assert len(dump["body_pb"]["57"][0]) == 64
     assert dump["body_hex"]
 
 

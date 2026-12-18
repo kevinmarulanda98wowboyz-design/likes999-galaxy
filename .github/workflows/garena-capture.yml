@@ -1,8 +1,15 @@
 name: garena-capture
 'on':
   workflow_dispatch:
-  schedule:
-    - cron: "0 6 * * 1,4" # lunes y jueves, 06:00 UTC
+    inputs:
+      max_min:
+        description: "minutos máximos"
+        default: "20"
+      asset_pack:
+        description: "incluir asset pack (1/0)"
+        default: "0"
+#  schedule:
+#    - cron: "0 6 * * 1,4" # lunes y jueves, 06:00 UTC
 concurrency: garena-capture
 permissions:
   contents: read
@@ -14,7 +21,8 @@ jobs:
       GENYMOTION_API_TOKEN: ${{ secrets.GENYMOTION_API_TOKEN }}
       APKS_REPO: ${{ vars.APKS_REPO || github.repository }}
       APKS_TOKEN: ${{ secrets.APKS_TOKEN || secrets.GITHUB_TOKEN }}
-      MAX_MIN: "25"
+      MAX_MIN: ${{ inputs.max_min || '20' }}
+      WITH_ASSET_PACK: ${{ inputs.asset_pack || '0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

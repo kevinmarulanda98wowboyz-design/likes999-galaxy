@@ -72,11 +72,14 @@ originales, ejecuta Frida y apaga la instancia con `trap` y watchdog.
 GENYMOTION_API_TOKEN=... ./tools/garena/cloud_capture.sh
 ```
 
-Para una corrida en seco local con los APKs ya descargados:
+Para una corrida en seco local con los APKs ya descargados, sin asset pack:
 
 ```bash
-APK_DIR=. MAX_MIN=15 GENYMOTION_API_TOKEN=... ./tools/garena/cloud_capture.sh
+APK_DIR=. MAX_MIN=20 WITH_ASSET_PACK=0 GENYMOTION_API_TOKEN=... \
+  ./tools/garena/cloud_capture.sh
 ```
+
+La segunda corrida usa `WITH_ASSET_PACK=1` para validar el paquete completo.
 
 Si `APK_DIR` no contiene `base.apk`, el script intenta bajarlos del release
 `apks` usando `APKS_REPO`/`GITHUB_REPOSITORY` y `gh`.

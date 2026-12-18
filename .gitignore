@@ -63,6 +63,10 @@ backend/app/static/design/previews/
 
 # Capturas de TLS de Garena: contienen JWTs y no se versionan.
 cap/
+*.apk
+*.xapk
+apks/
+*.flow
 
 # Media subida por usuarios (efimera, nunca en git)
 backend/app/static/uploads/*

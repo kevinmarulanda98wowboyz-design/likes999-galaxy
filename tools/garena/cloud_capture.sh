@@ -8,6 +8,7 @@
 #   RECIPE_UUID       receta Android 11 arm64 (default abajo)
 #   RECIPE_FALLBACK   receta Android 9 arm64
 #   MAX_MIN           techo de la instancia en minutos (default 30)
+#   WITH_ASSET_PACK   1 instala asset_pack.apk; 0 lo omite (default 1)
 #   ADB_PORT          puerto local de ADB (default 5555)
 #   APK_DIR           directorio con base.apk/split_arm64.apk/asset_pack.apk
 #                     (default .); si faltan, se descargan del release apks
@@ -31,6 +32,7 @@ NAME="ffcap-$STAMP-$$"
 RECIPE="${RECIPE_UUID:-163789f3-b425-42fe-a524-040616a07566}"
 RECIPE_FB="${RECIPE_FALLBACK:-aaeecf3e-f4e1-4439-9876-be2117e0ad09}"
 MAX_MIN="${MAX_MIN:-30}"
+WITH_ASSET_PACK="${WITH_ASSET_PACK:-1}"
 PORT="${ADB_PORT:-5555}"
 SER="localhost:$PORT"
 UUID=""
@@ -145,7 +147,9 @@ gate() {
 
 session_install() {
   local apks=(base.apk split_arm64.apk)
-  [ -f "$APK_DIR/asset_pack.apk" ] && apks+=(asset_pack.apk)
+  if [ "$WITH_ASSET_PACK" = "1" ] && [ -f "$APK_DIR/asset_pack.apk" ]; then
+    apks+=(asset_pack.apk)
+  fi
   local total=0 sz s apk
   for apk in "${apks[@]}"; do
     total=$((total + $(stat -c%s "$APK_DIR/$apk")))
@@ -161,7 +165,7 @@ session_install() {
 }
 
 install_apk() {
-  if [ -f "$APK_DIR/asset_pack.apk" ]; then
+  if [ "$WITH_ASSET_PACK" = "1" ] && [ -f "$APK_DIR/asset_pack.apk" ]; then
     adb -s "$SER" install-multiple -r -g "$APK_DIR/base.apk" "$APK_DIR/split_arm64.apk" "$APK_DIR/asset_pack.apk" && return 0
     echo "== install-multiple falló, sesión manual"
     session_install && return 0

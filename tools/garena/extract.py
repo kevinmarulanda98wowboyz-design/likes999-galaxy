@@ -24,6 +24,7 @@ BODY_JWT = re.compile(r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]
 REQUEST = re.compile(r"^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+(\S+)\s+HTTP/\d\.\d", re.I)
 RESPONSE = re.compile(r"^HTTP/\d\.\d\s+(\d{3})\b", re.I)
 OAUTH_ISS = ("accounts.google.com", "googleapis.com", "facebook.com", "appleid.apple.com")
+NON_GARENA_AUD = ("openhands:session",)
 
 
 def jwt_claims(value: str) -> dict:
@@ -37,8 +38,13 @@ def jwt_claims(value: str) -> dict:
 
 
 def is_oauth_jwt(value: str) -> bool:
-    issuer = str(jwt_claims(value).get("iss") or "").lower()
-    return any(host in issuer for host in OAUTH_ISS)
+    claims = jwt_claims(value)
+    issuer = str(claims.get("iss") or "").lower()
+    if any(host in issuer for host in OAUTH_ISS):
+        return True
+    audience = claims.get("aud")
+    audiences = audience if isinstance(audience, list) else [audience]
+    return any(str(item or "").lower() in NON_GARENA_AUD for item in audiences)
 
 
 def decode(raw: bytes) -> tuple[bytes, bool]:

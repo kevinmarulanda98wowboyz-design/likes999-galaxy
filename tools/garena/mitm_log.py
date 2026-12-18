@@ -10,23 +10,19 @@ from mitmproxy import http
 
 MAX = 65536
 JWT = re.compile(rb"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")
-SESSION = re.compile(rb"majorlogin|loginbp|freefiremobile|garena", re.I)
-OAUTH = re.compile(
-    rb"accounts\.google\.com|googleapis\.com|facebook\.com|appleid\.apple\.com|/oauth|id_token",
-    re.I,
-)
 SESSION_HOST = re.compile(r"majorlogin|loginbp|freefiremobile|garena", re.I)
 OAUTH_HOST = re.compile(
-    r"accounts\.google\.com|googleapis\.com|facebook\.com|appleid\.apple\.com|/oauth", re.I
+    r"accounts\.google\.com|googleapis\.com|facebook\.com|appleid\.apple\.com", re.I
 )
+IGNORE_HOST = re.compile(r"(?:^|\.)openhands\.dev$|(?:^|\.)all-hands\.dev$", re.I)
 _armed = False
 
 
 def _classify(raw, host):
     host = host or ""
-    session = bool(SESSION_HOST.search(host) or SESSION.search(raw[:4096]))
-    oauth = bool(OAUTH_HOST.search(host) or OAUTH.search(raw[:4096]))
-    return session, oauth
+    if IGNORE_HOST.search(host):
+        return False, False
+    return bool(SESSION_HOST.search(host)), bool(OAUTH_HOST.search(host))
 
 
 def _head(msg, first):
@@ -43,6 +39,8 @@ def _emit(kind, key, raw, host):
         _armed = True
         print("=== ARMADO ===", flush=True)
     if not _armed:
+        return
+    if not (session or oauth):
         return
     trunc = len(raw) > MAX
     raw = raw[:MAX]

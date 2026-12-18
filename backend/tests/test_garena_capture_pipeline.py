@@ -40,6 +40,23 @@ def test_oauth_id_token_is_not_harvested(tmp_path):
     assert data["tokens"] == []
 
 
+def test_openhands_session_token_is_not_harvested(tmp_path):
+    module = _load()
+    token = (
+        f"{_b64({'alg': 'HS256'})}."
+        f"{_b64({'aud': 'openhands:session', 'exp': 9999999999})}."
+        "abcdefghijklmnop"
+    )
+    raw = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n" + token.encode()
+    log = tmp_path / "cap.log"
+    log.write_text(f"TOKEN RES k1 {token}\nRES k1 {len(raw)} {raw.hex()}\n")
+    out = tmp_path / "endpoint.json"
+    assert module.main([str(log), str(out)]) == 0
+    data = json.loads(out.read_text())
+    assert data["token_values"] == []
+    assert data["tokens"] == []
+
+
 def test_token_line_and_http_message_are_extracted(tmp_path):
     module = _load()
     now = int(time.time())

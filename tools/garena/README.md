@@ -191,8 +191,15 @@ LOGF=cap/local-$STAMP.log FLOWS=cap/local-$STAMP.flows \
 MITM_PORT=8890 bash tools/garena/proxy_capture.sh
 ```
 
-Apunta el Wi-Fi del teléfono a `<IP-LAN-del-portátil>:8890` y sirve
-`~/.mitmproxy/mitmproxy-ca-cert.cer` desde el portátil para instalarla.
+Apunta el Wi-Fi del teléfono a `<IP-LAN-del-portátil>:8890`. Para servir sólo
+el certificado (nunca el directorio completo de `~/.mitmproxy`, que tiene la
+clave privada):
+
+```bash
+mkdir -p ~/ff-ca
+cp ~/.mitmproxy/mitmproxy-ca-cert.cer ~/ff-ca/
+python3 -m http.server 8000 --directory ~/ff-ca
+```
 
 Si el dispositivo es físico y no tiene `adb`, usa el mismo proxy que produjo
 `/root/ff/capture.flows`:

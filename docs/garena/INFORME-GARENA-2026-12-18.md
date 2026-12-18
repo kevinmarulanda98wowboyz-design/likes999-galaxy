@@ -835,3 +835,11 @@ Por tanto no hay `grep -n 'X-GA' out/stringliteral.json` que pegar: el
 archivo no existe. No se debe ejecutar la matriz de firmas sobre una
 dirección adivinada. La vía estática queda bloqueada hasta desempaquetar
 `libanort`/`libanogs` o conseguir una captura del cliente ya inicializado.
+
+Se intentó además un parche local de Il2CppDumper para saltar los `rgctx`
+malformados (`range.length` fuera de rango). El dump avanzó sólo hasta un
+`IndexOutOfRangeException` en `Il2Cpp.Init`, sin generar `dump.cs` ni
+`stringliteral.json`. `libil2cpp.so` no exporta `g_CodeRegistration` ni
+`g_MetadataRegistration` (`nm -D`/`readelf -s` vacíos), así que no hay atajo
+por símbolos. El `CodeRegistration` que encuentra el buscador heurístico no es
+usable sobre este binario protegido.

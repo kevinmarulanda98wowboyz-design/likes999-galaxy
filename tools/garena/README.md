@@ -175,9 +175,19 @@ Espera `TOKEN`; si sólo aparece `OAUTH`, el proveedor respondió pero el
 proveedor OAuth; sólo `TOKEN` llega a `token_values`. Un `OAUTH` sin `TOKEN`
 no se ingesta.
 
-Si el dispositivo es físico y no tiene `adb`, el mismo flujo funciona con el
-`ff-patched.xapk` y el proxy apuntando al puerto de `mitmdump`; no hace falta
-Genymotion.
+Si el dispositivo es físico y no tiene `adb`, usa el mismo proxy que produjo
+`/root/ff/capture.flows`:
+
+```bash
+STAMP=$(date -u +%s)
+LOGF=cap/oauth-$STAMP.log FLOWS=cap/oauth-$STAMP.flows \
+MITM_PORT=8890 bash tools/garena/proxy_capture.sh
+```
+
+En el teléfono: Wi-Fi → proxy manual → `<IP-del-host>:8890`; abre
+`http://mitm.it` para instalar la CA; usa `ff-patched.xapk` si el APK stock no
+confía en la CA. No hace falta Genymotion ni `adb`. El proxy escucha en
+`0.0.0.0`; protégelo con firewall y ciérralo al terminar.
 
 ## Del log al pool
 

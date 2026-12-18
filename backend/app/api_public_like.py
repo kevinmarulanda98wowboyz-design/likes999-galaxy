@@ -400,6 +400,11 @@ _ERROR_MESSAGES: dict[str, str] = {
         "pégalo una sola vez, sin recargar la página."
     ),
     "sso_missing": "El enlace no trae un código de Garena válido.",
+    "sso_denied": (
+        "Cancelaste el permiso en Garena. Vuelve a intentarlo y pulsa Aceptar "
+        "para vincular la cuenta."
+    ),
+    "sso_error": "Garena devolvió un error al autorizar. Genera un enlace nuevo.",
     "sso_expired": "El enlace de Garena caducó. Genera uno nuevo.",
     "sso_consumed": "Ese enlace ya se usó. Genera uno nuevo.",
     "jwt_expired": "Ese JWT ya caducó. Consigue uno nuevo.",
@@ -466,6 +471,8 @@ _LINK_HTTP = {
     "cuenta_ya_en_pool": 409,
     "alias_ocupado": 409,
     "sso_missing": 422,
+    "sso_denied": 400,
+    "sso_error": 400,
     "sso_expired": 400,
     "sso_consumed": 400,
     "jwt_expired": 400,

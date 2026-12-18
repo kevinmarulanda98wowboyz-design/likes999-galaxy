@@ -853,8 +853,25 @@ def _exchange_code_exact(
     return _exchange_code(code, redirect or DEFAULT_REDIRECT, proxy=proxy)
 
 
+_DENIED_ERRORS = {"error_user_denied", "access_denied", "user_denied"}
+
+
+def _callback_error(value: str) -> str:
+    """Devuelve el error OAuth si Garena no emitió un code."""
+    parsed = urllib.parse.urlsplit(value)
+    for part in (parsed.query, parsed.fragment):
+        error = (urllib.parse.parse_qs(part).get("error") or [""])[0].strip()
+        if error:
+            return error
+    return ""
+
+
 def _code_and_redirect(value: str, redirect_override: str = "") -> tuple[str, str]:
     """Separa code y redirect sin cambiarlos: Garena los ata entre sí."""
+    error = _callback_error(value)
+    if error:
+        code = "sso_denied" if error in _DENIED_ERRORS else "sso_error"
+        raise LinkFailure(code, error[:80], reason=error)
     parsed = urllib.parse.urlsplit(value)
     if parsed.hostname == "auth.garena.com" and "/oauth/facebook" in parsed.path:
         return _facebook_code(value)
@@ -1014,6 +1031,10 @@ def link_from_callback(
     value = str(raw or "").strip()
     if not value:
         raise LinkFailure("sso_missing", "callback_vacio")
+    error = _callback_error(value)
+    if error:
+        code = "sso_denied" if error in _DENIED_ERRORS else "sso_error"
+        raise LinkFailure(code, error[:80], reason=error)
     eat = _extract_eat(value)
     if eat:
         return _link_eat(

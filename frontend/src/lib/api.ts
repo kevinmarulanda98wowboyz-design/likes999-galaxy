@@ -808,6 +808,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   sso_no_configurado: "La vinculación con Garena no está configurada.",
   sso_sin_uid: "Garena no devolvió el UID de la cuenta.",
   sso_missing: "El enlace no trae un código de Garena válido.",
+  sso_denied:
+    "Cancelaste el permiso en Garena. Vuelve a intentarlo y pulsa Aceptar para vincular la cuenta.",
+  sso_error: "Garena devolvió un error al autorizar. Genera un enlace nuevo.",
   sso_expired: "El enlace de Garena caducó. Genera uno nuevo.",
   sso_consumed: "Ese enlace ya se usó. Genera uno nuevo.",
   eat_failed: "Garena no devolvió el token de juego. Reintenta.",
@@ -820,7 +823,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   platform_mismatch: "Esta cuenta ya no inicia sesión con la plataforma vinculada.",
   major_login_version: "La versión del cliente cambió. Estamos actualizando.",
   major_login_500:
-    "Garena no respondió al login de juego (HTTP 5xx). Reintenta en unos minutos; si persiste, vincula con UID y contraseña.",
+    "Garena confirmó la caída del login de juego (HTTP 5xx). No es tu cuenta: pega un JWT ya emitido o usa el respaldo LimiteLike.",
   limitelike_no_valido:
     "El motor no pudo validar la cuenta. Si ya la verificaste antes, pide revisión; no generes otro código.",
   sso_en_proceso: "Ese enlace se está procesando. Espera un momento.",

@@ -272,6 +272,21 @@ def test_raw_code_is_accepted(monkeypatch):
     assert calls[0][1]["code"] == "abcdefghijk"
 
 
+def test_user_denied_callback_is_not_treated_as_a_code():
+    callback = (
+        "https://api.ff.garena.co.id/auth/auth/callback_n"
+        "?site=https%3A%2F%2Fapi-recompensas-br.pagostore.com"
+        "%2Foauth%2Fcallback_redirect1%2F&error=error_user_denied"
+    )
+    try:
+        garena_link.link_from_callback(callback)
+    except garena_link.LinkFailure as exc:
+        assert exc.code == "sso_denied"
+        assert exc.diagnostic.get("reason") == "error_user_denied"
+    else:
+        raise AssertionError("el callback denegado no debe canjearse")
+
+
 def test_url_callback_ignores_a_stale_redirect_override(monkeypatch):
     calls: list[tuple[str, dict]] = []
 

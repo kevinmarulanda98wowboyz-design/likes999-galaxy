@@ -1,0 +1,39 @@
+name: garena-capture
+'on':
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1,4" # lunes y jueves, 06:00 UTC
+concurrency: garena-capture
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GENYMOTION_API_TOKEN: ${{ secrets.GENYMOTION_API_TOKEN }}
+      APKS_REPO: ${{ vars.APKS_REPO || github.repository }}
+      APKS_TOKEN: ${{ secrets.APKS_TOKEN || secrets.GITHUB_TOKEN }}
+      MAX_MIN: "25"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq adb xz-utils
+          pip install -q gmsaas frida-tools
+      - name: apks
+        run: gh release download apks --repo "$APKS_REPO" --pattern '*.apk' --dir .
+        env:
+          GH_TOKEN: ${{ env.APKS_TOKEN }}
+      - name: capture
+        run: bash tools/garena/cloud_capture.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cap-${{ github.run_id }}
+          path: cap/
+          retention-days: 14

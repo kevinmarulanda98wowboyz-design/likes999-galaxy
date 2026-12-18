@@ -62,3 +62,26 @@ de IL2CPP.
 - 500: guardar el hex igual; si el cliente oficial también falla en el
   emulador, repetir en un teléfono real con datos móviles antes de concluir
   que es identidad de cliente.
+
+## Automatización (Genymotion Cloud + GitHub Actions)
+
+`cloud_capture.sh` crea la instancia, pasa el gate, instala los splits
+originales, ejecuta Frida y apaga la instancia con `trap` y watchdog.
+
+```bash
+GENYMOTION_API_TOKEN=... ./tools/garena/cloud_capture.sh
+```
+
+El workflow `.github/workflows/garena-capture.yml` descarga los APKs desde un
+release privado llamado `apks` y sube `cap/` como artefacto. Requiere:
+
+1. `GENYMOTION_API_TOKEN` como secret.
+2. Un repo privado con el release `apks` que contenga `base.apk`,
+   `split_arm64.apk` y `asset_pack.apk`. Si el release vive en otro repo,
+   define la variable `APKS_REPO` y el secret `APKS_TOKEN` con permiso de
+   lectura sobre ese repo.
+3. `MAX_MIN=25` para el techo de coste.
+
+`extract.sh` convierte `cap/cap-*.log` en `cap/endpoint.json` con URLs,
+headers, `X-GA` y bearers; `cap/` está en `.gitignore` porque contiene JWT.
+

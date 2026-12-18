@@ -1064,7 +1064,11 @@ def link_from_callback(
             code = sso.extract_code(value)
         except ValueError as exc:
             raise LinkFailure("sso_missing", "code_ausente") from exc
-        if not value.startswith("gop100067://") and not value.startswith("{"):
+        # El relay de discountstore sólo conoce sus propios callbacks. Enviarle
+        # un code de pagostore devuelve invalid_request y puede invalidarlo
+        # antes del canje directo, que sí funciona con PAGOSTORE_REDIRECT.
+        host = (parsed.hostname or "").lower()
+        if "discountstore" in host and not value.startswith("gop100067://"):
             eat = _eat_from_code(code)
             if eat:
                 return _link_eat(

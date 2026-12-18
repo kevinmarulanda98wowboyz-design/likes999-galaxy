@@ -392,7 +392,7 @@ def test_major_login_retries_ob56_on_500(monkeypatch):
     assert calls[-1]["ob56"] is True
 
 
-def test_pagostore_code_uses_the_discountstore_eat(monkeypatch):
+def test_discountstore_callback_uses_the_discountstore_eat(monkeypatch):
     eat = "e" * 128
     monkeypatch.setattr(garena_link, "_eat_from_code", lambda code: eat)
     seen = {}
@@ -413,11 +413,30 @@ def test_pagostore_code_uses_the_discountstore_eat(monkeypatch):
 
     monkeypatch.setattr(garena_link, "_link_eat", link_eat)
     session = garena_link.link_from_callback(
-        "https://api-recompensas-br.pagostore.com/oauth/callback_redirect1/"
-        "?code=" + "a" * 64 + "&app_id=100067"
+        "https://api-discountstore.kiosgamer.gameid.garena.co.id"
+        "/oauth/callback_redirect/?code=" + "a" * 64 + "&app_id=100067"
     )
     assert seen["eat"] == eat
     assert session.region == "SAC"
+
+
+def test_pagostore_code_skips_discountstore_and_exchanges_directly(monkeypatch):
+    called: list[str] = []
+    monkeypatch.setattr(garena_link, "_eat_from_code", lambda code: called.append(code) or "")
+    calls: list[dict] = []
+
+    def post(url, form, headers=None):
+        calls.append(form)
+        return {"access_token": "access", "open_id": "open", "platform": "3"}
+
+    _fake_login(monkeypatch)
+    monkeypatch.setattr(garena_link, "_post_form", post)
+    garena_link.link_from_callback(
+        "https://api-recompensas-br.pagostore.com/oauth/callback_redirect1/"
+        "?code=" + "a" * 64 + "&app_id=100067"
+    )
+    assert called == []
+    assert calls[0]["redirect_uri"] == garena_link.PAGOSTORE_REDIRECT
 
 
 def test_auth_url_encodes_configured_scopes_with_plus(monkeypatch):

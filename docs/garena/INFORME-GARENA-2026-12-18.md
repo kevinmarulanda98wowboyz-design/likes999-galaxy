@@ -526,7 +526,7 @@ Las cuentas del pool no se perdieron: están vencidas. Para que el motor vuelva 
 - El cuerpo de error no se descifra con `LOGIN_KEY/IV` ni con
   `GARENA_MAIN_KEY/IV` en AES-CBC/ECB. No se debe presentar ese marco como
   “Protection Bypass” confirmado: es una hipótesis.
-- `griid.online` sigue en `revision=4e0ed5d` hasta desplegar este cambio.
+- `griid.online` quedó desplegado en `revision=0e35264`, `provider=native`, `dry_run=false`; el contenedor está healthy.
 
 ### Cambios de código de esta pasada
 
@@ -538,6 +538,11 @@ Las cuentas del pool no se perdieron: están vencidas. Para que el motor vuelva 
   responde `BR_LOGIN_VERSION_NOT_ALLOW`; pasa directo a OB56.
 - Tests de `test_login_errors.py` alineados con la clave del cliente y el
   campo 5 del payload OB56. Suite relevante: **94 passed**.
+- Prueba real dentro del contenedor de producción, con la cuenta pública
+  `AMERICAS` y el `vercfg` vivo (`1.9346773058e02f4a`, `1.135.4`,
+  `loginbp.ppmainecoonghj.com`): `MajorLogin HTTP 500`, cuerpo de 65 bytes.
+  Es el mismo resultado que antes del despliegue; el 500 no depende de la
+  firma local ni del host fijo.
 
 ### Lo que falta para cerrar T4/T6
 

@@ -215,6 +215,28 @@ def test_pool_charge_refuses_without_balance(session):
     session.expire_all()
     assert session.get(User, user.id).credits_balance == 10
 
+def test_provider_bridge_completes_an_order_without_sessions(tmp_path, monkeypatch):
+    db = tmp_path / "pool.db"
+    order = like_pool.enqueue_order("u1", "999", 1, path=db)
+    monkeypatch.setattr(like_pool, "load_sessions", lambda creds: [])
+    monkeypatch.setattr(
+        like_pool,
+        "_provider_sender",
+        lambda: lambda target, region: LikeOutcome(True, 5, "ok", before=10, after=15),
+    )
+    monkeypatch.setattr(like_pool.provider_code, "clear_code", lambda: None)
+    stats = like_pool.run_pool(creds=object(), sleep=lambda _: None, pause=0, path=db)
+    assert stats["entregados"] == 1
+    row = like_pool.order_status(order, user_id="u1", path=db)
+    assert row is not None
+    assert (row["entregados"], row["estado"], row["likes_before"], row["likes_after"]) == (
+        1,
+        "completado",
+        10,
+        15,
+    )
+
+
 def test_order_status_records_measured_counters_and_is_scoped(tmp_path):
     db = tmp_path / "pool.db"
     creds = FakeCreds(["111"])

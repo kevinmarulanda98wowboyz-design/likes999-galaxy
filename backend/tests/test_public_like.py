@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import json
+import time
 
 import pytest
 from cryptography.fernet import Fernet
@@ -577,6 +579,116 @@ def test_status_reports_google_redirect_capability(client, user_creds, monkeypat
         "autoconfirm": False,
         "estado": "configurado_sin_verificar",
     }
+
+
+def _unsigned_jwt(**claims) -> str:
+    def part(value: dict) -> str:
+        raw = json.dumps(value, separators=(",", ":")).encode()
+        return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+    return f"{part({'alg': 'none'})}.{part(claims)}.firma"
+
+
+def test_link_jwt_imports_a_valid_token(client, user_creds, monkeypatch):
+    from app.wire import garena_link
+
+    account = _register(client, email="jwt-import@example.com")
+    monkeypatch.setattr(
+        garena_link, "verify_session", lambda session: (57, "US")
+    )
+    token = _unsigned_jwt(
+        external_uid="449151906",
+        lock_region="US",
+        platform="3",
+        exp=int(time.time()) + 3600,
+    )
+    response = client.post(
+        "/api/v1/public/like/link/jwt",
+        json={"jwt": token, "alias": "principal"},
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["vinculado"] is True
+    assert body["uid"] == "449151906"
+    assert body["nivel"] == 57
+
+    creds = UserCreds()
+    assert creds.status(account["user"]["id"], "garena", "principal") == "activo"
+    stored = garena_link.GarenaSession.from_store(
+        creds.get(account["user"]["id"], "garena", "principal") or ""
+    )
+    assert stored.jwt == token
+    assert stored.uid == "449151906"
+
+
+def test_link_jwt_rejects_expired_token(client, user_creds):
+    account = _register(client, email="jwt-expired@example.com")
+    token = _unsigned_jwt(
+        external_uid="449151906",
+        lock_region="US",
+        exp=int(time.time()) - 1,
+    )
+    response = client.post(
+        "/api/v1/public/like/link/jwt",
+        json={"jwt": token},
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"]["error"] == "jwt_expired"
+
+
+def test_pool_order_uses_provider_when_no_sessions(client, monkeypatch):
+    from app.db import SessionLocal, User
+    from app.wire import like_pool
+
+    account = _register(client, email="pool-provider@example.com")
+    db = SessionLocal()
+    try:
+        user = db.get(User, account["user"]["id"])
+        user.credits_balance = 100
+        db.commit()
+    finally:
+        db.close()
+
+    monkeypatch.setattr(api_public_like, "_user_creds", lambda: object())
+    monkeypatch.setattr(like_pool, "user_sessions", lambda *args: [])
+    monkeypatch.setattr(like_pool, "provider_ready", lambda: True)
+    monkeypatch.setattr(
+        like_pool,
+        "available_for_target",
+        lambda *args, **kwargs: {
+            "disponibles": 0,
+            "auto_like": 0,
+            "par_usado": 0,
+            "sospechosas": 0,
+            "cap": 0,
+            "cuentas": 0,
+        },
+    )
+    monkeypatch.setattr(
+        like_pool,
+        "capacity",
+        lambda *args, **kwargs: {
+            "cuentas": 0,
+            "cuentas_activas": 0,
+            "limite_diario": 20,
+            "capacidad": 0,
+            "capacidad_hoy": 0,
+            "capacidad_objetivo": 0,
+            "sospechosas": 0,
+        },
+    )
+    monkeypatch.setattr(like_pool, "enqueue_order", lambda *args, **kwargs: 11)
+    monkeypatch.setattr(like_pool, "run_pool", lambda **kwargs: None)
+
+    response = client.post(
+        "/api/v1/public/like/pool/order",
+        json={"uid": "123456789"},
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["objetivo"] == 1
 
 
 def test_pool_order_requires_a_linked_account(client, monkeypatch):

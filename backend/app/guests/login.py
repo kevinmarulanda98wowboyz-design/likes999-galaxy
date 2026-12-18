@@ -89,7 +89,7 @@ def encode_login_payload(
 #: Claves del cliente de juego (ffapis settings.json). No son las del like.
 LOGIN_KEY = b"Yg&tc%DEuh6%Zc^8"
 LOGIN_IV = b"6oyZDr22E3ychjM%"
-CLASSIC_RELEASES = ("OB55", "OB54", "OB56")
+CLASSIC_RELEASES = ("OB56",)
 
 OB56_RELEASE = "OB56"
 OB56_VERSION = "1.135.1"

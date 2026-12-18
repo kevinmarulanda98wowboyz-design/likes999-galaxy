@@ -38,7 +38,7 @@ from .db import get_session
 from .providers.tier_registry import TierRegistry, likesffx_public_config
 from .ratelimit import check_login_attempt, check_public_write
 from .shared_state import check_and_increment, peek
-from .wire import garena_link, like_pool, sso_attempts
+from .wire import garena_link, like_pool, provider_code, sso_attempts
 from .wire.user_vault import STATUS_RELINK, UserCreds, UserCredsError
 
 logger = logging.getLogger("likes999.public_like")
@@ -85,6 +85,15 @@ class GuestIn(BaseModel):
     uid: str = Field(min_length=5, max_length=14, pattern=r"^\d+$")
     password: str = Field(min_length=1, max_length=256)
     alias: str = Field(default="", max_length=64)
+
+
+class JwtIn(BaseModel):
+    jwt: str = Field(min_length=20, max_length=16384)
+    alias: str = Field(default="", max_length=64)
+
+
+class ProviderCodeIn(BaseModel):
+    code: str = Field(min_length=8, max_length=16384)
 
 
 class RefreshIn(BaseModel):
@@ -393,6 +402,10 @@ _ERROR_MESSAGES: dict[str, str] = {
     "sso_missing": "El enlace no trae un código de Garena válido.",
     "sso_expired": "El enlace de Garena caducó. Genera uno nuevo.",
     "sso_consumed": "Ese enlace ya se usó. Genera uno nuevo.",
+    "jwt_expired": "Ese JWT ya caducó. Consigue uno nuevo.",
+    "jwt_invalido": "El texto no parece un JWT de Garena.",
+    "jwt_incompleto": "El JWT no trae UID o región de juego.",
+    "codigo_invalido": "El código del proveedor no es válido.",
     "eat_failed": "Garena no devolvió el token de juego. Reintenta.",
     "eat_expired": "Garena tardó demasiado en entregar el token. Reintenta.",
     "token_incomplete": (
@@ -409,8 +422,8 @@ _ERROR_MESSAGES: dict[str, str] = {
     ),
     "major_login_version": "La versión del cliente cambió. Estamos actualizando.",
     "major_login_500": (
-        "Garena no respondió al login de juego (HTTP 5xx). No es tu cuenta: "
-        "reintenta en unos minutos. Si persiste, vincula con UID y contraseña."
+        "Garena confirmó la caída del login de juego (HTTP 5xx). No es tu "
+        "cuenta: pega un JWT ya emitido o usa el respaldo LimiteLike."
     ),
     "sso_en_proceso": "Ese enlace se está procesando. Espera un momento.",
     "link_error": "No se pudo completar la vinculación.",
@@ -455,6 +468,9 @@ _LINK_HTTP = {
     "sso_missing": 422,
     "sso_expired": 400,
     "sso_consumed": 400,
+    "jwt_expired": 400,
+    "jwt_invalido": 422,
+    "jwt_incompleto": 422,
     "eat_failed": 502,
     "eat_expired": 400,
     "token_incomplete": 502,
@@ -1159,6 +1175,97 @@ def link_guest(
     }
 
 
+@router.post("/like/link/jwt")
+def link_jwt(
+    body: JwtIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+) -> dict:
+    """Importa un JWT de juego ya emitido, sin tocar MajorLogin.
+
+    Sirve para recuperar una cuenta mientras Garena tenga roto el login, o para
+    traer un JWT capturado de otro panel. Se valida contra el perfil antes de
+    guardarlo; un JWT vencido o de otra cuenta no entra al pool.
+    """
+    _guard_link(request)
+    raw = str(body.jwt or "").strip()
+    if raw.count(".") != 2:
+        raise _error(422, "jwt_invalido")
+    claims = garena_link.jwt_claims(raw)
+    exp = int(claims.get("exp") or 0)
+    if exp <= int(time.time()):
+        raise _error(400, "jwt_expired")
+    uid = str(claims.get("external_uid") or claims.get("uid") or "").strip()
+    region = str(claims.get("lock_region") or claims.get("region") or "").upper()
+    if not uid or not region:
+        raise _error(422, "jwt_incompleto")
+    alias = _clean_alias(body.alias)
+    if body.alias and not alias:
+        raise _error(422, "alias_invalido")
+    platform = str(claims.get("platform") or claims.get("platform_type") or "1")
+    session = garena_link.GarenaSession(
+        access_token="",
+        refresh_token="",
+        open_id="",
+        uid=uid,
+        platform=platform,
+        jwt=raw,
+        server_url="",
+        region=region,
+        platform_type=platform,
+    )
+    try:
+        level, verified_region = garena_link.verify_session(session)
+    except garena_link.GarenaLinkRejected as exc:
+        raise _error(400, "jwt_invalid", reason=str(exc)[:80]) from exc
+    except garena_link.GarenaLinkError as exc:
+        raise _error(502, "jwt_invalid", reason=str(exc)[:80]) from exc
+    if level is not None and level < like_pool.min_level():
+        raise _error(422, "nivel_bajo", nivel=level, minimo=like_pool.min_level())
+    creds = _user_creds()
+    owner = creds.find_account_by_uid("garena", uid)
+    if owner is not None and owner["user_id"] != str(auth.user.id):
+        raise _error(409, "cuenta_ya_en_pool", alias=owner["alias"])
+    existing = _account_rows(creds, auth.user.id)
+    same_uid = next((item for item in existing if item["uid"] == uid), None)
+    if same_uid is not None and not alias:
+        alias = same_uid["alias"]
+    if not alias:
+        alias = f"jwt-{uid}"
+    same_alias = next((item for item in existing if item["alias"] == alias), None)
+    if same_alias is not None and same_alias["uid"] != uid:
+        raise _error(409, "alias_ocupado", alias=alias)
+    try:
+        creds.put(
+            auth.user.id,
+            "garena",
+            session.to_store(),
+            alias=alias,
+            uid=uid,
+            nivel=level,
+            region=verified_region or region,
+            external_uid=uid,
+            lock_region=verified_region or region,
+            jwt_exp=exp,
+        )
+    except UserCredsError as exc:
+        if str(exc) == "cuenta_ya_en_pool":
+            raise _error(409, "cuenta_ya_en_pool", alias=alias) from exc
+        raise
+    if same_uid is not None and same_uid["alias"] != alias:
+        creds.delete(auth.user.id, "garena", alias=same_uid["alias"])
+    return {
+        "ok": True,
+        "vinculado": True,
+        "uid": uid,
+        "region": verified_region or region,
+        "platform": platform,
+        "alias": alias,
+        "nivel": level,
+        "exp": exp,
+    }
+
+
 @router.get("/like/pool/status")
 def pool_status(auth: Auth = Depends(auth_required)) -> dict:
     creds = _user_creds()
@@ -1168,27 +1275,32 @@ def pool_status(auth: Auth = Depends(auth_required)) -> dict:
         raise _error(503, "pool_no_disponible", reason=type(exc).__name__) from exc
     sessions = like_pool.user_sessions(creds, auth.user.id)
     first = sessions[0] if sessions else None
-    accounts = [
-        {
-            "alias": item["alias"],
-            "uid": item["uid"],
-            "nivel": item["nivel"],
-            "region": item["region"],
-            "status": item["status"],
-            "state": item.get("state", "active"),
-            "retry_at": item.get("retry_at"),
-            "external_uid": item.get("external_uid", ""),
-            "lock_region": item.get("lock_region", ""),
-            "jwt_exp": item.get("jwt_exp"),
-            "failures": item.get("failures", 0),
-            "last_error": item.get("last_error", ""),
-        }
-        for item in _account_rows(creds, auth.user.id)
-    ]
+    now = int(time.time())
+    accounts = []
+    for item in _account_rows(creds, auth.user.id):
+        expired = bool(item.get("jwt_exp") and int(item["jwt_exp"]) <= now)
+        status = "needs_relink" if expired and item["status"] == "activo" else item["status"]
+        accounts.append(
+            {
+                "alias": item["alias"],
+                "uid": item["uid"],
+                "nivel": item["nivel"],
+                "region": item["region"],
+                "status": status,
+                "state": "stale" if expired and item["status"] == "activo" else item.get("state", "active"),
+                "retry_at": item.get("retry_at"),
+                "external_uid": item.get("external_uid", ""),
+                "lock_region": item.get("lock_region", ""),
+                "jwt_exp": item.get("jwt_exp"),
+                "failures": item.get("failures", 0),
+                "last_error": "jwt_expired" if expired else item.get("last_error", ""),
+            }
+        )
     bound = next((item for item in accounts if item["status"] == "activo"), None)
     relink_user = sum(1 for item in accounts if item["status"] != "activo")
     return {
-        "vinculado": bool(accounts),
+        "vinculado": any(item["status"] == "activo" for item in accounts)
+        or like_pool.provider_ready(),
         "uid": first.uid if first else (bound["uid"] if bound else ""),
         "region": first.region if first else (bound["region"] if bound else ""),
         "cuentas_usuario": len(accounts),
@@ -1197,6 +1309,8 @@ def pool_status(auth: Auth = Depends(auth_required)) -> dict:
         "accounts": accounts,
         "cost": max(0, int(settings.send_cost_credits)),
         "balance": int(auth.user.credits_balance or 0),
+        "provider": "limitelike" if like_pool.provider_ready() else "",
+        "provider_ready": like_pool.provider_ready(),
         **stats,
     }
 
@@ -1211,6 +1325,19 @@ def delete_pool_account(
     return {"ok": True, "alias": alias}
 
 
+@router.post("/like/pool/provider-code")
+def set_provider_code(
+    body: ProviderCodeIn,
+    auth: Auth = Depends(csrf_required),
+) -> dict:
+    """Carga el code de LimiteLike que se usará como respaldo de la cola."""
+    try:
+        provider_code.set_code(body.code)
+    except ValueError as exc:
+        raise _error(422, "codigo_invalido", reason=str(exc)) from exc
+    return {"ok": True, "provider": "limitelike", "provider_ready": True}
+
+
 @router.post("/like/pool/order")
 def pool_order(
     body: PoolOrderIn,
@@ -1220,20 +1347,24 @@ def pool_order(
 ) -> dict:
     creds = _user_creds()
     sessions = like_pool.user_sessions(creds, auth.user.id)
-    if not sessions:
+    fallback = like_pool.provider_ready()
+    if not sessions and not fallback:
         raise _error(409, "vincula_tu_cuenta")
     available = like_pool.available_for_target(creds, body.uid)
+    if available["auto_like"]:
+        raise _error(400, "tu_cuenta_no_puede_likearse", uid=body.uid)
     if available["disponibles"] < 1:
-        if available["auto_like"]:
-            raise _error(400, "tu_cuenta_no_puede_likearse", uid=body.uid)
-        if available["par_usado"]:
+        if fallback:
+            available = {**available, "disponibles": 1}
+        elif available["par_usado"]:
             raise _error(409, "par_usado_hoy", uid=body.uid)
-        raise _error(
-            409,
-            "sin_cuentas_disponibles",
-            sospechosas=available["sospechosas"],
-            cap=available["cap"],
-        )
+        else:
+            raise _error(
+                409,
+                "sin_cuentas_disponibles",
+                sospechosas=available["sospechosas"],
+                cap=available["cap"],
+            )
     objetivo = int(available["disponibles"])
     cost = max(0, int(settings.send_cost_credits))
     try:

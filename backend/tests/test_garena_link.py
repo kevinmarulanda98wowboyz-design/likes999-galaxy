@@ -117,7 +117,7 @@ def test_major_login_retries_ob56_on_503(monkeypatch):
     def major_login(self, **kwargs):
         calls.append(kwargs)
         if not kwargs.get("ob56"):
-            status = 503 if kwargs.get("ob56_version") == "OB55" else 500
+            status = 500
             raise login.LoginTransientError(
                 f"MajorLogin HTTP {status}", status=status, body=b""
             )

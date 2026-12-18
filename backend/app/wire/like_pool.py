@@ -10,6 +10,7 @@ Reglas:
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import logging
 import os
@@ -22,7 +23,8 @@ from pathlib import Path
 from typing import Callable
 
 from ..guests import garena, register
-from . import garena_link
+from ..providers.limitelike import LimiteLikeProvider
+from . import garena_link, provider_code
 from .garena_link import GarenaSession, refresh_session
 from .user_vault import UserCreds
 
@@ -207,7 +209,7 @@ def load_sessions(creds: UserCreds) -> list[PoolSession]:
         nivel = item.get("nivel")
         if nivel is not None and int(nivel) < min_level():
             continue
-        if session.uid and session.jwt:
+        if session.uid and session.jwt and garena_link.session_is_fresh(session, margin=0):
             out.append(
                 PoolSession(
                     user_id=item["user_id"],
@@ -216,6 +218,7 @@ def load_sessions(creds: UserCreds) -> list[PoolSession]:
                     nivel=nivel,
                 )
             )
+    out.sort(key=lambda item: garena_link.jwt_expires_at(item.garena.jwt), reverse=True)
     return out
 
 
@@ -236,7 +239,7 @@ def user_sessions(creds: UserCreds, user_id: str | int) -> list[PoolSession]:
             continue
         if item.get("region") and not session.region:
             session.region = str(item["region"]).upper()
-        if session.uid and session.jwt:
+        if session.uid and session.jwt and garena_link.session_is_fresh(session, margin=0):
             out.append(
                 PoolSession(
                     user_id=str(user_id),
@@ -320,6 +323,38 @@ def capacity(
         "capacidad_objetivo": len(active),
         "sospechosas": len(sessions) - len(active),
     }
+
+
+def provider_ready() -> bool:
+    """¿Hay un código LimiteLike cargado para el puente de respaldo?"""
+    return bool(provider_code.get_code())
+
+
+def _provider_sender() -> Callable[[str, str], LikeOutcome] | None:
+    code = provider_code.get_code()
+    if not code:
+        return None
+    provider = LimiteLikeProvider(lambda: provider_code.get_code(), poll_attempts=20, poll_interval=2.0)
+
+    def send(target: str, region: str) -> LikeOutcome:
+        try:
+            result = asyncio.run(
+                provider.send(
+                    target,
+                    region or "US",
+                    independent_before=0,
+                    allow_reported=True,
+                )
+            )
+        except Exception as exc:  # noqa: BLE001 — el proveedor no tumba la cola
+            return LikeOutcome(False, None, type(exc).__name__)
+        before = result.likes_before
+        after = result.likes_after
+        delta = (after - before) if before is not None and after is not None else None
+        ok = result.status == "ok" and bool(delta and delta > 0)
+        return LikeOutcome(ok, delta, result.status or result.reason, before=before, after=after)
+
+    return send
 
 
 class RealSender:
@@ -510,6 +545,7 @@ def run_pool(
         vault = creds or UserCreds.from_env()
         sessions = load_sessions(vault)
         send = sender or RealSender(vault).send
+        provider = _provider_sender() if len(sessions) < 3 else None
         dia = day or dt.datetime.now(dt.timezone.utc).date().isoformat()
         cap = daily_cap()
         stats = {"dia": dia, "ordenes": 0, "entregados": 0, "parciales": 0, "saltados": 0}
@@ -524,6 +560,21 @@ def run_pool(
                 entregados = int(order["entregados"])
                 likes_before = order["likes_before"]
                 likes_after = order["likes_after"]
+                if provider is not None and entregados < objetivo:
+                    outcome = provider(target, str(order["region"] or "US"))
+                    if outcome.before is not None and likes_before is None:
+                        likes_before = int(outcome.before)
+                    if outcome.after is not None:
+                        likes_after = int(outcome.after)
+                    if outcome.ok:
+                        entregados = objetivo
+                        stats["entregados"] += objetivo
+                        provider_code.clear_code()
+                        db.execute(
+                            "UPDATE like_orders SET entregados=?, likes_before=?, likes_after=?"
+                            " WHERE id=?",
+                            (entregados, likes_before, likes_after, int(order["id"])),
+                        )
                 for session in sessions:
                     if entregados >= objetivo:
                         break
@@ -601,9 +652,23 @@ __all__ = [
 ]
 
 
+_renew_attempts: list[float] = []
+RENEW_PER_HOUR = 3
+
+
 def renew_due(creds: UserCreds | None = None, *, window: int = 1800, limit: int = 3) -> dict:
-    """Renueva solo cuentas con refresh token y JWT cerca de caducar."""
+    """Renueva solo cuentas con refresh token y JWT cerca de caducar.
+
+    Garena devuelve 500 en MajorLogin: reintentar en bucle solo gasta cuentas.
+    El barrido se limita a tres intentos por hora, aunque el hilo despierte más.
+    """
     vault = creds or UserCreds.from_env()
+    now = time.time()
+    _renew_attempts[:] = [stamp for stamp in _renew_attempts if now - stamp < 3600]
+    remaining = max(0, RENEW_PER_HOUR - len(_renew_attempts))
+    if remaining <= 0:
+        return {"renewed": 0, "failed": 0, "skipped": 0, "active": len(vault.list_active_accounts("garena")), "limitado": True}
+    limit = min(limit, remaining)
     renewed = 0
     failed = 0
     skipped = 0
@@ -623,6 +688,7 @@ def renew_due(creds: UserCreds | None = None, *, window: int = 1800, limit: int 
         if exp and exp - int(time.time()) >= window:
             continue
         with _account_lock(session.uid):
+            _renew_attempts.append(time.time())
             try:
                 if session.refresh_token:
                     refresh_session(session)

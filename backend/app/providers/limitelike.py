@@ -105,6 +105,7 @@ class LimiteLikeProvider:
         independent_before: int | None = None,
         independent_after: int | None = None,
         measure: MeasureFn | None = None,
+        allow_reported: bool = False,
     ) -> SendResult:
         code = self._get_code()
         if not code:
@@ -154,6 +155,8 @@ class LimiteLikeProvider:
                 break
             after = self._measure(uid, region, measure)
 
+        if after is None and allow_reported and reported is not None:
+            after = reported
         if after is None:
             return SendResult(
                 "no_confirmado",

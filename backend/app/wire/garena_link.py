@@ -427,7 +427,7 @@ def _major_login(
     seen: set[tuple[str, str, str]] = set()
     last = exc
     attempt = 0
-    for release in ("OB55", "OB56"):
+    for release in ("OB56",):
         for version, code in versions:
             if (release, version, code) in seen:
                 continue

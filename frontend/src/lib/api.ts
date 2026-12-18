@@ -1070,6 +1070,8 @@ export type GarenaPoolStatus = {
   sospechosas: number;
   cost: number;
   balance: number;
+  provider?: string;
+  provider_ready?: boolean;
   aliases: string[];
   accounts: GarenaPoolAccount[];
 };
@@ -1409,6 +1411,21 @@ export const api = {
         }),
         root: true
       }
+    ),
+  garenaPoolJwt: (body: { jwt: string; alias?: string }) =>
+    apiRequest<{
+      ok: boolean;
+      vinculado: boolean;
+      uid: string;
+      region: string;
+      alias: string;
+      nivel: number | null;
+      exp: number;
+    }>("/api/v1/public/like/link/jwt", { ...json(body), root: true }),
+  garenaPoolProviderCode: (code: string) =>
+    apiRequest<{ ok: boolean; provider: string; provider_ready: boolean }>(
+      "/api/v1/public/like/pool/provider-code",
+      { ...json({ code }), root: true }
     ),
   garenaPoolGuest: (body: { uid: string; password: string; alias?: string }) =>
     apiRequest<{

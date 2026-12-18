@@ -836,12 +836,12 @@ def _code_and_redirect(value: str, redirect_override: str = "") -> tuple[str, st
     except ValueError as exc:
         raise LinkFailure("sso_missing", "code_ausente") from exc
     is_url_callback = parsed.scheme in ("http", "https") and bool(parsed.netloc)
-    if redirect_override and not is_url_callback:
-        return code, redirect_override
     if value.startswith("gop100067://"):
         return code, _redirect_from(value)
     if value.startswith("{"):
         return code, DEFAULT_REDIRECT
+    if redirect_override and not is_url_callback:
+        return code, redirect_override
     if parsed.hostname == "api-recompensas-br.pagostore.com":
         return code, PAGOSTORE_REDIRECT
     if is_url_callback:

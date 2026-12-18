@@ -44,6 +44,11 @@ trap cleanup_mitm EXIT INT TERM
 sleep 3
 
 adb -s "$SER" shell settings put global http_proxy "127.0.0.1:$PORT"
+if [ "${CHECK_CA:-0}" = "1" ]; then
+  adb -s "$SER" shell am start -a android.intent.action.VIEW -d https://mitm.it >/dev/null 2>&1 || true
+  echo "== abre mitm.it y confirma que no hay aviso de certificado"
+  sleep "${CHECK_CA_WAIT:-10}"
+fi
 adb -s "$SER" shell am force-stop com.dts.freefireth
 adb -s "$SER" shell monkey -p com.dts.freefireth -c android.intent.category.LAUNCHER 1 >/dev/null
 echo "== proxy activo, esperando ARMADO/TOKEN"

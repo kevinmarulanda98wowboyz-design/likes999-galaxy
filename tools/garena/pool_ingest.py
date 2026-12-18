@@ -33,6 +33,12 @@ JWT = re.compile(r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}
 SERVER = re.compile(
     r"^(client|clientbp)(?:[.-][a-z0-9-]+)+\.(?:freefiremobile\.com|ggblueshark\.com)$"
 )
+OAUTH_ISS = ("accounts.google.com", "googleapis.com", "facebook.com", "appleid.apple.com")
+
+
+def _is_oauth(token: str) -> bool:
+    issuer = str(garena_link.jwt_claims(token).get("iss") or "").lower()
+    return any(host in issuer for host in OAUTH_ISS)
 
 
 def _token_candidates(payload: dict[str, Any]) -> list[str]:
@@ -48,7 +54,7 @@ def _token_candidates(payload: dict[str, Any]) -> list[str]:
     out: list[str] = []
     seen: set[str] = set()
     for value in values:
-        if JWT.fullmatch(value) and value not in seen:
+        if JWT.fullmatch(value) and not _is_oauth(value) and value not in seen:
             seen.add(value)
             out.append(value)
     return out

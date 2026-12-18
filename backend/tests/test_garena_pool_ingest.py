@@ -83,6 +83,19 @@ def test_expired_jwt_is_not_stored(creds):
     assert like_pool.load_sessions(creds) == []
 
 
+def test_oauth_id_token_is_ignored(creds):
+    module = _load()
+    google = (
+        f"{_b64({'alg': 'RS256'})}."
+        f"{_b64({'iss': 'https://accounts.google.com', 'aud': 'client', 'exp': 9999999999})}."
+        "abcdefghijklmnop"
+    )
+    result = module.ingest_endpoint({"token_values": [google]}, creds)
+    assert result["tokens"] == 0
+    assert result["ingested"] == []
+    assert like_pool.load_sessions(creds) == []
+
+
 def test_server_url_is_allowlisted():
     module = _load()
     token = _jwt()

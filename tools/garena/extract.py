@@ -7,6 +7,7 @@ Uso:
 
 from __future__ import annotations
 
+import base64
 import glob
 import gzip
 import json
@@ -22,6 +23,22 @@ TOKEN_LINE = re.compile(
 BODY_JWT = re.compile(r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")
 REQUEST = re.compile(r"^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+(\S+)\s+HTTP/\d\.\d", re.I)
 RESPONSE = re.compile(r"^HTTP/\d\.\d\s+(\d{3})\b", re.I)
+OAUTH_ISS = ("accounts.google.com", "googleapis.com", "facebook.com", "appleid.apple.com")
+
+
+def jwt_claims(value: str) -> dict:
+    try:
+        part = value.split(".")[1]
+        part += "=" * (-len(part) % 4)
+        claims = json.loads(base64.urlsafe_b64decode(part))
+        return claims if isinstance(claims, dict) else {}
+    except (ValueError, TypeError, json.JSONDecodeError):
+        return {}
+
+
+def is_oauth_jwt(value: str) -> bool:
+    issuer = str(jwt_claims(value).get("iss") or "").lower()
+    return any(host in issuer for host in OAUTH_ISS)
 
 
 def decode(raw: bytes) -> tuple[bytes, bool]:
@@ -86,7 +103,7 @@ def parse_entry(direction: str, key: str, declared: int, raw: bytes) -> dict | N
 
 
 def harvest(blob: str) -> set[str]:
-    return {m.group(0) for m in BODY_JWT.finditer(blob)}
+    return {m.group(0) for m in BODY_JWT.finditer(blob) if not is_oauth_jwt(m.group(0))}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -110,11 +127,12 @@ def main(argv: list[str] | None = None) -> int:
             match = TOKEN_LINE.search(line)
             if match:
                 direction, key, value = match.groups()
-                tokens.append(
-                    {"direction": direction, "key": key, "token": value,
-                     "origin": "line", "source": source}
-                )
-                found.add(value)
+                if not is_oauth_jwt(value):
+                    tokens.append(
+                        {"direction": direction, "key": key, "token": value,
+                         "origin": "line", "source": source}
+                    )
+                    found.add(value)
 
             match = LINE.search(line)
             if not match:
@@ -140,7 +158,9 @@ def main(argv: list[str] | None = None) -> int:
                      "origin": "body", "source": source}
                 )
 
-    bearers = sorted({entry["bearer"] for entry in entries if entry["bearer"]})
+    bearers = sorted(
+        {entry["bearer"] for entry in entries if entry["bearer"] and not is_oauth_jwt(entry["bearer"])}
+    )
     urls = sorted({entry["url"] for entry in entries if entry["url"]})
     x_ga = [entry for entry in entries if entry["x_ga"]]
     token_values = sorted(found)

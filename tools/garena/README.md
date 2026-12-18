@@ -145,6 +145,40 @@ Adjunta el mismo script al proceso hijo:
 frida -H 127.0.0.1:44444 -n <nombre> -l tools/garena/ssl_capture.js
 ```
 
+## Vinculación OAuth ("Potenciar cuenta")
+
+Facebook y Google abren un Custom Tab de Chrome: el TLS no ocurre en el
+proceso de Free Fire, así que Frida sobre `com.dts.freefireth` no lo verá.
+Para OAuth usa **mitm**, no Frida.
+
+```bash
+mkdir -p cap
+SER=<serial> LOGF=cap/cap-$(date -u +%s).log \
+  CHECK_CA=1 bash tools/garena/oauth_capture.sh
+```
+
+El script limpia la identidad de invitado (`pm clear`), instala la CA, activa
+el proxy, abre `https://mitm.it` para verificar la CA y lanza el juego. Si no
+usas `CHECK_CA=1`, comprueba el certificado a mano antes de tocar el juego.
+
+En el dispositivo: Perfil → **Potenciar cuenta** → **Conectar con Facebook**
+(empieza por Facebook; su WebView es más fiable que el Custom Tab de Google).
+Espera `TOKEN`; si sólo aparece `OAUTH`, el proveedor respondió pero el
+`MajorLogin` posterior no se capturó.
+
+`mitm_log.py` etiqueta por separado:
+
+- `TOKEN`: JWT de sesión de Garena (`majorlogin`, `loginbp`, `freefiremobile`).
+- `OAUTH`: `id_token` de Google, token de Facebook o Apple.
+
+`extract.py` y `pool_ingest.py` descartan los JWT cuyo `iss` sea de un
+proveedor OAuth; sólo `TOKEN` llega a `token_values`. Un `OAUTH` sin `TOKEN`
+no se ingesta.
+
+Si el dispositivo es físico y no tiene `adb`, el mismo flujo funciona con el
+`ff-patched.xapk` y el proxy apuntando al puerto de `mitmdump`; no hace falta
+Genymotion.
+
 ## Del log al pool
 
 ```bash

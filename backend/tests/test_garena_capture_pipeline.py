@@ -1,4 +1,4 @@
-"""El extractor acepta la línea TOKEN y conserva el bearer del request."""
+"""El extractor acepta TOKEN y no mezcla el id_token de OAuth."""
 
 from __future__ import annotations
 
@@ -21,6 +21,23 @@ def _load():
 
 def _b64(value: dict) -> str:
     return base64.urlsafe_b64encode(json.dumps(value).encode()).decode().rstrip("=")
+
+
+def test_oauth_id_token_is_not_harvested(tmp_path):
+    module = _load()
+    google = (
+        f"{_b64({'alg': 'RS256'})}."
+        f"{_b64({'iss': 'https://accounts.google.com', 'aud': 'client', 'exp': 9999999999})}."
+        "abcdefghijklmnop"
+    )
+    raw = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n" + google.encode()
+    log = tmp_path / "cap.log"
+    log.write_text(f"OAUTH RES k1 {google}\nRES k1 {len(raw)} {raw.hex()}\n")
+    out = tmp_path / "endpoint.json"
+    assert module.main([str(log), str(out)]) == 0
+    data = json.loads(out.read_text())
+    assert data["token_values"] == []
+    assert data["tokens"] == []
 
 
 def test_token_line_and_http_message_are_extracted(tmp_path):

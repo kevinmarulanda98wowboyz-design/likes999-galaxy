@@ -10,13 +10,16 @@ const CAP = 8192;
 const SCAN = 4096;
 const WINDOW_MS = 240000;
 const SCAN_UNTIL = Date.now() + 300000;
-const TRIGGER = /majorlogin|loginbp|freefiremobile|garena|oauth|access_token|appleid|facebook|google/i;
+const SESSION = /majorlogin|loginbp|freefiremobile|garena/i;
+const OAUTH = /accounts\.google\.com|googleapis\.com|facebook\.com|appleid\.apple\.com|\/oauth|id_token/i;
+const TRIGGER = /majorlogin|loginbp|freefiremobile|garena|oauth|accounts\.google\.com|facebook\.com|appleid|access_token|id_token/i;
 const JWT = /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/;
 
 const hooked = new Set();
 const hookedAddr = new Set();
 let hookedCount = 0;
 let armed = false;
+let armedKind = 'session';
 let until = 0;
 
 let SPEC = [];
@@ -54,13 +57,15 @@ function hexOf(bytes) {
 function dump(tag, key, p, n) {
   if (!p || !n || n <= 0) return;
   const now = Date.now();
+  const scan = ascii(p, Math.min(n, SCAN));
+  const session = SESSION.test(scan);
+  const oauth = OAUTH.test(scan);
 
-  if (!armed && now < SCAN_UNTIL) {
-    if (TRIGGER.test(ascii(p, Math.min(n, SCAN)))) {
-      armed = true;
-      until = now + WINDOW_MS;
-      console.log('=== ARMADO ===');
-    }
+  if (!armed && now < SCAN_UNTIL && (session || oauth || TRIGGER.test(scan))) {
+    armed = true;
+    armedKind = session ? 'session' : 'oauth';
+    until = now + WINDOW_MS;
+    console.log('=== ARMADO ===', armedKind);
   }
   if (!armed) return;
   if (now > until) {
@@ -74,7 +79,10 @@ function dump(tag, key, p, n) {
   console.log(tag, key, n, n > CAP ? '(truncado)' : '', hexOf(bytes));
 
   const hit = ascii(p, len).match(JWT);
-  if (hit) console.log('TOKEN', tag, key, hit[0]);
+  if (hit) {
+    const kind = oauth || (!session && armedKind !== 'session') ? 'OAUTH' : 'TOKEN';
+    console.log(kind, tag, key, hit[0]);
+  }
 }
 
 function attachBoth(w, r, label) {

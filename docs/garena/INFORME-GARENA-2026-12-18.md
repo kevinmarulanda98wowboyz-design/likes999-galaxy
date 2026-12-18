@@ -794,3 +794,44 @@ un resolver `limitelike` y `POST /renew/Likesff01?source=limitelike` devuelve
 enchufan con `register_source_resolver()` cuando exista un cliente real.
 
 Pruebas: `test_farm_ingest.py` 10 passed; suite relevante 104 passed.
+
+---
+
+## 18. Il2CppDumper en la VPS: bloqueo por protector (2026-12-18)
+
+Se instaló .NET SDK 8 (`8.0.134`) y se descargó Il2CppDumper
+`v6.7.46` (`net7`, ejecutado con `DOTNET_ROLL_FORWARD=Major`). El dump
+**no produjo `out/stringliteral.json`**:
+
+```text
+Initializing metadata...
+Metadata Version: 31
+Initializing il2cpp file...
+Applying relocations...
+WARNING: find .init_proc
+ERROR: This file may be protected.
+Il2Cpp Version: 31
+Searching...
+CodeRegistration : a41c8b8
+MetadataRegistration : a5c7f60
+System.OverflowException: Arithmetic operation resulted in an overflow.
+   at Il2CppDumper.Il2Cpp.Init(UInt64 codeRegistration, UInt64 metadataRegistration)
+   at Il2CppDumper.Il2Cpp.AutoPlusInit(...)
+   at Il2CppDumper.Elf64.PlusSearch(...)
+ERROR: An error occurred while processing.
+```
+
+Se probaron `v6.7.46`, `v6.7.45`, `v6.7.40`, `ForceDump`, `ForceVersion=31`,
+`NoRedirectedPointer` e input `0`; el resultado es el mismo. `v6.7.40` ni
+siquiera soporta metadata 31.
+
+El binario es el original de `split_arm64.apk` (mismo MD5
+`fff935b8...`), no un archivo truncado. Depende de `libanort.so` y contiene
+`AnoSDKOnRecvSignature`; el aviso de `.init_proc` y el overflow al leer
+`CodeRegistration` apuntan a protección/ofuscación, no a un offset mal
+elegido.
+
+Por tanto no hay `grep -n 'X-GA' out/stringliteral.json` que pegar: el
+archivo no existe. No se debe ejecutar la matriz de firmas sobre una
+dirección adivinada. La vía estática queda bloqueada hasta desempaquetar
+`libanort`/`libanogs` o conseguir una captura del cliente ya inicializado.

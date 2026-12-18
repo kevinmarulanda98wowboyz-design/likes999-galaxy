@@ -16,6 +16,7 @@ sesión resultante se guarda cifrada por ``UserCreds``; aquí solo se devuelve.
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import os
@@ -954,6 +955,25 @@ def profile_meta(session: GarenaSession) -> tuple[int | None, str]:
     return level, session.region
 
 
+def jwt_expires_at(jwt: str) -> int:
+    """``exp`` del JWS sin validar la firma; 0 si no se puede leer."""
+    try:
+        payload = str(jwt or "").split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        data = json.loads(base64.urlsafe_b64decode(payload))
+        return int(data.get("exp") or 0)
+    except (IndexError, ValueError, TypeError, json.JSONDecodeError):
+        return 0
+
+
+def session_is_fresh(session: GarenaSession, margin: int = 600) -> bool:
+    """No re-loguear mientras el JWT tenga margen de vida."""
+    if not session.jwt:
+        return False
+    expires = jwt_expires_at(session.jwt)
+    return not expires or expires - int(time.time()) > int(margin)
+
+
 def refresh_access_token(session: GarenaSession) -> str:
     """Canjea el refresh_token por un access_token nuevo, sin tocar MajorLogin."""
     token = str(session.refresh_token or "").strip()
@@ -1077,6 +1097,8 @@ __all__ = [
     "link_guest",
     "profile_meta",
     "refresh_access_token",
+    "session_is_fresh",
+    "jwt_expires_at",
     "verify_session",
     "refresh_session",
 ]

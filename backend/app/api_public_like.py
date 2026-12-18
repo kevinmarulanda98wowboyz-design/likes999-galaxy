@@ -649,6 +649,47 @@ def _account_rows(creds: UserCreds, user_id: str | int) -> list[dict]:
     ]
 
 
+def _callback_account_id(callback: str) -> str:
+    try:
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(callback).query)
+    except ValueError:
+        return ""
+    return str((query.get("account_id") or [""])[0]).strip()
+
+
+def _reuse_linked_session(
+    creds: UserCreds, auth: Auth, uid: str, alias: str = ""
+) -> dict | None:
+    """Si la cuenta ya tiene un JWT vivo, no se vuelve a hacer MajorLogin."""
+    target = str(uid or "").strip()
+    if not target:
+        return None
+    owner = creds.find_account_by_uid("garena", target)
+    if owner is None:
+        return None
+    if owner["user_id"] != str(auth.user.id):
+        raise _error(409, "cuenta_ya_en_pool", alias=owner["alias"])
+    raw = creds.get(auth.user.id, "garena", owner["alias"])
+    if not raw:
+        return None
+    try:
+        session = garena_link.GarenaSession.from_store(raw)
+    except (ValueError, TypeError):
+        return None
+    if not garena_link.session_is_fresh(session):
+        return None
+    return {
+        "ok": True,
+        "vinculado": True,
+        "uid": session.uid,
+        "region": session.region,
+        "platform": session.platform,
+        "alias": alias or owner["alias"],
+        "nivel": owner.get("nivel"),
+        "already": True,
+    }
+
+
 def _clean_alias(value: str) -> str:
     return re.sub(r"[^A-Za-z0-9_-]", "", str(value or "").strip())[:64]
 
@@ -682,6 +723,13 @@ def link_sso(
     redirect = str(body.redirect or "").strip()
     if redirect and not _allowed_sso_redirect(redirect, request):
         raise _error(422, "redirect_invalido")
+
+    creds = _user_creds()
+    reused = _reuse_linked_session(
+        creds, auth, _callback_account_id(callback), alias
+    )
+    if reused is not None:
+        return reused
 
     identity = garena_link.callback_identity(callback)
     if not identity:
@@ -916,6 +964,10 @@ def link_guest(
     alias = _clean_alias(body.alias)
     if body.alias and not alias:
         raise _error(422, "alias_invalido")
+    creds = _user_creds()
+    reused = _reuse_linked_session(creds, auth, body.uid, alias)
+    if reused is not None:
+        return reused
     try:
         session = garena_link.link_guest(body.uid, body.password)
     except garena_link.GarenaLinkConfigError as exc:

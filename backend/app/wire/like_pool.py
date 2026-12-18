@@ -16,7 +16,7 @@ import os
 import sqlite3
 import threading
 import time
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -33,6 +33,18 @@ PAUSE_SECONDS = 3.0
 logger = logging.getLogger("likes999.like_pool")
 
 _run_lock = threading.Lock()
+_account_locks: dict[str, threading.Lock] = {}
+_account_locks_guard = threading.Lock()
+
+
+@contextmanager
+def _account_lock(uid: str):
+    """Serializa login/refresh/send de una misma cuenta Garena."""
+    key = str(uid or "").strip()
+    with _account_locks_guard:
+        lock = _account_locks.setdefault(key, threading.Lock())
+    with lock:
+        yield
 
 
 class LikePoolError(RuntimeError):
@@ -346,11 +358,15 @@ class RealSender:
             self.creds.fail(session.user_id, "garena", reason, alias=session.alias)
 
     def send(self, session: PoolSession, target: str, region: str) -> LikeOutcome:
+        with _account_lock(session.uid):
+            return self._send_locked(session, target, region)
+
+    def _send_locked(self, session: PoolSession, target: str, region: str) -> LikeOutcome:
         if not session.uid or session.uid == target:
             return LikeOutcome(False, None, "auto_like")
         if not region:
             return LikeOutcome(False, None, "region_desconocida")
-        if not session.garena.jwt:
+        if not session.garena.jwt or not garena_link.session_is_fresh(session.garena):
             try:
                 refresh_session(session.garena)
                 self._persist(session)

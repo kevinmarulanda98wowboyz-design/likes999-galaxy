@@ -177,3 +177,7 @@ no alimenta `MajorLogin` y se documenta como descartado; si todos dan
 - `open_id_type` y `platform_type` salen del `platform` del token; si
   `main_active_platform` no coincide, el enlace falla con
   `platform_mismatch` antes de `MajorLogin`.
+- La URL de consentimiento de Facebook (`web.facebook.com/privacy/consent/`)
+  no es un callback y no contiene `code`. Hay que pegar la URL posterior a
+  `auth.garena.com/universal/oauth/facebook#access_token=...` o, mejor, la
+  final `gop100067://auth/?code=...`.

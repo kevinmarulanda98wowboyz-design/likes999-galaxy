@@ -110,7 +110,7 @@ def test_payload_lleva_campo_77():
 
     def handler(request):
         seen["plain"] = cipher.decrypt_cbc(
-            request.content, cipher.main_key(), cipher.main_iv()
+            request.content, login.LOGIN_KEY, login.LOGIN_IV
         )
         return httpx.Response(
             200, content=login_pb2.LoginRes(token=JWT).SerializeToString()
@@ -127,7 +127,7 @@ def test_open_id_type_configurable():
 
     def handler(request):
         seen["plain"] = cipher.decrypt_cbc(
-            request.content, cipher.main_key(), cipher.main_iv()
+            request.content, login.LOGIN_KEY, login.LOGIN_IV
         )
         return httpx.Response(
             200, content=login_pb2.LoginRes(token=JWT).SerializeToString()
@@ -151,7 +151,7 @@ def test_ob56_usa_host_headers_y_payload_completo():
         seen["ct"] = request.headers.get("Content-Type")
         seen["authorization"] = request.headers.get("Authorization")
         seen["plain"] = cipher.decrypt_cbc(
-            request.content, cipher.main_key(), cipher.main_iv()
+            request.content, login.LOGIN_KEY, login.LOGIN_IV
         )
         return httpx.Response(
             200, content=login_pb2.LoginRes(token=JWT).SerializeToString()

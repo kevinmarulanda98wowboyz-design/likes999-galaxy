@@ -3103,7 +3103,7 @@ def sso_start(request: Request) -> RedirectResponse:
         candidates: list[tuple[str, str]] = [(sso.DEFAULT_REDIRECT, "app")]
         redirect_uri, _ = sso.choose_redirect(candidates)
         return RedirectResponse(
-            sso.auth_url("", redirect_uri=redirect_uri),
+            sso.auth_url("", redirect_uri=redirect_uri, json_mode=True),
             status_code=302,
             headers={"Cache-Control": "no-store"},
         )

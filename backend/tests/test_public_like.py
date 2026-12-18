@@ -784,10 +784,12 @@ def test_sso_start_uses_the_game_redirect(client):
     assert response.status_code == 302
     location = response.headers["location"]
     assert "redirect_uri=gop100067%3A%2F%2Fauth%2F" in location
-    assert "format=json" not in location
+    assert "format=json" in location
 
 
 def test_sso_start_can_still_use_the_app_scheme(client):
     response = client.get("/sso/start?flow=app", follow_redirects=False)
     assert response.status_code == 302
-    assert "redirect_uri=gop100067%3A%2F%2Fauth%2F" in response.headers["location"]
+    location = response.headers["location"]
+    assert "redirect_uri=gop100067%3A%2F%2Fauth%2F" in location
+    assert "format=json" in location

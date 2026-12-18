@@ -80,6 +80,20 @@ def test_envia_x_ga_sv_uno():
     assert seen["x-ga-sv"] == "1"
 
 
+def test_ob56_x_ga_sv_es_uno_no_el_sign():
+    seen = {}
+
+    def handler(request):
+        seen["x-ga-sv"] = request.headers.get("X-GA-SV")
+        payload = login_pb2.LoginRes(token=JWT, server_url="s").SerializeToString()
+        return httpx.Response(200, content=payload)
+
+    _client(handler).major_login(
+        open_id="1", login_token="t", ob56=True, ob56_sign="1.abc"
+    )
+    assert seen["x-ga-sv"] == "1"
+
+
 def test_ok_parsea_sesion():
     payload = login_pb2.LoginRes(token=JWT, server_url="https://srv").SerializeToString()
 

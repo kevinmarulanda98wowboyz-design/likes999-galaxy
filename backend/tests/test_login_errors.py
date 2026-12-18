@@ -75,6 +75,37 @@ def test_payload_ob56_incluye_version_y_codigo():
     assert b"\xca\x03\x01\x33" in raw  # campo 57 = plataforma 3
 
 
+def test_vercfg_raw_reproduce_ver_info_integrity():
+    gamevar = 'var_name,comment\nfoo,"bar,baz"\n'
+    raw = login.build_vercfg_raw(
+        "https://cdn/", "https://ab/", gamevar, "1.abc"
+    )
+    assert raw == (
+        "https://cdn/"
+        "https://ab/"
+        + gamevar
+        + "1.abc"
+        + login.hashlib.md5(gamevar.encode()).hexdigest()
+    )
+
+
+def test_payload_ob56_usa_vercfg_raw_y_sign_en_106_107():
+    from app.guests import register
+
+    payload = login.encode_login_payload_ob56(
+        "1",
+        "token",
+        open_id_type="1",
+        platform_type="3",
+        region="US",
+        vercfg_raw="RAW",
+        vercfg_sign="1.sign",
+    )
+    fields = register.decode_fields(payload)
+    assert fields[106] == [b"RAW"]
+    assert fields[107] == [b"1.sign"]
+
+
 def test_major_login_reintenta_ob56_tras_gate_de_version():
     from app.wire import garena_link
 

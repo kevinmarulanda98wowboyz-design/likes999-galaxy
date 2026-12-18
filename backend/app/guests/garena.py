@@ -574,6 +574,29 @@ class GarenaClient:
         type_value = str(open_id_type or login.PLATFORM_VALUE)
         platform_value = str(platform_type or type_value)
         if ob56:
+            # GET libre: el contrato de ver.php alimenta los campos 106/107 y
+            # X-GA-SV. Con transporte inyectado (tests) no se abre red.
+            vercfg = None
+            if self._transport is None:
+                vercfg = login.fetch_vercfg(
+                    region, ob56_version or login.OB56_VERSION
+                )
+            vercfg_raw = None
+            if vercfg:
+                vercfg_raw = login.build_vercfg_raw(
+                    vercfg["cdn_url"],
+                    vercfg["abhotupdate_cdn_url"],
+                    vercfg["gamevar"],
+                    vercfg["vercfg_sign"],
+                )
+                ob56_sign = vercfg["vercfg_sign"]
+                ob56_version = vercfg["remote_version"] or ob56_version
+                release_version = (
+                    release_version
+                    or vercfg["release_version"]
+                    or login.OB56_RELEASE
+                )
+                ob56_host = ob56_host or vercfg["server_url"]
             body = login.build_login_request_ob56(
                 open_id=open_id,
                 login_token=login_token,
@@ -583,6 +606,8 @@ class GarenaClient:
                 client_ip=client_ip,
                 device_id=device_id,
                 sign=ob56_sign,
+                vercfg_raw=vercfg_raw,
+                vercfg_sign=vercfg["vercfg_sign"] if vercfg else None,
                 client_version=ob56_version,
                 client_version_code=ob56_version_code,
                 client_using=client_using,
@@ -606,10 +631,10 @@ class GarenaClient:
                     "(UnityWebRequest/1.0, libcurl/8.5.0-DEV)"
                 ),
                 "X-GA": "v1 1",
+                # El gate de firma valida X-GA-SV: para OB56 el cliente usa
+                # literal "1"; enviar vercfg_sign aqui devuelve SignError1.
                 "X-GA-SV": (
-                    str(int(time.time()))
-                    if release_version == "OB55"
-                    else "1"
+                    str(int(time.time())) if release_version == "OB55" else "1"
                 ),
                 "X-Unity-Version": login.OB56_UNITY,
             }

@@ -2,7 +2,12 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import json
 import os
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 import uuid
 from dataclasses import dataclass
 
@@ -121,6 +126,13 @@ OB56_SIGNS = {
     "SG": "1.f03abb0051baf3c6",
     "ID": "1.f03abb0051baf3c6",
 }
+#: Fallback previo al contrato ``ver.php``. Se mantiene solo para no romper
+#: llamadas sin red; el camino normal calcula el campo 106 con BuildRaw.
+LEGACY_OB56_RAW = (
+    "https://dl-bs.ggpolarbear.com/live/ABHotUpdates/|"
+    "https://core-bs.ggpolarbear.com/live/ABHotUpdates/|"
+    "a4332cb1c1a84e51dd77441e4856ed5a"
+)
 #: IPs públicas de cada región. El servidor usa el campo 20 para geolocalizar
 #: la sesión; enviar la IP del VPS con una cuenta SAC/BD hace saltar la
 #: protección de MajorLogin.
@@ -154,6 +166,89 @@ def ob56_client_ip(region: str, attempt: int = 0) -> str:
         return override
     pool = OB56_REGIONAL_IPS.get(region) or OB56_REGIONAL_IPS["US"]
     return pool[attempt % len(pool)]
+
+
+#: ``VerInfoIntegrity.BuildRaw`` (libil2cpp 0x87132A8) concatena estos cinco
+#: valores sin separador. El quinto es ``Md5Hex(s_GameVar)``; ``Md5Hex`` usa
+#: MD5 sobre UTF-8 y devuelve cada byte como ``x2`` en minúsculas.
+def build_vercfg_raw(
+    cdn_url: str,
+    abhotupdate_cdn_url: str,
+    gamevar: str,
+    vercfg_sign: str,
+) -> str:
+    gamevar = str(gamevar or "")
+    gamevar_md5 = hashlib.md5(gamevar.encode("utf-8")).hexdigest()
+    return "".join(
+        (
+            str(cdn_url or ""),
+            str(abhotupdate_cdn_url or ""),
+            gamevar,
+            str(vercfg_sign or ""),
+            gamevar_md5,
+        )
+    )
+
+
+_VERCFG_CACHE: dict[str, tuple[float, dict]] = {}
+_VERCFG_TTL = 300.0
+
+
+def fetch_vercfg(
+    region: str,
+    version: str | None = None,
+    *,
+    timeout: float = 10.0,
+) -> dict | None:
+    """GET libre a ``ver.php``; devuelve el contrato que consume MajorLogin.
+
+    Un fallo de red no cambia el flujo: el llamador conserva el fallback. La
+    respuesta se cachea por región y versión para no repetir el GET.
+    """
+    region = str(region or "US").upper()
+    version = str(version or OB56_VERSION)
+    cache_key = f"{region}:{version}"
+    now = time.monotonic()
+    cached = _VERCFG_CACHE.get(cache_key)
+    if cached and now - cached[0] < _VERCFG_TTL:
+        return dict(cached[1])
+
+    query = urllib.parse.urlencode(
+        {
+            "version": version,
+            "lang": "en",
+            "device": "android",
+            "channel": "android",
+            "appstore": "googleplay",
+            "region": region,
+            "app_id": "100067",
+        }
+    )
+    request = urllib.request.Request(
+        f"{OB56_VERSION_URL}?{query}",
+        headers={"Accept": "application/json", "User-Agent": "UnityPlayer"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except (OSError, ValueError, urllib.error.URLError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    required = ("cdn_url", "abhotupdate_cdn_url", "gamevar", "vercfg_sign")
+    if any(not data.get(key) for key in required):
+        return None
+    vercfg = {
+        "cdn_url": str(data["cdn_url"]),
+        "abhotupdate_cdn_url": str(data["abhotupdate_cdn_url"]),
+        "gamevar": str(data["gamevar"]),
+        "vercfg_sign": str(data["vercfg_sign"]),
+        "server_url": str(data.get("server_url") or ""),
+        "remote_version": str(data.get("remote_version") or ""),
+        "release_version": str(data.get("latest_release_version") or ""),
+    }
+    _VERCFG_CACHE[cache_key] = (now, vercfg)
+    return dict(vercfg)
 
 
 def _read_varint(data: bytes, index: int) -> tuple[int, int]:
@@ -255,11 +350,17 @@ def encode_login_payload_ob56(
     client_ip: str = "",
     device_id: str = "",
     sign: str | None = None,
+    vercfg_raw: str | None = None,
+    vercfg_sign: str | None = None,
     client_version: str | None = None,
     client_version_code: str | None = None,
     client_using: str | None = None,
 ) -> bytes:
-    """MajorLogin OB56: el payload mínimo ya no pasa el gate de versión."""
+    """MajorLogin OB56: el payload mínimo ya no pasa el gate de versión.
+
+    ``vercfg_raw``/``vercfg_sign`` salen de :func:`build_vercfg_raw` y de
+    ``ver.php``. ``sign`` se conserva como alias del campo 107.
+    """
     platform = str(platform_type or PLATFORM_VALUE)
     platform_int = int(platform) if platform.isdigit() else 4
     open_id_type = str(open_id_type or platform)
@@ -349,13 +450,11 @@ def encode_login_payload_ob56(
         _field_bytes(100, platform),
         _field_varint(104, 25589),
         _field_varint(105, 1),
+        _field_bytes(106, vercfg_raw or LEGACY_OB56_RAW),
         _field_bytes(
-            106,
-            "https://dl-bs.ggpolarbear.com/live/ABHotUpdates/|"
-            "https://core-bs.ggpolarbear.com/live/ABHotUpdates/|"
-            "a4332cb1c1a84e51dd77441e4856ed5a",
+            107,
+            vercfg_sign or sign or OB56_SIGNS.get(area, OB56_SIGNS["US"]),
         ),
-        _field_bytes(107, sign or OB56_SIGNS.get(area, OB56_SIGNS["US"])),
     ]
     security_info = _field_varint(8, 3602980918476556118)
     fields.append(_field_bytes_raw(102, security_info))
@@ -395,6 +494,8 @@ def build_login_request_ob56(
     client_ip: str = "",
     device_id: str = "",
     sign: str | None = None,
+    vercfg_raw: str | None = None,
+    vercfg_sign: str | None = None,
     client_version: str | None = None,
     client_version_code: str | None = None,
     client_using: str | None = None,
@@ -412,6 +513,8 @@ def build_login_request_ob56(
         client_ip=client_ip,
         device_id=device_id,
         sign=sign,
+        vercfg_raw=vercfg_raw,
+        vercfg_sign=vercfg_sign,
         client_version=client_version,
         client_version_code=client_version_code,
         client_using=client_using,

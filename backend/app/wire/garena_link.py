@@ -268,13 +268,14 @@ def _support_token(eat: str, proxy: str | None = None) -> dict[str, str]:
     }
 
 
-def _inspect_token(access: str) -> dict:
+def _inspect_token(access: str, proxy: str | None = None) -> dict:
     try:
         response = httpx.get(
             INSPECT_URL,
             params={"token": access},
             headers={"Accept": "application/json"},
             timeout=TIMEOUT,
+            **({"proxy": proxy} if proxy else {}),
         )
     except httpx.HTTPError as exc:
         raise LinkFailure("eat_failed", "proveedor_no_disponible") from exc
@@ -657,7 +658,8 @@ def _link_eat(
     proxy = _egress_proxy("")
     token = _support_token(eat, **({"proxy": proxy} if proxy else {}))
     access = token["access_token"]
-    inspected = _inspect_token(access)
+    proxy = _egress_proxy("")
+    inspected = _inspect_token(access, **({"proxy": proxy} if proxy else {}))
     logger.warning("SSO inspect keys=%s", ",".join(sorted(inspected))[:200])
     open_id = str(inspected.get("open_id") or "").strip()
     uid_hint = str(inspected.get("uid") or "").strip()

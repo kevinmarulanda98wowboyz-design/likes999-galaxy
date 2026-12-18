@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, asset, type GarenaPoolOrder, type GarenaPoolOrderStatus } from "../../lib/api";
 import { useToast } from "../../lib/toast";
+import { useSession } from "../../lib/session";
 import { FullBleedBanner } from "../../components/foundation/FullBleedBanner";
 import {
   GriidAppShell,
@@ -37,9 +38,11 @@ function errorMessage(error: unknown): string {
 function GarenaPoolCard() {
   const toast = useToast();
   const queryClient = useQueryClient();
+  const { user } = useSession();
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["garena-pool-status"],
+    queryKey: ["garena-pool-status", user?.id ?? "anon"],
     queryFn: api.garenaPoolStatus,
+    enabled: Boolean(user),
     retry: false
   });
   const [callback, setCallback] = useState("");

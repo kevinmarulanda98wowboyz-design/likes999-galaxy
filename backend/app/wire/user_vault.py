@@ -703,15 +703,6 @@ class UserCreds:
                 }
             except (InvalidToken, ValueError, TypeError):
                 pass
-        try:
-            return {
-                "kind": "session",
-                "token": self._dec(row["refresh_enc"]),
-                "source": str(row["jwt_source"] or ""),
-                "exp": jwt_exp,
-            }
-        except (InvalidToken, ValueError, TypeError):
-            pass
         order = str(os.environ.get("LIKES999_AUTH_SOURCES", "") or "").split(",")
         for source in (item.strip() for item in order):
             resolver = (resolvers or {}).get(source)
@@ -731,7 +722,15 @@ class UserCreds:
                 "source": source,
                 "exp": int(getattr(value, "expires_at", 0) or 0),
             }
-        return None
+        try:
+            return {
+                "kind": "session",
+                "token": self._dec(row["refresh_enc"]),
+                "source": str(row["jwt_source"] or ""),
+                "exp": jwt_exp,
+            }
+        except (InvalidToken, ValueError, TypeError):
+            return None
 
     def effective_state(self, alias: str, provider: str = "garena") -> str:
         """Estado calculado: active, expiring o needs_relink."""

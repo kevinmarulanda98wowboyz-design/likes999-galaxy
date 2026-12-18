@@ -1098,7 +1098,12 @@ def link_guest(
         raise _error(400, "guest_invalido", reason=str(exc)[:80]) from exc
     if not session.uid:
         raise _error(502, "guest_sin_uid")
-    level, region = garena_link.profile_meta(session)
+    try:
+        level, region = garena_link.verify_session(session)
+    except garena_link.GarenaLinkRejected as exc:
+        raise _error(400, "jwt_invalid", reason=str(exc)[:80]) from exc
+    except garena_link.GarenaLinkError as exc:
+        raise _error(502, "jwt_invalid", reason=str(exc)[:80]) from exc
     if level is not None and level < like_pool.min_level():
         raise _error(422, "nivel_bajo", nivel=level, minimo=like_pool.min_level())
     creds = _user_creds()

@@ -707,6 +707,71 @@ def _allowed_sso_redirect(value: str, request: Request) -> bool:
     return parsed.hostname in hosts
 
 
+_preflight_seen: dict[str, int] = {}
+_preflight_lock = threading.Lock()
+_PREFLIGHT_WINDOW = 600
+
+
+def _preflight_allowed(key: str) -> bool:
+    now = int(time.time())
+    with _preflight_lock:
+        last = int(_preflight_seen.get(key) or 0)
+        if now - last < _PREFLIGHT_WINDOW:
+            return False
+        _preflight_seen[key] = now
+        return True
+
+
+@router.post("/like/link/preflight")
+def link_preflight(
+    body: SsoIn,
+    request: Request,
+    auth: Auth = Depends(auth_required),
+) -> dict:
+    """Valida identidad y plataforma sin hacer MajorLogin ni guardar nada."""
+    raw = str(body.url or "").strip()
+    eat = garena_link._extract_eat(raw)
+    if not eat:
+        return {"verdict": "parse_failed", "detail": "eat_ausente"}
+    try:
+        token = garena_link._support_token(eat)
+        inspect = garena_link._inspect_token(token["access_token"])
+    except Exception as exc:  # noqa: BLE001 — el veredicto es un dato, no un 500
+        return {"verdict": "inspect_failed", "detail": type(exc).__name__}
+    uid = str(inspect.get("uid") or "").strip()
+    account_id = str(token.get("account_id") or "").strip()
+    if not uid or not account_id:
+        return {"verdict": "parse_failed", "detail": "identidad_incompleta"}
+    key = f"{auth.user.id}:{account_id}"
+    if not _preflight_allowed(key):
+        raise _error(429, "preflight_limitado", espera=_PREFLIGHT_WINDOW)
+    creds = _user_creds()
+    owner = creds.find_account_by_uid("garena", uid)
+    if owner is not None and owner["user_id"] != str(auth.user.id):
+        return {"verdict": "cuenta_ya_en_pool", "uid": uid, "account_id": account_id}
+    stored = _account_rows(creds, auth.user.id)
+    same = next((item for item in stored if item["uid"] == uid), None)
+    result = {
+        "verdict": "ok",
+        "uid": uid,
+        "account_id": account_id,
+        "region": str(token.get("region") or "").upper(),
+        "platform": str(inspect.get("platform") or ""),
+        "main_active_platform": str(inspect.get("main_active_platform") or ""),
+        "scope": inspect.get("scope") or [],
+        "major_login": "not_attempted",
+    }
+    if same is not None and same.get("external_uid") and str(same["external_uid"]) != uid:
+        result.update(verdict="identity_mismatch", guardado=same["external_uid"])
+    elif (
+        inspect.get("main_active_platform")
+        and inspect.get("platform")
+        and str(inspect["main_active_platform"]) != str(inspect["platform"])
+    ):
+        result.update(verdict="platform_mismatch")
+    return result
+
+
 @router.post("/like/link/sso")
 def link_sso(
     body: SsoIn,
@@ -983,6 +1048,7 @@ def link_guest(
     creds = _user_creds()
     reused = _reuse_linked_session(creds, auth, body.uid, alias)
     if reused is not None:
+        creds.set_password(auth.user.id, "garena", reused["alias"], body.password)
         return reused
     try:
         session = garena_link.link_guest(body.uid, body.password)
@@ -1034,6 +1100,7 @@ def link_guest(
             external_uid=str(claims.get("external_uid") or ""),
             lock_region=str(claims.get("lock_region") or region or session.region or ""),
             jwt_exp=int(claims.get("exp") or 0) or None,
+            password=body.password,
         )
     except UserCredsError as exc:
         if str(exc) == "cuenta_ya_en_pool":

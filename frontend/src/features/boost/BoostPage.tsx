@@ -148,6 +148,16 @@ function GarenaPoolCard() {
   const relinkAliases = relinkAccounts.map((account) => account.alias).filter(Boolean);
   const relinkSummary = relinkAliases.slice(0, 3).join(" · ");
   const relinkExtra = Math.max(0, relinkAliases.length - 3);
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const expiringAccounts = (data?.accounts ?? []).filter(
+    (account) =>
+      account.status === "activo" &&
+      account.state !== "stale" &&
+      Number(account.jwt_exp || 0) > nowSeconds &&
+      Number(account.jwt_exp) - nowSeconds < 45 * 60
+  );
+  const expiringAliases = expiringAccounts.map((account) => account.alias).filter(Boolean);
+  const expiringCount = expiringAccounts.length;
 
   async function vincular() {
     if (busyRef.current) return;
@@ -160,6 +170,23 @@ function GarenaPoolCard() {
     setBusy(true);
     setError("");
     try {
+      const preflight = await api.garenaPoolPreflight(value);
+      if (preflight.verdict === "identity_mismatch") {
+        setError("Esa cuenta está vinculada a otro Facebook/Google. Inicia sesión con el proveedor original.");
+        return;
+      }
+      if (preflight.verdict === "cuenta_ya_en_pool") {
+        setError("Esa cuenta ya pertenece a otro usuario de GRIID.");
+        return;
+      }
+      if (preflight.verdict === "platform_mismatch") {
+        setError("La cuenta tiene una plataforma distinta a la del token. Inicia sesión de nuevo en Free Fire y saca otro enlace.");
+        return;
+      }
+      if (preflight.verdict !== "ok") {
+        setError("No se pudo validar la identidad de la cuenta. Revisa el enlace e inténtalo otra vez.");
+        return;
+      }
       const result = await api.garenaPoolLink(
         value,
         alias.trim(),
@@ -340,6 +367,29 @@ function GarenaPoolCard() {
         </div>
       ) : null}
 
+      {expiringCount > 0 ? (
+        <div className={styles.relinkTicker} role="status" aria-live="polite">
+          <div className={styles.relinkTickerViewport}>
+            <div className={styles.relinkTickerTrack}>
+              <span className={styles.relinkTickerDot} aria-hidden="true" />
+              <span className={styles.relinkTickerText}>
+                {expiringCount === 1
+                  ? "Una cuenta caduca pronto; añade contraseña para que se renueve sola"
+                  : `${expiringCount} cuentas caducan pronto; añade contraseña para que se renueven solas`}
+                {expiringAliases.length ? `: ${expiringAliases.slice(0, 3).join(" · ")}` : ""}
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            className={styles.relinkTickerAction}
+            onClick={() => revincular(expiringAliases[0] ?? "")}
+          >
+            Añadir contraseña
+          </button>
+        </div>
+      ) : null}
+
       {!linked ? (
         <div className={styles.lockNotice} role="status">
           <strong>Vincula una cuenta para activar los envíos</strong>
@@ -395,7 +445,7 @@ function GarenaPoolCard() {
         <div className={styles.accountsRow} aria-label="Cuentas vinculadas">
           {data.accounts.map((account, index) => {
             const needsRelink = account.status !== "activo";
-            const retrying = account.state === "stale";
+            const retrying = account.state === "stale" || account.state === "quarantine";
             return (
               <article
                 key={`${account.alias}:${account.uid}`}

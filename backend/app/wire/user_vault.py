@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS wire_user_creds (
     provider    TEXT NOT NULL,
     alias       TEXT NOT NULL DEFAULT 'default',
     refresh_enc BLOB NOT NULL,
+    password_enc BLOB,
     status      TEXT NOT NULL DEFAULT 'activo',
     garena_uid  TEXT,
     nivel       INTEGER,
@@ -52,6 +53,7 @@ CREATE TABLE IF NOT EXISTS wire_user_creds (
     state       TEXT NOT NULL DEFAULT 'active',
     retry_at    INTEGER,
     last_verified_at INTEGER,
+    health      INTEGER NOT NULL DEFAULT 100,
     PRIMARY KEY (user_id, provider, alias)
 )
 """
@@ -145,6 +147,8 @@ class UserCreds:
             ("state", "TEXT NOT NULL DEFAULT 'active'"),
             ("retry_at", "INTEGER"),
             ("last_verified_at", "INTEGER"),
+            ("password_enc", "BLOB"),
+            ("health", "INTEGER NOT NULL DEFAULT 100"),
         ):
             if name not in columns:
                 db.execute(f"ALTER TABLE wire_user_creds ADD COLUMN {name} {ddl}")
@@ -182,6 +186,7 @@ class UserCreds:
         external_uid: str = "",
         lock_region: str = "",
         jwt_exp: int | None = None,
+        password: str = "",
     ) -> None:
         token = str(refresh or "").strip()
         if not token:
@@ -203,10 +208,10 @@ class UserCreds:
                 )
             db.execute(
                 "INSERT INTO wire_user_creds"
-                "(user_id,provider,alias,refresh_enc,status,garena_uid,nivel,region,"
+                "(user_id,provider,alias,refresh_enc,password_enc,status,garena_uid,nivel,region,"
                 "created_at,last_used,failures,last_error,external_uid,lock_region,"
-                "jwt_exp,state,retry_at,last_verified_at)"
-                " VALUES(?,?,?,?,?,?,?,?,?,NULL,0,'',?,?,?, 'active',NULL,?)"
+                "jwt_exp,state,retry_at,last_verified_at,health)"
+                " VALUES(?,?,?,?,?,?,?,?,?,?,NULL,0,'',?,?,?, 'active',NULL,?,100)"
                 " ON CONFLICT(user_id,provider,alias) DO UPDATE SET"
                 " refresh_enc=excluded.refresh_enc, status='activo',"
                 " garena_uid=excluded.garena_uid, nivel=excluded.nivel,"
@@ -216,13 +221,15 @@ class UserCreds:
                 " lock_region=COALESCE(NULLIF(excluded.lock_region,''),"
                 " wire_user_creds.lock_region),"
                 " jwt_exp=COALESCE(excluded.jwt_exp, wire_user_creds.jwt_exp),"
-                " state='active', retry_at=NULL,"
+                " password_enc=COALESCE(excluded.password_enc, wire_user_creds.password_enc),"
+                " state='active', retry_at=NULL, health=100,"
                 " last_verified_at=excluded.last_verified_at",
                 (
                     str(user_id),
                     str(provider),
                     name,
                     self._enc(token),
+                    self._enc(password) if str(password or "").strip() else None,
                     STATUS_ACTIVE,
                     str(uid or ""),
                     nivel,
@@ -252,6 +259,39 @@ class UserCreds:
             return self._dec(row["refresh_enc"])
         except (InvalidToken, ValueError, TypeError):
             return None
+
+    def set_password(
+        self, user_id: str | int, provider: str, alias: str, password: str
+    ) -> None:
+        value = str(password or "").strip()
+        if not value:
+            return
+        with self._write_lock, closing(self._connect()) as db, db:
+            db.execute(
+                "UPDATE wire_user_creds SET password_enc=?, health=100,"
+                " failures=0, last_error='', state='active', retry_at=NULL"
+                " WHERE user_id=? AND provider=? AND alias=?",
+                (
+                    self._enc(value),
+                    str(user_id),
+                    str(provider),
+                    self._alias(alias),
+                ),
+            )
+
+    def get_password(self, user_id: str | int, provider: str, alias: str = "") -> str:
+        with closing(self._connect()) as db:
+            row = db.execute(
+                "SELECT password_enc FROM wire_user_creds"
+                " WHERE user_id=? AND provider=? AND alias=?",
+                (str(user_id), str(provider), self._alias(alias)),
+            ).fetchone()
+        if row is None or row["password_enc"] is None:
+            return ""
+        try:
+            return self._dec(row["password_enc"])
+        except (InvalidToken, ValueError, TypeError):
+            return ""
 
     def status(self, user_id: str | int, provider: str, alias: str = "") -> str:
         with closing(self._connect()) as db:
@@ -303,7 +343,7 @@ class UserCreds:
             db.execute(
                 "UPDATE wire_user_creds SET last_used=?, failures=0,"
                 " last_error='', status='activo', state='active', retry_at=NULL,"
-                " last_verified_at=?"
+                " last_verified_at=?, health=MIN(100,health+2)"
                 " WHERE user_id=? AND provider=? AND alias=?",
                 (
                     int(time.time()),
@@ -326,7 +366,7 @@ class UserCreds:
     ) -> str:
         with self._write_lock, closing(self._connect()) as db, db:
             row = db.execute(
-                "SELECT failures,status,state FROM wire_user_creds"
+                "SELECT failures,status,state,health FROM wire_user_creds"
                 " WHERE user_id=? AND provider=? AND alias=?",
                 (str(user_id), str(provider), self._alias(alias)),
             ).fetchone()
@@ -334,23 +374,29 @@ class UserCreds:
                 return "sin_cuenta"
             fatal = str(code) in ("BR_PLATFORM_INVALID_OPENID", "BR_LOGIN_VERSION_NOT_ALLOW")
             failures = 0 if fatal else int(row["failures"] or 0) + 1
+            health = max(0, int(row["health"] or 100) - 15)
             if fatal or failures >= 6:
                 status = STATUS_RELINK
                 state = STATE_RELINK
                 retry_at = None
+            elif health < 40:
+                status = STATUS_ACTIVE
+                state = "quarantine"
+                retry_at = int(time.time()) + 6 * 3600
             else:
                 status = STATUS_ACTIVE
                 state = STATE_STALE
                 retry_at = int(time.time()) + RETRY_LADDER[min(failures - 1, len(RETRY_LADDER) - 1)]
             db.execute(
                 "UPDATE wire_user_creds SET failures=?, last_error=?, status=?,"
-                " state=?, retry_at=? WHERE user_id=? AND provider=? AND alias=?",
+                " state=?, retry_at=?, health=? WHERE user_id=? AND provider=? AND alias=?",
                 (
                     failures,
                     str(error or "")[:240],
                     status,
                     state,
                     retry_at,
+                    health,
                     str(user_id),
                     str(provider),
                     self._alias(alias),
@@ -390,7 +436,7 @@ class UserCreds:
                 "SELECT user_id,alias,refresh_enc,garena_uid,nivel,region"
                 " FROM wire_user_creds WHERE provider=? AND status=?"
                 " AND (COALESCE(state,'active')='active'"
-                " OR (state='stale' AND retry_at IS NOT NULL AND retry_at<=?))"
+                " OR (state IN ('stale','quarantine') AND retry_at IS NOT NULL AND retry_at<=?))"
                 " ORDER BY user_id,alias",
                 (str(provider), STATUS_ACTIVE, int(time.time())),
             ).fetchall()
@@ -457,7 +503,7 @@ class UserCreds:
                 " FROM wire_user_creds"
                 " WHERE user_id=? AND provider=? AND status=?"
                 " AND (COALESCE(state,'active')='active'"
-                " OR (state='stale' AND retry_at IS NOT NULL AND retry_at<=?))"
+                " OR (state IN ('stale','quarantine') AND retry_at IS NOT NULL AND retry_at<=?))"
                 " ORDER BY alias",
                 (str(user_id), str(provider), STATUS_ACTIVE, int(time.time())),
             ).fetchall()
@@ -486,7 +532,7 @@ class UserCreds:
         with closing(self._connect()) as db:
             rows = db.execute(
                 "SELECT user_id,alias,garena_uid,nivel,region,status,failures,last_error,"
-                "state,retry_at,external_uid,lock_region,jwt_exp"
+                "state,retry_at,external_uid,lock_region,jwt_exp,health"
                 " FROM wire_user_creds WHERE user_id=? AND provider=? ORDER BY alias",
                 (str(user_id), str(provider)),
             ).fetchall()
@@ -505,6 +551,7 @@ class UserCreds:
                 "external_uid": str(row["external_uid"] or ""),
                 "lock_region": str(row["lock_region"] or ""),
                 "jwt_exp": int(row["jwt_exp"]) if row["jwt_exp"] is not None else None,
+                "health": int(row["health"] or 0),
             }
             for row in rows
         ]

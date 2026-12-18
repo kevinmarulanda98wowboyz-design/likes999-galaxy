@@ -358,6 +358,15 @@ class RealSender:
         if self.creds is not None:
             self.creds.touch(session.user_id, "garena", alias=session.alias)
 
+    def _renew(self, session: PoolSession) -> None:
+        password = ""
+        if self.creds is not None:
+            password = self.creds.get_password(session.user_id, "garena", session.alias)
+        if password:
+            session.garena = garena_link.link_guest(session.uid, password)
+        else:
+            refresh_session(session.garena)
+
     def _fail(self, session: PoolSession, reason: str, *, transient: bool = False) -> None:
         if self.creds is not None:
             self.creds.fail(
@@ -379,7 +388,7 @@ class RealSender:
             return LikeOutcome(False, None, "region_desconocida")
         if not session.garena.jwt or not garena_link.session_is_fresh(session.garena):
             try:
-                refresh_session(session.garena)
+                self._renew(session)
                 self._persist(session)
             except Exception as exc:
                 self._fail(session, type(exc).__name__, transient=True)
@@ -401,7 +410,7 @@ class RealSender:
             )
         except garena.GarenaAuthError:
             try:
-                refresh_session(session.garena)
+                self._renew(session)
                 self._persist(session)
                 client = self._client(session)
                 before = self._read(client, target, region, session.garena.jwt)
@@ -589,7 +598,7 @@ __all__ = [
 ]
 
 
-def renew_due(creds: UserCreds | None = None, *, window: int = 1800, limit: int = 5) -> dict:
+def renew_due(creds: UserCreds | None = None, *, window: int = 1800, limit: int = 3) -> dict:
     """Renueva solo cuentas con refresh token y JWT cerca de caducar."""
     vault = creds or UserCreds.from_env()
     renewed = 0
@@ -603,7 +612,8 @@ def renew_due(creds: UserCreds | None = None, *, window: int = 1800, limit: int 
         except (ValueError, TypeError):
             skipped += 1
             continue
-        if not session.refresh_token:
+        password = vault.get_password(item["user_id"], "garena", item["alias"])
+        if not session.refresh_token and not password:
             skipped += 1
             continue
         exp = garena_link.jwt_expires_at(session.jwt)
@@ -611,7 +621,10 @@ def renew_due(creds: UserCreds | None = None, *, window: int = 1800, limit: int 
             continue
         with _account_lock(session.uid):
             try:
-                refresh_session(session)
+                if session.refresh_token:
+                    refresh_session(session)
+                else:
+                    session = garena_link.link_guest(session.uid, password)
                 claims = garena_link.jwt_claims(session.jwt)
                 vault.put(
                     item["user_id"],
@@ -624,6 +637,7 @@ def renew_due(creds: UserCreds | None = None, *, window: int = 1800, limit: int 
                     external_uid=str(claims.get("external_uid") or ""),
                     lock_region=str(claims.get("lock_region") or session.region or ""),
                     jwt_exp=int(claims.get("exp") or 0) or None,
+                    password=password,
                 )
                 renewed += 1
             except Exception as exc:  # noqa: BLE001 — una cuenta no frena el barrido
@@ -636,7 +650,10 @@ def renew_due(creds: UserCreds | None = None, *, window: int = 1800, limit: int 
                     transient=True,
                 )
                 failed += 1
-    return {"renewed": renewed, "failed": failed, "skipped": skipped}
+    active = len(vault.list_active_accounts("garena"))
+    if active < 3:
+        logger.warning("Pool Garena degradado: solo %s cuenta(s) activas", active)
+    return {"renewed": renewed, "failed": failed, "skipped": skipped, "active": active}
 
 
 _renewer_started = False

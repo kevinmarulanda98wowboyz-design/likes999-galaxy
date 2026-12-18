@@ -1085,6 +1085,19 @@ export type GarenaPoolAccount = {
   last_error?: string;
 };
 
+export type GarenaPoolPreflight = {
+  verdict: string;
+  uid?: string;
+  account_id?: string;
+  region?: string;
+  platform?: string;
+  main_active_platform?: string;
+  scope?: string[];
+  major_login?: string;
+  detail?: string;
+  guardado?: string;
+};
+
 export type GarenaPoolOrder = {
   ok: boolean;
   order_id: number;
@@ -1369,6 +1382,11 @@ export const api = {
     ),
   garenaPoolStatus: () =>
     apiRequest<GarenaPoolStatus>("/api/v1/public/like/pool/status", { root: true }),
+  garenaPoolPreflight: (url: string) =>
+    apiRequest<GarenaPoolPreflight>("/api/v1/public/like/link/preflight", {
+      ...json({ url }),
+      root: true,
+    }),
   garenaPoolLink: (url: string, alias = "", redirect = "") =>
     apiRequest<{
       ok: boolean;

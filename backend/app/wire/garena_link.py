@@ -955,14 +955,22 @@ def profile_meta(session: GarenaSession) -> tuple[int | None, str]:
     return level, session.region
 
 
-def jwt_expires_at(jwt: str) -> int:
-    """``exp`` del JWS sin validar la firma; 0 si no se puede leer."""
+def jwt_claims(jwt: str) -> dict:
+    """Payload del JWS sin validar la firma."""
     try:
         payload = str(jwt or "").split(".")[1]
         payload += "=" * (-len(payload) % 4)
         data = json.loads(base64.urlsafe_b64decode(payload))
-        return int(data.get("exp") or 0)
+        return data if isinstance(data, dict) else {}
     except (IndexError, ValueError, TypeError, json.JSONDecodeError):
+        return {}
+
+
+def jwt_expires_at(jwt: str) -> int:
+    """``exp`` del JWS sin validar la firma; 0 si no se puede leer."""
+    try:
+        return int(jwt_claims(jwt).get("exp") or 0)
+    except (TypeError, ValueError):
         return 0
 
 
@@ -1098,6 +1106,7 @@ __all__ = [
     "profile_meta",
     "refresh_access_token",
     "session_is_fresh",
+    "jwt_claims",
     "jwt_expires_at",
     "verify_session",
     "refresh_session",

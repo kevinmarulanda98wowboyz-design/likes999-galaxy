@@ -892,6 +892,14 @@ def link_sso(
     same_alias = next((item for item in existing if item["alias"] == alias), None)
     if same_alias is not None and same_alias["uid"] != session.uid:
         _fail("alias_ocupado", "alias_de_otra_cuenta", alias=alias)
+    claims = garena_link.jwt_claims(session.jwt)
+    if (
+        same_uid is not None
+        and same_uid.get("external_uid")
+        and claims.get("external_uid")
+        and str(same_uid["external_uid"]) != str(claims["external_uid"])
+    ):
+        _fail("identity_mismatch", "external_uid_distinto")
     try:
         creds.put(
             auth.user.id,
@@ -901,6 +909,9 @@ def link_sso(
             uid=session.uid,
             nivel=level,
             region=region or session.region,
+            external_uid=str(claims.get("external_uid") or ""),
+            lock_region=str(claims.get("lock_region") or region or session.region or ""),
+            jwt_exp=int(claims.get("exp") or 0) or None,
         )
     except UserCredsError as exc:
         if str(exc) == "cuenta_ya_en_pool":
@@ -998,6 +1009,14 @@ def link_guest(
     same_alias = next((item for item in existing if item["alias"] == alias), None)
     if same_alias is not None and same_alias["uid"] != session.uid:
         raise _error(409, "alias_ocupado", alias=alias)
+    claims = garena_link.jwt_claims(session.jwt)
+    if (
+        same_uid is not None
+        and same_uid.get("external_uid")
+        and claims.get("external_uid")
+        and str(same_uid["external_uid"]) != str(claims["external_uid"])
+    ):
+        raise _error(409, "identity_mismatch", reason="external_uid_distinto")
     try:
         creds.put(
             auth.user.id,
@@ -1007,6 +1026,9 @@ def link_guest(
             uid=session.uid,
             nivel=level,
             region=region or session.region,
+            external_uid=str(claims.get("external_uid") or ""),
+            lock_region=str(claims.get("lock_region") or region or session.region or ""),
+            jwt_exp=int(claims.get("exp") or 0) or None,
         )
     except UserCredsError as exc:
         if str(exc) == "cuenta_ya_en_pool":
@@ -1041,6 +1063,11 @@ def pool_status(auth: Auth = Depends(auth_required)) -> dict:
             "nivel": item["nivel"],
             "region": item["region"],
             "status": item["status"],
+            "state": item.get("state", "active"),
+            "retry_at": item.get("retry_at"),
+            "external_uid": item.get("external_uid", ""),
+            "lock_region": item.get("lock_region", ""),
+            "jwt_exp": item.get("jwt_exp"),
             "failures": item.get("failures", 0),
             "last_error": item.get("last_error", ""),
         }

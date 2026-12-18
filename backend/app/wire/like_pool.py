@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Callable
 
 from ..guests import garena, register
+from . import garena_link
 from .garena_link import GarenaSession, refresh_session
 from .user_vault import UserCreds
 
@@ -339,6 +340,7 @@ class RealSender:
 
     def _persist(self, session: PoolSession) -> None:
         if self.creds is not None:
+            claims = garena_link.jwt_claims(session.garena.jwt)
             self.creds.put(
                 session.user_id,
                 "garena",
@@ -347,15 +349,24 @@ class RealSender:
                 uid=session.uid,
                 nivel=session.nivel,
                 region=session.region,
+                external_uid=str(claims.get("external_uid") or ""),
+                lock_region=str(claims.get("lock_region") or session.region or ""),
+                jwt_exp=int(claims.get("exp") or 0) or None,
             )
 
     def _touch(self, session: PoolSession) -> None:
         if self.creds is not None:
             self.creds.touch(session.user_id, "garena", alias=session.alias)
 
-    def _fail(self, session: PoolSession, reason: str) -> None:
+    def _fail(self, session: PoolSession, reason: str, *, transient: bool = False) -> None:
         if self.creds is not None:
-            self.creds.fail(session.user_id, "garena", reason, alias=session.alias)
+            self.creds.fail(
+                session.user_id,
+                "garena",
+                reason,
+                alias=session.alias,
+                transient=transient,
+            )
 
     def send(self, session: PoolSession, target: str, region: str) -> LikeOutcome:
         with _account_lock(session.uid):
@@ -371,6 +382,7 @@ class RealSender:
                 refresh_session(session.garena)
                 self._persist(session)
             except Exception as exc:
+                self._fail(session, type(exc).__name__, transient=True)
                 return LikeOutcome(False, None, type(exc).__name__)
         client = self._client(session)
         try:
@@ -409,6 +421,7 @@ class RealSender:
                 self._fail(session, "auth_401")
                 return LikeOutcome(False, None, type(exc).__name__)
         except Exception as exc:
+            self._fail(session, type(exc).__name__, transient=True)
             return LikeOutcome(False, None, type(exc).__name__)
 
 
@@ -574,3 +587,83 @@ __all__ = [
     "order_status",
     "run_pool",
 ]
+
+
+def renew_due(creds: UserCreds | None = None, *, window: int = 1800, limit: int = 5) -> dict:
+    """Renueva solo cuentas con refresh token y JWT cerca de caducar."""
+    vault = creds or UserCreds.from_env()
+    renewed = 0
+    failed = 0
+    skipped = 0
+    for item in vault.list_active_accounts("garena"):
+        if renewed + failed >= limit:
+            break
+        try:
+            session = GarenaSession.from_store(item["token"])
+        except (ValueError, TypeError):
+            skipped += 1
+            continue
+        if not session.refresh_token:
+            skipped += 1
+            continue
+        exp = garena_link.jwt_expires_at(session.jwt)
+        if exp and exp - int(time.time()) >= window:
+            continue
+        with _account_lock(session.uid):
+            try:
+                refresh_session(session)
+                claims = garena_link.jwt_claims(session.jwt)
+                vault.put(
+                    item["user_id"],
+                    "garena",
+                    session.to_store(),
+                    alias=item["alias"],
+                    uid=session.uid,
+                    nivel=item.get("nivel"),
+                    region=session.region or item.get("region", ""),
+                    external_uid=str(claims.get("external_uid") or ""),
+                    lock_region=str(claims.get("lock_region") or session.region or ""),
+                    jwt_exp=int(claims.get("exp") or 0) or None,
+                )
+                renewed += 1
+            except Exception as exc:  # noqa: BLE001 — una cuenta no frena el barrido
+                logger.warning("Renovacion fallida uid=%s: %s", session.uid, type(exc).__name__)
+                vault.fail(
+                    item["user_id"],
+                    "garena",
+                    type(exc).__name__,
+                    alias=item["alias"],
+                    transient=True,
+                )
+                failed += 1
+    return {"renewed": renewed, "failed": failed, "skipped": skipped}
+
+
+_renewer_started = False
+
+
+def start_renewer() -> bool:
+    """Arranca el renovador solo si ``LIKES999_POOL_RENEWER=1``."""
+    global _renewer_started
+    if _renewer_started:
+        return False
+    if str(os.environ.get("LIKES999_POOL_RENEWER", "")).strip().lower() not in (
+        "1",
+        "true",
+        "yes",
+    ):
+        return False
+
+    def _loop() -> None:
+        import random
+
+        while True:
+            try:
+                renew_due()
+            except Exception:  # noqa: BLE001 — el hilo no debe morir
+                logger.exception("Barrido del renovador fallido")
+            time.sleep(120 + random.uniform(0, 30))
+
+    threading.Thread(target=_loop, name="garena-renewer", daemon=True).start()
+    _renewer_started = True
+    return True

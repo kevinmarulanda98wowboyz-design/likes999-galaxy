@@ -1076,6 +1076,11 @@ export type GarenaPoolAccount = {
   nivel: number | null;
   region: string;
   status: string;
+  state?: string;
+  retry_at?: number | null;
+  external_uid?: string;
+  lock_region?: string;
+  jwt_exp?: number | null;
   failures?: number;
   last_error?: string;
 };

@@ -305,6 +305,14 @@ def _startup() -> None:
                 logger.exception("No se pudo migrar el vault de cuentas Garena.")
                 raise RuntimeError("Vault de cuentas Garena invalido.") from exc
 
+        try:
+            from .wire import like_pool
+
+            if like_pool.start_renewer():
+                logger.info("Renovador del pool Garena iniciado.")
+        except Exception:  # noqa: BLE001 — no debe impedir el arranque
+            logger.exception("No se pudo iniciar el renovador del pool Garena.")
+
         # Resolve the session factory at call time: tests rebind the engine, so a
         # module-level import would keep pointing at a stale engine.
         session = db_module.SessionLocal()

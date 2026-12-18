@@ -395,6 +395,7 @@ function GarenaPoolCard() {
         <div className={styles.accountsRow} aria-label="Cuentas vinculadas">
           {data.accounts.map((account, index) => {
             const needsRelink = account.status !== "activo";
+            const retrying = account.state === "stale";
             return (
               <article
                 key={`${account.alias}:${account.uid}`}
@@ -407,7 +408,7 @@ function GarenaPoolCard() {
                   Nivel {account.nivel ?? "?"} · {account.region || "Región desconocida"}
                 </span>
                 <span className={styles.accountMeta}>
-                  {needsRelink ? "Requiere revincular" : "Activa"}
+                  {needsRelink ? "Requiere revincular" : retrying ? "Reintentando" : "Activa"}
                 </span>
                 {needsRelink ? (
                   <button

@@ -654,7 +654,8 @@ def _link_eat(
     uid_region_lookup: Callable[[str], str] | None = None,
     client_ip: str = "",
 ) -> GarenaSession:
-    token = _support_token(eat, proxy=_egress_proxy(""))
+    proxy = _egress_proxy("")
+    token = _support_token(eat, **({"proxy": proxy} if proxy else {}))
     access = token["access_token"]
     inspected = _inspect_token(access)
     logger.warning("SSO inspect keys=%s", ",".join(sorted(inspected))[:200])

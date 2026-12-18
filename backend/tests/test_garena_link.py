@@ -170,6 +170,14 @@ def test_eat_callback_uses_support_and_inspect(monkeypatch):
     assert session.access_token == "access"
 
 
+def test_major_login_host_does_not_change_with_region(monkeypatch):
+    from app.wire import garena_link
+
+    monkeypatch.delenv("GARENA_MAJOR_LOGIN_FALLBACK_HOST", raising=False)
+    assert garena_link._login_hosts("US") == ["https://loginbp.ggblueshark.com"]
+    assert garena_link._login_hosts("SAC") == ["https://loginbp.ggblueshark.com"]
+
+
 def test_auth_url_omits_scope_like_limitelike(monkeypatch):
     from app.guests import sso
 

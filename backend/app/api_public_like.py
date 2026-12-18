@@ -406,9 +406,10 @@ _ERROR_MESSAGES: dict[str, str] = {
         "ciérrala y espera unos minutos; Garena no permite una segunda sesión."
     ),
     "major_login_version": "La versión del cliente cambió. Estamos actualizando.",
-    "region_exhausted": (
-        "Garena no tiene una región disponible para esa cuenta ahora. "
-        "Espera unos minutos y genera un enlace nuevo."
+    "major_login_500": (
+        "Garena rechazó el login de juego (HTTP 500). Si esa cuenta está abierta "
+        "en Free Fire, ciérrala y espera unos minutos; Garena no permite una "
+        "segunda sesión. Si sigue fallando, vincula con UID y contraseña."
     ),
     "sso_en_proceso": "Ese enlace se está procesando. Espera un momento.",
     "link_error": "No se pudo completar la vinculación.",
@@ -460,7 +461,7 @@ _LINK_HTTP = {
     "limitelike_no_valido": 409,
     "major_login_5xx": 502,
     "major_login_version": 503,
-    "region_exhausted": 502,
+    "major_login_500": 502,
     "sso_en_proceso": 409,
     "link_error": 502,
 }

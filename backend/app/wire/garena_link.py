@@ -491,11 +491,7 @@ def _login_with_token(
         or default_region
         or "US"
     ).strip().upper() or "US"
-    candidates = [region]
-    if not saved_region:
-        for candidate in ("NA", "SAC", "BR", "US"):
-            if candidate not in candidates:
-                candidates.append(candidate)
+    hosts = _login_hosts(region)
     session = None
     last_error: Exception | None = None
     inspect_type = str(
@@ -510,23 +506,24 @@ def _login_with_token(
     if inspect_type and (inspect_type, inspect_platform) not in pairs:
         pairs.append((inspect_type, inspect_platform))
     logger.warning(
-        "SSO code link: region=%s saved=%r default=%r candidates=%s "
+        "SSO code link: region=%s saved=%r default=%r hosts=%s "
         "inspect=%s type=%s platform=%s",
         region,
         saved_region,
         default_region,
-        ",".join(candidates),
+        ",".join(hosts),
         ",".join(sorted(inspected))[:120],
         inspect_type or "-",
         inspect_platform or "-",
     )
-    for candidate in candidates:
-        cfg = _ob56_config(candidate)
+    cfg = _ob56_config(region)
+    for host in hosts:
         for open_id_type, platform_type in pairs:
             logger.warning(
-                "SSO code link try: region=%s type=%s platform=%s "
+                "SSO code link try: region=%s host=%s type=%s platform=%s "
                 "sign=%s version=%s",
-                candidate,
+                region,
+                host,
                 open_id_type,
                 platform_type,
                 cfg["sign"],
@@ -539,21 +536,20 @@ def _login_with_token(
                     access=access,
                     platform=platform_type,
                     open_id_type=open_id_type,
-                    region=candidate,
+                    region=region,
                     ob56_sign=cfg["sign"],
                     ob56_signs=cfg.get("signs"),
                     ob56_version=cfg["version"],
                     ob56_version_code=cfg.get("version_code"),
-                    ob56_host=cfg.get("host", ""),
+                    ob56_host=host,
                     client_ip=client_ip,
                 )
-                region = candidate
                 break
             except login.LoginConfigError:
                 raise
             except login.LoginTransientError as exc:
                 last_error = exc
-                if not _retry_next_region(exc):
+                if not _retry_next_host(exc):
                     break
             except login.LoginError as exc:
                 last_error = exc
@@ -567,9 +563,7 @@ def _login_with_token(
         code = (
             "major_login_version"
             if "SignError" in detail or "BR_LOGIN_VERSION_NOT_ALLOW" in detail
-            else "major_login_5xx"
-            if status == 500 or "HTTP 500" in detail
-            else "region_exhausted"
+            else "major_login_500"
         )
         logger.warning(
             "SSO code link failure code=%s status=%s len=%s hex=%s",
@@ -581,7 +575,8 @@ def _login_with_token(
         raise LinkFailure(
             code,
             detail[:200],
-            region_used=",".join(candidates),
+            region_used=region,
+            hosts_used=",".join(hosts),
             major_status=status,
             major_len=len(body),
             major_hex=bytes(body).hex(),
@@ -599,8 +594,22 @@ def _login_with_token(
     )
 
 
-def _retry_next_region(exc: Exception) -> bool:
-    """Un 5xx/503 puede ser de la región, no de la cuenta: probar la siguiente."""
+def _login_hosts(region: str) -> list[str]:
+    """Host de MajorLogin; la región no cambia el host.
+
+    ``GARENA_MAJOR_LOGIN_FALLBACK_HOST`` permite un host alternativo si
+    ``loginbp.ggblueshark.com`` no responde. No se reintenta por región.
+    """
+    primary = login.ob56_host(region)
+    fallback = os.environ.get("GARENA_MAJOR_LOGIN_FALLBACK_HOST", "").strip().rstrip("/")
+    hosts = [primary]
+    if fallback and fallback not in hosts:
+        hosts.append(fallback)
+    return hosts
+
+
+def _retry_next_host(exc: Exception) -> bool:
+    """Sólo se cambia de host ante un 5xx del propio MajorLogin."""
     text = str(exc)
     status = getattr(exc, "status", None)
     return status in (500, 502, 503, 504) or any(
@@ -681,27 +690,22 @@ def _link_eat(
         or token.get("region")
         or "US"
     ).strip().upper() or "US"
-    candidates = [region]
-    if not saved_region:
-        # ``default_region`` puede ser de otra cuenta del mismo usuario; no
-        # sirve para identificar la región de este open_id.
-        for candidate in ("NA", "SAC", "BR", "US"):
-            if candidate not in candidates:
-                candidates.append(candidate)
+    hosts = _login_hosts(region)
     logger.warning(
-        "SSO link: region=%s saved=%r default=%r candidates=%s",
+        "SSO link: region=%s saved=%r default=%r hosts=%s",
         region,
         saved_region,
         default_region,
-        ",".join(candidates),
+        ",".join(hosts),
     )
+    cfg = _ob56_config(region)
     session = None
     last_error: Exception | None = None
-    for candidate in candidates:
-        cfg = _ob56_config(candidate)
+    for host in hosts:
         logger.warning(
-            "SSO link try: region=%s sign=%s version=%s",
-            candidate,
+            "SSO link try: region=%s host=%s sign=%s version=%s",
+            region,
+            host,
             cfg["sign"],
             cfg["version"],
         )
@@ -711,21 +715,20 @@ def _link_eat(
                 open_id=open_id,
                 access=access,
                 platform=platform,
-                region=candidate,
+                region=region,
                 ob56_sign=cfg["sign"],
                 ob56_signs=cfg.get("signs"),
                 ob56_version=cfg["version"],
                 ob56_version_code=cfg.get("version_code"),
-                ob56_host=cfg.get("host", ""),
+                ob56_host=host,
                 client_ip=client_ip,
             )
-            region = candidate
             break
         except login.LoginConfigError:
             raise
         except login.LoginTransientError as exc:
             last_error = exc
-            if not _retry_next_region(exc):
+            if not _retry_next_host(exc):
                 break
         except login.LoginError as exc:
             last_error = exc
@@ -736,10 +739,8 @@ def _link_eat(
         body = getattr(last_error, "body", b"") or b""
         if "SignError" in detail or "BR_LOGIN_VERSION_NOT_ALLOW" in detail:
             code = "major_login_version"
-        elif status == 500 or "HTTP 500" in detail:
-            code = "major_login_5xx"
         else:
-            code = "region_exhausted"
+            code = "major_login_500"
         logger.warning(
             "SSO link failure code=%s status=%s len=%s hex=%s",
             code,
@@ -750,7 +751,8 @@ def _link_eat(
         raise LinkFailure(
             code,
             detail[:200],
-            region_used=",".join(candidates),
+            region_used=region,
+            hosts_used=",".join(hosts),
             major_status=status,
             major_len=len(body),
             major_hex=bytes(body).hex(),

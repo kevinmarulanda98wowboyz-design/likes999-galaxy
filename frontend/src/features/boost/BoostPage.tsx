@@ -556,8 +556,12 @@ function GarenaPoolCard() {
               </GriidButton>
             ) : null}
           </div>
+          <p className={styles.hint}>
+            ¿Garena no te entrega un code? La vinculación con UID y contraseña
+            no depende de ese relay.
+          </p>
           <details className={styles.helper}>
-            <summary>Vincular con cuenta de invitado (UID + contraseña)</summary>
+            <summary>Vincular con UID + contraseña (alternativa sin code)</summary>
             <p>
               Solo funciona con cuentas que tengan contraseña de Garena. GRIID
               valida el JWT contra el perfil antes de guardarla.

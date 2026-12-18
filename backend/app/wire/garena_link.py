@@ -493,7 +493,7 @@ def _login_with_token(
     ).strip().upper() or "US"
     candidates = [region]
     if not saved_region:
-        for candidate in ("SAC", "BR", "US"):
+        for candidate in ("NA", "SAC", "BR", "US"):
             if candidate not in candidates:
                 candidates.append(candidate)
     session = None

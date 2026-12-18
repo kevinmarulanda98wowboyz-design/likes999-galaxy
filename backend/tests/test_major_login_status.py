@@ -116,7 +116,9 @@ def test_payload_lleva_campo_77():
             200, content=login_pb2.LoginRes(token=JWT).SerializeToString()
         )
 
-    _client(handler).major_login(open_id="1", login_token="t")
+    _client(handler).major_login(
+        open_id="1", login_token="t", classic_marker=True
+    )
     assert b"\xea\x04\x01\x34" in seen["plain"]
 
 

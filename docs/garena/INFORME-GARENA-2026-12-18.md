@@ -526,7 +526,7 @@ Las cuentas del pool no se perdieron: están vencidas. Para que el motor vuelva 
 - El cuerpo de error no se descifra con `LOGIN_KEY/IV` ni con
   `GARENA_MAIN_KEY/IV` en AES-CBC/ECB. No se debe presentar ese marco como
   “Protection Bypass” confirmado: es una hipótesis.
-- `griid.online` quedó desplegado en `revision=0e35264`, `provider=native`, `dry_run=false`; el contenedor está healthy.
+- `griid.online` quedó desplegado en `revision=d66b97e`, `provider=native`, `dry_run=false`; el contenedor está healthy.
 
 ### Cambios de código de esta pasada
 
@@ -613,6 +613,9 @@ AES-ECB, con IV antepuesto y con las permutaciones de key/IV. Por tanto:
   Un UID no puede cambiar de device y un device no puede servir a dos UIDs.
 - Pruebas nuevas: `backend/tests/test_farm_ingest.py` (5) y suite relevante
   **99 passed**.
+- Verificado en producción: `GET /internal/auth/farm/pending` responde 200
+  con 7 cuentas del pool y sus `device_id` aún vacíos (la primera ingesta los
+  fija). `LIKES999_FARM_TOKEN` quedó configurado en `.vps/.env`.
 
 ### Cron de renovación
 

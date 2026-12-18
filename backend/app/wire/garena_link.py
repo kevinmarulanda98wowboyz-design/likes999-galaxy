@@ -644,11 +644,13 @@ def _link_eat(
         # funciona; se registra, pero no bloquea MajorLogin.
         logger.warning("SSO scope solo perfil: %s", scope[:120])
     if main_platform and main_platform != platform:
-        raise LinkFailure(
-            "platform_mismatch",
-            "plataforma_principal_distinta",
-            platform=platform,
-            main_active_platform=main_platform,
+        # La cuenta puede tener Google como plataforma principal y entrar por
+        # Facebook; el UID sigue siendo el mismo. No bloqueamos: MajorLogin
+        # decide con el par (open_id_type, platform) del token.
+        logger.warning(
+            "SSO plataforma principal distinta platform=%s main=%s",
+            platform,
+            main_platform,
         )
     saved_region = ""
     if region_lookup is not None:
@@ -674,7 +676,7 @@ def _link_eat(
     if not saved_region:
         # ``default_region`` puede ser de otra cuenta del mismo usuario; no
         # sirve para identificar la región de este open_id.
-        for candidate in ("SAC", "BR", "US"):
+        for candidate in ("NA", "SAC", "BR", "US"):
             if candidate not in candidates:
                 candidates.append(candidate)
     logger.warning(

@@ -777,7 +777,9 @@ def link_preflight(
         and inspect.get("platform")
         and str(inspect["main_active_platform"]) != str(inspect["platform"])
     ):
-        result.update(verdict="platform_mismatch")
+        # Es una advertencia, no un bloqueo: la misma cuenta puede tener otra
+        # plataforma principal y aun así entrar por Facebook/Google.
+        result["platform_warning"] = "plataforma_principal_distinta"
     return result
 
 

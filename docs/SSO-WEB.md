@@ -158,3 +158,22 @@ no alimenta `MajorLogin` y se documenta como descartado; si todos dan
 - `GET /api/v1/public/like/pool/status` muestra cuentas activas y capacidad.
 - `POST /api/v1/public/like/pool/order` encola un objetivo y lanza el pool.
 - Detalle y cron en `docs/wire/POOL-GARENA.md`.
+
+## ADR-0011: captura autenticada y redirect exacto (2026-12-13)
+
+- `/sso/start` usa por defecto `gop100067://auth/` (app de Garena). El code
+  se canjea con el `redirect_uri` exacto que lo produjo; no se reintenta con
+  otro redirect ni con el callback de PagoStore.
+- Un code de PagoStore/LimiteLike sigue siendo válido si se pega la URL
+  completa: se canjea contra su propio callback. Un code suelto usa
+  `gop100067://auth/`.
+- `POST /api/v1/public/like/link/dump` (sesión + CSRF) canjea **un** code y
+  devuelve el `MajorLogin` construido (`url`, `headers`, `body_hex`,
+  `body_pb`, `redirect_uri`, `region`, `client_ip`) sin enviarlo. Sirve para
+  comparar dos puertas con dos codes distintos.
+- `GARENA_PROXY` / `GARENA_PROXY_<REGION>` y `GARENA_CLIENT_IP` /
+  `GARENA_CLIENT_IP_<REGION>` permiten fijar salida e IP de región. El dump
+  indica `proxy_configured`; no se inventa un proxy.
+- `open_id_type` y `platform_type` salen del `platform` del token; si
+  `main_active_platform` no coincide, el enlace falla con
+  `platform_mismatch` antes de `MajorLogin`.

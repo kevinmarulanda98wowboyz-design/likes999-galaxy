@@ -618,7 +618,7 @@ class GarenaClient:
                 "Host": host.split("://", 1)[-1],
                 "Accept": "*/*",
                 "Accept-Encoding": "deflate, gzip",
-                "Authorization": "Bearer ",
+                "Authorization": "Bearer",
                 "Content-Type": (
                     "application/x-www-form-urlencoded"
                     if release_version == "OB55"
@@ -656,7 +656,7 @@ class GarenaClient:
                 "Accept": "*/*",
                 "Accept-Encoding": "gzip",
                 "Content-Type": "application/octet-stream",
-                "Authorization": "Bearer ",
+                "Authorization": "Bearer",
                 "ReleaseVersion": ob56_version or "OB54",
                 "User-Agent": (
                     "Dalvik/2.1.0 (Linux; U; Android 13; "

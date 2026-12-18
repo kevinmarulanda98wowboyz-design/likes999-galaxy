@@ -60,8 +60,8 @@ class LimiteLikeProvider:
         post_fn: PostJsonFn | None = None,
         get_fn: GetJsonFn | None = None,
         *,
-        poll_attempts: int = 12,
-        poll_interval: float = 5.0,
+        poll_attempts: int = 45,
+        poll_interval: float = 2.0,
         client: httpx.AsyncClient | None = None,
     ) -> None:
         self._get_code = get_code

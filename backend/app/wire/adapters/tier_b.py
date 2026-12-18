@@ -91,8 +91,8 @@ class LimiteLikeAdapter:
         measure: MeasureFn | None,
         *,
         authorization_reference: str = "",
-        poll_attempts: int = 12,
-        poll_interval: float = 5.0,
+        poll_attempts: int = 45,
+        poll_interval: float = 2.0,
     ) -> None:
         self._provider = LimiteLikeProvider(
             get_code, poll_attempts=poll_attempts, poll_interval=poll_interval

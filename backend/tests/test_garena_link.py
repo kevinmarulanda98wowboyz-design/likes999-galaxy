@@ -170,16 +170,16 @@ def test_eat_callback_uses_support_and_inspect(monkeypatch):
     assert session.access_token == "access"
 
 
-def test_auth_url_requests_game_scopes(monkeypatch):
+def test_auth_url_omits_scope_like_limitelike(monkeypatch):
     from app.guests import sso
 
     monkeypatch.delenv("GARENA_SSO_SCOPE", raising=False)
     url = sso.auth_url("")
     query = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
-    scope = query["scope"][0]
-    assert "get_user_info" in scope
-    assert "payment" in scope
-    assert "send_request" in scope
+    assert "scope" not in query
+    assert "display" not in query
+    assert query["platform"] == ["4"]
+    assert "pagostore.com/oauth/callback_redirect1/" in query["redirect_uri"][0]
 
 
 def test_json_code_uses_the_game_redirect(monkeypatch):
@@ -343,10 +343,10 @@ def test_pagostore_code_uses_the_discountstore_eat(monkeypatch):
     assert session.region == "SAC"
 
 
-def test_auth_url_encodes_scopes_with_plus(monkeypatch):
+def test_auth_url_encodes_configured_scopes_with_plus(monkeypatch):
     from app.guests import sso
 
-    monkeypatch.delenv("GARENA_SSO_SCOPE", raising=False)
+    monkeypatch.setenv("GARENA_SSO_SCOPE", "get_friends_info get_user_info")
     url = sso.auth_url("")
     assert "scope=get_friends_info+get_user_info" in url
 

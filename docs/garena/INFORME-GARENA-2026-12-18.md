@@ -890,3 +890,37 @@ descifra el ELF en memoria, no el `il2cpp_init` real. El Probe 2 (leer
 `.init_array` y sacar dos globals) no aplica a este binario; primero hay que
 desempaquetar `libil2cpp.so` o emular `stub_decrypt_elf`. `libanort.so` no es
 el firmador; es parte del cargador/empaquetador.
+
+## 20. Probe 0: no hay libssl, pero `libFFWebRequest.so` exporta SSL (2026-12-18)
+
+`base.apk` no trae nativas. `split_arm64.apk` no tiene `libssl.so`,
+`libcrypto.so` ni `libcurl.so` separados. Pero **`libFFWebRequest.so` enlaza
+OpenSSL y curl estáticamente** y exporta:
+
+```text
+00000000000e2658 T SSL_write
+00000000000e2334 T SSL_read
+```
+
+También exporta `curl_easy_*`. No hace falta dump ni offsets: el hook se
+engancha al módulo concreto:
+
+```js
+function hook() {
+  const m = Process.findModuleByName('libFFWebRequest.so');
+  if (!m) return setTimeout(hook, 250);
+  const show = (tag, p, n) => console.log(tag, n, hexdump(p, { length: n, ansi: false }));
+  Interceptor.attach(m.findExportByName('SSL_write'), {
+    onEnter(a) { show('REQ', a[1], a[2].toInt32()); }
+  });
+  Interceptor.attach(m.findExportByName('SSL_read'), {
+    onEnter(a) { this.buf = a[1]; this.n = a[2].toInt32(); },
+    onLeave(ret) { const r = ret.toInt32(); if (r > 0) show('RES', this.buf, Math.min(r, this.n)); }
+  });
+}
+hook();
+```
+
+Esto conserva el APK stock: no se repackea ni se re-firma, así que `CertMD5`
+de ANO sigue siendo el original. La captura debe usar `split_arm64.apk` +
+`base.apk`/resto de splits originales, no el APK parcheado.

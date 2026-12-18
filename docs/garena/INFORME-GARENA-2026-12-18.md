@@ -740,3 +740,57 @@ evidencia actual.
 Siguiente paso correcto: generar el dump con Il2CppDumper (o mapear
 offset→VMA de la sección `.text`, que en este ELF tiene `File off=0x32229d4`
 y `VMA=0x32269d4`) y volver a desensamblar el método real.
+
+---
+
+## 17. Probe de firmador y renovador interno (2026-12-18)
+
+### Probe barato
+
+`/root/ff/base.apk` sí está accesible en la VPS; no hace falta subirlo. Se
+leyeron `classes.dex`, `classes2.dex` y `classes3.dex` con `zipfile`, y se
+pasaron los literales de `libFFWebRequest.so`.
+
+Resultado:
+
+- `X-GA` aparece **una sola vez** en `classes.dex` (`0x26befd`) dentro de un
+  bloque genérico de cabeceras (`X-DD-B`, `X-Goog-Api-Key`, `X-SF-CC`,
+  `X.509`). No hay `X-GA-SV`/`X-GA-RV` ni clase firmadora alrededor.
+- `libFFWebRequest.so` **no contiene** `X-GA`; sus `md5`/`sha` son símbolos
+  de OpenSSL/curl (`MD5_Init`, `EVP_sha256`, `SHA256_Update`, `curl_*`), no
+  un firmador propio.
+- No hay `BuildRaw` en ninguno de los tres dex. La pista sigue apuntando a
+  IL2CPP, no a Java ni a `libFFWebRequest.so`.
+
+Conclusión: el probe **no encontró** el salt ni una función Java/nativa de
+firma. No se afirma que `X-GA` sea el firmador; sólo que existe como literal
+de cabecera en el dex. El siguiente paso sigue siendo Il2CppDumper con el
+`Offset` correcto, no con la VA.
+
+### Renovador interno
+
+Implementado en `api_farm.py`:
+
+- Tarea `asyncio` cada `600 s + jitter(0..60)`; flag
+  `LIKES999_SCHEDULER_ENABLED`, apagado por defecto.
+- `renew_due_sources()` toma `pending(within=7200)`, salta alias renovados
+  hace menos de 5 min y prueba las fuentes en orden.
+- `renew_alias()` comparte `_validate_and_store()` con el ingest: mismas
+  reglas, mismo `verify_session`, mismo device y mismo anti-replay.
+- `POST /internal/auth/renew/{alias}` y `?source=` para forzar una fuente.
+- `source_health` persiste `fuente_ok`, `fuente_fail` y `last_error`; `health`
+  los expone junto a `scheduler.enabled/running`.
+- Un token repetido del **mismo alias/UID** devuelve `200 idempotente`; un
+  token de otra cuenta sigue siendo `409 jwt_replay`.
+
+### Límite real de `limitelike`
+
+`limitelike` en este repositorio **no es un emisor de JWT**: su code se usa
+para `/api/verificar` y `/api/enviar` del proveedor de likes. `verify_limitelike()`
+devuelve UID/nivel/región, no un JWT de Garena. Por eso el renovador no tiene
+un resolver `limitelike` y `POST /renew/Likesff01?source=limitelike` devuelve
+`sin_fuente` con `sin_resolver`. No se inventó un éxito. El resolver `native`
+(refresh token/password existente) sí está registrado; farm/limitelike se
+enchufan con `register_source_resolver()` cuando exista un cliente real.
+
+Pruebas: `test_farm_ingest.py` 10 passed; suite relevante 104 passed.

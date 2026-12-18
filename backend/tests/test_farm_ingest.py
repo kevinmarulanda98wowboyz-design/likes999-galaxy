@@ -131,12 +131,12 @@ def test_uid_del_claim_no_se_puede_falsificar(client):
     assert response.json()["detail"]["error"] == "uid_mismatch"
 
 
-def test_replay_rechazado(client):
+def test_reingesta_del_mismo_token_es_idempotente(client):
     body = _body()
     assert _post(client, body).status_code == 200
     replay = _post(client, body)
-    assert replay.status_code == 409
-    assert replay.json()["detail"]["error"] == "jwt_replay"
+    assert replay.status_code == 200
+    assert replay.json()["idempotent"] is True
 
 
 def test_alias_no_registrado(client):
@@ -152,3 +152,50 @@ def test_alg_distinto_rechazado(client):
     response = _post(client, body)
     assert response.status_code == 422
     assert response.json()["detail"]["error"] == "jwt_alg_invalido"
+
+
+def test_renew_sin_resolver_no_finge_exito(client):
+    response = client.post(
+        f"/internal/auth/renew/{ALIAS}?source=limitelike",
+        headers={"X-Ingest-Key": KEY},
+    )
+    assert response.status_code == 502
+    assert response.json()["detail"]["error"] == "sin_fuente"
+    assert response.json()["detail"]["attempts"][0]["error"] == "sin_resolver"
+
+    health = client.get("/internal/auth/health", headers={"X-Ingest-Key": KEY})
+    assert health.json()["sources"]["limitelike"]["fuente_fail"] == 1
+
+
+def test_renew_con_resolver_guarda_fuente(client, monkeypatch):
+    assert _post(client, _body()).status_code == 200
+    monkeypatch.setattr(
+        api_farm.UserCreds,
+        "ingest_rate_limited",
+        lambda *args, **kwargs: (True, 0),
+    )
+    now = int(time.time())
+    session = garena_link.GarenaSession(
+        access_token="",
+        refresh_token="",
+        open_id="",
+        uid=UID,
+        platform="1",
+        jwt=_jwt(iat=now + 1, exp=now + 3600),
+        server_url="https://client.us.freefiremobile.com",
+        region="US",
+        platform_type="1",
+    )
+    api_farm.register_source_resolver("manual", lambda alias: session)
+    try:
+        response = client.post(
+            f"/internal/auth/renew/{ALIAS}?source=manual",
+            headers={"X-Ingest-Key": KEY},
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["ok"] is True
+        assert response.json()["source"] == "manual"
+        health = client.get("/internal/auth/health", headers={"X-Ingest-Key": KEY})
+        assert health.json()["sources"]["manual"]["fuente_ok"] == 1
+    finally:
+        api_farm.SOURCE_RESOLVERS.pop("manual", None)

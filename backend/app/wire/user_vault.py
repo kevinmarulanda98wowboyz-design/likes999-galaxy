@@ -79,6 +79,14 @@ CREATE TABLE IF NOT EXISTS ingest_events (
     code    TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_ingest_events_ts ON ingest_events(ts);
+
+CREATE TABLE IF NOT EXISTS source_health (
+    source      TEXT PRIMARY KEY,
+    ok          INTEGER NOT NULL DEFAULT 0,
+    fail        INTEGER NOT NULL DEFAULT 0,
+    last_error  TEXT NOT NULL DEFAULT '',
+    updated_at  INTEGER NOT NULL
+);
 """
 
 
@@ -189,6 +197,12 @@ class UserCreds:
         db.execute(
             "UPDATE wire_user_creds SET jwt_source='limitelike'"
             " WHERE provider='garena' AND jwt_source IS NULL AND refresh_enc IS NOT NULL"
+        )
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS source_health ("
+            " source TEXT PRIMARY KEY, ok INTEGER NOT NULL DEFAULT 0,"
+            " fail INTEGER NOT NULL DEFAULT 0, last_error TEXT NOT NULL DEFAULT '',"
+            " updated_at INTEGER NOT NULL)"
         )
 
     def _connect(self) -> sqlite3.Connection:
@@ -617,12 +631,25 @@ class UserCreds:
         }
 
     def has_jwt_hash(self, provider: str, jwt_hash: str) -> bool:
+        return self.find_by_jwt_hash(provider, jwt_hash) is not None
+
+    def find_by_jwt_hash(self, provider: str, jwt_hash: str) -> dict | None:
+        """Dueño de un JWT ya ingerido, para distinguir replay de reingesta."""
         with closing(self._connect()) as db:
             row = db.execute(
-                "SELECT 1 FROM wire_user_creds WHERE provider=? AND jwt_hash=? LIMIT 1",
+                "SELECT user_id,alias,garena_uid,jwt_source,jwt_exp"
+                " FROM wire_user_creds WHERE provider=? AND jwt_hash=? LIMIT 1",
                 (str(provider), str(jwt_hash)),
             ).fetchone()
-        return row is not None
+        if row is None:
+            return None
+        return {
+            "user_id": str(row["user_id"]),
+            "alias": str(row["alias"]),
+            "uid": str(row["garena_uid"] or ""),
+            "source": str(row["jwt_source"] or ""),
+            "jwt_exp": int(row["jwt_exp"] or 0),
+        }
 
     def ingest_jwt(
         self,
@@ -671,6 +698,21 @@ class UserCreds:
             )
             if cur.rowcount != 1:
                 raise UserCredsError("cuenta_no_encontrada")
+
+    def get_session_store(self, alias: str, provider: str = "garena") -> str:
+        """Sesión cifrada completa; el renovador la necesita para refrescar."""
+        with closing(self._connect()) as db:
+            row = db.execute(
+                "SELECT refresh_enc FROM wire_user_creds"
+                " WHERE provider=? AND alias=? LIMIT 1",
+                (str(provider), self._alias(alias)),
+            ).fetchone()
+        if row is None or row["refresh_enc"] is None:
+            return ""
+        try:
+            return self._dec(row["refresh_enc"])
+        except (InvalidToken, ValueError, TypeError):
+            return ""
 
     def get_session(
         self,
@@ -789,8 +831,29 @@ class UserCreds:
                 ),
             )
 
+    def record_source_result(self, source: str, ok: bool, error: str = "") -> None:
+        """Contador persistente por fuente para el tablero del renovador."""
+        with self._write_lock, closing(self._connect()) as db, db:
+            db.execute(
+                "INSERT INTO source_health(source,ok,fail,last_error,updated_at)"
+                " VALUES(?,?,?,?,?)"
+                " ON CONFLICT(source) DO UPDATE SET"
+                " ok=source_health.ok+excluded.ok,"
+                " fail=source_health.fail+excluded.fail,"
+                " last_error=CASE WHEN excluded.last_error<>''"
+                " THEN excluded.last_error ELSE source_health.last_error END,"
+                " updated_at=excluded.updated_at",
+                (
+                    str(source),
+                    1 if ok else 0,
+                    0 if ok else 1,
+                    str(error or "")[:160],
+                    int(time.time()),
+                ),
+            )
+
     def ingest_health(self) -> dict:
-        """Conteo por fuente y tasa de fallo de las últimas 24 h."""
+        """Conteo por fuente, tasa de fallo y último error por fuente."""
         now = int(time.time())
         with closing(self._connect()) as db:
             accounts = db.execute(
@@ -804,6 +867,9 @@ class UserCreds:
                 "SELECT source, COUNT(*) AS n, SUM(CASE WHEN ok=0 THEN 1 ELSE 0 END) AS failed"
                 " FROM ingest_events WHERE ts>? GROUP BY source",
                 (now - 86_400,),
+            ).fetchall()
+            counters = db.execute(
+                "SELECT source,ok,fail,last_error,updated_at FROM source_health"
             ).fetchall()
         by_source: dict[str, dict] = {}
         for row in accounts:
@@ -822,6 +888,18 @@ class UserCreds:
                     "eventos": total,
                     "fallos": failed,
                     "tasa_fallo": round(failed / total, 4) if total else 0.0,
+                }
+            )
+        for row in counters:
+            item = by_source.setdefault(
+                str(row["source"]), {"cuentas": 0, "oldest_iat": None, "oldest_age_s": None}
+            )
+            item.update(
+                {
+                    "fuente_ok": int(row["ok"] or 0),
+                    "fuente_fail": int(row["fail"] or 0),
+                    "last_error": str(row["last_error"] or ""),
+                    "last_updated": int(row["updated_at"] or 0),
                 }
             )
         return {"generated_at": now, "sources": by_source}

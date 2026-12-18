@@ -339,6 +339,13 @@ def _startup() -> None:
             session.close()
 
 
+@app.on_event("startup")
+async def _start_ingest_scheduler() -> None:
+    # Tarea asyncio interna: no hay crontab ni key en un archivo de shell.
+    if api_farm.start_scheduler():
+        logger.info("Renovador de fuentes Garena iniciado.")
+
+
 def _client_ip(request: Request) -> str:
     """Best-effort source IP for rate limiting.
 

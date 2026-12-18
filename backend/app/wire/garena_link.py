@@ -417,21 +417,22 @@ def _major_login(
     if local_sign not in signs:
         signs.append(local_sign)
     versions = [
+        ("1.135.1", "2019121489"),
         (
             ob56_version or login.OB56_VERSION,
             ob56_version_code or login.OB56_VERSION_CODE,
         ),
         ("1.135.21", "2019121229"),
     ]
-    seen: set[tuple[str, str]] = set()
+    seen: set[tuple[str, str, str]] = set()
     last = exc
     attempt = 0
-    for version, code in versions:
-        if (version, code) in seen:
-            continue
-        seen.add((version, code))
-        for sign in signs[:2]:
-            for _ in range(1):
+    for release in ("OB55", "OB56"):
+        for version, code in versions:
+            if (release, version, code) in seen:
+                continue
+            seen.add((release, version, code))
+            for sign in signs[:2]:
                 # Un device nuevo por intento: Garena rechaza combinaciones
                 # repetidas con 500 y acepta otras del mismo payload.
                 device = (
@@ -458,11 +459,16 @@ def _major_login(
                             ob56_host=ob56_host or None,
                             device_id=device,
                             client_ip=ip,
+                            release_version=release,
                         )
                     except login.LoginTransientError as variant_exc:
                         last = variant_exc
-                        if "HTTP 500" not in str(variant_exc):
-                            raise
+                        status = getattr(variant_exc, "status", None)
+                        if status is not None and status >= 500:
+                            continue
+                        if "HTTP 500" in str(variant_exc):
+                            continue
+                        raise
                     finally:
                         attempt += 1
     raise last
@@ -522,7 +528,7 @@ def _login_with_token(
     client_ip = _egress_ip(region) or client_ip
     logger.warning(
         "SSO code link: region=%s saved=%r default=%r hosts=%s proxy=%s "
-        "open_id=%s platform=%s",
+        "open_id=%s platform=%s scope=%r",
         region,
         saved_region,
         default_region,
@@ -530,6 +536,7 @@ def _login_with_token(
         bool(proxy),
         open_id[:32],
         platform,
+        str(inspected.get("scope") or ""),
     )
     cfg = _ob56_config(region)
     session = None

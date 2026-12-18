@@ -552,6 +552,7 @@ class GarenaClient:
         ob56_version: str | None = None,
         ob56_version_code: str | None = None,
         ob56_host: str | None = None,
+        release_version: str | None = None,
         device_id: str = "",
         client_ip: str = "",
         classic_marker: bool = False,
@@ -593,14 +594,22 @@ class GarenaClient:
                 "Host": host.split("://", 1)[-1],
                 "Accept": "*/*",
                 "Accept-Encoding": "deflate, gzip",
-                "Content-Type": "application/octet-stream",
-                "ReleaseVersion": login.OB56_RELEASE,
+                "Content-Type": (
+                    "application/x-www-form-urlencoded"
+                    if release_version == "OB55"
+                    else "application/octet-stream"
+                ),
+                "ReleaseVersion": release_version or login.OB56_RELEASE,
                 "User-Agent": (
                     f"UnityPlayer/{login.OB56_UNITY} "
                     "(UnityWebRequest/1.0, libcurl/8.5.0-DEV)"
                 ),
                 "X-GA": "v1 1",
-                "X-GA-SV": "1",
+                "X-GA-SV": (
+                    str(int(time.time()))
+                    if release_version == "OB55"
+                    else "1"
+                ),
                 "X-Unity-Version": login.OB56_UNITY,
             }
         else:

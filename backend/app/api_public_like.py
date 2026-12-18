@@ -871,7 +871,12 @@ def link_sso(
     if owner is not None and owner["user_id"] != str(auth.user.id):
         _fail("cuenta_ya_en_pool", "cuenta_ajena", alias=owner["alias"])
     same_uid = next((item for item in existing if item["uid"] == session.uid), None)
-    if same_uid is not None and same_uid.get("status", "activo") == "activo":
+    if (
+        same_uid is not None
+        and same_uid.get("status", "activo") == "activo"
+        and same_uid.get("state", "active") == "active"
+        and int(same_uid.get("jwt_exp") or 0) - int(time.time()) > 600
+    ):
         return _finish(
             {
                 "ok": True,

@@ -211,8 +211,12 @@ class UserCreds:
                 " refresh_enc=excluded.refresh_enc, status='activo',"
                 " garena_uid=excluded.garena_uid, nivel=excluded.nivel,"
                 " region=excluded.region, failures=0, last_error='',"
-                " external_uid=excluded.external_uid, lock_region=excluded.lock_region,"
-                " jwt_exp=excluded.jwt_exp, state='active', retry_at=NULL,"
+                " external_uid=COALESCE(NULLIF(excluded.external_uid,''),"
+                " wire_user_creds.external_uid),"
+                " lock_region=COALESCE(NULLIF(excluded.lock_region,''),"
+                " wire_user_creds.lock_region),"
+                " jwt_exp=COALESCE(excluded.jwt_exp, wire_user_creds.jwt_exp),"
+                " state='active', retry_at=NULL,"
                 " last_verified_at=excluded.last_verified_at",
                 (
                     str(user_id),

@@ -553,7 +553,7 @@ def _login_with_token(
                 raise
             except login.LoginTransientError as exc:
                 last_error = exc
-                if "HTTP 500" not in str(exc):
+                if not _retry_next_region(exc):
                     break
             except login.LoginError as exc:
                 last_error = exc
@@ -716,7 +716,7 @@ def _link_eat(
             raise
         except login.LoginTransientError as exc:
             last_error = exc
-            if "HTTP 500" not in str(exc):
+            if not _retry_next_region(exc):
                 break
         except login.LoginError as exc:
             last_error = exc

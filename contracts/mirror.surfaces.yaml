@@ -17,10 +17,11 @@ superficies:
     host: limitelikefree.win
     metodo: POST
     url: https://limitelikefree.win/api/enviar
-    evidencia: []
+    evidencia: [docs/wire/evidence/limitelikefree/2026-12-18/README.md]
     limite_dia: 20
     region_soportada: [US, BR, SAC, NA]
     requiere: [LIMITELIKE_CODE]
+    notas: "Login /go/garena: platform=4, redirect pagostore callback_redirect1, sin scope; X-Requested-With: LimiteLike"
   - nombre: likeff
     procedencia: pendiente
     habilitado_cobro: false

@@ -33,8 +33,8 @@ DEFAULT_SCOPE = (
 #: de Garena deja el code en la barra de direcciones para copiarlo.
 DEFAULT_REDIRECT = (
     "https://api.ff.garena.co.id/auth/auth/callback_n"
-    "?site=https://api-discountstore.kiosgamer.gameid.garena.co.id"
-    "/oauth/callback_redirect/"
+    "?site=https://api-recompensas-br.pagostore.com"
+    "/oauth/callback_redirect1/"
 )
 #: Rutas observadas en builds de Garena; se prueban en orden hasta que una
 #: devuelva ``access_token``. No se promete que sigan vigentes.
@@ -125,11 +125,10 @@ def auth_url(
         "redirect_uri": redirect,
         "response_type": "code",
         "locale": "en-SG",
-        "scope": str(os.environ.get("GARENA_SSO_SCOPE") or DEFAULT_SCOPE).strip(),
-        # Garena ignora ``format=json`` en la entrada, pero ``display=touch``
-        # evita que el layout de escritorio esconda el paso de copiar la URL.
-        "display": "touch",
     }
+    scope = str(os.environ.get("GARENA_SSO_SCOPE") or "").strip()
+    if scope:
+        params["scope"] = scope
     if json_mode:
         params["format"] = "json"
     # Garena separa los scopes con ``+``; con ``%20`` los ignora y emite un

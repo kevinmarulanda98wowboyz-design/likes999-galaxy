@@ -116,13 +116,14 @@ class LimiteLikeProvider:
         if before is None:
             return SendResult("sin_baseline", "sin baseline independiente")
 
-        v_status, _ = await self._post(
+        v_status, v_data = await self._post(
             f"{self.base_url}/api/verificar",
             {"code": code, "ref": "", "device": "api"},
             DEFAULT_HEADERS,
         )
-        if v_status != 200:
-            return SendResult("rejected", f"verificar {v_status}", likes_before=before)
+        if v_status != 200 or v_data.get("ok") is False:
+            detail = str(v_data.get("error") or f"verificar {v_status}")
+            return SendResult("rejected", detail, likes_before=before)
 
         j_status, j_data = await self._post(
             f"{self.base_url}/api/enviar",
@@ -130,7 +131,8 @@ class LimiteLikeProvider:
             DEFAULT_HEADERS,
         )
         if j_status != 200 or not j_data.get("job"):
-            return SendResult("rejected", f"enviar {j_status}", likes_before=before)
+            detail = str(j_data.get("error") or f"enviar {j_status}")
+            return SendResult("rejected", detail, likes_before=before)
 
         reported: int | None = None
         after = independent_after
@@ -147,6 +149,9 @@ class LimiteLikeProvider:
             if s_status != 200:
                 continue
             reported = _int(s_data.get("likes_despues")) or reported
+            if s_data.get("listo"):
+                after = self._measure(uid, region, measure)
+                break
             after = self._measure(uid, region, measure)
 
         if after is None:

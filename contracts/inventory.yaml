@@ -8,11 +8,11 @@ candidates:
     estado: pendiente
     notas: "Contrato observado; falta captura 2xx y delta Garena antes de promover."
   - slug: limitelike
-    host: limitelike.app
+    host: limitelikefree.win
     metodo: POST
-    url: https://limitelike.app/api/enviar
+    url: https://limitelikefree.win/api/enviar
     estado: pendiente
-    notas: "Code SSO de un solo uso; falta baseline/delta real."
+    notas: "Code SSO de un solo uso; login /go/garena con platform=4 y redirect pagostore; falta baseline/delta real."
   - slug: likeff
     host: lalcekeemliomyugxfvx.supabase.co
     metodo: POST

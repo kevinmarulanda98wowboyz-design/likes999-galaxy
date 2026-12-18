@@ -11,7 +11,7 @@ case "$PORT" in ''|*[!0-9]*) echo "MITM_PORT no numérico" >&2; exit 2 ;; esac
 command -v mitmdump >/dev/null || { echo "falta mitmdump" >&2; exit 2; }
 mkdir -p "$(dirname "$LOGF")"
 
-args=(--mode "regular@$PORT" --set flow_detail=0 -s "$HERE/mitm_log.py")
+args=(-p "$PORT" --set block_global=false --set flow_detail=0 -s "$HERE/mitm_log.py")
 [ -n "$FLOWS" ] && args+=(-w "$FLOWS")
 echo "== proxy en 0.0.0.0:$PORT; apunta el teléfono a <IP-del-host>:$PORT"
 mitmdump "${args[@]}" 2>&1 | tee -a "$LOGF"

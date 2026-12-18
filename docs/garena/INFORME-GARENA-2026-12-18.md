@@ -703,3 +703,40 @@ históricas como `source=limitelike`.
 
 `test_farm_ingest.py` cubre ingesta, device, clave, SSRF, UID falso, replay,
 alias desconocido y `alg` distinto. Suite relevante: **102 passed**.
+
+---
+
+## 16. Firma X-GA estática: estado de la VPS (2026-12-18)
+
+No están en `/tmp/ffapk`; los artefactos reales están en `/root/ff`:
+
+```text
+/root/ff/libil2cpp.so       176 MB, ELF aarch64, stripped
+/root/ff/global-metadata.dat 55 MB
+/root/ff/libFFWebRequest.so  2.7 MB
+```
+
+`aarch64-linux-gnu-objdump` está instalado. Al desensamblar alrededor de
+`0x87132A8` aparecen operaciones de `std::string`/vector y llamadas a
+`pthread_rwlock`, no un hash ni una referencia a una cadena secreta. Además,
+`X-GA`, `X-GA-SV` y `X-GA-RV` no aparecen como literales en `.so`; sí están en
+`global-metadata.dat`:
+
+```text
+1552590: X-GA
+1552601: X-GA-SV
+35098956: X-GA-SV
+35098964: X-GA-RV
+8725262: BuildRaw
+```
+
+Eso apunta a que `BuildRaw` es un método IL2CPP y que la dirección dada no es
+la VMA del cuerpo (o el dump usa otro desplazamiento). Para seguir hace falta
+el `dump.cs`/`method pointer` de Il2CppDumper; no está en la VPS y no se
+instaló para no inventar la dirección. La hipótesis de salt en metadata sigue
+abierta, pero **no se puede afirmar que `0x87132A8` sea BuildRaw** con la
+evidencia actual.
+
+Siguiente paso correcto: generar el dump con Il2CppDumper (o mapear
+offset→VMA de la sección `.text`, que en este ELF tiene `File off=0x32229d4`
+y `VMA=0x32269d4`) y volver a desensamblar el método real.

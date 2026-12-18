@@ -118,19 +118,26 @@ def _secret() -> str:
     return str(os.environ.get("GARENA_CLIENT_SECRET") or PUBLIC_CLIENT_SECRET).strip()
 
 
-def _post_form(url: str, form: dict[str, str], headers: dict[str, str] | None = None) -> dict:
+def _post_form(
+    url: str,
+    form: dict[str, str],
+    headers: dict[str, str] | None = None,
+    proxy: str | None = None,
+) -> dict:
+    kwargs: dict = {
+        "data": form,
+        "headers": {
+            "Accept": "application/json",
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": "likes999-sso/1",
+            **(headers or {}),
+        },
+        "timeout": TIMEOUT,
+    }
+    if proxy:
+        kwargs["proxy"] = proxy
     try:
-        response = httpx.post(
-            url,
-            data=form,
-            headers={
-                "Accept": "application/json",
-                "Content-Type": "application/x-www-form-urlencoded",
-                "User-Agent": "likes999-sso/1",
-                **(headers or {}),
-            },
-            timeout=TIMEOUT,
-        )
+        response = httpx.post(url, **kwargs)
     except httpx.HTTPError as exc:
         raise GarenaLinkError("proveedor_no_disponible") from exc
     try:
@@ -172,6 +179,7 @@ def _facebook_code(raw: str) -> tuple[str, str]:
             "Origin": "https://auth.garena.com",
             "Referer": "https://auth.garena.com/universal/oauth/facebook",
         },
+        proxy=_egress_proxy(""),
     )
     code = str(payload.get("code") or "").strip()
     if not code:
@@ -188,7 +196,7 @@ def _redirect_from(raw: str) -> str:
     return DEFAULT_REDIRECT
 
 
-def _exchange_code(code: str, redirect: str) -> dict:
+def _exchange_code(code: str, redirect: str, proxy: str | None = None) -> dict:
     return _post_form(
         TOKEN_URL,
         {
@@ -200,6 +208,7 @@ def _exchange_code(code: str, redirect: str) -> dict:
             "redirect_uri": redirect,
         },
         headers={"User-Agent": "GarenaMSDK/4.0.19P9(Android 13;en;US;)"},
+        proxy=proxy,
     )
 
 
@@ -224,7 +233,7 @@ def _extract_eat(raw: str) -> str:
     return ""
 
 
-def _support_token(eat: str) -> dict[str, str]:
+def _support_token(eat: str, proxy: str | None = None) -> dict[str, str]:
     """Canjea el EAT por el access token real en el callback de Garena."""
     try:
         response = httpx.get(
@@ -233,6 +242,7 @@ def _support_token(eat: str) -> dict[str, str]:
             headers={"User-Agent": "GarenaMSDK/4.0.19P9(Android 13;en;US;)"},
             timeout=TIMEOUT,
             follow_redirects=False,
+            proxy=proxy,
         )
     except httpx.HTTPError as exc:
         raise LinkFailure("eat_failed", "proveedor_no_disponible") from exc
@@ -644,7 +654,7 @@ def _link_eat(
     uid_region_lookup: Callable[[str], str] | None = None,
     client_ip: str = "",
 ) -> GarenaSession:
-    token = _support_token(eat)
+    token = _support_token(eat, proxy=_egress_proxy(""))
     access = token["access_token"]
     inspected = _inspect_token(access)
     logger.warning("SSO inspect keys=%s", ",".join(sorted(inspected))[:200])
@@ -821,9 +831,11 @@ def _eat_from_code(code: str) -> str:
     return eat
 
 
-def _exchange_code_exact(code: str, redirect: str) -> dict:
+def _exchange_code_exact(
+    code: str, redirect: str, proxy: str | None = None
+) -> dict:
     """El code está atado al redirect del authorize; se canjea con ese."""
-    return _exchange_code(code, redirect or DEFAULT_REDIRECT)
+    return _exchange_code(code, redirect or DEFAULT_REDIRECT, proxy=proxy)
 
 
 def _code_and_redirect(value: str, redirect_override: str = "") -> tuple[str, str]:
@@ -933,7 +945,7 @@ def dump_from_callback(raw: str, redirect_override: str = "") -> dict:
     if not value:
         raise LinkFailure("sso_missing", "callback_vacio")
     code, redirect = _code_and_redirect(value, redirect_override)
-    tokens = _exchange_code_exact(code, redirect)
+    tokens = _exchange_code_exact(code, redirect, proxy=_egress_proxy(""))
     error = str(tokens.get("error") or "").strip()
     if error == "invalid_grant":
         raise LinkFailure("sso_expired", "invalid_grant")
@@ -1013,7 +1025,7 @@ def link_from_callback(
                     client_ip=client_ip,
                 )
     code, redirect = _code_and_redirect(value, redirect_override or "")
-    tokens = _exchange_code_exact(code, redirect)
+    tokens = _exchange_code_exact(code, redirect, proxy=_egress_proxy(""))
     error = str(tokens.get("error") or "").strip()
     if error == "invalid_grant":
         raise LinkFailure("sso_expired", "invalid_grant")
@@ -1141,6 +1153,7 @@ def refresh_access_token(session: GarenaSession) -> str:
                 "client_secret": _secret(),
             },
             headers={"User-Agent": "GarenaMSDK/4.0.19P9(Android 13;en;US;)"},
+            proxy=_egress_proxy(""),
         )
     except GarenaLinkError:
         return ""

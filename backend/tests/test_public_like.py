@@ -891,12 +891,12 @@ def test_sso_done_page_hands_the_code_to_local_storage(client):
     assert "nonce-" in response.headers["content-security-policy"]
 
 
-def test_sso_start_uses_the_game_redirect(client):
+def test_sso_start_defaults_to_the_web_callback(client):
     response = client.get("/sso/start", follow_redirects=False)
     assert response.status_code == 302
     location = response.headers["location"]
-    assert "redirect_uri=gop100067%3A%2F%2Fauth%2F" in location
-    assert "format=json" in location
+    assert "redirect_uri=https%3A%2F%2Fapi.ff.garena.co.id" in location
+    assert "gop100067" not in location
 
 
 def test_sso_start_can_still_use_the_app_scheme(client):

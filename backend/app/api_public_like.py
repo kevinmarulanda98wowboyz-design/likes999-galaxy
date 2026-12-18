@@ -1304,13 +1304,14 @@ def pool_status(auth: Auth = Depends(auth_required)) -> dict:
             }
         )
     bound = next((item for item in accounts if item["status"] == "activo"), None)
+    active_user = sum(1 for item in accounts if item["status"] == "activo")
     relink_user = sum(1 for item in accounts if item["status"] != "activo")
     return {
-        "vinculado": any(item["status"] == "activo" for item in accounts)
-        or like_pool.provider_ready(),
+        "vinculado": bool(active_user) or like_pool.provider_ready(),
         "uid": first.uid if first else (bound["uid"] if bound else ""),
         "region": first.region if first else (bound["region"] if bound else ""),
         "cuentas_usuario": len(accounts),
+        "cuentas_usuario_activas": active_user,
         "cuentas_usuario_relink": relink_user,
         "aliases": [session.alias for session in sessions],
         "accounts": accounts,

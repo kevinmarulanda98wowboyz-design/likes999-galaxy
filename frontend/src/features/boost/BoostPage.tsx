@@ -133,7 +133,10 @@ function GarenaPoolCard() {
   const cost = Math.max(0, data?.cost ?? 0);
   const balance = Math.max(0, data?.balance ?? 0);
   const canPay = balance >= cost;
-  const activeAccounts = Math.max(0, data?.cuentas_activas ?? data?.cuentas ?? 0);
+  const activeAccounts = Math.max(
+    0,
+    data?.cuentas_usuario_activas ?? data?.cuentas_activas ?? data?.cuentas ?? 0
+  );
   const availableForTarget = Math.max(
     providerReady ? 1 : 0,
     Math.max(0, Math.min(maxPerTarget, activeAccounts))
@@ -476,7 +479,9 @@ function GarenaPoolCard() {
           {queued && receipt
             ? `En cola: ${Math.max(0, receipt.order.objetivo - (receipt.status?.entregados ?? 0))} envío(s) pendientes.`
             : providerReady && activeAccounts < 1
-              ? "Respaldo LimiteLike listo: el próximo pedido sale por el proveedor."
+              ? activeAccounts < 1
+              ? "No hay cuentas Garena activas. Revincúlalas o usa el respaldo LimiteLike."
+              : "Respaldo LimiteLike listo: el próximo pedido sale por el proveedor."
               : linked
                 ? `${availableForTarget} de ${activeAccounts} cuenta(s) pueden enviar a este UID hoy.`
                 : "Vincula una cuenta de Garena para activar la capacidad."}
@@ -550,13 +555,14 @@ function GarenaPoolCard() {
             <strong>Si aparece “Abrir Free Fire”, NO lo abras.</strong>
             <span>
               Pulsa Cancelar. Si abres la app, Free Fire consume el código y ya
-              no sirve para GRIID.
+              no sirve para GRIID. Esta versión usa el callback web, así que no
+              necesitas la ventana de la app.
             </span>
           </div>
           <ol className={styles.steps}>
             <li>
               Entra a{" "}
-              <a href="/sso/start" target="_blank" rel="noopener noreferrer">
+              <a href="/sso/start?flow=pagostore" target="_blank" rel="noopener noreferrer">
                 conectar mi cuenta
               </a>{" "}
               e inicia con Garena, Facebook o Google.

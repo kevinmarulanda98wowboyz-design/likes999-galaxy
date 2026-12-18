@@ -1065,6 +1065,7 @@ export type GarenaPoolStatus = {
   cuentas_totales: number;
   cuentas_relink: number;
   cuentas_usuario: number;
+  cuentas_usuario_activas?: number;
   cuentas_usuario_relink: number;
   capacidad: number;
   capacidad_hoy: number;

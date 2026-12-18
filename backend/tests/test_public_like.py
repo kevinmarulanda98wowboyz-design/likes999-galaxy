@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from app import api_public_like
 from app.db import init_db
 from app.main import app
+from app.wire import garena_link
 from app.wire.user_vault import STATUS_RELINK, UserCreds
 
 TOKEN = "turnstile-token-de-prueba-123456"
@@ -246,6 +247,25 @@ def test_link_requires_session_and_csrf(client, user_creds):
     )
     assert no_csrf.status_code == 403
     assert no_csrf.json()["detail"]["code"] == "csrf"
+
+
+def test_link_dump_returns_the_built_request(client, user_creds, monkeypatch):
+    account = _register(client)
+    seen: dict = {}
+
+    def dump_from_callback(raw: str, redirect_override: str = "") -> dict:
+        seen.update(raw=raw, redirect=redirect_override)
+        return {"url": "https://loginbp.ggblueshark.com/MajorLogin"}
+
+    monkeypatch.setattr(garena_link, "dump_from_callback", dump_from_callback)
+    response = client.post(
+        "/api/v1/public/like/link/dump",
+        json={"url": "gop100067://auth/?code=abc"},
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["url"].endswith("/MajorLogin")
+    assert seen == {"raw": "gop100067://auth/?code=abc", "redirect": ""}
 
 
 def test_link_stores_only_the_encrypted_refresh(client, user_creds, monkeypatch):

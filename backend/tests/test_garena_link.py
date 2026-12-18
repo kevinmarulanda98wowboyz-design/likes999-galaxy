@@ -111,6 +111,35 @@ def test_decode_level_and_region_from_basic_info():
     assert register.decode_region(raw) == "US"
 
 
+def test_major_login_retries_ob56_on_503(monkeypatch):
+    calls: list[dict] = []
+
+    def major_login(self, **kwargs):
+        calls.append(kwargs)
+        if not kwargs.get("ob56"):
+            status = 503 if kwargs.get("ob56_version") == "OB55" else 500
+            raise login.LoginTransientError(
+                f"MajorLogin HTTP {status}", status=status, body=b""
+            )
+        return login.LoginSession(
+            token="jwt",
+            server_url="https://client.us.freefiremobile.com",
+            account_id="8587184740",
+            lock_region="US",
+        )
+
+    monkeypatch.setattr(garena.GarenaClient, "major_login", major_login)
+    session = garena_link._major_login(
+        garena.GarenaClient(),
+        open_id="open",
+        access="access",
+        platform="3",
+        region="US",
+    )
+    assert session.token == "jwt"
+    assert calls[-1]["ob56"] is True
+
+
 def test_guest_link_uses_uid_password_and_platform_one(monkeypatch):
     class Token:
         access_token = "guest-access"

@@ -391,8 +391,13 @@ def _major_login(
                 except login.LoginTransientError as exc:
                     classic_error = exc
                     detail = str(exc)
+                    status = getattr(exc, "status", None)
                     retryable = (
-                        "HTTP 500" in detail
+                        (status is not None and status >= 500)
+                        or "HTTP 500" in detail
+                        or "HTTP 502" in detail
+                        or "HTTP 503" in detail
+                        or "HTTP 504" in detail
                         or "BR_LOGIN_VERSION_NOT_ALLOW" in detail
                         or ("HTTP 400" in detail and "invalid request body" in detail)
                     )
@@ -542,7 +547,7 @@ def _login_with_token(
         )
         try:
             session = _major_login(
-                garena.GarenaClient(timeout=5.0, retries=0, proxy=proxy),
+                garena.GarenaClient(timeout=5.0, retries=2, proxy=proxy),
                 open_id=open_id,
                 access=access,
                 platform=platform,
@@ -747,7 +752,7 @@ def _link_eat(
         )
         try:
             session = _major_login(
-                garena.GarenaClient(timeout=5.0, retries=0, proxy=proxy),
+                garena.GarenaClient(timeout=5.0, retries=2, proxy=proxy),
                 open_id=open_id,
                 access=access,
                 platform=platform,

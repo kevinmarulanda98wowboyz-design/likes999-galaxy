@@ -175,6 +175,25 @@ Espera `TOKEN`; si sólo aparece `OAUTH`, el proveedor respondió pero el
 proveedor OAuth; sólo `TOKEN` llega a `token_values`. Un `OAUTH` sin `TOKEN`
 no se ingesta.
 
+### XAPK parcheado actual
+
+El `ff-patched.xapk` de `1.132.1` apunta `android:networkSecurityConfig` a
+`res/xml/nsc_mitm.xml`, que confía en `user` y `system`; no lleva ningún
+certificado embebido. Por eso **sí hay que instalar la CA de usuario**. La
+firma cambió (`META-INF/ANDROIDD.*`), así que hay que desinstalar la versión de
+Play Store antes de instalar el XAPK.
+
+Para usar un portátil con IP residencial en vez del VPS:
+
+```bash
+STAMP=$(date -u +%s)
+LOGF=cap/local-$STAMP.log FLOWS=cap/local-$STAMP.flows \
+MITM_PORT=8890 bash tools/garena/proxy_capture.sh
+```
+
+Apunta el Wi-Fi del teléfono a `<IP-LAN-del-portátil>:8890` y sirve
+`~/.mitmproxy/mitmproxy-ca-cert.cer` desde el portátil para instalarla.
+
 Si el dispositivo es físico y no tiene `adb`, usa el mismo proxy que produjo
 `/root/ff/capture.flows`:
 

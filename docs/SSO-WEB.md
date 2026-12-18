@@ -181,3 +181,8 @@ no alimenta `MajorLogin` y se documenta como descartado; si todos dan
   no es un callback y no contiene `code`. Hay que pegar la URL posterior a
   `auth.garena.com/universal/oauth/facebook#access_token=...` o, mejor, la
   final `gop100067://auth/?code=...`.
+- `/sso/start` añade `format=json` al authorize para que Garena devuelva el
+  `code` en el cuerpo y no intente abrir `gop100067://auth/`. Si el navegador
+  muestra igualmente "Abrir Free Fire", no cierres esa ventana: el `code` está
+  en la URL del diálogo. Cópialo con DevTools (Network, Preserve log) o usa el
+  callback web `?flow=pagostore`.

@@ -53,8 +53,18 @@ frida -U -f com.dts.freefireth -l tools/garena/ssl_capture.js 2>&1 | tee cap.log
 Invitado, un intento. Esperar `=== ARMADO ===` y `REQ`; dejar 10 s tras el
 error y cerrar. Guardar `cap.log` completo.
 
-Si hay `ARMADO` pero no `REQ`, pasar a `curl_easy_setopt`; no saltar a offsets
+Si hay `ARMADO` pero no `REQ`, el transporte va enmascarado; usa
+`CAPTURE_MODE=mitm` o revisa el diagnóstico `SIN-HOOKS`. No saltes a offsets
 de IL2CPP.
+
+Etiquetas del log:
+
+- `SIN-HOOKS`: ningún módulo exporta `SSL_write`/`SSL_read`; el probe de
+  símbolos dirá si el build cambió.
+- `HOOK-GLOBAL`: se encontró el símbolo en la tabla global.
+- `ARMADO`: el disparador vio un host/cadena de login.
+- `DESARMADO`: venció la ventana de 240 s.
+- `TOKEN`: JWT completo, listo para `pool_ingest.py`.
 
 ## Resultado
 
@@ -66,7 +76,7 @@ de IL2CPP.
 ## Automatización (Genymotion Cloud + GitHub Actions)
 
 `cloud_capture.sh` crea la instancia, pasa el gate, instala los splits
-originales, ejecuta Frida y apaga la instancia con `trap` y watchdog.
+originales, ejecuta la captura y apaga la instancia con `trap` y watchdog.
 
 ```bash
 GENYMOTION_API_TOKEN=... ./tools/garena/cloud_capture.sh
@@ -102,3 +112,91 @@ al núcleo de Frida.
 `extract.sh` convierte `cap/cap-*.log` en `cap/endpoint.json` con URLs,
 headers, `X-GA` y bearers; `cap/` está en `.gitignore` porque contiene JWT.
 
+## Modos de captura
+
+`cloud_capture.sh` inspecciona `split_arm64.apk` antes de arrancar y elige:
+
+```bash
+CAPTURE_MODE=auto   # frida si hay símbolos SSL; mitm si no
+CAPTURE_MODE=frida  # hook SSL_write/SSL_read, export o offset
+CAPTURE_MODE=mitm   # proxy + CA de sistema + adb reverse
+```
+
+El probe es local e instantáneo:
+
+```bash
+bash tools/garena/probe_symbols.sh split_arm64.apk cap/ssl_hooks.json
+```
+
+Los offsets valen solo para ese `sha256`; si Garena recompila, se regenera el
+spec. Si `libFFWebRequest.so` no exporta los símbolos, `ssl_capture.js` los
+engancha por `base + offset`.
+
+Si aparece un proceso hijo con `:` (`:webview`, `:sandboxed_process`), Frida no
+lo toca. Con la pantalla abierta:
+
+```bash
+adb -s localhost:5555 shell ps -A | grep -i freefire
+```
+
+Adjunta el mismo script al proceso hijo:
+
+```bash
+frida -H 127.0.0.1:44444 -n <nombre> -l tools/garena/ssl_capture.js
+```
+
+## Del log al pool
+
+```bash
+python3 tools/garena/extract.py cap/cap-*.log cap/endpoint.json
+python3 tools/garena/pool_ingest.py --endpoint cap/endpoint.json --dry-run
+python3 tools/garena/pool_ingest.py --endpoint cap/endpoint.json
+```
+
+`pool_ingest.py`:
+
+1. toma los JWT de `token_values`, `bearers`, `tokens` y `entries`;
+2. rechaza tokens vencidos o incompletos;
+3. valida el perfil con `verify_session`;
+4. guarda la sesión cifrada y el JWT en el mismo vault que usa el pool;
+5. usa `farm:<uid>` / `farm-<uid>` por defecto (puedes fijar `--user-id` y
+   `--alias`);
+6. no imprime el token.
+
+Para que `cloud_capture.sh` lo haga al terminar una captura con `TOKEN`, define
+`CAPTURE_INGEST=1` en un entorno que tenga `LIKES999_USER_CREDS_DB` y
+`LIKES999_WIRE_VAULT_KEY`. El runner de GitHub no tiene ese vault; no se activa
+allí por defecto.
+
+Después:
+
+```bash
+python3 tools/run_like_pool.py --capacity
+```
+
+## Desenlaces del veredicto
+
+```text
+SIN-HOOKS               -> revisar cap/ssl_hooks.json; el build cambió o no hay símbolos
+TRANSPORTE-ENMASCARADO  -> ARMADO sin REQ; usar CAPTURE_MODE=mitm
+TOKEN-HECHO             -> captura válida; extraer e ingestar
+SIN-ARMAR               -> ni frida ni proxy; adjuntar cap.log completo
+```
+
+`TOKEN-HECHO` gana aunque `ARMADO` no haya coincidido con el host real: el
+token es el objetivo, el hex queda como respaldo para reconstruir la petición.
+
+## Plan D: `apk-mitm`
+
+Si frida y el proxy fallan, el siguiente escalón es repack con `apk-mitm` sobre
+`base.apk` + `split_arm64.apk`, re-firma del conjunto e instalación. Elimina el
+pinning sin root ni instrumentación, pero cambia el APK y debe hacerse en una
+instancia desechable. No está automatizado en este repo: se activa solo si el
+dry run tumba frida y mitm.
+
+## Seguridad
+
+`cap/` contiene JWT y cookies; sigue fuera de git. El `TOKEN` se imprime
+completo en el log para que `extract.py` lo consuma, así que no publiques el
+artefacto ni lo pegues en un issue. El vault guarda la sesión cifrada; el pool
+nunca lee el log.

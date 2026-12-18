@@ -9,6 +9,11 @@
 #   RECIPE_FALLBACK   receta Android 9 arm64
 #   MAX_MIN           techo de la instancia en minutos (default 30)
 #   WITH_ASSET_PACK   1 instala asset_pack.apk; 0 lo omite (default 1)
+#   CAPTURE_MODE      auto|frida|mitm (default auto)
+#   MITM_PORT         puerto del proxy local (default 8080)
+#   MITM_WAIT         segundos de espera del proxy (default 180)
+#   FRIDA_WAIT        segundos que vive frida (default 300)
+#   CAPTURE_INGEST    1 ingesta el token al vault al terminar (default 0)
 #   ADB_PORT          puerto local de ADB (default 5555)
 #   APK_DIR           directorio con base.apk/split_arm64.apk/asset_pack.apk
 #                     (default .); si faltan, se descargan del release apks
@@ -34,6 +39,10 @@ RECIPE_FB="${RECIPE_FALLBACK:-aaeecf3e-f4e1-4439-9876-be2117e0ad09}"
 MAX_MIN="${MAX_MIN:-30}"
 WITH_ASSET_PACK="${WITH_ASSET_PACK:-1}"
 PORT="${ADB_PORT:-5555}"
+CAPTURE_MODE="${CAPTURE_MODE:-auto}"
+MITM_PORT="${MITM_PORT:-8080}"
+MITM_WAIT="${MITM_WAIT:-180}"
+FRIDA_WAIT="${FRIDA_WAIT:-300}"
 SER="localhost:$PORT"
 UUID=""
 WATCH=""
@@ -44,11 +53,17 @@ die() { echo "GATE-FAIL: $*" >&2; exit 1; }
 case "$MAX_MIN" in ''|*[!0-9]*) die "MAX_MIN no numérico: $MAX_MIN" ;; esac
 [ "$MAX_MIN" -gt 0 ] || die "MAX_MIN debe ser > 0"
 case "$WITH_ASSET_PACK" in 0|1) ;; *) die "WITH_ASSET_PACK debe ser 0 o 1" ;; esac
+case "$CAPTURE_MODE" in auto|frida|mitm) ;; *) die "CAPTURE_MODE debe ser auto|frida|mitm" ;; esac
+for value in "$MITM_PORT" "$MITM_WAIT" "$FRIDA_WAIT"; do
+  case "$value" in ''|*[!0-9]*) die "valor no numérico: $value" ;; esac
+done
 
 cleanup() {
   set +e
   [ -n "$WATCH" ] && kill "$WATCH" >/dev/null 2>&1
   pkill -f "frida .*127.0.0.1:$PORT" 2>/dev/null
+  adb -s "$SER" shell settings put global http_proxy :0 >/dev/null 2>&1
+  adb -s "$SER" reverse --remove-all 2>/dev/null
   adb -s "$SER" forward --remove-all 2>/dev/null
   [ -n "$UUID" ] && gmsaas instances adbdisconnect "$UUID" >/dev/null 2>&1
   [ -n "$UUID" ] && gmsaas instances stop "$UUID" >/dev/null 2>&1
@@ -63,7 +78,10 @@ fetch_apks() {
   command -v gh >/dev/null || die "falta gh para descargar los APKs"
   [ -n "$repo" ] || die "faltan APKs en $APK_DIR y no hay APKS_REPO/GITHUB_REPOSITORY"
   echo "== descargando APKs desde $repo"
-  gh release download apks --repo "$repo" --pattern '*.apk' --dir "$APK_DIR"
+  gh release download apks --repo "$repo" --pattern base.apk --pattern 'split_*.apk' --dir "$APK_DIR" --clobber
+  if [ "$WITH_ASSET_PACK" = "1" ]; then
+    gh release download apks --repo "$repo" --pattern asset_pack.apk --dir "$APK_DIR" --clobber
+  fi
 }
 
 preflight() {
@@ -74,6 +92,9 @@ preflight() {
   command -v adb >/dev/null || die "falta adb"
   command -v frida >/dev/null || die "falta frida-tools"
   command -v xz >/dev/null || die "falta xz"
+  command -v mitmdump >/dev/null || die "falta mitmproxy"
+  command -v openssl >/dev/null || die "falta openssl"
+  command -v readelf >/dev/null || die "falta binutils/readelf"
   [ -f "$APK_DIR/base.apk" ] || fetch_apks
   for f in base.apk split_arm64.apk; do
     [ -f "$APK_DIR/$f" ] || die "falta $APK_DIR/$f"
@@ -193,15 +214,20 @@ run_frida() {
   sleep 4
   adb -s "$SER" forward tcp:44444 tcp:44444
   adb -s "$SER" shell am force-stop com.dts.freefireth
-  timeout 120 frida -H 127.0.0.1:44444 -f com.dts.freefireth -l "$HERE/ssl_capture.js" 2>&1 | tee "$LOGF"
+  timeout "$FRIDA_WAIT" frida -H 127.0.0.1:44444 -f com.dts.freefireth -l "$HERE/ssl_capture.js" 2>&1 | tee "$LOGF"
 }
 
 verdict() {
-  local a=0 r=0
+  local a=0 r=0 t=0
   grep -q '=== ARMADO ===' "$LOGF" 2>/dev/null && a=1
   grep -Eq '(^|[^A-Z])REQ([^A-Z]|$)' "$LOGF" 2>/dev/null && r=1
-  printf '{"stamp":"%s","armado":%s,"req":%s,"log":"%s"}\n' "$STAMP" "$a" "$r" "$LOGF" \
-    | tee "$OUT/verdict-$STAMP.json"
+  grep -q '^TOKEN' "$LOGF" 2>/dev/null && t=1
+  printf '{"stamp":"%s","armado":%s,"req":%s,"token":%s,"log":"%s"}\n' \
+    "$STAMP" "$a" "$r" "$t" "$LOGF" | tee "$OUT/verdict-$STAMP.json"
+  if [ "$t" -eq 1 ]; then
+    echo "RESULTADO: TOKEN-HECHO"
+    return 0
+  fi
   if [ "$a" -eq 1 ] && [ "$r" -eq 1 ]; then
     echo "RESULTADO: CAPTURA-HECHA"
     return 0
@@ -214,6 +240,53 @@ verdict() {
   return 20
 }
 
+probe_symbols() {
+  NSYM=0
+  if [ -f "$APK_DIR/split_arm64.apk" ]; then
+    bash "$HERE/probe_symbols.sh" "$APK_DIR/split_arm64.apk" "$OUT/ssl_hooks.json" || true
+    NSYM="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$OUT/ssl_hooks.json" 2>/dev/null || echo 0)"
+  fi
+  echo "== símbolos SSL encontrados: $NSYM"
+}
+
+capture() {
+  local mode="$CAPTURE_MODE"
+  if [ "$mode" = "auto" ]; then
+    if [ "$NSYM" -gt 0 ]; then mode=frida; else mode=mitm; fi
+  fi
+  echo "== modo: $mode"
+  if [ "$mode" = "frida" ]; then
+    if [ -f "$OUT/ssl_hooks.json" ]; then
+      adb -s "$SER" push "$OUT/ssl_hooks.json" /data/local/tmp/ssl_hooks.json >/dev/null 2>&1 || true
+    fi
+    set +e
+    run_frida
+    set -e
+    if grep -q '=== SIN-HOOKS' "$LOGF" 2>/dev/null && ! grep -q '^TOKEN' "$LOGF" 2>/dev/null; then
+      echo "== sin símbolos en ejecución, degradando a mitm"
+      set +e
+      SER="$SER" LOGF="$LOGF" MITM_PORT="$MITM_PORT" MITM_WAIT="$MITM_WAIT" bash "$HERE/mitm_capture.sh"
+      set -e
+    fi
+  else
+    set +e
+    SER="$SER" LOGF="$LOGF" MITM_PORT="$MITM_PORT" MITM_WAIT="$MITM_WAIT" bash "$HERE/mitm_capture.sh"
+    set -e
+  fi
+}
+
+extract_capture() {
+  [ -f "$LOGF" ] || return 0
+  set +e
+  python3 "$HERE/extract.py" "$LOGF" "$OUT/endpoint.json"
+  set -e
+  if [ "${CAPTURE_INGEST:-0}" = "1" ] && grep -q '^TOKEN' "$LOGF" 2>/dev/null; then
+    set +e
+    python3 "$HERE/pool_ingest.py" --endpoint "$OUT/endpoint.json"
+    set -e
+  fi
+}
+
 preflight
 start_instance
 gate
@@ -221,9 +294,9 @@ install_apk
 adb -s "$SER" shell monkey -p com.dts.freefireth -c android.intent.category.LAUNCHER 1 >/dev/null \
   || die "no arranca (instalación incompleta)"
 sleep 25
-set +e
-run_frida
-set -e
+probe_symbols
+capture
+extract_capture
 set +e
 verdict
 VRC=$?

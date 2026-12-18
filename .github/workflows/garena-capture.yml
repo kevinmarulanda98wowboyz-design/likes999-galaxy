@@ -25,6 +25,9 @@ jobs:
       WITH_ASSET_PACK: ${{ inputs.asset_pack || '0' }}
       FRIDA_VERSION: "17.32.1"
       FRIDA_TOOLS_VERSION: "14.13.2"
+      CAPTURE_MODE: auto
+      MITM_PORT: "8080"
+      FRIDA_WAIT: "300"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -33,8 +36,8 @@ jobs:
       - name: deps
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq adb xz-utils
-          pip install -q gmsaas==1.16.1 "frida==$FRIDA_VERSION" "frida-tools==$FRIDA_TOOLS_VERSION"
+          sudo apt-get install -y -qq adb xz-utils unzip binutils openssl
+          pip install -q gmsaas==1.16.1 "frida==$FRIDA_VERSION" "frida-tools==$FRIDA_TOOLS_VERSION" mitmproxy
       - name: apks
         run: |
           gh release download apks --repo "$APKS_REPO" \

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extrae requests/responses HTTP del cap.log de Frida.
+"""Extrae requests/responses HTTP y tokens del cap.log de Frida.
 
 Uso:
     python3 tools/garena/extract.py cap/cap-*.log cap/endpoint.json
@@ -16,6 +16,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 LINE = re.compile(r"\b(REQ|RES)\s+(\S+)\s+(\d+)(?:\s+\(truncado\))?\s+([0-9a-fA-F]+)\s*$")
+TOKEN_LINE = re.compile(
+    r"\bTOKEN\s+(REQ|RES)\s+(\S+)\s+(eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)"
+)
+BODY_JWT = re.compile(r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")
 REQUEST = re.compile(r"^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+(\S+)\s+HTTP/\d\.\d", re.I)
 RESPONSE = re.compile(r"^HTTP/\d\.\d\s+(\d{3})\b", re.I)
 
@@ -81,20 +85,37 @@ def parse_entry(direction: str, key: str, declared: int, raw: bytes) -> dict | N
     }
 
 
-def main() -> int:
-    if len(sys.argv) < 2:
+def harvest(blob: str) -> set[str]:
+    return {m.group(0) for m in BODY_JWT.finditer(blob)}
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) < 1:
         print("uso: extract.py <cap.log> [endpoint.json]", file=sys.stderr)
         return 2
-    sources = sorted(glob.glob(sys.argv[1]))
+    sources = sorted(glob.glob(args[0]))
     if not sources:
-        print(f"sin logs: {sys.argv[1]}", file=sys.stderr)
+        print(f"sin logs: {args[0]}", file=sys.stderr)
         return 1
-    target = Path(sys.argv[2] if len(sys.argv) > 2 else "cap/endpoint.json")
+    target = Path(args[1] if len(args) > 1 else "cap/endpoint.json")
     target.parent.mkdir(parents=True, exist_ok=True)
 
     entries = []
+    tokens: list[dict] = []
+    found: set[str] = set()
+
     for source in sources:
         for line in Path(source).read_text(errors="replace").splitlines():
+            match = TOKEN_LINE.search(line)
+            if match:
+                direction, key, value = match.groups()
+                tokens.append(
+                    {"direction": direction, "key": key, "token": value,
+                     "origin": "line", "source": source}
+                )
+                found.add(value)
+
             match = LINE.search(line)
             if not match:
                 continue
@@ -104,25 +125,42 @@ def main() -> int:
             except ValueError:
                 continue
             parsed = parse_entry(direction, key, int(declared), raw)
-            if parsed:
-                parsed["source"] = source
-                entries.append(parsed)
+            if not parsed:
+                continue
+            parsed["source"] = source
+            entries.append(parsed)
+
+            blob = parsed["body_text"] + "\n" + "\n".join(parsed["headers"].values())
+            for value in harvest(blob):
+                if value in found:
+                    continue
+                found.add(value)
+                tokens.append(
+                    {"direction": direction, "key": key, "token": value,
+                     "origin": "body", "source": source}
+                )
 
     bearers = sorted({entry["bearer"] for entry in entries if entry["bearer"]})
     urls = sorted({entry["url"] for entry in entries if entry["url"]})
     x_ga = [entry for entry in entries if entry["x_ga"]]
+    token_values = sorted(found)
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "sources": sources,
-        "requests": len([entry for entry in entries if entry["direction"] == "REQ"]),
-        "responses": len([entry for entry in entries if entry["direction"] == "RES"]),
+        "requests": len([e for e in entries if e["direction"] == "REQ"]),
+        "responses": len([e for e in entries if e["direction"] == "RES"]),
         "bearers": bearers,
+        "token_values": token_values,
+        "tokens": tokens,
         "urls": urls,
         "x_ga": x_ga,
         "entries": entries,
     }
     target.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"{target}: {len(entries)} mensajes, {len(bearers)} bearer(s), {len(urls)} URL(s)")
+    print(
+        f"{target}: {len(entries)} mensajes, {len(bearers)} bearer(s), "
+        f"{len(token_values)} token(s), {len(urls)} URL(s)"
+    )
     return 0
 
 

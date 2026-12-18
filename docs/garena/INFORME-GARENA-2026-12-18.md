@@ -843,3 +843,50 @@ malformados (`range.length` fuera de rango). El dump avanzó sólo hasta un
 `g_MetadataRegistration` (`nm -D`/`readelf -s` vacíos), así que no hay atajo
 por símbolos. El `CodeRegistration` que encuentra el buscador heurístico no es
 usable sobre este binario protegido.
+
+## 19. Probe 1: ANO SDK vs. stub del empaquetador (2026-12-18)
+
+`libanort.so` no exporta símbolos útiles:
+
+```text
+$ aarch64-linux-gnu-nm -D --defined-only /root/ff/libanort.so | grep -iE 'sign|hmac|ano'
+(sin salida)
+```
+
+Tampoco tiene `init_proc`; su `.init_array` está a cero. El SDK ANO real es
+`libanogs.so`:
+
+```text
+AnoSDKInit
+AnoSDKOnRecvData
+AnoSDKOnRecvSignature
+AnoSDKIoctl
+AnoSDKSetUserInfo
+JNI_OnLoad
+```
+
+Pero `AnoSDKOnRecvSignature` **no es prueba de un firmador**: el nombre es
+`OnRecv`, no `OnSend`/`Sign`; no hay `hmac` ni `AnoSDKSign*`; sus únicas
+importaciones relacionadas son `memcmp`, `strcmp` y `signal`; strings no
+muestran `X-GA`/`hmac`/`salt` (sí `CertMD5` y `key=%s|allow=%d`). El cuerpo
+está ofuscado, así que no se puede descartar criptografía inline, pero el
+probe **no confirma** que ANO firme el header.
+
+El hallazgo más importante está en `libil2cpp.so`: **no tiene `.init_array`**.
+Tiene un `DT_INIT` en `0xb1ca42c` dentro de un segmento extra del empaquetador,
+y sus strings incluyen:
+
+```text
+stub_decrypt_elf
+libunpacker_16k_align.so
+libanort.so
+ELF_HOOK_BRIDGE_LoadMetadataFile
+ELF_HOOK_BRIDGE_InitializeRuntimeMetadata
+ELF_HOOK_BRIDGE_il2cpp_init
+```
+
+Eso explica el fallo del dumper: el punto de entrada visible es el stub que
+descifra el ELF en memoria, no el `il2cpp_init` real. El Probe 2 (leer
+`.init_array` y sacar dos globals) no aplica a este binario; primero hay que
+desempaquetar `libil2cpp.so` o emular `stub_decrypt_elf`. `libanort.so` no es
+el firmador; es parte del cargador/empaquetador.

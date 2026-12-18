@@ -185,10 +185,6 @@ function GarenaPoolCard() {
         setError("Esa cuenta ya pertenece a otro usuario de GRIID.");
         return;
       }
-      if (preflight && preflight.verdict !== "ok") {
-        setError("No se pudo validar la identidad de la cuenta. Revisa el enlace e inténtalo otra vez.");
-        return;
-      }
       const result = await api.garenaPoolLink(
         value,
         alias.trim(),

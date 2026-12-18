@@ -741,6 +741,12 @@ def link_preflight(
     raw = str(body.url or "").strip()
     eat = garena_link._extract_eat(raw)
     if not eat:
+        identity = garena_link.callback_identity(raw)
+        if identity.startswith(("code:", "facebook:")):
+            # El flujo pagostore devuelve un ``code``, no un EAT. El preflight
+            # no puede canjearlo sin gastarlo; la validación real la hace
+            # /link/sso y devuelve el error concreto.
+            return {"verdict": "ok", "detail": "code_pending", "uid": "", "account_id": ""}
         return {"verdict": "parse_failed", "detail": "eat_ausente"}
     try:
         token = garena_link._support_token(eat)

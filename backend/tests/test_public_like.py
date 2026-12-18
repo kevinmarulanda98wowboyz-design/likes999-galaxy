@@ -752,7 +752,7 @@ def test_sso_link_replays_the_first_result_without_second_garena_call(
 
     monkeypatch.setattr(api_public_like.garena_link, "link_from_callback", _link_once)
     monkeypatch.setattr(
-        api_public_like.garena_link, "profile_meta", lambda value: (10, "SAC")
+        api_public_like.garena_link, "verify_session", lambda value: (10, "SAC")
     )
     callback = "https://x/?eat=" + "a" * 64
     headers = {"X-CSRF-Token": account["csrf"]}

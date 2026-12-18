@@ -126,9 +126,7 @@ function GarenaPoolCard() {
     };
   }, [receipt?.order.order_id, receipt?.status?.estado]);
 
-  const linked = Boolean(data?.vinculado);
   const providerReady = Boolean(data?.provider_ready);
-  const canSend = linked || providerReady;
   const maxPerTarget = Math.max(providerReady ? 1 : 0, data?.capacidad_objetivo ?? 0);
   const cost = Math.max(0, data?.cost ?? 0);
   const balance = Math.max(0, data?.balance ?? 0);
@@ -137,6 +135,8 @@ function GarenaPoolCard() {
     0,
     data?.cuentas_usuario_activas ?? data?.cuentas_activas ?? data?.cuentas ?? 0
   );
+  const linked = activeAccounts > 0;
+  const canSend = linked || providerReady;
   const availableForTarget = Math.max(
     providerReady ? 1 : 0,
     Math.max(0, Math.min(maxPerTarget, activeAccounts))

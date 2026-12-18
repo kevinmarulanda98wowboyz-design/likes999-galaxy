@@ -97,6 +97,7 @@ LOGIN_IV = b"6oyZDr22E3ychjM%"
 CLASSIC_RELEASES = ("OB56",)
 
 OB56_RELEASE = "OB56"
+OB56_UA = "Dalvik/2.1.0 (Linux; U; Android 13; CPH2095 Build/RKQ1.211119.001)"
 OB56_VERSION = "1.135.1"
 OB56_VERSION_CODE = "2019121489"
 OB56_UNITY = "2018.4.11f1"
@@ -308,6 +309,11 @@ def decrypt_error_body(raw: bytes) -> str:
     plain = _protobuf_text(data)
     if plain:
         return plain
+    # OB55+ enmarca la respuesta con 64 bytes de estado antes del protobuf.
+    if len(data) > 64:
+        framed = _protobuf_text(data[64:])
+        if framed:
+            return framed
     keys: list[tuple[bytes, bytes]] = [(LOGIN_KEY, LOGIN_IV)]
     main_key, main_iv = cipher.main_key(), cipher.main_iv()
     if main_key and main_iv:

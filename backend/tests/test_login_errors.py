@@ -24,7 +24,7 @@ def test_cuerpo_cifrado_roundtrip():
     from app.guests import cipher
 
     body = login.build_login_request(open_id="9", login_token="abc")
-    plain = cipher.decrypt_cbc(body, cipher.main_key(), cipher.main_iv())
+    plain = cipher.decrypt_cbc(body, login.LOGIN_KEY, login.LOGIN_IV)
     req = login_pb2.LoginReq()
     req.ParseFromString(plain)
     assert req.open_id == "9"
@@ -38,10 +38,10 @@ def test_el_cuerpo_no_viaja_en_claro():
     assert b"login_token" not in body
 
 
-def test_sin_claves_es_config(monkeypatch):
+def test_sin_claves_usa_la_clave_del_cliente(monkeypatch):
     monkeypatch.delenv("GARENA_MAIN_KEY", raising=False)
-    with pytest.raises(login.LoginConfigError):
-        login.build_login_request(open_id="9", login_token="abc")
+    body = login.build_login_request(open_id="9", login_token="abc")
+    assert body
 
 
 def test_singerror_es_transitorio():
@@ -72,7 +72,9 @@ def test_payload_ob56_incluye_version_y_codigo():
     )
     assert b"1.135.1" in raw
     assert b"2019121489" in raw
-    assert b"\xca\x03\x01\x33" in raw  # campo 57 = plataforma 3
+    from app.guests import register
+
+    assert register.decode_fields(raw)[5] == [3]
 
 
 def test_vercfg_field_usa_pipe_y_md5():

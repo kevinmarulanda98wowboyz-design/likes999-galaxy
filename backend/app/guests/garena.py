@@ -573,6 +573,7 @@ class GarenaClient:
 
         type_value = str(open_id_type or login.PLATFORM_VALUE)
         platform_value = str(platform_type or type_value)
+        full_body = b""
         if ob56:
             # GET libre: el contrato de ver.php alimenta los campos 106/107 y
             # X-GA-SV. Con transporte inyectado (tests) no se abre red.
@@ -596,7 +597,7 @@ class GarenaClient:
                     or login.OB56_RELEASE
                 )
                 ob56_host = ob56_host or vercfg["server_url"]
-            body = login.build_login_request_ob56(
+            full_body = login.build_login_request_ob56(
                 open_id=open_id,
                 login_token=login_token,
                 open_id_type=type_value,
@@ -611,30 +612,35 @@ class GarenaClient:
                 client_version_code=ob56_version_code,
                 client_using=client_using,
             )
+            # El cliente Android de referencia usa el LoginReq mínimo de cuatro
+            # campos; el payload grande se conserva como variante de diagnóstico.
+            body = login.build_login_request(
+                open_id=open_id,
+                login_token=login_token,
+                open_id_type=type_value,
+                platform_type=platform_value,
+                include_platform_marker=False,
+            )
             host = (ob56_host or login.ob56_host(region)).rstrip("/")
             url = f"{host}/MajorLogin"
             method = "POST"
             headers = {
                 "Host": host.split("://", 1)[-1],
                 "Accept": "*/*",
-                "Accept-Encoding": "deflate, gzip",
-                "Authorization": "Bearer",
-                "Content-Type": (
-                    "application/x-www-form-urlencoded"
-                    if release_version == "OB55"
-                    else "application/octet-stream"
-                ),
+                "Accept-Encoding": "gzip",
+                "Content-Type": "application/octet-stream",
                 "ReleaseVersion": release_version or login.OB56_RELEASE,
-                "User-Agent": (
-                    f"UnityPlayer/{login.OB56_UNITY} "
-                    "(UnityWebRequest/1.0, libcurl/8.5.0-DEV)"
-                ),
+                "User-Agent": login.OB56_UA,
                 "X-GA": "v1 1",
                 # X-GA-SV es el timestamp Unix actual, no la firma.
                 "X-GA-SV": str(int(time.time())),
-                "X-GA-RV": release_version or login.OB56_RELEASE,
+                "Expect": "100-continue",
+                "Keep-Alive": "timeout=5",
+                "Connection": "keep-alive",
                 "X-Unity-Version": login.OB56_UNITY,
             }
+            if login_token:
+                headers["Authorization"] = f"Bearer {login_token}"
         else:
             try:
                 ep = endpoint("login", path=self._path)
@@ -656,25 +662,31 @@ class GarenaClient:
                 "Accept": "*/*",
                 "Accept-Encoding": "gzip",
                 "Content-Type": "application/octet-stream",
-                "Authorization": "Bearer",
-                "ReleaseVersion": ob56_version or "OB54",
-                "User-Agent": (
-                    "Dalvik/2.1.0 (Linux; U; Android 13; "
-                    "A063 Build/TKQ1.221220.001)"
-                ),
+                "ReleaseVersion": release_version or ob56_version or "OB55",
+                "User-Agent": login.OB56_UA,
                 "X-GA": "v1 1",
                 "X-GA-SV": str(int(time.time())),
+                "Expect": "100-continue",
+                "Keep-Alive": "timeout=5",
+                "Connection": "keep-alive",
                 "X-Unity-Version": "2018.4.11f1",
             }
+            if login_token:
+                headers["Authorization"] = f"Bearer {login_token}"
 
         import httpx
 
+        bodies = [body]
+        if full_body and full_body != body:
+            bodies.append(full_body)
+        body_index = 0
         attempt = 0
         while True:
+            current_body = bodies[body_index]
             try:
                 with httpx.Client(**self._client_kwargs()) as client:
                     response = client.request(
-                        method, url, headers=headers, content=body
+                        method, url, headers=headers, content=current_body
                     )
             except (httpx.TimeoutException, httpx.TransportError) as exc:
                 if attempt < self._retries:
@@ -705,6 +717,14 @@ class GarenaClient:
                 if attempt < self._retries:
                     attempt += 1
                     time.sleep(0.05 * attempt)
+                    continue
+                if body_index == 0:
+                    bodies.append(b"\x00" * 64 + body)
+                    if len(raw) >= 64:
+                        bodies.append(raw[:64] + body)
+                if body_index + 1 < len(bodies):
+                    body_index += 1
+                    attempt = 0
                     continue
                 detail = login.decrypt_error_body(raw)
                 suffix = f": {detail}" if detail else ""

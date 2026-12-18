@@ -1,0 +1,553 @@
+# Informe técnico — vinculación Garena / Free Fire en GRIID 2.0
+
+Fecha: 2026-12-18  
+Repo: `kevinmarulanda98wowboyz-design/likes999-galaxy`  
+Producción: `griid.online` · VPS `64.225.121.178` · `/srv/likes999-galaxy`  
+Contenedor: `likes999-backend`  
+Revisión viva al cierre de este informe: **`4e0ed5d`**
+
+---
+
+## 1. Resumen ejecutivo
+
+La vinculación **todavía no funciona de extremo a extremo**. Lo que ya está resuelto:
+
+- El flujo SSO ya llega a la pantalla de Garena y el botón de Facebook abre Facebook.
+- El `code` de OAuth se puede canjear correctamente.
+- El backend ya construye el `MajorLogin` de OB56 con el contrato actualizado.
+- El error de pagostore que enviaba el `code` al relay equivocado quedó corregido.
+- La tarjeta de potenciar ya distingue cuentas activas del respaldo LimiteLike.
+
+El bloqueo actual es **MajorLogin**:
+
+- OB56 responde **HTTP 500** con un cuerpo cifrado de **65 bytes**.
+- El texto descifrado corresponde a un rechazo de protección/anti-bot, no a “cuenta inválida”.
+- OB55 responde **HTTP 503** en los hosts probados.
+- `version.common.redflamenco.com/live/ver.php` responde **500**, por lo que el contrato dinámico de versión no está disponible.
+
+Además, las cuentas del pool **siguen en la base**, pero sus JWT ya caducaron. No tienen `refresh_token` ni contraseña guardada, así que el motor no puede renovarlas solo. Por eso la tarjeta muestra 0 cuentas activas y aparece el respaldo LimiteLike.
+
+Conclusión: **no es un problema de la cuenta del usuario**. Es un problema de contrato/versión/protección del login de juego de Garena y de cuentas de pool sin credencial renovable.
+
+---
+
+## 2. Estado actual de producción
+
+Verificado en `https://griid.online/health`:
+
+```json
+{"status":"ok","app":"GRIID","version":"0.6.0","revision":"4e0ed5d","provider":"native"}
+```
+
+Rutas relevantes:
+
+| Ruta | Estado actual |
+|---|---|
+| `GET /sso/start` | 302 a Garena usando callback web de pagostore |
+| `GET /sso/start?flow=pagostore` | Igual: callback web, sin abrir Free Fire |
+| `GET /sso/start?flow=app` | 302 usando `gop100067://auth/` |
+| `POST /api/v1/public/like/link/preflight` | 200 si hay sesión GRIID |
+| `POST /api/v1/public/like/link/sso` | 502 `major_login_500` cuando MajorLogin falla |
+| `GET /api/v1/public/like/pool/status` | 200, pero `cuentas_activas: 0` si los JWT caducaron |
+
+La pantalla de Garena carga correctamente (`auth.garena.com/universal/oauth`) y muestra Facebook, Google, Garena, etc. El botón de Facebook llega al login de Facebook.
+
+---
+
+## 3. Flujo actual de vinculación
+
+### 3.1 Inicio SSO
+
+`GET /sso/start` crea una URL de autorización de Garena:
+
+```text
+https://auth.garena.com/universal/oauth
+  ?platform=4
+  &all_platforms=1
+  &client_id=100067
+  &redirect_uri=<callback>
+  &response_type=code
+  &locale=en-SG
+  &scope=get_friends_info get_user_info get_friends payment send_request
+```
+
+El callback por defecto ahora es el web de pagostore:
+
+```text
+https://api.ff.garena.co.id/auth/auth/callback_n
+  ?site=https://api-recompensas-br.pagostore.com/oauth/callback_redirect1/
+```
+
+Con `?flow=app` se conserva el esquema registrado:
+
+```text
+gop100067://auth/
+```
+
+El esquema `gop100067://` es el que provoca el diálogo “Abrir Free Fire”. Si el navegador marcó “Siempre”, deja de preguntar y puede quedar una pantalla en blanco. Por eso el flujo por defecto pasó a web.
+
+### 3.2 Canje del callback
+
+`garena_link.link_from_callback(raw)`:
+
+1. Detecta errores OAuth (`access_denied`, etc.).
+2. Extrae un EAT si el callback ya lo trae.
+3. Si es callback de pagostore, usa `PAGOSTORE_REDIRECT` y canjea el `code` directo contra:
+   ```text
+   https://100067.connect.garena.com/oauth/token
+   ```
+4. Si es callback de discountstore, intenta primero su relay de EAT.
+5. Con `access_token` + `open_id`, llama a `_login_with_token`.
+6. `_login_with_token` llama a `_major_login`.
+7. Si MajorLogin devuelve JWT, `verify_session` valida el perfil y se guarda en el vault.
+
+### 3.3 Payload de MajorLogin OB56
+
+Implementado en `backend/app/guests/login.py`:
+
+- Campos 3, 4, 5, 7, 8, 9, 11–30, 42, 57, 60–107 y 102.
+- Campo 106:
+  ```text
+  cdn_url|abhotupdate_cdn_url|md5(gamevar)
+  ```
+- Campo 107:
+  ```text
+  vercfg_sign
+  ```
+- Campo 57: hash MD5 de 32 hex del `device_id`.
+- Campo 20: IP regional de la cuenta, no la IP del VPS.
+- Campo 99/100: plataforma.
+- Campo 102: bloque `security_info`.
+
+Headers actuales de OB56:
+
+```text
+Host: loginbp.ggblueshark.com
+Accept: */*
+Accept-Encoding: deflate, gzip
+Authorization: Bearer
+Content-Type: application/octet-stream
+ReleaseVersion: OB56
+User-Agent: UnityPlayer/2018.4.11f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)
+X-GA: v1 1
+X-GA-SV: <timestamp Unix actual>
+X-GA-RV: OB56
+X-Unity-Version: 2018.4.11f1
+```
+
+Puntos importantes:
+
+- `X-GA-SV` **no** es `"1"` ni la firma. Debe ser un timestamp Unix fresco. Un valor fijo produce `SignError1`.
+- `Authorization: Bearer` va **sin espacio final**; `httpx` rechaza `"Bearer "` con `Illegal header value`.
+- `X-GA-RV` se agregó con el release (`OB56`).
+- El `Content-Type` debe ser `application/octet-stream` para OB56; `application/x-www-form-urlencoded` se conserva para OB55.
+
+---
+
+## 4. APK descompilada / análisis IL2CPP
+
+### 4.1 Artefactos disponibles
+
+En `/tmp/ffapk`:
+
+| Archivo | Tamaño |
+|---|---:|
+| `base.apk` | 14.8 MB |
+| `split_config.arm64_v8a.apk` | 84.8 MB |
+| `split_asset.apk` | 340.7 MB |
+| `libil2cpp.so` | 181.3 MB |
+| `global-metadata.dat` | 45.8 MB |
+| `meta.strings` | 12.8 MB |
+
+Herramienta de dump:
+
+```text
+/tmp/ildsrc/Il2CppDumper
+```
+
+Se trabajó con el binario y el código de Il2CppDumper. El `dump.cs` generado no quedó versionado en el repo; los artefactos de entrada sí están en `/tmp/ffapk`.
+
+### 4.2 Hallazgos del dump
+
+Según el análisis de `Assembly-CSharp.dll`/IL2CPP:
+
+- `VerInfoIntegrity.BuildRaw` en `0x87132A8`.
+- `BuildRaw` concatena cinco valores sin separador:
+  ```text
+  cdn_url + abhotupdate_cdn_url + gamevar + vercfg_sign + md5hex(gamevar)
+  ```
+- Strings relevantes:
+  - `X-GA`
+  - `X-GA-RV`
+  - `X-GA-SV`
+  - `ReleaseVersion`
+- Métodos/ramas observadas:
+  - `Has`
+  - `Not`
+  - `IsPatched`
+  - `Circle`
+
+### 4.3 Contradicción importante: campo 106
+
+El dump sugiere `BuildRaw`, pero el contrato que usan implementaciones vivas del cliente para el campo 106 es:
+
+```text
+cdn_url|abhotupdate_cdn_url|md5(gamevar)
+```
+
+Por eso el código actual:
+
+- usa `build_vercfg_field()` para el campo 106;
+- conserva `build_vercfg_raw()` **solo como diagnóstico**;
+- no usa `BuildRaw` en producción.
+
+Esto fue un cambio de hipótesis: la concatenación sin separadores no fue suficiente para pasar el gate. Falta confirmar con una captura real del cliente si el campo 106 definitivo es el pipe o si `BuildRaw` se usa en otro campo/versión.
+
+---
+
+## 5. Hallazgos de las pruebas en vivo
+
+### 5.1 OAuth
+
+- `dump_from_callback` canjeó correctamente un `code` real de pagostore.
+- Devolvió `dump_ok`, `body_pb` y `payload_hex`.
+- Eso demuestra que el `code` era válido y que el canje OAuth funciona.
+- El `code` es de **un solo uso**. Después de usarlo con `dump_from_callback`, `link_from_callback` devolvió `invalid_grant`.
+- Regla operativa: **no usar `dump_from_callback` con un code que se vaya a vincular**. Para vincular, llamar `link_from_callback` directamente una sola vez.
+
+### 5.2 MajorLogin
+
+Resultados de sondas:
+
+| Host/variante | Resultado |
+|---|---|
+| `loginbp.ggblueshark.com` OB56 | HTTP 500, cuerpo cifrado 65 bytes |
+| `loginbp.ggblueshark.com` OB55 | HTTP 503 |
+| `loginbp.ppmainecoonghj.com` | HTTP 503 |
+| `clientbp.*` | HTTP 503 |
+| `version.common.redflamenco.com/live/ver.php` | HTTP 500 |
+| `MajorLogin` con guest recién creado | 500 / 65 bytes |
+| `MajorLogin` con cuenta existente (`sebas`) | 500 / 65 bytes |
+| `MajorLogin` OB55 y OB56, US y SAC | 500 / 65 bytes |
+
+El cuerpo de 65 bytes se descifra como rechazo de protección (“Protection Bypass”), no como error de credenciales. No es específico de una cuenta.
+
+### 5.3 Error de pagostore corregido
+
+Antes de `cf45e45`, el log mostraba:
+
+```text
+POST /api/v1/public/like/link/preflight 200
+SSO discountstore status=400 eat=False len=28
+SSO link failed stage=sso_missing: invalid_request
+POST /api/v1/public/like/link/sso 422
+```
+
+Causa: se enviaba el `code` de pagostore al relay de discountstore. Ese relay solo conoce sus propios callbacks y respondía `invalid_request`; además podía invalidar el código antes del canje directo.
+
+Corrección: para callbacks de pagostore se omite discountstore y se canjea directo con `PAGOSTORE_REDIRECT`.
+
+### 5.4 Por qué aparece el mensaje actual
+
+El mensaje:
+
+> Garena confirmó la caída del login de juego (HTTP 5xx). No es tu cuenta: pega un JWT ya emitido o usa el respaldo LimiteLike.
+
+Viene del código `major_login_500` de `api_public_like.py`. Se dispara cuando `link_from_callback` no obtiene JWT después de todos los intentos de MajorLogin. El HTTP interno es 502. Es correcto como diagnóstico: Garena está devolviendo 5xx en el login de juego.
+
+---
+
+## 6. Cambios realizados
+
+Commits recientes relevantes:
+
+| Commit | Cambio |
+|---|---|
+| `42dda81` | Primer intento con `BuildRaw` y `X-GA-SV=1` |
+| `0476a33` | `X-GA-SV` timestamp, campo 106 con pipe, `X-GA-RV` |
+| `1ff3f60` | Corregir `Authorization: Bearer` para `httpx` |
+| `cf45e45` | Omitir discountstore en callbacks de pagostore |
+| `601a4a9` | SSO web por defecto y conteo de activas por usuario |
+| `4e0ed5d` | No marcar como vinculado solo por el respaldo LimiteLike |
+
+También se actualizaron tests de:
+
+- headers (`X-GA-SV`, `Authorization`);
+- canje de callback de pagostore;
+- relay de discountstore;
+- `sso/start` por defecto;
+- conteo de cuentas activas.
+
+---
+
+## 7. Pruebas ejecutadas
+
+### 7.1 Backend
+
+Resultados actuales de los subconjuntos relevantes:
+
+| Suite | Resultado |
+|---|---|
+| `backend/tests/test_garena_link.py` | 27 passed |
+| `backend/tests/test_major_login_status.py` | 16 passed |
+| `backend/tests/test_public_like.py` | 38 passed |
+| `backend/tests/test_login_errors.py` | 13 passed, 4 failed |
+
+Los 4 fallos de `test_login_errors.py` son tests viejos/desalineados con el código actual:
+
+1. `test_cuerpo_cifrado_roundtrip`: depende del estado de claves/caché del módulo.
+2. `test_sin_claves_es_config`: el módulo ya cargó una clave antes del test.
+3. `test_payload_ob56_incluye_version_y_codigo`: espera el campo 57 con plataforma, pero el código usa el hash del cliente.
+4. `test_major_login_reintenta_ob56_tras_gate_de_version`: espera el kwarg `ob56`, que ya no se pasa igual.
+
+No son fallos del flujo nuevo de SSO, pero hay que actualizarlos para que la suite completa sea confiable.
+
+### 7.2 Frontend
+
+`npm --prefix frontend run build` terminó correctamente con Vite.
+
+### 7.3 Producción
+
+- `/health` 200 con revisión `4e0ed5d`.
+- `/sso/start` 302 a Garena con callback web.
+- Pantalla de Garena 200 y botón de Facebook funcional.
+- Facebook llega al login de Facebook.
+- No hay evidencia de un link exitoso con JWT emitido después de los cambios.
+
+---
+
+## 8. Estado real del pool de cuentas
+
+Base: `/data/wire/user_creds.db` (SQLite cifrado con el vault).
+
+Estado observado:
+
+- 11 cuentas totales.
+- 7 con `status=activo`, pero **todas con JWT vencido**.
+- 4 con `status=needs_relink` y `last_error=auth_401`.
+- `cuentas_activas=0`.
+- `capacidad=0`.
+- `provider_ready=true` porque hay un code de LimiteLike cargado.
+
+Cuentas con `status=activo` pero JWT vencido:
+
+| Alias | UID | Región | JWT exp |
+|---|---|---|---|
+| Likesff01 | 8587184740 | US | vencido |
+| Likesff1 | 19420719794 | US | vencido |
+| Niyiret | 9873652798 | US | vencido |
+| Likesff1 | 19391347635 | US | vencido |
+| Likesuriel | 18801655551 | US | vencido |
+| Uriellike | 5286739561 | US | vencido |
+| sebas | 14184728652 | US | vencido |
+
+Cuentas `needs_relink`:
+
+- Jova22
+- Boyka
+- 11312718670
+- Jhaniel
+
+### Por qué no se renuevan solas
+
+`renew_due()` solo renueva si hay:
+
+- `refresh_token`, o
+- contraseña guardada.
+
+En estas cuentas:
+
+- `refresh_token` está vacío.
+- `password_enc` es `NULL`.
+
+Por eso el motor no puede renovar el JWT y `capacity()` las excluye. No están borradas; están vencidas.
+
+### Por qué aparece LimiteLike
+
+`provider_ready()` devuelve `true` si hay un code de LimiteLike cargado. La tarjeta mostraba ese respaldo como si fuera una vinculación. Ya se corrigió para que:
+
+- “Cuentas activas” use el conteo del usuario;
+- el respaldo no marque la tarjeta como “vinculada”;
+- se muestre “No hay cuentas Garena activas” cuando corresponde.
+
+---
+
+## 9. Qué falta para que vuelva a vincular como antes
+
+### P0 — Resolver MajorLogin OB56
+
+Es el bloqueo principal. Sin JWT no hay cuenta activa, aunque el OAuth funcione.
+
+Trabajo pendiente:
+
+1. Obtener una **captura real** de un `MajorLogin` exitoso del cliente/APK:
+   - headers completos;
+   - body protobuf completo;
+   - versión, release y firma;
+   - respuesta 200 y JWT.
+2. Comparar esa captura con el request actual:
+   - campo 106 y 107;
+   - campo 57;
+   - campos 99/100;
+   - campo 102;
+   - `X-GA-SV`, `X-GA-RV`, `ReleaseVersion`;
+   - IP/región.
+3. Confirmar si el campo 106 definitivo es `cdn|ABHotUpdates|md5(gamevar)` o `BuildRaw`.
+4. Confirmar el contrato real de `ver.php`; hoy responde 500. Mientras tanto se usa el fallback estático, que puede estar obsoleto.
+5. Confirmar si el 500/65 bytes es DataDome/protección, versión o firma. No asumir que es “cuenta inválida”.
+6. Probar con un `code` OAuth fresco y una cuenta real; no usar `dump_from_callback` antes de `link_from_callback`.
+
+### P1 — Revincular las cuentas del pool
+
+Cada cuenta necesita un code nuevo. El flujo recomendado:
+
+```text
+https://griid.online/sso/start?flow=pagostore
+```
+
+Luego pegar la URL con `code=...` en la tarjeta, una sola vez.
+
+Si se usa el flujo `?flow=app`, el navegador puede ofrecer “Abrir Free Fire”; no abrirlo. Si ya se marcó “Siempre”, usar el flujo web o un navegador/incógnito.
+
+### P2 — Renovación automática
+
+Cuando el canje OAuth devuelva `refresh_token`, guardarlo y usarlo en `refresh_session`. Hoy las cuentas SSO no tienen refresh token y mueren a las ~24 h.
+
+### P3 — Validación end-to-end
+
+Después de un link exitoso, verificar:
+
+- JWT emitido;
+- `verify_session` 200;
+- UID/nivel/región;
+- `status=activo`, `state=active`;
+- `jwt_exp` futuro;
+- `capacity()` > 0;
+- envío real de un like.
+
+### P4 — Tests
+
+Actualizar los 4 tests viejos de `test_login_errors.py` para que la suite completa no dé falsos negativos.
+
+---
+
+## 10. Handoff para Venice AI
+
+### Diagnóstico que debe asumir
+
+- OAuth y canje del `code`: funcionan.
+- SSO web: funciona.
+- `MajorLogin` OB56: falla con 500/65 bytes.
+- No es un problema de una cuenta concreta.
+- El pool está vencido, no borrado.
+- LimiteLike es solo respaldo; no arregla MajorLogin.
+
+### Preguntas técnicas que debe responder
+
+1. ¿Qué request exacto envía el cliente OB56 que sí obtiene JWT?
+2. ¿Cuál es el contrato vigente de `ver.php` y por qué devuelve 500?
+3. ¿El campo 106 es pipe o `BuildRaw`?
+4. ¿Qué header/attestation falta para evitar “Protection Bypass”?
+5. ¿El `X-GA-SV` debe ser timestamp del servidor, del cliente o de un reloj sincronizado?
+6. ¿Qué versión/release acepta el host hoy?
+7. ¿El canje OAuth devuelve `refresh_token`? Si sí, guardarlo.
+
+### Regla de oro
+
+No consumir el `code` con herramientas de diagnóstico. Un `code` = un intento de link. Si se usa `dump_from_callback`, ya no se puede usar para vincular.
+
+---
+
+## 11. Comandos útiles
+
+Ver estado de producción:
+
+```bash
+curl -sS https://griid.online/health
+```
+
+Ver redirección SSO web:
+
+```bash
+curl -sS -D - -o /dev/null https://griid.online/sso/start
+```
+
+Probar suites relevantes:
+
+```bash
+python3 -m pytest backend/tests/test_garena_link.py -q
+python3 -m pytest backend/tests/test_major_login_status.py -q
+python3 -m pytest backend/tests/test_public_like.py -q
+```
+
+Consultar estado del pool sin exponer tokens:
+
+```bash
+docker exec -i likes999-backend python - <<'PY'
+from app.api_public_like import pool_status
+# requiere un objeto auth con user.id
+PY
+```
+
+---
+
+## 12. Conclusión
+
+La parte de OAuth, callback web, canje de code y contrato de payload ya está mucho más cerca. El bloqueo real sigue siendo **MajorLogin OB56**, y sin una captura exitosa del cliente o el contrato vigente de versión/firma no se puede garantizar el link.
+
+Las cuentas del pool no se perdieron: están vencidas. Para que el motor vuelva a usarlas hay que revincularlas y, si Garena devuelve refresh token, implementar su rotación para que no vuelvan a caducar cada día.
+
+---
+
+## 13. Verificación final del 2026-12-18 (post-informe)
+
+### Lo que quedó confirmado
+
+- `ver.php` **sí responde 200** si se envían los parámetros completos:
+  `version`, `lang`, `device`, `channel`, `appstore`, `region` y `app_id`.
+  La consulta sin parámetros devuelve 500; no es una caída del contrato.
+- El contrato vigente devuelve `server_url=https://loginbp.ppmainecoonghj.com/`,
+  `remote_version=1.135.4`, `latest_release_version=OB56` y `vercfg_sign`
+  rotativo. El código de link ya usa la firma y el host vivos, no sólo la
+  constante local.
+- El host de MajorLogin responde `HTTP 500` con `content-type: text/plain`,
+  `x-ga-rv: 1` y un cuerpo de **65 bytes**: 64 bytes de marco + `\n`.
+- El mismo 500 aparece con:
+  - `ReleaseVersion` OB54/OB55/OB56;
+  - `X-GA-RV` ausente, `1`, `OB56` o `1.135.4`;
+  - `X-GA-SV` con hora actual y hora del servidor;
+  - `Authorization` presente y ausente;
+  - headers de referencia (Dalvik, `X-Unity-Version`, `X-GA: v1 1`);
+  - `Expect`, `Keep-Alive`, `Accept-Encoding: gzip` presentes y ausentes;
+  - payload mínimo de 4 campos, payload completo de OB56, prefijo de 64 ceros,
+    prefijo del marco de error y SHA-512 del `BuildRaw`;
+  - cuentas guest nuevas y las cuentas públicas de referencia (`AMERICAS`,
+    `GLOBAL`).
+- El cuerpo de error no se descifra con `LOGIN_KEY/IV` ni con
+  `GARENA_MAIN_KEY/IV` en AES-CBC/ECB. No se debe presentar ese marco como
+  “Protection Bypass” confirmado: es una hipótesis.
+- `griid.online` sigue en `revision=4e0ed5d` hasta desplegar este cambio.
+
+### Cambios de código de esta pasada
+
+- `garena_link._ob56_config()` usa `vercfg_sign` y `server_url` devueltos por
+  `ver.php`; antes sólo actualizaba `remote_version`.
+- El device_id se mantiene estable entre reintentos; cambiarlo por intento
+  producía una sesión nueva y podía empeorar el 500.
+- `_major_login()` deja de reintentar el marcador clásico cuando Garena
+  responde `BR_LOGIN_VERSION_NOT_ALLOW`; pasa directo a OB56.
+- Tests de `test_login_errors.py` alineados con la clave del cliente y el
+  campo 5 del payload OB56. Suite relevante: **94 passed**.
+
+### Lo que falta para cerrar T4/T6
+
+1. Obtener una captura real de un MajorLogin OB56 exitoso (dispositivo propio,
+   cuenta propia y cliente oficial) o el contrato de attestation/frame.
+2. Confirmar si los 64 bytes del request son `BuildRaw`, un hash o un frame
+   nativo; el dump actual no permite afirmarlo.
+3. Repetir el link end-to-end y verificar JWT, `verify_session`, `status=activo`
+   y `capacity()>0`.
+
+Mientras Garena mantenga el 500 uniforme, ningún cambio de payload local puede
+demostrarse como arreglo. El respaldo LimiteLike sigue siendo la única vía
+operativa, y no se debe marcar una cuenta como vinculada sólo por el respaldo.

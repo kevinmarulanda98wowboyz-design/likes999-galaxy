@@ -334,19 +334,23 @@ def _ob56_config(region: str) -> dict:
         if isinstance(payload, dict):
             sign = str(payload.get("vercfg_sign") or "").strip()
             version = str(payload.get("remote_version") or "").strip()
-            # ver.php devuelve hosts de otros clientes (ppmainecoonghj);
-            # MajorLogin de Free Fire vive en loginbp.ggblueshark.com.
-            # ver.php devuelve firmas de regiones distintas de forma
-            # intermitente; la constante local es la estable.
+            server_url = str(payload.get("server_url") or "").strip().rstrip("/")
             logger.warning(
-                "SSO vercfg region=%s remote_sign=%s local_sign=%s version=%s",
+                "SSO vercfg region=%s remote_sign=%s local_sign=%s version=%s host=%s",
                 region,
                 sign or "-",
                 cfg["sign"],
                 version or "-",
+                server_url or "-",
             )
+            if sign:
+                cfg["sign"] = sign
+                if sign not in cfg["signs"]:
+                    cfg["signs"].insert(0, sign)
             if version:
                 cfg["version"] = version
+            if server_url:
+                cfg["host"] = server_url
     except (httpx.HTTPError, ValueError):
         logger.warning("No se pudo leer vercfg para region=%s; usando firma local", region)
     _OB56_CONFIG[region] = (time.time(), cfg)
@@ -374,35 +378,35 @@ def _major_login(
     client_ip = client_ip or login.ob56_client_ip(region)
     classic_error: Exception | None = None
     for release in ("OB56", "OB55", "OB54"):
-        for classic_type, classic_platform in ((platform, platform),):
-            for marker in (False, True):
-                try:
-                    return client.major_login(
-                        open_id=open_id,
-                        login_token=access,
-                        access_token=access,
-                        open_id_type=classic_type,
-                        platform_type=classic_platform,
-                        device_id=device_id,
-                        client_ip=client_ip,
-                        ob56_version=release,
-                        classic_marker=marker,
-                    )
-                except login.LoginTransientError as exc:
-                    classic_error = exc
-                    detail = str(exc)
-                    status = getattr(exc, "status", None)
-                    retryable = (
-                        (status is not None and status >= 500)
-                        or "HTTP 500" in detail
-                        or "HTTP 502" in detail
-                        or "HTTP 503" in detail
-                        or "HTTP 504" in detail
-                        or "BR_LOGIN_VERSION_NOT_ALLOW" in detail
-                        or ("HTTP 400" in detail and "invalid request body" in detail)
-                    )
-                    if not retryable:
-                        raise
+        try:
+            return client.major_login(
+                open_id=open_id,
+                login_token=access,
+                access_token=access,
+                open_id_type=platform,
+                platform_type=platform,
+                device_id=device_id,
+                client_ip=client_ip,
+                ob56_version=release,
+                classic_marker=False,
+            )
+        except login.LoginTransientError as exc:
+            classic_error = exc
+            detail = str(exc)
+            status = getattr(exc, "status", None)
+            retryable = (
+                (status is not None and status >= 500)
+                or "HTTP 500" in detail
+                or "HTTP 502" in detail
+                or "HTTP 503" in detail
+                or "HTTP 504" in detail
+                or "BR_LOGIN_VERSION_NOT_ALLOW" in detail
+                or ("HTTP 400" in detail and "invalid request body" in detail)
+            )
+            if not retryable:
+                raise
+            if "BR_LOGIN_VERSION_NOT_ALLOW" in detail:
+                break
     if classic_error is None:
         raise login.LoginTransientError("MajorLogin clásico sin respuesta")
     logger.warning(
@@ -433,11 +437,9 @@ def _major_login(
                 continue
             seen.add((release, version, code))
             for sign in signs[:2]:
-                # Un device nuevo por intento: Garena rechaza combinaciones
-                # repetidas con 500 y acepta otras del mismo payload.
-                device = (
-                    device_id if attempt == 0 else f"Google|{uuid.uuid4()}"
-                )
+                # La identidad del device se mantiene: cambiarla por intento
+                # parece una sesión nueva y Garena responde 500.
+                device = device_id
                 ips = [client_ip] if client_ip else []
                 for candidate_ip in ("", login.ob56_client_ip(region, attempt)):
                     if candidate_ip not in ips:
@@ -523,7 +525,10 @@ def _login_with_token(
         or default_region
         or "US"
     ).strip().upper() or "US"
+    cfg = _ob56_config(region)
     hosts = _login_hosts(region)
+    if cfg.get("host") and cfg["host"] not in hosts:
+        hosts.insert(0, cfg["host"])
     proxy = _egress_proxy(region)
     client_ip = _egress_ip(region) or client_ip
     logger.warning(
@@ -538,7 +543,6 @@ def _login_with_token(
         platform,
         str(inspected.get("scope") or ""),
     )
-    cfg = _ob56_config(region)
     session = None
     last_error: Exception | None = None
     attempts = 0
@@ -733,7 +737,10 @@ def _link_eat(
         or token.get("region")
         or "US"
     ).strip().upper() or "US"
+    cfg = _ob56_config(region)
     hosts = _login_hosts(region)
+    if cfg.get("host") and cfg["host"] not in hosts:
+        hosts.insert(0, cfg["host"])
     proxy = _egress_proxy(region)
     client_ip = _egress_ip(region) or client_ip
     logger.warning(
@@ -744,7 +751,6 @@ def _link_eat(
         ",".join(hosts),
         bool(proxy),
     )
-    cfg = _ob56_config(region)
     session = None
     last_error: Exception | None = None
     attempts = 0

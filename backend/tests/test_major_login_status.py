@@ -181,18 +181,24 @@ def test_ob56_usa_host_headers_y_payload_completo():
         region="SAC",
         device_id="Google|fixed-device",
     )
+    from app.guests import register
+
     assert ses.token == JWT
     assert seen["url"] == "https://loginbp.ggblueshark.com/MajorLogin"
-    assert seen["authorization"] == "Bearer"
+    assert seen["authorization"] == "Bearer t"
     assert seen["method"] == "POST"
     assert seen["release"] == "OB56"
     assert seen["unity"] == "2018.4.11f1"
-    assert "UnityPlayer/2018.4.11f1" in seen["ua"]
+    assert seen["ua"].startswith("Dalvik/2.1.0")
+    assert "CPH2095" in seen["ua"]
     assert seen["ct"] == "application/octet-stream"
-    assert b"Google|fixed-device" in seen["plain"]
-    assert b"1.135.1" in seen["plain"]
-    assert b"2019121489" in seen["plain"]
-    assert b"SAC" in seen["plain"]
+    assert "x-ga-rv" not in {key.lower() for key in seen}
+    fields = register.decode_fields(seen["plain"])
+    assert fields[22] == [b"1"]
+    assert fields[23] == [b"4"]
+    assert fields[29] == [b"t"]
+    assert fields[99] == [b"3"]
+    assert 57 not in fields
 
 
 def test_ob56_envia_x_ga_sv_timestamp():

@@ -234,13 +234,13 @@ def test_major_login_host_does_not_change_with_region(monkeypatch):
     assert garena_link._login_hosts("SAC") == ["https://loginbp.ggblueshark.com"]
 
 
-def test_auth_url_omits_scope_like_limitelike(monkeypatch):
+def test_auth_url_requests_the_game_scope(monkeypatch):
     from app.guests import sso
 
     monkeypatch.delenv("GARENA_SSO_SCOPE", raising=False)
     url = sso.auth_url("")
     query = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
-    assert "scope" not in query
+    assert query["scope"] == [sso.DEFAULT_SCOPE]
     assert "display" not in query
     assert query["platform"] == ["4"]
     assert query["redirect_uri"] == ["gop100067://auth/"]

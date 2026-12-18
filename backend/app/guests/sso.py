@@ -123,7 +123,7 @@ def auth_url(
         "response_type": "code",
         "locale": "en-SG",
     }
-    scope = str(os.environ.get("GARENA_SSO_SCOPE") or "").strip()
+    scope = str(os.environ.get("GARENA_SSO_SCOPE") or DEFAULT_SCOPE).strip()
     if scope:
         params["scope"] = scope
     if json_mode:

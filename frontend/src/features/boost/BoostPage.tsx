@@ -170,20 +170,26 @@ function GarenaPoolCard() {
     setBusy(true);
     setError("");
     try {
-      const preflight = await api.garenaPoolPreflight(value);
-      if (preflight.verdict === "identity_mismatch") {
+      let preflight = null;
+      try {
+        preflight = await api.garenaPoolPreflight(value);
+      } catch {
+        // El preflight es una ayuda, no un requisito: si falla o está limitado,
+        // la vinculación real sigue y aplica sus propias validaciones.
+      }
+      if (preflight?.verdict === "identity_mismatch") {
         setError("Esa cuenta está vinculada a otro Facebook/Google. Inicia sesión con el proveedor original.");
         return;
       }
-      if (preflight.verdict === "cuenta_ya_en_pool") {
+      if (preflight?.verdict === "cuenta_ya_en_pool") {
         setError("Esa cuenta ya pertenece a otro usuario de GRIID.");
         return;
       }
-      if (preflight.verdict === "platform_mismatch") {
+      if (preflight?.verdict === "platform_mismatch") {
         setError("La cuenta tiene una plataforma distinta a la del token. Inicia sesión de nuevo en Free Fire y saca otro enlace.");
         return;
       }
-      if (preflight.verdict !== "ok") {
+      if (preflight && preflight.verdict !== "ok") {
         setError("No se pudo validar la identidad de la cuenta. Revisa el enlace e inténtalo otra vez.");
         return;
       }

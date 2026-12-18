@@ -401,9 +401,15 @@ _ERROR_MESSAGES: dict[str, str] = {
         "El motor no pudo validar la cuenta. Si ya la verificaste antes, "
         "pide revisión; no generes otro código."
     ),
-    "major_login_5xx": "Garena rechazó el login de juego (500).",
+    "major_login_5xx": (
+        "Garena rechazó el login de juego. Si esa cuenta está abierta en Free Fire, "
+        "ciérrala y espera unos minutos; Garena no permite una segunda sesión."
+    ),
     "major_login_version": "La versión del cliente cambió. Estamos actualizando.",
-    "region_exhausted": "Ninguna región aceptó la cuenta.",
+    "region_exhausted": (
+        "Garena no tiene una región disponible para esa cuenta ahora. "
+        "Espera unos minutos y genera un enlace nuevo."
+    ),
     "sso_en_proceso": "Ese enlace se está procesando. Espera un momento.",
     "link_error": "No se pudo completar la vinculación.",
     "sso_invalido": "El enlace de Garena no es válido o ya se usó. Genera uno nuevo.",
@@ -416,6 +422,9 @@ _ERROR_MESSAGES: dict[str, str] = {
     "google_no_habilitado": "Google no está habilitado en el proveedor.",
     "limite_ip": "Demasiados intentos desde esta conexión. Espera un momento.",
     "pedido_no_encontrado": "Ese pedido no existe o no pertenece a tu cuenta.",
+    "preflight_limitado": (
+        "Ya validamos esa cuenta hace un momento. Puedes continuar con la vinculación."
+    ),
 }
 
 
@@ -709,7 +718,7 @@ def _allowed_sso_redirect(value: str, request: Request) -> bool:
 
 _preflight_seen: dict[str, int] = {}
 _preflight_lock = threading.Lock()
-_PREFLIGHT_WINDOW = 600
+_PREFLIGHT_WINDOW = 30
 
 
 def _preflight_allowed(key: str) -> bool:

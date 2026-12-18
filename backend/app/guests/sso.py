@@ -21,7 +21,7 @@ DEFAULT_APP_ID = "100067"
 #: opciones visibles. El relay de Garena devuelve el code a nuestro callback.
 DEFAULT_AUTH_URL = "https://auth.garena.com/universal/oauth"
 DEFAULT_TOKEN_URL = "https://100067.connect.garena.com/oauth/token"
-DEFAULT_PLATFORM = "3"
+DEFAULT_PLATFORM = "4"
 #: Scopes del login universal de Free Fire. Sin ``payment``/``send_request``
 #: Garena emite un token solo de perfil (``get_user_info``/``get_friends``) y
 #: ``MajorLogin`` lo rechaza con 500. El valor es configurable para no atar el

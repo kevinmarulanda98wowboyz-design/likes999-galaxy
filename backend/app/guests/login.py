@@ -263,16 +263,16 @@ def encode_login_payload_ob56(
     platform = str(platform_type or PLATFORM_VALUE)
     platform_int = int(platform) if platform.isdigit() else 4
     open_id_type = str(open_id_type or platform)
-    # Facebook/Google llevan su plataforma en 5/23/57/88. El invitado usa el
-    # hash del cliente que ya está validado contra MajorLogin.
-    client_using = str(client_using or "").strip()
-    if not (len(client_using) == 32 and all(c in "0123456789abcdef" for c in client_using.lower())):
-        client_using = hashlib.md5(device.encode("utf-8")).hexdigest()
     client_version = str(client_version or OB56_VERSION)
     client_version_code = str(client_version_code or OB56_VERSION_CODE)
     area = (region or "US").strip().upper() or "US"
     device = device_id or f"Google|{uuid.uuid4()}"
     ip = client_ip or ob56_client_ip(area)
+    # Facebook/Google llevan su plataforma en 5/23/57/88. El invitado usa el
+    # hash del cliente que ya está validado contra MajorLogin.
+    client_using = str(client_using or "").strip()
+    if not (len(client_using) == 32 and all(c in "0123456789abcdef" for c in client_using.lower())):
+        client_using = hashlib.md5(device.encode("utf-8")).hexdigest()
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
     lib_path = (
         "/data/app/com.dts.freefireth-cXks8_q21Wm61sLpm1Mwkw==/lib/arm64"

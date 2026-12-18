@@ -93,7 +93,7 @@ release llamado `apks` y sube `cap/` como artefacto. Requiere:
    con permiso de lectura sobre ese repo. El release de este repo es público,
    así que los APKs también; `cap/` sigue fuera de git y los artefactos duran
    3 días.
-3. `MAX_MIN=25` para el techo de coste.
+3. `MAX_MIN=20` por defecto; 25 como techo de coste.
 
 El workflow fija `frida==17.32.1` y `frida-tools==14.13.2`; no uses
 `frida-tools==17.x` porque el paquete de herramientas tiene numeración distinta

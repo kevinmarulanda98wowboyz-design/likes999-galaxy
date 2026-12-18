@@ -72,14 +72,24 @@ originales, ejecuta Frida y apaga la instancia con `trap` y watchdog.
 GENYMOTION_API_TOKEN=... ./tools/garena/cloud_capture.sh
 ```
 
+Para una corrida en seco local con los APKs ya descargados:
+
+```bash
+APK_DIR=. MAX_MIN=15 GENYMOTION_API_TOKEN=... ./tools/garena/cloud_capture.sh
+```
+
+Si `APK_DIR` no contiene `base.apk`, el script intenta bajarlos del release
+`apks` usando `APKS_REPO`/`GITHUB_REPOSITORY` y `gh`.
+
 El workflow `.github/workflows/garena-capture.yml` descarga los APKs desde un
-release privado llamado `apks` y sube `cap/` como artefacto. Requiere:
+release llamado `apks` y sube `cap/` como artefacto. Requiere:
 
 1. `GENYMOTION_API_TOKEN` como secret.
-2. Un repo privado con el release `apks` que contenga `base.apk`,
-   `split_arm64.apk` y `asset_pack.apk`. Si el release vive en otro repo,
-   define la variable `APKS_REPO` y el secret `APKS_TOKEN` con permiso de
-   lectura sobre ese repo.
+2. Un release `apks` con `base.apk`, `split_arm64.apk` y `asset_pack.apk`. Si
+   vive en otro repo, define la variable `APKS_REPO` y el secret `APKS_TOKEN`
+   con permiso de lectura sobre ese repo. El release de este repo es público,
+   así que los APKs también; `cap/` sigue fuera de git y los artefactos duran
+   3 días.
 3. `MAX_MIN=25` para el techo de coste.
 
 `extract.sh` convierte `cap/cap-*.log` en `cap/endpoint.json` con URLs,

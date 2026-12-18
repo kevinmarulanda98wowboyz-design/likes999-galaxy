@@ -9,6 +9,8 @@
 #   RECIPE_FALLBACK   receta Android 9 arm64
 #   MAX_MIN           techo de la instancia en minutos (default 30)
 #   ADB_PORT          puerto local de ADB (default 5555)
+#   APK_DIR           directorio con base.apk/split_arm64.apk/asset_pack.apk
+#                     (default .); si faltan, se descargan del release apks
 set -Eeuo pipefail
 
 : "${GENYMOTION_API_TOKEN:?falta GENYMOTION_API_TOKEN}"
@@ -18,6 +20,11 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 cd "$ROOT"
 OUT="$ROOT/cap"
 mkdir -p "$OUT"
+APK_DIR="${APK_DIR:-.}"
+case "$APK_DIR" in
+  /*) ;;
+  *) APK_DIR="$ROOT/$APK_DIR" ;;
+esac
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 NAME="ffcap-$STAMP-$$"
@@ -45,16 +52,25 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
+fetch_apks() {
+  local repo="${APKS_REPO:-${GITHUB_REPOSITORY:-}}"
+  command -v gh >/dev/null || die "falta gh para descargar los APKs"
+  [ -n "$repo" ] || die "faltan APKs en $APK_DIR y no hay APKS_REPO/GITHUB_REPOSITORY"
+  echo "== descargando APKs desde $repo"
+  gh release download apks --repo "$repo" --pattern '*.apk' --dir "$APK_DIR"
+}
+
 preflight() {
   if ! command -v gmsaas >/dev/null; then
     echo "instalando gmsaas"
-    pip3 install -q gmsaas --break-system-packages
+    pip3 install -q gmsaas==1.16.1 --break-system-packages
   fi
   command -v adb >/dev/null || die "falta adb"
   command -v frida >/dev/null || die "falta frida-tools"
   command -v xz >/dev/null || die "falta xz"
+  [ -f "$APK_DIR/base.apk" ] || fetch_apks
   for f in base.apk split_arm64.apk; do
-    [ -f "$f" ] || die "falta $f"
+    [ -f "$APK_DIR/$f" ] || die "falta $APK_DIR/$f"
   done
   gmsaas doctor >/dev/null || die "gmsaas doctor"
 }
@@ -65,7 +81,15 @@ start_recipe() {
   if ! json="$(gmsaas --format json instances start "$recipe" "$NAME" --max-run-duration "$MAX_MIN")"; then
     return 1
   fi
-  UUID="$(printf '%s' "$json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["instance"]["uuid"])')"
+  UUID="$(printf '%s' "$json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["instance"]["uuid"])' 2>/dev/null || true)"
+  if [ -z "$UUID" ]; then
+    UUID="$(gmsaas --format json instances list 2>/dev/null | N="$NAME" python3 -c '
+import json, os, sys
+data = json.load(sys.stdin)
+rows = data.get("instances", []) if isinstance(data, dict) else data
+print(next((row["uuid"] for row in rows if row.get("name") == os.environ["N"]), ""))
+' 2>/dev/null || true)"
+  fi
   [ -n "$UUID" ] || return 1
   echo "== uuid $UUID"
   gmsaas instances adbconnect "$UUID" --adb-serial-port "$PORT" >/dev/null || return 1
@@ -111,7 +135,7 @@ gate() {
     || adb -s "$SER" shell id | grep -q 'uid=0' \
     || die "sin uid=0"
   adb -s "$SER" shell setprop persist.sys.root_access 3
-  free="$(adb -s "$SER" shell df -k /data | awk 'NR==2{print $4}')"
+  free="$(adb -s "$SER" shell df -k /data | tail -1 | awk '{print $4}')"
   echo "libre /data: ${free:-0}K"
   [ "${free:-0}" -gt 2000000 ] || die "poco espacio"
   adb -s "$SER" shell settings put global verifier_verify_adb_installs 0
@@ -121,29 +145,29 @@ gate() {
 
 session_install() {
   local apks=(base.apk split_arm64.apk)
-  [ -f asset_pack.apk ] && apks+=(asset_pack.apk)
+  [ -f "$APK_DIR/asset_pack.apk" ] && apks+=(asset_pack.apk)
   local total=0 sz s apk
   for apk in "${apks[@]}"; do
-    total=$((total + $(stat -c%s "$apk")))
+    total=$((total + $(stat -c%s "$APK_DIR/$apk")))
   done
-  s="$(adb -s "$SER" shell pm install-create -S "$total" | grep -o '[0-9]\+' | tail -1)"
+  s="$(adb -s "$SER" shell pm install-create -r -g -S "$total" | grep -o '[0-9]\+' | tail -1)"
   [ -n "$s" ] || return 1
   for apk in "${apks[@]}"; do
-    sz=$(stat -c%s "$apk")
-    adb -s "$SER" push "$apk" "/data/local/tmp/$apk" >/dev/null || { adb -s "$SER" shell pm install-abandon "$s" >/dev/null 2>&1; return 1; }
+    sz=$(stat -c%s "$APK_DIR/$apk")
+    adb -s "$SER" push "$APK_DIR/$apk" "/data/local/tmp/$apk" >/dev/null || { adb -s "$SER" shell pm install-abandon "$s" >/dev/null 2>&1; return 1; }
     adb -s "$SER" shell pm install-write -S "$sz" "$s" "$apk" "/data/local/tmp/$apk" || { adb -s "$SER" shell pm install-abandon "$s" >/dev/null 2>&1; return 1; }
   done
   adb -s "$SER" shell pm install-commit "$s"
 }
 
 install_apk() {
-  if [ -f asset_pack.apk ]; then
-    adb -s "$SER" install-multiple -r base.apk split_arm64.apk asset_pack.apk && return 0
+  if [ -f "$APK_DIR/asset_pack.apk" ]; then
+    adb -s "$SER" install-multiple -r -g "$APK_DIR/base.apk" "$APK_DIR/split_arm64.apk" "$APK_DIR/asset_pack.apk" && return 0
     echo "== install-multiple falló, sesión manual"
     session_install && return 0
     echo "== sesión manual falló, sin asset pack"
   fi
-  adb -s "$SER" install-multiple -r base.apk split_arm64.apk
+  adb -s "$SER" install-multiple -r -g "$APK_DIR/base.apk" "$APK_DIR/split_arm64.apk"
 }
 
 run_frida() {
@@ -167,7 +191,7 @@ run_frida() {
 verdict() {
   local a=0 r=0
   grep -q '=== ARMADO ===' "$LOGF" 2>/dev/null && a=1
-  grep -q '\bREQ\b' "$LOGF" 2>/dev/null && r=1
+  grep -Eq '(^|[^A-Z])REQ([^A-Z]|$)' "$LOGF" 2>/dev/null && r=1
   printf '{"stamp":"%s","armado":%s,"req":%s,"log":"%s"}\n' "$STAMP" "$a" "$r" "$LOGF" \
     | tee "$OUT/verdict-$STAMP.json"
   if [ "$a" -eq 1 ] && [ "$r" -eq 1 ]; then

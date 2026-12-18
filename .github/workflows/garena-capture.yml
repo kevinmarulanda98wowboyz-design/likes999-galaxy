@@ -24,7 +24,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq adb xz-utils
-          pip install -q gmsaas frida-tools
+          pip install -q gmsaas==1.16.1 frida-tools
       - name: apks
         run: gh release download apks --repo "$APKS_REPO" --pattern '*.apk' --dir .
         env:
@@ -36,4 +36,4 @@ jobs:
         with:
           name: cap-${{ github.run_id }}
           path: cap/
-          retention-days: 14
+          retention-days: 3

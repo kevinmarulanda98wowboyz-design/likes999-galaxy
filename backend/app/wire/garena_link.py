@@ -179,7 +179,7 @@ def _facebook_code(raw: str) -> tuple[str, str]:
             "Origin": "https://auth.garena.com",
             "Referer": "https://auth.garena.com/universal/oauth/facebook",
         },
-        proxy=_egress_proxy(""),
+        **({"proxy": _egress_proxy("")} if _egress_proxy("") else {}),
     )
     code = str(payload.get("code") or "").strip()
     if not code:
@@ -208,7 +208,7 @@ def _exchange_code(code: str, redirect: str, proxy: str | None = None) -> dict:
             "redirect_uri": redirect,
         },
         headers={"User-Agent": "GarenaMSDK/4.0.19P9(Android 13;en;US;)"},
-        proxy=proxy,
+        **({"proxy": proxy} if proxy else {}),
     )
 
 
@@ -242,7 +242,7 @@ def _support_token(eat: str, proxy: str | None = None) -> dict[str, str]:
             headers={"User-Agent": "GarenaMSDK/4.0.19P9(Android 13;en;US;)"},
             timeout=TIMEOUT,
             follow_redirects=False,
-            proxy=proxy,
+            **({"proxy": proxy} if proxy else {}),
         )
     except httpx.HTTPError as exc:
         raise LinkFailure("eat_failed", "proveedor_no_disponible") from exc
@@ -1153,7 +1153,7 @@ def refresh_access_token(session: GarenaSession) -> str:
                 "client_secret": _secret(),
             },
             headers={"User-Agent": "GarenaMSDK/4.0.19P9(Android 13;en;US;)"},
-            proxy=_egress_proxy(""),
+            **({"proxy": _egress_proxy("")} if _egress_proxy("") else {}),
         )
     except GarenaLinkError:
         return ""

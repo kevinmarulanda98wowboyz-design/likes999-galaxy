@@ -818,7 +818,6 @@ const ERROR_MESSAGES: Record<string, string> = {
     "Garena emitió el JWT pero no confirmó el perfil. Genera un enlace nuevo.",
   scope_missing: "El enlace no trae permiso de juego. Genera uno nuevo.",
   platform_mismatch: "Esta cuenta ya no inicia sesión con la plataforma vinculada.",
-  major_login_500: "Garena rechazó el login de juego (500).",
   major_login_version: "La versión del cliente cambió. Estamos actualizando.",
   major_login_500:
     "Garena rechazó el login de juego (HTTP 500). Si sigue fallando, vincula con UID y contraseña.",

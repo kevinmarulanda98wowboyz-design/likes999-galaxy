@@ -171,12 +171,19 @@ def ob56_client_ip(region: str, attempt: int = 0) -> str:
 #: ``VerInfoIntegrity.BuildRaw`` (libil2cpp 0x87132A8) concatena estos cinco
 #: valores sin separador. El quinto es ``Md5Hex(s_GameVar)``; ``Md5Hex`` usa
 #: MD5 sobre UTF-8 y devuelve cada byte como ``x2`` en minúsculas.
+def build_vercfg_field(cdn_url: str, abhotupdate_cdn_url: str, gamevar: str) -> str:
+    """Campo 106 que usa el cliente: ``cdn|ABHotUpdates|md5(gamevar)``."""
+    gamevar_md5 = hashlib.md5(str(gamevar or "").encode("utf-8")).hexdigest()
+    return f"{cdn_url or ''}|{abhotupdate_cdn_url or ''}|{gamevar_md5}"
+
+
 def build_vercfg_raw(
     cdn_url: str,
     abhotupdate_cdn_url: str,
     gamevar: str,
     vercfg_sign: str,
 ) -> str:
+    """Cadena de ``VerInfoIntegrity.BuildRaw`` (sólo diagnóstico)."""
     gamevar = str(gamevar or "")
     gamevar_md5 = hashlib.md5(gamevar.encode("utf-8")).hexdigest()
     return "".join(

@@ -75,6 +75,15 @@ def test_payload_ob56_incluye_version_y_codigo():
     assert b"\xca\x03\x01\x33" in raw  # campo 57 = plataforma 3
 
 
+def test_vercfg_field_usa_pipe_y_md5():
+    gamevar = 'var_name,comment\nfoo,"bar,baz"\n'
+    field = login.build_vercfg_field("https://cdn/", "https://ab/", gamevar)
+    assert field == (
+        "https://cdn/|https://ab/|"
+        + login.hashlib.md5(gamevar.encode()).hexdigest()
+    )
+
+
 def test_vercfg_raw_reproduce_ver_info_integrity():
     gamevar = 'var_name,comment\nfoo,"bar,baz"\n'
     raw = login.build_vercfg_raw(

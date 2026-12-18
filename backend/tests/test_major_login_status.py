@@ -68,7 +68,7 @@ def test_gop_token_failed_es_auth_por_cuenta():
 
 
 def test_envia_x_ga_sv_uno():
-    """MajorLogin exige ``X-GA-SV: 1``; sin ella el host da SignError1."""
+    """MajorLogin exige un ``X-GA-SV`` Unix fresco; un valor fijo da SignError1."""
     seen = {}
 
     def handler(request):
@@ -77,10 +77,10 @@ def test_envia_x_ga_sv_uno():
         return httpx.Response(200, content=payload)
 
     _client(handler).major_login(open_id="1", login_token="t")
-    assert seen["x-ga-sv"] == "1"
+    assert seen["x-ga-sv"].isdigit() and int(seen["x-ga-sv"]) > 1_700_000_000
 
 
-def test_ob56_x_ga_sv_es_uno_no_el_sign():
+def test_ob56_x_ga_sv_es_timestamp_no_el_sign():
     seen = {}
 
     def handler(request):
@@ -91,7 +91,7 @@ def test_ob56_x_ga_sv_es_uno_no_el_sign():
     _client(handler).major_login(
         open_id="1", login_token="t", ob56=True, ob56_sign="1.abc"
     )
-    assert seen["x-ga-sv"] == "1"
+    assert seen["x-ga-sv"].isdigit() and int(seen["x-ga-sv"]) > 1_700_000_000
 
 
 def test_ok_parsea_sesion():
@@ -183,7 +183,7 @@ def test_ob56_usa_host_headers_y_payload_completo():
     )
     assert ses.token == JWT
     assert seen["url"] == "https://loginbp.ggblueshark.com/MajorLogin"
-    assert seen["authorization"] == "Bearer"
+    assert seen["authorization"] == "Bearer "
     assert seen["method"] == "POST"
     assert seen["release"] == "OB56"
     assert seen["unity"] == "2018.4.11f1"
@@ -195,7 +195,7 @@ def test_ob56_usa_host_headers_y_payload_completo():
     assert b"SAC" in seen["plain"]
 
 
-def test_ob56_envia_x_ga_sv_uno():
+def test_ob56_envia_x_ga_sv_timestamp():
     seen = {}
 
     def handler(request):
@@ -207,4 +207,4 @@ def test_ob56_envia_x_ga_sv_uno():
     _client(handler).major_login(
         open_id="1", login_token="t", ob56=True, platform_type="3", region="US"
     )
-    assert seen["sv"] == "1"
+    assert seen["sv"].isdigit() and int(seen["sv"]) > 1_700_000_000

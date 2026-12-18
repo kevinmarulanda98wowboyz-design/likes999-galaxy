@@ -906,6 +906,15 @@ def dump_major_login(
     if not platform:
         raise LinkFailure("token_incomplete", "platform_ausente")
     cfg = _ob56_config(region)
+    vercfg = login.fetch_vercfg(region, cfg["version"])
+    vercfg_raw = None
+    if vercfg:
+        vercfg_raw = login.build_vercfg_field(
+            vercfg["cdn_url"],
+            vercfg["abhotupdate_cdn_url"],
+            vercfg["gamevar"],
+        )
+        cfg = {**cfg, "sign": vercfg["vercfg_sign"] or cfg["sign"]}
     ip = client_ip or _egress_ip(region) or login.ob56_client_ip(region)
     device = _device_id(open_id)
     payload = login.encode_login_payload_ob56(
@@ -917,6 +926,8 @@ def dump_major_login(
         client_ip=ip,
         device_id=device,
         sign=cfg["sign"],
+        vercfg_raw=vercfg_raw,
+        vercfg_sign=cfg["sign"],
         client_version=cfg["version"],
         client_version_code=cfg.get("version_code"),
         client_using=platform,
@@ -930,6 +941,8 @@ def dump_major_login(
         client_ip=ip,
         device_id=device,
         sign=cfg["sign"],
+        vercfg_raw=vercfg_raw,
+        vercfg_sign=cfg["sign"],
         client_version=cfg["version"],
         client_version_code=cfg.get("version_code"),
         client_using=platform,
@@ -946,7 +959,8 @@ def dump_major_login(
             "(UnityWebRequest/1.0, libcurl/8.5.0-DEV)"
         ),
         "X-GA": "v1 1",
-        "X-GA-SV": "1",
+        "X-GA-SV": str(int(time.time())),
+        "X-GA-RV": login.OB56_RELEASE,
         "X-Unity-Version": login.OB56_UNITY,
     }
     fields = register.decode_fields(payload)

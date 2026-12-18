@@ -504,7 +504,8 @@ def test_dump_builds_major_login_without_sending(monkeypatch):
     assert dump["url"] == "https://loginbp.ggblueshark.com/MajorLogin"
     assert dump["platform"] == "3"
     assert dump["open_id"] == "open"
-    assert dump["headers"]["X-GA-SV"] == "1"
+    assert dump["headers"]["X-GA-SV"].isdigit()
+    assert int(dump["headers"]["X-GA-SV"]) > 1_700_000_000
     assert dump["body_pb"]["22"] == [b"open".hex()]
     assert len(dump["body_pb"]["57"][0]) == 64
     assert dump["body_hex"]

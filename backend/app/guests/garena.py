@@ -583,11 +583,10 @@ class GarenaClient:
                 )
             vercfg_raw = None
             if vercfg:
-                vercfg_raw = login.build_vercfg_raw(
+                vercfg_raw = login.build_vercfg_field(
                     vercfg["cdn_url"],
                     vercfg["abhotupdate_cdn_url"],
                     vercfg["gamevar"],
-                    vercfg["vercfg_sign"],
                 )
                 ob56_sign = vercfg["vercfg_sign"]
                 ob56_version = vercfg["remote_version"] or ob56_version
@@ -619,7 +618,7 @@ class GarenaClient:
                 "Host": host.split("://", 1)[-1],
                 "Accept": "*/*",
                 "Accept-Encoding": "deflate, gzip",
-                "Authorization": "Bearer",
+                "Authorization": "Bearer ",
                 "Content-Type": (
                     "application/x-www-form-urlencoded"
                     if release_version == "OB55"
@@ -631,11 +630,9 @@ class GarenaClient:
                     "(UnityWebRequest/1.0, libcurl/8.5.0-DEV)"
                 ),
                 "X-GA": "v1 1",
-                # El gate de firma valida X-GA-SV: para OB56 el cliente usa
-                # literal "1"; enviar vercfg_sign aqui devuelve SignError1.
-                "X-GA-SV": (
-                    str(int(time.time())) if release_version == "OB55" else "1"
-                ),
+                # X-GA-SV es el timestamp Unix actual, no la firma.
+                "X-GA-SV": str(int(time.time())),
+                "X-GA-RV": release_version or login.OB56_RELEASE,
                 "X-Unity-Version": login.OB56_UNITY,
             }
         else:
@@ -659,14 +656,14 @@ class GarenaClient:
                 "Accept": "*/*",
                 "Accept-Encoding": "gzip",
                 "Content-Type": "application/octet-stream",
-                "Authorization": "Bearer",
+                "Authorization": "Bearer ",
                 "ReleaseVersion": ob56_version or "OB54",
                 "User-Agent": (
                     "Dalvik/2.1.0 (Linux; U; Android 13; "
                     "A063 Build/TKQ1.221220.001)"
                 ),
                 "X-GA": "v1 1",
-                "X-GA-SV": "1",
+                "X-GA-SV": str(int(time.time())),
                 "X-Unity-Version": "2018.4.11f1",
             }
 

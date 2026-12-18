@@ -309,7 +309,8 @@ def decrypt_error_body(raw: bytes) -> str:
     plain = _protobuf_text(data)
     if plain:
         return plain
-    # OB55+ enmarca la respuesta con 64 bytes de estado antes del protobuf.
+    # OB55+ puede devolver 64 bytes opacos antes de un protobuf; no se asume
+    # que sea un marco ni que sea AES hasta verificarlo.
     if len(data) > 64:
         framed = _protobuf_text(data[64:])
         if framed:

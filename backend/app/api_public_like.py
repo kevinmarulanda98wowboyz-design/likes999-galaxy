@@ -395,15 +395,17 @@ _ERROR_MESSAGES: dict[str, str] = {
     "sso_consumed": "Ese enlace ya se usó. Genera uno nuevo.",
     "eat_failed": "Garena no devolvió el token de juego. Reintenta.",
     "eat_expired": "Garena tardó demasiado en entregar el token. Reintenta.",
+    "token_incomplete": (
+        "Garena no devolvió open_id y access_token en el canje. Genera un enlace nuevo."
+    ),
+    "jwt_invalid": (
+        "Garena emitió el JWT pero no confirmó el perfil. Genera un enlace nuevo."
+    ),
     "scope_missing": "El enlace no trae permiso de juego. Genera uno nuevo.",
     "platform_mismatch": "Esta cuenta ya no inicia sesión con la plataforma vinculada.",
     "limitelike_no_valido": (
         "El motor no pudo validar la cuenta. Si ya la verificaste antes, "
         "pide revisión; no generes otro código."
-    ),
-    "major_login_5xx": (
-        "Garena rechazó el login de juego. Si esa cuenta está abierta en Free Fire, "
-        "ciérrala y espera unos minutos; Garena no permite una segunda sesión."
     ),
     "major_login_version": "La versión del cliente cambió. Estamos actualizando.",
     "major_login_500": (
@@ -456,10 +458,11 @@ _LINK_HTTP = {
     "sso_consumed": 400,
     "eat_failed": 502,
     "eat_expired": 400,
+    "token_incomplete": 502,
+    "jwt_invalid": 502,
     "scope_missing": 422,
     "platform_mismatch": 409,
     "limitelike_no_valido": 409,
-    "major_login_5xx": 502,
     "major_login_version": 503,
     "major_login_500": 502,
     "sso_en_proceso": 409,
@@ -918,7 +921,12 @@ def link_sso(
         _fail("link_error", str(exc)[:120])
     if not session.uid:
         _fail("eat_failed", "sso_sin_uid")
-    level, region = garena_link.profile_meta(session)
+    try:
+        level, region = garena_link.verify_session(session)
+    except garena_link.GarenaLinkRejected:
+        _fail("jwt_invalid", "perfil_no_verificado")
+    except garena_link.GarenaLinkError as exc:
+        _fail("jwt_invalid", str(exc)[:80])
     if level is not None and level < like_pool.min_level():
         _fail(
             "nivel_bajo",
@@ -957,6 +965,14 @@ def link_sso(
     if same_alias is not None and same_alias["uid"] != session.uid:
         _fail("alias_ocupado", "alias_de_otra_cuenta", alias=alias)
     claims = garena_link.jwt_claims(session.jwt)
+    external_uid = str(claims.get("external_uid") or "").strip()
+    if external_uid and session.uid and external_uid != str(session.uid):
+        _fail(
+            "identity_mismatch",
+            "external_uid_distinto",
+            guardado=external_uid,
+            esperado=session.uid,
+        )
     if (
         same_uid is not None
         and same_uid.get("external_uid")
@@ -996,6 +1012,32 @@ def link_sso(
         open_id=session.open_id,
         region_used=region or session.region,
     )
+
+
+@router.post("/like/link/dump")
+def link_dump(
+    body: SsoIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+) -> dict:
+    """Construye el MajorLogin exacto y no lo envía; sólo para diagnóstico."""
+    _guard_link(request)
+    callback = str(body.url or "").strip()
+    if len(callback) < 10:
+        raise _error(422, "url_invalida")
+    try:
+        dump = garena_link.dump_from_callback(
+            callback, redirect_override=str(body.redirect or "").strip()
+        )
+    except garena_link.LinkFailure as exc:
+        _raise_link(exc.code, str(exc), **exc.diagnostic)
+    except garena_link.GarenaLinkRejected as exc:
+        if "invalid_grant" in str(exc):
+            _raise_link("sso_expired", "invalid_grant")
+        _raise_link("sso_rechazado", str(exc))
+    except garena_link.GarenaLinkError as exc:
+        _raise_link(getattr(exc, "code", "link_error"), str(exc))
+    return {"ok": True, **dump}
 
 
 @router.get("/like/link/diag")

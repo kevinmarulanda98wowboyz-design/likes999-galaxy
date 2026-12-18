@@ -39,13 +39,13 @@ def test_failed_attempt_keeps_diagnostics(tmp_path, monkeypatch):
     sso_attempts.update(
         code_hash,
         state=sso_attempts.STATE_FAILED,
-        error_code="major_login_5xx",
+        error_code="major_login_500",
         major_status=500,
         major_len=64,
         major_hex="00ff",
     )
     row = sso_attempts.get(code_hash)
     assert row is not None
-    assert row["error_code"] == "major_login_5xx"
+    assert row["error_code"] == "major_login_500"
     assert row["major_status"] == 500
     assert row["major_len"] == 64

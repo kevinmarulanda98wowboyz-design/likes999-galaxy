@@ -339,17 +339,25 @@ class GarenaClient:
         timeout: float = 15.0,
         retries: int = 2,
         transport=None,
+        proxy: str | None = None,
     ) -> None:
         self._path = endpoints_path
         self._timeout = float(timeout)
         self._retries = max(0, int(retries))
         self._transport = transport
+        self._proxy = str(proxy or "").strip() or None
         #: Ultimo endpoint usado (para leer su ``response_fields``).
         self.last_endpoint = None
         #: Host del ``server_url`` del login; si vacio, el del YAML.
         self.base_url = ""
 
     # -- plumbing ------------------------------------------------------ #
+    def _client_kwargs(self) -> dict:
+        kwargs = {"timeout": self._timeout, "transport": self._transport}
+        if self._proxy:
+            kwargs["proxy"] = self._proxy
+        return kwargs
+
     def _call(
         self,
         name: str,
@@ -380,9 +388,7 @@ class GarenaClient:
         attempt = 0
         while True:
             try:
-                with httpx.Client(
-                    timeout=self._timeout, transport=self._transport
-                ) as client:
+                with httpx.Client(**self._client_kwargs()) as client:
                     if ep.method.upper() == "GET":
                         response = client.get(url, headers=headers, params=body or None)
                     elif encrypted is not None:
@@ -634,9 +640,7 @@ class GarenaClient:
         attempt = 0
         while True:
             try:
-                with httpx.Client(
-                    timeout=self._timeout, transport=self._transport
-                ) as client:
+                with httpx.Client(**self._client_kwargs()) as client:
                     response = client.request(
                         method, url, headers=headers, content=body
                     )
@@ -739,9 +743,7 @@ class GarenaClient:
         attempt = 0
         while True:
             try:
-                with httpx.Client(
-                    timeout=self._timeout, transport=self._transport
-                ) as client:
+                with httpx.Client(**self._client_kwargs()) as client:
                     response = client.request(
                         ep.method.upper(), url, headers=headers, content=body
                     )

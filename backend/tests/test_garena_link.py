@@ -113,16 +113,15 @@ def test_guest_link_uses_uid_password_and_platform_one(monkeypatch):
     assert session.refresh_token == "guest-refresh"
 
 
-def test_https_callback_uses_the_configured_redirect(monkeypatch):
+def test_https_callback_uses_its_own_redirect(monkeypatch):
     calls: list[tuple[str, dict]] = []
-    redirect = "https://api.ff.garena.co.id/auth/auth/callback_n?site=https://griid.online/sso/callback"
+    redirect = "https://griid.online/sso/callback"
 
     def post(url, form, headers=None):
         calls.append((url, form))
         return {"access_token": "access", "open_id": "open", "platform": "3"}
 
     _fake_login(monkeypatch)
-    monkeypatch.setenv("GARENA_SSO_REDIRECT", redirect)
     monkeypatch.setattr(garena_link, "_post_form", post)
     garena_link.link_from_callback(
         "https://griid.online/sso/callback?code=abc&app_id=100067"
@@ -187,7 +186,7 @@ def test_auth_url_omits_scope_like_limitelike(monkeypatch):
     assert "scope" not in query
     assert "display" not in query
     assert query["platform"] == ["4"]
-    assert "pagostore.com/oauth/callback_redirect1/" in query["redirect_uri"][0]
+    assert query["redirect_uri"] == ["gop100067://auth/"]
 
 
 def test_json_code_uses_the_game_redirect(monkeypatch):
@@ -268,7 +267,7 @@ def test_pagostore_callback_exchanges_against_its_own_redirect(monkeypatch):
     assert calls[0][1]["redirect_uri"] == redirect
 
 
-def test_bare_pagostore_code_uses_the_pagostore_redirect(monkeypatch):
+def test_bare_code_uses_the_game_redirect(monkeypatch):
     calls: list[tuple[str, dict]] = []
     def post(url, form, headers=None):
         calls.append((url, form))
@@ -276,15 +275,13 @@ def test_bare_pagostore_code_uses_the_pagostore_redirect(monkeypatch):
     _fake_login(monkeypatch)
     monkeypatch.setattr(garena_link, "_post_form", post)
     garena_link.link_from_callback("a" * 64)
-    assert calls[0][1]["redirect_uri"] == garena_link.PAGOSTORE_REDIRECT
+    assert calls[0][1]["redirect_uri"] == "gop100067://auth/"
 
 
-def test_pagostore_code_falls_back_to_the_site_redirect(monkeypatch):
+def test_pagostore_code_does_not_fallback_redirect(monkeypatch):
     calls: list[str] = []
     def post(url, form, headers=None):
         calls.append(form["redirect_uri"])
-        if len(calls) == 1:
-            return {"error": "invalid_grant"}
         return {"access_token": "access", "open_id": "open", "platform": "3"}
     _fake_login(monkeypatch)
     monkeypatch.setattr(garena_link, "_post_form", post)
@@ -292,7 +289,7 @@ def test_pagostore_code_falls_back_to_the_site_redirect(monkeypatch):
         "https://api-recompensas-br.pagostore.com/oauth/callback_redirect1/"
         "?code=" + "a" * 64 + "&app_id=100067"
     )
-    assert calls == [garena_link.PAGOSTORE_REDIRECT, garena_link.PAGOSTORE_SITE]
+    assert calls == [garena_link.PAGOSTORE_REDIRECT]
 
 
 def test_major_login_retries_ob56_on_500(monkeypatch):
@@ -368,7 +365,7 @@ def test_refresh_session_rotates_access_and_verifies(monkeypatch):
         return {"access_token": "new-access", "refresh_token": "new-refresh"}
 
     def major_login(self, **kwargs):
-        assert kwargs["access"] == "new-access"
+        assert kwargs["login_token"] == "new-access"
         return login.LoginSession(
             token="new-jwt",
             server_url="https://client.us.freefiremobile.com",
@@ -396,3 +393,67 @@ def test_refresh_session_rotates_access_and_verifies(monkeypatch):
     assert session.access_token == "new-access"
     assert session.refresh_token == "new-refresh"
     assert session.jwt == "new-jwt"
+
+
+def test_ob56_payload_uses_the_token_platform_everywhere():
+    from app.guests import register
+
+    raw = login.encode_login_payload_ob56(
+        "open", "access", open_id_type="3", platform_type="3", client_using="3"
+    )
+    fields = register.decode_fields(raw)
+    assert fields[22] == [b"open"]
+    assert fields[29] == [b"access"]
+    assert fields[23] == [b"3"]
+    assert fields[57] == [b"3"]
+    assert fields[5] == [3]
+    assert fields[88] == [3]
+
+
+def test_dump_builds_major_login_without_sending(monkeypatch):
+    calls: list[dict] = []
+
+    def post(url, form, headers=None):
+        return {
+            "access_token": "access",
+            "open_id": "open",
+            "platform": "3",
+            "region": "US",
+        }
+
+    def major_login(self, **kwargs):
+        calls.append(kwargs)
+        raise AssertionError("dump no debe enviar MajorLogin")
+
+    monkeypatch.setattr(garena_link, "_post_form", post)
+    monkeypatch.setattr(garena.GarenaClient, "major_login", major_login)
+    dump = garena_link.dump_from_callback("gop100067://auth/?code=abc")
+    assert calls == []
+    assert dump["url"] == "https://loginbp.ggblueshark.com/MajorLogin"
+    assert dump["platform"] == "3"
+    assert dump["open_id"] == "open"
+    assert dump["headers"]["X-GA-SV"] == "1"
+    assert dump["body_pb"]["22"] == [b"open".hex()]
+    assert dump["body_pb"]["57"] == [b"3".hex()]
+    assert dump["body_hex"]
+
+
+def test_token_open_id_wins_over_inspect(monkeypatch):
+    seen: dict = {}
+
+    def major_login(self, **kwargs):
+        seen.update(kwargs)
+        return login.LoginSession(token="jwt", account_id="1", lock_region="US")
+
+    monkeypatch.setattr(garena.GarenaClient, "major_login", major_login)
+    monkeypatch.setattr(
+        garena_link,
+        "_inspect_token",
+        lambda access: {"open_id": "inspect-open", "platform": 1, "region": "US"},
+    )
+    garena_link._login_with_token(
+        access="access", open_id="token-open", platform="3"
+    )
+    assert seen["open_id"] == "token-open"
+    assert seen["open_id_type"] == "3"
+    assert seen["platform_type"] == "3"

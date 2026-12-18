@@ -812,9 +812,13 @@ const ERROR_MESSAGES: Record<string, string> = {
   sso_consumed: "Ese enlace ya se usó. Genera uno nuevo.",
   eat_failed: "Garena no devolvió el token de juego. Reintenta.",
   eat_expired: "Garena tardó demasiado en entregar el token. Reintenta.",
+  token_incomplete:
+    "Garena no devolvió open_id y access_token. Genera un enlace nuevo.",
+  jwt_invalid:
+    "Garena emitió el JWT pero no confirmó el perfil. Genera un enlace nuevo.",
   scope_missing: "El enlace no trae permiso de juego. Genera uno nuevo.",
   platform_mismatch: "Esta cuenta ya no inicia sesión con la plataforma vinculada.",
-  major_login_5xx: "Garena rechazó el login de juego (500).",
+  major_login_500: "Garena rechazó el login de juego (500).",
   major_login_version: "La versión del cliente cambió. Estamos actualizando.",
   major_login_500:
     "Garena rechazó el login de juego (HTTP 500). Si sigue fallando, vincula con UID y contraseña.",

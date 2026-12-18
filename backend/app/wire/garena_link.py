@@ -433,7 +433,7 @@ def _major_login(
                             access_token=access,
                             open_id_type=open_id_type or platform,
                             platform_type=platform,
-                            client_using=platform,
+                            client_using=client_using or platform,
                             ob56=True,
                             region=region,
                             ob56_sign=sign,
@@ -463,14 +463,24 @@ def _login_with_token(
     uid_region_lookup: Callable[[str], str] | None = None,
     client_ip: str = "",
 ) -> GarenaSession:
-    """MajorLogin con la región real del token, probando las de Free Fire."""
+    """MajorLogin con el open_id y la plataforma que emitió el token."""
+    token_open_id = str(open_id or "").strip()
+    token_platform = str(platform or "").strip()
     inspected: dict = {}
     try:
         inspected = _inspect_token(access)
     except LinkFailure:
         inspected = {}
-    open_id = str(inspected.get("open_id") or open_id).strip()
-    platform = str(inspected.get("platform") or platform or "1").strip()
+    open_id = token_open_id or str(inspected.get("open_id") or "").strip()
+    platform = token_platform or str(inspected.get("platform") or "").strip() or "1"
+    main_platform = str(inspected.get("main_active_platform") or "").strip()
+    if main_platform and main_platform != platform:
+        raise LinkFailure(
+            "platform_mismatch",
+            "main_active_platform_distinta",
+            platform=platform,
+            main_active_platform=main_platform,
+        )
     uid_hint = str(inspected.get("uid") or "").strip()
     saved_region = ""
     if region_lookup is not None:
@@ -492,69 +502,58 @@ def _login_with_token(
         or "US"
     ).strip().upper() or "US"
     hosts = _login_hosts(region)
-    session = None
-    last_error: Exception | None = None
-    inspect_type = str(
-        inspected.get("login_type") or inspected.get("open_id_type") or ""
-    ).strip()
-    inspect_platform = str(
-        inspected.get("login_platform") or inspected.get("platform") or platform
-    ).strip()
-    # El servidor cruza 5/23/57/88 con la plataforma del token. Mezclar un
-    # open_id_type de invitado con un token de Facebook produce 500.
-    pairs: list[tuple[str, str]] = [(platform, platform)]
-    if inspect_type and (inspect_type, inspect_platform) not in pairs:
-        pairs.append((inspect_type, inspect_platform))
+    proxy = _egress_proxy(region)
+    client_ip = _egress_ip(region) or client_ip
     logger.warning(
-        "SSO code link: region=%s saved=%r default=%r hosts=%s "
-        "inspect=%s type=%s platform=%s",
+        "SSO code link: region=%s saved=%r default=%r hosts=%s proxy=%s "
+        "open_id=%s platform=%s",
         region,
         saved_region,
         default_region,
         ",".join(hosts),
-        ",".join(sorted(inspected))[:120],
-        inspect_type or "-",
-        inspect_platform or "-",
+        bool(proxy),
+        open_id[:32],
+        platform,
     )
     cfg = _ob56_config(region)
+    session = None
+    last_error: Exception | None = None
+    attempts = 0
     for host in hosts:
-        for open_id_type, platform_type in pairs:
-            logger.warning(
-                "SSO code link try: region=%s host=%s type=%s platform=%s "
-                "sign=%s version=%s",
-                region,
-                host,
-                open_id_type,
-                platform_type,
-                cfg["sign"],
-                cfg["version"],
+        attempts += 1
+        logger.warning(
+            "SSO code link try: region=%s host=%s platform=%s sign=%s version=%s",
+            region,
+            host,
+            platform,
+            cfg["sign"],
+            cfg["version"],
+        )
+        try:
+            session = _major_login(
+                garena.GarenaClient(timeout=5.0, retries=0, proxy=proxy),
+                open_id=open_id,
+                access=access,
+                platform=platform,
+                open_id_type=platform,
+                region=region,
+                ob56_sign=cfg["sign"],
+                ob56_signs=cfg.get("signs"),
+                ob56_version=cfg["version"],
+                ob56_version_code=cfg.get("version_code"),
+                ob56_host=host,
+                client_ip=client_ip,
+                client_using=platform,
             )
-            try:
-                session = _major_login(
-                    garena.GarenaClient(timeout=5.0, retries=0),
-                    open_id=open_id,
-                    access=access,
-                    platform=platform_type,
-                    open_id_type=open_id_type,
-                    region=region,
-                    ob56_sign=cfg["sign"],
-                    ob56_signs=cfg.get("signs"),
-                    ob56_version=cfg["version"],
-                    ob56_version_code=cfg.get("version_code"),
-                    ob56_host=host,
-                    client_ip=client_ip,
-                )
+            break
+        except login.LoginConfigError:
+            raise
+        except login.LoginTransientError as exc:
+            last_error = exc
+            if not _retry_next_host(exc):
                 break
-            except login.LoginConfigError:
-                raise
-            except login.LoginTransientError as exc:
-                last_error = exc
-                if not _retry_next_host(exc):
-                    break
-            except login.LoginError as exc:
-                last_error = exc
-                break
-        if session is not None:
+        except login.LoginError as exc:
+            last_error = exc
             break
     if session is None:
         detail = str(last_error or "login_fallido")
@@ -566,17 +565,19 @@ def _login_with_token(
             else "major_login_500"
         )
         logger.warning(
-            "SSO code link failure code=%s status=%s len=%s hex=%s",
+            "SSO code link failure code=%s status=%s attempts=%s len=%s hex=%s",
             code,
             status,
+            attempts,
             len(body),
             bytes(body).hex()[:400],
         )
         raise LinkFailure(
             code,
-            detail[:200],
+            f"{detail[:180]} tras {attempts} intentos",
             region_used=region,
             hosts_used=",".join(hosts),
+            attempts=attempts,
             major_status=status,
             major_len=len(body),
             major_hex=bytes(body).hex(),
@@ -606,6 +607,25 @@ def _login_hosts(region: str) -> list[str]:
     if fallback and fallback not in hosts:
         hosts.append(fallback)
     return hosts
+
+
+def _egress_ip(region: str) -> str:
+    """IP pública del proxy de esa región, si el operador la declaró."""
+    key = str(region or "US").upper()
+    return (
+        os.environ.get(f"GARENA_CLIENT_IP_{key}", "").strip()
+        or os.environ.get("GARENA_CLIENT_IP", "").strip()
+    )
+
+
+def _egress_proxy(region: str) -> str | None:
+    """Proxy de salida por región; el clúster de Garena se fija por IP."""
+    key = str(region or "US").upper()
+    return (
+        os.environ.get(f"GARENA_PROXY_{key}", "").strip()
+        or os.environ.get("GARENA_PROXY", "").strip()
+        or None
+    )
 
 
 def _retry_next_host(exc: Exception) -> bool:
@@ -662,13 +682,11 @@ def _link_eat(
         # funciona; se registra, pero no bloquea MajorLogin.
         logger.warning("SSO scope solo perfil: %s", scope[:120])
     if main_platform and main_platform != platform:
-        # La cuenta puede tener Google como plataforma principal y entrar por
-        # Facebook; el UID sigue siendo el mismo. No bloqueamos: MajorLogin
-        # decide con el par (open_id_type, platform) del token.
-        logger.warning(
-            "SSO plataforma principal distinta platform=%s main=%s",
-            platform,
-            main_platform,
+        raise LinkFailure(
+            "platform_mismatch",
+            "main_active_platform_distinta",
+            platform=platform,
+            main_active_platform=main_platform,
         )
     saved_region = ""
     if region_lookup is not None:
@@ -691,17 +709,22 @@ def _link_eat(
         or "US"
     ).strip().upper() or "US"
     hosts = _login_hosts(region)
+    proxy = _egress_proxy(region)
+    client_ip = _egress_ip(region) or client_ip
     logger.warning(
-        "SSO link: region=%s saved=%r default=%r hosts=%s",
+        "SSO link: region=%s saved=%r default=%r hosts=%s proxy=%s",
         region,
         saved_region,
         default_region,
         ",".join(hosts),
+        bool(proxy),
     )
     cfg = _ob56_config(region)
     session = None
     last_error: Exception | None = None
+    attempts = 0
     for host in hosts:
+        attempts += 1
         logger.warning(
             "SSO link try: region=%s host=%s sign=%s version=%s",
             region,
@@ -711,10 +734,11 @@ def _link_eat(
         )
         try:
             session = _major_login(
-                garena.GarenaClient(timeout=5.0, retries=0),
+                garena.GarenaClient(timeout=5.0, retries=0, proxy=proxy),
                 open_id=open_id,
                 access=access,
                 platform=platform,
+                open_id_type=platform,
                 region=region,
                 ob56_sign=cfg["sign"],
                 ob56_signs=cfg.get("signs"),
@@ -722,6 +746,7 @@ def _link_eat(
                 ob56_version_code=cfg.get("version_code"),
                 ob56_host=host,
                 client_ip=client_ip,
+                client_using=platform,
             )
             break
         except login.LoginConfigError:
@@ -742,17 +767,19 @@ def _link_eat(
         else:
             code = "major_login_500"
         logger.warning(
-            "SSO link failure code=%s status=%s len=%s hex=%s",
+            "SSO link failure code=%s status=%s attempts=%s len=%s hex=%s",
             code,
             status,
+            attempts,
             len(body),
             bytes(body).hex()[:400],
         )
         raise LinkFailure(
             code,
-            detail[:200],
+            f"{detail[:180]} tras {attempts} intentos",
             region_used=region,
             hosts_used=",".join(hosts),
+            attempts=attempts,
             major_status=status,
             major_len=len(body),
             major_hex=bytes(body).hex(),
@@ -794,24 +821,141 @@ def _eat_from_code(code: str) -> str:
     return eat
 
 
-def _exchange_code_with_fallbacks(code: str, redirect: str) -> dict:
-    """Prueba el redirect derivado y, si Garena lo ató a otro, los del relay."""
-    candidates = [redirect]
-    for candidate in (PAGOSTORE_REDIRECT, PAGOSTORE_SITE):
-        if candidate not in candidates:
-            candidates.append(candidate)
-    tokens: dict = {}
-    for candidate in candidates:
-        tokens = _exchange_code(code, candidate)
-        error = str(tokens.get("error") or "").strip()
-        if not error:
-            return tokens
-        logger.warning(
-            "SSO code exchange redirect=%s error=%s", candidate, error[:80]
+def _exchange_code_exact(code: str, redirect: str) -> dict:
+    """El code está atado al redirect del authorize; se canjea con ese."""
+    return _exchange_code(code, redirect or DEFAULT_REDIRECT)
+
+
+def _code_and_redirect(value: str, redirect_override: str = "") -> tuple[str, str]:
+    """Separa code y redirect sin cambiarlos: Garena los ata entre sí."""
+    parsed = urllib.parse.urlsplit(value)
+    if parsed.hostname == "auth.garena.com" and "/oauth/facebook" in parsed.path:
+        return _facebook_code(value)
+    try:
+        code = sso.extract_code(value)
+    except ValueError as exc:
+        raise LinkFailure("sso_missing", "code_ausente") from exc
+    is_url_callback = parsed.scheme in ("http", "https") and bool(parsed.netloc)
+    if redirect_override and not is_url_callback:
+        return code, redirect_override
+    if value.startswith("gop100067://"):
+        return code, _redirect_from(value)
+    if value.startswith("{"):
+        return code, DEFAULT_REDIRECT
+    if parsed.hostname == "api-recompensas-br.pagostore.com":
+        return code, PAGOSTORE_REDIRECT
+    if is_url_callback:
+        return code, _redirect_from(value)
+    return code, DEFAULT_REDIRECT
+
+
+def dump_major_login(
+    access: str,
+    open_id: str,
+    platform: str,
+    region: str,
+    client_ip: str = "",
+) -> dict:
+    """Construye el MajorLogin exacto sin enviarlo (modo dump)."""
+    region = str(region or "US").upper()
+    platform = str(platform or "").strip()
+    if not platform:
+        raise LinkFailure("token_incomplete", "platform_ausente")
+    cfg = _ob56_config(region)
+    ip = client_ip or _egress_ip(region) or login.ob56_client_ip(region)
+    device = _device_id(open_id)
+    payload = login.encode_login_payload_ob56(
+        open_id,
+        access,
+        open_id_type=platform,
+        platform_type=platform,
+        region=region,
+        client_ip=ip,
+        device_id=device,
+        sign=cfg["sign"],
+        client_version=cfg["version"],
+        client_version_code=cfg.get("version_code"),
+        client_using=platform,
+    )
+    body = login.build_login_request_ob56(
+        open_id,
+        access,
+        open_id_type=platform,
+        platform_type=platform,
+        region=region,
+        client_ip=ip,
+        device_id=device,
+        sign=cfg["sign"],
+        client_version=cfg["version"],
+        client_version_code=cfg.get("version_code"),
+        client_using=platform,
+    )
+    host = _login_hosts(region)[0]
+    headers = {
+        "Host": host.split("://", 1)[-1],
+        "Accept": "*/*",
+        "Accept-Encoding": "deflate, gzip",
+        "Content-Type": "application/octet-stream",
+        "ReleaseVersion": login.OB56_RELEASE,
+        "User-Agent": (
+            f"UnityPlayer/{login.OB56_UNITY} "
+            "(UnityWebRequest/1.0, libcurl/8.5.0-DEV)"
+        ),
+        "X-GA": "v1 1",
+        "X-GA-SV": "1",
+        "X-Unity-Version": login.OB56_UNITY,
+    }
+    fields = register.decode_fields(payload)
+    body_pb = {
+        str(key): [
+            value.hex() if isinstance(value, (bytes, bytearray)) else value
+            for value in values
+        ]
+        for key, values in fields.items()
+    }
+    return {
+        "url": f"{host}/MajorLogin",
+        "headers": headers,
+        "body_hex": body.hex(),
+        "payload_hex": payload.hex(),
+        "body_pb": body_pb,
+        "platform": platform,
+        "open_id": open_id,
+        "region": region,
+        "client_ip": ip,
+        "proxy_configured": bool(_egress_proxy(region)),
+    }
+
+
+def dump_from_callback(raw: str, redirect_override: str = "") -> dict:
+    """Canjea el code y devuelve el MajorLogin construido, sin enviarlo."""
+    value = str(raw or "").strip()
+    if not value:
+        raise LinkFailure("sso_missing", "callback_vacio")
+    code, redirect = _code_and_redirect(value, redirect_override)
+    tokens = _exchange_code_exact(code, redirect)
+    error = str(tokens.get("error") or "").strip()
+    if error == "invalid_grant":
+        raise LinkFailure("sso_expired", "invalid_grant")
+    if error:
+        raise LinkFailure("sso_missing", error[:80])
+    access = str(tokens.get("access_token") or "").strip()
+    open_id = str(tokens.get("open_id") or "").strip()
+    if not access or not open_id:
+        raise LinkFailure("token_incomplete", "falta_open_id_o_access_token")
+    platform = str(tokens.get("platform") or "").strip()
+    main_platform = str(tokens.get("main_active_platform") or "").strip()
+    if main_platform and main_platform != platform:
+        raise LinkFailure(
+            "platform_mismatch",
+            "main_active_platform_distinta",
+            platform=platform,
+            main_active_platform=main_platform,
         )
-        if error != "invalid_grant":
-            break
-    return tokens
+    region = str(tokens.get("region") or "US").upper()
+    result = dump_major_login(access, open_id, platform, region)
+    result["redirect_uri"] = redirect
+    return result
 
 
 def callback_identity(raw: str) -> str:
@@ -853,9 +997,7 @@ def link_from_callback(
             client_ip=client_ip,
         )
     parsed = urllib.parse.urlsplit(value)
-    if parsed.hostname == "auth.garena.com" and "/oauth/facebook" in parsed.path:
-        code, redirect = _facebook_code(value)
-    else:
+    if parsed.hostname != "auth.garena.com" or "/oauth/facebook" not in parsed.path:
         try:
             code = sso.extract_code(value)
         except ValueError as exc:
@@ -870,29 +1012,8 @@ def link_from_callback(
                     uid_region_lookup=uid_region_lookup,
                     client_ip=client_ip,
                 )
-        # El login universal usa un redirect fijo; el code pegado no conserva
-        # la query original, así que el canje repite el redirect configurado.
-        is_url_callback = parsed.scheme in ("http", "https") and bool(parsed.netloc)
-        if redirect_override and not is_url_callback:
-            # Sólo el JSON o un code suelto necesitan el redirect guardado.
-            redirect = redirect_override
-        elif value.startswith("gop100067://"):
-            redirect = _redirect_from(value)
-        elif value.startswith("{"):
-            # ``format=json`` no conserva la query original; el code pertenece
-            # al redirect del cliente de juego.
-            redirect = DEFAULT_REDIRECT
-        elif os.environ.get("GARENA_SSO_REDIRECT"):
-            redirect = sso.redirect_uri()
-        elif parsed.hostname == "api-recompensas-br.pagostore.com":
-            redirect = PAGOSTORE_REDIRECT
-        elif is_url_callback:
-            redirect = _redirect_from(value)
-        else:
-            # Un code suelto no conserva de qué callback vino; el flujo web
-            # actual es el relay a pagostore.
-            redirect = PAGOSTORE_REDIRECT
-    tokens = _exchange_code_with_fallbacks(code, redirect)
+    code, redirect = _code_and_redirect(value, redirect_override or "")
+    tokens = _exchange_code_exact(code, redirect)
     error = str(tokens.get("error") or "").strip()
     if error == "invalid_grant":
         raise LinkFailure("sso_expired", "invalid_grant")
@@ -901,7 +1022,16 @@ def link_from_callback(
     access = str(tokens.get("access_token") or "").strip()
     open_id = str(tokens.get("open_id") or "").strip()
     if not access or not open_id:
-        raise LinkFailure("eat_failed", "token_incompleto")
+        raise LinkFailure("token_incomplete", "falta_open_id_o_access_token")
+    token_platform = str(tokens.get("platform") or "").strip()
+    main_platform = str(tokens.get("main_active_platform") or "").strip()
+    if main_platform and token_platform and main_platform != token_platform:
+        raise LinkFailure(
+            "platform_mismatch",
+            "main_active_platform_distinta",
+            platform=token_platform,
+            main_active_platform=main_platform,
+        )
     return _login_with_token(
         access=access,
         open_id=open_id,
@@ -1024,7 +1154,9 @@ def verify_session(session: GarenaSession) -> tuple[int | None, str]:
     """Comprueba el JWT contra el perfil antes de darlo por vinculado."""
     if not session.uid or not session.jwt or not session.region:
         raise GarenaLinkRejected("jwt_invalid")
-    client = garena.GarenaClient(timeout=5.0, retries=0)
+    client = garena.GarenaClient(
+        timeout=5.0, retries=0, proxy=_egress_proxy(session.region)
+    )
     if session.server_url:
         client.base_url = session.server_url
     try:

@@ -3091,21 +3091,19 @@ def public_profile_page(
 def sso_start(request: Request) -> RedirectResponse:
     """Login del cliente de juego, no del portal de recompensas.
 
-    Por defecto usa el callback web de pagostore, que Garena acepta y deja
-    el ``code`` en la barra de direcciones. ``?flow=app`` conserva el esquema
-    registrado ``gop100067://auth/`` para clientes que lo necesiten.
+    Por defecto usa el esquema registrado ``gop100067://auth/``: la página
+    queda en blanco y el usuario copia la URL con ``code=``. ``?flow=pagostore``
+    conserva el callback web antiguo para diagnóstico.
     """
     from .guests import sso
-    from .wire.garena_link import DEFAULT_REDIRECT, PAGOSTORE_REDIRECT
+    from .wire.garena_link import PAGOSTORE_REDIRECT
 
-    # El flujo web deja el code en la barra de direcciones para pegarlo en
-    # GRIID sin abrir Free Fire. ``?flow=app`` usa el esquema de la app.
-    flow = request.query_params.get("flow") or "discount"
+    flow = request.query_params.get("flow") or "app"
     if flow == "app":
-        candidates: list[tuple[str, str]] = [(DEFAULT_REDIRECT, "app")]
-        redirect_uri, kind = sso.choose_redirect(candidates)
+        candidates: list[tuple[str, str]] = [(sso.DEFAULT_REDIRECT, "app")]
+        redirect_uri, _ = sso.choose_redirect(candidates)
         return RedirectResponse(
-            sso.auth_url("", redirect_uri=redirect_uri, json_mode=(kind == "app")),
+            sso.auth_url("", redirect_uri=redirect_uri),
             status_code=302,
             headers={"Cache-Control": "no-store"},
         )

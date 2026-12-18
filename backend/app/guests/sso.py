@@ -29,13 +29,10 @@ DEFAULT_PLATFORM = "4"
 DEFAULT_SCOPE = (
     "get_friends_info get_user_info get_friends payment send_request"
 )
-#: El relay de Garena solo acepta ``site`` de su lista blanca. Este callback
-#: de Garena deja el code en la barra de direcciones para copiarlo.
-DEFAULT_REDIRECT = (
-    "https://api.ff.garena.co.id/auth/auth/callback_n"
-    "?site=https://api-recompensas-br.pagostore.com"
-    "/oauth/callback_redirect1/"
-)
+#: El cliente 100067 usa el esquema registrado. La página queda en blanco y
+#: el usuario copia la URL con ``code=``; es el mismo redirect que usa
+#: limitelike. El code solo se canjea con este ``redirect_uri``.
+DEFAULT_REDIRECT = "gop100067://auth/"
 #: Rutas observadas en builds de Garena; se prueban en orden hasta que una
 #: devuelva ``access_token``. No se promete que sigan vigentes.
 AUTH_CANDIDATES = (

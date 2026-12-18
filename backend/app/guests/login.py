@@ -93,7 +93,6 @@ CLASSIC_RELEASES = ("OB55", "OB54", "OB56")
 OB56_RELEASE = "OB56"
 OB56_VERSION = "1.135.1"
 OB56_VERSION_CODE = "2019121489"
-OB56_CLIENT_USING = "7428b253defc164018c604a1ebbfebdf"
 OB56_UNITY = "2018.4.11f1"
 OB56_HOST = "https://loginbp.ggblueshark.com"
 OB56_HOSTS = {
@@ -265,9 +264,7 @@ def encode_login_payload_ob56(
     open_id_type = str(open_id_type or platform)
     # Facebook/Google llevan su plataforma en 5/23/57/88. El invitado usa el
     # hash del cliente que ya está validado contra MajorLogin.
-    client_using = str(
-        client_using or (platform if platform not in ("1", "4") else OB56_CLIENT_USING)
-    )
+    client_using = str(client_using or platform)
     client_version = str(client_version or OB56_VERSION)
     client_version_code = str(client_version_code or OB56_VERSION_CODE)
     area = (region or "US").strip().upper() or "US"
@@ -284,7 +281,7 @@ def encode_login_payload_ob56(
     fields = [
         _field_bytes(3, now),
         _field_bytes(4, "free fire"),
-        _field_varint(5, 1 if platform in ("1", "4") else platform_int),
+        _field_varint(5, platform_int),
         _field_bytes(7, client_version),
         _field_bytes(8, "Android OS 10 / API-29 (QQ3A.200805.001/135998ea76)"),
         _field_bytes(9, "Handheld"),

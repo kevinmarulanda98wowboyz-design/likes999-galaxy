@@ -359,13 +359,16 @@ class RealSender:
             self.creds.touch(session.user_id, "garena", alias=session.alias)
 
     def _renew(self, session: PoolSession) -> None:
+        if session.garena.refresh_token:
+            refresh_session(session.garena)
+            return
         password = ""
         if self.creds is not None:
             password = self.creds.get_password(session.user_id, "garena", session.alias)
         if password:
             session.garena = garena_link.link_guest(session.uid, password)
-        else:
-            refresh_session(session.garena)
+            return
+        refresh_session(session.garena)
 
     def _fail(self, session: PoolSession, reason: str, *, transient: bool = False) -> None:
         if self.creds is not None:

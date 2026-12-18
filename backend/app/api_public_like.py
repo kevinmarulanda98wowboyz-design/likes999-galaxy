@@ -890,58 +890,34 @@ def link_sso(
         found = creds.find_account_by_uid("garena", uid)
         return str(found.get("region") or "") if found else ""
 
-    eat = garena_link._extract_eat(callback)
-    engine = None if eat else garena_link.verify_limitelike(callback)
-    parsed_callback = urllib.parse.urlsplit(str(callback or "").strip())
-    if engine is not None:
-        uid = str(engine.get("uid") or "").strip()
-        region = str(engine.get("region") or default_region or "US").upper()
-        level = int(engine.get("nivel") or 0) or None
-        session = garena_link.GarenaSession(
-            access_token="",
-            refresh_token="",
-            open_id=f"limitelike:{uid}",
-            uid=uid,
-            platform="3",
-            jwt="",
-            server_url="",
-            region=region,
-            platform_type="3",
+    try:
+        session = garena_link.link_from_callback(
+            callback,
+            default_region=default_region,
+            region_lookup=_saved_region,
+            uid_region_lookup=_uid_region,
+            redirect_override=redirect or None,
+            client_ip=_client_ip(request),
         )
-    elif not eat and parsed_callback.hostname in (
-        "api-recompensas-br.pagostore.com",
-        "discstore.kiosgamer.co.id",
-    ):
-        _fail("limitelike_no_valido", "engine_no_valido")
-    else:
-        try:
-            session = garena_link.link_from_callback(
-                callback,
-                default_region=default_region,
-                region_lookup=_saved_region,
-                uid_region_lookup=_uid_region,
-                redirect_override=redirect or None,
-                client_ip=_client_ip(request),
-            )
-        except garena_link.GarenaLinkConfigError as exc:
-            _fail("sso_no_configurado", str(exc))
-        except garena_link.LinkFailure as exc:
-            logger.warning("SSO link failed stage=%s: %s", exc.code, str(exc)[:200])
-            _fail(exc.code, str(exc), **exc.diagnostic)
-        except garena_link.GarenaLinkRejected as exc:
-            logger.warning("SSO link rejected: %s", str(exc)[:120])
-            if "invalid_grant" in str(exc):
-                _fail("sso_expired", "invalid_grant")
-            _fail(getattr(exc, "code", "link_error"), str(exc))
-        except garena_link.GarenaLinkError as exc:
-            logger.warning("SSO link error: %s", str(exc)[:120])
-            _fail(getattr(exc, "code", "link_error"), str(exc))
-        except Exception as exc:
-            logger.exception("SSO link unexpected")
-            _fail("link_error", str(exc)[:120])
-        if not session.uid:
-            _fail("eat_failed", "sso_sin_uid")
-        level, region = garena_link.profile_meta(session)
+    except garena_link.GarenaLinkConfigError as exc:
+        _fail("sso_no_configurado", str(exc))
+    except garena_link.LinkFailure as exc:
+        logger.warning("SSO link failed stage=%s: %s", exc.code, str(exc)[:200])
+        _fail(exc.code, str(exc), **exc.diagnostic)
+    except garena_link.GarenaLinkRejected as exc:
+        logger.warning("SSO link rejected: %s", str(exc)[:120])
+        if "invalid_grant" in str(exc):
+            _fail("sso_expired", "invalid_grant")
+        _fail(getattr(exc, "code", "link_error"), str(exc))
+    except garena_link.GarenaLinkError as exc:
+        logger.warning("SSO link error: %s", str(exc)[:120])
+        _fail(getattr(exc, "code", "link_error"), str(exc))
+    except Exception as exc:
+        logger.exception("SSO link unexpected")
+        _fail("link_error", str(exc)[:120])
+    if not session.uid:
+        _fail("eat_failed", "sso_sin_uid")
+    level, region = garena_link.profile_meta(session)
     if level is not None and level < like_pool.min_level():
         _fail(
             "nivel_bajo",

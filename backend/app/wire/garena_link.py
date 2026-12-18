@@ -608,6 +608,7 @@ def _login_with_token(
             major_status=status,
             major_len=len(body),
             major_hex=bytes(body).hex(),
+            major_frame=getattr(last_error, "frame", {}),
         )
     return GarenaSession(
         access_token=access,
@@ -814,6 +815,7 @@ def _link_eat(
             major_status=status,
             major_len=len(body),
             major_hex=bytes(body).hex(),
+            major_frame=getattr(last_error, "frame", {}),
         )
     return GarenaSession(
         access_token=access,

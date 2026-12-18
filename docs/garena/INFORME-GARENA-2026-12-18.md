@@ -556,3 +556,80 @@ Las cuentas del pool no se perdieron: están vencidas. Para que el motor vuelva 
 Mientras Garena mantenga el 500 uniforme, ningún cambio de payload local puede
 demostrarse como arreglo. El respaldo LimiteLike sigue siendo la única vía
 operativa, y no se debe marcar una cuenta como vinculada sólo por el respaldo.
+
+---
+
+## 14. Lectura exacta de los 65 bytes y granja (2026-12-18)
+
+### Lectura sin recortes
+
+Petición de control: `POST /MajorLogin` con `b"abc"`, `ReleaseVersion: OB56`.
+Respuesta: `HTTP 500`, `content-length: 65`, `x-ga-rv: 1`.
+Cuerpo: **64 bytes AES-candidatos + `\n`**.
+
+Ciphertext (64 B):
+
+```text
+0b7d9f6dd62d353f6c435273f8e2acce05431e6f901e28081de4fdfd6b9af5e7
+27f3049c9e323f2d8ee736c417851a0f271dce3c149ba6e95370d615ad721700
+```
+
+Descifrado AES-128-CBC con `LOGIN_KEY`/`LOGIN_IV`, **sin quitar padding**:
+
+```text
+plain hex:
+ad677d7c4a4308e0df423be21715b0bf0fbda51b43f2193672c5ddc6c609afe1
+fc57a6ab470aa2942988d4be0894d3fba20b98dde733d71f4555b550db21121b
+
+plain ascii:
+.g}|JC...B;.........C..6r........W..G...)............3..EU.P.!..
+```
+
+No aparece `Protection Bypass`, ni texto legible, ni un padding PKCS7 válido.
+El mismo resultado se obtiene con `GARENA_MAIN_KEY`/`GARENA_MAIN_IV`, con
+AES-ECB, con IV antepuesto y con las permutaciones de key/IV. Por tanto:
+
+- **No está demostrado** que esos 64 bytes sean AES-CBC con la key/IV del
+  juego. La hipótesis es razonable, pero no se sostiene con las claves
+  conocidas.
+- **No está demostrado** que el 500 sea “Protection Bypass”; puede ser un
+  cuerpo opaco de rechazo. No se debe escribir esa etiqueta como hecho.
+- Lo que sí está confirmado: el servidor negocia `x-ga-rv: 1` y devuelve una
+  decisión de aplicación, no un crash de parseo.
+
+### Backend de la granja ya implementado
+
+- `POST /internal/auth/ingest`
+  - Exige `LIKES999_FARM_TOKEN` (`X-Farm-Token` o `Authorization: Bearer`).
+  - Valida JWT, `exp`, UID del claim, región y `server_url` con allowlist
+    Garena (rechaza HTTP, IPs y localhost).
+  - Llama a `verify_session()` antes de guardar; no acepta JWT sin perfil.
+  - Actualiza la cuenta existente por UID (aunque esté en `needs_relink`) o
+    crea `farm:<uid>`; guarda la sesión en el vault como las demás.
+- `GET /internal/auth/farm/pending?within=7200`
+  - Lista UID/alias/región/`jwt_exp`/`device_id` de cuentas que vencen en la
+    ventana. No devuelve tokens.
+- Política de device: `farm_devices` con `uid` único y `device_id` único.
+  Un UID no puede cambiar de device y un device no puede servir a dos UIDs.
+- Pruebas nuevas: `backend/tests/test_farm_ingest.py` (5) y suite relevante
+  **99 passed**.
+
+### Cron de renovación
+
+La granja debe ejecutar cada 15 minutos:
+
+```bash
+curl -fsS -H "X-Farm-Token: $LIKES999_FARM_TOKEN" \
+  "http://127.0.0.1:8001/internal/auth/farm/pending?within=7200"
+```
+
+Para cada cuenta devuelta: re-login en el emulador con el mismo `device_id`,
+capturar el JWT y llamar a `/internal/auth/ingest`. El backend no puede
+re-login solo: el cliente oficial vive en la granja.
+
+### Pendiente
+
+- Configurar `LIKES999_FARM_TOKEN` en `.vps/.env` (no se versiona).
+- Montar el emulador/Frida y el cron de la granja.
+- Confirmar la lectura de los 64 bytes con una captura del cliente real; sin
+  eso no se puede afirmar que sean AES ni que el texto sea “Protection Bypass”.

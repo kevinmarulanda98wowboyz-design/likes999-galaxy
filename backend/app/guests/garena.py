@@ -728,11 +728,13 @@ class GarenaClient:
                     continue
                 detail = login.decrypt_error_body(raw)
                 suffix = f": {detail}" if detail else ""
-                raise login.LoginTransientError(
+                error = login.LoginTransientError(
                     f"MajorLogin HTTP {status}{suffix}",
                     status=status,
                     body=raw,
                 )
+                error.frame = login.describe_error_frame(raw)
+                raise error
             if status != 200:
                 raise login.LoginTransientError(
                     f"MajorLogin HTTP {status}: {raw[:120]!r}",

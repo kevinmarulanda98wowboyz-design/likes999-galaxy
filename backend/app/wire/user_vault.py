@@ -55,6 +55,12 @@ CREATE TABLE IF NOT EXISTS wire_user_creds (
     last_verified_at INTEGER,
     health      INTEGER NOT NULL DEFAULT 100,
     PRIMARY KEY (user_id, provider, alias)
+);
+
+CREATE TABLE IF NOT EXISTS farm_devices (
+    uid         TEXT PRIMARY KEY,
+    device_id   TEXT NOT NULL UNIQUE,
+    updated_at  INTEGER NOT NULL
 )
 """
 
@@ -111,7 +117,7 @@ class UserCreds:
         self._locks_guard = threading.Lock()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as db, db:
-            db.execute(_SCHEMA)
+            db.executescript(_SCHEMA)
             self._migrate_alias(db)
         try:
             os.chmod(self.path, 0o600)
@@ -127,7 +133,7 @@ class UserCreds:
         columns = {str(row["name"]) for row in db.execute("PRAGMA table_info(wire_user_creds)")}
         if "alias" not in columns:
             db.execute("ALTER TABLE wire_user_creds RENAME TO wire_user_creds_old")
-            db.execute(_SCHEMA)
+            db.executescript(_SCHEMA)
             db.execute(
                 "INSERT INTO wire_user_creds"
                 "(user_id,provider,alias,refresh_enc,status,garena_uid,nivel,region,"
@@ -476,6 +482,27 @@ class UserCreds:
             "region": str(row["region"] or "").upper(),
         }
 
+    def find_any_account_by_uid(self, provider: str, uid: str) -> dict | None:
+        """Cuenta por UID aunque esté en ``needs_relink``; para reingesta."""
+        with closing(self._connect()) as db:
+            row = db.execute(
+                "SELECT user_id,alias,garena_uid,nivel,region,status,state"
+                " FROM wire_user_creds"
+                " WHERE provider=? AND garena_uid=? LIMIT 1",
+                (str(provider), str(uid)),
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "user_id": str(row["user_id"]),
+            "alias": str(row["alias"]),
+            "uid": str(row["garena_uid"] or ""),
+            "nivel": int(row["nivel"]) if row["nivel"] is not None else None,
+            "region": str(row["region"] or "").upper(),
+            "status": str(row["status"]),
+            "state": str(row["state"] or STATE_ACTIVE),
+        }
+
     def find_region_by_open_id(self, provider: str, open_id: str) -> str:
         """Región guardada para un ``open_id`` ya vinculado, sin exponer tokens."""
         target = str(open_id or "").strip()
@@ -495,6 +522,71 @@ class UserCreds:
             if isinstance(data, dict) and str(data.get("open_id") or "") == target:
                 return str(row["region"] or "").upper()
         return ""
+
+    def bind_device(self, uid: str, device_id: str) -> str:
+        """Fija un device por UID de Garena.
+
+        El mismo UID no puede cambiar de device y un device no puede servir a
+        dos UIDs. Es la política que evita que la granja parezca una cuenta
+        nueva en cada renovación.
+        """
+        account = str(uid or "").strip()
+        device = str(device_id or "").strip()
+        if not account or not device:
+            raise UserCredsError("device_invalido")
+        with self._write_lock, closing(self._connect()) as db, db:
+            current = db.execute(
+                "SELECT device_id FROM farm_devices WHERE uid=?", (account,)
+            ).fetchone()
+            if current is not None and str(current["device_id"]) != device:
+                raise UserCredsError("device_mismatch")
+            owner = db.execute(
+                "SELECT uid FROM farm_devices WHERE device_id=?", (device,)
+            ).fetchone()
+            if owner is not None and str(owner["uid"]) != account:
+                raise UserCredsError("device_in_use")
+            db.execute(
+                "INSERT INTO farm_devices(uid,device_id,updated_at) VALUES(?,?,?)"
+                " ON CONFLICT(uid) DO UPDATE SET device_id=excluded.device_id,"
+                " updated_at=excluded.updated_at",
+                (account, device, int(time.time())),
+            )
+        return device
+
+    def device_for(self, uid: str) -> str:
+        with closing(self._connect()) as db:
+            row = db.execute(
+                "SELECT device_id FROM farm_devices WHERE uid=?", (str(uid or ""),)
+            ).fetchone()
+        return str(row["device_id"]) if row is not None else ""
+
+    def list_expiring(self, provider: str, within: int = 7200) -> list[dict]:
+        """Cuentas activas cuyo JWT vence dentro de ``within`` segundos.
+
+        No descifra tokens: la granja sólo necesita saber a quién renovar.
+        """
+        horizon = int(time.time()) + max(0, int(within))
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT c.user_id,c.alias,c.garena_uid,c.region,c.jwt_exp,"
+                " d.device_id FROM wire_user_creds c"
+                " LEFT JOIN farm_devices d ON d.uid=c.garena_uid"
+                " WHERE c.provider=? AND c.status=? AND c.state='active'"
+                " AND c.jwt_exp IS NOT NULL AND c.jwt_exp<=?"
+                " ORDER BY c.jwt_exp ASC LIMIT 500",
+                (str(provider), STATUS_ACTIVE, horizon),
+            ).fetchall()
+        return [
+            {
+                "user_id": str(row["user_id"]),
+                "alias": str(row["alias"]),
+                "uid": str(row["garena_uid"] or ""),
+                "region": str(row["region"] or "").upper(),
+                "jwt_exp": int(row["jwt_exp"] or 0),
+                "device_id": str(row["device_id"] or ""),
+            }
+            for row in rows
+        ]
 
     def list_user_accounts(self, user_id: str | int, provider: str) -> list[dict]:
         with closing(self._connect()) as db:

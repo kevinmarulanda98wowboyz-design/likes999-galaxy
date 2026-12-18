@@ -41,6 +41,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import accounts
+from . import api_farm
 from . import api_public_like
 from . import api_v2
 from . import v2_surface
@@ -222,6 +223,7 @@ app.include_router(webhook_router)
 # GRIID 2.0: API JSON aditiva. Las rutas HTML existentes no se modifican.
 app.include_router(api_v2.router)
 app.include_router(api_public_like.router)
+app.include_router(api_farm.router)
 app.include_router(supply_api.router)
 app.include_router(providers_api.router)
 v2_surface.install(app)

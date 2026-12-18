@@ -346,6 +346,29 @@ def decrypt_error_body(raw: bytes) -> str:
     return ""
 
 
+def describe_error_frame(raw: bytes) -> dict[str, str]:
+    """Hex/ASCII del cuerpo de error sin descartar ni quitar padding.
+
+    ``MajorLogin`` devuelve 64 bytes + ``\\n``. Si esos 64 bytes fueran
+    AES-CBC, esta función lo muestra tal cual; no convierte bytes aleatorios
+    en texto ni oculta el padding.
+    """
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+    data = bytes(raw or b"")[:64]
+    out = {"cipher_hex": data.hex(), "plain_hex": "", "plain_ascii": ""}
+    if len(data) != 64:
+        return out
+    try:
+        decryptor = Cipher(algorithms.AES(LOGIN_KEY), modes.CBC(LOGIN_IV)).decryptor()
+        plain = decryptor.update(data) + decryptor.finalize()
+    except Exception:
+        return out
+    out["plain_hex"] = plain.hex()
+    out["plain_ascii"] = "".join(chr(b) if 32 <= b < 127 else "." for b in plain)
+    return out
+
+
 def _field_varint(field: int, value: int) -> bytes:
     return _varint(field << 3) + _varint(int(value))
 

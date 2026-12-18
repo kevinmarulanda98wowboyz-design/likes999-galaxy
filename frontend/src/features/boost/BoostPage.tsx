@@ -138,12 +138,16 @@ function GarenaPoolCard() {
   const meter = capacityMeter(availableForTarget, activeAccounts);
   const eliteAlias =
     data?.accounts.find((account) => /activo/i.test(account.status))?.alias ?? "";
+  const relinkAccounts = (data?.accounts ?? []).filter(
+    (account) => account.status !== "activo"
+  );
   const relinkCount = Math.max(
     0,
-    data?.cuentas_relink ??
-      data?.accounts.filter((account) => account.status !== "activo").length ??
-      0
+    data?.cuentas_usuario_relink ?? relinkAccounts.length
   );
+  const relinkAliases = relinkAccounts.map((account) => account.alias).filter(Boolean);
+  const relinkSummary = relinkAliases.slice(0, 3).join(" · ");
+  const relinkExtra = Math.max(0, relinkAliases.length - 3);
 
   async function vincular() {
     if (busyRef.current) return;
@@ -313,6 +317,29 @@ function GarenaPoolCard() {
         <GriidBadge tone={boostStateTone(state)}>{boostStateLabel(state)}</GriidBadge>
       </div>
 
+      {relinkCount > 0 ? (
+        <div className={styles.relinkTicker} role="status" aria-live="polite">
+          <div className={styles.relinkTickerViewport}>
+            <div className={styles.relinkTickerTrack}>
+              <span className={styles.relinkTickerDot} aria-hidden="true" />
+              <span className={styles.relinkTickerText}>
+                {relinkCount === 1
+                  ? "Una cuenta necesita un token nuevo para seguir enviando"
+                  : `${relinkCount} cuentas necesitan un token nuevo para seguir enviando`}
+                {relinkSummary ? `: ${relinkSummary}${relinkExtra ? ` +${relinkExtra}` : ""}` : ""}
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            className={styles.relinkTickerAction}
+            onClick={() => revincular(relinkAliases[0] ?? "")}
+          >
+            Revincular
+          </button>
+        </div>
+      ) : null}
+
       {!linked ? (
         <div className={styles.lockNotice} role="status">
           <strong>Vincula una cuenta para activar los envíos</strong>
@@ -363,13 +390,6 @@ function GarenaPoolCard() {
           <small>{cost ? `${formatBoostNumber(cost)} G por pedido` : "sin costo"}</small>
         </div>
       </div>
-
-      {relinkCount > 0 ? (
-        <p className={styles.hint} data-testid="garena-pool-relink-note">
-          {relinkCount} cuenta(s) del pool requieren revincular. Siguen guardadas,
-          pero Garena rechazó su sesión y no cuentan como capacidad.
-        </p>
-      ) : null}
 
       {data.accounts.length > 0 ? (
         <div className={styles.accountsRow} aria-label="Cuentas vinculadas">

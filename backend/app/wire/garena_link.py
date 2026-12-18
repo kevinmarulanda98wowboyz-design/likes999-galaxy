@@ -599,6 +599,15 @@ def _login_with_token(
     )
 
 
+def _retry_next_region(exc: Exception) -> bool:
+    """Un 5xx/503 puede ser de la región, no de la cuenta: probar la siguiente."""
+    text = str(exc)
+    status = getattr(exc, "status", None)
+    return status in (500, 502, 503, 504) or any(
+        f"HTTP {code}" in text for code in (500, 502, 503, 504)
+    )
+
+
 def _link_eat(
     eat: str,
     default_region: str = "",

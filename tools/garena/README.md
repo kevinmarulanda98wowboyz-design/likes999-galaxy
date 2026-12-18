@@ -95,6 +95,10 @@ release llamado `apks` y sube `cap/` como artefacto. Requiere:
    3 días.
 3. `MAX_MIN=25` para el techo de coste.
 
+El workflow fija `frida==17.32.1` y `frida-tools==14.13.2`; no uses
+`frida-tools==17.x` porque el paquete de herramientas tiene numeración distinta
+al núcleo de Frida.
+
 `extract.sh` convierte `cap/cap-*.log` en `cap/endpoint.json` con URLs,
 headers, `X-GA` y bearers; `cap/` está en `.gitignore` porque contiene JWT.
 

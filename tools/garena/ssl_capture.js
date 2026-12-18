@@ -8,10 +8,19 @@ const SCAN = 65536;
 let armed = false;
 let until = 0;
 
+function readBytes(p, n) {
+  try {
+    const buf = p.readByteArray(n);
+    return buf ? new Uint8Array(buf) : new Uint8Array(0);
+  } catch (e) {
+    return new Uint8Array(0);
+  }
+}
+
 function ascii(p, n) {
-  const bytes = new Uint8Array(p, n);
+  const bytes = readBytes(p, n);
   let text = '';
-  for (let i = 0; i < n; i++) text += String.fromCharCode(bytes[i]);
+  for (let i = 0; i < bytes.length; i++) text += String.fromCharCode(bytes[i]);
   return text;
 }
 
@@ -29,7 +38,8 @@ function dump(tag, key, p, n) {
     return;
   }
   const len = Math.min(n, CAP);
-  const hex = Array.from(new Uint8Array(p, len))
+  const bytes = readBytes(p, len);
+  const hex = Array.from(bytes)
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
   console.log(tag, key, n, n > CAP ? '(truncado)' : '', hex);

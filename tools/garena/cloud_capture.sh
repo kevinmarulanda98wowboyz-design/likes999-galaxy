@@ -41,6 +41,10 @@ LOGF="$OUT/cap-$STAMP.log"
 
 die() { echo "GATE-FAIL: $*" >&2; exit 1; }
 
+case "$MAX_MIN" in ''|*[!0-9]*) die "MAX_MIN no numérico: $MAX_MIN" ;; esac
+[ "$MAX_MIN" -gt 0 ] || die "MAX_MIN debe ser > 0"
+case "$WITH_ASSET_PACK" in 0|1) ;; *) die "WITH_ASSET_PACK debe ser 0 o 1" ;; esac
+
 cleanup() {
   set +e
   [ -n "$WATCH" ] && kill "$WATCH" >/dev/null 2>&1
@@ -214,7 +218,8 @@ preflight
 start_instance
 gate
 install_apk
-adb -s "$SER" shell monkey -p com.dts.freefireth -c android.intent.category.LAUNCHER 1 >/dev/null
+adb -s "$SER" shell monkey -p com.dts.freefireth -c android.intent.category.LAUNCHER 1 >/dev/null \
+  || die "no arranca (instalación incompleta)"
 sleep 25
 set +e
 run_frida

@@ -16,13 +16,15 @@ permissions:
 jobs:
   capture:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       GENYMOTION_API_TOKEN: ${{ secrets.GENYMOTION_API_TOKEN }}
       APKS_REPO: ${{ vars.APKS_REPO || github.repository }}
       APKS_TOKEN: ${{ secrets.APKS_TOKEN || secrets.GITHUB_TOKEN }}
       MAX_MIN: ${{ inputs.max_min || '20' }}
       WITH_ASSET_PACK: ${{ inputs.asset_pack || '0' }}
+      FRIDA_VERSION: "17.32.1"
+      FRIDA_TOOLS_VERSION: "14.13.2"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -32,9 +34,15 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq adb xz-utils
-          pip install -q gmsaas==1.16.1 frida-tools
+          pip install -q gmsaas==1.16.1 "frida==$FRIDA_VERSION" "frida-tools==$FRIDA_TOOLS_VERSION"
       - name: apks
-        run: gh release download apks --repo "$APKS_REPO" --pattern '*.apk' --dir .
+        run: |
+          gh release download apks --repo "$APKS_REPO" \
+            --pattern base.apk --pattern 'split_*.apk' --dir . --clobber
+          if [ "$WITH_ASSET_PACK" = "1" ]; then
+            gh release download apks --repo "$APKS_REPO" \
+              --pattern asset_pack.apk --dir . --clobber
+          fi
         env:
           GH_TOKEN: ${{ env.APKS_TOKEN }}
       - name: capture

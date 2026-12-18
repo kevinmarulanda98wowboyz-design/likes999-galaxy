@@ -820,7 +820,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   platform_mismatch: "Esta cuenta ya no inicia sesión con la plataforma vinculada.",
   major_login_version: "La versión del cliente cambió. Estamos actualizando.",
   major_login_500:
-    "Garena rechazó el login de juego (HTTP 500). Si sigue fallando, vincula con UID y contraseña.",
+    "Garena no respondió al login de juego (HTTP 5xx). Reintenta en unos minutos; si persiste, vincula con UID y contraseña.",
   limitelike_no_valido:
     "El motor no pudo validar la cuenta. Si ya la verificaste antes, pide revisión; no generes otro código.",
   sso_en_proceso: "Ese enlace se está procesando. Espera un momento.",

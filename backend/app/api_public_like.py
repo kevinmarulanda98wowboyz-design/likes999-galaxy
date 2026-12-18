@@ -409,9 +409,8 @@ _ERROR_MESSAGES: dict[str, str] = {
     ),
     "major_login_version": "La versión del cliente cambió. Estamos actualizando.",
     "major_login_500": (
-        "Garena rechazó el login de juego (HTTP 500). Si esa cuenta está abierta "
-        "en Free Fire, ciérrala y espera unos minutos; Garena no permite una "
-        "segunda sesión. Si sigue fallando, vincula con UID y contraseña."
+        "Garena no respondió al login de juego (HTTP 5xx). No es tu cuenta: "
+        "reintenta en unos minutos. Si persiste, vincula con UID y contraseña."
     ),
     "sso_en_proceso": "Ese enlace se está procesando. Espera un momento.",
     "link_error": "No se pudo completar la vinculación.",

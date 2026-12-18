@@ -636,3 +636,70 @@ re-login solo: el cliente oficial vive en la granja.
 - Montar el emulador/Frida y el cron de la granja.
 - Confirmar la lectura de los 64 bytes con una captura del cliente real; sin
   eso no se puede afirmar que sean AES ni que el texto sea “Protection Bypass”.
+
+---
+
+## 15. Ingest agnóstico y backbone de fuentes (2026-12-18)
+
+### Decisión de despliegue
+
+El ingest vive en el **mismo proceso** del backend, bajo `/internal/auth`, con
+tres barreras:
+
+1. `X-Ingest-Key` con comparación de tiempo constante.
+2. Sólo loopback (`127.0.0.1`/`::1`) o `LIKES999_INGEST_ALLOWED_IPS`; se
+   rechaza cualquier petición con `X-Forwarded-For`/`X-Real-IP`.
+3. El edge nginx devuelve **404** para `/internal/` en `griid.online`; no se
+   publica.
+
+No se abre un servicio aparte: comparte el mismo vault y evita otro puerto,
+otra clave y otro despliegue. La separación de superficie se hace en nginx.
+
+### Contrato implementado
+
+`POST /internal/auth/ingest` con `X-Ingest-Key`:
+
+```json
+{
+  "alias": "Likesff01",
+  "uid": "8587184740",
+  "jwt": "eyJhbGciOi...",
+  "server_url": "https://client.us.freefiremobile.com",
+  "lock_region": "US",
+  "device_id": "a1b2...",
+  "source": "native|farm|limitelike|manual",
+  "issued_at": 1766100000,
+  "exp": 1766186400
+}
+```
+
+Validación: JWT de 3 segmentos, `alg=HS256`, `exp > ahora+10 min`,
+`exp-iat <= 36 h`, `account_id`/UID contra el alias registrado, región,
+allowlist `client.*.freefiremobile.com` / `clientbp.*`, `verify_session`
+contra el `server_url` recibido, anti-replay por `sha256(jwt)` y rate limit
+(1/alias/5 min, 60/hora/IP). El JWT se cifra en `jwt_enc`; el pool sigue
+leyendo la sesión cifrada de `refresh_enc`.
+
+### Almacenamiento y migración
+
+Columnas nuevas en `wire_user_creds`: `jwt_enc`, `jwt_iat`, `jwt_source`,
+`jwt_hash`, `ingested_at` (más `jwt_exp` existente). La migración es
+idempotente, crea el índice único parcial de `jwt_hash` y marca las cuentas
+históricas como `source=limitelike`.
+
+### Fuentes y salud
+
+- `get_session(alias)` devuelve primero el JWT vigente (>30 min); después la
+  sesión histórica; después recorre `LIKES999_AUTH_SOURCES` con resolvers
+  inyectables (`native` → `farm` → `limitelike`).
+- `provider_ready()` ya no mira el code de LimiteLike: mira si hay al menos
+  una fuente configurada.
+- `GET /internal/auth/health` devuelve cuentas y edad del token más viejo por
+  fuente, más eventos/fallos de las últimas 24 h.
+- `GET /internal/auth/farm/pending?within=7200` sigue siendo la lista de
+  renovación para el cron de 10 minutos.
+
+### Pruebas
+
+`test_farm_ingest.py` cubre ingesta, device, clave, SSRF, UID falso, replay,
+alias desconocido y `alg` distinto. Suite relevante: **102 passed**.

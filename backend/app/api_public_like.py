@@ -1317,7 +1317,7 @@ def pool_status(auth: Auth = Depends(auth_required)) -> dict:
         "accounts": accounts,
         "cost": max(0, int(settings.send_cost_credits)),
         "balance": int(auth.user.credits_balance or 0),
-        "provider": "limitelike" if like_pool.provider_ready() else "",
+        "provider": like_pool.primary_source(),
         "provider_ready": like_pool.provider_ready(),
         **stats,
     }

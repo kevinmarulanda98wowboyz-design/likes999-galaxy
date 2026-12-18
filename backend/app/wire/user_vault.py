@@ -15,6 +15,7 @@ import threading
 import time
 from contextlib import closing, contextmanager
 from pathlib import Path
+from collections.abc import Callable
 from typing import Iterator
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -54,6 +55,11 @@ CREATE TABLE IF NOT EXISTS wire_user_creds (
     retry_at    INTEGER,
     last_verified_at INTEGER,
     health      INTEGER NOT NULL DEFAULT 100,
+    jwt_enc     BLOB,
+    jwt_iat     INTEGER,
+    jwt_source  TEXT,
+    jwt_hash    TEXT,
+    ingested_at INTEGER,
     PRIMARY KEY (user_id, provider, alias)
 );
 
@@ -61,7 +67,18 @@ CREATE TABLE IF NOT EXISTS farm_devices (
     uid         TEXT PRIMARY KEY,
     device_id   TEXT NOT NULL UNIQUE,
     updated_at  INTEGER NOT NULL
-)
+);
+
+CREATE TABLE IF NOT EXISTS ingest_events (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts      INTEGER NOT NULL,
+    ip      TEXT NOT NULL,
+    alias   TEXT NOT NULL,
+    source  TEXT NOT NULL,
+    ok      INTEGER NOT NULL,
+    code    TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_ingest_events_ts ON ingest_events(ts);
 """
 
 
@@ -155,11 +172,24 @@ class UserCreds:
             ("last_verified_at", "INTEGER"),
             ("password_enc", "BLOB"),
             ("health", "INTEGER NOT NULL DEFAULT 100"),
+            ("jwt_enc", "BLOB"),
+            ("jwt_iat", "INTEGER"),
+            ("jwt_source", "TEXT"),
+            ("jwt_hash", "TEXT"),
+            ("ingested_at", "INTEGER"),
         ):
             if name not in columns:
                 db.execute(f"ALTER TABLE wire_user_creds ADD COLUMN {name} {ddl}")
         db.execute("UPDATE OR IGNORE wire_user_creds SET alias='default' WHERE alias=''")
         db.execute("DELETE FROM wire_user_creds WHERE alias=''")
+        db.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_wire_user_creds_jwt_hash"
+            " ON wire_user_creds(jwt_hash) WHERE jwt_hash IS NOT NULL"
+        )
+        db.execute(
+            "UPDATE wire_user_creds SET jwt_source='limitelike'"
+            " WHERE provider='garena' AND jwt_source IS NULL AND refresh_enc IS NOT NULL"
+        )
 
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.path, timeout=5, check_same_thread=False)
@@ -559,6 +589,243 @@ class UserCreds:
                 "SELECT device_id FROM farm_devices WHERE uid=?", (str(uid or ""),)
             ).fetchone()
         return str(row["device_id"]) if row is not None else ""
+
+    def find_by_alias(self, provider: str, alias: str) -> dict | None:
+        """Fila por alias, sin descifrar tokens."""
+        with closing(self._connect()) as db:
+            row = db.execute(
+                "SELECT user_id,alias,garena_uid,nivel,region,status,state,"
+                "jwt_exp,jwt_iat,jwt_source,jwt_hash,ingested_at"
+                " FROM wire_user_creds WHERE provider=? AND alias=? LIMIT 1",
+                (str(provider), self._alias(alias)),
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "user_id": str(row["user_id"]),
+            "alias": str(row["alias"]),
+            "uid": str(row["garena_uid"] or ""),
+            "nivel": int(row["nivel"]) if row["nivel"] is not None else None,
+            "region": str(row["region"] or "").upper(),
+            "status": str(row["status"]),
+            "state": str(row["state"] or STATE_ACTIVE),
+            "jwt_exp": int(row["jwt_exp"]) if row["jwt_exp"] is not None else None,
+            "jwt_iat": int(row["jwt_iat"]) if row["jwt_iat"] is not None else None,
+            "jwt_source": str(row["jwt_source"] or ""),
+            "jwt_hash": str(row["jwt_hash"] or ""),
+            "ingested_at": int(row["ingested_at"]) if row["ingested_at"] is not None else None,
+        }
+
+    def has_jwt_hash(self, provider: str, jwt_hash: str) -> bool:
+        with closing(self._connect()) as db:
+            row = db.execute(
+                "SELECT 1 FROM wire_user_creds WHERE provider=? AND jwt_hash=? LIMIT 1",
+                (str(provider), str(jwt_hash)),
+            ).fetchone()
+        return row is not None
+
+    def ingest_jwt(
+        self,
+        user_id: str | int,
+        provider: str,
+        alias: str,
+        *,
+        uid: str,
+        jwt: str,
+        jwt_iat: int,
+        jwt_exp: int,
+        source: str,
+        jwt_hash: str,
+        session_store: str,
+    ) -> None:
+        """Guarda un JWT ya validado y actualiza la sesión del pool."""
+        with self._write_lock, closing(self._connect()) as db, db:
+            replay = db.execute(
+                "SELECT user_id,alias FROM wire_user_creds"
+                " WHERE provider=? AND jwt_hash=? LIMIT 1",
+                (str(provider), str(jwt_hash)),
+            ).fetchone()
+            if replay is not None:
+                raise UserCredsError("jwt_replay")
+            cur = db.execute(
+                "UPDATE wire_user_creds SET refresh_enc=?, jwt_enc=?, status=?,"
+                " state='active', jwt_exp=?, jwt_iat=?, jwt_source=?, jwt_hash=?,"
+                " ingested_at=?, last_verified_at=?, retry_at=NULL, failures=0,"
+                " last_error='', health=100"
+                " WHERE user_id=? AND provider=? AND alias=? AND garena_uid=?",
+                (
+                    self._enc(session_store),
+                    self._enc(str(jwt)),
+                    STATUS_ACTIVE,
+                    int(jwt_exp),
+                    int(jwt_iat),
+                    str(source),
+                    str(jwt_hash),
+                    int(time.time()),
+                    int(time.time()),
+                    str(user_id),
+                    str(provider),
+                    self._alias(alias),
+                    str(uid),
+                ),
+            )
+            if cur.rowcount != 1:
+                raise UserCredsError("cuenta_no_encontrada")
+
+    def get_session(
+        self,
+        alias: str,
+        provider: str = "garena",
+        resolvers: dict[str, Callable[[str], object]] | None = None,
+    ) -> dict | None:
+        """Sesión por alias: JWT vigente y luego las fuentes configuradas.
+
+        ``resolvers`` permite enchufar native/farm/limitelike sin que el vault
+        dependa de ellos. Cada resolver recibe el alias y devuelve un token,
+        una ``GarenaSession`` o ``None``.
+        """
+        with closing(self._connect()) as db:
+            row = db.execute(
+                "SELECT jwt_enc,jwt_exp,jwt_source,refresh_enc,status,state"
+                " FROM wire_user_creds WHERE provider=? AND alias=? LIMIT 1",
+                (str(provider), self._alias(alias)),
+            ).fetchone()
+        if row is None or str(row["status"]) != STATUS_ACTIVE:
+            return None
+        jwt_exp = int(row["jwt_exp"] or 0)
+        if row["jwt_enc"] is not None and jwt_exp > int(time.time()) + 1800:
+            try:
+                return {
+                    "kind": "jwt",
+                    "token": self._dec(row["jwt_enc"]),
+                    "source": str(row["jwt_source"] or ""),
+                    "exp": jwt_exp,
+                }
+            except (InvalidToken, ValueError, TypeError):
+                pass
+        try:
+            return {
+                "kind": "session",
+                "token": self._dec(row["refresh_enc"]),
+                "source": str(row["jwt_source"] or ""),
+                "exp": jwt_exp,
+            }
+        except (InvalidToken, ValueError, TypeError):
+            pass
+        order = str(os.environ.get("LIKES999_AUTH_SOURCES", "") or "").split(",")
+        for source in (item.strip() for item in order):
+            resolver = (resolvers or {}).get(source)
+            if not callable(resolver):
+                continue
+            try:
+                value = resolver(alias)
+            except Exception:
+                continue
+            if value is None:
+                continue
+            if isinstance(value, str):
+                return {"kind": "resolved", "token": value, "source": source, "exp": 0}
+            return {
+                "kind": "resolved",
+                "token": getattr(value, "jwt", "") or getattr(value, "access_token", ""),
+                "source": source,
+                "exp": int(getattr(value, "expires_at", 0) or 0),
+            }
+        return None
+
+    def effective_state(self, alias: str, provider: str = "garena") -> str:
+        """Estado calculado: active, expiring o needs_relink."""
+        with closing(self._connect()) as db:
+            row = db.execute(
+                "SELECT status,state,jwt_exp,refresh_enc FROM wire_user_creds"
+                " WHERE provider=? AND alias=? LIMIT 1",
+                (str(provider), self._alias(alias)),
+            ).fetchone()
+        if row is None:
+            return "sin_cuenta"
+        now = int(time.time())
+        exp = int(row["jwt_exp"] or 0)
+        if exp > now + 1800:
+            return "active"
+        if exp > now:
+            return "expiring"
+        if row["refresh_enc"] is not None and str(row["status"]) == STATUS_ACTIVE:
+            return "expiring"
+        return "needs_relink"
+
+    def ingest_rate_limited(self, alias: str, ip: str) -> tuple[bool, int]:
+        """1 ingesta por alias/5 min y 60/hora por IP."""
+        now = int(time.time())
+        with closing(self._connect()) as db:
+            alias_hits = db.execute(
+                "SELECT COUNT(*) AS n FROM ingest_events"
+                " WHERE alias=? AND ts>?",
+                (self._alias(alias), now - 300),
+            ).fetchone()
+            ip_hits = db.execute(
+                "SELECT COUNT(*) AS n FROM ingest_events"
+                " WHERE ip=? AND ts>?",
+                (str(ip), now - 3600),
+            ).fetchone()
+        if int(alias_hits["n"] or 0) >= 1:
+            return False, 300
+        if int(ip_hits["n"] or 0) >= 60:
+            return False, 3600
+        return True, 0
+
+    def record_ingest(
+        self, *, ip: str, alias: str, source: str, ok: bool, code: str = ""
+    ) -> None:
+        with self._write_lock, closing(self._connect()) as db, db:
+            db.execute(
+                "INSERT INTO ingest_events(ts,ip,alias,source,ok,code)"
+                " VALUES(?,?,?,?,?,?)",
+                (
+                    int(time.time()),
+                    str(ip),
+                    self._alias(alias),
+                    str(source),
+                    1 if ok else 0,
+                    str(code or "")[:80],
+                ),
+            )
+
+    def ingest_health(self) -> dict:
+        """Conteo por fuente y tasa de fallo de las últimas 24 h."""
+        now = int(time.time())
+        with closing(self._connect()) as db:
+            accounts = db.execute(
+                "SELECT COALESCE(NULLIF(jwt_source,''),'sin_fuente') AS source,"
+                " COUNT(*) AS n, MIN(jwt_iat) AS oldest"
+                " FROM wire_user_creds WHERE provider='garena' AND status=?"
+                " GROUP BY source",
+                (STATUS_ACTIVE,),
+            ).fetchall()
+            events = db.execute(
+                "SELECT source, COUNT(*) AS n, SUM(CASE WHEN ok=0 THEN 1 ELSE 0 END) AS failed"
+                " FROM ingest_events WHERE ts>? GROUP BY source",
+                (now - 86_400,),
+            ).fetchall()
+        by_source: dict[str, dict] = {}
+        for row in accounts:
+            oldest = int(row["oldest"]) if row["oldest"] is not None else None
+            by_source[str(row["source"])] = {
+                "cuentas": int(row["n"] or 0),
+                "oldest_iat": oldest,
+                "oldest_age_s": now - oldest if oldest is not None else None,
+            }
+        for row in events:
+            item = by_source.setdefault(str(row["source"]), {"cuentas": 0, "oldest_iat": None})
+            total = int(row["n"] or 0)
+            failed = int(row["failed"] or 0)
+            item.update(
+                {
+                    "eventos": total,
+                    "fallos": failed,
+                    "tasa_fallo": round(failed / total, 4) if total else 0.0,
+                }
+            )
+        return {"generated_at": now, "sources": by_source}
 
     def list_expiring(self, provider: str, within: int = 7200) -> list[dict]:
         """Cuentas activas cuyo JWT vence dentro de ``within`` segundos.

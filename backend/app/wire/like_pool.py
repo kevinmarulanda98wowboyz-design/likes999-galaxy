@@ -325,9 +325,21 @@ def capacity(
     }
 
 
+def configured_sources() -> list[str]:
+    """Fuentes de autenticación declaradas por el operador."""
+    raw = str(os.environ.get("LIKES999_AUTH_SOURCES", "limitelike") or "")
+    valid = {"native", "farm", "limitelike", "manual"}
+    return [item.strip() for item in raw.split(",") if item.strip() in valid]
+
+
 def provider_ready() -> bool:
-    """¿Hay un código LimiteLike cargado para el puente de respaldo?"""
-    return bool(provider_code.get_code())
+    """Hay al menos una fuente configurada, no necesariamente un code."""
+    return bool(configured_sources())
+
+
+def primary_source() -> str:
+    sources = configured_sources()
+    return sources[0] if sources else ""
 
 
 def _provider_sender() -> Callable[[str, str], LikeOutcome] | None:

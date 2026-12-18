@@ -704,6 +704,7 @@ def test_pool_order_requires_a_linked_account(client, monkeypatch):
     finally:
         db.close()
 
+    monkeypatch.setenv("LIKES999_AUTH_SOURCES", "")
     monkeypatch.setattr(api_public_like, "_user_creds", lambda: object())
     monkeypatch.setattr(like_pool, "user_sessions", lambda *args: [])
 

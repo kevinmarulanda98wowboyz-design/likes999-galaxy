@@ -74,6 +74,34 @@ def test_facebook_callback_uses_state_redirect(monkeypatch):
     assert calls[1][1]["code"] == "garena-code"
 
 
+def test_facebook_consent_state_from_garena_uses_the_game_redirect(monkeypatch):
+    calls: list[tuple[str, dict]] = []
+
+    def post(url, form, headers=None):
+        calls.append((url, form))
+        if url == garena_link.FACEBOOK_EXCHANGE_URL:
+            return {"code": "garena-code"}
+        return {"access_token": "access", "open_id": "open", "platform": "3"}
+
+    _fake_login(monkeypatch)
+    monkeypatch.setattr(garena_link, "_post_form", post)
+    state = (
+        "71a226e94d72422eb50ffcc943222e4e-"
+        "platform=3&all_platforms=1&client_id=100067&"
+        "redirect_uri=gop100067%3A%2F%2Fauth%2F&"
+        "response_type=code&locale=en-SG"
+    )
+    raw = (
+        "https://auth.garena.com/universal/oauth/facebook"
+        f"#access_token=fb-token&state={urllib.parse.quote(state)}"
+    )
+    session = garena_link.link_from_callback(raw)
+    assert session.platform_type == "3"
+    assert calls[0][1]["redirect_uri"] == "gop100067://auth/"
+    assert calls[1][1]["redirect_uri"] == "gop100067://auth/"
+    assert calls[1][1]["code"] == "garena-code"
+
+
 def test_decode_level_and_region_from_basic_info():
     from app.guests import register
 

@@ -61,9 +61,21 @@ const env = {
 
 run("npx", ["vite", "build"], env);
 run("npx", ["cap", "sync", "android"], env);
-run("./gradlew", ["assembleDebug", "--console=plain"], env, join(root, "android"));
 
-const apk = join(root, "android", "app", "build", "outputs", "apk", "debug", "app-debug.apk");
+const signed = existsSync(join(root, "android", "keystore.properties"));
+const variant = signed ? "release" : "debug";
+run("./gradlew", [`assemble${signed ? "Release" : "Debug"}`, "--console=plain"], env, join(root, "android"));
+
+const apk = join(
+  root,
+  "android",
+  "app",
+  "build",
+  "outputs",
+  "apk",
+  variant,
+  signed ? "app-release.apk" : "app-debug.apk"
+);
 if (!existsSync(apk)) throw new Error(`No se generó el APK: ${apk}`);
 const releases = join(root, "releases");
 mkdirSync(releases, { recursive: true });
@@ -85,3 +97,4 @@ writeFileSync(
 console.log(`\nAPK listo: ${named}`);
 console.log(`Manifiesto: ${join(releases, "app-update.json")}`);
 console.log(remote ? `Modo remoto: ${remote}` : "Modo local: assets dentro del APK");
+console.log(signed ? "Firmado con el keystore de release." : "Firmado con la clave de depuración.");

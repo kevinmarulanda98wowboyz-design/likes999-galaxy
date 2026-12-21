@@ -86,3 +86,7 @@ frontend/node_modules
 
 # APK release artifacts
 frontend/releases/
+
+# Firma Android (nunca versionar)
+frontend/android/keystore.properties
+frontend/android/*.jks

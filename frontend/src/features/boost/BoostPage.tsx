@@ -544,7 +544,11 @@ function GarenaPoolCard() {
                 de pagostore si usaste el flujo web.
               </li>
             )}
-            <li>Vuelve aquí, pégala y pulsa Vincular cuenta.</li>
+            <li>
+              {NATIVE_APP
+                ? "Revisa el nombre de la cuenta y pulsa Vincular cuenta."
+                : "Vuelve aquí, pégala y pulsa Vincular cuenta."}
+            </li>
           </ol>
           {!NATIVE_APP ? (
           <details className={styles.helper}>

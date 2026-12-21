@@ -42,7 +42,7 @@ _JSON_SECRET = re.compile(
 )
 _PAIR_SECRET = re.compile(
     r"(?i)((?:token|cookie|session|password|passwd|secret|csrf|api[_-]?key|"
-    r"authorization)=)([^&;\s]+)"
+    r"authorization)=)([^&;\s\"']+)"
 )
 _INPUT_TAG = re.compile(r"<input\b[^>]*>", re.IGNORECASE)
 _META_TAG = re.compile(r"<meta\b[^>]*>", re.IGNORECASE)
@@ -52,9 +52,21 @@ _ATTR = re.compile(
 _CSRF_FIELDS = {"_csrf", "_token", "csrf_token", "csrf"}
 _HEADER_SECRET = re.compile(
     r"(?i)((?:Cookie|Authorization|X-Api-Key|X-XSRF-Token|X-CSRF-Token|apikey)"
-    r"\s*:\s*)([^\r\n]+)"
+    r"\s*:\s*)([^\r\n\"']+)"
 )
 _CSRF_COOKIE = re.compile(r"(?:^|;\s*)XSRF-TOKEN=([^;]+)", re.IGNORECASE)
+_HTML_CSRF_INPUT = re.compile(
+    r"(?is)(<input\b[^>]*\bname\s*=\s*[\"']?(?:_csrf|_token|csrf_token|csrf)"
+    r"[\"']?[^>]*\bvalue\s*=\s*[\"'])([^\"']+)([\"'])"
+)
+_HTML_CSRF_VALUE_FIRST = re.compile(
+    r"(?is)(<input\b[^>]*\bvalue\s*=\s*[\"'])([^\"']+)"
+    r"([\"'][^>]*\bname\s*=\s*[\"']?(?:_csrf|_token|csrf_token|csrf)[\"']?)"
+)
+_HTML_CSRF_META = re.compile(
+    r"(?is)(<meta\b[^>]*\bname\s*=\s*[\"']csrf-token[\"'][^>]*"
+    r"\bcontent\s*=\s*[\"'])([^\"']+)([\"'])"
+)
 
 
 class PanelAuthError(RuntimeError):
@@ -146,6 +158,9 @@ def redact_text(text: str) -> str:
     value = _JSON_SECRET.sub(r"\1" + REDACTED + r"\3", value)
     value = _PAIR_SECRET.sub(r"\1" + REDACTED, value)
     value = _HEADER_SECRET.sub(r"\1" + REDACTED, value)
+    value = _HTML_CSRF_INPUT.sub(r"\1" + REDACTED + r"\3", value)
+    value = _HTML_CSRF_VALUE_FIRST.sub(r"\1" + REDACTED + r"\3", value)
+    value = _HTML_CSRF_META.sub(r"\1" + REDACTED + r"\3", value)
     return value
 
 
@@ -454,6 +469,7 @@ class PanelCaptureSession:
         region: str = "",
         csrf: str = "",
         vault: Any | None = None,
+        operador: str = "operador",
     ) -> None:
         self.surface = surface
         self.auth = auth
@@ -466,6 +482,7 @@ class PanelCaptureSession:
         self.region = region
         self.csrf = str(csrf or "").strip()
         self.vault = vault
+        self.operador = str(operador or "operador")
         self._sent = False
 
     def get(
@@ -483,6 +500,7 @@ class PanelCaptureSession:
             region=self.region,
             write_evidence=self.write_evidence,
             vault=self.vault,
+            operador=self.operador,
         )
 
     def send(
@@ -541,6 +559,7 @@ class PanelCaptureSession:
             region=self.region,
             write_evidence=self.write_evidence,
             vault=self.vault,
+            operador=self.operador,
         )
         if self.quota is not None:
             self.quota.consume(quota_key(self.surface.name, self.account))

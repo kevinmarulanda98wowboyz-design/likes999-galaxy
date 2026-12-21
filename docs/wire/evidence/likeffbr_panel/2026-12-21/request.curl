@@ -1,0 +1,5 @@
+curl -sS -X POST \
+  https://likeff.com.br/painel/autolike/novo \
+  -H 'Accept: application/json, text/html;q=0.9, */*;q=0.8' \
+  -H 'Cookie: <REDACTADO>' \
+  --data-raw 'uid=449151906&regiao=BR&_csrf=<REDACTADO>'

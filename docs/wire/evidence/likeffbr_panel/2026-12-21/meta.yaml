@@ -1,0 +1,9 @@
+status: 200
+http_status_check: 200
+http_status_like: 200
+region: BR
+operador: kevin
+fecha: '2026-12-21T23:19:37.461201+00:00'
+sha256:
+  request.curl: fa1410ad3843e8d7929b479db5e4fb3cb91d7f67de32316f1843841d543d68c6
+  response.txt: e7ffb47e9d010d4fcb9ce64a2eaa628c6495ef05008901c14445233aa74620f7

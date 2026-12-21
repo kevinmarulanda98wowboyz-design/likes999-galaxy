@@ -24,3 +24,6 @@ Documento operativo para la capa de transporte y superficies no oficiales bajo A
   ejecución y a `limite_dia`; `PanelCaptureSession` lo impone.
 - La captura escribe `request.curl` y `response.txt` **redactados**. Si la
   cookie caducó, el resultado es `needs_relink`; no se promueve nada.
+- Evidencia real de activación: `docs/wire/evidence/likeffbr_panel/2026-12-21/`
+  (un `POST` aceptado) y `.../2026-12-21-verify/` (GET libre que muestra el ID).
+  Un `2xx` del panel no mide delta: no promueve a `observado`.

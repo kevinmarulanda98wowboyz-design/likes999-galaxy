@@ -295,6 +295,7 @@ def main(argv: list[str] | None = None) -> int:
         region=(dict(args.param).get("region") if args.param else ""),
         csrf=csrf,
         vault=vault,
+        operador=args.operador,
     )
     results = []
     if args.url:

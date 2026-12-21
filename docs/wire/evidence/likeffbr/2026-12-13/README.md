@@ -151,3 +151,17 @@ redirigió a la portada.
    vault como `api_key` de la superficie `likeffbr`.
 3. Implementar el proveedor `likeffbr` y un endpoint público sin captcha.
 4. Probar un envío real con un UID propio y confirmar `likes_enviados > 0`.
+
+## Actualización 2026-12-21: activación aceptada
+
+La sesión del operador seguía válida y el lookup del panel volvió a responder.
+`POST /painel/autolike/conferir` devolvió `ok:true` para `449151906` (BR y US) y
+para `8587184740` (US). Con esa validación se ejecutó **un solo**
+`POST /painel/autolike/novo` con `uid=449151906`, `regiao=BR` y `_csrf`: el
+panel respondió `200` y agregó el ID (`Seus IDs 1`). La verificación posterior
+quedó en `docs/wire/evidence/likeffbr_panel/2026-12-21/`.
+
+Esto demuestra que la ruta observada del contrato funciona con
+`auth: session_cookie`. No demuestra una entrega de likes: el panel es un
+autolike programado a las 04:05 y no se midió un delta independiente. El
+contrato `likeffbr_panel` sigue `pendiente` y sin cobro.

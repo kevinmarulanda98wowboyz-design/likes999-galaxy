@@ -77,6 +77,12 @@ La captura escribe `request.curl` y `response.txt` redactados en
 `docs/wire/evidence/<superficie>/<fecha>/`; nunca guarda la cookie. Si el panel
 y `/v1` divergen, manda la ruta del contrato.
 
+El 2026-12-21 se ejecutó la captura pendiente con `uid=449151906` y
+`regiao=BR`: `conferir` devolvió `ok:true` y un único `POST
+/painel/autolike/novo` agregó el ID (`Seus IDs 1`). Evidencia en
+`docs/wire/evidence/likeffbr_panel/2026-12-21/`. El panel es un autolike
+programado a las 04:05; no se midió delta y el contrato sigue `pendiente`.
+
 ## Pipeline integrado, KeyPool y ventanas
 
 El router principal (`TierRegistry.route` → `WirePipeline.dispatch`) aplica en

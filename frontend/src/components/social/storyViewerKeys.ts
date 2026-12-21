@@ -18,3 +18,22 @@ export function storyViewerSwipe(dx: number, dy: number): StoryViewerSwipe {
   }
   return null;
 }
+
+export type StoryViewerDrag = {
+  y: number;
+  scale: number;
+  opacity: number;
+  blur: number;
+};
+
+/** Progreso visual del arrastre vertical: se encoge, se desvanece y se difumina. */
+export function storyViewerDrag(dy: number, viewportHeight: number): StoryViewerDrag {
+  const limit = Math.max(180, Math.abs(viewportHeight) * 0.45);
+  const progress = Math.min(1, Math.abs(dy) / limit);
+  return {
+    y: dy,
+    scale: 1 - progress * 0.14,
+    opacity: Math.max(0.08, 1 - progress * 0.82),
+    blur: progress * 12
+  };
+}

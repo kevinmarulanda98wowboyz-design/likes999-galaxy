@@ -13,7 +13,7 @@ import { nextNavVisibility } from "../src/design-system/components/navigation/sm
 import { buildThreads, commentPage } from "../src/features/social/commentThreads.ts";
 import { groupStories } from "../src/components/social/storyGroups.ts";
 import { feedTimeLabel } from "../src/components/social/postTime.ts";
-import { isStoryViewerInteractiveTarget, storyViewerSwipe } from "../src/components/social/storyViewerKeys.ts";
+import { isStoryViewerInteractiveTarget, storyViewerDrag, storyViewerSwipe } from "../src/components/social/storyViewerKeys.ts";
 import {
   addFiles,
   canAddMore,
@@ -267,6 +267,36 @@ test("story viewer dismisses with a vertical swipe in either direction", () => {
   assert.equal(storyViewerSwipe(-90, 10), "next");
   assert.equal(storyViewerSwipe(90, 10), "previous");
   assert.equal(storyViewerSwipe(20, 40), null);
+});
+
+test("la caja de respuesta no tiene borde ni fondo claro", () => {
+  const css = readFileSync(new URL("../src/components/social/StoryViewer.module.css", import.meta.url), "utf8");
+  const reply = css.match(/\.replyDock\s*\{([^}]*)\}/)?.[1] ?? "";
+  assert.match(reply, /border:\s*0;/);
+  assert.doesNotMatch(reply, /border:\s*1px/);
+  assert.match(reply, /background:\s*rgba\(8, 9, 11/);
+
+  const viewer = css.match(/\.viewer\s*\{([^}]*)\}/)?.[1] ?? "";
+  assert.match(viewer, /background:\s*#08090b/);
+  assert.match(viewer, /touch-action:\s*none/);
+});
+
+test("el arrastre vertical encoge, desvanece y difumina la historia", () => {
+  const rest = storyViewerDrag(0, 800);
+  assert.equal(rest.opacity, 1);
+  assert.equal(rest.scale, 1);
+  assert.equal(rest.blur, 0);
+
+  const down = storyViewerDrag(180, 800);
+  assert.equal(down.y, 180);
+  assert.ok(down.scale < 1);
+  assert.ok(down.opacity < 1);
+  assert.ok(down.blur > 0);
+
+  const up = storyViewerDrag(-180, 800);
+  assert.equal(up.y, -180);
+  assert.ok(up.scale < 1);
+  assert.ok(up.opacity < 1);
 });
 
 function photo(name) {

@@ -15,13 +15,24 @@ import { Icon } from "../foundation/Icon";
 import { VerifiedMark } from "../foundation/VerifiedMark";
 import { ProfileTap } from "./ProfileTap";
 import styles from "./StoryViewer.module.css";
-import { isStoryViewerInteractiveTarget, storyViewerSwipe } from "./storyViewerKeys";
+import { isStoryViewerInteractiveTarget, storyViewerDrag, storyViewerSwipe } from "./storyViewerKeys";
 import { StoryCanvas } from "../../features/stories/StoryCanvas";
 import { StoryLayerView } from "../../features/stories/StoryLayerView";
 import { normalizeLayers } from "../../features/stories/storyLayers";
 import { useStoryMusic } from "../../features/stories/useStoryMusic";
 
 const STORY_DURATION = 6000;
+
+type StoryDragState = {
+  y: number;
+  scale: number;
+  opacity: number;
+  blur: number;
+  active: boolean;
+  axis: "x" | "y" | null;
+};
+
+const IDLE_DRAG: StoryDragState = { y: 0, scale: 1, opacity: 1, blur: 0, active: false, axis: null };
 
 type StoryViewerProps = {
   stories: Story[];
@@ -36,11 +47,13 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
   const [index, setIndex] = useState(initialIndex);
   const [progress, setProgress] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [drag, setDrag] = useState<StoryDragState>(IDLE_DRAG);
   const [reduceMotion, setReduceMotion] = useState(false);
   const viewedRef = useRef(new Set<number>());
   const closeRef = useRef(onClose);
   const totalRef = useRef(stories.length);
-  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const dragGesture = useRef<{ x: number; y: number; axis: "x" | "y" | null; active: boolean } | null>(null);
+  const closeTimer = useRef<number | null>(null);
   const viewerRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -50,12 +63,14 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
 
   const goPrevious = useCallback(() => {
     setPaused(false);
+    setDrag({ ...IDLE_DRAG });
     setIndex((current) => Math.max(0, current - 1));
     setProgress(0);
   }, []);
 
   const goNext = useCallback(() => {
     setPaused(false);
+    setDrag({ ...IDLE_DRAG });
     setIndex((current) => {
       if (current >= totalRef.current - 1) {
         closeRef.current();
@@ -111,6 +126,11 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
     setViewersOpen(false);
     setViewers([]);
     setViewersState("idle");
+    setDrag({ ...IDLE_DRAG });
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
   }, [current?.id]);
 
   const openViewers = () => {
@@ -184,6 +204,10 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
     return () => cancelAnimationFrame(frame);
   }, [current, goNext, markViewed, paused, reduceMotion, storyDuration]);
 
+  useEffect(() => () => {
+    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+  }, []);
+
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -241,28 +265,78 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
   };
 
   const resumeOnRelease = () => {
+    if (dragGesture.current?.active) return;
     if (isStoryViewerInteractiveTarget(document.activeElement)) return;
     setPaused(false);
+  };
+
+  const dismissWithDrag = (dy: number) => {
+    const direction = dy >= 0 ? 1 : -1;
+    const out = storyViewerDrag(direction * Math.max(window.innerHeight, 480), window.innerHeight);
+    setDrag({ ...out, opacity: 0, active: false, axis: "y" });
+    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = null;
+      closeRef.current();
+    }, 180);
   };
 
   const onTouchStart = (event: ReactTouchEvent<HTMLDivElement>) => {
     if (isStoryViewerInteractiveTarget(event.target)) return;
     const touch = event.touches[0];
-    touchStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
+    dragGesture.current = touch
+      ? { x: touch.clientX, y: touch.clientY, axis: null, active: true }
+      : null;
+    if (touch) setPaused(true);
+  };
+
+  const onTouchMove = (event: ReactTouchEvent<HTMLDivElement>) => {
+    const gesture = dragGesture.current;
+    const touch = event.touches[0];
+    if (!gesture?.active || !touch) return;
+    const dx = touch.clientX - gesture.x;
+    const dy = touch.clientY - gesture.y;
+    if (!gesture.axis && Math.max(Math.abs(dx), Math.abs(dy)) > 6) {
+      gesture.axis = Math.abs(dy) >= Math.abs(dx) ? "y" : "x";
+    }
+    if (gesture.axis !== "y") return;
+    setDrag({ ...storyViewerDrag(dy, window.innerHeight), active: true, axis: "y" });
   };
 
   const onTouchEnd = (event: ReactTouchEvent<HTMLDivElement>) => {
-    if (isStoryViewerInteractiveTarget(event.target)) return;
-    const start = touchStart.current;
-    touchStart.current = null;
+    const gesture = dragGesture.current;
+    dragGesture.current = null;
+    if (!gesture?.active) return;
     const touch = event.changedTouches[0];
-    if (!start || !touch) return;
-    const dx = touch.clientX - start.x;
-    const dy = touch.clientY - start.y;
+    if (!touch) {
+      setDrag({ ...IDLE_DRAG });
+      setPaused(false);
+      return;
+    }
+    const dx = touch.clientX - gesture.x;
+    const dy = touch.clientY - gesture.y;
+    if (gesture.axis === "y") {
+      if (Math.abs(dy) > 90) dismissWithDrag(dy);
+      else {
+        setDrag({ ...IDLE_DRAG });
+        setPaused(false);
+      }
+      return;
+    }
     const swipe = storyViewerSwipe(dx, dy);
     if (swipe === "next") goNext();
     else if (swipe === "previous") goPrevious();
-    else if (swipe === "close") onClose();
+    else if (swipe === "close") dismissWithDrag(dy);
+    else {
+      setDrag({ ...IDLE_DRAG });
+      setPaused(false);
+    }
+  };
+
+  const onTouchCancel = () => {
+    dragGesture.current = null;
+    setDrag({ ...IDLE_DRAG });
+    setPaused(false);
   };
 
   return createPortal(
@@ -271,6 +345,7 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
       role="dialog"
       aria-modal="true"
       aria-label={`Historia de ${current.author.display_name}`}
+      style={{ background: `rgba(3, 4, 6, ${0.97 * (0.35 + 0.65 * drag.opacity)})` }}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -279,12 +354,22 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
         ref={viewerRef}
         className={styles.viewer}
         data-testid="story-viewer"
+        style={{
+          transform: `translate3d(0, ${drag.y}px, 0) scale(${drag.scale})`,
+          opacity: drag.opacity,
+          filter: drag.blur > 0.05 ? `blur(${drag.blur}px)` : undefined,
+          transition: drag.active
+            ? "none"
+            : "transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 220ms ease, filter 220ms ease"
+        }}
         onPointerDown={pauseOnPress}
         onPointerUp={resumeOnRelease}
         onPointerLeave={resumeOnRelease}
         onPointerCancel={resumeOnRelease}
         onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
+        onTouchCancel={onTouchCancel}
       >
         <div className={styles.progress} aria-hidden="true" data-testid="story-progress">
           {stories.map((story, storyIndex) => (

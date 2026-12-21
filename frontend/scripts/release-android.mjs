@@ -56,7 +56,8 @@ const env = {
   VITE_APP_VERSION_NAME: version.versionName,
   LIKES999_BASE: remote ? "/v2/" : "/",
   LIKES999_ROUTER_BASE: remote ? "/v2" : "",
-  LIKES999_CAP_SERVER: remote
+  LIKES999_CAP_SERVER: remote,
+  LIKES999_IIFE: remote ? "" : "1"
 };
 
 run("npx", ["vite", "build"], env);

@@ -3116,6 +3116,16 @@ def sso_start(request: Request) -> RedirectResponse:
             status_code=302,
             headers={"Cache-Control": "no-store"},
         )
+    if flow == "android":
+        # La APK registra gop100067://auth/ y recibe el code por intent.
+        # Sin ``format=json`` Garena redirige al esquema en vez de devolver JSON.
+        candidates = [(sso.DEFAULT_REDIRECT, "app")]
+        redirect_uri, _ = sso.choose_redirect(candidates)
+        return RedirectResponse(
+            sso.auth_url("", redirect_uri=redirect_uri),
+            status_code=302,
+            headers={"Cache-Control": "no-store"},
+        )
     if flow == "pagostore":
         candidates = [(PAGOSTORE_REDIRECT, "web")]
     elif flow == "facebook":
@@ -3151,6 +3161,8 @@ body{{margin:0;background:#0b0b0d;color:#f5f1e8;font:16px/1.5 system-ui,sans-ser
 main{{max-width:32rem;margin:12vh auto;padding:1.5rem}}
 h1{{font-size:1.35rem;margin:0 0 .75rem}}
 code{{display:block;overflow-wrap:anywhere;background:#1a1a20;border-radius:.6rem;padding:.8rem;margin:1rem 0}}
+button{{background:#f3c969;color:#17140d;border:0;border-radius:.6rem;padding:.7rem 1rem;font:inherit;font-weight:700;margin:.25rem 0 1rem;cursor:pointer}}
+button:active{{transform:scale(.98)}}
 a{{color:#f3c969}}
 </style>
 </head>
@@ -3159,6 +3171,7 @@ a{{color:#f3c969}}
 <h1>Garena autorizó la cuenta</h1>
 <p id="msg">Vuelve a GRIID; el código ya está guardado en este navegador.</p>
 <code id="box">Esperando el código…</code>
+<button type="button" id="copy">Copiar código</button>
 <p><a href="/v2/perfil/potenciador">Volver a Potenciar cuenta</a></p>
 </main>
 <script nonce="{nonce}">
@@ -3185,6 +3198,23 @@ a{{color:#f3c969}}
   document.getElementById("box").textContent = code;
   document.getElementById("msg").textContent =
     "Código guardado. Vuelve a GRIID y pulsa Vincular cuenta.";
+  document.getElementById("copy").addEventListener("click", function () {{
+    const done = function () {{
+      document.getElementById("msg").textContent =
+        "Código copiado. Vuelve a GRIID y pégalo en el campo.";
+    }};
+    if (navigator.clipboard && navigator.clipboard.writeText) {{
+      navigator.clipboard.writeText(code).then(done).catch(function () {{
+        document.getElementById("box").select?.();
+      }});
+    }} else {{
+      const range = document.createRange();
+      range.selectNodeContents(document.getElementById("box"));
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }}
+  }});
 }})();
 </script>
 </body>

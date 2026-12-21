@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, asset, type GarenaPoolOrder, type GarenaPoolOrderStatus } from "../../lib/api";
+import { api, asset, NATIVE_APP, type GarenaPoolOrder, type GarenaPoolOrderStatus } from "../../lib/api";
 import { useToast } from "../../lib/toast";
 import { useSession } from "../../lib/session";
 import { FullBleedBanner } from "../../components/foundation/FullBleedBanner";
@@ -23,6 +23,7 @@ import {
 } from "./boostMath";
 import { LikesReceiptCard, LikesSendingCard } from "./LikesReceiptCard";
 import { extractCode } from "./ssoCode";
+import { SSO_CODE_EVENT } from "../../lib/nativeLink";
 
 const SSO_BOOKMARKLET =
   "javascript:(()=>{const u=location.href;navigator.clipboard.writeText(u).then(()=>{document.title='COPIADO';alert('Copiado. Vuelve a GRIID y pega la URL.')}).catch(()=>prompt('Copia esta URL:',u))})()";
@@ -95,6 +96,20 @@ function GarenaPoolCard() {
     } catch {
       window.localStorage.removeItem("sso:pending");
     }
+  }, []);
+
+  useEffect(() => {
+    const onCode = (event: Event) => {
+      const detail = (event as CustomEvent<{ code?: string }>).detail;
+      if (!detail?.code) return;
+      setCallback(detail.code);
+      setPendingRedirect("");
+      setError("");
+      setShowLink(true);
+      window.setTimeout(scrollToLinkSection, 80);
+    };
+    window.addEventListener(SSO_CODE_EVENT, onCode);
+    return () => window.removeEventListener(SSO_CODE_EVENT, onCode);
   }, []);
 
   useEffect(() => {
@@ -216,6 +231,28 @@ function GarenaPoolCard() {
         block: "start"
       });
     requestAnimationFrame(() => requestAnimationFrame(run));
+  }
+
+  async function copyCode() {
+    const value = extractCode(callback) || callback.trim();
+    if (!value) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+      } else {
+        const area = document.createElement("textarea");
+        area.value = value;
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand("copy");
+        area.remove();
+      }
+      toast.push("Código de Garena copiado.", "success");
+    } catch {
+      toast.push("No se pudo copiar. Selecciona el texto y cópialo a mano.", "error");
+    }
   }
 
   function revincular(accountAlias: string) {
@@ -447,7 +484,7 @@ function GarenaPoolCard() {
                 {needsRelink ? (
                   <a
                     className={styles.poolRelink}
-                    href="/sso/start?flow=pagostore"
+                    href={NATIVE_APP ? "/sso/start?flow=android" : "/sso/start?flow=pagostore"}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`Revincular ${account.alias} en Garena`}
@@ -473,29 +510,43 @@ function GarenaPoolCard() {
       {!linked || showLink || data.accounts.length === 0 ? (
         <div className={styles.linkBlock} ref={linkBlockRef}>
           <div className={styles.warning} role="alert">
-            <strong>Si aparece “Abrir Free Fire”, NO lo abras.</strong>
+            <strong>
+              {NATIVE_APP
+                ? "Elige GRIID, no Free Fire."
+                : "Si aparece “Abrir Free Fire”, NO lo abras."}
+            </strong>
             <span>
-              Pulsa Cancelar. Si abres la app, Free Fire consume el código y ya
-              no sirve para GRIID. Esta versión usa el callback web, así que no
-              necesitas la ventana de la app.
+              {NATIVE_APP
+                ? "Cuando Garena termine, Android preguntará con qué app abrir el enlace. Elige GRIID: el código se pega solo. Si eliges Free Fire, el código se consume y tendrás que repetir el proceso."
+                : "Pulsa Cancelar. Si abres la app, Free Fire consume el código y ya no sirve para GRIID. Esta versión usa el callback web, así que no necesitas la ventana de la app."}
             </span>
           </div>
           <ol className={styles.steps}>
             <li>
               Entra a{" "}
-              <a href="/sso/start?flow=pagostore" target="_blank" rel="noopener noreferrer">
+              <a href={NATIVE_APP ? "/sso/start?flow=android" : "/sso/start?flow=pagostore"} target="_blank" rel="noopener noreferrer">
                 conectar mi cuenta
               </a>{" "}
               e inicia con Garena, Facebook o Google.
             </li>
-            <li>
-              Al terminar, Garena intenta abrir Free Fire y la página queda en
-              blanco. Copia la dirección completa que empieza por{" "}
-              <code>gop100067://auth/?code=...</code>. También aceptamos la URL
-              de pagostore si usaste el flujo web.
-            </li>
+            {NATIVE_APP ? (
+              <li>
+                Al terminar, elige <strong>GRIID</strong> si Android pregunta con
+                qué app abrir el enlace. El código se pega solo en el campo de
+                abajo. Si no aparece GRIID, abre el enlace en Chrome, copia la
+                dirección completa y pégala.
+              </li>
+            ) : (
+              <li>
+                Al terminar, Garena intenta abrir Free Fire y la página queda en
+                blanco. Copia la dirección completa que empieza por{" "}
+                <code>gop100067://auth/?code=...</code>. También aceptamos la URL
+                de pagostore si usaste el flujo web.
+              </li>
+            )}
             <li>Vuelve aquí, pégala y pulsa Vincular cuenta.</li>
           </ol>
+          {!NATIVE_APP ? (
           <details className={styles.helper}>
             <summary>No puedo copiar la barra de direcciones</summary>
             <p>
@@ -504,8 +555,18 @@ function GarenaPoolCard() {
             </p>
             <code className={styles.bookmarklet}>{SSO_BOOKMARKLET}</code>
           </details>
+          ) : null}
           <p className={styles.hint}>
             También puedes pegar el JSON de Garena o solo el <code>code</code>.
+            {NATIVE_APP ? (
+              <>
+                {" "}Si GRIID no aparece,{" "}
+                <a href="/sso/start?flow=pagostore" target="_blank" rel="noopener noreferrer">
+                  usa el flujo web en Chrome
+                </a>{" "}
+                y copia la dirección completa.
+              </>
+            ) : null}
           </p>
           <label className={styles.field}>
             <span>Nombre de la cuenta (opcional)</span>
@@ -536,6 +597,15 @@ function GarenaPoolCard() {
           <div className={styles.poolActions}>
             <GriidButton loading={busy} disabled={!callback.trim()} onClick={() => void vincular()}>
               Vincular cuenta
+            </GriidButton>
+            <GriidButton
+              variant="ghost"
+              size="sm"
+              className={styles.boostGhost}
+              disabled={!callback.trim()}
+              onClick={() => void copyCode()}
+            >
+              Copiar código
             </GriidButton>
             {linked ? (
               <GriidButton variant="ghost" size="sm" className={styles.boostGhost} onClick={() => setShowLink(false)}>

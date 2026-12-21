@@ -11,6 +11,7 @@ import { HomePage } from "./features/home/HomePage";
 import { AuthPage, NewPasswordScreen, PasswordResetSuccessScreen, VerifyCodeScreen } from "./pages/Auth";
 import { NotFoundPage } from "./features/not-found/NotFoundPage";
 import { rememberReferral } from "./lib/referral";
+import { startNativeLinkListener } from "./lib/nativeLink";
 import { prefetchAppRoutes } from "./lib/prefetch";
 import { api } from "./lib/api";
 import { useQueryClient } from "@tanstack/react-query";
@@ -229,6 +230,10 @@ function AuthGate({ children }: { children: ReactNode }) {
 }
 
 export default function App() {
+  useEffect(() => {
+    startNativeLinkListener();
+  }, []);
+
   return (
     <BrowserRouter basename={import.meta.env.VITE_ROUTER_BASE ?? "/v2"}>
       <AppProviders>

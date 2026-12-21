@@ -44,7 +44,10 @@ public class GriidLinkPlugin extends Plugin {
     public static void capture(Intent intent) {
         if (intent == null || intent.getData() == null) return;
         String url = intent.getDataString();
-        if (url == null || !url.startsWith("gop100067://auth")) return;
+        if (url == null) return;
+        Uri uri = Uri.parse(url);
+        if (!"gop100067".equalsIgnoreCase(uri.getScheme())
+                || !"auth".equalsIgnoreCase(uri.getHost())) return;
         String code = codeFrom(url);
         if (code == null || code.isEmpty()) return;
         pendingUrl = url;

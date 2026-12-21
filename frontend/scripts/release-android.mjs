@@ -87,7 +87,7 @@ writeFileSync(
   `${JSON.stringify({
     versionCode: version.versionCode,
     versionName: version.versionName,
-    url: "https://griid.online/v2/downloads/griid.apk",
+    url: `https://griid.online/v2/downloads/griid.apk?v=${version.versionName}`,
     notes: remote
       ? "Incluye las últimas mejoras de GRIID. La web se actualiza al abrir la app."
       : "Incluye las últimas mejoras de GRIID.",

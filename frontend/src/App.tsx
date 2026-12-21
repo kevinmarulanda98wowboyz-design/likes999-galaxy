@@ -11,6 +11,14 @@ import { HomePage } from "./features/home/HomePage";
 import { AuthPage, NewPasswordScreen, PasswordResetSuccessScreen, VerifyCodeScreen } from "./pages/Auth";
 import { NotFoundPage } from "./features/not-found/NotFoundPage";
 import { rememberReferral } from "./lib/referral";
+import {
+  consumeScrollRestore,
+  readLastRoute,
+  readRouteScroll,
+  rememberLastRoute,
+  rememberRouteScroll,
+  requestScrollRestore
+} from "./lib/routeMemory";
 import { startNativeLinkListener } from "./lib/nativeLink";
 import { ensureNativeNotificationPermission } from "./lib/nativeNotifications";
 import { prefetchAppRoutes } from "./lib/prefetch";
@@ -78,7 +86,10 @@ function Shell({ children }: { children: ReactNode }) {
 
 function ScrollRestoration() {
   const location = useLocation();
-  const previous = useRef({ key: location.key, path: `${location.pathname}${location.search}` });
+  const currentPath = `${location.pathname}${location.search}${location.hash}`;
+  const previous = useRef({ key: location.key, path: currentPath });
+  const initial = useRef(true);
+  const hydrated = useRef(false);
 
   useLayoutEffect(() => {
     if (typeof window === "undefined") return;
@@ -90,19 +101,107 @@ function ScrollRestoration() {
       } catch {
         // Private mode can reject storage; navigation still works.
       }
+      rememberRouteScroll(previousEntry.path, window.scrollY);
     }
-    previous.current = { key: location.key, path: `${location.pathname}${location.search}` };
+    previous.current = { key: location.key, path: currentPath };
     let saved = 0;
     try {
       saved = Number(sessionStorage.getItem(`griid:scroll:${location.key}`) || 0);
     } catch {
       saved = 0;
     }
-    const frame = window.requestAnimationFrame(() => {
-      window.scrollTo({ top: Number.isFinite(saved) ? saved : 0, behavior: "auto" });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [location.key, location.pathname, location.search]);
+    if ((!Number.isFinite(saved) || saved <= 0) && (initial.current || consumeScrollRestore(currentPath))) {
+      saved = readRouteScroll(currentPath);
+    }
+    initial.current = false;
+    hydrated.current = false;
+    const target = Number.isFinite(saved) ? saved : 0;
+    let frame = 0;
+    let stopped = false;
+    const started = performance.now();
+    const root = document.documentElement;
+    const previousScrollBehavior = root.style.scrollBehavior;
+    // `scroll-behavior: smooth` global haría que cada reintento reinicie la
+    // animación; durante la restauración se fuerza salto inmediato.
+    root.style.scrollBehavior = "auto";
+
+    const stop = () => {
+      stopped = true;
+      if (frame) window.cancelAnimationFrame(frame);
+      hydrated.current = true;
+      root.style.scrollBehavior = previousScrollBehavior;
+      window.removeEventListener("wheel", stop);
+      window.removeEventListener("touchstart", stop);
+      window.removeEventListener("keydown", stop);
+    };
+
+    // La ruta restaurada se monta en diferido y las imágenes alargan la página.
+    // Reintentar unos instantes evita que el navegador recorte el scroll a 0.
+    const apply = () => {
+      frame = 0;
+      if (stopped) return;
+      window.scrollTo({ top: target, behavior: "auto" });
+      const reached = Math.abs(window.scrollY - target) <= 2;
+      if (target > 0 && !reached && performance.now() - started < 2500) {
+        frame = window.requestAnimationFrame(apply);
+      } else {
+        stop();
+      }
+    };
+
+    window.addEventListener("wheel", stop, { passive: true });
+    window.addEventListener("touchstart", stop, { passive: true });
+    window.addEventListener("keydown", stop);
+    frame = window.requestAnimationFrame(apply);
+    return stop;
+  }, [currentPath, location.key]);
+
+  useEffect(() => {
+    let frame = 0;
+    const save = () => {
+      frame = 0;
+      if (hydrated.current) rememberRouteScroll(currentPath, window.scrollY);
+    };
+    const onScroll = () => {
+      if (!hydrated.current || frame) return;
+      frame = window.requestAnimationFrame(save);
+    };
+    const onHide = () => {
+      if (hydrated.current) rememberRouteScroll(currentPath, window.scrollY);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("pagehide", onHide);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pagehide", onHide);
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, [currentPath]);
+
+  return null;
+}
+
+function RouteMemory() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const restored = useRef(false);
+
+  useLayoutEffect(() => {
+    const current = `${location.pathname}${location.search}${location.hash}`;
+    if (!restored.current) {
+      restored.current = true;
+      const saved = readLastRoute();
+      const atRoot = location.pathname === "/" && !location.search && !location.hash;
+      if (atRoot && saved && saved !== current) {
+        requestScrollRestore(saved);
+        navigate(saved, { replace: true });
+        return;
+      }
+    }
+    rememberLastRoute(current);
+  }, [location, navigate]);
 
   return null;
 }
@@ -289,6 +388,7 @@ export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.VITE_ROUTER_BASE ?? "/v2"}>
       <AppProviders>
+        <RouteMemory />
         <ReferralCapture />
         <UpdateBanner />
         <AppErrorBoundary>

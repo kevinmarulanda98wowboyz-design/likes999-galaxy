@@ -1,5 +1,9 @@
 (function () {
+  var started = Date.now();
+
   function showBootError(message) {
+    document.documentElement.dataset.bootError = "true";
+    document.documentElement.dataset.ready = "false";
     var hint = document.getElementById("boot-hint");
     if (hint) hint.textContent = message;
     var detail = document.getElementById("boot-error");
@@ -9,18 +13,19 @@
         "Android/WebView: " + navigator.userAgent + "\n" + message;
     }
   }
+
+  function report(message) {
+    if (Date.now() - started < 30000) showBootError(message);
+  }
+
   window.addEventListener("error", function (event) {
-    if (document.documentElement.dataset.ready !== "true") {
-      var source = event.filename ? "\n" + event.filename + ":" + event.lineno + ":" + event.colno : "";
-      var stack = event.error && event.error.stack ? "\n" + event.error.stack : "";
-      showBootError("Error al iniciar: " + (event.message || "no se pudo cargar la app.") + source + stack);
-    }
+    var source = event.filename ? "\n" + event.filename + ":" + event.lineno + ":" + event.colno : "";
+    var stack = event.error && event.error.stack ? "\n" + event.error.stack : "";
+    report("Error al iniciar: " + (event.message || "no se pudo cargar la app.") + source + stack);
   });
   window.addEventListener("unhandledrejection", function (event) {
-    if (document.documentElement.dataset.ready !== "true") {
-      var reason = event.reason;
-      showBootError("Error al iniciar: " + (reason && reason.message ? reason.message : String(reason)));
-    }
+    var reason = event.reason;
+    report("Error al iniciar: " + (reason && reason.message ? reason.message : String(reason)));
   });
   window.setTimeout(function () {
     if (document.documentElement.dataset.ready !== "true") {

@@ -1,4 +1,4 @@
-import { StrictMode } from "react";
+import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { installTranslationGuard } from "./lib/translationGuard";
@@ -15,30 +15,24 @@ if ("serviceWorker" in navigator) {
     .catch(() => undefined);
 }
 
+const bootStarted = Date.now();
+
+function BootReady() {
+  useEffect(() => {
+    const wait = Math.max(0, 500 - (Date.now() - bootStarted));
+    const timer = window.setTimeout(() => {
+      if (document.documentElement.dataset.bootError === "true") return;
+      document.documentElement.dataset.ready = "true";
+      window.dispatchEvent(new Event("griid:app-mounted"));
+    }, wait);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return null;
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />
+    <BootReady />
   </StrictMode>
 );
-
-const bootStarted = Date.now();
-let bootRevealed = false;
-
-const revealApp = () => {
-  if (bootRevealed) return;
-  bootRevealed = true;
-  const wait = Math.max(0, 500 - (Date.now() - bootStarted));
-  window.setTimeout(() => {
-    document.documentElement.dataset.ready = "true";
-    window.dispatchEvent(new Event("griid:app-mounted"));
-  }, wait);
-};
-
-requestAnimationFrame(() => {
-  if (document.fonts?.ready) {
-    document.fonts.ready.then(revealApp, revealApp);
-  } else {
-    revealApp();
-  }
-});
-window.setTimeout(revealApp, 8000);

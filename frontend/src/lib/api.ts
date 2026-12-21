@@ -823,9 +823,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   platform_mismatch: "Esta cuenta ya no inicia sesión con la plataforma vinculada.",
   major_login_version: "La versión del cliente cambió. Estamos actualizando.",
   major_login_500:
-    "Garena confirmó la caída del login de juego (HTTP 5xx). No es tu cuenta: pega un JWT ya emitido o usa el respaldo LimiteLike.",
-  limitelike_no_valido:
-    "El motor no pudo validar la cuenta. Si ya la verificaste antes, pide revisión; no generes otro código.",
+    "Garena confirmó la caída del login de juego (HTTP 5xx). No es tu cuenta: intenta de nuevo más tarde.",
   sso_en_proceso: "Ese enlace se está procesando. Espera un momento.",
   url_invalida: "Pega la URL final completa de Garena (debe incluir eat= o code=).",
   alias_invalido: "El nombre de cuenta solo admite letras, números, guion y guion bajo.",
@@ -1074,8 +1072,6 @@ export type GarenaPoolStatus = {
   sospechosas: number;
   cost: number;
   balance: number;
-  provider?: string;
-  provider_ready?: boolean;
   aliases: string[];
   accounts: GarenaPoolAccount[];
 };
@@ -1416,30 +1412,6 @@ export const api = {
         root: true
       }
     ),
-  garenaPoolJwt: (body: { jwt: string; alias?: string }) =>
-    apiRequest<{
-      ok: boolean;
-      vinculado: boolean;
-      uid: string;
-      region: string;
-      alias: string;
-      nivel: number | null;
-      exp: number;
-    }>("/api/v1/public/like/link/jwt", { ...json(body), root: true }),
-  garenaPoolProviderCode: (code: string) =>
-    apiRequest<{ ok: boolean; provider: string; provider_ready: boolean }>(
-      "/api/v1/public/like/pool/provider-code",
-      { ...json({ code }), root: true }
-    ),
-  garenaPoolGuest: (body: { uid: string; password: string; alias?: string }) =>
-    apiRequest<{
-      ok: boolean;
-      vinculado: boolean;
-      uid: string;
-      region: string;
-      alias: string;
-      nivel: number | null;
-    }>("/api/v1/public/like/link/guest", { ...json(body), root: true }),
   garenaPoolDelete: (alias: string) =>
     apiRequest<{ ok: boolean; alias: string }>(
       `/api/v1/public/like/pool/accounts/${encodeURIComponent(alias)}`,

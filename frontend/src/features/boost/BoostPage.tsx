@@ -48,10 +48,6 @@ function GarenaPoolCard() {
   const [callback, setCallback] = useState("");
   const [pendingRedirect, setPendingRedirect] = useState("");
   const [alias, setAlias] = useState("");
-  const [guestUid, setGuestUid] = useState("");
-  const [guestPassword, setGuestPassword] = useState("");
-  const [jwtToken, setJwtToken] = useState("");
-  const [providerCode, setProviderCode] = useState("");
   const [uid, setUid] = useState("");
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -126,8 +122,7 @@ function GarenaPoolCard() {
     };
   }, [receipt?.order.order_id, receipt?.status?.estado]);
 
-  const providerReady = Boolean(data?.provider_ready);
-  const maxPerTarget = Math.max(providerReady ? 1 : 0, data?.capacidad_objetivo ?? 0);
+  const maxPerTarget = Math.max(0, data?.capacidad_objetivo ?? 0);
   const cost = Math.max(0, data?.cost ?? 0);
   const balance = Math.max(0, data?.balance ?? 0);
   const canPay = balance >= cost;
@@ -136,10 +131,10 @@ function GarenaPoolCard() {
     data?.cuentas_usuario_activas ?? data?.cuentas_activas ?? data?.cuentas ?? 0
   );
   const linked = activeAccounts > 0;
-  const canSend = linked || providerReady;
+  const canSend = linked;
   const availableForTarget = Math.max(
-    providerReady ? 1 : 0,
-    Math.max(0, Math.min(maxPerTarget, activeAccounts))
+    0,
+    Math.min(maxPerTarget, activeAccounts)
   );
   const totalCapacity = Math.max(0, data?.capacidad_hoy ?? 0);
   const perAccountCap = Math.max(0, data?.limite_diario ?? 0);
@@ -217,92 +212,6 @@ function GarenaPoolCard() {
     }
   }
 
-  async function vincularInvitado() {
-    if (busyRef.current) return;
-    const guest = guestUid.trim();
-    if (!/^\d{5,15}$/.test(guest) || !guestPassword.trim()) {
-      setError("Escribe el UID y la contraseña de la cuenta de invitado.");
-      return;
-    }
-    busyRef.current = true;
-    setBusy(true);
-    setError("");
-    try {
-      const result = await api.garenaPoolGuest({
-        uid: guest,
-        password: guestPassword,
-        ...(alias.trim() ? { alias: alias.trim() } : {})
-      });
-      setGuestUid("");
-      setGuestPassword("");
-      setAlias("");
-      setShowLink(false);
-      await queryClient.invalidateQueries({ queryKey: ["garena-pool-status"] });
-      toast.push(
-        `Cuenta ${result.alias} (UID ${result.uid}, nivel ${result.nivel ?? "?"}) vinculada.`,
-        "success"
-      );
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  }
-
-  async function vincularJwt() {
-    if (busyRef.current) return;
-    const token = jwtToken.trim();
-    if (token.split(".").length !== 3) {
-      setError("Pega un JWT completo de Garena (tres partes separadas por puntos).");
-      return;
-    }
-    busyRef.current = true;
-    setBusy(true);
-    setError("");
-    try {
-      const result = await api.garenaPoolJwt({
-        jwt: token,
-        ...(alias.trim() ? { alias: alias.trim() } : {})
-      });
-      setJwtToken("");
-      setAlias("");
-      await queryClient.invalidateQueries({ queryKey: ["garena-pool-status"] });
-      toast.push(
-        `JWT importado: UID ${result.uid} (nivel ${result.nivel ?? "?"}).`,
-        "success"
-      );
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  }
-
-  async function guardarProviderCode() {
-    if (busyRef.current) return;
-    const code = providerCode.trim();
-    if (code.length < 8) {
-      setError("Pega el code completo de LimiteLike.");
-      return;
-    }
-    busyRef.current = true;
-    setBusy(true);
-    setError("");
-    try {
-      await api.garenaPoolProviderCode(code);
-      setProviderCode("");
-      await queryClient.invalidateQueries({ queryKey: ["garena-pool-status"] });
-      toast.push("Respaldo LimiteLike activado para el próximo pedido.", "success");
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  }
-
   function revincular(accountAlias: string) {
     setAlias(accountAlias);
     setCallback("");
@@ -328,7 +237,7 @@ function GarenaPoolCard() {
 
   async function pedir() {
     if (!canSend) {
-      setError("Primero vincula una cuenta de Garena o carga un code de LimiteLike.");
+      setError("Primero vincula una cuenta de Garena.");
       return;
     }
     const target = uid.trim();
@@ -336,7 +245,7 @@ function GarenaPoolCard() {
       setError("Escribe el UID que recibirá los likes.");
       return;
     }
-    if (maxPerTarget < 1 && !providerReady) {
+    if (maxPerTarget < 1) {
       setError("No hay cuentas disponibles para este objetivo hoy.");
       return;
     }
@@ -478,13 +387,9 @@ function GarenaPoolCard() {
         <p className={styles.capacityCopy}>
           {queued && receipt
             ? `En cola: ${Math.max(0, receipt.order.objetivo - (receipt.status?.entregados ?? 0))} envío(s) pendientes.`
-            : providerReady && activeAccounts < 1
-              ? activeAccounts < 1
-              ? "No hay cuentas Garena activas. Revincúlalas o usa el respaldo LimiteLike."
-              : "Respaldo LimiteLike listo: el próximo pedido sale por el proveedor."
-              : linked
-                ? `${availableForTarget} de ${activeAccounts} cuenta(s) pueden enviar a este UID hoy.`
-                : "Vincula una cuenta de Garena para activar la capacidad."}
+            : linked
+              ? `${availableForTarget} de ${activeAccounts} cuenta(s) pueden enviar a este UID hoy.`
+              : "Vincula una cuenta de Garena para activar la capacidad."}
         </p>
       </div>
 
@@ -622,96 +527,6 @@ function GarenaPoolCard() {
               </GriidButton>
             ) : null}
           </div>
-          <p className={styles.hint}>
-            ¿Garena no te entrega un code? La vinculación con UID y contraseña
-            no depende de ese relay.
-          </p>
-          <details className={styles.helper}>
-            <summary>Vincular con UID + contraseña (alternativa sin code)</summary>
-            <p>
-              Solo funciona con cuentas que tengan contraseña de Garena. GRIID
-              valida el JWT contra el perfil antes de guardarla.
-            </p>
-            <label className={styles.field}>
-              <span>UID de la cuenta de invitado</span>
-              <input
-                className={`${styles.input} ${styles.boostInput}`}
-                inputMode="numeric"
-                autoComplete="off"
-                placeholder="Ej. 449151906"
-                value={guestUid}
-                onChange={(event) => setGuestUid(event.target.value.replace(/\D/g, ""))}
-              />
-            </label>
-            <label className={styles.field}>
-              <span>Contraseña de Garena</span>
-              <input
-                className={`${styles.input} ${styles.boostInput}`}
-                type="password"
-                autoComplete="current-password"
-                placeholder="Contraseña de la cuenta"
-                value={guestPassword}
-                onChange={(event) => setGuestPassword(event.target.value)}
-              />
-            </label>
-            <GriidButton
-              loading={busy}
-              disabled={!guestUid.trim() || !guestPassword.trim()}
-              onClick={() => void vincularInvitado()}
-            >
-              Vincular invitado
-            </GriidButton>
-          </details>
-          <details className={styles.helper}>
-            <summary>Pegar JWT (no usa MajorLogin)</summary>
-            <p>
-              Si ya tienes un JWT de juego, pégalo aquí. GRIID lo valida contra
-              el perfil y lo guarda hasta que caduque.
-            </p>
-            <label className={styles.field}>
-              <span>JWT de Garena</span>
-              <input
-                className={`${styles.input} ${styles.boostInput}`}
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="eyJ..."
-                value={jwtToken}
-                onChange={(event) => setJwtToken(event.target.value.trim())}
-              />
-            </label>
-            <GriidButton
-              loading={busy}
-              disabled={!jwtToken.trim()}
-              onClick={() => void vincularJwt()}
-            >
-              Importar JWT
-            </GriidButton>
-          </details>
-          <details className={styles.helper}>
-            <summary>Respaldo LimiteLike (si Garena no entrega JWT)</summary>
-            <p>
-              Carga un code de LimiteLike para que el próximo pedido salga por
-              ese proveedor. El code se usa una vez.
-            </p>
-            <label className={styles.field}>
-              <span>Code de LimiteLike</span>
-              <input
-                className={`${styles.input} ${styles.boostInput}`}
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="Pega el code o la URL"
-                value={providerCode}
-                onChange={(event) => setProviderCode(event.target.value.trim())}
-              />
-            </label>
-            <GriidButton
-              loading={busy}
-              disabled={!providerCode.trim()}
-              onClick={() => void guardarProviderCode()}
-            >
-              Activar respaldo
-            </GriidButton>
-          </details>
         </div>
       ) : (
         <div className={styles.orderBlock}>

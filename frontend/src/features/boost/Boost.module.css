@@ -347,42 +347,6 @@
   text-decoration: underline;
 }
 
-.linkForm {
-  display: grid;
-  gap: var(--griid-space-sm);
-}
-
-.providerCard {
-  display: grid;
-  gap: var(--griid-space-sm);
-  padding: var(--griid-space-md);
-  border: 1px solid var(--griid-outline-variant);
-  border-radius: var(--griid-radius-md);
-  background: var(--griid-surface-container-low);
-}
-
-.providerCard h3 {
-  margin: 0;
-  color: var(--griid-on-surface);
-  font-family: var(--griid-font-head);
-  font-size: var(--griid-fs-label-lg);
-  font-weight: 700;
-}
-
-.providerCard summary {
-  cursor: pointer;
-  color: var(--griid-on-surface);
-  font-family: var(--griid-font-head);
-  font-size: var(--griid-fs-label-lg);
-  font-weight: 700;
-}
-
-.providerCard code {
-  font-family: var(--griid-font-mono, monospace);
-  font-size: 0.9em;
-  color: var(--griid-on-surface);
-}
-
 .cardActions {
   display: flex;
   flex-wrap: wrap;
@@ -726,6 +690,9 @@
   --bst-muted: rgba(244, 239, 228, 0.64);
   --bst-dim: rgba(244, 239, 228, 0.44);
   --bst-line: rgba(255, 255, 255, 0.09);
+  --bst-danger: #ffb4ab;
+  --bst-danger-soft: rgba(255, 180, 171, 0.12);
+  --bst-danger-line: rgba(255, 180, 171, 0.42);
   position: relative;
   isolation: isolate;
   gap: 10px;
@@ -769,6 +736,22 @@
 .boostCard > * {
   position: relative;
   z-index: 1;
+}
+
+.boostCard .error {
+  border: 1px solid var(--bst-danger-line);
+  background: var(--bst-danger-soft);
+  color: var(--bst-danger);
+}
+
+.boostCard .warning {
+  border-color: var(--bst-danger-line);
+  background: var(--bst-danger-soft);
+  color: var(--bst-text);
+}
+
+.boostCard .warning strong {
+  color: var(--bst-danger);
 }
 
 .featured {

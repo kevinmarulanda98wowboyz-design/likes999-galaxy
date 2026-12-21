@@ -46,6 +46,19 @@ test("la página muestra primero el envío y luego la tarjeta final", () => {
   assert.ok(page.includes("styles.flag"));
 });
 
+test("potenciar solo ofrece la vinculación SSO y el pool propio", () => {
+  const page = readFileSync(new URL("../src/features/boost/BoostPage.tsx", import.meta.url), "utf8");
+  const api = readFileSync(new URL("../src/lib/api.ts", import.meta.url), "utf8");
+  assert.ok(!page.includes("LimiteLike"));
+  assert.ok(!page.includes("providerCode"));
+  assert.ok(!page.includes("providerReady"));
+  assert.ok(!page.includes("Vincular invitado"));
+  assert.ok(!page.includes("Importar JWT"));
+  assert.ok(!api.includes("garenaPoolProviderCode"));
+  assert.ok(!api.includes("garenaPoolGuest"));
+  assert.ok(!api.includes("garenaPoolJwt"));
+});
+
 test("la tarjeta final usa solo datos que entrega la API", () => {
   const receipt = readFileSync(new URL("../src/features/boost/LikesReceiptCard.tsx", import.meta.url), "utf8");
   assert.ok(receipt.includes('data-testid="likes-sending"'));
@@ -66,4 +79,6 @@ test("el estilo de potenciar usa ónix, guilloché y un solo foil", () => {
   assert.match(css, /conic-gradient\(from 210deg/s);
   assert.match(css, /mask-image:\s*radial-gradient/s);
   assert.match(css, /prefers-reduced-motion/s);
+  assert.match(css, /--bst-danger:\s*#ffb4ab/s);
+  assert.match(css, /\.boostCard \.warning strong\s*\{[^}]*var\(--bst-danger\)/s);
 });

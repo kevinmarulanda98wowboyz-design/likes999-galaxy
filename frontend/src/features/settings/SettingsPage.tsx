@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { api, avatarFor, BACKEND_ORIGIN, NATIVE_APP, type ReferralStats } from "../../lib/api";
+import { api, avatarFor, BACKEND_ORIGIN, NATIVE_APP, publicUrl, type ReferralStats } from "../../lib/api";
 import { useSession } from "../../lib/session";
+import { useBack } from "../../lib/useBack";
 import { useTheme, type DensityPreference, type ThemePreference } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
 import { playMessageSound } from "../../lib/messageSound";
@@ -75,6 +76,11 @@ function Section({ id, title, children }: { id: string; title: string; children:
 function pushBody(state: PushState | null, busy: boolean): string {
   if (busy) return "Activando el permiso de este dispositivo…";
   if (!state) return "Comprobando el permiso de este dispositivo…";
+  if (NATIVE_APP) {
+    if (state.permission === "denied") return "Permiso bloqueado. Actívalo en los ajustes de Android > GRIID > Notificaciones.";
+    if (state.permission === "granted") return "Permiso de Android concedido. Sonido del sistema activado.";
+    return "Toca para pedir permiso de notificaciones y sonido.";
+  }
   if (!state.supported) return "Este navegador no admite notificaciones push.";
   if (state.permission === "denied") return "El permiso está bloqueado. Actívalo en los ajustes del navegador.";
   if (!state.serverEnabled) return "El servidor aún no tiene las claves de push configuradas.";
@@ -87,6 +93,7 @@ export function SettingsPage() {
   const { preference, theme, setPreference, density, setDensity } = useTheme();
   const { push } = useToast();
   const navigate = useNavigate();
+  const back = useBack(user ? `/u/${user.id}` : "/");
   const location = useLocation();
   const [privateBusy, setPrivateBusy] = useState(false);
   const [referral, setReferral] = useState<ReferralStats | null>(null);
@@ -139,9 +146,7 @@ export function SettingsPage() {
 
   if (!user) return null;
 
-  const referralLink = referral
-    ? new URL(`${import.meta.env.BASE_URL}r/${encodeURIComponent(referral.code)}`, window.location.origin).toString()
-    : "";
+  const referralLink = referral ? publicUrl(`/r/${encodeURIComponent(referral.code)}`) : "";
 
   const copyReferral = async () => {
     if (!referralLink) return;
@@ -209,9 +214,9 @@ export function SettingsPage() {
     <GriidAppShell showHeader={false}>
       <div className={styles.page} data-testid="settings-page">
         <div className={styles.subbar}>
-          <Link to={`/u/${user.id}`} className={styles.back} aria-label="Volver al perfil">
+          <button type="button" className={styles.back} onClick={back} aria-label="Volver">
             <Icon name="arrow_back" size={20} />
-          </Link>
+          </button>
           <div className={styles.subbarCopy}>
             <strong>Ajustes</strong>
             <span>Cuenta, privacidad y servicios</span>
@@ -387,8 +392,8 @@ export function SettingsPage() {
           <div className={styles.note}>
             <Icon name="info" size={18} />
             <span>
-              En Android, acepta el permiso y, si quieres avisos con la app cerrada, instala GRIID desde el menú del navegador.
-              En iPhone, añádela a la pantalla de inicio y abre los ajustes de notificaciones de la app.
+              En la app Android, GRIID pide el permiso al abrir y muestra avisos del sistema con sonido mientras está activa o en segundo plano reciente.
+              Para avisos con la app completamente cerrada hace falta un servicio de push del servidor.
             </span>
           </div>
         </Section>

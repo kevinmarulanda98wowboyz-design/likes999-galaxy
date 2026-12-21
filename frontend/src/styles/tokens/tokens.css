@@ -15,10 +15,12 @@
   --griid-surface-lowest: #08090b;
   --griid-surface-low: #121417;
   --griid-surface-container-low: #121417;
+  --griid-surface-container-lowest: var(--griid-surface-lowest);
   --griid-surface-container: #191c20;
   --griid-surface-high: #22262b;
   --griid-surface-container-high: #22262b;
   --griid-surface-highest: #2b3036;
+  --griid-surface-container-highest: var(--griid-surface-highest);
   --griid-surface-variant: #22262b;
   --griid-surface-bright: #353b42;
 
@@ -72,6 +74,8 @@
   /* Type */
   --griid-font-head: "Manrope", system-ui, sans-serif;
   --griid-font-body: "Manrope", system-ui, sans-serif;
+  --griid-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --griid-text: var(--griid-on-surface);
   --griid-fs-headline-xl: 36px;
   --griid-lh-headline-xl: 44px;
   --griid-fs-headline-xl-mobile: 28px;
@@ -109,6 +113,7 @@
   --griid-space-xl: 32px;
   --griid-margin: 16px;
   --griid-radius: 12px;
+  --griid-radius-md: 12px;
   --griid-radius-sm: 8px;
   --griid-radius-pill: 9999px;
 
@@ -206,12 +211,12 @@ html {
   --griid-messenger: #1877f2;
   --griid-messenger-strong: #1a73e8;
 
-  --griid-primary: #b45309;
+  --griid-primary: #a94b08;
   --griid-primary-container: #d97706;
   --griid-primary-fixed: #e8b04b;
   --griid-primary-fixed-dim: #d97706;
   --griid-on-primary: #ffffff;
-  --griid-on-primary-container: #ffffff;
+  --griid-on-primary-container: #1a1206;
   --griid-secondary: #6d28d9;
   --griid-secondary-container: #ede9fe;
   --griid-on-secondary: #ffffff;
@@ -222,8 +227,8 @@ html {
   --griid-error-container: #fee2e2;
   --griid-on-error-container: #7f1d1d;
   --griid-like: #dc2626;
-  --griid-success: #15803d;
-  --griid-warning: #b45309;
+  --griid-success: #14733a;
+  --griid-warning: #a94b08;
   --griid-danger: #b91c1c;
   --griid-reaction-blue: #1877f2;
   --griid-verified: #1877f2;
@@ -235,7 +240,7 @@ html {
   --griid-accent-soft: rgba(180, 83, 9, 0.1);
   --griid-accent-soft-strong: rgba(180, 83, 9, 0.18);
   --griid-gold-soft: rgba(180, 83, 9, 0.1);
-  --money: #b45309;
+  --money: #a94b08;
   --money-strong: #92400e;
   --money-dim: rgba(180, 83, 9, 0.14);
   --money-deep: #78350f;

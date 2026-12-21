@@ -763,8 +763,31 @@ export function toBackendUrl(path: string): string {
   return `${BACKEND_ORIGIN}${path}`;
 }
 
+/** URL pública de una ruta web (nunca https://localhost dentro de la APK). */
+export function publicUrl(path: string): string {
+  const clean = path.startsWith("/") ? path : `/${path}`;
+  if (NATIVE_APP) {
+    if (clean.startsWith("/v2/")) return `${BACKEND_ORIGIN}${clean}`;
+    return `${BACKEND_ORIGIN}/v2${clean}`;
+  }
+  return new URL(`${import.meta.env.BASE_URL.replace(/\/$/, "")}${clean}`, window.location.origin).toString();
+}
+
+/** Resuelve una ruta de media sin confundir assets locales con uploads. */
+export function resolveMedia(path?: string | null): string {
+  if (!path) return "";
+  if (path.startsWith("/static/")) return toBackendUrl(path);
+  if (path.startsWith("/v2/assets/")) {
+    const base = import.meta.env?.BASE_URL || "/";
+    return `${base}${path.slice("/v2/".length)}`;
+  }
+  return path;
+}
+
 function absolutizeMedia(value: unknown): unknown {
-  if (typeof value === "string") return value.startsWith("/static/") ? toBackendUrl(value) : value;
+  if (typeof value === "string") {
+    return value.startsWith("/static/") || value.startsWith("/v2/assets/") ? resolveMedia(value) : value;
+  }
   if (Array.isArray(value)) return value.map(absolutizeMedia);
   if (value && typeof value === "object") {
     for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
@@ -1585,7 +1608,7 @@ export const api = {
 };
 
 export const asset = (name: string) => `${import.meta.env.BASE_URL}assets/stitch/${name}`;
-export const uploadAsset = (path: string) => (path ? toBackendUrl(path) : "");
+export const uploadAsset = (path: string) => resolveMedia(path);
 
 const FRAME_ART: Record<string, string> = {
   "v2-premium-royal": "/static/design/noir/v2/frames/griid-frame-royal.png",
@@ -1593,21 +1616,22 @@ const FRAME_ART: Record<string, string> = {
   "v2-premium-legendary": "/static/design/noir/v2/frames/griid-frame-legendary.png"
 };
 
-export const frameArtFor = (key?: string | null) => (key ? FRAME_ART[key] || "" : "");
+export const frameArtFor = (key?: string | null) => (key ? resolveMedia(FRAME_ART[key] || "") : "");
 export const avatarFor = (user?: Partial<User> | null, seed = 1) => {
-  const raw = user?.avatar || "";
+  const raw = resolveMedia(user?.avatar || "");
   if (raw.startsWith("/") || raw.startsWith("http") || raw.startsWith("data:")) return raw;
   const id = Number(user?.id || seed);
   return asset(`avatar-${(id % 5) + 1}-sm.jpg`);
 };
 
 export const postMediaFor = (url?: string) => {
-  if (!url) return "";
-  return /\/assets\/stitch\/avatar-[1-5]\.png$/.test(url) ? url.replace(/\.png$/, "-md.jpg") : url;
+  const resolved = resolveMedia(url);
+  if (!resolved) return "";
+  return /\/assets\/stitch\/avatar-[1-5]\.png$/.test(resolved) ? resolved.replace(/\.png$/, "-md.jpg") : resolved;
 };
 
 export const coverFor = (user?: Partial<User> | null) => {
-  const raw = user?.cover || "";
+  const raw = resolveMedia(user?.cover || "");
   if (raw.startsWith("/") || raw.startsWith("http") || raw.startsWith("data:")) return raw;
   return bannerFor(Number(user?.id || 0));
 };

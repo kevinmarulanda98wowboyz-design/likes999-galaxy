@@ -1,6 +1,7 @@
 import { useEffect, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { api, asset, avatarFor, type User } from "../lib/api";
+import { useBack } from "../lib/useBack";
 import { useSession } from "../lib/session";
 
 export function Ms({ name, size, fill, className = "", style }: { name: string; size?: number; fill?: boolean; className?: string; style?: CSSProperties }) {
@@ -32,10 +33,11 @@ export function Loader({ label = "Cargando..." }: { label?: string }) {
 }
 
 export function PageHeader({ eyebrow, title, description, back, action }: { eyebrow?: string; title: string; description?: string; back?: boolean; action?: ReactNode }) {
+  const goBack = useBack("/");
   return (
     <div className="page-head">
       <div className="row" style={{ alignItems: "flex-start", minWidth: 0 }}>
-        {back ? <button type="button" className="icon-btn" onClick={() => history.back()} aria-label="Volver"><Ms name="arrow_back_ios_new" size={18} /></button> : null}
+        {back ? <button type="button" className="icon-btn" onClick={goBack} aria-label="Volver"><Ms name="arrow_back_ios_new" size={18} /></button> : null}
         <div style={{ minWidth: 0 }}>
           {eyebrow ? <span className="eyebrow">{eyebrow}</span> : null}
           <h1>{title}</h1>

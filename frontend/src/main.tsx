@@ -3,11 +3,13 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { installTranslationGuard } from "./lib/translationGuard";
 import { installZoomGuard } from "./lib/zoomGuard";
+import { primeMessageSound } from "./lib/messageSound";
 import "./styles/tokens/tokens.css";
 import "./styles/theme.css";
 
 installTranslationGuard();
 installZoomGuard();
+window.addEventListener("pointerdown", primeMessageSound, { once: true });
 
 if ("serviceWorker" in navigator) {
   void navigator.serviceWorker

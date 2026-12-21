@@ -476,22 +476,22 @@
   width: 44px;
   height: 44px;
   place-items: center;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--griid-radius-pill);
+  background: rgba(8, 9, 11, 0.58);
   color: #fff;
-  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.85));
-  backdrop-filter: none;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.55));
+  backdrop-filter: blur(8px);
 }
 
 .overlayRight > button,
 .overlayRight > div > button:first-child {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--griid-radius-pill);
+  background: rgba(8, 9, 11, 0.58);
   color: #fff;
-  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.85));
-  backdrop-filter: none;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.55));
+  backdrop-filter: blur(8px);
 }
 
 .profileOther .clanPill {

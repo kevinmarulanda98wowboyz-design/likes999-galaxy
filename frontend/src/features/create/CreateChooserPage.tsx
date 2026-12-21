@@ -1,6 +1,7 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Icon } from "../../components/foundation/Icon";
 import { GriidAppShell } from "../../design-system";
+import { useBack } from "../../lib/useBack";
 import styles from "./CreateChooserPage.module.css";
 
 const OPTIONS = [
@@ -19,14 +20,22 @@ const OPTIONS = [
     title: "Crear vídeo",
     body: "Sube un clip de Free Fire, elige su portada y publícalo en Explorar.",
     tone: "cyan"
+  },
+  {
+    to: "/crear/historia",
+    icon: "auto_stories",
+    eyebrow: "24 horas",
+    title: "Crear historia",
+    body: "Comparte una foto, un texto o un clip que desaparece en 24 horas.",
+    tone: "violet"
   }
 ] as const;
 
 export function CreateChooserPage() {
-  const navigate = useNavigate();
+  const back = useBack("/");
 
   return (
-    <GriidAppShell headerVariant="stack" title="Crear" showBottomNav={false} onBack={() => navigate(-1)}>
+    <GriidAppShell headerVariant="stack" title="Crear" showBottomNav={false} onBack={back}>
       <div className={styles.page} data-testid="create-chooser">
         <header className={styles.head}>
           <span className={styles.eyebrow}>Centro de creación</span>
@@ -50,7 +59,7 @@ export function CreateChooserPage() {
           ))}
         </div>
 
-        <button type="button" className={styles.cancel} onClick={() => navigate(-1)}>
+        <button type="button" className={styles.cancel} onClick={back}>
           Cancelar
         </button>
       </div>

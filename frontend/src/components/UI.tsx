@@ -3,7 +3,7 @@ import { avatarFor, type User } from "../lib/api";
 import { Icon } from "./Icon";
 
 export function Avatar({ user, size = 44, className = "" }: { user?: Partial<User> | null; size?: number; className?: string }) {
-  const src = user?.avatar || avatarFor(user);
+  const src = avatarFor(user);
   return (
     <span className={`avatar ${className}`} style={{ width: size, height: size }}>
       <img src={src} alt={user?.display_name || "Avatar"} loading="lazy" />

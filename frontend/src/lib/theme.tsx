@@ -17,9 +17,9 @@ const DENSITY_KEY = "griid.density";
 const LIGHT_MEDIA = "(prefers-color-scheme: light)";
 
 function readPreference(): ThemePreference {
-  if (typeof window === "undefined") return "dark";
+  if (typeof window === "undefined") return "light";
   const stored = window.localStorage.getItem(STORAGE_KEY);
-  return stored === "dark" || stored === "light" || stored === "system" ? stored : "dark";
+  return stored === "dark" || stored === "light" || stored === "system" ? stored : "light";
 }
 
 function readDensity(): DensityPreference {
@@ -28,7 +28,7 @@ function readDensity(): DensityPreference {
 }
 
 function systemTheme(): ResolvedTheme {
-  if (typeof window === "undefined") return "dark";
+  if (typeof window === "undefined") return "light";
   return window.matchMedia(LIGHT_MEDIA).matches ? "light" : "dark";
 }
 

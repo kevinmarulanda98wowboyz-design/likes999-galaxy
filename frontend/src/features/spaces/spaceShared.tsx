@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Icon } from "../../components/foundation/Icon";
 import { GriidBadge, type GriidBadgeTone } from "../../design-system";
-import { relative, type Space } from "../../lib/api";
+import { publicUrl, relative, type Space } from "../../lib/api";
 import styles from "./Spaces.module.css";
 
 export const SPACE_CATEGORIES = [
@@ -21,10 +21,8 @@ export function spaceInvitePath(space: Pick<Space, "id" | "kind">, inviteCode: s
 }
 
 export function spaceShareUrl(space: Pick<Space, "id" | "kind">, inviteCode = ""): string {
-  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-  const url = new URL(`${base}${spacePath(space)}`, window.location.origin);
-  if (inviteCode) url.searchParams.set("invite", inviteCode);
-  return url.toString();
+  const query = inviteCode ? `?invite=${encodeURIComponent(inviteCode)}` : "";
+  return publicUrl(`${spacePath(space)}${query}`);
 }
 
 export function spaceAdminPath(space: Pick<Space, "id" | "kind">): string {

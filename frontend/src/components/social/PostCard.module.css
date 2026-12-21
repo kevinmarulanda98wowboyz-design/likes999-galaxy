@@ -449,19 +449,19 @@
 
 .mediaBadge {
   background: rgba(14, 14, 16, 0.8);
-  color: var(--griid-on-surface);
+  color: #fff;
   backdrop-filter: blur(6px);
 }
 
 .mediaBadge :global(.material-symbols-outlined) {
-  color: var(--griid-error);
+  color: #fff;
 }
 
 .mediaMode {
   max-width: 62%;
   overflow: hidden;
   background: rgba(87, 27, 193, 0.9);
-  color: var(--griid-on-secondary-container);
+  color: #fff;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

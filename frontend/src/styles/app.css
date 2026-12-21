@@ -24,7 +24,8 @@
 
 * { box-sizing: border-box; }
 html { background: var(--bg); scroll-behavior: smooth; }
-html, body { touch-action: pan-x pan-y; }
+html, body { touch-action: pan-x pan-y; overscroll-behavior: none; overflow-x: hidden; }
+#root { min-height: 100dvh; overscroll-behavior: none; }
 body {
   margin: 0;
   min-width: 320px;

@@ -676,9 +676,9 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: var(--griid-border-subtle);
   font-size: 0.72rem;
-  color: #9a978f;
+  color: var(--griid-text-muted);
 }
 
 .stepActive {
@@ -689,8 +689,8 @@
 }
 
 .stepDone {
-  border-color: rgba(230, 193, 105, 0.5);
-  color: #e6c169;
+  border-color: var(--griid-primary);
+  color: var(--griid-primary);
 }
 
 .stepLabel {
@@ -698,7 +698,7 @@
   font-size: 0.78rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #9a978f;
+  color: var(--griid-text-muted);
 }
 
 .quickRow {
@@ -713,9 +713,9 @@
   gap: 8px;
   padding: 10px 14px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
-  color: #e8e5dd;
+  border: var(--griid-border-subtle);
+  background: var(--griid-surface-container);
+  color: var(--griid-on-surface);
   font-size: 0.85rem;
 }
 
@@ -781,13 +781,13 @@
   padding: 8px 12px;
   border-radius: 999px;
   border: 1px solid rgba(230, 193, 105, 0.32);
-  background: rgba(230, 193, 105, 0.06);
-  color: #e8e5dd;
+  background: var(--griid-accent-soft);
+  color: var(--griid-on-surface);
   font-size: 0.82rem;
 }
 
 .musicChip small {
-  color: #9a978f;
+  color: var(--griid-text-muted);
 }
 
 .stepNav {
@@ -806,9 +806,9 @@
   padding: 11px 20px;
   border-radius: 999px;
   font-size: 0.88rem;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: var(--griid-border-strong);
   background: transparent;
-  color: #e8e5dd;
+  color: var(--griid-on-surface);
   text-decoration: none;
 }
 

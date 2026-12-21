@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type CommunityToolCategory } from "../../lib/api";
 import { useSession } from "../../lib/session";
+import { useBack } from "../../lib/useBack";
 import { useToast } from "../../lib/toast";
 import { ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
@@ -40,6 +41,7 @@ export function CommunityToolFormPage({ mode }: { mode: "create" | "edit" }) {
   const { id } = useParams();
   const toolId = Number(id);
   const navigate = useNavigate();
+  const back = useBack("/comunidad/herramientas");
   const queryClient = useQueryClient();
   const { user } = useSession();
   const { push } = useToast();
@@ -153,7 +155,7 @@ export function CommunityToolFormPage({ mode }: { mode: "create" | "edit" }) {
 
   if (mode === "edit" && detail.isLoading) {
     return (
-      <GriidAppShell headerVariant="stack" title="Editar herramienta" onBack={() => navigate(-1)}>
+      <GriidAppShell headerVariant="stack" title="Editar herramienta" onBack={back}>
         <div className={styles.formPage}>
           <GriidSkeleton height={260} />
           <GriidSkeleton height={220} />
@@ -164,7 +166,7 @@ export function CommunityToolFormPage({ mode }: { mode: "create" | "edit" }) {
 
   if (mode === "edit" && (detail.isError || !tool)) {
     return (
-      <GriidAppShell headerVariant="stack" title="Editar herramienta" onBack={() => navigate(-1)}>
+      <GriidAppShell headerVariant="stack" title="Editar herramienta" onBack={back}>
         <div className={styles.formPage}>
           <ErrorState message={detail.isError ? formError(detail.error) : "Esa herramienta no existe."} onRetry={() => void detail.refetch()} />
           <Link className={styles.backLink} to="/comunidad/herramientas"><Icon name="arrow_back" size={16} /> Volver a herramientas</Link>
@@ -175,7 +177,7 @@ export function CommunityToolFormPage({ mode }: { mode: "create" | "edit" }) {
 
   if (mode === "edit" && tool && !tool.is_owner && !user?.is_moderator) {
     return (
-      <GriidAppShell headerVariant="stack" title="Editar herramienta" onBack={() => navigate(-1)}>
+      <GriidAppShell headerVariant="stack" title="Editar herramienta" onBack={back}>
         <div className={styles.formPage}>
           <ErrorState message="Solo el autor o un moderador puede editar esta ficha." />
           <Link className={styles.backLink} to={`/comunidad/herramientas/${tool.id}`}><Icon name="arrow_back" size={16} /> Volver a la herramienta</Link>
@@ -188,7 +190,7 @@ export function CommunityToolFormPage({ mode }: { mode: "create" | "edit" }) {
   const title = mode === "create" ? "Subir herramienta" : "Editar herramienta";
 
   return (
-    <GriidAppShell headerVariant="stack" title={title} onBack={() => navigate(-1)}>
+    <GriidAppShell headerVariant="stack" title={title} onBack={back}>
       <div className={styles.formPage}>
         <Link className={styles.backLink} to="/comunidad/herramientas"><Icon name="arrow_back" size={16} /> Herramientas de la comunidad</Link>
         <form className={styles.formCard} onSubmit={(event) => { event.preventDefault(); submit(); }}>
@@ -310,7 +312,7 @@ export function CommunityToolFormPage({ mode }: { mode: "create" | "edit" }) {
           {error ? <div className={styles.formError} role="alert">{error}</div> : null}
           <div className={styles.formActions}>
             <GriidButton type="submit" loading={busy} disabled={busy}>{mode === "create" ? "Publicar herramienta" : "Guardar cambios"}</GriidButton>
-            <GriidButton type="button" variant="ghost" onClick={() => navigate(-1)}>Cancelar</GriidButton>
+            <GriidButton type="button" variant="ghost" onClick={back}>Cancelar</GriidButton>
           </div>
         </form>
       </div>

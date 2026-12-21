@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, avatarFor, coverFor, formatDate } from "../../lib/api";
 import { useSession } from "../../lib/session";
+import { useBack } from "../../lib/useBack";
 import { useToast } from "../../lib/toast";
 import { ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
@@ -27,6 +28,7 @@ export function EditProfilePage() {
   const { user, refresh } = useSession();
   const { push } = useToast();
   const navigate = useNavigate();
+  const back = useBack(user ? `/u/${user.id}` : "/");
   const options = useQuery({
     queryKey: ["account", "options"],
     queryFn: () => api.accountOptions(),
@@ -181,9 +183,9 @@ export function EditProfilePage() {
     <GriidAppShell showHeader={false}>
       <div className={`${styles.page} ${styles.editPage}`} data-testid="edit-profile-page">
         <div className={styles.subbar}>
-          <Link to={`/u/${user.id}`} className={styles.iconButton} aria-label="Volver al perfil">
+          <button type="button" className={styles.iconButton} onClick={back} aria-label="Volver">
             <Icon name="arrow_back" size={20} />
-          </Link>
+          </button>
           <div className={styles.subbarTitle}>
             <strong>Editar perfil</strong>
             <span>Identidad gamer y privacidad</span>

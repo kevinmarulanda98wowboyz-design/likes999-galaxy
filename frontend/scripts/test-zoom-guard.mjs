@@ -16,7 +16,7 @@ const framing = read("../src/features/profile/PhotoFramingEditor.tsx");
 test("el navegador no puede ampliar la página", () => {
   assert.match(index, /maximum-scale=1\.0/);
   assert.match(index, /user-scalable=no/);
-  assert.match(appCss, /html, body \{ touch-action: pan-x pan-y; \}/);
+  assert.match(appCss, /html, body \{ touch-action: pan-x pan-y;[^}]*\}/);
 });
 
 test("el guardia bloquea gestos, rueda con Ctrl y atajos de zoom", () => {

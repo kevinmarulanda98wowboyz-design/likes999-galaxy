@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
+import { Browser } from "@capacitor/browser";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, asset, BACKEND_ORIGIN, NATIVE_APP, type GarenaPoolOrder, type GarenaPoolOrderStatus } from "../../lib/api";
 import { useToast } from "../../lib/toast";
@@ -24,6 +25,16 @@ import {
 import { LikesReceiptCard, LikesSendingCard } from "./LikesReceiptCard";
 import { extractCode } from "./ssoCode";
 import { SSO_CODE_EVENT } from "../../lib/nativeLink";
+
+const SSO_START = `${NATIVE_APP ? BACKEND_ORIGIN : ""}/sso/start?flow=pagostore`;
+
+function openSso(event: MouseEvent<HTMLAnchorElement>) {
+  if (!NATIVE_APP) return;
+  event.preventDefault();
+  void Browser.open({ url: SSO_START }).catch(() => {
+    window.location.href = SSO_START;
+  });
+}
 
 const SSO_BOOKMARKLET =
   "javascript:(()=>{const u=location.href;navigator.clipboard.writeText(u).then(()=>{document.title='COPIADO';alert('Copiado. Vuelve a GRIID y pega la URL.')}).catch(()=>prompt('Copia esta URL:',u))})()";
@@ -484,11 +495,14 @@ function GarenaPoolCard() {
                 {needsRelink ? (
                   <a
                     className={styles.poolRelink}
-                    href={NATIVE_APP ? `${BACKEND_ORIGIN}/sso/start?flow=android` : "/sso/start?flow=pagostore"}
+                    href={SSO_START}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`Revincular ${account.alias} en Garena`}
-                    onClick={() => revincular(account.alias)}
+                    onClick={(event) => {
+                      openSso(event);
+                      revincular(account.alias);
+                    }}
                   >
                     Revincular
                   </a>
@@ -512,29 +526,27 @@ function GarenaPoolCard() {
           <div className={styles.warning} role="alert">
             <strong>
               {NATIVE_APP
-                ? "Elige GRIID, no Free Fire."
+                ? "Copia el código al terminar."
                 : "Si aparece “Abrir Free Fire”, NO lo abras."}
             </strong>
             <span>
               {NATIVE_APP
-                ? "Cuando Garena termine, Android preguntará con qué app abrir el enlace. Elige GRIID: el código se pega solo. Si eliges Free Fire, el código se consume y tendrás que repetir el proceso."
+                ? "Garena se abre en el navegador con el mismo flujo web de producción. Al autorizar, copia el código que aparece en la página y vuelve a GRIID para pegarlo."
                 : "Pulsa Cancelar. Si abres la app, Free Fire consume el código y ya no sirve para GRIID. Esta versión usa el callback web, así que no necesitas la ventana de la app."}
             </span>
           </div>
           <ol className={styles.steps}>
             <li>
               Entra a{" "}
-              <a href={NATIVE_APP ? `${BACKEND_ORIGIN}/sso/start?flow=android` : "/sso/start?flow=pagostore"} target="_blank" rel="noopener noreferrer">
+              <a href={SSO_START} target="_blank" rel="noopener noreferrer" onClick={openSso}>
                 conectar mi cuenta
               </a>{" "}
               e inicia con Garena, Facebook o Google.
             </li>
             {NATIVE_APP ? (
               <li>
-                Al terminar, elige <strong>GRIID</strong> si Android pregunta con
-                qué app abrir el enlace. El código se pega solo en el campo de
-                abajo. Si no aparece GRIID, abre el enlace en Chrome, copia la
-                dirección completa y pégala.
+                Al terminar, copia el código de la página de Garena y vuelve a
+                GRIID. Pégalo en el campo de abajo.
               </li>
             ) : (
               <li>
@@ -546,7 +558,7 @@ function GarenaPoolCard() {
             )}
             <li>
               {NATIVE_APP
-                ? "Revisa el nombre de la cuenta y pulsa Vincular cuenta."
+                ? "Pega el código, revisa el nombre de la cuenta y pulsa Vincular cuenta."
                 : "Vuelve aquí, pégala y pulsa Vincular cuenta."}
             </li>
           </ol>
@@ -564,11 +576,11 @@ function GarenaPoolCard() {
             También puedes pegar el JSON de Garena o solo el <code>code</code>.
             {NATIVE_APP ? (
               <>
-                {" "}Si GRIID no aparece,{" "}
-                <a href={NATIVE_APP ? `${BACKEND_ORIGIN}/sso/start?flow=pagostore` : "/sso/start?flow=pagostore"} target="_blank" rel="noopener noreferrer">
-                  usa el flujo web en Chrome
+                {" "}Si el navegador no abre la página,{" "}
+                <a href={SSO_START} target="_blank" rel="noopener noreferrer" onClick={openSso}>
+                  ábrela aquí
                 </a>{" "}
-                y copia la dirección completa.
+                y copia el código.
               </>
             ) : null}
           </p>

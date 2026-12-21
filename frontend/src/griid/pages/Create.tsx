@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { useBack } from "../../lib/useBack";
 import { api, avatarFor, type Post } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
@@ -96,6 +97,7 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
   const { user } = useSession();
   const { push } = useToast();
   const navigate = useNavigate();
+  const back = useBack("/crear");
   const photoUrls = useObjectUrls(photos);
 
   useEffect(() => {
@@ -277,6 +279,7 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
       headerVariant="stack"
       title={mode === "clip" ? "Crear video" : "Crear publicación"}
       showBottomNav={false}
+      onBack={back}
     >
       <div className={styles.page} data-testid="create-content-page">
         <div className={styles.steps} role="list" aria-label="Pasos de publicación">
@@ -368,7 +371,7 @@ export function CreatePage({ initialMode }: { initialMode?: Mode } = {}) {
             ) : null}
 
             <div className={styles.stepNav}>
-              <button type="button" className={styles.ghost} onClick={() => navigate(-1)}>Cancelar</button>
+              <button type="button" className={styles.ghost} onClick={back}>Cancelar</button>
               <button type="button" className={styles.primary} disabled={!canLeaveStep1} onClick={() => setStep(2)}>
                 Continuar
               </button>

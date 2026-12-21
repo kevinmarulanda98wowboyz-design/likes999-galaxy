@@ -1,5 +1,10 @@
-import { api, type Notification as AppNotification } from "./api";
+import { api, NATIVE_APP, type Notification as AppNotification } from "./api";
 import { appPath } from "./navigation";
+import {
+  ensureNativeNotificationPermission,
+  nativeNotificationPermission,
+  showNativeNotification
+} from "./nativeNotifications";
 
 const ICON = `${import.meta.env.BASE_URL}assets/stitch/griid-app-icon-1024.png`;
 const BADGE = `${import.meta.env.BASE_URL}assets/stitch/griid-mark.png`;
@@ -25,6 +30,7 @@ function unsupportedState(): PushState {
 }
 
 export function pushSupported(): boolean {
+  if (NATIVE_APP) return true;
   return (
     typeof window !== "undefined" &&
     "Notification" in window &&
@@ -67,6 +73,18 @@ async function currentSubscription(): Promise<PushSubscription | null> {
 }
 
 export async function getPushState(): Promise<PushState> {
+  if (NATIVE_APP) {
+    const native = await nativeNotificationPermission();
+    const permission: NotificationPermission =
+      native === "granted" ? "granted" : native === "denied" ? "denied" : "default";
+    return {
+      supported: native !== "unsupported",
+      permission,
+      subscribed: native === "granted",
+      serverEnabled: native !== "unsupported",
+      publicKey: ""
+    };
+  }
   if (!pushSupported()) return unsupportedState();
   let subscribed = false;
   let serverEnabled = false;
@@ -94,11 +112,22 @@ export async function getPushState(): Promise<PushState> {
 }
 
 export async function isPushSubscribed(): Promise<boolean> {
+  if (NATIVE_APP) return (await nativeNotificationPermission()) === "granted";
   if (!pushSupported()) return false;
   return Boolean(await currentSubscription());
 }
 
 export async function enablePush(): Promise<PushResult> {
+  if (NATIVE_APP) {
+    const granted = await ensureNativeNotificationPermission();
+    return {
+      ok: granted,
+      message: granted
+        ? "Notificaciones y sonido del sistema activados."
+        : "El permiso de notificaciones quedó bloqueado. Actívalo en los ajustes de Android.",
+      state: await getPushState()
+    };
+  }
   if (!pushSupported()) {
     return {
       ok: false,
@@ -158,6 +187,7 @@ export async function enablePush(): Promise<PushResult> {
 }
 
 export async function disablePush(): Promise<void> {
+  if (NATIVE_APP) return;
   if (!pushSupported()) return;
   const sub = await currentSubscription();
   if (!sub) return;
@@ -170,6 +200,7 @@ export async function disablePush(): Promise<void> {
 }
 
 export async function syncPushSubscription(): Promise<void> {
+  if (NATIVE_APP) return;
   if (!pushSupported() || Notification.permission !== "granted") return;
   const sub = await currentSubscription();
   if (!sub) return;
@@ -190,6 +221,10 @@ export function showLocalNotification(
   item: AppNotification,
   onOpen: () => void
 ): boolean {
+  if (NATIVE_APP) {
+    void showNativeNotification(item.id, item.title || "GRIID", item.body || "", appPath(item.link, "/notificaciones"));
+    return true;
+  }
   if (!("Notification" in window) || Notification.permission !== "granted") return false;
   try {
     const notice = new Notification(item.title || "GRIID", {

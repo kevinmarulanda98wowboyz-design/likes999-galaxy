@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b0c0e" />
+    <meta name="theme-color" content="#f0f2f5" />
     <script>
       (function () {
         try {
           var stored = localStorage.getItem("griid.theme");
-          var preference = stored === "dark" || stored === "light" || stored === "system" ? stored : "dark";
+          var preference = stored === "dark" || stored === "light" || stored === "system" ? stored : "light";
           var theme = preference === "system"
             ? (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")
             : preference;
@@ -20,7 +20,7 @@
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) meta.setAttribute("content", theme === "light" ? "#f0f2f5" : "#0b0c0e");
         } catch (error) {
-          document.documentElement.dataset.theme = "dark";
+          document.documentElement.dataset.theme = "light";
         }
       })();
     </script>
@@ -89,7 +89,7 @@
     <link rel="preload" href="%BASE_URL%assets/stitch/fonts/material-symbols-subset.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="icon" href="%BASE_URL%assets/stitch/griid-mark.png?v=20261213c" type="image/png" />
     <link rel="apple-touch-icon" href="%BASE_URL%assets/stitch/griid-app-icon-1024.png?v=20261213c" />
-    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="GRIID" />

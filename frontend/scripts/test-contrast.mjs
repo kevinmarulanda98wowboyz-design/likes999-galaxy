@@ -4,9 +4,16 @@ import { fileURLToPath } from "node:url";
 
 const css = readFileSync(fileURLToPath(new URL("../src/styles/tokens/tokens.css", import.meta.url)), "utf8");
 const root = css.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
-const tokens = Object.fromEntries(
-  [...root.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})\b/g)].map((match) => [match[1], match[2]])
-);
+const lightRoot = css.match(/:root\[data-theme="light"\]\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+function readTokens(block) {
+  return Object.fromEntries(
+    [...block.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})\b/g)].map((match) => [match[1], match[2]])
+  );
+}
+const themes = [
+  ["oscuro", readTokens(root)],
+  ["claro", readTokens(lightRoot)]
+];
 
 function luminance(hex) {
   const channels = hex.slice(1).match(/.{2}/g).map((value) => parseInt(value, 16) / 255);
@@ -31,7 +38,7 @@ const pairs = [
   ["griid-primary", "griid-surface"],
   ["griid-primary", "griid-surface-container"],
   ["griid-on-primary", "griid-primary"],
-  ["griid-on-primary", "griid-primary-container"],
+  ["griid-on-primary-container", "griid-primary-container"],
   ["griid-on-chat-bubble-out", "griid-chat-bubble-out"],
   ["griid-success", "griid-surface"],
   ["griid-warning", "griid-surface"],
@@ -40,18 +47,20 @@ const pairs = [
 ];
 
 let failures = 0;
-for (const [foreground, background] of pairs) {
-  assert.ok(tokens[foreground], `Falta el token --${foreground}`);
-  assert.ok(tokens[background], `Falta el token --${background}`);
-  const ratio = contrast(tokens[foreground], tokens[background]);
-  const line = `${foreground} sobre ${background}: ${ratio.toFixed(2)}:1`;
-  if (ratio < 4.5) {
-    failures += 1;
-    console.error(`FALLA ${line}`);
-  } else {
-    console.log(`OK    ${line}`);
+for (const [themeName, tokens] of themes) {
+  for (const [foreground, background] of pairs) {
+    assert.ok(tokens[foreground], `Falta el token --${foreground} en tema ${themeName}`);
+    assert.ok(tokens[background], `Falta el token --${background} en tema ${themeName}`);
+    const ratio = contrast(tokens[foreground], tokens[background]);
+    const line = `[${themeName}] ${foreground} sobre ${background}: ${ratio.toFixed(2)}:1`;
+    if (ratio < 4.5) {
+      failures += 1;
+      console.error(`FALLA ${line}`);
+    } else {
+      console.log(`OK    ${line}`);
+    }
   }
 }
 
 assert.equal(failures, 0, `${failures} par(es) por debajo de 4.5:1`);
-console.log(`Contraste verificado en ${pairs.length} pares.`);
+console.log(`Contraste verificado en ${pairs.length * themes.length} pares (oscuro y claro).`);

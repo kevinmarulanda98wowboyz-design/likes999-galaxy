@@ -28,7 +28,7 @@ DEV_RELEASES = ROOT / "frontend" / "releases"
 
 #: Hash del script inline de `frontend/index.html` que fija el tema antes de
 #: hidratar. Sin el hash, `script-src 'self'` bloquea el arranque del tema.
-_THEME_BOOT_HASH = "sha256-eu8sg7tKJmSxwCrrxpOX0lhs4M80QkCfLZOSDABGH58="
+_THEME_BOOT_HASH = "sha256-LA45tvckG99FVktsMi71sEs554VcgsxIUfLn9P8WGH0="
 
 _ADSENSE_SOURCES = " ".join(adsense.ADSENSE_CSP_SOURCES)
 
@@ -107,6 +107,16 @@ def v2_service_worker() -> Response:
 )
 def v2_manifest() -> Response:
     return _root_file("manifest.webmanifest", "application/manifest+json")
+
+
+@router.api_route("/v2/polyfills.js", methods=["GET", "HEAD"], include_in_schema=False)
+def v2_polyfills() -> Response:
+    return _root_file("polyfills.js", "text/javascript")
+
+
+@router.api_route("/v2/boot.js", methods=["GET", "HEAD"], include_in_schema=False)
+def v2_boot() -> Response:
+    return _root_file("boot.js", "text/javascript")
 
 
 def _release_file(name: str) -> Path | None:

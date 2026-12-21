@@ -10,6 +10,20 @@ const FILES: Record<MessageSound, string> = {
 const players = new Map<MessageSound, HTMLAudioElement>();
 let lastPlayedAt = 0;
 
+export function primeMessageSound(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const audio = new Audio(FILES.sent);
+    audio.volume = 0;
+    void audio.play().then(() => {
+      audio.pause();
+      audio.currentTime = 0;
+    }).catch(() => undefined);
+  } catch {
+    // El navegador puede bloquear audio hasta que haya una interacción previa.
+  }
+}
+
 export function playMessageSound(kind: MessageSound): void {
   if (typeof window === "undefined") return;
   const now = Date.now();

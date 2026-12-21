@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { api, avatarFor, coverFor, type Conversation, type Space, type User } from "../lib/api";
+import { api, avatarFor, BACKEND_ORIGIN, coverFor, NATIVE_APP, publicUrl, type Conversation, type Space, type User } from "../lib/api";
 import { useSession } from "../lib/session";
+import { useBack } from "../lib/useBack";
 import { useTheme } from "../lib/theme";
 import { useToast } from "../lib/toast";
 import { GriidAppShell, activeFromPath } from "../design-system";
@@ -353,6 +354,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
     if (page === "chat") return "/chat";
     return "/";
   }, [id, page, spaceStateKind]);
+  const goBack = useBack(backFallback);
 
   const postChat = useCallback((data: Record<string, unknown>) => {
     const port = framePortRef.current;
@@ -489,7 +491,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
       const data = await api.reseller();
       postChat({
         type: "stitch:reseller",
-        payload: Object.assign({}, data, { api_base: `${window.location.origin}/api` }),
+        payload: Object.assign({}, data, { api_base: `${NATIVE_APP ? BACKEND_ORIGIN : window.location.origin}/api` }),
       });
     } catch (reason) {
       postChat({
@@ -627,7 +629,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
               });
             }
             if (action === "share") {
-              const url = `${window.location.origin}/v2/p/${postId}`;
+              const url = publicUrl(`/p/${postId}`);
               if (navigator.share) {
                 await navigator.share({ title: "GRIID", text: "Publicación GRIID", url }).catch(() => undefined);
               } else if (navigator.clipboard) {
@@ -1150,7 +1152,7 @@ export function StitchFrame({ page }: { page: StitchPage }) {
       active={activeFromPath(location.pathname)}
       headerVariant={isRootPage ? "hub" : "stack"}
       title={isRootPage ? undefined : pageTitle}
-      onBack={isRootPage ? undefined : () => navigate(backFallback)}
+      onBack={isRootPage ? undefined : goBack}
       bare
     >
       {frame}

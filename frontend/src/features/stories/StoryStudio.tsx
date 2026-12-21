@@ -12,6 +12,7 @@ import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../../lib/api";
 import { useSession } from "../../lib/session";
+import { useBack } from "../../lib/useBack";
 import { Icon } from "../../components/foundation/Icon";
 import { StoryCanvas } from "./StoryCanvas";
 import { StoryLayerView } from "./StoryLayerView";
@@ -194,6 +195,7 @@ export function StoryStudio() {
   const selectedLayer = layers.find((layer) => layer.id === selectedId) ?? null;
   const hasVideo = items.some((item) => item.kind === "video");
 
+  const back = useBack("/crear/historia");
   const notify = useCallback((message: string) => {
     setToast(message);
     window.clearTimeout(toastTimer.current);
@@ -772,7 +774,7 @@ export function StoryStudio() {
         <button
           type="button"
           className={styles.iconBtn}
-          onClick={() => navigate("/crear/historia")}
+          onClick={back}
           aria-label="Volver a la galería"
         >
           <Icon name="arrow_back" size={22} />

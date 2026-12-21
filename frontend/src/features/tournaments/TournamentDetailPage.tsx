@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, formatDate } from "../../lib/api";
+import { api, formatDate, publicUrl } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
@@ -70,7 +70,7 @@ export function TournamentDetailPage() {
 
   const share = async () => {
     if (!tournament) return;
-    const url = `${window.location.origin}${tournamentPath(tournament)}`;
+    const url = publicUrl(tournamentPath(tournament));
     try {
       if (navigator.share) await navigator.share({ title: tournament.name, text: tournament.description || "Torneo de GRIID", url });
       else {

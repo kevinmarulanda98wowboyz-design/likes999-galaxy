@@ -46,7 +46,7 @@
 }
 
 .eyebrow {
-  color: var(--griid-primary);
+  color: #e8b04b;
   font-family: var(--griid-font-head);
   font-size: var(--griid-fs-label-sm);
   font-weight: 800;
@@ -445,7 +445,7 @@
   align-items: center;
   gap: var(--griid-space-sm);
   padding: var(--griid-space-xl) var(--griid-space-md);
-  border: 1px dashed var(--griid-border);
+  border: 1px dashed var(--griid-border-strong);
   border-radius: var(--griid-radius);
   color: var(--griid-on-surface-variant);
   text-align: center;

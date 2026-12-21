@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, asset, type Space } from "../../lib/api";
 import { useToast } from "../../lib/toast";
+import { useBack } from "../../lib/useBack";
 import { Icon } from "../../components/foundation/Icon";
 import { GriidAppShell } from "../../design-system";
 import { SPACE_CATEGORIES, spacePath } from "./spaceShared";
@@ -98,6 +99,7 @@ export function CreateSpacePage({ kind }: { kind: Space["kind"] }) {
   const isClan = kind === "clan";
   const title = isClan ? "Crear clan" : "Crear grupo";
   const backPath = isClan ? "/clanes" : "/grupos";
+  const back = useBack(backPath);
   const defaultAssets = DEFAULT_ASSETS[kind];
   const nameMax = isClan ? 24 : 45;
   const descriptionMax = isClan ? 600 : 240;
@@ -193,7 +195,7 @@ export function CreateSpacePage({ kind }: { kind: Space["kind"] }) {
   };
 
   return (
-    <GriidAppShell active="comunidad" headerVariant="stack" title={title}>
+    <GriidAppShell active="comunidad" headerVariant="stack" title={title} onBack={back}>
       <div className={styles.page} data-testid="create-space-page">
         <div className={styles.contextBar}>
           <span>{isClan ? "Registro de clan oficial" : "Centro de creación GRIID"}</span>

@@ -908,3 +908,8 @@
       filter 320ms ease !important;
   }
 }
+
+.hubHeader {
+  position: sticky;
+  top: 0;
+}

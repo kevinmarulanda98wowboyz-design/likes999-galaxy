@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, avatarFor, BACKEND_ORIGIN, coverFor, relative, type Post, type Story, type User } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
+import { useBack } from "../../lib/useBack";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { ProfilePostGrid } from "./ProfilePostGrid";
@@ -161,6 +162,7 @@ export function ProfilePage() {
   const { id } = useParams();
   const userId = Number(id);
   const navigate = useNavigate();
+  const back = useBack("/");
   const queryClient = useQueryClient();
   const { user, refresh } = useSession();
   const viewerId = user?.id ?? "guest";
@@ -197,7 +199,7 @@ export function ProfilePage() {
     return (
       <GriidAppShell showHeader={false} bare>
         <div className={styles.page}>
-          <ProfileContextBar title="Perfil" subtitle="GRIID" onBack={() => navigate(-1)} />
+          <ProfileContextBar title="Perfil" subtitle="GRIID" onBack={back} />
           <div className={styles.profileState}>
             <ErrorState message="El identificador del perfil no es válido." />
           </div>
@@ -210,7 +212,7 @@ export function ProfilePage() {
     return (
       <GriidAppShell showHeader={false} bare>
         <div className={styles.page}>
-          <ProfileContextBar title="Perfil" subtitle="Cargando..." onBack={() => navigate(-1)} />
+          <ProfileContextBar title="Perfil" subtitle="Cargando..." onBack={back} />
           <div className={styles.profileState}><ProfileSkeleton /></div>
         </div>
       </GriidAppShell>
@@ -221,7 +223,7 @@ export function ProfilePage() {
     return (
       <GriidAppShell showHeader={false} bare>
         <div className={styles.page}>
-          <ProfileContextBar title="Perfil" subtitle="GRIID" onBack={() => navigate(-1)} />
+          <ProfileContextBar title="Perfil" subtitle="GRIID" onBack={back} />
           <div className={styles.profileState}>
             <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
           </div>
@@ -430,7 +432,7 @@ export function ProfilePage() {
             data-testid="profile-cover-tap"
           />
           <div className={styles.overlayTop}>
-            <button type="button" className={styles.profileBack} onClick={() => navigate(-1)} aria-label="Volver">
+            <button type="button" className={styles.profileBack} onClick={back} aria-label="Volver">
               <Icon name="arrow_back" size={24} />
             </button>
             <div className={styles.overlayRight}>{profileActions}</div>
@@ -542,7 +544,7 @@ export function ProfilePage() {
               <StoryRail
                 title="Historias"
                 stories={stories}
-                onCreate={isOwner ? () => navigate("/crear/publicacion?tab=historia") : undefined}
+                onCreate={isOwner ? () => navigate("/crear/historia") : undefined}
                 onViewed={(story) => setStoryOverrides((current) => ({ ...current, [story.id]: story }))}
               />
             </div>

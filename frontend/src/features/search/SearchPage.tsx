@@ -7,6 +7,7 @@ import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { VerifiedMark } from "../../components/foundation/VerifiedMark";
 import { GriidAppShell, GriidAvatar, GriidSkeleton } from "../../design-system";
+import { useBack } from "../../lib/useBack";
 import styles from "./SearchPage.module.css";
 
 const HISTORY_KEY = "griid.search.history";
@@ -90,6 +91,7 @@ function TournamentRow({ tournament }: { tournament: Tournament }) {
 
 export function SearchPage() {
   const navigate = useNavigate();
+  const back = useBack("/explorar");
   const [params, setParams] = useSearchParams();
   const [term, setTerm] = useState(() => params.get("q") || "");
   const [debounced, setDebounced] = useState(term.trim());
@@ -175,7 +177,7 @@ export function SearchPage() {
     <GriidAppShell showHeader={false}>
       <div className={styles.page} data-testid="search-page">
         <div className={styles.topbar}>
-          <button type="button" className={styles.back} onClick={() => navigate(-1)} aria-label="Volver">
+          <button type="button" className={styles.back} onClick={back} aria-label="Volver">
             <Icon name="arrow_back" size={21} />
           </button>
           <form
@@ -204,7 +206,7 @@ export function SearchPage() {
               </button>
             ) : null}
           </form>
-          <button type="button" className={styles.cancel} onClick={() => navigate(-1)}>Cancelar</button>
+          <button type="button" className={styles.cancel} onClick={back}>Cancelar</button>
         </div>
 
         <div className={styles.content}>

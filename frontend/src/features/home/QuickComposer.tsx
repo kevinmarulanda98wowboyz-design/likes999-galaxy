@@ -57,7 +57,7 @@ export function QuickComposer() {
           <Icon name="videocam" size={19} />
           Vídeo
         </button>
-        <button type="button" className={styles.action} onClick={() => navigate("/crear?tab=historia")}>
+        <button type="button" className={styles.action} onClick={() => navigate("/crear/historia")}>
           <Icon name="auto_stories" size={19} />
           Historia
         </button>

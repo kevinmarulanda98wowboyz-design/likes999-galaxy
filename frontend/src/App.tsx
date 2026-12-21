@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { StitchFrame } from "./components/StitchFrame";
 import { GriidAppShell, activeFromPath } from "./design-system";
@@ -12,9 +12,10 @@ import { AuthPage, NewPasswordScreen, PasswordResetSuccessScreen, VerifyCodeScre
 import { NotFoundPage } from "./features/not-found/NotFoundPage";
 import { rememberReferral } from "./lib/referral";
 import { startNativeLinkListener } from "./lib/nativeLink";
+import { ensureNativeNotificationPermission } from "./lib/nativeNotifications";
 import { prefetchAppRoutes } from "./lib/prefetch";
 import { api, asset } from "./lib/api";
-import { useQueryClient } from "@tanstack/react-query";
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 
 const AdminPage = lazy(() => import("./features/admin/AdminPage").then((m) => ({ default: m.AdminPage })));
 const VideoExplorePage = lazy(() => import("./features/explore/VideoExplorePage").then((m) => ({ default: m.VideoExplorePage })));
@@ -159,12 +160,60 @@ function isPublicRoute(pathname: string) {
   );
 }
 
-function BootScreen() {
+function BootScreen({ hint = "Comprobando tu sesión…" }: { hint?: string }) {
   return (
     <div className="boot-screen" role="status" aria-live="polite">
       <img src={asset("griid-mark.png?v=20261213c")} alt="" />
-      <span>Comprobando tu sesión…</span>
+      <span>{hint}</span>
     </div>
+  );
+}
+
+function ContentGate({ children }: { children: ReactNode }) {
+  const fetching = useIsFetching();
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    if (ready) return;
+    let cancelled = false;
+    const fallback = window.setTimeout(() => setReady(true), 6000);
+    const run = async () => {
+      // Deja que las consultas iniciales arranquen antes de mirar si están activas.
+      await new Promise((resolve) => window.setTimeout(resolve, 280));
+      if (cancelled || fetching > 0) return;
+      try {
+        await document.fonts?.ready;
+      } catch {
+        // La fuente no debe bloquear la entrada.
+      }
+      const images = Array.from(document.querySelectorAll<HTMLImageElement>("#root img")).filter((image) => {
+        const rect = image.getBoundingClientRect();
+        return rect.bottom > -32 && rect.top < window.innerHeight + 32;
+      });
+      await Promise.all(
+        images.map(
+          (image) =>
+            new Promise<void>((resolve) => {
+              if (image.complete) return resolve();
+              image.addEventListener("load", () => resolve(), { once: true });
+              image.addEventListener("error", () => resolve(), { once: true });
+            })
+        )
+      );
+      if (!cancelled) setReady(true);
+    };
+    void run();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(fallback);
+    };
+  }, [fetching, ready]);
+
+  return (
+    <>
+      {children}
+      {ready ? null : <BootScreen hint="Cargando contenido…" />}
+    </>
   );
 }
 
@@ -223,7 +272,7 @@ function AuthGate({ children }: { children: ReactNode }) {
   }
   return (
     <>
-      {children}
+      <ContentGate>{children}</ContentGate>
       <NotificationBanners />
     </>
   );
@@ -232,6 +281,7 @@ function AuthGate({ children }: { children: ReactNode }) {
 export default function App() {
   useEffect(() => {
     startNativeLinkListener();
+    void ensureNativeNotificationPermission();
   }, []);
 
   return (

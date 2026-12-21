@@ -81,6 +81,10 @@
   color: var(--griid-tertiary);
 }
 
+.violet .icon {
+  color: var(--griid-secondary);
+}
+
 .copy {
   display: flex;
   min-width: 0;

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router-dom";
+import { useBack } from "../../lib/useBack";
 import { Icon } from "../../components/foundation/Icon";
 import { canBrowseFolders, formatDuration, readFolder, videoSeconds } from "./deviceGallery";
 import { currentProvider, mergePages, PAGE_SIZE, selectionOrder, toggleSelection, type Album, type MediaItem, type PermissionState } from "./media";
@@ -20,6 +21,7 @@ import styles from "./StoryPicker.module.css";
 
 export function StoryPicker() {
   const navigate = useNavigate();
+  const back = useBack("/crear");
   const selection = useSyncExternalStore(subscribe, getItems, getItems);
   const provider = useMemo(() => currentProvider(), []);
   const caps = useMemo(() => provider.capabilities(), [provider]);
@@ -227,7 +229,7 @@ export function StoryPicker() {
       />
 
       <header className={styles.head}>
-        <button type="button" className={styles.icon} onClick={() => navigate(-1)} aria-label="Cerrar">
+        <button type="button" className={styles.icon} onClick={back} aria-label="Cerrar">
           <Icon name="close" size={22} />
         </button>
         <h1>Crear historia</h1>

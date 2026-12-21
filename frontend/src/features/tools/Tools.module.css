@@ -156,6 +156,18 @@
   line-height: var(--griid-lh-body-xs);
 }
 
+.steps {
+  display: flex;
+  margin: 0;
+  padding-left: 1.25rem;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--griid-on-surface-variant);
+  font-family: var(--griid-font-body);
+  font-size: var(--griid-fs-body-sm);
+  line-height: var(--griid-lh-body-sm);
+}
+
 .form {
   display: flex;
   flex-direction: column;

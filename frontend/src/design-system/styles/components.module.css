@@ -13,9 +13,11 @@
   font-size: var(--griid-fs-label-lg);
   font-weight: 700;
   letter-spacing: 0.02em;
-  line-height: 1;
+  max-width: 100%;
+  line-height: 1.15;
+  text-align: center;
   text-transform: uppercase;
-  white-space: nowrap;
+  white-space: normal;
   cursor: pointer;
   touch-action: manipulation;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease, filter 150ms ease;

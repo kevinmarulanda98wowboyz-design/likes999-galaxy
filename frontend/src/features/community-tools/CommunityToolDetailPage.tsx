@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, avatarFor, type CommunityTool } from "../../lib/api";
 import { useSession } from "../../lib/session";
+import { useBack } from "../../lib/useBack";
 import { useToast } from "../../lib/toast";
 import { ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
@@ -47,6 +48,7 @@ export function CommunityToolDetailPage() {
   const { id } = useParams();
   const toolId = Number(id);
   const navigate = useNavigate();
+  const back = useBack("/comunidad/herramientas");
   const queryClient = useQueryClient();
   const { user } = useSession();
   const { push } = useToast();
@@ -106,7 +108,7 @@ export function CommunityToolDetailPage() {
 
   if (detail.isLoading) {
     return (
-      <GriidAppShell headerVariant="stack" title="Herramienta" onBack={() => navigate("/comunidad/herramientas")}>
+      <GriidAppShell headerVariant="stack" title="Herramienta" onBack={back}>
         <div className={styles.formPage}>
           <GriidSkeleton height={220} />
           <GriidSkeleton height={120} />
@@ -118,7 +120,7 @@ export function CommunityToolDetailPage() {
 
   if (detail.isError || !tool) {
     return (
-      <GriidAppShell headerVariant="stack" title="Herramienta" onBack={() => navigate("/comunidad/herramientas")}>
+      <GriidAppShell headerVariant="stack" title="Herramienta" onBack={back}>
         <div className={styles.formPage}>
           <ErrorState message={detail.isError ? detailError(detail.error) : "Esa herramienta no existe o ya no está publicada."} onRetry={() => void detail.refetch()} />
           <Link className={styles.backLink} to="/comunidad/herramientas"><Icon name="arrow_back" size={16} /> Volver a herramientas</Link>
@@ -134,7 +136,7 @@ export function CommunityToolDetailPage() {
   const canManage = Boolean(user && (tool.is_owner || user.is_moderator));
 
   return (
-    <GriidAppShell headerVariant="stack" title="Herramienta" onBack={() => navigate("/comunidad/herramientas")}>
+    <GriidAppShell headerVariant="stack" title="Herramienta" onBack={back}>
       <div className={styles.formPage}>
         <Link className={styles.backLink} to="/comunidad/herramientas"><Icon name="arrow_back" size={16} /> Herramientas de la comunidad</Link>
 

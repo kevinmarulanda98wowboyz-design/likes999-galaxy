@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, avatarFor, type Conversation, type Post } from "../../lib/api";
+import { api, avatarFor, publicUrl, type Conversation, type Post } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { GriidAvatar } from "../../design-system/components/ui/GriidAvatar";
@@ -11,8 +11,7 @@ import { VerifiedMark } from "../../components/foundation/VerifiedMark";
 import styles from "./PostActionSheets.module.css";
 
 function postUrl(post: Post): string {
-  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-  return `${window.location.origin}${base}/p/${post.id}`;
+  return publicUrl(`/p/${post.id}`);
 }
 
 async function copyText(text: string): Promise<void> {

@@ -4,6 +4,7 @@ import { SessionProvider } from "../../lib/session";
 import { ThemeProvider } from "../../lib/theme";
 import { ToastProvider } from "../../lib/toast";
 import { SocialProvider } from "../../features/social/SocialProvider";
+import { NativeBackHandler } from "../native/NativeBackHandler";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -25,7 +26,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
       <ThemeProvider>
         <SessionProvider>
           <ToastProvider>
-            <SocialProvider>{children}</SocialProvider>
+            <SocialProvider>
+              <NativeBackHandler />
+              {children}
+            </SocialProvider>
           </ToastProvider>
         </SessionProvider>
       </ThemeProvider>

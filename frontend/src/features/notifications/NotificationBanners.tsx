@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, avatarFor, type Notification } from "../../lib/api";
+import { api, avatarFor, NATIVE_APP, type Notification } from "../../lib/api";
 import { appPath } from "../../lib/navigation";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { playMessageSound } from "../../lib/messageSound";
 import { isPushSubscribed, showLocalNotification, syncPushSubscription } from "../../lib/push";
+import { listenNativeNotificationClicks } from "../../lib/nativeNotifications";
 import { Icon } from "../../components/foundation/Icon";
 import { GriidAvatar } from "../../design-system";
 import styles from "./NotificationBanners.module.css";
@@ -244,6 +245,21 @@ export function NotificationBanners() {
   }, [user?.id]);
 
   useEffect(() => {
+    let cleanup: (() => void) | undefined;
+    let alive = true;
+    void listenNativeNotificationClicks((link) => {
+      navigate(appPath(link, "/notificaciones"));
+    }).then((remove) => {
+      if (alive) cleanup = remove;
+      else remove();
+    });
+    return () => {
+      alive = false;
+      cleanup?.();
+    };
+  }, [navigate]);
+
+  useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     const onMessage = (event: MessageEvent) => {
       const data = event.data as { type?: string; link?: string } | null;
@@ -290,7 +306,7 @@ export function NotificationBanners() {
     if (!fresh.length) return;
 
     if (soundEnabled()) playMessageSound("notification");
-    if (document.visibilityState !== "visible" && !pushReady) {
+    if (document.visibilityState !== "visible" && (!pushReady || NATIVE_APP)) {
       for (const item of fresh.slice(0, MAX_BANNERS)) {
         showLocalNotification(item, () => navigate(appPath(item.link, "/notificaciones")));
       }

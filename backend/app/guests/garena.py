@@ -483,14 +483,14 @@ class GarenaClient:
         caso de una fila recién importada de un backup, donde el perfil es la
         única fuente de la región. Con región conocida se sustituye siempre.
         """
-        from . import cipher
+        from . import cipher, login
 
         return self._call(
             "profile",
             {"uid": uid, "region": region, "access_token": access_token},
             keep_unfilled=("region",) if keep_unfilled_region and not str(region).strip() else (),
             payload_builder=lambda values: cipher.profile_payload(
-                values.get("uid", "")
+                values.get("uid", ""), key=login.LOGIN_KEY, iv=login.LOGIN_IV
             ),
         )
 

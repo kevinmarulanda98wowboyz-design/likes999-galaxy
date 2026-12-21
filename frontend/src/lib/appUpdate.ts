@@ -43,8 +43,11 @@ async function readCurrentVersion(): Promise<{ versionCode: number; versionName:
       /* cae al valor compilado */
     }
   }
-  currentVersion = { versionCode: CURRENT_VERSION_CODE, versionName: CURRENT_VERSION_NAME };
-  return currentVersion;
+  const fallback = { versionCode: CURRENT_VERSION_CODE, versionName: CURRENT_VERSION_NAME };
+  // No se cachea un cero: el puente nativo puede tardar en registrarse y el
+  // siguiente intento debe volver a preguntar por la versión instalada.
+  if (fallback.versionCode > 0) currentVersion = fallback;
+  return fallback;
 }
 
 export async function fetchAppUpdate(signal?: AbortSignal): Promise<AppUpdate | null> {

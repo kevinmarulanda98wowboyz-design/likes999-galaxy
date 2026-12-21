@@ -14,9 +14,14 @@ export function UpdateBanner() {
     if (!NATIVE_APP) return;
     let active = true;
     const controller = new AbortController();
-    const check = async () => {
+    const check = async (attempt = 0) => {
       const next = await fetchAppUpdate(controller.signal);
-      if (!active || !next) return;
+      if (!active) return;
+      if (!next) {
+        // En Android el puente puede registrarse después del primer render.
+        if (attempt < 4) window.setTimeout(() => void check(attempt + 1), 1200);
+        return;
+      }
       let dismissed = 0;
       try {
         dismissed = Number(localStorage.getItem(DISMISS_KEY) || 0);

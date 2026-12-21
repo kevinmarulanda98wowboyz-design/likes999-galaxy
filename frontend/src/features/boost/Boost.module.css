@@ -878,7 +878,7 @@
 
 .capacityStats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   margin: 2px 0 4px;
 }
@@ -1023,6 +1023,11 @@
 
 .accountCard .poolRelink {
   color: var(--griid-primary);
+  text-decoration: none;
+}
+
+.accountCard .poolRelink:hover {
+  text-decoration: underline;
 }
 
 .accountCard .poolRemove:disabled,

@@ -51,6 +51,7 @@ function GarenaPoolCard() {
   const [uid, setUid] = useState("");
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  const linkBlockRef = useRef<HTMLDivElement | null>(null);
   const [error, setError] = useState("");
   const [showLink, setShowLink] = useState(false);
   const [receipt, setReceipt] = useState<{
@@ -137,6 +138,8 @@ function GarenaPoolCard() {
     Math.min(maxPerTarget, activeAccounts)
   );
   const totalCapacity = Math.max(0, data?.capacidad_hoy ?? 0);
+  const poolTotal = Math.max(0, data?.cuentas_totales ?? 0, data?.cuentas ?? 0);
+  const poolActive = Math.max(0, data?.cuentas_activas ?? data?.cuentas ?? 0);
   const perAccountCap = Math.max(0, data?.limite_diario ?? 0);
   const queued = receipt?.status?.estado === "cola";
   const state = boostOrderState({ linked: canSend, available: availableForTarget, cost, balance, queued });
@@ -182,10 +185,6 @@ function GarenaPoolCard() {
         // El preflight es una ayuda, no un requisito: si falla o está limitado,
         // la vinculación real sigue y aplica sus propias validaciones.
       }
-      if (preflight?.verdict === "identity_mismatch") {
-        setError("Esa cuenta está vinculada a otro Facebook/Google. Inicia sesión con el proveedor original.");
-        return;
-      }
       if (preflight?.verdict === "cuenta_ya_en_pool") {
         setError("Esa cuenta ya pertenece a otro usuario de GRIID.");
         return;
@@ -212,12 +211,23 @@ function GarenaPoolCard() {
     }
   }
 
+  function scrollToLinkSection() {
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const run = () =>
+      linkBlockRef.current?.scrollIntoView({
+        behavior: reduce ? "auto" : "smooth",
+        block: "start"
+      });
+    requestAnimationFrame(() => requestAnimationFrame(run));
+  }
+
   function revincular(accountAlias: string) {
     setAlias(accountAlias);
     setCallback("");
     setPendingRedirect("");
     setError("");
     setShowLink(true);
+    scrollToLinkSection();
   }
 
   async function quitar(accountAlias: string) {
@@ -395,9 +405,14 @@ function GarenaPoolCard() {
 
       <div className={styles.capacityStats}>
         <div className={styles.capacityStat}>
-          <span>Cuentas activas</span>
+          <span>Tus cuentas activas</span>
           <strong>{formatBoostNumber(activeAccounts)}</strong>
           <small>{perAccountCap ? `${perAccountCap} like(s) por cuenta` : "sin límite declarado"}</small>
+        </div>
+        <div className={styles.capacityStat}>
+          <span>Cuentas en el pool</span>
+          <strong>{formatBoostNumber(poolTotal)}</strong>
+          <small>{poolActive} activas hoy</small>
         </div>
         <div className={styles.capacityStat}>
           <span>Capacidad total</span>
@@ -431,14 +446,16 @@ function GarenaPoolCard() {
                   {needsRelink ? "Requiere revincular" : retrying ? "Reintentando" : "Activa"}
                 </span>
                 {needsRelink ? (
-                  <button
-                    type="button"
+                  <a
                     className={styles.poolRelink}
-                    disabled={busy}
+                    href="/sso/start?flow=pagostore"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Revincular ${account.alias} en Garena`}
                     onClick={() => revincular(account.alias)}
                   >
                     Revincular
-                  </button>
+                  </a>
                 ) : null}
                 <button
                   type="button"
@@ -455,7 +472,7 @@ function GarenaPoolCard() {
       ) : null}
 
       {!linked || showLink || data.accounts.length === 0 || activeAccounts < 3 ? (
-        <div className={styles.linkBlock}>
+        <div className={styles.linkBlock} ref={linkBlockRef}>
           <div className={styles.warning} role="alert">
             <strong>Si aparece “Abrir Free Fire”, NO lo abras.</strong>
             <span>

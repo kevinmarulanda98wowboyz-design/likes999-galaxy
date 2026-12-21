@@ -937,6 +937,45 @@ def test_sso_relink_replaces_an_existing_alias(client, user_creds, monkeypatch):
     assert [item["uid"] for item in stored] == ["222222"]
 
 
+def test_sso_link_allows_social_external_uid_distinct_from_game_uid(
+    client, user_creds, monkeypatch
+):
+    account = _register(client, email="sso-social@example.com")
+    callback = "https://x/?eat=" + "c" * 64
+    session = api_public_like.garena_link.GarenaSession(
+        access_token="access",
+        refresh_token="",
+        open_id="oid-social",
+        uid="game-111",
+        platform="3",
+        jwt=_unsigned_jwt(
+            external_uid="social-999",
+            lock_region="SAC",
+            exp=int(time.time()) + 3600,
+        ),
+        server_url="",
+        region="SAC",
+        platform_type="3",
+    )
+    monkeypatch.setattr(
+        api_public_like.garena_link,
+        "link_from_callback",
+        lambda callback, **kwargs: session,
+    )
+    monkeypatch.setattr(
+        api_public_like.garena_link, "verify_session", lambda value: (10, "SAC")
+    )
+    response = client.post(
+        "/api/v1/public/like/link/sso",
+        json={"url": callback, "alias": "social"},
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["uid"] == "game-111"
+    stored = UserCreds().list_user_accounts(account["user"]["id"], "garena")
+    assert stored[0]["uid"] == "game-111"
+
+
 def test_sso_done_page_hands_the_code_to_local_storage(client):
     response = client.get("/sso/done?code=abc123")
     assert response.status_code == 200

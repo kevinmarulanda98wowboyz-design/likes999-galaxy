@@ -383,10 +383,6 @@ _ERROR_MESSAGES: dict[str, str] = {
     "cuenta_ya_vinculada": "Esa cuenta ya está vinculada a tu perfil.",
     "cuenta_ya_en_pool": "Esa cuenta ya está en el pool.",
     "alias_ocupado": "Ese nombre de cuenta ya está en uso.",
-    "identity_mismatch": (
-        "Esa cuenta está vinculada con otro Facebook/Google. "
-        "Quita la cuenta anterior y vuelve a intentarlo."
-    ),
     "vincula_tu_cuenta": "Primero vincula una cuenta de Garena.",
     "sin_cuentas_disponibles": "No hay cuentas disponibles para ese UID hoy.",
     "par_usado_hoy": "Esa cuenta ya dio like a ese UID hoy.",
@@ -474,7 +470,6 @@ _LINK_HTTP = {
     "nivel_bajo": 422,
     "cuenta_ya_en_pool": 409,
     "alias_ocupado": 409,
-    "identity_mismatch": 409,
     "sso_missing": 422,
     "sso_denied": 400,
     "sso_error": 400,
@@ -795,8 +790,6 @@ def link_preflight(
     owner = creds.find_account_by_uid("garena", uid)
     if owner is not None and owner["user_id"] != str(auth.user.id):
         return {"verdict": "cuenta_ya_en_pool", "uid": uid, "account_id": account_id}
-    stored = _account_rows(creds, auth.user.id)
-    same = next((item for item in stored if item["uid"] == uid), None)
     result = {
         "verdict": "ok",
         "uid": uid,
@@ -807,9 +800,7 @@ def link_preflight(
         "scope": inspect.get("scope") or [],
         "major_login": "not_attempted",
     }
-    if same is not None and same.get("external_uid") and str(same["external_uid"]) != uid:
-        result.update(verdict="identity_mismatch", guardado=same["external_uid"])
-    elif (
+    if (
         inspect.get("main_active_platform")
         and inspect.get("platform")
         and str(inspect["main_active_platform"]) != str(inspect["platform"])
@@ -990,14 +981,6 @@ def link_sso(
     if not alias:
         alias = session.uid
     claims = garena_link.jwt_claims(session.jwt)
-    external_uid = str(claims.get("external_uid") or "").strip()
-    if external_uid and session.uid and external_uid != str(session.uid):
-        _fail(
-            "identity_mismatch",
-            "external_uid_distinto",
-            guardado=external_uid,
-            esperado=session.uid,
-        )
     # ``alias`` es una etiqueta de esta cuenta, no una identidad global.
     # Si el usuario revincula sobre una etiqueta existente, el UPSERT de
     # ``creds.put`` reemplaza la credencial anterior.
@@ -1143,13 +1126,6 @@ def link_guest(
     if same_alias is not None and same_alias["uid"] != session.uid:
         raise _error(409, "alias_ocupado", alias=alias)
     claims = garena_link.jwt_claims(session.jwt)
-    if (
-        same_uid is not None
-        and same_uid.get("external_uid")
-        and claims.get("external_uid")
-        and str(same_uid["external_uid"]) != str(claims["external_uid"])
-    ):
-        raise _error(409, "identity_mismatch", reason="external_uid_distinto")
     try:
         creds.put(
             auth.user.id,

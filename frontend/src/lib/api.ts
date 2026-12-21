@@ -796,8 +796,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   cuenta_ya_vinculada: "Esa cuenta ya está vinculada a tu perfil.",
   cuenta_ya_en_pool: "Esa cuenta ya está en el pool.",
   alias_ocupado: "Ese nombre de cuenta ya está en uso.",
-  identity_mismatch:
-    "Esa cuenta está vinculada con otro Facebook/Google. Quita la cuenta anterior y vuelve a intentarlo.",
   vincula_tu_cuenta: "Primero vincula una cuenta de Garena.",
   sin_cuentas_disponibles: "No hay cuentas disponibles para ese UID hoy.",
   par_usado_hoy: "Esa cuenta ya dio like a ese UID hoy.",

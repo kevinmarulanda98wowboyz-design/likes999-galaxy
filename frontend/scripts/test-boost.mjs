@@ -59,6 +59,17 @@ test("potenciar solo ofrece la vinculación SSO y el pool propio", () => {
   assert.ok(!api.includes("garenaPoolJwt"));
 });
 
+test("la tarjeta muestra el tamaño del pool aunque el usuario no tenga cuentas", () => {
+  const page = readFileSync(new URL("../src/features/boost/BoostPage.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../src/features/boost/Boost.module.css", import.meta.url), "utf8");
+  assert.ok(page.includes("Cuentas en el pool"));
+  assert.ok(page.includes("data?.cuentas_totales"));
+  assert.ok(page.includes("data?.cuentas_activas"));
+  assert.ok(page.includes("scrollToLinkSection"));
+  assert.ok(page.includes("ref={linkBlockRef}"));
+  assert.match(css, /\.capacityStats\s*\{[^}]*repeat\(4,/s);
+});
+
 test("la tarjeta final usa solo datos que entrega la API", () => {
   const receipt = readFileSync(new URL("../src/features/boost/LikesReceiptCard.tsx", import.meta.url), "utf8");
   assert.ok(receipt.includes('data-testid="likes-sending"'));

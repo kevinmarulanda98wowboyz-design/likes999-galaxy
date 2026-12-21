@@ -1226,23 +1226,34 @@ def verify_session(session: GarenaSession) -> tuple[int | None, str]:
     """Comprueba el JWT contra el perfil antes de darlo por vinculado."""
     if not session.uid or not session.jwt or not session.region:
         raise GarenaLinkRejected("jwt_invalid")
-    client = garena.GarenaClient(
-        timeout=5.0, retries=0, proxy=_egress_proxy(session.region)
-    )
-    if session.server_url:
-        client.base_url = session.server_url
-    try:
-        response = client.read_profile(
-            session.uid, session.region, access_token=session.jwt
+    hosts = [
+        session.server_url,
+        "https://clientbp.ppmainecoonghj.com",
+        "https://clientbp.ggpolarbear.com",
+        "https://client.us.freefiremobile.com",
+    ]
+    last_status = 0
+    for host in dict.fromkeys(h for h in hosts if h):
+        client = garena.GarenaClient(
+            timeout=5.0, retries=0, proxy=_egress_proxy(session.region)
         )
-    except Exception as exc:
-        raise GarenaLinkRejected("jwt_invalid") from exc
-    if response.status_code != 200:
-        raise GarenaLinkRejected("jwt_invalid")
-    region = register.decode_region(response.raw)
-    if region:
-        session.region = str(region).upper()
-    return register.decode_level(response.raw), session.region
+        client.base_url = host
+        try:
+            response = client.read_profile(
+                session.uid, session.region, access_token=session.jwt
+            )
+        except Exception as exc:
+            logger.warning("Profile verify host=%s error=%s", host, type(exc).__name__)
+            continue
+        last_status = response.status_code
+        logger.warning("Profile verify host=%s status=%s len=%s", host, last_status, len(response.raw))
+        if last_status != 200:
+            continue
+        region = register.decode_region(response.raw)
+        if region:
+            session.region = str(region).upper()
+        return register.decode_level(response.raw), session.region
+    raise GarenaLinkRejected(f"jwt_invalid:{last_status}")
 
 
 def link_guest(uid: str, password: str) -> GarenaSession:

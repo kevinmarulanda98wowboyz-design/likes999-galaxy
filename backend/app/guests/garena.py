@@ -372,6 +372,7 @@ class GarenaClient:
         self.last_endpoint = ep
         host = (self.base_url or ep.host).rstrip("/")
         url = f"{host}{ep.path}"
+        values = {**values, "timestamp": str(int(time.time()))}
         headers = render_template(ep.headers, values, keep_unfilled=keep_unfilled)
         body = render_template(ep.body, values, keep_unfilled=keep_unfilled)
         encrypted: bytes | None = None

@@ -316,7 +316,7 @@ function GarenaPoolCard() {
       <div className={styles.cardHead}>
         <div>
           <span className={styles.eyebrow}>Capacidad de hoy</span>
-          <h2>Likes para tu UID</h2>
+          <h2>Likes para cualquier UID</h2>
         </div>
         <GriidBadge tone={boostStateTone(state)}>{boostStateLabel(state)}</GriidBadge>
       </div>
@@ -470,7 +470,7 @@ function GarenaPoolCard() {
         </div>
       ) : null}
 
-      {!linked || showLink || data.accounts.length === 0 || activeAccounts < 3 ? (
+      {!linked || showLink || data.accounts.length === 0 ? (
         <div className={styles.linkBlock} ref={linkBlockRef}>
           <div className={styles.warning} role="alert">
             <strong>Si aparece “Abrir Free Fire”, NO lo abras.</strong>
@@ -547,19 +547,20 @@ function GarenaPoolCard() {
       ) : (
         <div className={styles.orderBlock}>
           <label className={styles.field}>
-            <span>UID de tu perfil</span>
+            <span>UID que recibirá los likes</span>
             <input
               className={`${styles.input} ${styles.boostInput}`}
               inputMode="numeric"
               pattern="[0-9]*"
               autoComplete="off"
-              placeholder="UID que recibirá los likes"
+              placeholder="Escribe cualquier UID de Free Fire"
               value={uid}
               onChange={(event) => setUid(event.target.value.replace(/\D/g, ""))}
             />
           </label>
           <p className={styles.hint}>
-            Se usarán todas las cuentas disponibles para este UID: hasta{" "}
+            Puedes escribir cualquier UID; no tiene que ser el de tus cuentas.
+            Se usarán las cuentas disponibles del pool: hasta{" "}
             <strong>{maxPerTarget}</strong> like(s) por {cost} GRIID.
           </p>
         </div>

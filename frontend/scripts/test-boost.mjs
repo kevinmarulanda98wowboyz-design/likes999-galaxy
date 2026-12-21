@@ -69,6 +69,9 @@ test("la tarjeta muestra el tamaño del pool aunque el usuario no tenga cuentas"
   assert.ok(page.includes("ref={linkBlockRef}"));
   assert.ok(page.includes("Math.min(maxPerTarget, poolActive)"));
   assert.ok(page.includes("Vincula una cuenta en este perfil para poder enviar"));
+  assert.ok(page.includes("Likes para cualquier UID"));
+  assert.ok(page.includes("no tiene que ser el de tus cuentas"));
+  assert.ok(!page.includes("activeAccounts < 3"));
   assert.match(css, /\.capacityStats\s*\{[^}]*repeat\(4,/s);
 });
 

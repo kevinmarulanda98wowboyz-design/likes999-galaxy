@@ -421,7 +421,7 @@ def _major_login(
     if local_sign not in signs:
         signs.append(local_sign)
     versions = [
-        ("1.135.1", "2019121489"),
+        ("1.135.5", "2019121489"),
         (
             ob56_version or login.OB56_VERSION,
             ob56_version_code or login.OB56_VERSION_CODE,
@@ -960,16 +960,13 @@ def dump_major_login(
         "Host": host.split("://", 1)[-1],
         "Accept": "*/*",
         "Accept-Encoding": "deflate, gzip",
-        "Content-Type": "application/octet-stream",
+        "Content-Type": "application/x-www-form-urlencoded",
         "ReleaseVersion": login.OB56_RELEASE,
-        "User-Agent": (
-            f"UnityPlayer/{login.OB56_UNITY} "
-            "(UnityWebRequest/1.0, libcurl/8.5.0-DEV)"
-        ),
+        "User-Agent": login.OB56_UA,
         "X-GA": "v1 1",
         "X-GA-SV": str(int(time.time())),
-        "X-GA-RV": login.OB56_RELEASE,
         "X-Unity-Version": login.OB56_UNITY,
+        "Authorization": "Bearer",
     }
     fields = register.decode_fields(payload)
     body_pb = {

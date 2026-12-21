@@ -230,8 +230,8 @@ def test_major_login_host_does_not_change_with_region(monkeypatch):
     from app.wire import garena_link
 
     monkeypatch.delenv("GARENA_MAJOR_LOGIN_FALLBACK_HOST", raising=False)
-    assert garena_link._login_hosts("US") == ["https://loginbp.ggblueshark.com"]
-    assert garena_link._login_hosts("SAC") == ["https://loginbp.ggblueshark.com"]
+    assert garena_link._login_hosts("US") == ["https://loginbp.ppmainecoonghj.com"]
+    assert garena_link._login_hosts("SAC") == ["https://loginbp.ppmainecoonghj.com"]
 
 
 def test_auth_url_requests_the_game_scope(monkeypatch):
@@ -520,7 +520,7 @@ def test_dump_builds_major_login_without_sending(monkeypatch):
     monkeypatch.setattr(garena.GarenaClient, "major_login", major_login)
     dump = garena_link.dump_from_callback("gop100067://auth/?code=abc")
     assert calls == []
-    assert dump["url"] == "https://loginbp.ggblueshark.com/MajorLogin"
+    assert dump["url"] == "https://loginbp.ppmainecoonghj.com/MajorLogin"
     assert dump["platform"] == "3"
     assert dump["open_id"] == "open"
     assert dump["headers"]["X-GA-SV"].isdigit()

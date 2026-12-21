@@ -70,7 +70,7 @@ def test_payload_ob56_incluye_version_y_codigo():
     raw = login.encode_login_payload_ob56(
         "1", "token", open_id_type="1", platform_type="3", region="US"
     )
-    assert b"1.135.1" in raw
+    assert b"1.135.5" in raw
     assert b"2019121489" in raw
     from app.guests import register
 

@@ -612,15 +612,9 @@ class GarenaClient:
                 client_version_code=ob56_version_code,
                 client_using=client_using,
             )
-            # El cliente Android de referencia usa el LoginReq mínimo de cuatro
-            # campos; el payload grande se conserva como variante de diagnóstico.
-            body = login.build_login_request(
-                open_id=open_id,
-                login_token=login_token,
-                open_id_type=type_value,
-                platform_type=platform_value,
-                include_platform_marker=False,
-            )
+            # El cliente oficial envía el LoginReq completo (1872 bytes en la
+            # captura) y deja el token en el campo 29, no en Authorization.
+            body = full_body
             host = (ob56_host or login.ob56_host(region)).rstrip("/")
             url = f"{host}/MajorLogin"
             method = "POST"
@@ -628,7 +622,7 @@ class GarenaClient:
                 "Host": host.split("://", 1)[-1],
                 "Accept": "*/*",
                 "Accept-Encoding": "gzip",
-                "Content-Type": "application/octet-stream",
+                "Content-Type": "application/x-www-form-urlencoded",
                 "ReleaseVersion": release_version or login.OB56_RELEASE,
                 "User-Agent": login.OB56_UA,
                 "X-GA": "v1 1",
@@ -638,9 +632,10 @@ class GarenaClient:
                 "Keep-Alive": "timeout=5",
                 "Connection": "keep-alive",
                 "X-Unity-Version": login.OB56_UNITY,
+                # El cliente oficial manda el esquema Bearer vacío; el token
+                # viaja en el cuerpo.
+                "Authorization": "Bearer",
             }
-            if login_token:
-                headers["Authorization"] = f"Bearer {login_token}"
         else:
             try:
                 ep = endpoint("login", path=self._path)
@@ -710,8 +705,11 @@ class GarenaClient:
                 b"BR_GOP_TOKEN_EXPIRED",
                 b"BR_TOKEN_AUTH_FAILED",
             )
-            if status in (401, 403) or any(raw.startswith(c) for c in auth_codes):
-                code = raw[:60].decode("ascii", "replace").strip()
+            if status in (401, 403) or any(c in raw for c in auth_codes):
+                code = next(
+                    (c.decode("ascii") for c in auth_codes if c in raw),
+                    raw[:60].decode("ascii", "replace").strip(),
+                )
                 raise login.LoginAuthError(f"MajorLogin HTTP {status}: {code}")
             if status in (408, 425, 429) or status >= 500:
                 if attempt < self._retries:

@@ -61,7 +61,7 @@ def test_gop_token_failed_es_auth_por_cuenta():
     """Token OAuth caducado: es por cuenta (quema), no host-wide."""
 
     def handler(_request):
-        return httpx.Response(400, content=b"BR_GOP_TOKEN_AUTH_FAILED\n")
+        return httpx.Response(400, content=b"\x00" * 64 + b"BR_GOP_TOKEN_AUTH_FAILED\n")
 
     with pytest.raises(login.LoginAuthError):
         _client(handler).major_login(open_id="1", login_token="t")
@@ -184,21 +184,21 @@ def test_ob56_usa_host_headers_y_payload_completo():
     from app.guests import register
 
     assert ses.token == JWT
-    assert seen["url"] == "https://loginbp.ggblueshark.com/MajorLogin"
-    assert seen["authorization"] == "Bearer t"
+    assert seen["url"] == "https://loginbp.ppmainecoonghj.com/MajorLogin"
+    assert seen["authorization"] == "Bearer"
     assert seen["method"] == "POST"
     assert seen["release"] == "OB56"
-    assert seen["unity"] == "2018.4.11f1"
-    assert seen["ua"].startswith("Dalvik/2.1.0")
-    assert "CPH2095" in seen["ua"]
-    assert seen["ct"] == "application/octet-stream"
+    assert seen["unity"] == "2018.4.12f1"
+    assert seen["ua"].startswith("UnityPlayer/2018.4.12f1")
+    assert "libcurl/8.5.0-DEV" in seen["ua"]
+    assert seen["ct"] == "application/x-www-form-urlencoded"
     assert "x-ga-rv" not in {key.lower() for key in seen}
     fields = register.decode_fields(seen["plain"])
     assert fields[22] == [b"1"]
     assert fields[23] == [b"4"]
     assert fields[29] == [b"t"]
     assert fields[99] == [b"3"]
-    assert 57 not in fields
+    assert 57 in fields
 
 
 def test_ob56_envia_x_ga_sv_timestamp():

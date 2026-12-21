@@ -5,21 +5,20 @@ endpoints:
     procedencia: repos
     verificado_en: ''
     cuerpo: cifrado
-    host: https://loginbp.ggblueshark.com
+    host: https://loginbp.ppmainecoonghj.com
     method: POST
     path: /MajorLogin
     headers:
-      User-Agent: Dalvik/2.1.0 (Linux; U; Android 13; A063 Build/TKQ1.221220.001)
+      User-Agent: UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)
       Content-Type: application/x-www-form-urlencoded
       Accept-Encoding: gzip
       # MajorLogin usa ``Bearer`` SIN token: el token va en el campo 29.
       Authorization: Bearer
       X-GA: v1 1
-      ReleaseVersion: OB55
-      X-Unity-Version: 2018.4.11f1
-      # MajorLogin exige X-GA-SV: 1 (MajorRegister usa unix time). Sin esta
-      # cabecera el host responde 400 SignError1.
-      X-GA-SV: '1'
+      ReleaseVersion: OB56
+      X-Unity-Version: 2018.4.12f1
+      # MajorLogin exige un timestamp Unix fresco; MajorRegister también.
+      X-GA-SV: '{timestamp}'
     body: {}
     response_fields:
     - token
@@ -27,11 +26,11 @@ endpoints:
     - server_url
     peticion: POST /MajorLogin
     cabeceras:
-      Authorization: Bearer {access_token}
-      ReleaseVersion: OB55
+      Authorization: Bearer
+      ReleaseVersion: OB56
       X-GA: v1 1
-      X-Unity-Version: 2018.4.11f1
-      Content-Type: application/octet-stream
+      X-Unity-Version: 2018.4.12f1
+      Content-Type: application/x-www-form-urlencoded
   refresh:
     estado: capturado
     procedencia: repos
@@ -68,8 +67,8 @@ endpoints:
       Authorization: Bearer {access_token}
       X-GA: v1 1
       X-GA-SV: '1'
-      ReleaseVersion: OB55
-      X-Unity-Version: 2018.4.11f1
+      ReleaseVersion: OB56
+      X-Unity-Version: 2018.4.12f1
     body: {}
     response_fields:
     - transaction_id
@@ -87,8 +86,8 @@ endpoints:
       Authorization: Bearer {access_token}
       X-GA: v1 1
       X-GA-SV: '1'
-      ReleaseVersion: OB55
-      X-Unity-Version: 2018.4.11f1
+      ReleaseVersion: OB56
+      X-Unity-Version: 2018.4.12f1
     body: {}
     response_fields:
     - likes
@@ -106,8 +105,8 @@ endpoints:
       Content-Type: application/octet-stream
       Authorization: Bearer {access_token}
       X-GA: v1 1
-      ReleaseVersion: OB55
-      X-Unity-Version: 2018.4.11f1
+      ReleaseVersion: OB56
+      X-Unity-Version: 2018.4.12f1
     body: {}
     response_fields:
     - lock_region
@@ -124,8 +123,8 @@ endpoints:
       Content-Type: application/octet-stream
       Authorization: Bearer {access_token}
       X-GA: v1 1
-      ReleaseVersion: OB55
-      X-Unity-Version: 2018.4.11f1
+      ReleaseVersion: OB56
+      X-Unity-Version: 2018.4.12f1
     body: {}
     response_fields:
     - account_id
@@ -142,8 +141,8 @@ endpoints:
       Content-Type: application/octet-stream
       Authorization: Bearer {access_token}
       X-GA: v1 1
-      ReleaseVersion: OB55
-      X-Unity-Version: 2018.4.11f1
+      ReleaseVersion: OB56
+      X-Unity-Version: 2018.4.12f1
     body: {}
     response_fields:
     - nickname
@@ -152,7 +151,7 @@ endpoints:
     procedencia: repos
     verificado_en: '2026-12-10'
     cuerpo: cifrado
-    host: https://loginbp.ggblueshark.com
+    host: https://loginbp.ppmainecoonghj.com
     method: POST
     path: /MajorRegister
     headers:
@@ -165,8 +164,8 @@ endpoints:
       X-GA: v1 1
       # MajorRegister usa unix time; MajorLogin usa '1'.
       X-GA-SV: '{timestamp}'
-      X-Unity-Version: 2018.4.11f1
-      ReleaseVersion: OB55
+      X-Unity-Version: 2018.4.12f1
+      ReleaseVersion: OB56
     body: {}
     response_fields:
     - ok

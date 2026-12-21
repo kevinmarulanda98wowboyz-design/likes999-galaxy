@@ -92,27 +92,27 @@ def encode_login_payload(
 
 
 #: Claves del cliente de juego (ffapis settings.json). No son las del like.
-LOGIN_KEY = b"Yg&tc%DEuh6%Zc^8"
-LOGIN_IV = b"6oyZDr22E3ychjM%"
+LOGIN_KEY = b"4>!?DMF*4U+:T$.4"
+LOGIN_IV = b"tru1*eN!tIC.b}j~"
 CLASSIC_RELEASES = ("OB56",)
 
 OB56_RELEASE = "OB56"
-OB56_UA = "Dalvik/2.1.0 (Linux; U; Android 13; CPH2095 Build/RKQ1.211119.001)"
-OB56_VERSION = "1.135.1"
+OB56_UA = "UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)"
+OB56_VERSION = "1.135.5"
 OB56_VERSION_CODE = "2019121489"
-OB56_UNITY = "2018.4.11f1"
-OB56_HOST = "https://loginbp.ggblueshark.com"
+OB56_UNITY = "2018.4.12f1"
+OB56_HOST = "https://loginbp.ppmainecoonghj.com"
 OB56_HOSTS = {
-    "SAC": "https://loginbp.ggblueshark.com",
-    "BR": "https://loginbp.ggblueshark.com",
-    "US": "https://loginbp.ggblueshark.com",
-    "NA": "https://loginbp.ggblueshark.com",
-    "IND": "https://loginbp.ggblueshark.com",
-    "BD": "https://loginbp.ggblueshark.com",
-    "ME": "https://loginbp.ggblueshark.com",
-    "PK": "https://loginbp.ggblueshark.com",
-    "SG": "https://loginbp.ggblueshark.com",
-    "ID": "https://loginbp.ggblueshark.com",
+    "SAC": "https://loginbp.ppmainecoonghj.com",
+    "BR": "https://loginbp.ppmainecoonghj.com",
+    "US": "https://loginbp.ppmainecoonghj.com",
+    "NA": "https://loginbp.ppmainecoonghj.com",
+    "IND": "https://loginbp.ppmainecoonghj.com",
+    "BD": "https://loginbp.ppmainecoonghj.com",
+    "ME": "https://loginbp.ppmainecoonghj.com",
+    "PK": "https://loginbp.ppmainecoonghj.com",
+    "SG": "https://loginbp.ppmainecoonghj.com",
+    "ID": "https://loginbp.ppmainecoonghj.com",
 }
 OB56_VERSION_URL = "https://version.common.redflamenco.com/live/ver.php"
 OB56_SIGNS = {
@@ -134,6 +134,11 @@ LEGACY_OB56_RAW = (
     "https://core-bs.ggpolarbear.com/live/ABHotUpdates/|"
     "a4332cb1c1a84e51dd77441e4856ed5a"
 )
+#: Blobs del payload completo de OB56 (campo 94, 102 y 108). Sin el 108 el
+#: MajorLogin moderno responde 500/65 B aunque las cabeceras sean correctas.
+OB56_FIELD_94 = 'KqsHTxjjxJTS9ml08fKQDCGGZf06jWKVH1l3NSHmJs/hAlpvCF1xU14o24ppqR9YzJfjZqI36HE8GhDOFaLWBF/dSc0='
+OB56_FIELD_102 = bytes.fromhex('44504c4e040f5e0332')
+OB56_FIELD_108 = bytes.fromhex('47475245010101006a020000938d95b3b9f60ae3573c4ef2b96a54166a5d')
 #: IPs públicas de cada región. El servidor usa el campo 20 para geolocalizar
 #: la sesión; enviar la IP del VPS con una cuenta SAC/BD hace saltar la
 #: protección de MajorLogin.
@@ -458,6 +463,7 @@ def encode_login_payload_ob56(
         _field_varint(65, 107339),
         _field_varint(66, 98311),
         _field_varint(67, 107339),
+        _field_varint(70, platform_int),
         _field_varint(73, 2),
         _field_bytes(74, lib_path),
         _field_varint(76, 1),
@@ -475,11 +481,7 @@ def encode_login_payload_ob56(
         _field_varint(92, 5000),
         _field_bytes(93, "android"),
         _field_varint(95, 111207),
-        _field_bytes(
-            94,
-            "KqsHTwUcsotzm7T5wpHoa7zprR/0nb96MPMDflVhet3xaqMVtM9nR8cyff0bn0DL/"
-            "AqN+M57YFwW+60+kUocBgoAwICMqslgRX9NHghmHqoVcF9O",
-        ),
+        _field_bytes(94, OB56_FIELD_94),
         _field_bytes(96, '{"cur_rate":[50,30,60,90,120],"support_etc2":false}'),
         _field_varint(97, 1),
         _field_varint(98, 0),
@@ -493,8 +495,8 @@ def encode_login_payload_ob56(
             vercfg_sign or sign or OB56_SIGNS.get(area, OB56_SIGNS["US"]),
         ),
     ]
-    security_info = _field_varint(8, 3602980918476556118)
-    fields.append(_field_bytes_raw(102, security_info))
+    fields.append(_field_bytes_raw(102, OB56_FIELD_102))
+    fields.append(_field_bytes_raw(108, OB56_FIELD_108))
     return b"".join(fields)
 
 

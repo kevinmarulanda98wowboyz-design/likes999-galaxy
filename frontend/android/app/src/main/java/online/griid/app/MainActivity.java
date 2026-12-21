@@ -20,7 +20,7 @@ public class MainActivity extends BridgeActivity {
         // bridge, but that path adds a sandbox CSP and breaks the app. Let the
         // WebView load the document directly; the bridge still arrives through
         // the document-start script on current WebViews.
-        getBridge().getWebView().setWebViewClient(new BridgeWebViewClient(getBridge()) {
+        getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 if (request.isForMainFrame()) return null;

@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { api, avatarFor, relative, type Post } from "../../lib/api";
+import { api, asset, avatarFor, relative, type Post } from "../../lib/api";
 import { appPath } from "../../lib/navigation";
 import { useSession } from "../../lib/session";
 import { PostCard } from "../PostCard";
@@ -25,7 +25,7 @@ export function HomePage() {
         {user ? <Link to="/wallet" className="card-soft row" style={{ padding: "7px 10px", color: "var(--money)" }}><Ms name="monetization_on" size={18} /><strong style={{ font: "700 12px var(--font-head)" }}>{money(user.credits_balance)} FF</strong></Link> : <Link to="/explorar" className="btn btn-secondary btn-sm">Explorar</Link>}
       </div>
 
-      {hero ? <Link to={`/posts/${hero.id}`} className="hero"><img src={hero.media_url || "/v2/assets/stitch/banner-1.png"} alt="" /><div className="hero-copy"><span className="badge badge-gold">Comunicado oficial</span><h2>{hero.body || "Novedades de GRIID"}</h2><p>{relative(hero.created_at)} · información verificada de la comunidad</p><span className="btn btn-primary btn-sm" style={{ alignSelf: "flex-start" }}>Leer comunicado <Ms name="arrow_forward" size={15} /></span></div></Link> : <div className="card card-pad"><Empty icon="campaign" title="Sin comunicados oficiales" body="Cuando el equipo publique una novedad verificada aparecerá aquí." /></div>}
+      {hero ? <Link to={`/posts/${hero.id}`} className="hero"><img src={hero.media_url || asset("banner-1.png")} alt="" /><div className="hero-copy"><span className="badge badge-gold">Comunicado oficial</span><h2>{hero.body || "Novedades de GRIID"}</h2><p>{relative(hero.created_at)} · información verificada de la comunidad</p><span className="btn btn-primary btn-sm" style={{ alignSelf: "flex-start" }}>Leer comunicado <Ms name="arrow_forward" size={15} /></span></div></Link> : <div className="card card-pad"><Empty icon="campaign" title="Sin comunicados oficiales" body="Cuando el equipo publique una novedad verificada aparecerá aquí." /></div>}
 
       <section>
         <SectionTitle title="Historias de escuadra" />

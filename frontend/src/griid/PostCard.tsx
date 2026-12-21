@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { api, formatDate, relative, type Comment, type Post } from "../lib/api";
+import { api, BACKEND_ORIGIN, formatDate, relative, type Comment, type Post } from "../lib/api";
 import { useSession } from "../lib/session";
 import { useToast } from "../lib/toast";
 import { Avatar, Badge, Button, Modal, Ms, userLine } from "./ui";
@@ -47,7 +47,7 @@ export function PostCard({ post, onChange, onDeleted }: { post: Post; onChange?:
     setBusy("share");
     try {
       await api.sharePost(post.id).catch(() => undefined);
-      const url = `${window.location.origin}/v2/posts/${post.id}`;
+      const url = `${BACKEND_ORIGIN}/v2/posts/${post.id}`;
       if (navigator.share) await navigator.share({ title: "GRIID", text: post.body || "Publicación GRIID", url }).catch(() => undefined);
       else { await navigator.clipboard?.writeText(url); push("Enlace copiado.", "success"); }
     } finally { setBusy(""); }

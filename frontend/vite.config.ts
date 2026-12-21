@@ -29,6 +29,9 @@ export default defineConfig({
     outDir: "dist",
     assetsDir: "assets",
     sourcemap: false,
+    // La APK puede correr sobre WebViews antiguos de Android; no enviar
+    // sintaxis que solo entienden los navegadores más recientes.
+    target: "es2017",
     rollupOptions: {
       output: {
         manualChunks(id) {

@@ -13,7 +13,7 @@ import { NotFoundPage } from "./features/not-found/NotFoundPage";
 import { rememberReferral } from "./lib/referral";
 import { startNativeLinkListener } from "./lib/nativeLink";
 import { prefetchAppRoutes } from "./lib/prefetch";
-import { api } from "./lib/api";
+import { api, asset } from "./lib/api";
 import { useQueryClient } from "@tanstack/react-query";
 
 const AdminPage = lazy(() => import("./features/admin/AdminPage").then((m) => ({ default: m.AdminPage })));
@@ -162,7 +162,7 @@ function isPublicRoute(pathname: string) {
 function BootScreen() {
   return (
     <div className="boot-screen" role="status" aria-live="polite">
-      <img src="/v2/assets/stitch/griid-mark.png?v=20261213c" alt="" />
+      <img src={asset("griid-mark.png?v=20261213c")} alt="" />
       <span>Comprobando tu sesión…</span>
     </div>
   );

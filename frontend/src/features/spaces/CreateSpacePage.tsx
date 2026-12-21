@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, type Space } from "../../lib/api";
+import { api, asset, type Space } from "../../lib/api";
 import { useToast } from "../../lib/toast";
 import { Icon } from "../../components/foundation/Icon";
 import { GriidAppShell } from "../../design-system";
@@ -40,12 +40,12 @@ const REGIONS = [
 
 const DEFAULT_ASSETS: Record<Space["kind"], { banner: string; emblem: string }> = {
   group: {
-    banner: "/v2/assets/stitch/spaces/group-banner.jpg",
-    emblem: "/v2/assets/stitch/spaces/group-emblem.jpg"
+    banner: asset("spaces/group-banner.jpg"),
+    emblem: asset("spaces/group-emblem.jpg")
   },
   clan: {
-    banner: "/v2/assets/stitch/spaces/clan-banner.jpg",
-    emblem: "/v2/assets/stitch/spaces/clan-emblem.jpg"
+    banner: asset("spaces/clan-banner.jpg"),
+    emblem: asset("spaces/clan-emblem.jpg")
   }
 };
 

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { api, avatarFor, type ReferralStats } from "../../lib/api";
+import { api, avatarFor, BACKEND_ORIGIN, NATIVE_APP, type ReferralStats } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useTheme, type DensityPreference, type ThemePreference } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
@@ -324,7 +324,7 @@ export function SettingsPage() {
             icon="smartphone"
             title="Descargar GRIID para Android"
             body="Instala el APK oficial. La app carga la web actualizada y avisa cuando hay una versión nueva."
-            onClick={() => window.open("/v2/downloads/griid.apk", "_blank", "noopener,noreferrer")}
+            onClick={() => window.open(`${NATIVE_APP ? BACKEND_ORIGIN : ""}/v2/downloads/griid.apk`, "_blank", "noopener,noreferrer")}
           />
         </Section>
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, avatarFor, coverFor, relative, type Post, type Story, type User } from "../../lib/api";
+import { api, avatarFor, BACKEND_ORIGIN, coverFor, relative, type Post, type Story, type User } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
@@ -242,7 +242,7 @@ export function ProfilePage() {
   const place = countryLabel(person.country);
   const style = person.play_style ? STYLES[person.play_style] || person.play_style : "";
   const mode = person.main_mode ? MODES[person.main_mode] || person.main_mode : "";
-  const profileUrl = `${window.location.origin}/v2/u/${userId}`;
+  const profileUrl = `${BACKEND_ORIGIN}/v2/u/${userId}`;
 
   const share = async () => {
     try {

@@ -342,7 +342,7 @@ export function PostCommentsSheet({ post, open, onClose, onCountChange }: PostCo
           <div className={styles.login}>
             <Icon name="lock" size={18} />
             <span>Inicia sesión para comentar.</span>
-            <a href={`/v2/entrar?next=${encodeURIComponent(`/v2/p/${post?.id || ""}`)}`}>Entrar</a>
+            <a href={`${import.meta.env.BASE_URL}entrar?next=${encodeURIComponent(`${import.meta.env.BASE_URL}p/${post?.id || ""}`)}`}>Entrar</a>
           </div>
         )
       }

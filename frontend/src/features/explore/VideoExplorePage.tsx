@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type UIEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { api, avatarFor, type Post } from "../../lib/api";
+import { api, avatarFor, BACKEND_ORIGIN, type Post } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { uniqueById } from "../../lib/collections";
@@ -390,7 +390,7 @@ function ReelFeed({ posts, scope, searching, term, onScopeChange, onClearSearch 
     } catch {
       // El enlace sigue siendo útil aunque el contador social no esté disponible.
     }
-    const url = `${window.location.origin}/v2/p/${post.id}`;
+    const url = `${BACKEND_ORIGIN}/v2/p/${post.id}`;
     try {
       if (navigator.share) await navigator.share({ title: "GRIID", text: authorName(post), url });
       else await navigator.clipboard?.writeText(url);

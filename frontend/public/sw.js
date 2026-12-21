@@ -24,10 +24,10 @@ self.addEventListener("push", (event) => {
       if (clients.some((client) => client.visibilityState === "visible")) return;
       await self.registration.showNotification(data.title || "GRIID", {
         body: data.body || "",
-        icon: data.icon || "/v2/assets/stitch/griid-app-icon-1024.png",
-        badge: data.badge || "/v2/assets/stitch/griid-mark.png",
+        icon: data.icon || "assets/stitch/griid-app-icon-1024.png",
+        badge: data.badge || "assets/stitch/griid-mark.png",
         tag: data.tag || "griid",
-        data: { link: data.link || "/v2/notificaciones" },
+        data: { link: data.link || "notificaciones" },
         renotify: true,
         silent: false,
         vibrate: [80, 40, 80]
@@ -38,7 +38,7 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const link = event.notification.data?.link || "/v2/notificaciones";
+  const link = event.notification.data?.link || "notificaciones";
   event.waitUntil(
     (async () => {
       const clients = await self.clients.matchAll({

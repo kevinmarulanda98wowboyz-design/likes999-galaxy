@@ -71,7 +71,7 @@ export function SupportPage() {
         ))}
       </div>
 
-      {!user ? <div className="auth-cta"><div><strong>¿Necesitas ayuda con tu cuenta?</strong><p>Entra para abrir un ticket y seguir su estado.</p></div><a href="/entrar" className="btn btn-primary btn-sm">Entrar</a></div> : null}
+      {!user ? <div className="auth-cta"><div><strong>¿Necesitas ayuda con tu cuenta?</strong><p>Entra para abrir un ticket y seguir su estado.</p></div><a href={`${import.meta.env.BASE_URL}entrar`} className="btn btn-primary btn-sm">Entrar</a></div> : null}
       {user ? (
         tickets.loading ? <Spinner label="Cargando tickets..." /> : tickets.error ? <ErrorBox message={tickets.error} onRetry={tickets.reload} /> : tickets.data?.items.length ? (
           <Card className="ticket-list">

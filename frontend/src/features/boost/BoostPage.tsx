@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, asset, NATIVE_APP, type GarenaPoolOrder, type GarenaPoolOrderStatus } from "../../lib/api";
+import { api, asset, BACKEND_ORIGIN, NATIVE_APP, type GarenaPoolOrder, type GarenaPoolOrderStatus } from "../../lib/api";
 import { useToast } from "../../lib/toast";
 import { useSession } from "../../lib/session";
 import { FullBleedBanner } from "../../components/foundation/FullBleedBanner";
@@ -484,7 +484,7 @@ function GarenaPoolCard() {
                 {needsRelink ? (
                   <a
                     className={styles.poolRelink}
-                    href={NATIVE_APP ? "/sso/start?flow=android" : "/sso/start?flow=pagostore"}
+                    href={NATIVE_APP ? `${BACKEND_ORIGIN}/sso/start?flow=android` : "/sso/start?flow=pagostore"}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`Revincular ${account.alias} en Garena`}
@@ -524,7 +524,7 @@ function GarenaPoolCard() {
           <ol className={styles.steps}>
             <li>
               Entra a{" "}
-              <a href={NATIVE_APP ? "/sso/start?flow=android" : "/sso/start?flow=pagostore"} target="_blank" rel="noopener noreferrer">
+              <a href={NATIVE_APP ? `${BACKEND_ORIGIN}/sso/start?flow=android` : "/sso/start?flow=pagostore"} target="_blank" rel="noopener noreferrer">
                 conectar mi cuenta
               </a>{" "}
               e inicia con Garena, Facebook o Google.
@@ -565,7 +565,7 @@ function GarenaPoolCard() {
             {NATIVE_APP ? (
               <>
                 {" "}Si GRIID no aparece,{" "}
-                <a href="/sso/start?flow=pagostore" target="_blank" rel="noopener noreferrer">
+                <a href={NATIVE_APP ? `${BACKEND_ORIGIN}/sso/start?flow=pagostore` : "/sso/start?flow=pagostore"} target="_blank" rel="noopener noreferrer">
                   usa el flujo web en Chrome
                 </a>{" "}
                 y copia la dirección completa.

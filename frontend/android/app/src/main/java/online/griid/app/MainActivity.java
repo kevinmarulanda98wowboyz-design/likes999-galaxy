@@ -16,17 +16,19 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(GriidUpdaterPlugin.class);
         registerPlugin(GriidLinkPlugin.class);
         super.onCreate(savedInstanceState);
-        // Capacitor intercepts the remote server.url document to inject the
+        // Capacitor intercepts a remote server.url document to inject the
         // bridge, but that path adds a sandbox CSP and breaks the app. Let the
         // WebView load the document directly; the bridge still arrives through
         // the document-start script on current WebViews.
-        getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {
-            @Override
-            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                if (request.isForMainFrame()) return null;
-                return super.shouldInterceptRequest(view, request);
-            }
-        });
+        if (getBridge().getServerUrl() != null) {
+            getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                    if (request.isForMainFrame()) return null;
+                    return super.shouldInterceptRequest(view, request);
+                }
+            });
+        }
         GriidLinkPlugin.capture(getIntent());
     }
 

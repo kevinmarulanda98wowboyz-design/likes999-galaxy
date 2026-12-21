@@ -318,7 +318,12 @@ export function StitchFrame({ page }: { page: StitchPage }) {
       </style>
     ` : "";
     const current = EAGER_STITCH[page] || (docPage === page ? rawDoc : "");
+    const base = import.meta.env.BASE_URL;
     return current
+      .replace('<base href="/v2/"/>', `<base href="${base}"/>`)
+      .replace(/\/v2\/assets\//g, `${base}assets/`)
+      .replace(/href="\/v2\//g, `href="${base}`)
+      .replace(/src="\/v2\//g, `src="${base}`)
       .replace('<html class="dark"', `<html class="${theme}"`)
       .replace("</head>", `${edgeCss}${lightCss}</head>`);
   }, [docPage, rawDoc, page, theme]);

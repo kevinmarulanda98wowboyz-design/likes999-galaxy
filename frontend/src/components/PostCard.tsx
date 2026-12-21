@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, formatDate, relative, uploadAsset, type Comment, type Post } from "../lib/api";
+import { api, BACKEND_ORIGIN, formatDate, relative, uploadAsset, type Comment, type Post } from "../lib/api";
 import { useSession } from "../lib/session";
 import { useToast } from "../lib/toast";
 import { Icon } from "./Icon";
@@ -88,7 +88,7 @@ export function PostCard({ post, onChange }: { post: Post; onChange?: (post: Pos
   const share = async () => {
     try {
       await api.sharePost(post.id);
-      const url = `${window.location.origin}/v2/posts/${post.id}`;
+      const url = `${BACKEND_ORIGIN}/v2/posts/${post.id}`;
       if (navigator.share) await navigator.share({ title: "GRIID 2.0", url });
       else await navigator.clipboard.writeText(url);
       push("Enlace copiado.", "success");

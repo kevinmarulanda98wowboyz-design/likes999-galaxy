@@ -168,7 +168,7 @@ export function PostComposerSheet({
           <div className={styles.login}>
             <Icon name="lock" size={18} />
             <span>Inicia sesión para publicar.</span>
-            <a href="/v2/entrar?next=%2Fcrear">Entrar</a>
+            <a href={`${import.meta.env.BASE_URL}entrar?next=%2Fcrear`}>Entrar</a>
           </div>
         )
       }

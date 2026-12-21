@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { asset } from "../../lib/api";
+import { asset, BACKEND_ORIGIN, NATIVE_APP } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useTheme } from "../../lib/theme";
 import { Icon } from "../../components/foundation/Icon";
@@ -138,7 +138,7 @@ export function LoginScreen() {
               <InfoIcon />
               <div className={styles.syncText}>
                 <span>GRIID sincroniza de forma segura tu perfil y credenciales competitivas.</span>
-                <a className={styles.syncLink} href="/privacidad">Más información</a>
+                <a className={styles.syncLink} href={NATIVE_APP ? `${BACKEND_ORIGIN}/privacidad` : "/privacidad"}>Más información</a>
               </div>
             </aside>
 
@@ -218,9 +218,9 @@ export function LoginScreen() {
                 <span>GRIID Esports &amp; Gaming Ecosystem</span>
               </div>
               <div className={styles.legalLinks}>
-                <a href="/terminos">Términos</a>
+                <a href={NATIVE_APP ? `${BACKEND_ORIGIN}/terminos` : "/terminos"}>Términos</a>
                 <span aria-hidden="true">•</span>
-                <a href="/privacidad">Privacidad</a>
+                <a href={NATIVE_APP ? `${BACKEND_ORIGIN}/privacidad` : "/privacidad"}>Privacidad</a>
                 <span aria-hidden="true">•</span>
                 <Link to="/soporte">Soporte</Link>
               </div>

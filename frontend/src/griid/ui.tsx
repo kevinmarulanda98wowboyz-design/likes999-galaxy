@@ -1,6 +1,6 @@
 import { useEffect, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
-import { api, avatarFor, type User } from "../lib/api";
+import { api, asset, avatarFor, type User } from "../lib/api";
 import { useSession } from "../lib/session";
 
 export function Ms({ name, size, fill, className = "", style }: { name: string; size?: number; fill?: boolean; className?: string; style?: CSSProperties }) {
@@ -75,7 +75,7 @@ export function TopBar() {
   return (
     <header className="app-header">
       <div className="app-header-inner">
-        <Link to="/" className="brand" aria-label="GRIID inicio"><img src="/v2/assets/stitch/griid-mark.png?v=20261213c" alt="GRIID" /><div className="brand-copy"><span className="brand-title">GRIID.online</span><span className="brand-sub">Tu comunidad Free Fire</span></div></Link>
+        <Link to="/" className="brand" aria-label="GRIID inicio"><img src={asset("griid-mark.png?v=20261213c")} alt="GRIID" /><div className="brand-copy"><span className="brand-title">GRIID.online</span><span className="brand-sub">Tu comunidad Free Fire</span></div></Link>
         <div className="header-actions">
           {user ? <>
             <Link className="header-action" to="/notificaciones" aria-label="Notificaciones"><Ms name="notifications" />{unread ? <span className="dot" /> : null}</Link>

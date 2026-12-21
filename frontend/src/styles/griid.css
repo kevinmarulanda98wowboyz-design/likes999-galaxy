@@ -1,4 +1,4 @@
-@font-face{font-family:'Manrope';src:url('/v2/assets/stitch/fonts/manrope-latin-var.woff2') format('woff2');font-weight:200 800;font-display:swap}
+@font-face{font-family:'Manrope';src:url('../assets/stitch/fonts/manrope-latin-var.woff2') format('woff2');font-weight:200 800;font-display:swap}
 @font-face{font-family:'Material Symbols Outlined';src:url('./stitch/fonts/material-symbols-subset.woff2') format('woff2');font-weight:100 700;font-style:normal;font-display:block}
 :root{
   --bg:#131315;--surface-lowest:#0e0e10;--surface-low:#1c1b1d;--surface:#201f21;--surface-high:#2a2a2c;--surface-highest:#353437;

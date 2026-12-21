@@ -3,7 +3,7 @@
   font-style: normal;
   font-weight: 200 800;
   font-display: swap;
-  src: url('/v2/assets/stitch/fonts/manrope-latin-var.woff2') format('woff2');
+  src: url('../assets/stitch/fonts/manrope-latin-var.woff2') format('woff2');
 }
 @tailwind base;
 @tailwind components;

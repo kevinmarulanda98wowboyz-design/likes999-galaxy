@@ -47,6 +47,9 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
   const [index, setIndex] = useState(initialIndex);
   const [progress, setProgress] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [hidden, setHidden] = useState(() =>
+    typeof document !== "undefined" && document.visibilityState === "hidden"
+  );
   const [drag, setDrag] = useState<StoryDragState>(IDLE_DRAG);
   const [reduceMotion, setReduceMotion] = useState(false);
   const viewedRef = useRef(new Set<number>());
@@ -84,7 +87,7 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
   const current = stories[index];
   const isVideo = current?.media_kind === "video";
   const music = current?.audio ?? null;
-  const musicPlayback = useStoryMusic({ music, active: !paused, storyId: current?.id });
+  const musicPlayback = useStoryMusic({ music, active: !paused && !hidden, storyId: current?.id });
   const storyDuration = music ? 15_000 : STORY_DURATION;
   const layers = normalizeLayers(current?.layers);
   const [reaction, setReaction] = useState<string | null>(current?.my_reaction ?? null);
@@ -186,8 +189,16 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
   }, []);
 
   useEffect(() => {
+    const sync = () => setHidden(document.visibilityState === "hidden");
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
+
+  useEffect(() => {
     // Un video avanza cuando termina; el temporizador es para fotos y texto.
-    if (!current || paused || reduceMotion || current.media_kind === "video") return;
+    // Al pasar la app a segundo plano se detiene para no cerrar la historia.
+    if (!current || paused || hidden || reduceMotion || current.media_kind === "video") return;
     const startedAt = performance.now() - progress * storyDuration;
     let frame = 0;
     const tick = (now: number) => {
@@ -202,7 +213,7 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [current, goNext, markViewed, paused, reduceMotion, storyDuration]);
+  }, [current, goNext, hidden, markViewed, paused, reduceMotion, storyDuration]);
 
   useEffect(() => () => {
     if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
@@ -428,7 +439,7 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
                 kind={isVideo ? "video" : "image"}
                 src={current.media_url}
                 poster={current.poster_url}
-                active={!paused}
+                active={!paused && !hidden}
                 onEnded={() => {
                   markViewed();
                   goNext();

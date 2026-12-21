@@ -1,4 +1,4 @@
-import { NATIVE_APP } from "./api";
+import { NATIVE_APP } from "./api.ts";
 
 export const SSO_CODE_EVENT = "griid:sso-code";
 
@@ -48,8 +48,8 @@ export function startNativeLinkListener() {
       if (attempts++ < 12) window.setTimeout(connect, 800);
       return;
     }
-    plugin.getPending().then(applyCode).catch(() => undefined);
     plugin.addListener("ssoCode", applyCode).catch(() => undefined);
+    plugin.getPending().then(applyCode).catch(() => undefined);
   };
   connect();
 }

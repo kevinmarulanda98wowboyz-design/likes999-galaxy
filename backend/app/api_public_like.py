@@ -944,7 +944,7 @@ def link_sso(
     if not session.uid:
         _fail("eat_failed", "sso_sin_uid")
     try:
-        level, region = garena_link.verify_session(session)
+        level, region = garena_link.verify_login_session(session)
     except garena_link.GarenaLinkRejected:
         _fail("jwt_invalid", "perfil_no_verificado")
     except garena_link.GarenaLinkError as exc:

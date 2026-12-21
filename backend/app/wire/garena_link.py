@@ -1256,6 +1256,33 @@ def verify_session(session: GarenaSession) -> tuple[int | None, str]:
     raise GarenaLinkRejected(f"jwt_invalid:{last_status}")
 
 
+def verify_login_session(session: GarenaSession) -> tuple[int | None, str]:
+    """Perfil obligatorio salvo que Garena no lo exponga tras un MajorLogin vivo.
+
+    El JWT de MajorLogin ya es una prueba de la cuenta. Si el perfil devuelve
+    401/404/transporte en todos los hosts, se acepta el JWT para no bloquear la
+    vinculación; el nivel queda desconocido. No se usa para JWT pegados a mano.
+    """
+    try:
+        return verify_session(session)
+    except GarenaLinkRejected:
+        exp = jwt_expires_at(session.jwt)
+        if not session.uid or not session.region or exp <= int(time.time()):
+            raise
+        claims = jwt_claims(session.jwt)
+        region = str(
+            claims.get("region") or claims.get("lock_region") or session.region
+        ).upper()
+        if region:
+            session.region = region
+        logger.warning(
+            "Profile unavailable after live MajorLogin; accepting JWT uid=%s region=%s",
+            session.uid,
+            session.region,
+        )
+        return None, session.region
+
+
 def link_guest(uid: str, password: str) -> GarenaSession:
     """Vincula un invitado con uid+password (sin Facebook/Google)."""
     value = str(uid or "").strip()

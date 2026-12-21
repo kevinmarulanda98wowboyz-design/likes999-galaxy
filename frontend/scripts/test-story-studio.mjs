@@ -277,7 +277,9 @@ const musicHookSource = readFileSync(
 );
 
 test("el visor reproduce el preview publicado y respeta el fragmento", () => {
-  assert.ok(viewerSource.includes("useStoryMusic({ music, active: !paused, storyId: current?.id })"));
+  assert.ok(viewerSource.includes("useStoryMusic({ music, active: !paused && !hidden, storyId: current?.id })"));
+  assert.ok(viewerSource.includes('document.visibilityState === "hidden"'));
+  assert.ok(viewerSource.includes("if (!current || paused || hidden || reduceMotion"));
   assert.ok(viewerSource.includes('data-testid="story-music-dock"'));
   assert.ok(viewerSource.includes('data-testid="story-music-toggle"'));
   assert.ok(viewerSource.includes('data-testid="story-music-mute"'));

@@ -611,6 +611,7 @@ export function HomePage() {
               onCreate={user ? () => navigate("/crear/historia") : undefined}
               onViewed={updateStory}
               align="left"
+              seeAll
             />
 
             <BattleCommunityBanner />

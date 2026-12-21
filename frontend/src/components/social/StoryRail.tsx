@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { avatarFor, type Story } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { Icon } from "../foundation/Icon";
@@ -23,7 +24,8 @@ export function StoryRail({
   action,
   align = "center",
   hideHeading = false,
-  actionInline = false
+  actionInline = false,
+  seeAll = false
 }: {
   stories: Story[];
   onCreate?: () => void;
@@ -34,6 +36,7 @@ export function StoryRail({
   align?: "center" | "left";
   hideHeading?: boolean;
   actionInline?: boolean;
+  seeAll?: boolean;
 }) {
   const { user } = useSession();
   const viewerId = user?.id;
@@ -59,7 +62,12 @@ export function StoryRail({
             <h2 id={titleId} className={styles.heading}>{title}</h2>
             {subtitle ? <span className={styles.subheading}>{subtitle}</span> : null}
           </div>
-          {action && !actionInline ? <div className={styles.headingAction}>{action}</div> : null}
+          {seeAll || (action && !actionInline) ? (
+            <div className={styles.headingAction}>
+              {seeAll ? <Link to="/historias" className={styles.seeAll}>Ver todas <Icon name="arrow_forward" size={13} /></Link> : null}
+              {action && !actionInline ? action : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
 

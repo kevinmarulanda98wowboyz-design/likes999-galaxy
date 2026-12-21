@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from app import uploads
-from app.db import Story, StoryReaction, StoryView
+from app.db import Story, StoryHighlight, StoryHighlightItem, StoryReaction, StoryView
 from app.main import app
 from app.story_lifecycle import purge_expired_stories, purge_orphan_story_media
 
@@ -214,3 +214,28 @@ def test_orphan_story_media_is_removed_only_when_unreferenced(session):
     report = purge_orphan_story_media(session, min_age_seconds=3600)
     assert report.orphan_files == 1
     assert not orphan.exists()
+
+
+def test_purge_preserves_expired_story_while_it_is_highlighted(client, session):
+    author = _register(client, "purge-highlight@example.com", "Archivo")
+    story = _create_story(client, author["csrf"], body="Historia guardada")
+    story_id = story["id"]
+    row = session.get(Story, story_id)
+    row.expires_at = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=2)
+    session.commit()
+
+    highlight = StoryHighlight(user_id=author["user"]["id"], title="Recuerdos")
+    session.add(highlight)
+    session.flush()
+    session.add(StoryHighlightItem(highlight_id=highlight.id, story_id=story_id, position=0))
+    session.commit()
+
+    report = purge_expired_stories(session, retention_days=0)
+    assert report.preserved_highlights == 1
+    assert session.get(Story, story_id) is not None
+
+    session.query(StoryHighlightItem).filter(StoryHighlightItem.highlight_id == highlight.id).delete()
+    session.delete(session.get(StoryHighlight, highlight.id))
+    session.commit()
+    purge_expired_stories(session, retention_days=0)
+    assert session.get(Story, story_id) is None

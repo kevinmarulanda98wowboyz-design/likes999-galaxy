@@ -1828,6 +1828,46 @@ class StoryReaction(Base):
     )
 
 
+class StoryHighlight(Base):
+    """Grupo de historias fijado en el perfil, como las destacadas de Facebook.
+
+    Las historias pueden haber caducado: la destacada conserva la referencia y
+    la API permite leer su media mientras el grupo exista.
+    """
+
+    __tablename__ = "story_highlights"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    title: Mapped[str] = mapped_column(String(40), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+    deleted_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class StoryHighlightItem(Base):
+    """Historia incluida en una destacada, con orden estable."""
+
+    __tablename__ = "story_highlight_items"
+
+    highlight_id: Mapped[int] = mapped_column(
+        ForeignKey("story_highlights.id"), primary_key=True
+    )
+    story_id: Mapped[int] = mapped_column(
+        ForeignKey("stories.id"), primary_key=True
+    )
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    added_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+
 class Conversation(Base):
     """Conversación directa entre dos cuentas."""
 

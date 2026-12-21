@@ -201,6 +201,10 @@ export type Story = {
   audio?: StoryAudio | null;
   visibility?: string;
   views?: number;
+  viewers_count?: number;
+  expired?: boolean;
+  highlighted?: boolean;
+  can_manage?: boolean;
   reactions?: Record<string, number>;
   my_reaction?: string | null;
   music?: StoryMusic | null;
@@ -208,6 +212,23 @@ export type Story = {
   expires_at: string;
   viewed: boolean;
   author: User;
+};
+
+export type StoryHighlight = {
+  id: number;
+  title: string;
+  cover: string;
+  stories: Story[];
+  count: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type StoryViewerEntry = {
+  user: User;
+  viewed_at: string;
+  follows_you: boolean;
+  you_follow: boolean;
 };
 
 export type Mission = {
@@ -1288,6 +1309,25 @@ export const api = {
       { method: "POST" }
     ),
   stories: () => apiRequest<{ items: Story[] }>("/stories"),
+  storyArchive: () => apiRequest<{ items: Story[] }>("/stories/archive"),
+  storyHighlights: (userId: number) =>
+    apiRequest<{ items: StoryHighlight[] }>(`/stories/highlights?user_id=${userId}`),
+  createStoryHighlight: (title: string, storyIds: number[]) =>
+    apiRequest<{ ok: boolean; highlight: StoryHighlight }>(
+      "/stories/highlights",
+      json({ title, story_ids: storyIds })
+    ),
+  updateStoryHighlight: (id: number, body: { title?: string; story_ids?: number[] }) =>
+    apiRequest<{ ok: boolean; highlight: StoryHighlight }>(
+      `/stories/highlights/${id}`,
+      json(body, "PATCH")
+    ),
+  deleteStoryHighlight: (id: number) =>
+    apiRequest<{ ok: boolean }>(`/stories/highlights/${id}`, { method: "DELETE" }),
+  storyViewers: (id: number) =>
+    apiRequest<{ items: StoryViewerEntry[]; total: number; views: number }>(
+      `/stories/${id}/viewers`
+    ),
   createStory: (body: {
     body: string;
     media_url?: string;
@@ -1360,7 +1400,7 @@ export const api = {
       { method: "DELETE" }
     ),
   deleteStory: (id: number) => apiRequest<{ ok: boolean }>(`/stories/${id}`, { method: "DELETE" }),
-  profile: (id: number) => apiRequest<{ profile: User; is_owner: boolean; is_following: boolean; restricted: boolean; posts: Post[]; stories: Story[]; stats: Record<string, number>; activity: Record<string, number> }>(`/profiles/${id}`),
+  profile: (id: number) => apiRequest<{ profile: User; is_owner: boolean; is_following: boolean; restricted: boolean; posts: Post[]; stories: Story[]; highlights: StoryHighlight[]; stats: Record<string, number>; activity: Record<string, number> }>(`/profiles/${id}`),
   follow: (id: number) => apiRequest<{ following: boolean }>(`/profiles/${id}/follow`, { method: "POST" }),
   unfollow: (id: number) => apiRequest<{ following: boolean }>(`/profiles/${id}/follow`, { method: "DELETE" }),
   followers: (id: number) => apiRequest<{ items: Array<Partial<User>> }>(`/profiles/${id}/followers`),

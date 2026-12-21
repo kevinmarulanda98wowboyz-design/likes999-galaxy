@@ -30,6 +30,7 @@ const ProfilePage = lazy(() => import("./features/profile/ProfilePage").then((m)
 const ProfileConnectionsPage = lazy(() => import("./features/profile/ProfilePage").then((m) => ({ default: m.ProfileConnectionsPage })));
 const EditProfilePage = lazy(() => import("./features/profile/EditProfilePage").then((m) => ({ default: m.EditProfilePage })));
 const StoriesPage = lazy(() => import("./features/stories/StoriesPage").then((m) => ({ default: m.StoriesPage })));
+const StoryArchivePage = lazy(() => import("./features/stories/StoryArchivePage").then((m) => ({ default: m.StoryArchivePage })));
 const StoryPicker = lazy(() => import("./features/stories/StoryPicker").then((m) => ({ default: m.StoryPicker })));
 const StoryStudio = lazy(() => import("./features/stories/StoryStudio").then((m) => ({ default: m.StoryStudio })));
 const SettingsPage = lazy(() => import("./features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
@@ -151,7 +152,8 @@ const PUBLIC_ROUTE_PREFIXES = [
   "/design-system",
   "/responsive",
   "/soporte",
-  "/derechos"
+  "/derechos",
+  "/historias"
 ];
 
 function isPublicRoute(pathname: string) {
@@ -312,6 +314,7 @@ export default function App() {
             <Route path="comunidad/personas" element={<RedirectWithSearch to="/directorio" />} />
             <Route path="comunidad/usuarios" element={<UsersDirectoryPage />} />
             <Route path="historias" element={<StoriesPage />} />
+            <Route path="historias/archivo" element={<RequireAuth><StoryArchivePage /></RequireAuth>} />
             <Route path="explorar" element={<VideoExplorePage />} />
             <Route path="explorar/buscar" element={<RedirectWithSearch to="/buscar" />} />
             <Route path="explorar/publicaciones" element={<Navigate to="/explorar" replace />} />

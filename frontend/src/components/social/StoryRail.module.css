@@ -49,7 +49,18 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 8px;
+}
+
+.seeAll {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--griid-primary);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-sm);
+  font-weight: 700;
+  text-decoration: none;
 }
 
 .trackAction {

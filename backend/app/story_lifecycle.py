@@ -15,7 +15,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from . import uploads
-from .db import Story, StoryMusic, StoryReaction, StoryView
+from .db import Story, StoryHighlight, StoryHighlightItem, StoryMusic, StoryReaction, StoryView
 
 
 @dataclass
@@ -25,6 +25,7 @@ class StoryPurgeReport:
     deleted_music: int = 0
     deleted_reactions: int = 0
     orphan_files: int = 0
+    preserved_highlights: int = 0
     errors: int = 0
 
     def to_dict(self) -> dict:
@@ -34,6 +35,7 @@ class StoryPurgeReport:
             "deleted_music": self.deleted_music,
             "deleted_reactions": self.deleted_reactions,
             "orphan_files": self.orphan_files,
+            "preserved_highlights": self.preserved_highlights,
             "errors": self.errors,
         }
 
@@ -57,22 +59,38 @@ def _unlink(path: Path | None) -> bool:
 
 
 def purge_expired_stories(
-    session: Session, *, dry_run: bool = False, now: dt.datetime | None = None
+    session: Session,
+    *,
+    dry_run: bool = False,
+    now: dt.datetime | None = None,
+    retention_days: int = 0,
 ) -> StoryPurgeReport:
     """Borra historias expiradas o descartadas y su media privada.
 
-    La media solo se borra cuando ninguna otra historia la referencia. Los
-    archivos se resuelven con la firma del propietario, igual que el endpoint
-    de lectura; una clave invalida se deja intacta.
+    ``retention_days`` conserva el archivo y las destacadas antes de borrar.
+    Una historia fijada en una destacada nunca se purga por caducidad: la
+    destacada seguiria apuntando a una fila inexistente. La media solo se borra
+    cuando ninguna otra historia la referencia.
     """
     report = StoryPurgeReport()
     moment = now or _utcnow()
+    cutoff = moment - dt.timedelta(days=max(0, int(retention_days)))
     rows = session.execute(
         select(Story).where(
-            (Story.expires_at <= moment) | (Story.deleted_at.is_not(None))
+            (Story.expires_at <= cutoff) | (Story.deleted_at.is_not(None))
         )
     ).scalars().all()
     for story in rows:
+        if story.deleted_at is None and session.execute(
+            select(StoryHighlightItem.highlight_id)
+            .join(StoryHighlight, StoryHighlight.id == StoryHighlightItem.highlight_id)
+            .where(
+                StoryHighlightItem.story_id == story.id,
+                StoryHighlight.deleted_at.is_(None),
+            )
+        ).first():
+            report.preserved_highlights += 1
+            continue
         referenced = session.execute(
             select(Story.id).where(
                 Story.id != story.id,
@@ -90,6 +108,11 @@ def purge_expired_stories(
             report.deleted_reactions += session.execute(
                 delete(StoryReaction).where(StoryReaction.story_id == story.id)
             ).rowcount or 0
+            session.execute(
+                delete(StoryHighlightItem).where(
+                    StoryHighlightItem.story_id == story.id
+                )
+            )
             session.delete(story)
         report.expired += 1
         if referenced:

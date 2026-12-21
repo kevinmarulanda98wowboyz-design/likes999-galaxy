@@ -1090,6 +1090,9 @@ export function StoryStudio() {
           <button type="button" className={styles.sheetItem} onClick={() => { setMoreOpen(false); navigate("/crear/historia"); }}>
             <Icon name="photo_library" size={20} /> Cambiar foto o video
           </button>
+          <button type="button" className={styles.sheetItem} onClick={() => { setMoreOpen(false); navigate("/historias/archivo"); }}>
+            <Icon name="inventory_2" size={20} /> Archivo y destacadas
+          </button>
           <button type="button" className={styles.sheetItem} onClick={() => { setMoreOpen(false); navigate("/historias"); }}>
             <Icon name="close" size={20} /> Cerrar editor
           </button>

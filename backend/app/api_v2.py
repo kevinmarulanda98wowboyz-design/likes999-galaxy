@@ -73,6 +73,8 @@ from .db import (
     SpaceMessage,
     SpacePost,
     Story,
+    StoryHighlight,
+    StoryHighlightItem,
     StoryMusic,
     StoryReaction,
     StoryView,
@@ -791,6 +793,16 @@ class StoryIn(BaseModel):
     rights_declared: bool = False
 
 
+class StoryHighlightIn(BaseModel):
+    title: str = ""
+    story_ids: list[int] = Field(default_factory=list)
+
+
+class StoryHighlightPatchIn(BaseModel):
+    title: str | None = None
+    story_ids: list[int] | None = None
+
+
 class MessageIn(BaseModel):
     body: str = ""
     audio_url: str = ""
@@ -1038,6 +1050,8 @@ def _story_audio_card(session: Session, story: Story) -> dict | None:
         "trackId": music.track_id,
         "previewUrl": music.preview_url,
         "startMs": int(music.start_seconds or 0) * 1000,
+        "endMs": int(music.end_seconds or 0) * 1000,
+        "credit_line": music.credit_line or "",
         "title": music.title,
         "artist": music.artists,
         "artwork": "",
@@ -1088,17 +1102,32 @@ def _story_card(session: Session, story: Story, viewer: User | None) -> dict:
         poster = STORY_POSTER_URL.format(story_id=int(story.id))
     audio = _story_audio_card(session, story)
     reactions, my_reaction = _story_reaction_summary(session, int(story.id), viewer)
+    viewers_count = int(
+        session.scalar(
+            select(func.count()).select_from(StoryView).where(
+                StoryView.story_id == story.id
+            )
+        )
+        or 0
+    )
     legacy_music = None
     if audio:
+        start_seconds = int(audio.get("startMs") or 0) // 1000
+        end_seconds = int(audio.get("endMs") or 0) // 1000
+        if end_seconds <= start_seconds:
+            end_seconds = start_seconds + 15
         legacy_music = {
             "track_id": audio.get("trackId") or "",
             "title": audio.get("title") or "",
             "artists": audio.get("artist") or "",
-            "start_seconds": int(audio.get("startMs") or 0) // 1000,
-            "end_seconds": int(audio.get("startMs") or 0) // 1000 + 15,
+            "start_seconds": start_seconds,
+            "end_seconds": end_seconds,
             "license_status": "provider_preview",
             "usage_scope": "preview",
             "preview_url": audio.get("previewUrl") or "",
+            "credit_line": audio.get("credit_line")
+            or (audio.get("license") or {}).get("credit_line")
+            or "",
             "provider": audio.get("provider") or "",
         }
     return {
@@ -1110,7 +1139,11 @@ def _story_card(session: Session, story: Story, viewer: User | None) -> dict:
         "layers": list(story.layers or []),
         "audio": audio,
         "visibility": story.visibility or "public",
-        "views": int(story.views or 0),
+        "views": max(int(story.views or 0), viewers_count),
+        "viewers_count": viewers_count,
+        "expired": _story_expired(story),
+        "highlighted": _story_in_highlight(session, story),
+        "can_manage": bool(viewer and int(viewer.id) == int(story.user_id)),
         "reactions": reactions,
         "my_reaction": my_reaction,
         "music": legacy_music,
@@ -1119,6 +1152,72 @@ def _story_card(session: Session, story: Story, viewer: User | None) -> dict:
         "viewed": viewed,
         "author": _public_user(author) if author else _actor_card(session, None),
     }
+
+
+def _story_highlight_card(
+    session: Session, highlight: StoryHighlight, viewer: User | None
+) -> dict:
+    stories = [
+        _story_card(session, story, viewer)
+        for story in session.execute(
+            select(Story)
+            .join(StoryHighlightItem, StoryHighlightItem.story_id == Story.id)
+            .where(
+                StoryHighlightItem.highlight_id == highlight.id,
+                Story.deleted_at.is_(None),
+            )
+            .order_by(StoryHighlightItem.position.asc(), Story.created_at.desc())
+        ).scalars()
+    ]
+    cover = next(
+        (
+            story["poster_url"] or story["media_url"]
+            for story in stories
+            if story["poster_url"] or story["media_url"]
+        ),
+        "",
+    )
+    return {
+        "id": int(highlight.id),
+        "title": highlight.title or "",
+        "cover": cover,
+        "stories": stories,
+        "count": len(stories),
+        "created_at": _iso(highlight.created_at),
+        "updated_at": _iso(highlight.updated_at),
+    }
+
+
+def _story_expired(story: Story) -> bool:
+    expires = _aware(story.expires_at)
+    return bool(expires and expires <= _utcnow())
+
+
+def _story_in_highlight(session: Session, story: Story) -> bool:
+    """Una historia caducada sigue viva si su autor la fijo en una destacada."""
+    return bool(
+        session.execute(
+            select(StoryHighlightItem.highlight_id)
+            .join(StoryHighlight, StoryHighlight.id == StoryHighlightItem.highlight_id)
+            .where(
+                StoryHighlightItem.story_id == story.id,
+                StoryHighlight.user_id == story.user_id,
+                StoryHighlight.deleted_at.is_(None),
+            )
+        ).first()
+    )
+
+
+def _story_available(session: Session, story: Story | None, viewer: User | None) -> bool:
+    if story is None or story.deleted_at is not None:
+        return False
+    if viewer is not None and int(story.user_id) == int(viewer.id):
+        return True
+    if not _story_expired(story):
+        return _can_view_story(session, story, viewer)
+    if not _story_in_highlight(session, story):
+        return False
+    return _can_view_story(session, story, viewer)
 
 
 def _can_view_story(session: Session, story: Story, viewer: User | None) -> bool:
@@ -2735,6 +2834,221 @@ def stories(request: Request, session: Session = Depends(get_session)) -> dict:
     return {"items": _active_stories(session, auth.user if auth else None)}
 
 
+@router.get("/stories/archive")
+def story_archive(
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Historial propio: activas y caducadas, sin inventar retencion."""
+    rows = session.execute(
+        select(Story)
+        .where(Story.user_id == auth.user.id, Story.deleted_at.is_(None))
+        .order_by(Story.created_at.desc())
+        .limit(100)
+    ).scalars()
+    return {"items": [_story_card(session, story, auth.user) for story in rows]}
+
+
+@router.get("/stories/highlights")
+def story_highlights(
+    user_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    auth = optional_user(request, session)
+    viewer = auth.user if auth else None
+    person = session.get(User, int(user_id))
+    if person is None:
+        raise _error("no_encontrada", "Ese perfil no existe.", 404)
+    if person.is_private and not (
+        viewer
+        and (
+            int(viewer.id) == int(person.id)
+            or social_graph.is_following(
+                session, follower_id=viewer.id, followee_id=person.id
+            )
+        )
+    ):
+        return {"items": []}
+    rows = session.execute(
+        select(StoryHighlight)
+        .where(
+            StoryHighlight.user_id == person.id,
+            StoryHighlight.deleted_at.is_(None),
+        )
+        .order_by(StoryHighlight.created_at.desc())
+        .limit(30)
+    ).scalars()
+    return {
+        "items": [
+            card
+            for highlight in rows
+            if (card := _story_highlight_card(session, highlight, viewer))["stories"]
+        ]
+    }
+
+
+def _highlight_stories(
+    session: Session, user_id: int, story_ids: list[int]
+) -> list[Story]:
+    ids = list(dict.fromkeys(int(value) for value in story_ids))
+    if not ids:
+        raise _error("vacia", "Elige al menos una historia.", 422)
+    if len(ids) > 50:
+        raise _error("limite", "Una destacada admite 50 historias como maximo.", 422)
+    rows = session.execute(
+        select(Story).where(
+            Story.id.in_(ids),
+            Story.user_id == int(user_id),
+            Story.deleted_at.is_(None),
+        )
+    ).scalars().all()
+    by_id = {int(story.id): story for story in rows}
+    if len(by_id) != len(ids):
+        raise _error("historia_invalida", "Alguna historia no pertenece a esta cuenta.", 422)
+    return [by_id[value] for value in ids]
+
+
+def _replace_highlight_items(
+    session: Session, highlight: StoryHighlight, stories: list[Story]
+) -> None:
+    session.execute(
+        delete(StoryHighlightItem).where(
+            StoryHighlightItem.highlight_id == highlight.id
+        )
+    )
+    for position, story in enumerate(stories):
+        session.add(
+            StoryHighlightItem(
+                highlight_id=highlight.id,
+                story_id=story.id,
+                position=position,
+            )
+        )
+
+
+@router.post("/stories/highlights", status_code=201)
+def create_story_highlight(
+    payload: StoryHighlightIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    title = _clean_text(payload.title, limit=40, label="El titulo")
+    stories = _highlight_stories(session, auth.user.id, payload.story_ids)
+    total = int(
+        session.scalar(
+            select(func.count()).select_from(StoryHighlight).where(
+                StoryHighlight.user_id == auth.user.id,
+                StoryHighlight.deleted_at.is_(None),
+            )
+        )
+        or 0
+    )
+    if total >= 30:
+        raise _error("limite", "Ya tienes el maximo de historias destacadas.", 422)
+    highlight = StoryHighlight(
+        user_id=auth.user.id,
+        title=title,
+        created_at=_utcnow(),
+        updated_at=_utcnow(),
+    )
+    session.add(highlight)
+    session.flush()
+    _replace_highlight_items(session, highlight, stories)
+    _audit(
+        session,
+        actor_id=auth.user.id,
+        action="story.highlight.create",
+        target_type="story_highlight",
+        target_id=highlight.id,
+    )
+    session.commit()
+    return {"ok": True, "highlight": _story_highlight_card(session, highlight, auth.user)}
+
+
+@router.patch("/stories/highlights/{highlight_id}")
+def update_story_highlight(
+    highlight_id: int,
+    payload: StoryHighlightPatchIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    highlight = session.get(StoryHighlight, int(highlight_id))
+    if highlight is None or highlight.deleted_at is not None:
+        raise _error("no_encontrada", "Esa destacada no existe.", 404)
+    if int(highlight.user_id) != int(auth.user.id):
+        raise _error("no_permitido", "No puedes editar esa destacada.", 403)
+    if payload.title is not None:
+        highlight.title = _clean_text(payload.title, limit=40, label="El titulo")
+    if payload.story_ids is not None:
+        _replace_highlight_items(
+            session,
+            highlight,
+            _highlight_stories(session, auth.user.id, payload.story_ids),
+        )
+    highlight.updated_at = _utcnow()
+    session.commit()
+    return {"ok": True, "highlight": _story_highlight_card(session, highlight, auth.user)}
+
+
+@router.delete("/stories/highlights/{highlight_id}")
+def delete_story_highlight(
+    highlight_id: int,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    highlight = session.get(StoryHighlight, int(highlight_id))
+    if highlight is None or highlight.deleted_at is not None:
+        raise _error("no_encontrada", "Esa destacada no existe.", 404)
+    if int(highlight.user_id) != int(auth.user.id):
+        raise _error("no_permitido", "No puedes borrar esa destacada.", 403)
+    session.execute(
+        delete(StoryHighlightItem).where(
+            StoryHighlightItem.highlight_id == highlight.id
+        )
+    )
+    highlight.deleted_at = _utcnow()
+    highlight.updated_at = _utcnow()
+    session.commit()
+    return {"ok": True}
+
+
+@router.get("/stories/{story_id}/viewers")
+def story_viewers(
+    story_id: int,
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    story = session.get(Story, int(story_id))
+    if story is None or story.deleted_at is not None:
+        raise _error("no_encontrada", "La historia no existe.", 404)
+    if int(story.user_id) != int(auth.user.id) and not auth.user.is_moderator:
+        raise _error("no_permitido", "Solo el autor puede ver quien vio la historia.", 403)
+    rows = session.execute(
+        select(StoryView, User)
+        .join(User, User.id == StoryView.user_id)
+        .where(StoryView.story_id == story.id, StoryView.user_id != auth.user.id)
+        .order_by(StoryView.viewed_at.desc(), StoryView.user_id.asc())
+    ).all()
+    items = []
+    for view, viewer in rows:
+        follows_you = social_graph.is_following(
+            session, follower_id=viewer.id, followee_id=auth.user.id
+        )
+        you_follow = social_graph.is_following(
+            session, follower_id=auth.user.id, followee_id=viewer.id
+        )
+        items.append(
+            {
+                "user": _public_user(viewer),
+                "viewed_at": _iso(view.viewed_at),
+                "follows_you": follows_you,
+                "you_follow": you_follow,
+            }
+        )
+    return {"items": items, "total": len(items), "views": len(items)}
+
+
 @router.post("/stories", status_code=201)
 def create_story(
     payload: StoryIn,
@@ -2842,9 +3156,7 @@ def view_story(
     session: Session = Depends(get_session),
 ) -> dict:
     story = session.get(Story, int(story_id))
-    if story is None or story.deleted_at is not None or _aware(story.expires_at) <= _utcnow():
-        raise _error("no_encontrada", "La historia ya no esta disponible.", 404)
-    if not _can_view_story(session, story, auth.user):
+    if not _story_available(session, story, auth.user):
         raise _error("no_encontrada", "La historia ya no esta disponible.", 404)
     existing = session.get(StoryView, (story.id, auth.user.id))
     if existing is None:
@@ -2861,15 +3173,9 @@ def story_media(
     session: Session = Depends(get_session),
 ) -> FileResponse:
     story = session.get(Story, int(story_id))
-    if (
-        story is None
-        or story.deleted_at is not None
-        or _aware(story.expires_at) <= _utcnow()
-    ):
-        raise _error("no_encontrada", "La historia ya no esta disponible.", 404)
     auth = optional_user(request, session)
     viewer = auth.user if auth else None
-    if not _can_view_story(session, story, viewer):
+    if not _story_available(session, story, viewer):
         raise _error("no_encontrada", "La historia ya no esta disponible.", 404)
     media = str(story.media_url or "")
     path = uploads.story_media_path(media, owner_id=story.user_id)
@@ -2893,15 +3199,9 @@ def story_poster(
     session: Session = Depends(get_session),
 ) -> FileResponse:
     story = session.get(Story, int(story_id))
-    if (
-        story is None
-        or story.deleted_at is not None
-        or _aware(story.expires_at) <= _utcnow()
-    ):
-        raise _error("no_encontrada", "La historia ya no esta disponible.", 404)
     auth = optional_user(request, session)
     viewer = auth.user if auth else None
-    if not _can_view_story(session, story, viewer):
+    if not _story_available(session, story, viewer):
         raise _error("no_encontrada", "La historia ya no esta disponible.", 404)
     poster = str(story.poster_url or "")
     path = uploads.story_media_path(poster, owner_id=story.user_id)
@@ -2919,12 +3219,7 @@ def story_poster(
 
 def _story_for_reaction(story_id: int, auth: Auth, session: Session) -> Story:
     story = session.get(Story, int(story_id))
-    if (
-        story is None
-        or story.deleted_at is not None
-        or _aware(story.expires_at) <= _utcnow()
-        or not _can_view_story(session, story, auth.user)
-    ):
+    if not _story_available(session, story, auth.user):
         raise _error("no_encontrada", "La historia ya no esta disponible.", 404)
     return story
 
@@ -3144,6 +3439,19 @@ def profile(
                     Story.expires_at > _utcnow(),
                 ).order_by(Story.created_at.desc()).limit(20)
             ).scalars()
+        ],
+        "highlights": [] if restricted else [
+            card
+            for highlight in session.execute(
+                select(StoryHighlight)
+                .where(
+                    StoryHighlight.user_id == person.id,
+                    StoryHighlight.deleted_at.is_(None),
+                )
+                .order_by(StoryHighlight.created_at.desc())
+                .limit(30)
+            ).scalars()
+            if (card := _story_highlight_card(session, highlight, viewer))["stories"]
         ],
         "stats": social_feed.counts_for_user(session, person.id),
         "activity": ranks.activity_for_user(session, person.id),

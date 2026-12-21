@@ -16,6 +16,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_DIR))
 
 from app import db as db_module  # noqa: E402
+from app.config import settings  # noqa: E402
 from app.story_lifecycle import purge_expired_stories, purge_orphan_story_media  # noqa: E402
 
 
@@ -26,7 +27,11 @@ def main() -> int:
     args = parser.parse_args()
     session = db_module.SessionLocal()
     try:
-        expired = purge_expired_stories(session, dry_run=args.dry_run)
+        expired = purge_expired_stories(
+            session,
+            dry_run=args.dry_run,
+            retention_days=settings.story_archive_days,
+        )
         orphans = purge_orphan_story_media(
             session, dry_run=args.dry_run, min_age_seconds=args.orphan_min_age
         )

@@ -1592,7 +1592,7 @@ def test_private_stories_are_only_visible_to_owner_and_followers(client):
     assert follower_delete.status_code == 403, follower_delete.text
 
 
-def test_expired_stories_are_not_active_or_viewable(client, session):
+def test_expired_stories_leave_feed_but_owner_keeps_archive(client, session):
     author = _register(client, "expired-story@example.com", "Expirado")
     story = client.post(
         "/api/v2/stories",
@@ -1609,11 +1609,18 @@ def test_expired_stories_are_not_active_or_viewable(client, session):
 
     active = client.get("/api/v2/stories").json()["items"]
     assert all(item["id"] != story_id for item in active)
+    archive = client.get("/api/v2/stories/archive")
+    assert archive.status_code == 200, archive.text
+    assert any(item["id"] == story_id and item["expired"] for item in archive.json()["items"])
     viewed = client.post(
         f"/api/v2/stories/{story_id}/view",
         headers=_headers(author["csrf"]),
     )
-    assert viewed.status_code == 404, viewed.text
+    assert viewed.status_code == 200, viewed.text
+
+    client.cookies.clear()
+    outsider = client.post(f"/api/v2/stories/{story_id}/view")
+    assert outsider.status_code in (401, 403, 404), outsider.text
 
 
 def test_public_profile_stories_are_visible_to_guests_and_other_users(client):
@@ -1676,3 +1683,109 @@ def test_directory_sort_search_pagination_and_privacy(client, session):
     assert len(random_ids) == 3
     assert set(random_ids) == {first["user"]["id"], second["user"]["id"], third["user"]["id"]}
     assert client.get("/api/v2/directory?sort=invalid").status_code == 422
+
+
+def test_story_highlights_keep_expired_story_in_profile_and_viewer(client, session):
+    author = _register(client, "highlight-author@example.com", "Destacada")
+    story = client.post(
+        "/api/v2/stories",
+        json={"body": "Jugada para destacar"},
+        headers=_headers(author["csrf"]),
+    )
+    assert story.status_code == 201, story.text
+    story_id = story.json()["story"]["id"]
+    row = session.get(Story, story_id)
+    row.expires_at = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=1)
+    session.commit()
+
+    created = client.post(
+        "/api/v2/stories/highlights",
+        json={"title": "Mejores jugadas", "story_ids": [story_id]},
+        headers=_headers(author["csrf"]),
+    )
+    assert created.status_code == 201, created.text
+    highlight = created.json()["highlight"]
+    assert highlight["title"] == "Mejores jugadas"
+    assert highlight["stories"][0]["expired"] is True
+
+    public = client.get(f"/api/v2/stories/highlights?user_id={author['user']['id']}")
+    assert public.status_code == 200, public.text
+    assert public.json()["items"][0]["stories"][0]["id"] == story_id
+
+    profile = client.get(f"/api/v2/profiles/{author['user']['id']}").json()
+    assert profile["highlights"][0]["stories"][0]["id"] == story_id
+
+    viewer = _register(client, "highlight-viewer@example.com", "Lector")
+    viewed = client.post(
+        f"/api/v2/stories/{story_id}/view",
+        headers=_headers(viewer["csrf"]),
+    )
+    assert viewed.status_code == 200, viewed.text
+
+    foreign = client.post(
+        "/api/v2/stories/highlights",
+        json={"title": "Ajena", "story_ids": [story_id]},
+        headers=_headers(viewer["csrf"]),
+    )
+    assert foreign.status_code == 422, foreign.text
+
+
+def test_story_viewers_show_follow_relation_only_to_author(client):
+    author = _register(client, "viewers-author@example.com", "Autora")
+    story = client.post(
+        "/api/v2/stories",
+        json={"body": "Historia con vistas"},
+        headers=_headers(author["csrf"]),
+    )
+    assert story.status_code == 201, story.text
+    story_id = story.json()["story"]["id"]
+
+    viewer = _register(client, "viewers-viewer@example.com", "Visitante")
+    seen = client.post(
+        f"/api/v2/stories/{story_id}/view",
+        headers=_headers(viewer["csrf"]),
+    )
+    assert seen.status_code == 200, seen.text
+
+    author = client.post(
+        "/api/v2/auth/login",
+        json={"email": "viewers-author@example.com", "password": "clave-segura-123"},
+    ).json()
+    viewers = client.get(
+        f"/api/v2/stories/{story_id}/viewers",
+        headers=_headers(author["csrf"]),
+    )
+    assert viewers.status_code == 200, viewers.text
+    item = next(entry for entry in viewers.json()["items"] if entry["user"]["id"] == viewer["user"]["id"])
+    assert item["follows_you"] is False
+
+    viewer = client.post(
+        "/api/v2/auth/login",
+        json={"email": "viewers-viewer@example.com", "password": "clave-segura-123"},
+    ).json()
+    followed = client.post(
+        f"/api/v2/profiles/{author['user']['id']}/follow",
+        headers=_headers(viewer["csrf"]),
+    )
+    assert followed.status_code == 200, followed.text
+
+    author = client.post(
+        "/api/v2/auth/login",
+        json={"email": "viewers-author@example.com", "password": "clave-segura-123"},
+    ).json()
+    viewers = client.get(
+        f"/api/v2/stories/{story_id}/viewers",
+        headers=_headers(author["csrf"]),
+    )
+    item = next(entry for entry in viewers.json()["items"] if entry["user"]["id"] == viewer["user"]["id"])
+    assert item["follows_you"] is True
+
+    viewer = client.post(
+        "/api/v2/auth/login",
+        json={"email": "viewers-viewer@example.com", "password": "clave-segura-123"},
+    ).json()
+    denied = client.get(
+        f"/api/v2/stories/{story_id}/viewers",
+        headers=_headers(viewer["csrf"]),
+    )
+    assert denied.status_code == 403, denied.text

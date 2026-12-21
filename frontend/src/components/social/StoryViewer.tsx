@@ -3,11 +3,12 @@ import {
   useEffect,
   useRef,
   useState,
+  type FormEvent,
   type PointerEvent as ReactPointerEvent,
   type TouchEvent as ReactTouchEvent
 } from "react";
 import { createPortal } from "react-dom";
-import { api, avatarFor, relative, type Story } from "../../lib/api";
+import { api, avatarFor, relative, type Story, type StoryViewerEntry } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { GriidAvatar } from "../../design-system";
 import { Icon } from "../foundation/Icon";
@@ -75,9 +76,19 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
   const [reactionCount, setReactionCount] = useState(
     Number(current?.reactions?.heart ?? 0)
   );
+  const [replyText, setReplyText] = useState("");
+  const [replyState, setReplyState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [replyError, setReplyError] = useState("");
+  const [viewersOpen, setViewersOpen] = useState(false);
+  const [viewersState, setViewersState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [viewers, setViewers] = useState<StoryViewerEntry[]>([]);
+  const replyInputRef = useRef<HTMLInputElement>(null);
+  const isOwner = Boolean(user && current && current.author.id === user.id);
+  const canReply = Boolean(user && current && current.author.id !== user.id);
+  const viewCount = Number(current?.viewers_count ?? current?.views ?? 0);
 
   const markViewed = useCallback(() => {
-    if (!current || !user || current.viewed || viewedRef.current.has(current.id)) return;
+    if (!current || !user || current.author.id === user.id || current.viewed || viewedRef.current.has(current.id)) return;
     viewedRef.current.add(current.id);
     void api.viewStory(current.id)
       .then(() => onViewed?.({ ...current, viewed: true }))
@@ -92,6 +103,48 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
     setReaction(current?.my_reaction ?? null);
     setReactionCount(Number(current?.reactions?.heart ?? 0));
   }, [current?.id, current?.my_reaction, current?.reactions?.heart]);
+
+  useEffect(() => {
+    setReplyText("");
+    setReplyState("idle");
+    setReplyError("");
+    setViewersOpen(false);
+    setViewers([]);
+    setViewersState("idle");
+  }, [current?.id]);
+
+  const openViewers = () => {
+    if (!current || !isOwner) return;
+    setViewersOpen(true);
+    setViewersState("loading");
+    void api.storyViewers(current.id)
+      .then((result) => {
+        setViewers(result.items);
+        setViewersState("ready");
+      })
+      .catch(() => setViewersState("error"));
+  };
+
+  const submitReply = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!current || !user || !canReply || replyState === "sending") return;
+    const text = replyText.trim();
+    if (!text) return;
+    setPaused(true);
+    setReplyState("sending");
+    setReplyError("");
+    void api.startConversation(current.author.id)
+      .then((result) => api.sendMessage(result.conversation.id, `En respuesta a tu historia: ${text}`))
+      .then(() => {
+        setReplyText("");
+        setReplyState("sent");
+        window.setTimeout(() => setReplyState("idle"), 2200);
+      })
+      .catch((reason) => {
+        setReplyState("error");
+        setReplyError(reason instanceof Error ? reason.message : "No se pudo enviar la respuesta.");
+      });
+  };
 
   const toggleReaction = () => {
     if (!current || !user) return;
@@ -182,20 +235,24 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
   if (!current) return null;
 
   const pauseOnPress = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if ((event.target as Element | null)?.closest("button, a")) return;
+    if (isStoryViewerInteractiveTarget(event.target)) return;
     musicPlayback.unmute();
     setPaused(true);
   };
 
-  const resumeOnRelease = () => setPaused(false);
+  const resumeOnRelease = () => {
+    if (isStoryViewerInteractiveTarget(document.activeElement)) return;
+    setPaused(false);
+  };
 
   const onTouchStart = (event: ReactTouchEvent<HTMLDivElement>) => {
-    if ((event.target as Element | null)?.closest("button, a")) return;
+    if (isStoryViewerInteractiveTarget(event.target)) return;
     const touch = event.touches[0];
     touchStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
   };
 
   const onTouchEnd = (event: ReactTouchEvent<HTMLDivElement>) => {
+    if (isStoryViewerInteractiveTarget(event.target)) return;
     const start = touchStart.current;
     touchStart.current = null;
     const touch = event.changedTouches[0];
@@ -263,6 +320,18 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
             <span>{relative(current.created_at)}</span>
           </div>
           <span className={styles.counter} aria-label={`Historia ${index + 1} de ${stories.length}`}>{index + 1} / {stories.length}</span>
+          {isOwner ? (
+            <button
+              type="button"
+              className={styles.viewersButton}
+              onClick={openViewers}
+              aria-label={`Ver quién vio esta historia (${viewCount})`}
+              data-testid="story-viewers-button"
+            >
+              <Icon name="visibility" size={16} />
+              <span>{viewersState === "ready" ? viewers.length : viewCount}</span>
+            </button>
+          ) : null}
           {paused ? <span className={styles.paused}>Pausa</span> : null}
           <button ref={closeButtonRef} type="button" className={styles.close} onClick={onClose} aria-label="Cerrar historia">
             <Icon name="close" size={21} />
@@ -339,9 +408,41 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
           </div>
         ) : null}
 
+        {canReply ? (
+          <form className={styles.replyDock} onSubmit={submitReply} data-testid="story-reply-form">
+            <input
+              ref={replyInputRef}
+              className={styles.replyInput}
+              value={replyText}
+              onChange={(event) => {
+                setReplyText(event.target.value);
+                setReplyState("idle");
+                setReplyError("");
+              }}
+              onFocus={() => setPaused(true)}
+              onBlur={() => setPaused(false)}
+              placeholder={`Responder a ${current.author.display_name}...`}
+              aria-label={`Responder a ${current.author.display_name}`}
+              maxLength={500}
+              autoComplete="off"
+            />
+            <button
+              type="submit"
+              className={styles.replySend}
+              disabled={!replyText.trim() || replyState === "sending"}
+              aria-label="Enviar respuesta"
+              data-testid="story-reply-send"
+            >
+              <Icon name={replyState === "sending" ? "progress_activity" : replyState === "sent" ? "check" : "send"} size={18} />
+            </button>
+            {replyState === "sent" ? <span className={styles.replyStatus}>Enviado</span> : null}
+            {replyState === "error" ? <span className={styles.replyError} role="alert">{replyError}</span> : null}
+          </form>
+        ) : null}
+
         <button
           type="button"
-          className={`${styles.reactionDock} ${reaction ? styles.reactionActive : ""}`.trim()}
+          className={`${styles.reactionDock} ${canReply ? styles.reactionDockRaised : ""} ${reaction ? styles.reactionActive : ""}`.trim()}
           onClick={toggleReaction}
           aria-label={reaction ? "Quitar reacción" : "Reaccionar con corazón"}
           aria-pressed={Boolean(reaction)}
@@ -350,6 +451,68 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
           <Icon name="favorite" size={19} />
           <span>{reactionCount || "Me gusta"}</span>
         </button>
+
+        {viewersOpen ? (
+          <div className={styles.viewersOverlay} role="presentation" onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setViewersOpen(false);
+          }}>
+            <section className={styles.viewersSheet} role="dialog" aria-modal="true" aria-label="Personas que vieron esta historia" data-testid="story-viewers-sheet">
+              <header className={styles.viewersHead}>
+                <div>
+                  <strong>Vistas de la historia</strong>
+                  <small>{viewersState === "ready" ? `${viewers.length} ${viewers.length === 1 ? "persona" : "personas"}` : "Cargando..."}</small>
+                </div>
+                <button type="button" className={styles.viewersClose} onClick={() => setViewersOpen(false)} aria-label="Cerrar vistas">
+                  <Icon name="close" size={18} />
+                </button>
+              </header>
+              {viewersState === "loading" ? <p className={styles.viewersNote}>Cargando vistas...</p> : null}
+              {viewersState === "error" ? <p className={styles.replyError} role="alert">No se pudieron cargar las vistas.</p> : null}
+              {viewersState === "ready" && !viewers.length ? (
+                <p className={styles.viewersNote}>Todavía nadie vio esta historia.</p>
+              ) : null}
+              {viewers.length ? (
+                <ul className={styles.viewersList}>
+                  {viewers.map((entry) => (
+                    <li key={entry.user.id} className={styles.viewerRow}>
+                      <GriidAvatar
+                        src={avatarFor(entry.user)}
+                        alt={`Avatar de ${entry.user.display_name}`}
+                        size={38}
+                        ring={entry.user.is_verified ? "gold" : "muted"}
+                        online={entry.user.is_online}
+                        profileId={entry.user.id}
+                        frame={entry.user.frame}
+                      />
+                      <div className={styles.viewerCopy}>
+                        <strong>{entry.user.display_name}</strong>
+                        <small>
+                          {entry.follows_you ? "Te sigue" : "No te sigue"}
+                          {entry.viewed_at ? ` · ${relative(entry.viewed_at)}` : ""}
+                        </small>
+                      </div>
+                      {!entry.you_follow ? (
+                        <button
+                          type="button"
+                          className={styles.viewerFollow}
+                          onClick={() => {
+                            void api.follow(entry.user.id).then(() => {
+                              setViewers((currentViewers) => currentViewers.map((item) => (
+                                item.user.id === entry.user.id ? { ...item, you_follow: true } : item
+                              )));
+                            }).catch(() => undefined);
+                          }}
+                        >
+                          Seguir
+                        </button>
+                      ) : <span className={styles.viewerFollowing}>Siguiendo</span>}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+          </div>
+        ) : null}
 
         <button
           type="button"

@@ -113,6 +113,12 @@ class Settings:
         ).strip()
     )
 
+    #: Dias que una historia caducada se conserva para el archivo y las
+    #: destacadas antes de que la purga pueda borrarla. 0 purga al caducar.
+    story_archive_days: int = field(
+        default_factory=lambda: _env_int("LIKES999_STORY_ARCHIVE_DAYS", 30)
+    )
+
     #: Directorio privado de archivos de herramientas de la comunidad. Si esta
     #: vacio se deriva como hermano de ``uploads_dir``. Nunca se sirve como
     #: estatico: las descargas pasan por la API con cuota y contador.

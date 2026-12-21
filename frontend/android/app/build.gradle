@@ -13,7 +13,7 @@ android {
     namespace "online.griid.app"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "online.griid.app"
+        applicationId "online.griid.galaxy"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode appVersion.getProperty("versionCode").toInteger()

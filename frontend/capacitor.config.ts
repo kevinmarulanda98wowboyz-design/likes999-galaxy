@@ -10,7 +10,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 const serverUrl = process.env.LIKES999_CAP_SERVER;
 
 const config: CapacitorConfig = {
-  appId: "online.griid.app",
+  appId: "online.griid.galaxy",
   appName: "GRIID",
   webDir: "dist",
   android: {

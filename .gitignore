@@ -83,3 +83,6 @@ frontend/dist/
 
 # Enlace local al cache de dependencias (no versionar)
 frontend/node_modules
+
+# APK release artifacts
+frontend/releases/

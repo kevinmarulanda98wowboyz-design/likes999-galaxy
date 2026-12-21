@@ -10,8 +10,8 @@ import type { CapacitorConfig } from "@capacitor/cli";
 const serverUrl = process.env.LIKES999_CAP_SERVER;
 
 const config: CapacitorConfig = {
-  appId: "online.griid.storiestest",
-  appName: "GRIID Stories Test",
+  appId: "online.griid.app",
+  appName: "GRIID",
   webDir: "dist",
   android: {
     allowMixedContent: false,

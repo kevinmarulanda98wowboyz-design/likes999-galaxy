@@ -33,7 +33,8 @@
     "test:contrast": "node --experimental-strip-types --test scripts/test-contrast.mjs",
     "test:blurhash": "node --experimental-strip-types --test scripts/test-blurhash.mjs",
     "test:profile": "node --experimental-strip-types --test scripts/test-profile.mjs",
-    "test:boost": "node --experimental-strip-types --test scripts/test-boost.mjs"
+    "test:boost": "node --experimental-strip-types --test scripts/test-boost.mjs",
+    "release:android": "node scripts/release-android.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.4",

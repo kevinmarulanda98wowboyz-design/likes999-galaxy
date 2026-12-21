@@ -1,14 +1,17 @@
 apply plugin: 'com.android.application'
 
+def appVersion = new Properties()
+file("../../version.properties").withInputStream { appVersion.load(it) }
+
 android {
-    namespace "online.griid.storiestest"
+    namespace "online.griid.app"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "online.griid.storiestest"
+        applicationId "online.griid.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "0.1.0"
+        versionCode appVersion.getProperty("versionCode").toInteger()
+        versionName appVersion.getProperty("versionName")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

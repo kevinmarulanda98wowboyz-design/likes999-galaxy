@@ -8,6 +8,7 @@ byte-for-byte under their original handlers.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI
@@ -20,6 +21,10 @@ _HERE = Path(__file__).resolve()
 ROOT = _HERE.parents[1] if (_HERE.parents[1] / "frontend" / "dist").exists() else _HERE.parents[2]
 DIST = ROOT / "frontend" / "dist"
 ASSETS = DIST / "assets"
+#: APK y manifiesto de actualización. En produccion el volumen /data es
+#: persistente; en desarrollo se acepta ``frontend/releases``.
+DOWNLOADS = Path(os.environ.get("LIKES999_APP_DOWNLOADS_DIR", "/data/downloads"))
+DEV_RELEASES = ROOT / "frontend" / "releases"
 
 #: Hash del script inline de `frontend/index.html` que fija el tema antes de
 #: hidratar. Sin el hash, `script-src 'self'` bloquea el arranque del tema.
@@ -102,6 +107,38 @@ def v2_service_worker() -> Response:
 )
 def v2_manifest() -> Response:
     return _root_file("manifest.webmanifest", "application/manifest+json")
+
+
+def _release_file(name: str) -> Path | None:
+    for directory in (DOWNLOADS, DEV_RELEASES):
+        path = directory / name
+        if path.is_file():
+            return path
+    return None
+
+
+@router.api_route("/v2/app-update.json", methods=["GET", "HEAD"], include_in_schema=False)
+def v2_app_update() -> Response:
+    path = _release_file("app-update.json")
+    if path is None:
+        return Response(status_code=404)
+    response = FileResponse(path, media_type="application/json")
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@router.api_route("/v2/downloads/griid.apk", methods=["GET", "HEAD"], include_in_schema=False)
+def v2_apk() -> Response:
+    path = _release_file("griid.apk")
+    if path is None:
+        return Response(status_code=404)
+    response = FileResponse(
+        path,
+        media_type="application/vnd.android.package-archive",
+        filename="griid.apk",
+    )
+    response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 @router.api_route("/v2/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)

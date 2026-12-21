@@ -1,0 +1,88 @@
+.banner {
+  position: fixed;
+  z-index: 200;
+  top: calc(var(--safe-t) + 10px);
+  right: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 12px 14px;
+  border: 1px solid rgba(232, 176, 75, 0.55);
+  border-radius: 14px;
+  background: rgba(18, 20, 23, 0.96);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.38);
+  color: var(--griid-on-surface);
+  backdrop-filter: blur(14px);
+}
+
+.copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.copy strong {
+  font-family: var(--griid-font-head);
+  font-size: 13px;
+}
+
+.copy span {
+  color: var(--griid-on-surface-variant);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.copy .error {
+  color: var(--griid-error);
+}
+
+.actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.install,
+.dismiss {
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.install {
+  padding: 9px 12px;
+  background: var(--griid-primary);
+  color: var(--griid-on-primary);
+}
+
+.install:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.dismiss {
+  padding: 8px 4px;
+  background: transparent;
+  color: var(--griid-on-surface-variant);
+}
+
+@media (max-width: 560px) {
+  .banner {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

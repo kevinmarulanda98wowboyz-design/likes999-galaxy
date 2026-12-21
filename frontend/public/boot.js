@@ -12,5 +12,5 @@
     if (document.documentElement.dataset.ready !== "true") {
       showBootError("La app está tardando. Actualiza Android System WebView o reinstala GRIID.");
     }
-  }, 12000);
+  }, 20000);
 })();

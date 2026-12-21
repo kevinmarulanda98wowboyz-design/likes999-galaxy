@@ -215,7 +215,12 @@ app = FastAPI(
 # repetitivo y viaja en cada navegacion; comprimirlo recorta el peso de forma
 # notable sin tocar el contenido. El umbral deja intactas las respuestas
 # diminutas (cabeceras, redirecciones) donde el coste supera al ahorro.
-app.add_middleware(GZipMiddleware, minimum_size=1024)
+#
+# El HTML de /v2 se queda sin comprimir a proposito: Capacitor lo descarga con
+# HttpURLConnection para inyectar el bridge y no descomprime gzip, asi que el
+# WebView recibe bytes comprimidos y se queda en negro. Los assets grandes
+# siguen comprimidos.
+app.add_middleware(GZipMiddleware, minimum_size=100_000)
 
 # M63: webhooks B2B. Montado aparte; las rutas exigen clave de API.
 app.include_router(webhook_router)

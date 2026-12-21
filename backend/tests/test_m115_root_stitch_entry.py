@@ -102,6 +102,20 @@ class TestV2StaysTheOnlyMount:
         assert "frame-ancestors 'none'" in csp
         assert r.headers["cache-control"] == "no-store"
 
+    def test_the_shell_is_not_gzip_for_the_capacitor_proxy(self, client):
+        r = client.get(
+            "/v2",
+            headers={
+                "Accept-Encoding": "gzip, deflate",
+                "User-Agent": (
+                    "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 "
+                    "(KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36"
+                ),
+            },
+        )
+        assert r.status_code == 200
+        assert "content-encoding" not in r.headers
+
     def test_the_service_worker_is_served_as_javascript(self, client):
         r = client.get("/v2/sw.js")
         assert r.status_code == 200

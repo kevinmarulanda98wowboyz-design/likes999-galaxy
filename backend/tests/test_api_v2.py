@@ -1789,3 +1789,33 @@ def test_story_viewers_show_follow_relation_only_to_author(client):
         headers=_headers(viewer["csrf"]),
     )
     assert denied.status_code == 403, denied.text
+
+
+def test_app_config_is_public_and_operator_can_change_it(client, monkeypatch, tmp_path):
+    monkeypatch.setenv("LIKES999_APP_CONFIG_PATH", str(tmp_path / "app-config.json"))
+
+    public = client.get("/api/v2/app-config")
+    assert public.status_code == 200, public.text
+    assert public.headers["cache-control"].startswith("public")
+    config = public.json()
+    assert config["copy"]["brand.tagline"] == "TU COMUNIDAD FREE FIRE"
+
+    admin = client.post(
+        "/api/v2/admin/login",
+        json={"username": "admin", "password": "test-admin-password"},
+    )
+    assert admin.status_code == 200, admin.text
+    csrf = admin.json()["csrf"]
+
+    config.pop("updated_at", None)
+    config["copy"]["brand.tagline"] = "TU COMUNIDAD GRIID"
+    config["announcement"] = {"enabled": True, "message": "Temporada nueva", "tone": "success", "href": ""}
+    saved = client.put("/api/v2/admin/app-config", json=config, headers=_headers(csrf))
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["config"]["copy"]["brand.tagline"] == "TU COMUNIDAD GRIID"
+
+    assert client.get("/api/v2/app-config").json()["copy"]["brand.tagline"] == "TU COMUNIDAD GRIID"
+
+    forged = dict(config, unexpected=True)
+    refused = client.put("/api/v2/admin/app-config", json=forged, headers=_headers(csrf))
+    assert refused.status_code == 422

@@ -574,3 +574,41 @@
     min-width: 0;
   }
 }
+
+.configHint {
+  margin: 0 0 12px;
+  color: var(--griid-on-surface-variant);
+  font-size: var(--griid-fs-body-sm);
+  line-height: 1.5;
+}
+
+.configEditor {
+  width: 100%;
+  min-height: 360px;
+  padding: 14px;
+  border: 1px solid var(--griid-outline-variant, rgba(255, 255, 255, .14));
+  border-radius: var(--griid-radius-sm);
+  background: var(--griid-surface-low);
+  color: var(--griid-on-surface);
+  font-family: var(--griid-font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.configActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.configMessage,
+.configError {
+  margin: 10px 0 0;
+  font-size: var(--griid-fs-body-sm);
+}
+
+.configMessage { color: var(--griid-success); }
+.configError { color: var(--griid-error); }

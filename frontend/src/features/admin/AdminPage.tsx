@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, setCsrf, type User } from "../../lib/api";
+import { useRemoteConfig, type RemoteConfig } from "../../lib/remoteConfig";
 import { AppShell } from "../../components/navigation/AppShell";
 import { ADMIN_NAV, type AdminSection } from "../../components/navigation/navigation";
 import { Avatar } from "../../components/brand/Avatar";
@@ -426,6 +427,87 @@ function ReportsTable({
   );
 }
 
+function RemoteConfigPanel({ canWrite }: { canWrite: boolean }) {
+  const { refresh } = useRemoteConfig();
+  const [text, setText] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const load = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const data = await api.adminAppConfig();
+      const { updated_at: _updatedAt, ...editable } = data.config;
+      setText(JSON.stringify(editable, null, 2));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No se pudo cargar la configuración remota.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const save = async () => {
+    if (!canWrite) return;
+    setSaving(true);
+    setError("");
+    setMessage("");
+    try {
+      const parsed = JSON.parse(text) as RemoteConfig;
+      const data = await api.adminSaveAppConfig(parsed);
+      const { updated_at: _updatedAt, ...editable } = data.config;
+      setText(JSON.stringify(editable, null, 2));
+      setMessage("Guardado. Los clientes lo reciben al volver a la app o al recargar.");
+      await refresh();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No se pudo guardar la configuración.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className={styles.panel} aria-labelledby="admin-config-title">
+      <div className={styles.panelHead}>
+        <div>
+          <span className={styles.eyebrow}>Contenido</span>
+          <h2 id="admin-config-title">Configuración remota</h2>
+        </div>
+        <Badge tone="neutral">JSON</Badge>
+      </div>
+      <p className={styles.configHint}>
+        Cambia textos, anuncios, colores y funciones sin desplegar ni publicar un APK.
+        Los cambios se aplican al recargar o al volver a abrir la app.
+      </p>
+      {loading ? <Skeleton width="100%" height={260} /> : (
+        <>
+          <textarea
+            className={styles.configEditor}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            spellCheck={false}
+            aria-label="Configuración remota en JSON"
+          />
+          <div className={styles.configActions}>
+            <Button variant="secondary" size="sm" onClick={() => void load()} disabled={saving}>Recargar</Button>
+            <Button size="sm" onClick={() => void save()} disabled={!canWrite || saving}>
+              {saving ? "Guardando…" : "Guardar cambios"}
+            </Button>
+          </div>
+        </>
+      )}
+      {message ? <p className={styles.configMessage} role="status">{message}</p> : null}
+      {error ? <p className={styles.configError} role="alert">{error}</p> : null}
+    </section>
+  );
+}
+
 export function AdminPage() {
   const [checking, setChecking] = useState(true);
   const [adminCsrf, setAdminCsrf] = useState("");
@@ -476,6 +558,8 @@ export function AdminPage() {
         setUsers((await api.adminUsers(query)).items);
       } else if (tab === "reports") {
         setReports((await api.adminReports()).items as ReportRow[]);
+      } else if (tab === "config") {
+        // RemoteConfigPanel loads its own JSON.
       } else {
         setAudit((await api.adminAudit()).items as AuditRow[]);
       }
@@ -618,6 +702,8 @@ export function AdminPage() {
             <AuditTable rows={audit} loading={loading} error={error} onRetry={() => void load()} />
           </section>
         ) : null}
+
+        {tab === "config" ? <RemoteConfigPanel canWrite={canWrite} /> : null}
       </div>
     </AppShell>
   );

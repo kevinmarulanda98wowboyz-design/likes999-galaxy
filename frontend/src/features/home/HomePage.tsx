@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, asset, avatarFor, postMediaFor, relative, type Post, type Story, type Tournament } from "../../lib/api";
 import { useSession } from "../../lib/session";
+import { useRemoteConfig } from "../../lib/remoteConfig";
 import { uniqueById } from "../../lib/collections";
 import { prefetchRoute } from "../../lib/prefetch";
 import { TOURNAMENTS_ENABLED } from "../../lib/features";
@@ -64,12 +65,13 @@ function eventMode(event: Tournament): string {
 }
 
 function StatusRow({ balance, canOpenWallet }: { balance: number | null; canOpenWallet: boolean }) {
+  const { copy } = useRemoteConfig();
   const value = balance == null ? "— G" : `${balance.toLocaleString("es-CO")} G`;
   return (
     <div className={styles.statusRow}>
       <div className={styles.statusLeft}>
         <span className={styles.pulse} aria-hidden="true" />
-        <span className={styles.statusLabel}>Temporada 38 • Activa</span>
+        <span className={styles.statusLabel}>{copy("home.season", "Temporada 38 • Activa")}</span>
       </div>
       <Link
         to={canOpenWallet ? "/wallet" : "/entrar?next=%2Fwallet"}
@@ -377,12 +379,14 @@ function HomeSkeleton() {
 
 export function HomePage() {
   const { user, loading: sessionLoading } = useSession();
+  const { feature } = useRemoteConfig();
+  const tournamentsEnabled = TOURNAMENTS_ENABLED && feature("tournaments", true);
   const { data, isLoading, isError, error, refetch } = useHomeQuery();
   const [refreshing, setRefreshing] = useState(false);
   const tournamentsQuery = useQuery({
     queryKey: ["tournaments", "home"],
     queryFn: () => api.tournaments(),
-    enabled: TOURNAMENTS_ENABLED,
+    enabled: tournamentsEnabled,
     staleTime: 60_000,
     retry: 1
   });
@@ -616,7 +620,7 @@ export function HomePage() {
 
             <BattleCommunityBanner />
 
-            {TOURNAMENTS_ENABLED ? (
+            {tournamentsEnabled ? (
               tournamentsQuery.isLoading ? (
                 <GriidSkeleton width="100%" height={208} />
               ) : event ? (

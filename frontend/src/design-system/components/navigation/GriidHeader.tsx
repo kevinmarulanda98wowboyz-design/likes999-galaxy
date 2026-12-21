@@ -3,6 +3,7 @@ import { Icon } from "../../../components/foundation/Icon";
 import { IconBell } from "../../../components/foundation/IconBell";
 import { IconMessage } from "../../../components/foundation/IconMessage";
 import { asset } from "../../../lib/api";
+import { useRemoteConfig } from "../../../lib/remoteConfig";
 import styles from "./navigation.module.css";
 
 export type GriidHeaderVariant = "hub" | "stack";
@@ -53,6 +54,7 @@ export function GriidHeader({
   actions,
   className = ""
 }: GriidHeaderProps) {
+  const { copy } = useRemoteConfig();
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [history, setHistory] = useState<string[]>(() => {
@@ -110,7 +112,7 @@ export function GriidHeader({
         <span className={styles.wordmark}>
           GRIID.<span className={styles.wordmarkOnline}>ONLINE</span>
         </span>
-        <span className={styles.tagline}>TU COMUNIDAD FREE FIRE</span>
+        <span className={styles.tagline}>{copy("brand.tagline", "TU COMUNIDAD FREE FIRE")}</span>
       </span>
     </button>
   );

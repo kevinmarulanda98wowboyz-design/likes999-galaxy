@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { asset } from "../../lib/api";
 import { useSession } from "../../lib/session";
+import { useRemoteConfig } from "../../lib/remoteConfig";
 import { Avatar } from "../brand/Avatar";
 import { Icon } from "../foundation/Icon";
 import { GriidAppShell } from "../../design-system/components/navigation/GriidAppShell";
@@ -29,17 +30,19 @@ function NavLinkItem({
   onNavigate?: () => void;
   showBadge?: number;
 }) {
+  const { copy } = useRemoteConfig();
   const active = isNavActive(pathname, item, user);
+  const label = copy(`nav.${item.profile ? "perfil" : item.to.replace(/^\//, "") || "inicio"}`, item.label);
   return (
     <Link
       to={navPath(item, user)}
       className={`${styles.navItem} ${active ? styles.navItemActive : ""}`.trim()}
       aria-current={active ? "page" : undefined}
-      title={item.label}
+      title={label}
       onClick={onNavigate}
     >
       <Icon name={item.icon} size={22} filled={active} />
-      <span className={styles.navText}>{item.label}</span>
+      <span className={styles.navText}>{label}</span>
       {showBadge ? <span className={styles.navBadge}>{showBadge > 9 ? "9+" : showBadge}</span> : null}
     </Link>
   );
@@ -54,20 +57,22 @@ function MobileNavItem({
   user: ReturnType<typeof useSession>["user"];
   pathname: string;
 }) {
+  const { copy } = useRemoteConfig();
   const active = isNavActive(pathname, item, user);
+  const label = copy(`nav.${item.profile ? "perfil" : item.to.replace(/^\//, "") || "inicio"}`, item.label);
   return (
     <Link
       to={navPath(item, user)}
       className={`${styles.mobileItem} ${active ? styles.mobileActive : ""}`.trim()}
       aria-current={active ? "page" : undefined}
-      aria-label={item.label}
+      aria-label={label}
     >
       {item.profile && user ? (
         <Avatar user={user} size={24} ring="plain" alt="" fit="cover" />
       ) : (
         <Icon name={item.icon} size={24} filled={active} />
       )}
-      <span>{item.label}</span>
+      <span>{label}</span>
       <span className={styles.mobileIndicator} aria-hidden="true" />
     </Link>
   );
@@ -115,6 +120,7 @@ export function AppShell({
   chrome?: "legacy" | "griid";
 }) {
   const { user, unread } = useSession();
+  const { copy } = useRemoteConfig();
   const { pathname } = useLocation();
   const isAdmin = variant === "admin";
 
@@ -133,7 +139,7 @@ export function AppShell({
           <img src={asset("griid-mark.png?v=20261213c")} alt="" />
           <span>
             <strong>GRIID.<span className={styles.railBrandOnline}>online</span></strong>
-            <small>Tu comunidad Free Fire</small>
+            <small>{copy("brand.tagline", "Tu comunidad Free Fire")}</small>
           </span>
         </Link>
 

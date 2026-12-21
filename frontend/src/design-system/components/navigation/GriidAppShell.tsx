@@ -2,6 +2,7 @@ import { startTransition, useEffect, useRef, useState, type ReactNode } from "re
 import { useLocation, useNavigate } from "react-router-dom";
 import { avatarFor } from "../../../lib/api";
 import { useSession } from "../../../lib/session";
+import { RemoteAnnouncementBanner, useRemoteConfig } from "../../../lib/remoteConfig";
 import { prefetchRoute } from "../../../lib/prefetch";
 import { useBack } from "../../../lib/useBack";
 import { Icon } from "../../../components/foundation/Icon";
@@ -53,6 +54,7 @@ export function GriidAppShell({
   const location = useLocation();
   const goBack = useBack("/");
   const { user, unread, unreadMessages } = useSession();
+  const { copy } = useRemoteConfig();
   const current = active ?? activeFromPath(location.pathname);
   const navHidden = useSmartBottomNav(location.pathname);
   const avatarSrc = user ? avatarFor(user) : undefined;
@@ -137,6 +139,7 @@ export function GriidAppShell({
           <button type="button" onClick={() => window.location.reload()}>Reintentar</button>
         </div>
       ) : null}
+      <RemoteAnnouncementBanner />
       {header}
       <div className={`${styles.body} ${!showBottomNav ? styles.bodyNoRail : ""} ${immersive ? styles.bodyImmersive : ""}`.trim()}>
         {showBottomNav ? (
@@ -153,7 +156,7 @@ export function GriidAppShell({
                 aria-current={current === item.id ? "page" : undefined}
               >
                 <Icon name={item.icon} size={22} filled={current === item.id} />
-                <span>{item.label}</span>
+                <span>{copy(`nav.${item.id}`, item.label)}</span>
               </button>
             ))}
           </aside>

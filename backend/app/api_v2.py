@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from typing import Iterator
 from urllib.parse import quote, urlparse
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
@@ -33,7 +33,7 @@ from sqlalchemy import BigInteger, and_, cast, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import accounts, ad_rewards, boost, credits, missions, mod_ops, moderation, notifications as notifications_mod, password_reset, referrals
+from . import accounts, ad_rewards, app_config as app_config_mod, boost, credits, missions, mod_ops, moderation, notifications as notifications_mod, password_reset, referrals
 from . import history as history_mod
 from . import operators
 from . import plans, presence, push as push_mod, ranks, reseller, rewarded_ads, social_feed, social_graph, uploads
@@ -1628,6 +1628,18 @@ def session_state(
     }
 
 
+@router.get("/app-config")
+def app_config(response: Response) -> dict:
+    """Configuración remota pública: textos, flags, tema y anuncios.
+
+    Es GET y no toca datos de la cuenta. El cliente la cachea y la vuelve a
+    pedir al recuperar foco; así un cambio operativo no exige desplegar el
+    bundle ni publicar un APK.
+    """
+    response.headers["Cache-Control"] = "public, max-age=30, stale-while-revalidate=120"
+    return app_config_mod.load()
+
+
 @router.get("/presence")
 def presence_heartbeat(auth: Auth = Depends(auth_required), session: Session = Depends(get_session)) -> dict:
     """Latido de presencia. ``optional_user`` ya toca la marca; aqui se confirma.
@@ -1975,6 +1987,36 @@ def admin_login(
         "username": payload.username,
         "role": operators.ROLE_OWNER,
     }
+
+
+@router.get("/admin/app-config")
+def admin_app_config(auth: AdminAuth = Depends(admin_required)) -> dict:
+    return {"config": app_config_mod.load()}
+
+
+@router.put("/admin/app-config")
+def admin_save_app_config(
+    payload: dict = Body(...),
+    auth: AdminAuth = Depends(admin_csrf),
+    session: Session = Depends(get_session),
+) -> dict:
+    try:
+        saved = app_config_mod.save(payload)
+    except ValueError as exc:
+        raise _error("config_invalida", str(exc), 422) from exc
+    except OSError as exc:
+        logger.warning("No se pudo escribir app-config: %s", exc)
+        raise _error("config_no_escribible", "No se pudo guardar la configuración.", 500) from exc
+    _audit(
+        session,
+        actor_id=None,
+        operator_id=auth.operator_id,
+        action="admin.app_config",
+        target_type="config",
+        detail="Configuración remota actualizada.",
+    )
+    session.commit()
+    return {"ok": True, "config": saved}
 
 
 @router.post("/admin/logout")

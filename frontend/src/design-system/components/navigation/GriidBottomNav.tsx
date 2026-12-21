@@ -1,4 +1,5 @@
 import { Icon } from "../../../components/foundation/Icon";
+import { useRemoteConfig } from "../../../lib/remoteConfig";
 import styles from "./navigation.module.css";
 
 export type GriidNavId = "inicio" | "explorar" | "crear" | "comunidad" | "vip";
@@ -37,6 +38,7 @@ export function GriidBottomNav({
   className = "",
   hidden = false
 }: GriidBottomNavProps) {
+  const { copy } = useRemoteConfig();
   return (
     <nav
       className={`${styles.nav} ${hidden ? styles.navHidden : ""} ${className}`.trim()}
@@ -63,6 +65,7 @@ export function GriidBottomNav({
           }
 
           const isActive = active === item.id;
+          const label = copy(`nav.${item.id}`, item.label);
           return (
             <button
               key={item.id}
@@ -71,11 +74,11 @@ export function GriidBottomNav({
               onClick={() => onNavigate?.(item.id)}
               onPointerEnter={() => onPrefetch?.(item.id)}
               onPointerDown={() => onPrefetch?.(item.id)}
-              aria-label={item.id === "vip" ? "VIP y servicios" : item.label}
+              aria-label={item.id === "vip" ? "VIP y servicios" : label}
               aria-current={isActive ? "page" : undefined}
             >
               <Icon name={item.icon} size={24} />
-              <span className={styles.navLabel}>{item.label}</span>
+              <span className={styles.navLabel}>{label}</span>
               <span className={styles.indicator} aria-hidden="true" />
             </button>
           );

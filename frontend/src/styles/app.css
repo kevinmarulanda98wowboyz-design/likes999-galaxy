@@ -1008,3 +1008,32 @@ select:focus-visible,
   justify-content: center;
   text-align: center;
 }
+
+.griid-remote-announcement {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px var(--griid-margin);
+  border-bottom: 1px solid var(--griid-chrome-border);
+  background: color-mix(in srgb, var(--griid-primary) 14%, var(--griid-surface));
+  color: var(--griid-on-surface);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-md);
+  font-weight: 600;
+  text-align: center;
+}
+
+.griid-remote-announcement.is-success {
+  background: color-mix(in srgb, var(--griid-success) 16%, var(--griid-surface));
+}
+
+.griid-remote-announcement.is-warning {
+  background: color-mix(in srgb, var(--griid-warning) 18%, var(--griid-surface));
+}
+
+.griid-remote-announcement a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

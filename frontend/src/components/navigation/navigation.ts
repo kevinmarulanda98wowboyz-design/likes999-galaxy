@@ -25,13 +25,14 @@ export const SECONDARY_NAV: NavItem[] = [
   { to: "/cuenta", label: "Cuenta", icon: "settings", requiresAuth: true }
 ];
 
-export type AdminSection = "overview" | "users" | "reports" | "audit";
+export type AdminSection = "overview" | "users" | "reports" | "audit" | "config";
 
 export const ADMIN_NAV: Array<{ section: AdminSection; label: string; icon: string; group: string }> = [
   { section: "overview", label: "Panel de control", icon: "grid_view", group: "Resumen" },
   { section: "users", label: "Usuarios", icon: "badge", group: "Comunidad" },
   { section: "reports", label: "Moderación", icon: "gavel", group: "Comunidad" },
-  { section: "audit", label: "Auditoría", icon: "manage_history", group: "Control" }
+  { section: "audit", label: "Auditoría", icon: "manage_history", group: "Control" },
+  { section: "config", label: "Contenido remoto", icon: "tune", group: "Control" }
 ];
 
 export function navPath(item: NavItem, user: User | null): string {

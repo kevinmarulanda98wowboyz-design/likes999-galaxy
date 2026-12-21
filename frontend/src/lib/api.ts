@@ -1,3 +1,5 @@
+import type { RemoteConfig } from "./remoteConfig";
+
 export type DirectorySort = "recent" | "oldest" | "newest" | "random";
 
 export type DirectoryPage = {
@@ -1207,6 +1209,7 @@ function json(body: unknown, method = "POST"): RequestInit {
 }
 
 export const api = {
+  appConfig: () => apiRequest<RemoteConfig>("/app-config"),
   session: () => apiRequest<{ authenticated: boolean; user: User | null; csrf: string; unread?: number; unread_messages?: number }>("/session"),
   presence: () => apiRequest<{ ok: boolean; online: boolean; window_seconds: number }>("/presence"),
   accountOptions: () => apiRequest<{ avatars: Array<{key:string;label:string}>; frames: Array<{key:string;label:string;art?:string;requires_verified?:boolean;selectable?:boolean}>; covers: Array<{key:string;label:string}>; countries: Array<{key:string;label:string}>; play_styles: Array<{key:string;label:string}>; main_modes: Array<{key:string;label:string}> }>("/account/options"),
@@ -1630,6 +1633,8 @@ export const api = {
   report: (body: Record<string, unknown>) => apiRequest<{ report_id: number }>("/reports", json(body)),
   adminLogin: (body: { username: string; password: string }) => apiRequest<{ csrf: string; username: string; role?: string; must_change_password?: boolean }>("/admin/login", json(body)),
   adminSession: () => apiRequest<{ authenticated: boolean; csrf: string; username: string; role?: string; must_change_password?: boolean }>("/admin/session"),
+  adminAppConfig: () => apiRequest<{ config: RemoteConfig }>("/admin/app-config"),
+  adminSaveAppConfig: (config: RemoteConfig) => apiRequest<{ ok: boolean; config: RemoteConfig }>("/admin/app-config", json(config, "PUT")),
   adminLogout: () => apiRequest<{ ok: boolean }>("/admin/logout", { method: "POST" }),
   adminMetrics: () => apiRequest<Record<string, number | string | boolean>>("/admin/metrics"),
   adminUsers: (q = "") => apiRequest<{ items: User[] }>(`/admin/users?q=${encodeURIComponent(q)}`),

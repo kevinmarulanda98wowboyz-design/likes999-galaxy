@@ -15,7 +15,7 @@ import { Icon } from "../foundation/Icon";
 import { VerifiedMark } from "../foundation/VerifiedMark";
 import { ProfileTap } from "./ProfileTap";
 import styles from "./StoryViewer.module.css";
-import { isStoryViewerInteractiveTarget } from "./storyViewerKeys";
+import { isStoryViewerInteractiveTarget, storyViewerSwipe } from "./storyViewerKeys";
 import { StoryCanvas } from "../../features/stories/StoryCanvas";
 import { StoryLayerView } from "../../features/stories/StoryLayerView";
 import { normalizeLayers } from "../../features/stories/storyLayers";
@@ -259,12 +259,10 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
     if (!start || !touch) return;
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
-    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) {
-      if (dx < 0) goNext();
-      else goPrevious();
-    } else if (dy > 80 && Math.abs(dy) > Math.abs(dx)) {
-      onClose();
-    }
+    const swipe = storyViewerSwipe(dx, dy);
+    if (swipe === "next") goNext();
+    else if (swipe === "previous") goPrevious();
+    else if (swipe === "close") onClose();
   };
 
   return createPortal(

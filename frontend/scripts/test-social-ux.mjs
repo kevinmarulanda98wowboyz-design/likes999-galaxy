@@ -13,7 +13,7 @@ import { nextNavVisibility } from "../src/design-system/components/navigation/sm
 import { buildThreads, commentPage } from "../src/features/social/commentThreads.ts";
 import { groupStories } from "../src/components/social/storyGroups.ts";
 import { feedTimeLabel } from "../src/components/social/postTime.ts";
-import { isStoryViewerInteractiveTarget } from "../src/components/social/storyViewerKeys.ts";
+import { isStoryViewerInteractiveTarget, storyViewerSwipe } from "../src/components/social/storyViewerKeys.ts";
 import {
   addFiles,
   canAddMore,
@@ -259,6 +259,14 @@ test("story viewer leaves Space to focused controls", () => {
   assert.equal(isStoryViewerInteractiveTarget({ closest: () => ({}) }), true);
   assert.equal(isStoryViewerInteractiveTarget({ closest: () => null }), false);
   assert.equal(isStoryViewerInteractiveTarget(null), false);
+});
+
+test("story viewer dismisses with a vertical swipe in either direction", () => {
+  assert.equal(storyViewerSwipe(0, 120), "close");
+  assert.equal(storyViewerSwipe(0, -120), "close");
+  assert.equal(storyViewerSwipe(-90, 10), "next");
+  assert.equal(storyViewerSwipe(90, 10), "previous");
+  assert.equal(storyViewerSwipe(20, 40), null);
 });
 
 function photo(name) {

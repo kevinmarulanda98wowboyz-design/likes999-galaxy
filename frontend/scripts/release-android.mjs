@@ -57,7 +57,7 @@ const env = {
   LIKES999_BASE: remote ? "/v2/" : "/",
   LIKES999_ROUTER_BASE: remote ? "/v2" : "",
   LIKES999_CAP_SERVER: remote,
-  LIKES999_IIFE: remote ? "" : "1"
+  LIKES999_LEGACY: remote ? "" : "1"
 };
 
 run("npx", ["vite", "build"], env);

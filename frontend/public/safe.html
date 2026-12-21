@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GRIID · Diagnóstico</title>
+<style>
+  body { margin: 0; padding: 16px; background: #070707; color: #ffd76a; font: 13px/1.45 monospace; }
+  h1 { font-size: 16px; margin: 0 0 8px; color: #fff; }
+  p { color: #b9b9b9; margin: 0 0 14px; }
+  pre { margin: 0; white-space: pre-wrap; word-break: break-word; }
+</style>
+</head>
+<body>
+<h1>GRIID · Diagnóstico del WebView</h1>
+<p>Esta página no usa React. Envía una captura de todo el texto.</p>
+<pre id="out">Leyendo…</pre>
+<script>
+(function () {
+  var out = document.getElementById("out");
+  var result = {};
+  var names = [
+    "ResizeObserver", "IntersectionObserver", "MutationObserver",
+    "structuredClone", "AbortController", "AbortSignal", "MessageChannel",
+    "fetch", "XMLHttpRequest", "WebSocket", "Worker", "SharedWorker",
+    "matchMedia", "requestAnimationFrame", "requestIdleCallback",
+    "crypto", "Promise", "Proxy", "Symbol", "Map", "Set", "WeakMap",
+    "Reflect", "Intl", "URL", "URLSearchParams", "Blob", "FormData",
+    "TextEncoder", "TextDecoder", "WebAssembly", "indexedDB",
+    "serviceWorker", "globalThis", "CSS", "queueMicrotask",
+    "Element", "HTMLElement", "HTMLDialogElement", "customElements"
+  ];
+  var i;
+  for (i = 0; i < names.length; i += 1) {
+    result[names[i]] = typeof window[names[i]];
+  }
+  result["navigator.serviceWorker"] = typeof navigator.serviceWorker;
+  result["crypto.subtle"] = window.crypto ? typeof window.crypto.subtle : "no-crypto";
+  result["crypto.randomUUID"] = window.crypto ? typeof window.crypto.randomUUID : "no-crypto";
+  result["document.fonts"] = typeof document.fonts;
+  result["Object.fromEntries"] = typeof Object.fromEntries;
+  result["Object.values"] = typeof Object.values;
+  result["Object.entries"] = typeof Object.entries;
+  result["Array.prototype.flat"] = typeof Array.prototype.flat;
+  result["Array.prototype.flatMap"] = typeof Array.prototype.flatMap;
+  result["Array.prototype.includes"] = typeof Array.prototype.includes;
+  result["String.prototype.replaceAll"] = typeof String.prototype.replaceAll;
+  result["String.prototype.padStart"] = typeof String.prototype.padStart;
+  result["Promise.allSettled"] = typeof Promise.allSettled;
+  result["Promise.prototype.finally"] = typeof Promise.prototype.finally;
+  result["Element.prototype.scrollTo"] = typeof Element.prototype.scrollTo;
+  result["Element.prototype.animate"] = typeof Element.prototype.animate;
+  result["window.scrollTo"] = typeof window.scrollTo;
+  result["navigator.clipboard"] = typeof navigator.clipboard;
+  result["isSecureContext"] = String(window.isSecureContext);
+  result["location.href"] = location.href;
+  result["document.baseURI"] = document.baseURI;
+  result["userAgent"] = navigator.userAgent;
+  result["platform"] = navigator.platform;
+  result["language"] = navigator.language;
+  result["devicePixelRatio"] = String(window.devicePixelRatio);
+  result["screen"] = String(screen.width) + "x" + String(screen.height);
+  result["Capacitor"] = typeof window.Capacitor;
+  if (window.Capacitor) {
+    result["Capacitor.isNativePlatform"] = typeof window.Capacitor.isNativePlatform;
+    result["Capacitor.getPlatform"] = typeof window.Capacitor.getPlatform;
+    result["Capacitor.Plugins"] = typeof window.Capacitor.Plugins;
+    if (window.Capacitor.Plugins) {
+      result["Capacitor.Plugins.keys"] = Object.keys(window.Capacitor.Plugins).join(",");
+    }
+  }
+  try {
+    localStorage.setItem("_griid_test", "1");
+    localStorage.removeItem("_griid_test");
+    result["localStorage"] = "ok";
+  } catch (e) {
+    result["localStorage"] = "ERR:" + (e && e.name ? e.name : String(e));
+  }
+  try {
+    sessionStorage.setItem("_griid_test", "1");
+    sessionStorage.removeItem("_griid_test");
+    result["sessionStorage"] = "ok";
+  } catch (e2) {
+    result["sessionStorage"] = "ERR:" + (e2 && e2.name ? e2.name : String(e2));
+  }
+  try {
+    result["CSS.supports grid"] = String(CSS.supports("display", "grid"));
+  } catch (e3) {
+    result["CSS.supports grid"] = "ERR:" + String(e3);
+  }
+  result["module script"] = "no";
+  result["dynamic import"] = "no";
+  out.textContent = JSON.stringify(result, null, 2);
+})();
+</script>
+<script type="module">
+  window.__griidModule = true;
+  try {
+    import("data:text/javascript,export default 1").then(function () {
+      window.__griidImport = true;
+    }, function () {
+      window.__griidImport = true;
+    });
+  } catch (e) {
+    window.__griidImport = false;
+  }
+  setTimeout(function () {
+    var out = document.getElementById("out");
+    if (!out) return;
+    var text = out.textContent;
+    text = text.replace('"module script": "no"', '"module script": "yes"');
+    text = text.replace('"dynamic import": "no"', '"dynamic import": "' + (window.__griidImport ? "yes" : "no") + '"');
+    out.textContent = text;
+  }, 300);
+</script>
+</body>
+</html>

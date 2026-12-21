@@ -884,6 +884,59 @@ def test_sso_link_replays_the_first_result_without_second_garena_call(
     assert calls == ["call"]
 
 
+def test_sso_relink_replaces_an_existing_alias(client, user_creds, monkeypatch):
+    account = _register(client, email="sso-relink@example.com")
+    first_callback = "https://x/?eat=" + "a" * 64
+    second_callback = "https://x/?eat=" + "b" * 64
+
+    def _session(uid: str) -> api_public_like.garena_link.GarenaSession:
+        return api_public_like.garena_link.GarenaSession(
+            access_token="access",
+            refresh_token="",
+            open_id=f"oid-{uid}",
+            uid=uid,
+            platform="3",
+            jwt=_unsigned_jwt(
+                external_uid=uid,
+                lock_region="SAC",
+                exp=int(time.time()) + 3600,
+            ),
+            server_url="",
+            region="SAC",
+            platform_type="3",
+        )
+
+    sessions = {
+        first_callback: _session("111111"),
+        second_callback: _session("222222"),
+    }
+    monkeypatch.setattr(
+        api_public_like.garena_link,
+        "link_from_callback",
+        lambda callback, **kwargs: sessions[callback],
+    )
+    monkeypatch.setattr(
+        api_public_like.garena_link, "verify_session", lambda value: (10, "SAC")
+    )
+    headers = {"X-CSRF-Token": account["csrf"]}
+
+    first = client.post(
+        "/api/v1/public/like/link/sso",
+        json={"url": first_callback, "alias": "cuenta"},
+        headers=headers,
+    )
+    assert first.status_code == 200, first.text
+    second = client.post(
+        "/api/v1/public/like/link/sso",
+        json={"url": second_callback, "alias": "cuenta"},
+        headers=headers,
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()["uid"] == "222222"
+    stored = UserCreds().list_user_accounts(account["user"]["id"], "garena")
+    assert [item["uid"] for item in stored] == ["222222"]
+
+
 def test_sso_done_page_hands_the_code_to_local_storage(client):
     response = client.get("/sso/done?code=abc123")
     assert response.status_code == 200

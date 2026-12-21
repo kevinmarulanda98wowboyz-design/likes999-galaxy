@@ -2,10 +2,65 @@
 
 from __future__ import annotations
 
+import base64
+import json
+import time
 import urllib.parse
 
-from app.guests import garena, login
+from app.guests import garena, login, register
 from app.wire import garena_link
+
+
+def _jwt(claims: dict) -> str:
+    def part(value: dict) -> str:
+        raw = json.dumps(value, separators=(",", ":")).encode()
+        return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+    return f"{part({'alg': 'none'})}.{part(claims)}.firma"
+
+
+def test_verify_session_reads_profile_with_the_jwt_account_id(monkeypatch):
+    seen: list[str] = []
+    inner = register.encode_fields({5: [b"US"], 6: [42]})
+    raw = register.encode_fields({1: [inner]})
+
+    class Response:
+        status_code = 200
+
+        def __init__(self) -> None:
+            self.raw = raw
+
+    class Client:
+        base_url = ""
+
+        def __init__(self, **kwargs) -> None:
+            pass
+
+        def read_profile(self, uid, region, access_token=""):
+            seen.append(uid)
+            return Response()
+
+    monkeypatch.setattr(garena_link.garena, "GarenaClient", Client)
+    session = garena_link.GarenaSession(
+        access_token="access",
+        refresh_token="",
+        open_id="oid",
+        uid="9223392704239397670",
+        platform="3",
+        jwt=_jwt(
+            {
+                "account_id": "19420719794",
+                "lock_region": "US",
+                "exp": int(time.time()) + 3600,
+            }
+        ),
+        server_url="https://client.us.freefiremobile.com",
+        region="US",
+        platform_type="3",
+    )
+    level, region = garena_link.verify_session(session)
+    assert (level, region) == (42, "US")
+    assert seen == ["19420719794"]
 
 
 def _fake_login(monkeypatch):

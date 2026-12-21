@@ -383,6 +383,10 @@ _ERROR_MESSAGES: dict[str, str] = {
     "cuenta_ya_vinculada": "Esa cuenta ya está vinculada a tu perfil.",
     "cuenta_ya_en_pool": "Esa cuenta ya está en el pool.",
     "alias_ocupado": "Ese nombre de cuenta ya está en uso.",
+    "identity_mismatch": (
+        "Esa cuenta está vinculada con otro Facebook/Google. "
+        "Quita la cuenta anterior y vuelve a intentarlo."
+    ),
     "vincula_tu_cuenta": "Primero vincula una cuenta de Garena.",
     "sin_cuentas_disponibles": "No hay cuentas disponibles para ese UID hoy.",
     "par_usado_hoy": "Esa cuenta ya dio like a ese UID hoy.",
@@ -470,6 +474,7 @@ _LINK_HTTP = {
     "nivel_bajo": 422,
     "cuenta_ya_en_pool": 409,
     "alias_ocupado": 409,
+    "identity_mismatch": 409,
     "sso_missing": 422,
     "sso_denied": 400,
     "sso_error": 400,
@@ -705,7 +710,7 @@ def _reuse_linked_session(
     if owner["user_id"] != str(auth.user.id):
         raise _error(409, "cuenta_ya_en_pool", alias=owner["alias"])
     raw = creds.get(auth.user.id, "garena", owner["alias"])
-    if not raw:
+    if not raw or owner.get("nivel") is None:
         return None
     try:
         session = garena_link.GarenaSession.from_store(raw)
@@ -964,6 +969,7 @@ def link_sso(
         same_uid is not None
         and same_uid.get("status", "activo") == "activo"
         and same_uid.get("state", "active") == "active"
+        and same_uid.get("nivel") is not None
         and int(same_uid.get("jwt_exp") or 0) - int(time.time()) > 600
     ):
         return _finish(
@@ -983,9 +989,6 @@ def link_sso(
         alias = same_uid["alias"]
     if not alias:
         alias = session.uid
-    same_alias = next((item for item in existing if item["alias"] == alias), None)
-    if same_alias is not None and same_alias["uid"] != session.uid:
-        _fail("alias_ocupado", "alias_de_otra_cuenta", alias=alias)
     claims = garena_link.jwt_claims(session.jwt)
     external_uid = str(claims.get("external_uid") or "").strip()
     if external_uid and session.uid and external_uid != str(session.uid):
@@ -995,13 +998,9 @@ def link_sso(
             guardado=external_uid,
             esperado=session.uid,
         )
-    if (
-        same_uid is not None
-        and same_uid.get("external_uid")
-        and claims.get("external_uid")
-        and str(same_uid["external_uid"]) != str(claims["external_uid"])
-    ):
-        _fail("identity_mismatch", "external_uid_distinto")
+    # ``alias`` es una etiqueta de esta cuenta, no una identidad global.
+    # Si el usuario revincula sobre una etiqueta existente, el UPSERT de
+    # ``creds.put`` reemplaza la credencial anterior.
     try:
         creds.put(
             auth.user.id,

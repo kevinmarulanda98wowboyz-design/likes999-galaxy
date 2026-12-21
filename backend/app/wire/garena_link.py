@@ -1149,16 +1149,27 @@ def verify_limitelike(raw: str) -> dict | None:
     return payload
 
 
+def profile_uid(session: GarenaSession) -> str:
+    """UID que espera el endpoint de perfil.
+
+    El JWT de juego trae ``account_id`` (el UID numérico del perfil). El
+    ``uid`` de la sesión es el ``external_uid`` que usa el pool para likes.
+    """
+    claims = jwt_claims(session.jwt)
+    return str(claims.get("account_id") or session.uid or "").strip()
+
+
 def profile_meta(session: GarenaSession) -> tuple[int | None, str]:
     """Lee nivel y región del propio perfil. Si falla, no bloquea el vínculo."""
-    if not session.uid or not session.jwt or not session.region:
+    uid = profile_uid(session)
+    if not uid or not session.jwt or not session.region:
         return None, session.region
     client = garena.GarenaClient()
     if session.server_url:
         client.base_url = session.server_url
     try:
         response = client.read_profile(
-            session.uid, session.region, access_token=session.jwt
+            uid, session.region, access_token=session.jwt
         )
     except Exception:
         return None, session.region
@@ -1224,7 +1235,8 @@ def refresh_access_token(session: GarenaSession) -> str:
 
 def verify_session(session: GarenaSession) -> tuple[int | None, str]:
     """Comprueba el JWT contra el perfil antes de darlo por vinculado."""
-    if not session.uid or not session.jwt or not session.region:
+    uid = profile_uid(session)
+    if not uid or not session.jwt or not session.region:
         raise GarenaLinkRejected("jwt_invalid")
     hosts = [
         session.server_url,
@@ -1240,7 +1252,7 @@ def verify_session(session: GarenaSession) -> tuple[int | None, str]:
         client.base_url = host
         try:
             response = client.read_profile(
-                session.uid, session.region, access_token=session.jwt
+                uid, session.region, access_token=session.jwt
             )
         except Exception as exc:
             logger.warning("Profile verify host=%s error=%s", host, type(exc).__name__)

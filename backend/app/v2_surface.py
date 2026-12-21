@@ -127,15 +127,20 @@ def v2_app_update() -> Response:
     return response
 
 
-@router.api_route("/v2/downloads/griid.apk", methods=["GET", "HEAD"], include_in_schema=False)
-def v2_apk() -> Response:
-    path = _release_file("griid.apk")
+APK_FILES = frozenset({"griid.apk", "griid-galaxy.apk"})
+
+
+@router.api_route("/v2/downloads/{name}", methods=["GET", "HEAD"], include_in_schema=False)
+def v2_apk(name: str) -> Response:
+    if name not in APK_FILES:
+        return Response(status_code=404)
+    path = _release_file(name)
     if path is None:
         return Response(status_code=404)
     response = FileResponse(
         path,
         media_type="application/vnd.android.package-archive",
-        filename="griid.apk",
+        filename=name,
     )
     response.headers["Cache-Control"] = "no-cache"
     return response

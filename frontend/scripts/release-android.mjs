@@ -78,16 +78,18 @@ const apk = join(
 );
 if (!existsSync(apk)) throw new Error(`No se generó el APK: ${apk}`);
 const releases = join(root, "releases");
+const apkName = "griid-galaxy.apk";
 mkdirSync(releases, { recursive: true });
 const named = join(releases, `griid-${version.versionName}.apk`);
 copyFileSync(apk, join(releases, "griid.apk"));
+copyFileSync(apk, join(releases, apkName));
 copyFileSync(apk, named);
 writeFileSync(
   join(releases, "app-update.json"),
   `${JSON.stringify({
     versionCode: version.versionCode,
     versionName: version.versionName,
-    url: `https://griid.online/v2/downloads/griid.apk?v=${version.versionName}`,
+    url: `https://griid.online/v2/downloads/${apkName}?v=${version.versionName}`,
     notes: remote
       ? "Incluye las últimas mejoras de GRIID. La web se actualiza al abrir la app."
       : "Incluye las últimas mejoras de GRIID.",

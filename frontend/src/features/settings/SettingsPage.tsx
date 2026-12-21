@@ -319,6 +319,15 @@ export function SettingsPage() {
           </div>
         </Section>
 
+        <Section id="app-android" title="Aplicación Android">
+          <SettingsRow
+            icon="smartphone"
+            title="Descargar GRIID para Android"
+            body="Instala el APK oficial. La app carga la web actualizada y avisa cuando hay una versión nueva."
+            onClick={() => window.open("/v2/downloads/griid.apk", "_blank", "noopener,noreferrer")}
+          />
+        </Section>
+
         <Section id="notificaciones" title="Notificaciones">
           <SettingsRow
             icon="notifications"

@@ -49,10 +49,24 @@ export function startNativeLinkListener() {
       return;
     }
     if (typeof plugin.addListener === "function") {
-      plugin.addListener("ssoCode", applyCode).catch(() => undefined);
+      try {
+        const subscription = plugin.addListener("ssoCode", applyCode);
+        if (subscription && typeof subscription.catch === "function") {
+          subscription.catch(() => undefined);
+        }
+      } catch {
+        /* el puente puede no soportar listeners en esta versión */
+      }
     }
     if (typeof plugin.getPending === "function") {
-      plugin.getPending().then(applyCode).catch(() => undefined);
+      try {
+        const pending = plugin.getPending();
+        if (pending && typeof pending.then === "function") {
+          pending.then(applyCode).catch(() => undefined);
+        }
+      } catch {
+        /* sin enlace pendiente */
+      }
     }
   };
   connect();

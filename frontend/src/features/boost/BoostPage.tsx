@@ -133,17 +133,14 @@ function GarenaPoolCard() {
   );
   const linked = activeAccounts > 0;
   const canSend = linked;
-  const availableForTarget = Math.max(
-    0,
-    Math.min(maxPerTarget, activeAccounts)
-  );
-  const totalCapacity = Math.max(0, data?.capacidad_hoy ?? 0);
   const poolTotal = Math.max(0, data?.cuentas_totales ?? 0, data?.cuentas ?? 0);
   const poolActive = Math.max(0, data?.cuentas_activas ?? data?.cuentas ?? 0);
+  const availableForTarget = Math.max(0, Math.min(maxPerTarget, poolActive));
+  const totalCapacity = Math.max(0, data?.capacidad_hoy ?? 0);
   const perAccountCap = Math.max(0, data?.limite_diario ?? 0);
   const queued = receipt?.status?.estado === "cola";
   const state = boostOrderState({ linked: canSend, available: availableForTarget, cost, balance, queued });
-  const meter = capacityMeter(availableForTarget, activeAccounts);
+  const meter = capacityMeter(availableForTarget, poolActive);
   const eliteAlias =
     data?.accounts.find((account) => /activo/i.test(account.status))?.alias ?? "";
   const relinkAccounts = (data?.accounts ?? []).filter(
@@ -382,7 +379,7 @@ function GarenaPoolCard() {
 
       <div className={styles.capacityHero}>
         <div className={styles.capacityNumberRow}>
-          <span className={styles.capacityNumber}>{formatBoostNumber(linked ? availableForTarget : 0)}</span>
+          <span className={styles.capacityNumber}>{formatBoostNumber(availableForTarget)}</span>
           <span className={styles.capacityUnit}>likes por UID</span>
         </div>
         <span className={styles.meter} aria-hidden="true">
@@ -398,8 +395,10 @@ function GarenaPoolCard() {
           {queued && receipt
             ? `En cola: ${Math.max(0, receipt.order.objetivo - (receipt.status?.entregados ?? 0))} envío(s) pendientes.`
             : linked
-              ? `${availableForTarget} de ${activeAccounts} cuenta(s) pueden enviar a este UID hoy.`
-              : "Vincula una cuenta de Garena para activar la capacidad."}
+              ? `${availableForTarget} de ${poolActive} cuenta(s) del pool pueden enviar a este UID hoy.`
+              : poolActive > 0
+                ? `Hay ${poolActive} cuenta(s) activas en el pool. Vincula una cuenta en este perfil para poder enviar.`
+                : "Vincula una cuenta de Garena para activar la capacidad."}
         </p>
       </div>
 

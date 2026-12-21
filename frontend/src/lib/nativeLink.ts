@@ -48,8 +48,12 @@ export function startNativeLinkListener() {
       if (attempts++ < 12) window.setTimeout(connect, 800);
       return;
     }
-    plugin.addListener("ssoCode", applyCode).catch(() => undefined);
-    plugin.getPending().then(applyCode).catch(() => undefined);
+    if (typeof plugin.addListener === "function") {
+      plugin.addListener("ssoCode", applyCode).catch(() => undefined);
+    }
+    if (typeof plugin.getPending === "function") {
+      plugin.getPending().then(applyCode).catch(() => undefined);
+    }
   };
   connect();
 }

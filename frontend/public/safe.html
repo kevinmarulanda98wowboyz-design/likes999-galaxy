@@ -15,6 +15,8 @@
 <h1>GRIID · Diagnóstico del WebView</h1>
 <p>Esta página no usa React. Envía una captura de todo el texto.</p>
 <pre id="out">Leyendo…</pre>
+<h1 style="margin-top:18px">Errores registrados por la app</h1>
+<pre id="errors">Sin errores registrados.</pre>
 <script>
 (function () {
   var out = document.getElementById("out");
@@ -91,6 +93,17 @@
   result["module script"] = "no";
   result["dynamic import"] = "no";
   out.textContent = JSON.stringify(result, null, 2);
+  var errors = document.getElementById("errors");
+  if (errors) {
+    try {
+      var stored = localStorage.getItem("griid_boot_errors") || "";
+      var last = localStorage.getItem("griid_last_error") || "";
+      errors.textContent = (last ? "ÚLTIMO ERROR:\n" + last + "\n\n" : "") +
+        (stored || "Sin errores registrados.");
+    } catch (e4) {
+      errors.textContent = "No se pudo leer localStorage: " + String(e4);
+    }
+  }
 })();
 </script>
 <script type="module">

@@ -1,9 +1,21 @@
 (function () {
   var started = Date.now();
+  var LOG_KEY = "griid_boot_errors";
+
+  function persist(message) {
+    try {
+      var line = new Date().toISOString() + " " + message + "\n";
+      var previous = localStorage.getItem(LOG_KEY) || "";
+      localStorage.setItem(LOG_KEY, (previous + line).slice(-12000));
+    } catch (ignored) {
+      /* storage may be unavailable */
+    }
+  }
 
   function showBootError(message) {
     document.documentElement.dataset.bootError = "true";
     document.documentElement.dataset.ready = "false";
+    persist(message);
     var hint = document.getElementById("boot-hint");
     if (hint) hint.textContent = message;
     var detail = document.getElementById("boot-error");
@@ -16,6 +28,20 @@
 
   function report(message) {
     if (Date.now() - started < 30000) showBootError(message);
+    else persist(message);
+  }
+
+  if (window.console && typeof console.error === "function") {
+    var originalConsoleError = console.error;
+    console.error = function () {
+      var parts = [];
+      for (var i = 0; i < arguments.length; i += 1) {
+        var value = arguments[i];
+        parts.push(value && value.stack ? value.stack : String(value));
+      }
+      persist("[console.error] " + parts.join(" "));
+      return originalConsoleError.apply(console, arguments);
+    };
   }
 
   window.addEventListener("error", function (event) {

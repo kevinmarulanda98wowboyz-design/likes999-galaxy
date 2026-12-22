@@ -1,15 +1,16 @@
-// T-40 — mensaje del like de Free Fire.
+// T-40 — mensaje del like de Free Fire (1.135.5 / OB56).
 //
-// El UID es int64 (no string): con string el servidor parsea mal el mensaje y
-// devuelve 200 sin entregar. El layout mínimo verificado es uid/region; el
-// timestamp y el count se conservan para probar si el servidor los aplica.
+// El UID es int64 (no string): con string el servidor responde 200 sin
+// entregar. El único layout que acredita es uid/region. timestamp y count se
+// conservan en el descriptor por compatibilidad, pero cipher.build_message no
+// los serializa: con campos extra el servidor devuelve 200 e ignora el like.
 syntax = "proto3";
 
 package garena;
 
 message LikeProfile {
-  int64 uid = 1;        // UID del jugador que recibe los likes
-  string region = 2;    // BR, SG, IND, US, NA
-  int64 timestamp = 3;  // opcional; el servidor lo ignora
-  int32 count = 4;      // probar; si se ignora, cada POST entrega 1
+  int64 uid = 1;        // target_id
+  string region = 2;    // target_region: BR, SG, IND, US, NA
+  int64 timestamp = 3;  // no serializar
+  int32 count = 4;      // no serializar
 }

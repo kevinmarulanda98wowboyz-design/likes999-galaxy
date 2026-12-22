@@ -31,7 +31,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from . import credits
+from . import credits, notifications as notifications_mod
 from .api_v2 import Auth, auth_required, csrf_required, optional_user
 from .config import settings
 from .db import get_session
@@ -1253,7 +1253,10 @@ def link_jwt(
 
 
 @router.get("/like/pool/status")
-def pool_status(auth: Auth = Depends(auth_required)) -> dict:
+def pool_status(
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
     creds = _user_creds()
     try:
         stats = like_pool.capacity(creds)
@@ -1282,6 +1285,7 @@ def pool_status(auth: Auth = Depends(auth_required)) -> dict:
                 "last_error": "jwt_expired" if expired else item.get("last_error", ""),
             }
         )
+    notifications_mod.notify_account_alerts(session, auth.user.id, accounts)
     bound = next((item for item in accounts if item["status"] == "activo"), None)
     active_user = sum(1 for item in accounts if item["status"] == "activo")
     relink_user = sum(1 for item in accounts if item["status"] != "activo")

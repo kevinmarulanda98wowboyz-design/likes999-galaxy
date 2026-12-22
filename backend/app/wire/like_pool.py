@@ -841,8 +841,12 @@ def renew_due(creds: UserCreds | None = None, *, window: int = 1800, limit: int 
 _renewer_started = False
 
 
-def start_renewer() -> bool:
-    """Arranca el renovador solo si ``LIKES999_POOL_RENEWER=1``."""
+def start_renewer(notifier: Callable[[UserCreds], object] | None = None) -> bool:
+    """Arranca el renovador solo si ``LIKES999_POOL_RENEWER=1``.
+
+    ``notifier`` recibe las credenciales en cada vuelta para avisar a los
+    dueños de las cuentas que caducan o necesitan revincularse.
+    """
     global _renewer_started
     if _renewer_started:
         return False
@@ -858,7 +862,10 @@ def start_renewer() -> bool:
 
         while True:
             try:
-                renew_due()
+                creds = UserCreds.from_env()
+                renew_due(creds)
+                if notifier is not None:
+                    notifier(creds)
             except Exception:  # noqa: BLE001 — el hilo no debe morir
                 logger.exception("Barrido del renovador fallido")
             time.sleep(120 + random.uniform(0, 30))

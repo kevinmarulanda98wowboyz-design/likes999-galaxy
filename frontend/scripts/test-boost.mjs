@@ -98,6 +98,8 @@ test("la tarjeta final usa solo datos que entrega la API", () => {
   assert.ok(receipt.includes("likes_after"));
   assert.ok(receipt.includes("target_uid"));
   assert.ok(receipt.includes("entregados"));
+  assert.ok(receipt.includes("onClose"));
+  assert.ok(receipt.includes('aria-label="Cerrar comprobante"'));
   assert.ok(!receipt.includes("PLANO"));
   assert.ok(!receipt.includes("NICK"));
   assert.ok(!receipt.includes("userName"));

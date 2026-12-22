@@ -40,6 +40,7 @@ function kindLabel(kind: string): string {
   if (kind === "torneo") return "Torneo";
   if (kind === "soporte") return "Soporte";
   if (kind === "moderacion") return "Cuenta";
+  if (kind === "cuenta") return "Cuenta";
   return "Aviso";
 }
 
@@ -54,6 +55,7 @@ function kindIcon(kind: string): string {
   if (kind === "torneo") return "emoji_events";
   if (kind === "soporte") return "support_agent";
   if (kind === "moderacion") return "shield";
+  if (kind === "cuenta") return "key";
   return "notifications";
 }
 

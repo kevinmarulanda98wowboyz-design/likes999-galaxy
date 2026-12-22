@@ -7,6 +7,7 @@ import styles from "./Boost.module.css";
 type Props = {
   order: GarenaPoolOrder;
   status: GarenaPoolOrderStatus | null;
+  onClose?: () => void;
 };
 
 function formatCountdown(seconds: number | undefined): string {
@@ -45,7 +46,7 @@ export function LikesSendingCard({ targetUid }: { targetUid: string }) {
   );
 }
 
-export function LikesReceiptCard({ order, status }: Props) {
+export function LikesReceiptCard({ order, status, onClose }: Props) {
   const toast = useToast();
   const entregados = status?.entregados ?? 0;
   const objetivo = status?.objetivo ?? order.objetivo;
@@ -99,6 +100,17 @@ export function LikesReceiptCard({ order, status }: Props) {
         <span className={`${styles.receiptState} ${exitoso || parcial ? styles.receiptStateOk : sinEntrega ? styles.receiptStateBad : ""}`.trim()}>
           {pendiente ? "EN COLA" : exitoso ? "COMPLETADO" : parcial ? "PARCIAL" : "SIN ENTREGA"}
         </span>
+        {onClose ? (
+          <button
+            type="button"
+            className={styles.receiptClose}
+            onClick={onClose}
+            aria-label="Cerrar comprobante"
+            title="Cerrar comprobante"
+          >
+            <Icon name="close" size={18} />
+          </button>
+        ) : null}
       </header>
 
       <div className={styles.receiptGrid}>

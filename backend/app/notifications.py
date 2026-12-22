@@ -30,12 +30,15 @@ publicacion, eso no es una novedad para mi.
 from __future__ import annotations
 
 import datetime as dt
+import time
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import presence
-from .db import Follow, PostComment, PostLike, SocialPost, User
+from . import push as push_mod
+from .db import AppNotification, Follow, PostComment, PostLike, SocialPost, User
 
 #: Cuantas alertas se devuelven como maximo. El panel es un resumen, no un
 #: historial: mas de esto no se lee, se scrollea.
@@ -180,4 +183,159 @@ def mark_seen(session: Session, user_id: int) -> None:
     session.commit()
 
 
-__all__ = ["MAX_NOTIFICATIONS", "collect", "mark_seen", "unread_count"]
+ACCOUNT_KIND = "cuenta"
+ACCOUNT_EXPIRY_WINDOW = 45 * 60
+
+
+def _create_alert(
+    session: Session,
+    user_id: int,
+    *,
+    title: str,
+    body: str,
+    link: str,
+    dedupe_key: str,
+) -> bool:
+    if int(user_id) <= 0:
+        return False
+    exists = session.execute(
+        select(AppNotification.id).where(
+            AppNotification.user_id == int(user_id),
+            AppNotification.dedupe_key == dedupe_key,
+        )
+    ).scalar_one_or_none()
+    if exists is not None:
+        return False
+    session.add(
+        AppNotification(
+            user_id=int(user_id),
+            kind=ACCOUNT_KIND,
+            title=title[:120],
+            body=body[:280],
+            link=link[:255],
+            dedupe_key=dedupe_key[:120],
+        )
+    )
+    push_mod.queue_notification(
+        session,
+        int(user_id),
+        kind=ACCOUNT_KIND,
+        title=title,
+        body=body,
+        link=link,
+        tag=dedupe_key,
+    )
+    return True
+
+
+def notify_account_alerts(
+    session: Session,
+    user_id: int,
+    accounts: list[dict],
+    *,
+    now: int | None = None,
+    window: int = ACCOUNT_EXPIRY_WINDOW,
+) -> int:
+    """Crea avisos de token caducado, próximo a caducar o cuenta a revincular.
+
+    La clave de deduplicación incluye el alias y, para las cuentas que aún
+    pueden renovarse, el instante exacto de caducidad. Así el mismo aviso no
+    se repite en cada consulta del panel, pero sí aparece uno nuevo cuando la
+    cuenta se renueva y vuelve a acercarse al límite.
+    """
+    if session.get(User, int(user_id)) is None:
+        return 0
+    moment = int(now if now is not None else time.time())
+    created = 0
+    for item in accounts:
+        alias = str(item.get("alias") or item.get("uid") or "").strip()
+        if not alias:
+            continue
+        status = str(item.get("status") or "").strip().lower()
+        state = str(item.get("state") or "").strip().lower()
+        expires = int(item.get("jwt_exp") or 0)
+        needs_relink = (status and status != "activo") or state == "needs_relink"
+        if needs_relink:
+            key = f"cuenta:{user_id}:{alias}:relink"
+            title = f"Revincular {alias}"
+            body = (
+                "El token de esta cuenta ya no es válido. Vuelve a vincularla "
+                "desde Potenciar cuenta para seguir enviando likes."
+            )
+        elif state == "quarantine":
+            key = f"cuenta:{user_id}:{alias}:quarantine"
+            title = f"La cuenta {alias} necesita atención"
+            body = (
+                "Garena rechazó la renovación. Revisa la contraseña o vuelve a "
+                "vincularla desde Potenciar cuenta antes de que se desvincule."
+            )
+        elif expires and expires <= moment + max(0, int(window)):
+            key = f"cuenta:{user_id}:{alias}:expira:{expires}"
+            if expires <= moment:
+                title = f"El token de {alias} caducó"
+                body = (
+                    "Renuévalo o vuelve a vincular la cuenta desde Potenciar "
+                    "cuenta para que siga disponible."
+                )
+            else:
+                title = f"El token de {alias} caduca pronto"
+                body = (
+                    "Añade la contraseña o renueva el token desde Potenciar "
+                    "cuenta para que se renueve solo."
+                )
+        else:
+            continue
+        if _create_alert(
+            session,
+            user_id,
+            title=title,
+            body=body,
+            link="/perfil/potenciador",
+            dedupe_key=key,
+        ):
+            created += 1
+    if created:
+        try:
+            session.commit()
+        except IntegrityError:
+            session.rollback()
+            return 0
+    return created
+
+
+def notify_account_alerts_from_vault(creds, *, window: int = ACCOUNT_EXPIRY_WINDOW) -> int:
+    """Barrido para el renovador: avisa a cada dueño de sus cuentas en riesgo."""
+    rows = list(creds.list_expiring("garena", within=window))
+    rows.extend(creds.list_relink("garena"))
+    by_user: dict[int, list[dict]] = {}
+    for item in rows:
+        try:
+            user_id = int(item.get("user_id") or 0)
+        except (TypeError, ValueError):
+            continue
+        if user_id > 0:
+            by_user.setdefault(user_id, []).append(item)
+    if not by_user:
+        return 0
+    from . import db as db_module
+
+    session = db_module.SessionLocal()
+    created = 0
+    try:
+        for user_id, accounts in by_user.items():
+            created += notify_account_alerts(session, user_id, accounts, window=window)
+    finally:
+        session.close()
+    return created
+
+
+__all__ = [
+    "ACCOUNT_EXPIRY_WINDOW",
+    "ACCOUNT_KIND",
+    "MAX_NOTIFICATIONS",
+    "collect",
+    "mark_seen",
+    "notify_account_alerts",
+    "notify_account_alerts_from_vault",
+    "unread_count",
+]

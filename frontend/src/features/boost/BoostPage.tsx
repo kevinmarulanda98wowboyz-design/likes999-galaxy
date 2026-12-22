@@ -695,7 +695,11 @@ function GarenaPoolCard() {
         {sending ? <LikesSendingCard targetUid={sending} /> : null}
 
         {!sending && receipt ? (
-          <LikesReceiptCard order={receipt.order} status={receipt.status} />
+          <LikesReceiptCard
+            order={receipt.order}
+            status={receipt.status}
+            onClose={() => setReceipt(null)}
+          />
         ) : null}
       </div>
     </GriidCard>

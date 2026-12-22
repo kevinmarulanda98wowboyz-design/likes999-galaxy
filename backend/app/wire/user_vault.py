@@ -915,7 +915,8 @@ class UserCreds:
                 "SELECT c.user_id,c.alias,c.garena_uid,c.region,c.jwt_exp,"
                 " d.device_id FROM wire_user_creds c"
                 " LEFT JOIN farm_devices d ON d.uid=c.garena_uid"
-                " WHERE c.provider=? AND c.status=? AND c.state='active'"
+                " WHERE c.provider=? AND c.status=?"
+                " AND COALESCE(c.state,'active') IN ('active','stale')"
                 " AND c.jwt_exp IS NOT NULL AND c.jwt_exp<=?"
                 " ORDER BY c.jwt_exp ASC LIMIT 500",
                 (str(provider), STATUS_ACTIVE, horizon),
@@ -928,6 +929,30 @@ class UserCreds:
                 "region": str(row["region"] or "").upper(),
                 "jwt_exp": int(row["jwt_exp"] or 0),
                 "device_id": str(row["device_id"] or ""),
+            }
+            for row in rows
+        ]
+
+    def list_relink(self, provider: str) -> list[dict]:
+        """Cuentas que ya no pueden renovarse solas y piden revincular."""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT user_id,alias,garena_uid,region,status,state,jwt_exp,last_error"
+                " FROM wire_user_creds"
+                " WHERE provider=? AND status<>?"
+                " ORDER BY user_id,alias LIMIT 500",
+                (str(provider), STATUS_ACTIVE),
+            ).fetchall()
+        return [
+            {
+                "user_id": str(row["user_id"]),
+                "alias": str(row["alias"]),
+                "uid": str(row["garena_uid"] or ""),
+                "region": str(row["region"] or "").upper(),
+                "status": str(row["status"]),
+                "state": str(row["state"] or ""),
+                "jwt_exp": int(row["jwt_exp"] or 0),
+                "last_error": str(row["last_error"] or ""),
             }
             for row in rows
         ]

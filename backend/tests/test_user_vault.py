@@ -35,11 +35,12 @@ def test_mark_relink_hides_the_token(tmp_path):
     assert db.has(7, "likesffx") is False
 
 
-def test_two_auth_failures_require_relink(tmp_path):
+def test_six_auth_failures_require_relink(tmp_path):
     db = _creds(tmp_path)
     db.put(7, "likesffx", "refresh-1")
 
-    assert db.fail(7, "likesffx", "supabase:auth_401") == STATUS_ACTIVE
+    for _ in range(5):
+        assert db.fail(7, "likesffx", "supabase:auth_401") == STATUS_ACTIVE
     assert db.fail(7, "likesffx", "supabase:auth_401") == STATUS_RELINK
     assert db.get(7, "likesffx") is None
 
@@ -139,6 +140,16 @@ def test_status_list_keeps_relink_accounts_visible(tmp_path):
         STATUS_RELINK: 1,
         "total": 2,
     }
+
+
+def test_list_relink_returns_only_broken_accounts(tmp_path):
+    db = _creds(tmp_path)
+    db.put(7, "garena", "session-a", alias="a", uid="111", nivel=20, region="US")
+    db.put(7, "garena", "session-b", alias="b", uid="222", nivel=20, region="US")
+    db.mark(7, "garena", STATUS_RELINK, alias="b")
+
+    rows = db.list_relink("garena")
+    assert [(row["alias"], row["status"]) for row in rows] == [("b", STATUS_RELINK)]
 
 
 def test_find_account_by_uid_across_users(tmp_path):

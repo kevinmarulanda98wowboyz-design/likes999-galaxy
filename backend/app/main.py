@@ -315,7 +315,9 @@ def _startup() -> None:
         try:
             from .wire import like_pool
 
-            if like_pool.start_renewer():
+            if like_pool.start_renewer(
+                notifier=notifications_mod.notify_account_alerts_from_vault
+            ):
                 logger.info("Renovador del pool Garena iniciado.")
         except Exception:  # noqa: BLE001 — no debe impedir el arranque
             logger.exception("No se pudo iniciar el renovador del pool Garena.")

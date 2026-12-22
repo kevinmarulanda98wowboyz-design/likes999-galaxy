@@ -14,6 +14,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+from cryptography.hazmat.primitives import serialization
 from sqlalchemy import delete, event, select
 
 from . import fcm
@@ -34,15 +35,26 @@ def public_key() -> str:
     return settings.vapid_public_key
 
 
-def _private_key_pem() -> str:
-    """Acepta PEM con saltos de línea o el PEM codificado en base64 (una línea)."""
-    raw = settings.vapid_private_key.replace("\\n", "\n")
-    if "BEGIN" in raw:
-        return raw
-    try:
-        return base64.b64decode(raw).decode("utf-8")
-    except Exception:
-        return raw
+def _vapid_private_key() -> str:
+    """Normaliza la clave al DER base64url que espera ``pywebpush``."""
+    raw = settings.vapid_private_key.replace("\\n", "\n").strip()
+    if not raw:
+        return ""
+    if "BEGIN" not in raw:
+        try:
+            decoded = base64.b64decode(raw).decode("utf-8")
+        except Exception:
+            return raw
+        if "BEGIN" not in decoded:
+            return raw
+        raw = decoded
+    key = serialization.load_pem_private_key(raw.encode("utf-8"), password=None)
+    der = key.private_bytes(
+        encoding=serialization.Encoding.DER,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
+    return base64.urlsafe_b64encode(der).rstrip(b"=").decode("ascii")
 
 
 def _subscription_info(row: PushSubscription) -> dict[str, Any]:
@@ -94,7 +106,7 @@ def _deliver(subscription_id: int, info: dict[str, Any], payload: dict[str, Any]
         webpush(
             subscription_info=info,
             data=json.dumps(payload, ensure_ascii=False),
-            vapid_private_key=_private_key_pem(),
+            vapid_private_key=_vapid_private_key(),
             vapid_claims={"sub": settings.vapid_subject},
             timeout=settings.push_timeout_seconds,
         )

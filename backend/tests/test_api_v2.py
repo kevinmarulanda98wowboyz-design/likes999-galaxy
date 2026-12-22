@@ -383,6 +383,31 @@ def test_push_queue_flushes_with_a_fresh_session_after_commit(session, monkeypat
     assert delivered[0][2]["tag"] == "follow:flush"
 
 
+def test_vapid_private_key_is_normalized_for_pywebpush():
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    from app import push
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    pem = key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
+    encoded = base64.b64encode(pem).decode("ascii")
+    previous = settings.vapid_private_key
+    object.__setattr__(settings, "vapid_private_key", encoded)
+    try:
+        normalized = push._vapid_private_key()
+    finally:
+        object.__setattr__(settings, "vapid_private_key", previous)
+
+    der = base64.urlsafe_b64decode(normalized + "=" * (-len(normalized) % 4))
+    loaded = serialization.load_der_private_key(der, password=None)
+    assert loaded.private_numbers() == key.private_numbers()
+
+
 def test_story_chat_and_notifications(client):
     first = _register(client, "story@example.com", "Story")
     second = _register(client, "chat@example.com", "Chat")

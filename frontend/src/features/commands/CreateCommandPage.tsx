@@ -5,7 +5,17 @@ import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { useBack } from "../../lib/useBack";
 import { Icon } from "../../components/foundation/Icon";
-import { GriidAppShell } from "../../design-system";
+import { GriidAppShell, GriidBottomSheet } from "../../design-system";
+import {
+  COVER_FONTS,
+  COVER_HEIGHT,
+  COVER_PALETTES,
+  COVER_WIDTH,
+  drawCommandCover,
+  prepareCoverFonts,
+  renderCommandCover,
+  type CoverDesign
+} from "./coverDesign";
 import styles from "./CreateCommandPage.module.css";
 
 type EntryDraft = { id: string; label: string; text: string; note: string };
@@ -132,6 +142,15 @@ export function CreateCommandPage() {
   const [requirements, setRequirements] = useState<string[]>([]);
   const [cover, setCover] = useState("");
   const [coverBusy, setCoverBusy] = useState(false);
+  const [coverDesignerOpen, setCoverDesignerOpen] = useState(false);
+  const [coverDesignBusy, setCoverDesignBusy] = useState(false);
+  const [coverDesign, setCoverDesign] = useState<CoverDesign>({
+    text: "",
+    subtitle: "",
+    palette: "amber",
+    font: "grotesk"
+  });
+  const coverPreviewRef = useRef<HTMLCanvasElement>(null);
   const [entries, setEntries] = useState<EntryDraft[]>([draft()]);
   const [revertText, setRevertText] = useState("");
   const [testedOn, setTestedOn] = useState("");
@@ -139,6 +158,20 @@ export function CreateCommandPage() {
   const [androidMax, setAndroidMax] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
   const [busy, setBusy] = useState(false);
+  const categoryLabel = CATEGORIES.find((item) => item.value === category)?.label ?? "Comando";
+
+  useEffect(() => {
+    if (!coverDesignerOpen) return;
+    let cancelled = false;
+    void prepareCoverFonts().then(() => {
+      if (!cancelled && coverPreviewRef.current) {
+        drawCommandCover(coverPreviewRef.current, coverDesign, categoryLabel);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [categoryLabel, coverDesign, coverDesignerOpen]);
 
   const updateEntry = (id: string, patch: Partial<EntryDraft>) => {
     setEntries((current) => current.map((entry) => entry.id === id ? { ...entry, ...patch } : entry));
@@ -160,6 +193,36 @@ export function CreateCommandPage() {
       push(reason instanceof Error ? reason.message : "No se pudo subir la portada.", "error");
     } finally {
       setCoverBusy(false);
+    }
+  };
+
+  const openCoverDesigner = () => {
+    setCoverDesign((current) => ({
+      ...current,
+      text: current.text.trim() ? current.text : title.trim() || "Comando de la comunidad",
+      subtitle: current.subtitle.trim() ? current.subtitle : summary.trim() || `${categoryLabel} para Android`
+    }));
+    setCoverDesignerOpen(true);
+  };
+
+  const applyCoverDesign = async () => {
+    if (coverDesignBusy) return;
+    if (!coverDesign.text.trim()) {
+      push("Escribe un texto para la portada.", "error");
+      return;
+    }
+    setCoverDesignBusy(true);
+    try {
+      const blob = await renderCommandCover(coverDesign, categoryLabel);
+      const file = new File([blob], `portada-${Date.now()}.jpg`, { type: "image/jpeg" });
+      const uploaded = await api.uploadImage(file);
+      setCover(uploaded.url);
+      setCoverDesignerOpen(false);
+      push("Portada creada.", "success");
+    } catch (reason) {
+      push(reason instanceof Error ? reason.message : "No se pudo crear la portada.", "error");
+    } finally {
+      setCoverDesignBusy(false);
     }
   };
 
@@ -219,21 +282,38 @@ export function CreateCommandPage() {
 
         <section className={styles.card}>
           <div className={styles.coverRow}>
-            <button type="button" className={styles.coverPicker} onClick={() => coverInput.current?.click()} disabled={coverBusy}>
-              {cover ? <img src={cover} alt="Portada del comando" /> : (
-                <>
-                  <Icon name="add_photo_alternate" size={26} />
-                  <strong>Portada opcional</strong>
-                  <small>Una imagen 4:5 o 16:9 ayuda a encontrarlo.</small>
-                </>
-              )}
-            </button>
-            <input ref={coverInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => void chooseCover(event)} />
             {cover ? (
-              <button type="button" className={styles.removeCover} onClick={() => setCover("")}>
-                <Icon name="close" size={16} /> Quitar portada
-              </button>
-            ) : null}
+              <>
+                <button type="button" className={styles.coverThumb} onClick={() => coverInput.current?.click()} disabled={coverBusy} aria-label="Cambiar portada">
+                  <img src={cover} alt="Portada del comando" />
+                </button>
+                <div className={styles.coverActions}>
+                  <button type="button" className={styles.coverAction} onClick={() => coverInput.current?.click()} disabled={coverBusy}>
+                    <Icon name="add_photo_alternate" size={16} /> Cambiar imagen
+                  </button>
+                  <button type="button" className={styles.coverAction} onClick={openCoverDesigner} disabled={coverBusy}>
+                    <Icon name="palette" size={16} /> Diseñar portada
+                  </button>
+                  <button type="button" className={styles.coverActionDanger} onClick={() => setCover("")}>
+                    <Icon name="close" size={16} /> Quitar
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className={styles.coverChoices}>
+                <button type="button" className={styles.coverPicker} onClick={() => coverInput.current?.click()} disabled={coverBusy}>
+                  <Icon name="add_photo_alternate" size={26} />
+                  <strong>Subir imagen</strong>
+                  <small>JPG, PNG o WebP</small>
+                </button>
+                <button type="button" className={styles.coverPicker} onClick={openCoverDesigner}>
+                  <Icon name="palette" size={26} />
+                  <strong>Crear portada</strong>
+                  <small>Fondos y texto</small>
+                </button>
+              </div>
+            )}
+            <input ref={coverInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => void chooseCover(event)} />
           </div>
 
           <label className={styles.field}>
@@ -362,6 +442,73 @@ export function CreateCommandPage() {
           </button>
         </div>
       </form>
+
+      <GriidBottomSheet
+        open={coverDesignerOpen}
+        onClose={() => setCoverDesignerOpen(false)}
+        onBeforeClose={() => !coverDesignBusy}
+        title="Diseñar portada"
+        description="Elige un fondo, una tipografía y escribe el texto."
+        footer={(
+          <div className={styles.designerFooter}>
+            <button type="button" className={styles.cancel} onClick={() => setCoverDesignerOpen(false)} disabled={coverDesignBusy}>Cancelar</button>
+            <button type="button" className={styles.publish} onClick={() => void applyCoverDesign()} disabled={coverDesignBusy || !coverDesign.text.trim()}>
+              <Icon name={coverDesignBusy ? "progress_activity" : "check"} size={18} className={coverDesignBusy ? styles.spin : ""} />
+              {coverDesignBusy ? "Generando…" : "Usar portada"}
+            </button>
+          </div>
+        )}
+      >
+        <div className={styles.designer}>
+          <canvas ref={coverPreviewRef} width={COVER_WIDTH} height={COVER_HEIGHT} className={styles.coverCanvas} aria-label="Vista previa de la portada" />
+
+          <label className={styles.field}>
+            <span>Texto principal</span>
+            <input value={coverDesign.text} onChange={(event) => setCoverDesign((current) => ({ ...current, text: event.target.value.slice(0, 80) }))} placeholder="Ej: Activa el modo velocidad" maxLength={80} />
+          </label>
+          <label className={styles.field}>
+            <span>Texto secundario (opcional)</span>
+            <input value={coverDesign.subtitle} onChange={(event) => setCoverDesign((current) => ({ ...current, subtitle: event.target.value.slice(0, 90) }))} placeholder="Ej: ADB · Android 12 o superior" maxLength={90} />
+          </label>
+
+          <div className={styles.designerSection}>
+            <span className={styles.designerLabel}>Fondo</span>
+            <div className={styles.paletteGrid}>
+              {COVER_PALETTES.map((palette) => (
+                <button
+                  key={palette.id}
+                  type="button"
+                  className={`${styles.palette} ${coverDesign.palette === palette.id ? styles.paletteOn : ""}`.trim()}
+                  style={{ background: `linear-gradient(135deg, ${palette.from}, ${palette.to})`, color: palette.ink }}
+                  onClick={() => setCoverDesign((current) => ({ ...current, palette: palette.id }))}
+                  aria-label={`Fondo ${palette.name}`}
+                  aria-pressed={coverDesign.palette === palette.id}
+                >
+                  <span>{palette.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className={styles.designerSection}>
+            <span className={styles.designerLabel}>Tipografía</span>
+            <div className={styles.fontGrid}>
+              {COVER_FONTS.map((font) => (
+                <button
+                  key={font.id}
+                  type="button"
+                  className={`${styles.fontChoice} ${coverDesign.font === font.id ? styles.fontChoiceOn : ""}`.trim()}
+                  onClick={() => setCoverDesign((current) => ({ ...current, font: font.id }))}
+                  aria-pressed={coverDesign.font === font.id}
+                >
+                  <strong style={{ fontFamily: font.family }}>{font.name}</strong>
+                  <small style={{ fontFamily: font.family }}>{font.sample}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </GriidBottomSheet>
     </GriidAppShell>
   );
 }

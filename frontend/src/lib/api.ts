@@ -1444,7 +1444,13 @@ export const api = {
   search: (q: string) => apiRequest<{ users: User[]; posts: Post[]; rewards: Reward[] }>(`/search?q=${encodeURIComponent(q)}`),
   notifications: () => apiRequest<{ items: Notification[]; unread: number }>("/notifications"),
   seen: () => apiRequest<{ ok: boolean }>("/notifications/seen", { method: "POST" }),
-  pushKey: () => apiRequest<{ enabled: boolean; public_key: string; fcm_enabled?: boolean }>("/push/public-key"),
+  pushKey: () =>
+    apiRequest<{
+      enabled: boolean;
+      public_key: string;
+      fcm_enabled?: boolean;
+      fcm_client_enabled?: boolean;
+    }>("/push/public-key"),
   pushSubscribe: (body: { endpoint: string; p256dh: string; auth: string }) =>
     apiRequest<{ ok: boolean }>("/push/subscribe", json(body)),
   pushUnsubscribe: (body: { endpoint: string }) =>

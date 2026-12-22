@@ -69,11 +69,28 @@ export async function startNativePush(onOpen: (link: string) => void): Promise<v
   await listenersReady;
 }
 
+type NativePermissionPlugin = {
+  fcmReady?: () => Promise<{ ready?: boolean }>;
+};
+
+async function nativeFcmReady(): Promise<boolean> {
+  const plugins = (window as unknown as {
+    Capacitor?: { Plugins?: Record<string, NativePermissionPlugin> };
+  }).Capacitor?.Plugins;
+  const plugin = plugins?.GriidPermissions;
+  if (!plugin?.fcmReady) return false;
+  try {
+    return Boolean((await plugin.fcmReady())?.ready);
+  } catch {
+    return false;
+  }
+}
+
 export async function fcmConfigured(): Promise<boolean> {
   if (!NATIVE_APP) return false;
   try {
     const key = await api.pushKey();
-    return Boolean(key.fcm_enabled);
+    return Boolean(key.fcm_client_enabled) && (await nativeFcmReady());
   } catch {
     return false;
   }
@@ -98,7 +115,7 @@ export async function registerNativePush(): Promise<{
       return {
         ok: true,
         remote: false,
-        message: "Avisos locales activos. Para recibirlos con la app cerrada falta configurar Firebase."
+        message: "Avisos locales activos. Actualiza la app para recibirlos también con la app cerrada."
       };
     }
     await PushNotifications.register();

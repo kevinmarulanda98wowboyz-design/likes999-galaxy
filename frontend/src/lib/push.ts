@@ -5,7 +5,7 @@ import {
   nativeNotificationPermission,
   showNativeNotification
 } from "./nativeNotifications";
-import { registerNativePush, syncNativePush, unregisterNativePush } from "./nativePush";
+import { fcmConfigured, registerNativePush, syncNativePush, unregisterNativePush } from "./nativePush";
 
 const ICON = `${import.meta.env.BASE_URL}assets/stitch/griid-app-icon-1024.png`;
 const BADGE = `${import.meta.env.BASE_URL}assets/stitch/griid-mark.png`;
@@ -80,13 +80,7 @@ export async function getPushState(): Promise<PushState> {
     const native = await nativeNotificationPermission();
     const permission: NotificationPermission =
       native === "granted" ? "granted" : native === "denied" ? "denied" : "default";
-    let remote = false;
-    try {
-      const key = await api.pushKey();
-      remote = Boolean(key.fcm_enabled);
-    } catch {
-      remote = false;
-    }
+    const remote = await fcmConfigured();
     return {
       supported: native !== "unsupported",
       permission,
@@ -110,7 +104,7 @@ export async function getPushState(): Promise<PushState> {
   try {
     const key = await api.pushKey();
     serverEnabled = Boolean(key.public_key);
-    remote = Boolean(key.fcm_enabled);
+    remote = Boolean(key.fcm_client_enabled);
     publicKey = key.public_key || "";
   } catch {
     serverEnabled = false;

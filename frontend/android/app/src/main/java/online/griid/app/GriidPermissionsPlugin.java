@@ -179,6 +179,20 @@ public class GriidPermissionsPlugin extends Plugin {
         call.resolve(result);
     }
 
+    @PluginMethod
+    public void fcmReady(PluginCall call) {
+        boolean ready = false;
+        try {
+            int id = getContext()
+                .getResources()
+                .getIdentifier("google_app_id", "string", getContext().getPackageName());
+            ready = id != 0;
+        } catch (Exception ignored) {
+            // Sin google-services.json la APK no puede registrar el token FCM.
+        }
+        call.resolve(new JSObject().put("ready", ready));
+    }
+
     public static void capture(Intent intent) {
         if (intent == null) return;
         String link = intent.getStringExtra(EXTRA_LINK);

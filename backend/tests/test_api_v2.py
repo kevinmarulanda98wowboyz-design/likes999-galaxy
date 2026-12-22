@@ -230,6 +230,8 @@ def test_push_subscription_endpoints_store_and_remove_the_device(client, session
     assert key.status_code == 200
     assert key.json()["enabled"] is False
     assert key.json()["public_key"] == ""
+    assert key.json()["fcm_enabled"] is False
+    assert "fcm_client_enabled" in key.json()
 
     endpoint = "https://push.example.test/subscription/abc"
     subscribed = client.post(

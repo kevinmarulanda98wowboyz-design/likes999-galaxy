@@ -3834,10 +3834,14 @@ class PushDeviceRemoveIn(BaseModel):
 
 @router.get("/push/public-key")
 def push_public_key(auth: Auth = Depends(auth_required)) -> dict:
+    # `fcm_enabled` queda apagado para las APK 1.0.31 y anteriores: su JS
+    # llamaba PushNotifications.register() sin google-services.json y el
+    # plugin cerraba la app. Las APK nuevas leen `fcm_client_enabled`.
     return {
         "enabled": push_mod.enabled(),
         "public_key": push_mod.public_key() if push_mod.enabled() else "",
-        "fcm_enabled": push_mod.fcm.enabled(),
+        "fcm_enabled": False,
+        "fcm_client_enabled": push_mod.fcm.enabled(),
     }
 
 

@@ -168,7 +168,7 @@ test("la billetera hereda el tema claro en lugar de fijar superficies oscuras", 
 
 test("la billetera conecta las APIs reales y no usa un saldo de frontend", () => {
   const page = readFileSync(new URL("../src/features/wallet/WalletPage.tsx", import.meta.url), "utf8");
-  for (const call of ["api.wallet", "api.missions", "api.rewards", "api.history", "api.claim(", "api.redeem(", "api.adStart()", "api.adClaim("]) {
+  for (const call of ["api.wallet", "api.missions", "api.rewards", "api.history", "api.claim(", "api.redeem(", "api.rewardedAdSession()", "showNativeRewardedAd("]) {
     assert.ok(page.includes(call), `falta ${call}`);
   }
   assert.doesNotMatch(page, /USD/);

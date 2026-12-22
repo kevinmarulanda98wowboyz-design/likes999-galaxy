@@ -129,8 +129,13 @@ def parse_and_verify(
         raise SsvError("ssv_futuro", "La llamada SSV tiene un timestamp futuro.", 401)
 
     try:
+        pem = (
+            public_key_pem.replace("\\n", "\n")
+            if isinstance(public_key_pem, str)
+            else public_key_pem
+        )
         key = serialization.load_pem_public_key(
-            public_key_pem.encode("utf-8") if isinstance(public_key_pem, str) else public_key_pem
+            pem.encode("utf-8") if isinstance(pem, str) else pem
         )
         if not isinstance(key, ec.EllipticCurvePublicKey):
             raise SsvError("ssv_clave_invalida", "La clave SSV no es ECDSA.")

@@ -42,6 +42,7 @@ transacción que inserta el movimiento.
 | Proveedor | Tipo | Verificación | Configuración pendiente | Estado real |
 |---|---|---|---|---|
 | Google Ad Manager | rewarded web video | ECDSA/SHA-256 SSV + `custom_data` | unidad rewarded, SSV activo, clave pública y key id, confirmar correlación de `custom_data` | Backend implementado; **no configurado** |
+| Google AdMob | rewarded Android | ECDSA/SHA-256 SSV + `custom_data` | unidad rewarded y URL SSV en AdMob | APK 1.0.34 con plugin; backend y VPS configurados con la clave `3335741209` |
 | Adsterra | banner/social/native/popunder/interstitial; no hay callback de finalización de vídeo documentado para publishers | HMAC-SHA-256 de un intermediario autorizado | URL/secret del intermediario y confirmación contractual | Backend implementado; **no configurado** |
 | AdSense | display gráfico | no aplica | no es un proveedor de vídeo recompensado | **No se usa** |
 | Simulado | desarrollo | ninguno | no aplica | Apagado para acreditar; la UI queda bloqueada |

@@ -41,6 +41,7 @@
     "test:swipe": "node --experimental-strip-types --test scripts/test-swipe-dismiss.mjs"
   },
   "dependencies": {
+    "@capacitor-community/admob": "^6.2.0",
     "@capacitor/android": "^6.2.4",
     "@capacitor/app": "^6.0.3",
     "@capacitor/browser": "^6.0.6",

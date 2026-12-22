@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -11,6 +11,7 @@ import {
 } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
+import { nativeRewardedAdsAvailable, showNativeRewardedAd } from "../../lib/nativeRewardedAds";
 import { EmptyState, ErrorState, Skeleton } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import {
@@ -39,7 +40,7 @@ import {
 import styles from "./Wallet.module.css";
 
 type WalletTab = "overview" | "earn" | "rewards" | "history" | "info";
-type AdStage = "idle" | "starting" | "playing" | "claiming" | "done" | "error";
+type AdStage = "idle" | "starting" | "claiming" | "done" | "error";
 
 const TABS: Array<{ id: WalletTab; label: string }> = [
   { id: "overview", label: "Resumen" },
@@ -285,10 +286,8 @@ export function WalletPage() {
   const [redeemDone, setRedeemDone] = useState("");
   const [adOpen, setAdOpen] = useState(false);
   const [adStage, setAdStage] = useState<AdStage>("idle");
-  const [adToken, setAdToken] = useState("");
-  const [adSeconds, setAdSeconds] = useState(0);
   const [adMessage, setAdMessage] = useState("");
-  const adClaiming = useRef(false);
+  const [nativeAds] = useState(() => nativeRewardedAdsAvailable());
 
   const walletQuery = useQuery({ queryKey: ["wallet"], queryFn: api.wallet, enabled: Boolean(user) });
   const missionsQuery = useQuery({ queryKey: ["wallet-missions"], queryFn: api.missions, enabled: Boolean(user) });
@@ -298,7 +297,7 @@ export function WalletPage() {
   const wallet = walletQuery.data;
   const balance = wallet?.balance ?? 0;
   const ad = wallet?.ads;
-  const adAvailable = adRewardAvailable(ad);
+  const adAvailable = adRewardAvailable(ad) && nativeAds;
   const policy = wallet?.policy;
   const snapshot = missionsQuery.data?.snapshot;
   const rewards = rewardsQuery.data;
@@ -383,57 +382,51 @@ export function WalletPage() {
   };
 
   const startAd = async () => {
-    if (!adAvailable || !ad || ad.remaining_today <= 0 || adStage === "starting" || adStage === "playing" || adStage === "claiming") return;
+    if (!adAvailable || !ad || !user || ad.remaining_today <= 0 || adStage === "starting" || adStage === "claiming") return;
+    const startBalance = balance;
     setAdStage("starting");
-    setAdMessage("");
-    setAdToken("");
+    setAdMessage("Cargando anuncio...");
     try {
-      const result = await api.adStart();
-      if (!result.token) throw new Error("El backend no emitió un token para este anuncio.");
-      setAdToken(result.token);
-      setAdSeconds(Math.max(1, Number(ad.min_watch_seconds) || 1));
-      setAdStage("playing");
+      const session = await api.rewardedAdSession();
+      const result = await showNativeRewardedAd({
+        customData: session.token,
+        userId: String(user.id)
+      });
+      if (!result.rewarded) {
+        setAdStage("error");
+        setAdMessage(result.message);
+        return;
+      }
+      setAdStage("claiming");
+      setAdMessage("Anuncio completado. Verificando la recompensa con Google...");
+      let creditedBalance = 0;
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        if (attempt > 0) await new Promise((resolve) => window.setTimeout(resolve, 1500));
+        const next = await api.wallet();
+        if (next.balance > startBalance) {
+          creditedBalance = next.balance;
+          break;
+        }
+      }
+      if (!creditedBalance) {
+        setAdStage("error");
+        setAdMessage("El anuncio se completó, pero la recompensa aún no aparece. Espera unos segundos y actualiza la billetera.");
+        return;
+      }
+      setAdStage("done");
+      setAdMessage(`Recompensa acreditada. Saldo: ${formatCredits(creditedBalance)} GRIID.`);
+      await refreshAll();
     } catch (error) {
       setAdStage("error");
       setAdMessage(errorMessage(error));
     }
   };
 
-  const claimAd = useCallback(async () => {
-    if (!adAvailable || !adToken || adClaiming.current) return;
-    adClaiming.current = true;
-    setAdStage("claiming");
-    try {
-      const result = await api.adClaim(adToken);
-      setAdMessage(`Recompensa acreditada: +${formatCredits(result.credits)} GRIID. Saldo: ${formatCredits(result.balance)}.`);
-      setAdToken("");
-      setAdStage("done");
-      await refreshAll();
-    } catch (error) {
-      setAdStage("error");
-      setAdMessage(errorMessage(error));
-    } finally {
-      adClaiming.current = false;
-    }
-  }, [adAvailable, adToken, refreshAll]);
-
-  useEffect(() => {
-    if (adStage !== "playing") return;
-    if (adSeconds <= 0) {
-      void claimAd();
-      return;
-    }
-    const timer = window.setTimeout(() => setAdSeconds((value) => Math.max(0, value - 1)), 1000);
-    return () => window.clearTimeout(timer);
-  }, [adSeconds, adStage, claimAd]);
-
   const closeAd = () => {
-    if (adStage === "claiming") return;
+    if (adStage === "starting" || adStage === "claiming") return;
     setAdOpen(false);
     setAdStage("idle");
-    setAdToken("");
     setAdMessage("");
-    setAdSeconds(0);
   };
 
   const filteredLedger = useMemo(() => filterLedger(ledger, historyFilter), [ledger, historyFilter]);
@@ -502,7 +495,7 @@ export function WalletPage() {
             <div className={styles.quickGrid}>
               <button type="button" className={styles.quickCard} onClick={() => setTab("earn")}>
                 <span className={styles.quickIcon}><Icon name="play_circle" size={22} /></span>
-                <span><strong>Anuncio recompensado</strong><small>{ad ? (adAvailable ? `${formatCredits(ad.reward_credits)} G · ${ad.remaining_today} restantes hoy` : "No disponible: falta proveedor autorizado") : "Consultando disponibilidad…"}</small></span>
+                <span><strong>Anuncio recompensado</strong><small>{ad ? (adAvailable ? `${formatCredits(ad.reward_credits)} G · ${ad.remaining_today} restantes hoy` : !nativeAds ? "Solo disponible en la app Android" : "No disponible: falta proveedor autorizado") : "Consultando disponibilidad…"}</small></span>
                 <Icon name="chevron_right" size={18} />
               </button>
               <button type="button" className={styles.quickCard} onClick={() => setTab("earn")}>
@@ -557,7 +550,9 @@ export function WalletPage() {
               </p>
               {ad && !adAvailable ? (
                 <p className={styles.warning} role="status">
-                  La publicidad recompensada todavía no está disponible. No se emiten tokens ni se acreditan créditos hasta que exista un proveedor real autorizado.
+                  {!nativeAds
+                    ? "El anuncio recompensado solo está disponible dentro de la app Android."
+                    : "La publicidad recompensada todavía no está disponible. No se emiten tokens ni se acreditan créditos hasta que exista un proveedor real autorizado."}
                 </p>
               ) : null}
               <div className={styles.adMeta}>
@@ -570,7 +565,7 @@ export function WalletPage() {
                 disabled={!adAvailable || !ad || ad.remaining_today <= 0}
                 icon={<Icon name="play_arrow" size={18} />}
               >
-                {!ad ? "Cargando anuncio" : !adAvailable ? "Publicidad no disponible" : ad.remaining_today <= 0 ? "Tope diario alcanzado" : "Ver anuncio"}
+                {!ad ? "Cargando anuncio" : !nativeAds ? "Solo en la app Android" : !adAvailable ? "Publicidad no disponible" : ad.remaining_today <= 0 ? "Tope diario alcanzado" : "Ver anuncio"}
               </GriidButton>
             </article>
 
@@ -748,7 +743,7 @@ export function WalletPage() {
           title="Anuncio recompensado"
           footer={
             <>
-              <GriidButton variant="secondary" onClick={closeAd} disabled={adStage === "claiming"}>Cerrar</GriidButton>
+              <GriidButton variant="secondary" onClick={closeAd} disabled={adStage === "starting" || adStage === "claiming"}>Cerrar</GriidButton>
               {adStage === "idle" || adStage === "error" ? (
                 <GriidButton onClick={() => void startAd()} disabled={!adAvailable || !ad || ad.remaining_today <= 0}>Reintentar</GriidButton>
               ) : null}
@@ -758,11 +753,12 @@ export function WalletPage() {
           <div className={styles.adModal}>
             <div className={styles.adPlayer} aria-live="polite">
               <Icon name="play_circle" size={34} />
-              <span>{adStage === "playing" ? `${adSeconds}s` : adStage === "claiming" ? "Acreditando…" : adStage === "done" ? "Listo" : "Anuncio simulado"}</span>
+              <span>{adStage === "starting" ? "Cargando…" : adStage === "claiming" ? "Verificando…" : adStage === "done" ? "Listo" : adStage === "error" ? "No completado" : "Anuncio recompensado"}</span>
             </div>
             <p>{ad?.provider_note || "La recompensa la emite el backend de GRIID; no hay un proveedor externo conectado."}</p>
             {adMessage ? <p className={adStage === "error" ? styles.modalError : styles.modalSuccess} role="status">{adMessage}</p> : null}
-            {adStage === "playing" ? <p className={styles.modalNote}>Espera a que termine el contador. El token es de un solo uso.</p> : null}
+            {adStage === "starting" ? <p className={styles.modalNote}>Se abrirá el anuncio de AdMob. No cierres la app.</p> : null}
+            {adStage === "claiming" ? <p className={styles.modalNote}>Google debe confirmar el anuncio mediante el callback firmado. Esto puede tardar unos segundos.</p> : null}
             {adStage === "done" ? <p className={styles.modalNote}>Saldo actualizado desde el backend.</p> : null}
           </div>
         </GriidModal>

@@ -95,6 +95,18 @@ def test_a_valid_callback_credits_once(session, user, keypair):
     assert entry.reference == f"gam_ssv:{TX}"
 
 
+def test_a_pem_with_escaped_newlines_is_accepted(session, user, keypair):
+    private, public = keypair
+    token = credits.issue_ad_token(user)
+    now_ms = int(dt.datetime.now(dt.timezone.utc).timestamp() * 1000)
+    reward = gam_ssv.parse_and_verify(
+        _signed(_query(user, token, now_ms=now_ms), private),
+        public.decode("utf-8").replace("\n", "\\n"),
+        now_ms=now_ms,
+    )
+    assert reward.transaction_id == TX
+
+
 def test_a_duplicate_transaction_never_credits_twice(session, user, keypair):
     private, public = keypair
     token = credits.issue_ad_token(user)

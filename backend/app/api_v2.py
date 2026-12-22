@@ -4029,9 +4029,9 @@ def wallet(
             "min_watch_seconds": max(1, int(settings.ad_min_watch_seconds)),
             "mode": ad_provider["mode"] if ad_provider["configured"] else "simulated",
             "provider_configured": ad_provider["configured"],
-            # El reproductor del proveedor aun no esta integrado en el cliente.
-            # Sin el, la UI no debe habilitar un boton que prometa monedas.
-            "provider_flow_ready": False,
+            # El cliente Android ya reproduce el anuncio y devuelve el token
+            # como custom_data; la UI web sigue exigiendo el plugin nativo.
+            "provider_flow_ready": bool(ad_provider["configured"]),
             "provider": ad_provider["provider"],
             "provider_missing": ad_provider["missing"],
             "provider_note": (

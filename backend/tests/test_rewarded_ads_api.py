@@ -117,6 +117,17 @@ def test_the_provider_is_off_and_issues_no_session_by_default(client):
     assert session_response.json()["detail"]["code"] == "proveedor_no_configurado"
 
 
+def test_wallet_reports_the_native_flow_ready_only_when_gam_is_configured(
+    client, keypair
+):
+    _register(client)
+    assert client.get("/api/v2/wallet").json()["ads"]["provider_flow_ready"] is False
+    _configure_gam(keypair)
+    wallet = client.get("/api/v2/wallet").json()
+    assert wallet["ads"]["provider_configured"] is True
+    assert wallet["ads"]["provider_flow_ready"] is True
+
+
 def test_an_event_signed_with_another_key_id_is_rejected(client, keypair):
     _configure_gam(keypair)
     registered = _register(client)

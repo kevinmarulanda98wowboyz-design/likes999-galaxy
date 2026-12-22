@@ -24,6 +24,9 @@
         android:theme="@style/AppTheme">
 
         <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-4628365603985976~8183688177" />
+        <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="griid_activity_v2" />
         <meta-data

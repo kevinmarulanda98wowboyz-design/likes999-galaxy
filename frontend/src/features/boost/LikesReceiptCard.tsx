@@ -53,6 +53,7 @@ export function LikesReceiptCard({ order, status }: Props) {
   const exitoso = Boolean(status && status.estado === "completado" && entregados > 0);
   const parcial = Boolean(status && status.estado === "parcial" && entregados > 0);
   const sinEntrega = Boolean(status && !pendiente && entregados === 0);
+  const reembolsado = Math.max(0, status?.reembolsado ?? 0);
   const targetUid = status?.target_uid || order.target_uid || "—";
   const region = status?.region || order.region || "no disponible";
 
@@ -68,15 +69,20 @@ export function LikesReceiptCard({ order, status }: Props) {
     ``,
     `🎯 ( OBJETIVO: ${objetivo} )`,
     `📨 ( ENVÍOS: ${status ? `${entregados}/${objetivo}` : `0/${objetivo}`} )`,
+    ...(reembolsado ? [`💳 ( DEVUELTOS: ${reembolsado} créditos )`] : []),
     `🕛 ( RENUEVA: ${formatCountdown(status?.remaining_seconds)} )`,
     `🧾 ( PEDIDO: #${order.order_id} )`,
     ``,
     exitoso
       ? `❤️ ( ✅ Likes enviados con éxito. )`
       : parcial
-        ? `❤️ ( ⚠️ Entrega parcial: ${entregados} de ${objetivo}. )`
+        ? `❤️ ( ⚠️ Entrega parcial: ${entregados} de ${objetivo}.${
+            reembolsado ? ` Devueltos ${reembolsado} créditos.` : ""
+          } )`
         : sinEntrega
-          ? `❤️ ( ❌ No se confirmaron likes. )`
+          ? reembolsado
+            ? `❤️ ( ❌ Garena no confirmó likes. Se devolvieron ${reembolsado} créditos. )`
+            : `❤️ ( ❌ No se confirmaron likes. )`
           : `❤️ ( ⏳ Pedido en cola. La tarjeta se actualiza sola. )`
   ];
   const plain = lines.join("\n");
@@ -103,6 +109,7 @@ export function LikesReceiptCard({ order, status }: Props) {
         <ReceiptRow icon="📈" label="DESPUÉS" value={measured(status?.likes_after)} />
         <ReceiptRow icon="🎯" label="OBJETIVO" value={String(objetivo)} />
         <ReceiptRow icon="📨" label="ENVÍOS" value={status ? `${entregados}/${objetivo}` : `0/${objetivo}`} />
+        {reembolsado ? <ReceiptRow icon="💳" label="DEVUELTOS" value={`${reembolsado} créditos`} /> : null}
         <ReceiptRow icon="🕛" label="RENUEVA" value={formatCountdown(status?.remaining_seconds)} />
       </div>
 
@@ -110,9 +117,13 @@ export function LikesReceiptCard({ order, status }: Props) {
         {exitoso
           ? "❤️ ✅ Likes enviados con éxito."
           : parcial
-            ? `❤️ ⚠️ Entrega parcial: ${entregados} de ${objetivo}.`
+            ? `❤️ ⚠️ Entrega parcial: ${entregados} de ${objetivo}.${
+                reembolsado ? ` Se devolvieron ${reembolsado} créditos.` : ""
+              }`
             : sinEntrega
-              ? "❤️ ❌ No se confirmaron likes. Revisa el estado de las cuentas."
+              ? reembolsado
+                ? `❤️ ❌ Garena no confirmó likes. Se devolvieron ${reembolsado} créditos; no se cobró el pedido.`
+                : "❤️ ❌ No se confirmaron likes. Revisa el estado de las cuentas."
               : "❤️ ⏳ Pedido en cola. La tarjeta se actualiza sola."}
       </p>
 

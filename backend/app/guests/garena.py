@@ -474,6 +474,41 @@ class GarenaClient:
             ),
         )
 
+    def probe_like(self, access_token: str, region: str) -> int:
+        """Comprueba la ruta de like sin enviar un like.
+
+        Un GET no lleva cuerpo ni objetivo. La ruta viva responde 4xx; la ruta
+        bloqueada responde 5xx. El llamador decide con ese estado.
+        """
+        import httpx
+
+        ep = endpoint("like", path=self._path)
+        host = (self.base_url or ep.host).rstrip("/")
+        url = f"{host}{ep.path}"
+        values = {
+            "access_token": access_token,
+            "target_uid": "",
+            "region": region,
+            "timestamp": str(int(time.time())),
+        }
+        headers = render_template(ep.headers, values)
+        try:
+            with httpx.Client(**self._client_kwargs()) as client:
+                response = client.get(url, headers=headers)
+        except (httpx.TimeoutException, httpx.TransportError) as exc:
+            raise GarenaTransportError("like: sonda de transporte") from exc
+        if response.status_code in (401, 403):
+            raise GarenaAuthError(
+                f"like: HTTP {response.status_code}", status_code=response.status_code
+            )
+        if response.status_code >= 500:
+            raise GarenaServerError(f"like: HTTP {response.status_code} en la sonda")
+        if response.status_code >= 400:
+            raise GarenaRejectedError(
+                f"like: HTTP {response.status_code}", status_code=response.status_code
+            )
+        return response.status_code
+
     def read_profile(
         self, uid: str, region: str, *, access_token: str = "", keep_unfilled_region: bool = False
     ) -> GarenaResponse:

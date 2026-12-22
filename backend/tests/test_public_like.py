@@ -794,6 +794,157 @@ def test_pool_order_charges_and_uses_all_available_accounts(client, monkeypatch)
         db.close()
 
 
+def test_pool_order_rejects_when_like_route_is_blocked(client, monkeypatch):
+    from app.db import SessionLocal, User
+    from app.wire import like_pool
+
+    account = _register(client, email="pool-blocked@example.com")
+    db = SessionLocal()
+    try:
+        user = db.get(User, account["user"]["id"])
+        user.credits_balance = 100
+        db.commit()
+    finally:
+        db.close()
+
+    monkeypatch.setattr(api_public_like, "_user_creds", lambda: object())
+    monkeypatch.setattr(like_pool, "user_sessions", lambda *args: [object()])
+    monkeypatch.setattr(
+        like_pool,
+        "available_for_target",
+        lambda *args, **kwargs: {
+            "disponibles": 3,
+            "auto_like": 0,
+            "par_usado": 0,
+            "sospechosas": 0,
+            "cap": 0,
+            "cuentas": 3,
+        },
+    )
+    monkeypatch.setattr(like_pool.provider_code, "get_code", lambda: "")
+    monkeypatch.setattr(
+        like_pool, "probe_like_route", lambda *args, **kwargs: (False, "http_5xx")
+    )
+    monkeypatch.setattr(
+        like_pool,
+        "enqueue_order",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("no cobrar")),
+    )
+
+    response = client.post(
+        "/api/v1/public/like/pool/order",
+        json={"uid": "123456789"},
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert response.status_code == 503
+    detail = response.json()["detail"]
+    assert detail["error"] == "garena_like_no_disponible"
+    assert detail["reason"] == "http_5xx"
+
+    db = SessionLocal()
+    try:
+        assert db.get(User, account["user"]["id"]).credits_balance == 100
+    finally:
+        db.close()
+
+
+def test_pool_order_uses_other_accounts_when_target_is_also_linked(client, monkeypatch):
+    from app.db import SessionLocal, User
+    from app.wire import like_pool
+
+    account = _register(client, email="pool-self@example.com")
+    db = SessionLocal()
+    try:
+        user = db.get(User, account["user"]["id"])
+        user.credits_balance = 100
+        db.commit()
+    finally:
+        db.close()
+
+    monkeypatch.setattr(api_public_like, "_user_creds", lambda: object())
+    monkeypatch.setattr(like_pool, "user_sessions", lambda *args: [object()])
+    monkeypatch.setattr(
+        like_pool,
+        "available_for_target",
+        lambda *args, **kwargs: {
+            "disponibles": 3,
+            "auto_like": 1,
+            "par_usado": 0,
+            "sospechosas": 0,
+            "cap": 0,
+            "cuentas": 4,
+        },
+    )
+    monkeypatch.setattr(
+        like_pool,
+        "capacity",
+        lambda *args, **kwargs: {
+            "cuentas": 4,
+            "cuentas_activas": 4,
+            "limite_diario": 20,
+            "capacidad": 60,
+            "capacidad_hoy": 60,
+            "capacidad_objetivo": 3,
+            "sospechosas": 0,
+        },
+    )
+    monkeypatch.setattr(like_pool.provider_code, "get_code", lambda: "")
+    monkeypatch.setattr(like_pool, "probe_like_route", lambda *args, **kwargs: (True, "ok"))
+    monkeypatch.setattr(like_pool, "enqueue_order", lambda *args, **kwargs: 8)
+    monkeypatch.setattr(like_pool, "run_pool", lambda **kwargs: None)
+
+    response = client.post(
+        "/api/v1/public/like/pool/order",
+        json={"uid": "449151906"},
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["objetivo"] == 3
+
+
+def test_pool_order_rejects_when_only_the_target_account_is_linked(client, monkeypatch):
+    from app.db import SessionLocal, User
+    from app.wire import like_pool
+
+    account = _register(client, email="pool-only-self@example.com")
+    db = SessionLocal()
+    try:
+        user = db.get(User, account["user"]["id"])
+        user.credits_balance = 100
+        db.commit()
+    finally:
+        db.close()
+
+    monkeypatch.setattr(api_public_like, "_user_creds", lambda: object())
+    monkeypatch.setattr(like_pool, "user_sessions", lambda *args: [object()])
+    monkeypatch.setattr(
+        like_pool,
+        "available_for_target",
+        lambda *args, **kwargs: {
+            "disponibles": 0,
+            "auto_like": 1,
+            "par_usado": 0,
+            "sospechosas": 0,
+            "cap": 0,
+            "cuentas": 1,
+        },
+    )
+
+    response = client.post(
+        "/api/v1/public/like/pool/order",
+        json={"uid": "449151906"},
+        headers={"X-CSRF-Token": account["csrf"]},
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"]["error"] == "tu_cuenta_no_puede_likearse"
+
+    db = SessionLocal()
+    try:
+        assert db.get(User, account["user"]["id"]).credits_balance == 100
+    finally:
+        db.close()
+
+
 def test_pool_order_reports_insufficient_balance_with_a_message(client, monkeypatch):
     from app.db import SessionLocal, User
     from app.wire import like_pool

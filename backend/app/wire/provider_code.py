@@ -32,6 +32,10 @@ def set_code(code: str) -> None:
     value = str(code or "").strip()
     if not value:
         raise ValueError("codigo_vacio")
+    # Un enlace de pago no es un code de LimiteLike; aceptarlo deja la cola
+    # sin respaldo y cobra pedidos que no se pueden entregar.
+    if value.lower().startswith(("http://", "https://")) or len(value) > 128:
+        raise ValueError("codigo_invalido")
     target = path()
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_name(target.name + ".tmp")

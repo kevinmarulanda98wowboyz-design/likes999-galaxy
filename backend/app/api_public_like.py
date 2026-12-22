@@ -390,6 +390,10 @@ _ERROR_MESSAGES: dict[str, str] = {
         "No puedes pedir likes para la misma cuenta que los envía."
     ),
     "pool_no_disponible": "El pool no está disponible en este momento.",
+    "garena_like_no_disponible": (
+        "Garena no está entregando likes ahora mismo. No se cobraron créditos; "
+        "inténtalo más tarde o añade un código de respaldo."
+    ),
     "creditos_insuficientes": "No tienes créditos suficientes para este pedido.",
     "nivel_bajo": "La cuenta no alcanza el nivel mínimo para dar likes.",
     "guest_rechazado": "Garena rechazó la cuenta de invitado.",
@@ -1334,7 +1338,7 @@ def pool_order(
     if not sessions and not fallback:
         raise _error(409, "vincula_tu_cuenta")
     available = like_pool.available_for_target(creds, body.uid)
-    if available["auto_like"]:
+    if available["auto_like"] and not available["disponibles"]:
         raise _error(400, "tu_cuenta_no_puede_likearse", uid=body.uid)
     if available["disponibles"] < 1:
         if fallback:
@@ -1347,6 +1351,14 @@ def pool_order(
                 "sin_cuentas_disponibles",
                 sospechosas=available["sospechosas"],
                 cap=available["cap"],
+            )
+    if sessions and not provider_code.get_code():
+        route_ok, route_reason = like_pool.probe_like_route(creds, sessions=sessions)
+        if not route_ok:
+            raise _error(
+                503,
+                "garena_like_no_disponible",
+                reason=route_reason,
             )
     objetivo = int(available["disponibles"])
     cost = max(0, int(settings.send_cost_credits))
@@ -1412,15 +1424,20 @@ def pool_order_status(
     next_reset = (now + dt.timedelta(days=1)).replace(
         hour=0, minute=0, second=0, microsecond=0
     )
+    cost = int(order["cost_credits"] or 0)
+    objetivo = int(order["objetivo"])
+    entregados = int(order["entregados"])
+    refund = cost * (objetivo - entregados) // objetivo if cost and objetivo else 0
     return {
         "ok": True,
         "order_id": int(order["id"]),
         "estado": str(order["estado"]),
-        "objetivo": int(order["objetivo"]),
-        "entregados": int(order["entregados"]),
+        "objetivo": objetivo,
+        "entregados": entregados,
         "target_uid": str(order["target_uid"]),
         "region": str(order["region"] or ""),
-        "cost": int(order["cost_credits"] or 0),
+        "cost": cost,
+        "reembolsado": max(0, refund),
         "creado": int(order["creado"]),
         "likes_before": order["likes_before"],
         "likes_after": order["likes_after"],

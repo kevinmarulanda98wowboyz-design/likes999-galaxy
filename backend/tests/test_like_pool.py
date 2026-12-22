@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import base64
+import json
 import sqlite3
 
 import pytest
 
-from app.wire import like_pool
+from app.wire import like_pool, provider_code
 from app.wire.garena_link import GarenaSession
+from app.providers.likesff import SendResult
 from app.wire.like_pool import LikeOutcome, PoolSession
 
 
@@ -222,7 +225,9 @@ def test_provider_bridge_completes_an_order_without_sessions(tmp_path, monkeypat
     monkeypatch.setattr(
         like_pool,
         "_provider_sender",
-        lambda: lambda target, region: LikeOutcome(True, 5, "ok", before=10, after=15),
+        lambda measure=None: lambda target, region: LikeOutcome(
+            True, 5, "ok", before=10, after=15
+        ),
     )
     monkeypatch.setattr(like_pool.provider_code, "clear_code", lambda: None)
     stats = like_pool.run_pool(creds=object(), sleep=lambda _: None, pause=0, path=db)
@@ -235,6 +240,41 @@ def test_provider_bridge_completes_an_order_without_sessions(tmp_path, monkeypat
         10,
         15,
     )
+
+
+def test_provider_code_rejects_a_payment_url(tmp_path, monkeypatch):
+    monkeypatch.setenv("LIKES999_LIMITELIKE_CODE_FILE", str(tmp_path / "code"))
+    with pytest.raises(ValueError):
+        provider_code.set_code("https://api-recompensas-br.pagostore.com/pay?token=x")
+    provider_code.set_code("ABC123")
+    assert provider_code.get_code() == "ABC123"
+
+
+def test_provider_ready_requires_a_code(monkeypatch):
+    monkeypatch.setenv("LIKES999_AUTH_SOURCES", "limitelike")
+    monkeypatch.setattr(like_pool.provider_code, "get_code", lambda: "")
+    assert like_pool.provider_ready() is False
+    monkeypatch.setattr(like_pool.provider_code, "get_code", lambda: "code")
+    assert like_pool.provider_ready() is True
+
+
+def test_rejected_provider_code_is_cleared(monkeypatch):
+    cleared: list[int] = []
+    monkeypatch.setattr(like_pool.provider_code, "get_code", lambda: "code")
+    monkeypatch.setattr(like_pool.provider_code, "clear_code", lambda: cleared.append(1))
+
+    class FakeProvider:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def send(self, *args, **kwargs):
+            return SendResult("rejected", "codigo vencido")
+
+    monkeypatch.setattr(like_pool, "LimiteLikeProvider", FakeProvider)
+    outcome = like_pool._provider_sender()("123", "US")
+    assert outcome.ok is False
+    assert outcome.reason == "rejected"
+    assert cleared == [1]
 
 
 def test_order_status_records_measured_counters_and_is_scoped(tmp_path):
@@ -253,3 +293,84 @@ def test_order_status_records_measured_counters_and_is_scoped(tmp_path):
     assert (row["likes_before"], row["likes_after"], row["entregados"]) == (10, 11, 1)
     assert like_pool.order_status(order, user_id="u2", path=db) is None
 
+
+
+def _jwt_with_account_id(account_id: str) -> str:
+    payload = base64.urlsafe_b64encode(
+        json.dumps({"account_id": account_id}).encode("utf-8")
+    ).decode("ascii").rstrip("=")
+    return f"header.{payload}.signature"
+
+
+class JwtCreds:
+    def __init__(self, session: GarenaSession) -> None:
+        self.session = session
+
+    def list_active(self, provider: str):
+        assert provider == "garena"
+        return [("u1", self.session.to_store())]
+
+    def put(self, user_id, provider, value):
+        raise AssertionError("no se esperaba guardar")
+
+
+def test_self_like_uses_game_account_id_from_jwt(tmp_path):
+    db = tmp_path / "pool.db"
+    session = _session("external-social-id")
+    session.jwt = _jwt_with_account_id("449151906")
+    result = like_pool.available_for_target(JwtCreds(session), "449151906", path=db)
+    assert result["auto_like"] == 1
+    assert result["disponibles"] == 0
+
+
+def test_pool_uses_provider_after_native_route_error(tmp_path, monkeypatch):
+    db = tmp_path / "pool.db"
+    creds = FakeCreds(["111", "222"])
+    order = like_pool.enqueue_order("u1", "999", 3, path=db)
+
+    def blocked(session, target, region):
+        return LikeOutcome(False, None, "GarenaServerError")
+
+    monkeypatch.setattr(
+        like_pool,
+        "_provider_sender",
+        lambda measure=None: lambda target, region: LikeOutcome(
+            True, 1, "ok", before=10, after=11
+        ),
+    )
+    monkeypatch.setattr(like_pool.provider_code, "clear_code", lambda: None)
+    stats = like_pool.run_pool(
+        creds=creds, sender=blocked, sleep=lambda _: None, pause=0, path=db
+    )
+    assert stats["entregados"] == 1
+    row = like_pool.order_status(order, user_id="u1", path=db)
+    assert row is not None
+    assert (row["entregados"], row["estado"]) == (1, "parcial")
+
+
+def test_probe_like_route_reports_blocked(monkeypatch):
+    session = _session("111")
+    monkeypatch.setattr(
+        like_pool, "load_sessions", lambda creds: [PoolSession(user_id="u1", garena=session)]
+    )
+
+    def blocked(self, access_token, region):
+        raise like_pool.garena.GarenaServerError("like: HTTP 500")
+
+    monkeypatch.setattr(like_pool.garena.GarenaClient, "probe_like", blocked)
+    like_pool._probe_cache.clear()
+    assert like_pool.probe_like_route(creds=object()) == (False, "http_5xx")
+
+
+def test_probe_like_route_accepts_a_live_4xx(monkeypatch):
+    session = _session("222")
+    monkeypatch.setattr(
+        like_pool, "load_sessions", lambda creds: [PoolSession(user_id="u1", garena=session)]
+    )
+
+    def alive(self, access_token, region):
+        raise like_pool.garena.GarenaRejectedError("like: HTTP 405", status_code=405)
+
+    monkeypatch.setattr(like_pool.garena.GarenaClient, "probe_like", alive)
+    like_pool._probe_cache.clear()
+    assert like_pool.probe_like_route(creds=object()) == (True, "ok")

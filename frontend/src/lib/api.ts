@@ -852,6 +852,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   tu_cuenta_no_puede_likearse: "No puedes pedir likes para la misma cuenta que los envía.",
   creditos_insuficientes: "No tienes créditos suficientes para este pedido.",
   pool_no_disponible: "El pool no está disponible en este momento.",
+  garena_like_no_disponible:
+    "Garena no está entregando likes ahora mismo. No se cobraron créditos; inténtalo más tarde.",
   nivel_bajo: "La cuenta no alcanza el nivel mínimo para dar likes.",
   sso_rechazado: "Garena rechazó el enlace. Pudo caducar o ya usarse; genera uno nuevo.",
   sso_invalido: "El enlace de Garena no es válido o ya se usó. Genera uno nuevo.",
@@ -1187,6 +1189,7 @@ export type GarenaPoolOrderStatus = {
   target_uid: string;
   region: string;
   cost: number;
+  reembolsado: number;
   creado: number;
   likes_before: number | null;
   likes_after: number | null;

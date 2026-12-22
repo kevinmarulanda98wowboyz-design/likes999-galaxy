@@ -38,6 +38,8 @@ logger = logging.getLogger("likes999.like_pool")
 _run_lock = threading.Lock()
 _account_locks: dict[str, threading.Lock] = {}
 _account_locks_guard = threading.Lock()
+_probe_cache: dict[str, tuple[float, bool, str]] = {}
+_probe_lock = threading.Lock()
 
 
 @contextmanager
@@ -64,6 +66,12 @@ class PoolSession:
     @property
     def uid(self) -> str:
         return str(self.garena.uid or "").strip()
+
+    @property
+    def account_id(self) -> str:
+        """UID de juego del JWT; ``uid`` puede ser el external de Facebook."""
+        claims = garena_link.jwt_claims(self.garena.jwt)
+        return str(claims.get("account_id") or self.uid or "").strip()
 
     @property
     def region(self) -> str:
@@ -272,7 +280,7 @@ def available_for_target(
     }
     with closing(_connect(path)) as db:
         for session in sessions:
-            if session.uid == target:
+            if session.account_id == target:
                 out["auto_like"] += 1
                 continue
             if _pair_used(db, dia, session.uid, target):
@@ -325,6 +333,66 @@ def capacity(
     }
 
 
+def probe_like_route(
+    creds: UserCreds | None = None,
+    *,
+    sessions: list[PoolSession] | None = None,
+    ttl: float = 300.0,
+    timeout: float = 8.0,
+) -> tuple[bool, str]:
+    """¿La ruta de like de Garena responde? No envía ningún like.
+
+    El GET sin cuerpo se usa como sonda: 5xx es la ruta bloqueada o caída,
+    4xx es una ruta viva que rechaza el verbo. El resultado se cachea para no
+    castigar cada pedido con una petición extra.
+    """
+    vault = creds or UserCreds.from_env()
+    if sessions is None:
+        sessions = load_sessions(vault)
+        if not sessions:
+            return False, "sin_cuentas"
+    sessions = [s for s in sessions if getattr(s, "garena", None) is not None]
+    if not sessions:
+        return True, "sin_sesion_valida"
+    key = "|".join(session.uid for session in sessions[:3])
+    now = time.time()
+    with _probe_lock:
+        cached = _probe_cache.get(key)
+    if cached is not None and now - cached[0] < max(0.0, float(ttl)):
+        return cached[1], cached[2]
+
+    reason = "sin_respuesta"
+    for session in sessions[:3]:
+        client = garena.GarenaClient(timeout=timeout, retries=0)
+        if session.garena.server_url:
+            client.base_url = session.garena.server_url
+        try:
+            client.probe_like(session.garena.jwt, session.region)
+        except garena.GarenaServerError:
+            reason = "http_5xx"
+            break
+        except garena.GarenaTransportError:
+            reason = "transporte"
+            continue
+        except garena.GarenaAuthError:
+            reason = "auth"
+            continue
+        except garena.GarenaRejectedError:
+            with _probe_lock:
+                _probe_cache[key] = (now, True, "ok")
+            return True, "ok"
+        except Exception as exc:  # noqa: BLE001 — una cuenta no decide por todas
+            reason = type(exc).__name__
+            continue
+        with _probe_lock:
+            _probe_cache[key] = (now, True, "ok")
+        return True, "ok"
+
+    with _probe_lock:
+        _probe_cache[key] = (now, False, reason)
+    return False, reason
+
+
 def configured_sources() -> list[str]:
     """Fuentes de autenticación declaradas por el operador."""
     raw = str(os.environ.get("LIKES999_AUTH_SOURCES", "limitelike") or "")
@@ -333,8 +401,8 @@ def configured_sources() -> list[str]:
 
 
 def provider_ready() -> bool:
-    """Hay al menos una fuente configurada, no necesariamente un code."""
-    return bool(configured_sources())
+    """Hay una fuente configurada y un code listo para usarse."""
+    return bool(configured_sources()) and bool(provider_code.get_code())
 
 
 def primary_source() -> str:
@@ -342,24 +410,31 @@ def primary_source() -> str:
     return sources[0] if sources else ""
 
 
-def _provider_sender() -> Callable[[str, str], LikeOutcome] | None:
+def _provider_sender(
+    measure: Callable[[str, str], int | None] | None = None,
+) -> Callable[[str, str], LikeOutcome] | None:
     code = provider_code.get_code()
     if not code:
         return None
     provider = LimiteLikeProvider(lambda: provider_code.get_code(), poll_attempts=20, poll_interval=2.0)
 
     def send(target: str, region: str) -> LikeOutcome:
+        before = measure(target, region) if measure is not None else None
         try:
             result = asyncio.run(
                 provider.send(
                     target,
                     region or "US",
-                    independent_before=0,
-                    allow_reported=True,
+                    independent_before=before,
+                    measure=measure,
+                    allow_reported=False,
                 )
             )
         except Exception as exc:  # noqa: BLE001 — el proveedor no tumba la cola
             return LikeOutcome(False, None, type(exc).__name__)
+        if result.status == "rejected":
+            provider_code.clear_code()
+            logger.warning("LimiteLike rechazó el código; se borra para no cobrar sin respaldo")
         before = result.likes_before
         after = result.likes_after
         delta = (after - before) if before is not None and after is not None else None
@@ -432,7 +507,7 @@ class RealSender:
             return self._send_locked(session, target, region)
 
     def _send_locked(self, session: PoolSession, target: str, region: str) -> LikeOutcome:
-        if not session.uid or session.uid == target:
+        if not session.uid or session.account_id == target:
             return LikeOutcome(False, None, "auto_like")
         if not region:
             return LikeOutcome(False, None, "region_desconocida")
@@ -556,8 +631,21 @@ def run_pool(
     with _run_lock:
         vault = creds or UserCreds.from_env()
         sessions = load_sessions(vault)
-        send = sender or RealSender(vault).send
-        provider = _provider_sender() if len(sessions) < 3 else None
+        sender_helper = RealSender(vault)
+        send = sender or sender_helper.send
+
+        def measure(uid: str, region: str) -> int | None:
+            for session in sessions:
+                try:
+                    client = sender_helper._client(session)
+                    value = sender_helper._read(client, uid, region, session.garena.jwt)
+                    if value is not None:
+                        return int(value)
+                except Exception:  # noqa: BLE001 — el medidor no frena la cola
+                    continue
+            return None
+
+        provider = _provider_sender(measure=measure)
         dia = day or dt.datetime.now(dt.timezone.utc).date().isoformat()
         cap = daily_cap()
         stats = {"dia": dia, "ordenes": 0, "entregados": 0, "parciales": 0, "saltados": 0}
@@ -572,25 +660,11 @@ def run_pool(
                 entregados = int(order["entregados"])
                 likes_before = order["likes_before"]
                 likes_after = order["likes_after"]
-                if provider is not None and entregados < objetivo:
-                    outcome = provider(target, str(order["region"] or "US"))
-                    if outcome.before is not None and likes_before is None:
-                        likes_before = int(outcome.before)
-                    if outcome.after is not None:
-                        likes_after = int(outcome.after)
-                    if outcome.ok:
-                        entregados = objetivo
-                        stats["entregados"] += objetivo
-                        provider_code.clear_code()
-                        db.execute(
-                            "UPDATE like_orders SET entregados=?, likes_before=?, likes_after=?"
-                            " WHERE id=?",
-                            (entregados, likes_before, likes_after, int(order["id"])),
-                        )
+                native_blocked = False
                 for session in sessions:
                     if entregados >= objetivo:
                         break
-                    if session.uid == target:
+                    if session.account_id == target:
                         stats["saltados"] += 1
                         continue
                     if _pair_used(db, dia, session.uid, target):
@@ -623,8 +697,34 @@ def run_pool(
                         )
                     elif outcome.reason == "sin_delta":
                         _mark_failure(db, dia, session.uid)
+                    elif outcome.reason == "GarenaServerError":
+                        # La ruta de like está bloqueada para todas las cuentas;
+                        # seguir con las demás solo las marca como sospechosas.
+                        native_blocked = True
+                        break
                     if pause:
                         sleep(pause)
+                if entregados < objetivo and provider is not None:
+                    outcome = provider(target, str(order["region"] or "US"))
+                    if outcome.before is not None and likes_before is None:
+                        likes_before = int(outcome.before)
+                    if outcome.after is not None:
+                        likes_after = int(outcome.after)
+                    if outcome.ok and outcome.delta and outcome.delta > 0:
+                        delivered = min(objetivo - entregados, int(outcome.delta))
+                        entregados += delivered
+                        stats["entregados"] += delivered
+                        provider_code.clear_code()
+                        db.execute(
+                            "UPDATE like_orders SET entregados=?, likes_before=?, likes_after=?"
+                            " WHERE id=?",
+                            (entregados, likes_before, likes_after, int(order["id"])),
+                        )
+                if native_blocked:
+                    logger.warning(
+                        "Ruta de like de Garena bloqueada; pedido %s queda parcial",
+                        int(order["id"]),
+                    )
                 estado = "completado" if entregados >= objetivo else "parcial"
                 db.execute(
                     "UPDATE like_orders SET estado=?, entregados=?, likes_before=?, likes_after=?"
@@ -660,6 +760,7 @@ __all__ = [
     "load_sessions",
     "min_level",
     "order_status",
+    "probe_like_route",
     "run_pool",
 ]
 

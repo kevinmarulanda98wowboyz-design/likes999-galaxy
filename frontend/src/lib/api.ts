@@ -1467,6 +1467,7 @@ export const api = {
       region: string;
       alias: string;
       nivel: number | null;
+      already?: boolean;
     }>(
       "/api/v1/public/like/link/sso",
       {

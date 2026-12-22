@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { boostLinkNotice } from "../src/features/boost/boostLink.ts";
 import {
   boostOrderState,
   boostStateLabel,
@@ -44,6 +45,17 @@ test("la página muestra primero el envío y luego la tarjeta final", () => {
   assert.ok(page.includes("styles.boostCard"));
   assert.ok(page.includes("styles.featured"));
   assert.ok(page.includes("styles.flag"));
+});
+
+test("vincular una cuenta ya vinculada avisa en vez de decir que se vinculó", () => {
+  assert.deepEqual(boostLinkNotice({ alias: "kevin-ff", uid: "123", nivel: 42, already: true }), {
+    message: "La cuenta kevin-ff ya está vinculada.",
+    tone: "info"
+  });
+  assert.deepEqual(boostLinkNotice({ alias: "kevin-ff", uid: "123", nivel: 42 }), {
+    message: "Cuenta kevin-ff (UID 123, nivel 42) vinculada.",
+    tone: "success"
+  });
 });
 
 test("potenciar solo ofrece la vinculación SSO y el pool propio", () => {

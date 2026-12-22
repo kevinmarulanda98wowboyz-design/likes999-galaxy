@@ -15,6 +15,7 @@ import {
 } from "../../design-system";
 import { useBack } from "../../lib/useBack";
 import styles from "./Boost.module.css";
+import { boostLinkNotice } from "./boostLink";
 import {
   boostOrderState,
   boostStateLabel,
@@ -222,10 +223,8 @@ function GarenaPoolCard() {
       setAlias("");
       setShowLink(false);
       await queryClient.invalidateQueries({ queryKey: ["garena-pool-status"] });
-      toast.push(
-        `Cuenta ${result.alias} (UID ${result.uid}, nivel ${result.nivel ?? "?"}) vinculada.`,
-        "success"
-      );
+      const notice = boostLinkNotice(result);
+      toast.push(notice.message, notice.tone);
     } catch (err) {
       setError(errorMessage(err));
     } finally {

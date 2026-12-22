@@ -31,7 +31,7 @@ import datetime as dt
 import hashlib
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -129,7 +129,8 @@ def refund_pool_order(user_id: int, *, amount: int, reference: str = "") -> int:
     """Devuelve la parte no entregada de un pedido del pool.
 
     Se ejecuta desde el despacho en segundo plano, por eso abre su propia
-    sesion. Si la cuenta desaparecio no inventa un abono.
+    sesion. Si la cuenta desaparecio no inventa un abono. La referencia es la
+    clave de idempotencia: reintentar el mismo cierre no duplica el abono.
     """
     credit = max(0, int(amount))
     if credit <= 0:
@@ -142,6 +143,16 @@ def refund_pool_order(user_id: int, *, amount: int, reference: str = "") -> int:
         if user is None:
             return 0
         begin_immediate(session)
+        already = session.execute(
+            select(CreditLedger.id).where(
+                CreditLedger.user_id == int(user_id),
+                CreditLedger.reason == "pool_like_refund",
+                CreditLedger.reference == str(reference or "")[:64],
+            )
+        ).first()
+        if already is not None:
+            session.rollback()
+            return 0
         user.credits_balance = int(user.credits_balance or 0) + credit
         _ledger(
             session,
@@ -155,6 +166,28 @@ def refund_pool_order(user_id: int, *, amount: int, reference: str = "") -> int:
     except Exception:
         session.rollback()
         raise
+    finally:
+        session.close()
+
+
+def pool_refunded_total(user_id: int, order_id: int) -> int:
+    """Créditos ya devueltos por un pedido, incluidas referencias antiguas."""
+    from .db import SessionLocal
+
+    order_ref = f"pool:{int(order_id)}"
+    session = SessionLocal()
+    try:
+        value = session.execute(
+            select(func.coalesce(func.sum(CreditLedger.amount), 0)).where(
+                CreditLedger.user_id == int(user_id),
+                CreditLedger.reason == "pool_like_refund",
+                or_(
+                    CreditLedger.reference == order_ref,
+                    CreditLedger.reference.like(f"{order_ref}:%"),
+                ),
+            )
+        ).scalar_one()
+        return abs(int(value or 0))
     finally:
         session.close()
 

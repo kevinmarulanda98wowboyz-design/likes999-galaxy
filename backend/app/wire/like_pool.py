@@ -131,6 +131,7 @@ def _connect(path: str | Path | None = None) -> sqlite3.Connection:
         "cost_credits": "INTEGER NOT NULL DEFAULT 0",
         "likes_before": "INTEGER",
         "likes_after": "INTEGER",
+        "refunded_credits": "INTEGER NOT NULL DEFAULT 0",
     }
     for name, ddl in migrations.items():
         if name not in columns:
@@ -617,6 +618,48 @@ def order_status(
         return dict(row)
 
 
+def set_refunded(order_id: int, amount: int, path: str | Path | None = None) -> None:
+    """Registra el total ya devuelto de un pedido, sin retroceder."""
+    with closing(_connect(path)) as db, db:
+        db.execute(
+            "UPDATE like_orders SET refunded_credits=MAX(COALESCE(refunded_credits,0),?)"
+            " WHERE id=?",
+            (max(0, int(amount)), int(order_id)),
+        )
+
+
+def pending_refunds(path: str | Path | None = None) -> list[dict]:
+    """Pedidos parciales con una devolución pendiente de liquidar."""
+    with closing(_connect(path)) as db:
+        rows = db.execute(
+            "SELECT * FROM like_orders"
+            " WHERE estado='parcial' AND cost_credits>0 AND objetivo>0"
+            " AND COALESCE(refunded_credits,0) <"
+            " ((cost_credits * (objetivo - entregados) + objetivo - 1) / objetivo)"
+            " ORDER BY id"
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def settle_pending(
+    on_settle: Callable[[dict], None],
+    path: str | Path | None = None,
+) -> int:
+    """Liquida pedidos parciales cuyo reembolso no llegó a confirmarse.
+
+    Se llama al arrancar: si el proceso murió entre la entrega y el abono, el
+    saldo no queda retenido. Cada callback es idempotente por su cuenta.
+    """
+    settled = 0
+    for order in pending_refunds(path):
+        try:
+            on_settle(order)
+            settled += 1
+        except Exception:  # noqa: BLE001 — un pedido no frena la conciliación
+            logger.exception("No se pudo liquidar el pedido %s", order.get("id"))
+    return settled
+
+
 def run_pool(
     *,
     creds: UserCreds | None = None,
@@ -758,6 +801,9 @@ __all__ = [
     "daily_cap",
     "enqueue_order",
     "load_sessions",
+    "pending_refunds",
+    "set_refunded",
+    "settle_pending",
     "min_level",
     "order_status",
     "probe_like_route",

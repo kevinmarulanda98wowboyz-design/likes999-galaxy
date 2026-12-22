@@ -315,6 +315,12 @@ def _startup() -> None:
         try:
             from .wire import like_pool
 
+            settled = api_public_like.reconcile_pool_refunds()
+            if settled:
+                logger.info(
+                    "Liquidados %s pedidos del pool con reembolso pendiente.",
+                    settled,
+                )
             if like_pool.start_renewer(
                 notifier=notifications_mod.notify_account_alerts_from_vault
             ):

@@ -55,6 +55,7 @@ export function LikesReceiptCard({ order, status, onClose }: Props) {
   const parcial = Boolean(status && status.estado === "parcial" && entregados > 0);
   const sinEntrega = Boolean(status && !pendiente && entregados === 0);
   const reembolsado = Math.max(0, status?.reembolsado ?? 0);
+  const neto = Math.max(0, status?.net_cost ?? Math.max(0, (status?.cost ?? order.cost) - reembolsado));
   const targetUid = status?.target_uid || order.target_uid || "—";
   const region = status?.region || order.region || "no disponible";
 
@@ -70,7 +71,12 @@ export function LikesReceiptCard({ order, status, onClose }: Props) {
     ``,
     `🎯 ( OBJETIVO: ${objetivo} )`,
     `📨 ( ENVÍOS: ${status ? `${entregados}/${objetivo}` : `0/${objetivo}`} )`,
-    ...(reembolsado ? [`💳 ( DEVUELTOS: ${reembolsado} créditos )`] : []),
+    ...(reembolsado
+      ? [
+          `💳 ( DEVUELTOS: ${reembolsado} créditos )`,
+          `💰 ( COSTO NETO: ${neto} créditos )`,
+        ]
+      : []),
     `🕛 ( RENUEVA: ${formatCountdown(status?.remaining_seconds)} )`,
     `🧾 ( PEDIDO: #${order.order_id} )`,
     ``,
@@ -122,6 +128,7 @@ export function LikesReceiptCard({ order, status, onClose }: Props) {
         <ReceiptRow icon="🎯" label="OBJETIVO" value={String(objetivo)} />
         <ReceiptRow icon="📨" label="ENVÍOS" value={status ? `${entregados}/${objetivo}` : `0/${objetivo}`} />
         {reembolsado ? <ReceiptRow icon="💳" label="DEVUELTOS" value={`${reembolsado} créditos`} /> : null}
+        {reembolsado ? <ReceiptRow icon="💰" label="COSTO NETO" value={`${neto} créditos`} /> : null}
         <ReceiptRow icon="🕛" label="RENUEVA" value={formatCountdown(status?.remaining_seconds)} />
       </div>
 

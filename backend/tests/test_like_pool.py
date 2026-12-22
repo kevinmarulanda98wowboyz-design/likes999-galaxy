@@ -203,6 +203,53 @@ def test_pool_charge_debits_and_refunds_the_unused_part(session):
     assert refund.amount == 25
 
 
+def test_pool_refund_rounds_up_and_is_idempotent(session, tmp_path, monkeypatch):
+    from app import credits
+    from app.api_public_like import _settle_pool_order
+    from app.db import CreditLedger, User
+
+    pool_path = tmp_path / "pool.db"
+    monkeypatch.setenv("LIKES999_LIKE_POOL_DB", str(pool_path))
+    user = User(email="pool-round@example.com", password_hash="x", credits_balance=100)
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+
+    assert credits.charge_pool_order(session, user, cost=50, reference="pool:1") == 50
+    order_id = like_pool.enqueue_order(
+        user.id, "999", 6, cost_credits=50, path=pool_path
+    )
+    with like_pool._connect(pool_path) as db, db:
+        db.execute(
+            "UPDATE like_orders SET entregados=5, estado='parcial' WHERE id=?",
+            (order_id,),
+        )
+
+    order = like_pool.order_status(order_id, path=pool_path)
+    _settle_pool_order(order)
+    session.expire_all()
+    assert session.get(User, user.id).credits_balance == 59  # 100 - 50 + ceil(50/6)
+    refunds = (
+        session.query(CreditLedger)
+        .filter_by(user_id=user.id, reason="pool_like_refund")
+        .all()
+    )
+    assert [row.amount for row in refunds] == [9]
+
+    _settle_pool_order(like_pool.order_status(order_id, path=pool_path))
+    session.expire_all()
+    assert session.get(User, user.id).credits_balance == 59
+    assert (
+        session.query(CreditLedger)
+        .filter_by(user_id=user.id, reason="pool_like_refund")
+        .count()
+        == 1
+    )
+    settled = like_pool.order_status(order_id, path=pool_path)
+    assert settled["refunded_credits"] == 9
+    assert like_pool.pending_refunds(path=pool_path) == []
+
+
 def test_pool_charge_refuses_without_balance(session):
     from app import credits
     from app.db import User

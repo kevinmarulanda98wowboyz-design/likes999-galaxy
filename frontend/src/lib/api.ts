@@ -1190,6 +1190,7 @@ export type GarenaPoolOrderStatus = {
   region: string;
   cost: number;
   reembolsado: number;
+  net_cost: number;
   creado: number;
   likes_before: number | null;
   likes_after: number | null;

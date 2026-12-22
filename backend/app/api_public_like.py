@@ -510,20 +510,44 @@ def _raise_link(code: str, reason: str = "", **diagnostic: object) -> None:
 
 
 def _settle_pool_order(order: dict) -> None:
-    """Devuelve la parte no entregada de un pedido cobrado por adelantado."""
+    """Devuelve la parte no entregada de un pedido cobrado por adelantado.
+
+    El redondeo es hacia arriba, igual que ``refunds.refund_partial``: la
+    fracción que falta se devuelve completa. La referencia incluye el total
+    objetivo para que un reintento no abone dos veces y para que una entrega
+    posterior pueda ajustar solo la diferencia.
+    """
+    order_id = int(order.get("id") or 0)
+    user_id = int(order.get("user_id") or 0)
     cost = int(order.get("cost_credits") or 0)
     objetivo = int(order.get("objetivo") or 0)
     entregados = int(order.get("entregados") or 0)
-    if cost <= 0 or objetivo <= 0 or entregados >= objetivo:
+    if (
+        order_id <= 0
+        or user_id <= 0
+        or cost <= 0
+        or objetivo <= 0
+        or entregados >= objetivo
+    ):
         return
-    refund = cost * (objetivo - entregados) // objetivo
+    refund = -(-cost * (objetivo - entregados) // objetivo)
     if refund <= 0:
         return
-    credits.refund_pool_order(
-        int(order.get("user_id") or 0),
-        amount=refund,
-        reference=f"pool:{order.get('id', '')}",
-    )
+    already = credits.pool_refunded_total(user_id, order_id)
+    amount = max(0, refund - already)
+    if amount > 0:
+        credits.refund_pool_order(
+            user_id,
+            amount=amount,
+            reference=f"pool:{order_id}:refund:{refund}",
+        )
+    total = credits.pool_refunded_total(user_id, order_id)
+    like_pool.set_refunded(order_id, min(cost, total))
+
+
+def reconcile_pool_refunds() -> int:
+    """Liquida al arrancar los pedidos parciales que quedaron sin abono."""
+    return like_pool.settle_pending(_settle_pool_order)
 
 
 def _already_seen(uid: str, cycle_start: int) -> bool:
@@ -1431,7 +1455,7 @@ def pool_order_status(
     cost = int(order["cost_credits"] or 0)
     objetivo = int(order["objetivo"])
     entregados = int(order["entregados"])
-    refund = cost * (objetivo - entregados) // objetivo if cost and objetivo else 0
+    refund = max(0, int(order.get("refunded_credits") or 0))
     return {
         "ok": True,
         "order_id": int(order["id"]),
@@ -1441,7 +1465,8 @@ def pool_order_status(
         "target_uid": str(order["target_uid"]),
         "region": str(order["region"] or ""),
         "cost": cost,
-        "reembolsado": max(0, refund),
+        "reembolsado": refund,
+        "net_cost": max(0, cost - refund),
         "creado": int(order["creado"]),
         "likes_before": order["likes_before"],
         "likes_after": order["likes_after"],

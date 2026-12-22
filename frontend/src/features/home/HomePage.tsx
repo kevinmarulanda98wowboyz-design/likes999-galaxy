@@ -518,6 +518,7 @@ export function HomePage() {
               onViewed={updateStory}
               align="left"
               seeAll
+              online="all"
             />
 
             <BattleCommunityBanner />

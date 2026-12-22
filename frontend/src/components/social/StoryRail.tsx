@@ -28,7 +28,8 @@ export function StoryRail({
   align = "center",
   hideHeading = false,
   actionInline = false,
-  seeAll = false
+  seeAll = false,
+  online = "none"
 }: {
   stories: Story[];
   onCreate?: () => void;
@@ -40,6 +41,7 @@ export function StoryRail({
   hideHeading?: boolean;
   actionInline?: boolean;
   seeAll?: boolean;
+  online?: "all" | "contacts" | "none";
 }) {
   const { user } = useSession();
   const viewerId = user?.id;
@@ -47,13 +49,15 @@ export function StoryRail({
   const [openGroup, setOpenGroup] = useState<OpenGroup | null>(null);
   const groups = groupStories(stories);
   const onlineQuery = useQuery({
-    queryKey: ["users", "online", "rail"],
-    queryFn: () => api.onlineUsers(16),
-    enabled: Boolean(viewerId),
+    queryKey: ["users", "online", "rail", online],
+    queryFn: () => api.onlineUsers(16, online === "contacts" ? "contacts" : "all"),
+    enabled: Boolean(viewerId && online !== "none"),
     staleTime: 30_000,
     retry: 1
   });
-  const onlineOnly = onlineOnlyPeople(stories, onlineQuery.data?.items ?? [], viewerId);
+  const onlineOnly = online === "none"
+    ? []
+    : onlineOnlyPeople(stories, onlineQuery.data?.items ?? [], viewerId);
   const currentViewer = useRef(viewerId);
   const restoreAttempted = useRef(false);
 

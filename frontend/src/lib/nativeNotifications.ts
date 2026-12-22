@@ -1,46 +1,84 @@
-import { LocalNotifications } from "@capacitor/local-notifications";
+import { registerPlugin } from "@capacitor/core";
 import { NATIVE_APP } from "./api";
 
 export type NativePermission = "granted" | "denied" | "prompt" | "unsupported";
+export type NativePermissionKey = "notifications" | "media" | "microphone";
 
-const CHANNEL_ID = "griid_activity";
+export type NativePermissionStatus = {
+  notifications: NativePermission;
+  media: NativePermission | "partial";
+  microphone: NativePermission;
+  missing: NativePermissionKey[];
+};
 
-function normalize(value: string | undefined): NativePermission {
-  if (value === "granted" || value === "denied") return value;
-  return value ? "prompt" : "unsupported";
+type NativePermissionsPlugin = {
+  status(): Promise<NativePermissionStatus>;
+  request(options?: { permissions?: NativePermissionKey[] }): Promise<NativePermissionStatus>;
+  openSettings(): Promise<void>;
+  notify(options: {
+    id: number;
+    title: string;
+    body: string;
+    link: string;
+    sound: boolean;
+  }): Promise<{ ok: boolean; id: number }>;
+  getPending(): Promise<{ link?: string }>;
+  addListener(
+    eventName: "notificationAction",
+    listener: (event: { link: string }) => void
+  ): Promise<{ remove: () => Promise<void> }>;
+};
+
+const GriidPermissions = registerPlugin<NativePermissionsPlugin>("GriidPermissions");
+
+const ALL_GRANTED: NativePermissionStatus = {
+  notifications: "granted",
+  media: "granted",
+  microphone: "granted",
+  missing: []
+};
+
+export async function nativePermissionStatus(): Promise<NativePermissionStatus> {
+  if (!NATIVE_APP) return ALL_GRANTED;
+  try {
+    return await GriidPermissions.status();
+  } catch {
+    return ALL_GRANTED;
+  }
+}
+
+export async function requestNativePermissions(
+  permissions?: NativePermissionKey[]
+): Promise<NativePermissionStatus> {
+  if (!NATIVE_APP) return ALL_GRANTED;
+  try {
+    return await GriidPermissions.request(permissions ? { permissions } : undefined);
+  } catch {
+    return nativePermissionStatus();
+  }
+}
+
+export async function openNativePermissionSettings(): Promise<void> {
+  if (!NATIVE_APP) return;
+  try {
+    await GriidPermissions.openSettings();
+  } catch {
+    // El ajuste del sistema puede no existir en un WebView de escritorio.
+  }
 }
 
 export async function nativeNotificationPermission(): Promise<NativePermission> {
   if (!NATIVE_APP) return "unsupported";
-  try {
-    const status = await LocalNotifications.checkPermissions();
-    return normalize(status.display);
-  } catch {
-    return "unsupported";
-  }
+  const status = await nativePermissionStatus();
+  return status.notifications;
 }
 
 export async function ensureNativeNotificationPermission(): Promise<boolean> {
   if (!NATIVE_APP) return false;
-  try {
-    let status = await LocalNotifications.checkPermissions();
-    if (status.display !== "granted") {
-      status = await LocalNotifications.requestPermissions();
-    }
-    if (status.display !== "granted") return false;
-    await LocalNotifications.createChannel({
-      id: CHANNEL_ID,
-      name: "Mensajes y actividad",
-      description: "Mensajes, seguidores, comentarios y avisos de GRIID",
-      importance: 5,
-      visibility: 1,
-      sound: "default",
-      vibration: true
-    });
-    return true;
-  } catch {
-    return false;
-  }
+  const before = await nativePermissionStatus();
+  if (before.notifications === "granted") return true;
+  const after = await requestNativePermissions(["notifications"]);
+  return after.notifications === "granted";
 }
 
 function soundEnabled(): boolean {
@@ -66,23 +104,14 @@ export async function showNativeNotification(
   link: string
 ): Promise<boolean> {
   if (!NATIVE_APP) return false;
+  if ((await nativeNotificationPermission()) !== "granted") return false;
   try {
-    const permission = await nativeNotificationPermission();
-    if (permission !== "granted") return false;
-    await LocalNotifications.schedule({
-      notifications: [
-        {
-          id: notificationId(key),
-          title: title || "GRIID",
-          body: body || "",
-          channelId: CHANNEL_ID,
-          sound: soundEnabled() ? "default" : undefined,
-          silent: !soundEnabled(),
-          smallIcon: "ic_stat_griid",
-          iconColor: "#F59E0B",
-          extra: { link }
-        }
-      ]
+    await GriidPermissions.notify({
+      id: notificationId(key),
+      title: title || "GRIID",
+      body: body || "",
+      link,
+      sound: soundEnabled()
     });
     return true;
   } catch {
@@ -95,10 +124,12 @@ export async function listenNativeNotificationClicks(
 ): Promise<() => void> {
   if (!NATIVE_APP) return () => undefined;
   try {
-    const handle = await LocalNotifications.addListener("localNotificationActionPerformed", (event) => {
-      const link = event.notification.extra?.link;
-      if (typeof link === "string" && link) onOpen(link);
+    const handle = await GriidPermissions.addListener("notificationAction", (event) => {
+      if (event.link) onOpen(event.link);
     });
+    void GriidPermissions.getPending().then((pending) => {
+      if (pending.link) onOpen(pending.link);
+    }).catch(() => undefined);
     return () => {
       void handle.remove();
     };

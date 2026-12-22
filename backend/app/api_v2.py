@@ -3686,20 +3686,36 @@ def directory(
 @router.get("/directory/online")
 def directory_online(
     limit: int = Query(20, ge=1, le=50),
+    scope: str = Query("all", pattern="^(all|contacts)$"),
     auth: Auth = Depends(auth_required),
     session: Session = Depends(get_session),
 ) -> dict:
     """Personas con presencia vigente para la fila de historias.
 
+    ``scope=contacts`` limita la fila de Mensajes a cuentas que el usuario ya
+    sigue o con las que ya tiene una conversación. En Inicio se usa ``all``.
+
     Se ordena por la última señal y se filtra en Python porque SQLite guarda
     ``last_seen_at`` sin zona; comparar texto contra un instante consciente
     daría resultados distintos que Postgres. El límite de lectura es acotado.
     """
+    query = select(User).where(
+        User.is_private.is_(False), User.last_seen_at.is_not(None)
+    )
+    if scope == "contacts":
+        followed = select(Follow.followee_id).where(
+            Follow.follower_id == auth.user.id
+        )
+        conversations = select(ConversationParticipant.conversation_id).where(
+            ConversationParticipant.user_id == auth.user.id
+        )
+        chatted = select(ConversationParticipant.user_id).where(
+            ConversationParticipant.conversation_id.in_(conversations),
+            ConversationParticipant.user_id != auth.user.id,
+        )
+        query = query.where(or_(User.id.in_(followed), User.id.in_(chatted)))
     candidates = session.execute(
-        select(User)
-        .where(User.is_private.is_(False), User.last_seen_at.is_not(None))
-        .order_by(User.last_seen_at.desc())
-        .limit(100)
+        query.order_by(User.last_seen_at.desc()).limit(100)
     ).scalars().all()
     items = [
         _public_user(user)

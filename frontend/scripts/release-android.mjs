@@ -106,7 +106,7 @@ writeFileSync(
     versionCode: version.versionCode,
     versionName: version.versionName,
     url: `https://griid.online/v2/downloads/${apkName}?v=${version.versionName}`,
-    notes: "Chat cifrado, notificaciones y tarjeta de GRIID cuando no hay internet.",
+    notes: "Permisos guiados, notificaciones con sonido y tarjeta de GRIID sin conexión.",
     mandatory: false
   }, null, 2)}\n`
 );

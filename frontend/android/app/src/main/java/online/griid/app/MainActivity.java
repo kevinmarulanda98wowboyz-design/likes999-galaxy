@@ -16,6 +16,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(GriidMediaPlugin.class);
         registerPlugin(GriidUpdaterPlugin.class);
         registerPlugin(GriidLinkPlugin.class);
+        registerPlugin(GriidPermissionsPlugin.class);
         super.onCreate(savedInstanceState);
         // Android estira/ilumina el WebView al llegar al borde (overscroll).
         // La app ya dibuja su propio pull-to-refresh, así que el efecto nativo
@@ -37,6 +38,7 @@ public class MainActivity extends BridgeActivity {
             });
         }
         GriidLinkPlugin.capture(getIntent());
+        GriidPermissionsPlugin.capture(getIntent());
     }
 
     @Override
@@ -44,5 +46,6 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         GriidLinkPlugin.capture(intent);
+        GriidPermissionsPlugin.capture(intent);
     }
 }

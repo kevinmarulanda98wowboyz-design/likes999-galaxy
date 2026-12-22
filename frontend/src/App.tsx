@@ -21,7 +21,7 @@ import {
   requestScrollRestore
 } from "./lib/routeMemory";
 import { startNativeLinkListener } from "./lib/nativeLink";
-import { ensureNativeNotificationPermission } from "./lib/nativeNotifications";
+import { PermissionGate } from "./components/PermissionGate";
 import { prefetchAppRoutes } from "./lib/prefetch";
 import { api, asset } from "./lib/api";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
@@ -383,12 +383,12 @@ function AuthGate({ children }: { children: ReactNode }) {
 export default function App() {
   useEffect(() => {
     startNativeLinkListener();
-    void ensureNativeNotificationPermission();
   }, []);
 
   return (
     <BrowserRouter basename={import.meta.env.VITE_ROUTER_BASE ?? "/v2"}>
       <AppProviders>
+        <PermissionGate />
         <GlobalPullToRefresh />
         <RouteMemory />
         <ReferralCapture />

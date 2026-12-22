@@ -163,6 +163,42 @@ def test_online_directory_lists_only_recent_presence(client, session):
     assert second["user"]["id"] not in ids
 
 
+def test_online_directory_contacts_scope_only_followed_or_chatted(client, session):
+    from app.db import Conversation, ConversationParticipant, Follow, User
+    from app.presence import utcnow
+
+    followed = _register(client, "online-followed@example.com", "Followed")
+    chatted = _register(client, "online-chatted@example.com", "Chatted")
+    stranger = _register(client, "online-stranger@example.com", "Stranger")
+    viewer = _register(client, "online-viewer@example.com", "Viewer")
+    for account in (viewer, followed, chatted, stranger):
+        user = session.get(User, account["user"]["id"])
+        assert user is not None
+        user.last_seen_at = utcnow()
+    session.add(Follow(follower_id=viewer["user"]["id"], followee_id=followed["user"]["id"]))
+    conversation = Conversation(direct_key="online-contacts-test")
+    session.add(conversation)
+    session.flush()
+    session.add_all([
+        ConversationParticipant(conversation_id=conversation.id, user_id=viewer["user"]["id"]),
+        ConversationParticipant(conversation_id=conversation.id, user_id=chatted["user"]["id"]),
+    ])
+    session.commit()
+
+    response = client.get("/api/v2/directory/online?scope=contacts")
+    assert response.status_code == 200, response.text
+    ids = {item["id"] for item in response.json()["items"]}
+    assert followed["user"]["id"] in ids
+    assert chatted["user"]["id"] in ids
+    assert stranger["user"]["id"] not in ids
+    assert viewer["user"]["id"] not in ids
+
+    response = client.get("/api/v2/directory/online?scope=all")
+    assert response.status_code == 200, response.text
+    ids = {item["id"] for item in response.json()["items"]}
+    assert stranger["user"]["id"] in ids
+
+
 def test_push_subscription_endpoints_store_and_remove_the_device(client, session):
     from app.db import PushSubscription
 

@@ -145,10 +145,12 @@ export async function unregisterNativePush(): Promise<void> {
       // El token se borra igualmente del dispositivo.
     }
   }
-  try {
-    await PushNotifications.unregister();
-  } catch {
-    // Si el plugin no está configurado no hay nada que desregistrar.
+  if (await fcmConfigured()) {
+    try {
+      await PushNotifications.unregister();
+    } catch {
+      // Si Firebase no está configurado no hay nada que desregistrar.
+    }
   }
   currentToken = "";
   try {

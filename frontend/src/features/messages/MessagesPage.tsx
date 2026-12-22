@@ -1218,6 +1218,7 @@ export function MessagesPage() {
                 onViewed={(story) => setStoryOverrides((current) => ({ ...current, [story.id]: story }))}
                 hideHeading
                 actionInline
+                online="contacts"
                 action={
                   <Link to="/historias" className={styles.storiesAll}>
                     Ver todas <Icon name="arrow_forward" size={13} />

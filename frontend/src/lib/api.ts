@@ -1434,7 +1434,8 @@ export const api = {
     if (options.offset !== undefined) params.set("offset", String(options.offset));
     return apiRequest<DirectoryPage>(`/directory?${params.toString()}`);
   },
-  onlineUsers: (limit = 20) => apiRequest<{ items: User[] }>(`/directory/online?limit=${limit}`),
+  onlineUsers: (limit = 20, scope: "all" | "contacts" = "all") =>
+    apiRequest<{ items: User[] }>(`/directory/online?limit=${limit}&scope=${scope}`),
   search: (q: string) => apiRequest<{ users: User[]; posts: Post[]; rewards: Reward[] }>(`/search?q=${encodeURIComponent(q)}`),
   notifications: () => apiRequest<{ items: Notification[]; unread: number }>("/notifications"),
   seen: () => apiRequest<{ ok: boolean }>("/notifications/seen", { method: "POST" }),

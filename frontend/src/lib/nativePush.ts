@@ -73,6 +73,22 @@ type NativePermissionPlugin = {
   fcmReady?: () => Promise<{ ready?: boolean }>;
 };
 
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    const timer = window.setTimeout(() => resolve(fallback), ms);
+    promise.then(
+      (value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        window.clearTimeout(timer);
+        resolve(fallback);
+      }
+    );
+  });
+}
+
 async function nativeFcmReady(): Promise<boolean> {
   try {
     const plugins = (window as unknown as {
@@ -80,7 +96,9 @@ async function nativeFcmReady(): Promise<boolean> {
     }).Capacitor?.Plugins;
     const plugin = plugins?.GriidPermissions;
     if (typeof plugin?.fcmReady !== "function") return false;
-    return Boolean((await plugin.fcmReady())?.ready);
+    // En APK viejas el puente no conoce el método y la promesa no se resuelve.
+    const result = await withTimeout(plugin.fcmReady(), 1200, { ready: false });
+    return Boolean(result?.ready);
   } catch {
     return false;
   }

@@ -44,8 +44,13 @@ def _decode_account(raw: str) -> dict[str, Any] | None:
     if text.startswith("{"):
         return json.loads(text)
     path = Path(text).expanduser()
-    if path.is_file():
-        return json.loads(path.read_text(encoding="utf-8"))
+    try:
+        if path.is_file():
+            return json.loads(path.read_text(encoding="utf-8"))
+    except OSError:
+        # Un JSON/base64 largo no es una ruta; en algunos sistemas Path.is_file()
+        # lanza ENAMETOOLONG antes de llegar al decodificador.
+        pass
     try:
         decoded = base64.b64decode(text, validate=True).decode("utf-8")
         return json.loads(decoded)

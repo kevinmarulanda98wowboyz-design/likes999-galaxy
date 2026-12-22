@@ -47,6 +47,14 @@ def test_fcm_is_disabled_without_a_service_account():
         object.__setattr__(settings, "fcm_service_account", previous)
 
 
+def test_fcm_accepts_a_long_base64_service_account():
+    payload = json.loads(_account())
+    payload["padding"] = "x" * 400
+    raw = base64.b64encode(json.dumps(payload).encode("utf-8")).decode("ascii")
+    assert len(raw) > 255
+    assert fcm._decode_account(raw)["project_id"] == "griid-demo"
+
+
 def test_fcm_reads_project_and_builds_android_message(fcm_account):
     assert fcm.enabled() is True
     assert fcm.project_id() == "griid-demo"

@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, type CommandCategory, type CommandFormat, type CommandRisk } from "../../lib/api";
 import { useSession } from "../../lib/session";
@@ -38,6 +38,79 @@ const REQUIREMENTS = [
   ["brevent", "Brevent"],
   ["setedit", "SetEdit"]
 ] as const;
+
+type CommandSelectProps<T extends string> = {
+  label: string;
+  value: T;
+  options: Array<{ value: T; label: string; hint?: string }>;
+  onChange: (value: T) => void;
+};
+
+function CommandSelect<T extends string>({ label, value, options, onChange }: CommandSelectProps<T>) {
+  const [open, setOpen] = useState(false);
+  const [dropUp, setDropUp] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const labelId = useId();
+  const selected = options.find((option) => option.value === value) ?? options[0];
+
+  useEffect(() => {
+    if (!open) return;
+    const rect = rootRef.current?.getBoundingClientRect();
+    if (rect) setDropUp(window.innerHeight - rect.bottom < 170);
+    const closeOnOutside = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
+
+  return (
+    <div className={styles.field} ref={rootRef}>
+      <span id={labelId}>{label}</span>
+      <button
+        type="button"
+        className={styles.selectButton}
+        aria-labelledby={labelId}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span>{selected.label}</span>
+        <Icon name="expand_more" size={18} className={`${styles.selectChevron} ${open ? styles.selectChevronOpen : ""}`.trim()} />
+      </button>
+      {open ? (
+        <div className={`${styles.selectMenu} ${dropUp ? styles.selectMenuUp : ""}`.trim()} role="listbox" aria-labelledby={labelId}>
+          {options.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              role="option"
+              aria-selected={option.value === value}
+              className={styles.selectOption}
+              onClick={() => {
+                onChange(option.value);
+                setOpen(false);
+              }}
+            >
+              <span className={styles.selectOptionText}>
+                <strong>{option.label}</strong>
+                {option.hint ? <small>{option.hint}</small> : null}
+              </span>
+              {option.value === value ? <Icon name="check" size={16} /> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 let nextId = 1;
 function draft(): EntryDraft {
@@ -173,34 +246,33 @@ export function CreateCommandPage() {
           </label>
 
           <div className={styles.grid2}>
-            <label className={styles.field}>
-              <span>Tipo</span>
-              <select value={category} onChange={(event) => {
-                const next = event.target.value as CommandCategory;
+            <CommandSelect
+              label="Tipo"
+              value={category}
+              options={CATEGORIES}
+              onChange={(next) => {
                 setCategory(next);
                 if (!formatTouched) setFormat(next === "setedit" ? "key_value" : next === "sensitivity" ? "preset" : "shell");
-              }}>
-                {CATEGORIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-              </select>
-            </label>
-            <label className={styles.field}>
-              <span>Formato</span>
-              <select value={format} onChange={(event) => {
-                setFormat(event.target.value as CommandFormat);
+              }}
+            />
+            <CommandSelect
+              label="Formato"
+              value={format}
+              options={FORMATS}
+              onChange={(next) => {
+                setFormat(next);
                 setFormatTouched(true);
-              }}>
-                {FORMATS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-              </select>
-            </label>
+              }}
+            />
           </div>
 
           <div className={styles.grid2}>
-            <label className={styles.field}>
-              <span>Riesgo</span>
-              <select value={risk} onChange={(event) => setRisk(event.target.value as CommandRisk)}>
-                {RISKS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-              </select>
-            </label>
+            <CommandSelect
+              label="Riesgo"
+              value={risk}
+              options={RISKS}
+              onChange={setRisk}
+            />
             <label className={styles.field}>
               <span>Probado en</span>
               <input value={testedOn} onChange={(event) => setTestedOn(event.target.value.slice(0, 120))} placeholder="Ej: Redmi Note 12, Android 14" />

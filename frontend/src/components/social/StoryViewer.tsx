@@ -39,9 +39,10 @@ type StoryViewerProps = {
   initialStoryId?: number;
   onClose: () => void;
   onViewed?: (story: Story) => void;
+  onStoryChange?: (story: Story) => void;
 };
 
-export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: StoryViewerProps) {
+export function StoryViewer({ stories, initialStoryId, onClose, onViewed, onStoryChange }: StoryViewerProps) {
   const { user } = useSession();
   const initialIndex = Math.max(0, stories.findIndex((story) => story.id === initialStoryId));
   const [index, setIndex] = useState(initialIndex);
@@ -54,6 +55,7 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
   const [reduceMotion, setReduceMotion] = useState(false);
   const viewedRef = useRef(new Set<number>());
   const closeRef = useRef(onClose);
+  const onStoryChangeRef = useRef(onStoryChange);
   const totalRef = useRef(stories.length);
   const dragGesture = useRef<{ x: number; y: number; axis: "x" | "y" | null; active: boolean } | null>(null);
   const closeTimer = useRef<number | null>(null);
@@ -62,6 +64,7 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
   closeRef.current = onClose;
+  onStoryChangeRef.current = onStoryChange;
   totalRef.current = stories.length;
 
   const goPrevious = useCallback(() => {
@@ -112,6 +115,10 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed }: Stor
       .then(() => onViewed?.({ ...current, viewed: true }))
       .catch(() => undefined);
   }, [current, onViewed, user]);
+
+  useEffect(() => {
+    if (current) onStoryChangeRef.current?.(current);
+  }, [current?.id]);
 
   useEffect(() => {
     setIndex((currentIndex) => Math.min(currentIndex, Math.max(0, stories.length - 1)));

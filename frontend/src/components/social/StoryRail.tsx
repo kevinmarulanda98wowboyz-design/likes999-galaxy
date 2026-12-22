@@ -1,6 +1,7 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { avatarFor, type Story } from "../../lib/api";
+import { forgetOpenStory, readOpenStory, rememberOpenStory } from "../../lib/storySession";
 import { useSession } from "../../lib/session";
 import { Icon } from "../foundation/Icon";
 import { VerifiedMark } from "../foundation/VerifiedMark";
@@ -43,15 +44,51 @@ export function StoryRail({
   const titleId = useId();
   const [openGroup, setOpenGroup] = useState<OpenGroup | null>(null);
   const groups = groupStories(stories);
+  const currentViewer = useRef(viewerId);
+  const restoreAttempted = useRef(false);
 
   useEffect(() => {
-    setOpenGroup(null);
+    if (currentViewer.current === viewerId) return;
+    const previous = currentViewer.current;
+    currentViewer.current = viewerId;
+    // null -> id es la hidratación inicial de la sesión, no un cambio de cuenta.
+    if (previous !== undefined && previous !== null) {
+      setOpenGroup(null);
+      forgetOpenStory();
+    }
   }, [viewerId]);
+
+  useEffect(() => {
+    if (restoreAttempted.current || groups.length === 0) return;
+    restoreAttempted.current = true;
+    const saved = readOpenStory();
+    if (!saved) return;
+    const group = groups.find((item) => item.author.id === saved.authorId);
+    if (!group) {
+      forgetOpenStory();
+      return;
+    }
+    const story =
+      group.stories.find((item) => item.id === saved.storyId) ??
+      group.stories.find((item) => !item.viewed) ??
+      group.stories[0];
+    if (!story) {
+      forgetOpenStory();
+      return;
+    }
+    setOpenGroup({ group, initialId: story.id });
+  }, [groups]);
 
   const open = (group: StoryGroup) => {
     const initial = group.stories.find((story) => !story.viewed) ?? group.stories[0];
     if (!initial) return;
+    rememberOpenStory(group.author.id, initial.id);
     setOpenGroup({ group, initialId: initial.id });
+  };
+
+  const close = () => {
+    forgetOpenStory();
+    setOpenGroup(null);
   };
 
   return (
@@ -133,8 +170,9 @@ export function StoryRail({
         <StoryViewer
           stories={openGroup.group.stories}
           initialStoryId={openGroup.initialId}
-          onClose={() => setOpenGroup(null)}
+          onClose={close}
           onViewed={onViewed}
+          onStoryChange={(story) => rememberOpenStory(openGroup.group.author.id, story.id)}
         />
       ) : null}
     </section>

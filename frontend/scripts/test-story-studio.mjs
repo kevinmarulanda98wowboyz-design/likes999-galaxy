@@ -275,11 +275,19 @@ const musicHookSource = readFileSync(
   new URL("../src/features/stories/useStoryMusic.ts", import.meta.url),
   "utf8"
 );
+const railSource = readFileSync(
+  new URL("../src/components/social/StoryRail.tsx", import.meta.url),
+  "utf8"
+);
 
 test("el visor reproduce el preview publicado y respeta el fragmento", () => {
   assert.ok(viewerSource.includes("useStoryMusic({ music, active: !paused && !hidden, storyId: current?.id })"));
   assert.ok(viewerSource.includes('document.visibilityState === "hidden"'));
   assert.ok(viewerSource.includes("if (!current || paused || hidden || reduceMotion"));
+  assert.ok(viewerSource.includes("onStoryChange"));
+  assert.ok(railSource.includes("readOpenStory()"));
+  assert.ok(railSource.includes("rememberOpenStory"));
+  assert.ok(railSource.includes("forgetOpenStory"));
   assert.ok(viewerSource.includes('data-testid="story-music-dock"'));
   assert.ok(viewerSource.includes('data-testid="story-music-toggle"'));
   assert.ok(viewerSource.includes('data-testid="story-music-mute"'));

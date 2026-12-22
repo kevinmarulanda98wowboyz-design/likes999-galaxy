@@ -11,6 +11,7 @@ import {
   requestScrollRestore,
   routePath
 } from "../src/lib/routeMemory.ts";
+import { forgetOpenStory, readOpenStory, rememberOpenStory } from "../src/lib/storySession.ts";
 
 function fakeLocalStorage() {
   const values = new Map();
@@ -77,3 +78,15 @@ test("el scroll pendiente se consume una sola vez", () => {
   assert.equal(consumeScrollRestore("/u/9"), true);
   assert.equal(consumeScrollRestore("/u/9"), false);
 });
+
+test("recuerda la historia abierta y la olvida al cerrar", () => withWindowStorage(() => {
+  rememberOpenStory(12, 34);
+  assert.deepEqual(readOpenStory(), { authorId: 12, storyId: 34 });
+  forgetOpenStory();
+  assert.equal(readOpenStory(), null);
+}));
+
+test("la historia abierta caduca a los 10 minutos", () => withWindowStorage(() => {
+  rememberOpenStory(12, 34);
+  assert.equal(readOpenStory(Date.now() + 11 * 60 * 1000), null);
+}));

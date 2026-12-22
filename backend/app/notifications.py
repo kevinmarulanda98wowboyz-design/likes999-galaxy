@@ -254,16 +254,18 @@ def notify_account_alerts(
         status = str(item.get("status") or "").strip().lower()
         state = str(item.get("state") or "").strip().lower()
         expires = int(item.get("jwt_exp") or 0)
+        generation = int(item.get("last_verified_at") or 0)
+        cycle = f":{generation}" if generation else ""
         needs_relink = (status and status != "activo") or state == "needs_relink"
         if needs_relink:
-            key = f"cuenta:{user_id}:{alias}:relink"
+            key = f"cuenta:{user_id}:{alias}:relink{cycle}"
             title = f"Revincular {alias}"
             body = (
                 "El token de esta cuenta ya no es válido. Vuelve a vincularla "
                 "desde Potenciar cuenta para seguir enviando likes."
             )
         elif state == "quarantine":
-            key = f"cuenta:{user_id}:{alias}:quarantine"
+            key = f"cuenta:{user_id}:{alias}:quarantine{cycle}"
             title = f"La cuenta {alias} necesita atención"
             body = (
                 "Garena rechazó la renovación. Revisa la contraseña o vuelve a "

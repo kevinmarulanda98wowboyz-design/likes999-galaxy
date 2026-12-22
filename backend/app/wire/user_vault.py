@@ -937,8 +937,8 @@ class UserCreds:
         """Cuentas que ya no pueden renovarse solas y piden revincular."""
         with closing(self._connect()) as db:
             rows = db.execute(
-                "SELECT user_id,alias,garena_uid,region,status,state,jwt_exp,last_error"
-                " FROM wire_user_creds"
+                "SELECT user_id,alias,garena_uid,region,status,state,jwt_exp,last_error,"
+                "last_verified_at FROM wire_user_creds"
                 " WHERE provider=? AND status<>?"
                 " ORDER BY user_id,alias LIMIT 500",
                 (str(provider), STATUS_ACTIVE),
@@ -953,6 +953,7 @@ class UserCreds:
                 "state": str(row["state"] or ""),
                 "jwt_exp": int(row["jwt_exp"] or 0),
                 "last_error": str(row["last_error"] or ""),
+                "last_verified_at": int(row["last_verified_at"] or 0),
             }
             for row in rows
         ]
@@ -993,7 +994,7 @@ class UserCreds:
         with closing(self._connect()) as db:
             rows = db.execute(
                 "SELECT user_id,alias,garena_uid,nivel,region,status,failures,last_error,"
-                "state,retry_at,external_uid,lock_region,jwt_exp,health"
+                "state,retry_at,external_uid,lock_region,jwt_exp,health,last_verified_at"
                 " FROM wire_user_creds WHERE user_id=? AND provider=? ORDER BY alias",
                 (str(user_id), str(provider)),
             ).fetchall()
@@ -1013,6 +1014,7 @@ class UserCreds:
                 "lock_region": str(row["lock_region"] or ""),
                 "jwt_exp": int(row["jwt_exp"]) if row["jwt_exp"] is not None else None,
                 "health": int(row["health"] or 0),
+                "last_verified_at": int(row["last_verified_at"] or 0),
             }
             for row in rows
         ]

@@ -22,6 +22,14 @@ const OPTIONS = [
     tone: "cyan"
   },
   {
+    to: "/crear/comando",
+    icon: "terminal",
+    eyebrow: "ADB, Brevent, SetEdit",
+    title: "Crear comando",
+    body: "Comparte un comando, un ajuste o una sensibilidad con botón para copiar.",
+    tone: "violet"
+  },
+  {
     to: "/crear/historia",
     icon: "auto_stories",
     eyebrow: "24 horas",

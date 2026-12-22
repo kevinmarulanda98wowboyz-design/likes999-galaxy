@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, avatarFor, BACKEND_ORIGIN, coverFor, relative, type Post, type Story, type User } from "../../lib/api";
+import { api, avatarFor, BACKEND_ORIGIN, coverFor, relative, type CommandCategory, type Post, type Story, type User } from "../../lib/api";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
 import { useBack } from "../../lib/useBack";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { ProfilePostGrid } from "./ProfilePostGrid";
+import { CommandCard } from "../commands/CommandCard";
 import { FollowButton } from "../../components/social/FollowButton";
 import { StoryRail } from "../../components/social/StoryRail";
 import {
@@ -20,7 +21,7 @@ import {
 } from "../../design-system";
 import styles from "./ProfilePage.module.css";
 
-type ProfileTab = "posts" | "ficha" | "connections";
+type ProfileTab = "posts" | "commands" | "ficha" | "connections";
 type PhotoKind = "avatar" | "cover";
 
 const COUNTRIES: Record<string, string> = {
@@ -162,13 +163,15 @@ function ProfileContextBar({
 export function ProfilePage() {
   const { id } = useParams();
   const userId = Number(id);
+  const [profileParams] = useSearchParams();
   const navigate = useNavigate();
   const back = useBack("/");
   const queryClient = useQueryClient();
   const { user, refresh } = useSession();
   const viewerId = user?.id ?? "guest";
   const { push } = useToast();
-  const [tab, setTab] = useState<ProfileTab>("posts");
+  const [tab, setTab] = useState<ProfileTab>(() => profileParams.get("tab") === "commands" ? "commands" : "posts");
+  const [commandFilter, setCommandFilter] = useState<"all" | CommandCategory>("all");
   const [busy, setBusy] = useState("");
   const [followingOverride, setFollowingOverride] = useState<boolean | null>(null);
   const [followersDelta, setFollowersDelta] = useState(0);
@@ -180,6 +183,10 @@ export function ProfilePage() {
   const photoInputRef = useRef<HTMLInputElement>(null);
   const pendingPhotoKind = useRef<PhotoKind>("avatar");
   const avatarSize = useProfileAvatarSize();
+
+  useEffect(() => {
+    if (profileParams.get("tab") === "commands") setTab("commands");
+  }, [profileParams]);
 
   const query = useQuery({
     queryKey: ["profile", viewerId, userId],
@@ -241,6 +248,8 @@ export function ProfilePage() {
   const stats = data.stats || {};
   const followers = Math.max(0, (stats.followers ?? person.followers_count ?? 0) + followersDelta);
   const posts = data.posts;
+  const commands = data.commands ?? [];
+  const visibleCommands = commandFilter === "all" ? commands : commands.filter((post) => post.command?.category === commandFilter);
   const stories = (data.stories ?? []).map((story) => storyOverrides[story.id] ?? story);
   const place = countryLabel(person.country);
   const style = person.play_style ? STYLES[person.play_style] || person.play_style : "";
@@ -562,6 +571,7 @@ export function ProfilePage() {
               className={styles.profileTabs}
               items={[
                 { id: "posts", label: "Publicaciones" },
+                { id: "commands", label: "Comandos" },
                 { id: "ficha", label: "Ficha" },
                 { id: "connections", label: "Conexiones" }
               ]}
@@ -585,6 +595,40 @@ export function ProfilePage() {
           ) : (
             <EmptyState icon="dynamic_feed" title="Sin publicaciones" body="Esta cuenta todavía no ha publicado contenido." />
           )
+        ) : tab === "commands" ? (
+          <>
+            <div className={styles.commandFilters} aria-label="Filtrar comandos">
+              {([
+                ["all", "Todos"],
+                ["adb", "ADB"],
+                ["brevent", "Brevent"],
+                ["setedit", "SetEdit"],
+                ["sensitivity", "Sensibilidad"],
+                ["other", "Otros"]
+              ] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`${styles.filterChip} ${commandFilter === value ? styles.filterChipOn : ""}`.trim()}
+                  onClick={() => setCommandFilter(value)}
+                  aria-pressed={commandFilter === value}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {visibleCommands.length ? (
+              <div className={styles.commandList}>
+                {visibleCommands.map((post) => <CommandCard key={post.id} post={post} variant="profile" />)}
+              </div>
+            ) : (
+              <EmptyState
+                icon="terminal"
+                title={commands.length ? "Sin comandos en este filtro" : "Sin comandos"}
+                body={commands.length ? "Prueba con otra categoría." : "Esta cuenta todavía no ha publicado comandos."}
+              />
+            )}
+          </>
         ) : tab === "ficha" ? (
           <GriidCard className={styles.infoCard}>
             <div className={styles.infoRow}><span>País</span><strong>{place || "No indicado"}</strong></div>

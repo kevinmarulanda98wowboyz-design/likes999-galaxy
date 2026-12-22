@@ -35,6 +35,7 @@ const CommunityToolsPage = lazy(() => import("./features/community-tools/Communi
 const CommunityToolDetailPage = lazy(() => import("./features/community-tools/CommunityToolDetailPage").then((m) => ({ default: m.CommunityToolDetailPage })));
 const CommunityToolFormPage = lazy(() => import("./features/community-tools/CommunityToolFormPage").then((m) => ({ default: m.CommunityToolFormPage })));
 const CreateChooserPage = lazy(() => import("./features/create/CreateChooserPage").then((m) => ({ default: m.CreateChooserPage })));
+const CreateCommandPage = lazy(() => import("./features/commands/CreateCommandPage").then((m) => ({ default: m.CreateCommandPage })));
 const ProfilePage = lazy(() => import("./features/profile/ProfilePage").then((m) => ({ default: m.ProfilePage })));
 const ProfileConnectionsPage = lazy(() => import("./features/profile/ProfilePage").then((m) => ({ default: m.ProfileConnectionsPage })));
 const EditProfilePage = lazy(() => import("./features/profile/EditProfilePage").then((m) => ({ default: m.EditProfilePage })));
@@ -481,6 +482,7 @@ export default function App() {
             <Route path="crear/espacio" element={<RequireAuth><StitchFrame page="space-create-selector" /></RequireAuth>} />
             <Route path="crear/publicacion" element={<RequireAuth><CreatePage initialMode="post" /></RequireAuth>} />
             <Route path="crear/video" element={<RequireAuth><CreatePage initialMode="clip" /></RequireAuth>} />
+            <Route path="crear/comando" element={<RequireAuth><CreateCommandPage /></RequireAuth>} />
             <Route path="crear/historia" element={<RequireAuth><StoryPicker /></RequireAuth>} />
             <Route path="crear/historia/editar" element={<RequireAuth><StoryStudio /></RequireAuth>} />
             <Route path="crear/contenido" element={<Navigate to="/crear/publicacion" replace />} />

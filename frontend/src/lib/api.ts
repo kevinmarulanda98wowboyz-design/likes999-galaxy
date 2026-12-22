@@ -58,6 +58,33 @@ export type ReactionState = {
   breakdown: ReactionCount[];
 };
 
+export type CommandCategory = "adb" | "brevent" | "setedit" | "sensitivity" | "other";
+export type CommandFormat = "shell" | "key_value" | "preset";
+export type CommandRisk = "safe" | "advanced" | "dangerous";
+
+export type CommandEntry = {
+  id: number;
+  label: string;
+  text: string;
+  note: string;
+  position: number;
+};
+
+export type CommandInfo = {
+  category: CommandCategory;
+  format: CommandFormat;
+  risk: CommandRisk;
+  requirements: string[];
+  summary: string;
+  revert_text: string;
+  tested_on: string;
+  android_min: string;
+  android_max: string;
+  source_url: string;
+  copy_count: number;
+  entries: CommandEntry[];
+};
+
 export type Post = {
   id: number;
   user_id: number;
@@ -67,6 +94,8 @@ export type Post = {
   created_at: string;
   media_url?: string;
   media?: PostMedia[];
+  kind?: "post" | "command";
+  command?: CommandInfo | null;
   visibility?: "public" | "private";
   blurhash?: string;
   music?: PostMusic | null;
@@ -1306,6 +1335,8 @@ export const api = {
     good_faith: boolean;
   }) => apiRequest<{ ok: boolean; claim: { id: number; status: string } }>("/copyright/claims", json(body)),
   post: (body: Record<string, unknown>) => apiRequest<{ post: Post }>("/posts", json(body)),
+  createCommand: (body: Record<string, unknown>) => apiRequest<{ ok: boolean; post: Post }>("/commands", json(body)),
+  copyCommand: (id: number) => apiRequest<{ ok: boolean; copy_count: number }>(`/commands/${id}/copy`, { method: "POST" }),
   deletePost: (id: number) => apiRequest<{ ok: boolean }>(`/posts/${id}`, { method: "DELETE" }),
   react: (id: number, kind: string) => apiRequest<{ ok: boolean; state: ReactionState }>(`/posts/${id}/reaction`, json({ kind })),
   likePost: (id: number, kind = "like") => apiRequest<{ ok: boolean; state: ReactionState }>(`/posts/${id}/likes`, json({ kind })),
@@ -1420,7 +1451,9 @@ export const api = {
       { method: "DELETE" }
     ),
   deleteStory: (id: number) => apiRequest<{ ok: boolean }>(`/stories/${id}`, { method: "DELETE" }),
-  profile: (id: number) => apiRequest<{ profile: User; is_owner: boolean; is_following: boolean; restricted: boolean; posts: Post[]; stories: Story[]; highlights: StoryHighlight[]; stats: Record<string, number>; activity: Record<string, number> }>(`/profiles/${id}`),
+  profile: (id: number) => apiRequest<{ profile: User; is_owner: boolean; is_following: boolean; restricted: boolean; posts: Post[]; commands: Post[]; stories: Story[]; highlights: StoryHighlight[]; stats: Record<string, number>; activity: Record<string, number> }>(`/profiles/${id}`),
+  profileCommands: (id: number, category = "", limit = 30) => apiRequest<{ items: Post[]; restricted?: boolean }>(`/profiles/${id}/commands?category=${encodeURIComponent(category)}&limit=${limit}`),
+  commands: (category = "", limit = 30) => apiRequest<{ items: Post[]; category: string }>(`/commands?category=${encodeURIComponent(category)}&limit=${limit}`),
   follow: (id: number) => apiRequest<{ following: boolean }>(`/profiles/${id}/follow`, { method: "POST" }),
   unfollow: (id: number) => apiRequest<{ following: boolean }>(`/profiles/${id}/follow`, { method: "DELETE" }),
   followingIds: () => apiRequest<{ items: number[] }>("/me/following/ids"),

@@ -2098,3 +2098,57 @@ def test_app_config_is_public_and_operator_can_change_it(client, monkeypatch, tm
     forged = dict(config, unexpected=True)
     refused = client.put("/api/v2/admin/app-config", json=forged, headers=_headers(csrf))
     assert refused.status_code == 422
+
+
+def test_command_post_lifecycle(client):
+    author = _register(client, "commands@example.com", "Command Author")
+    payload = {
+        "title": "Activar modo velocidad",
+        "summary": "Ajuste de prueba para el lector.",
+        "category": "setedit",
+        "format": "key_value",
+        "risk": "advanced",
+        "requirements": ["setedit"],
+        "tested_on": "Redmi Note 12",
+        "entries": [{"label": "Modo velocidad", "text": "speed_mode_enable = 1"}],
+    }
+    created = client.post(
+        "/api/v2/commands", json=payload, headers=_headers(author["csrf"])
+    )
+    assert created.status_code == 201, created.text
+    post = created.json()["post"]
+    assert post["kind"] == "command"
+    assert post["body"] == "Activar modo velocidad"
+    assert post["command"]["category"] == "setedit"
+    assert post["command"]["entries"][0]["text"] == "speed_mode_enable = 1"
+
+    feed = client.get("/api/v2/feed").json()
+    assert any(item["id"] == post["id"] and item["kind"] == "command" for item in feed["items"])
+
+    profile = client.get(f"/api/v2/profiles/{author['user']['id']}").json()
+    assert all(item["id"] != post["id"] for item in profile["posts"])
+    assert any(item["id"] == post["id"] for item in profile["commands"])
+
+    filtered = client.get("/api/v2/commands?category=setedit").json()
+    assert any(item["id"] == post["id"] for item in filtered["items"])
+    empty = client.get("/api/v2/commands?category=brevent").json()
+    assert all(item["id"] != post["id"] for item in empty["items"])
+
+    copied = client.post(f"/api/v2/commands/{post['id']}/copy")
+    assert copied.status_code == 200, copied.text
+    assert copied.json()["copy_count"] == 1
+
+
+def test_command_rejects_destructive_text(client):
+    author = _register(client, "commands-danger@example.com", "Command Danger")
+    response = client.post(
+        "/api/v2/commands",
+        json={
+            "title": "No permitido",
+            "category": "adb",
+            "entries": [{"label": "Borrar", "text": "rm -rf /sdcard"}],
+        },
+        headers=_headers(author["csrf"]),
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "comando_peligroso"

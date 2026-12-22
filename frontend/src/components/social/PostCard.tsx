@@ -8,6 +8,7 @@ import {
 import { Link, useNavigate } from "react-router-dom";
 import { api, avatarFor, postMediaFor, type Post, type PostMedia } from "../../lib/api";
 import { MediaFrame } from "./MediaFrame";
+import { CommandCard } from "../../features/commands/CommandCard";
 import { feedTimeLabel } from "./postTime";
 import { useSession } from "../../lib/session";
 import { useToast } from "../../lib/toast";
@@ -87,6 +88,7 @@ export function PostCard({
   const update = (patch: Partial<Post>) => onChange?.({ ...post, ...patch });
   const detailPath = `/p/${post.id}`;
   const media = postMediaFor(post.clip_poster_url || post.media_url);
+  const isCommand = post.kind === "command" && Boolean(post.command);
   // El backend aun sirve una sola pieza por publicacion. Si una respuesta trae
   // varias (`media`), el carrusel se activa solo con datos reales; nunca se
   // rellena con elementos inventados.
@@ -358,9 +360,9 @@ export function PostCard({
         </span>
       </header>
 
-      {post.body ? <Link to={detailPath} className={styles.body}>{post.body}</Link> : null}
+      {!isCommand && post.body ? <Link to={detailPath} className={styles.body}>{post.body}</Link> : null}
 
-      {post.music ? (
+      {!isCommand && post.music ? (
         <p className={styles.musicNote} data-testid="post-music">
           <Icon name="music_note" size={15} />
           <span>
@@ -373,13 +375,15 @@ export function PostCard({
         </p>
       ) : null}
 
-      {post.music?.credit_line ? (
+      {!isCommand && post.music?.credit_line ? (
         <p className={styles.creditNote} data-testid="post-music-credit">
           {post.music.credit_line}
         </p>
       ) : null}
 
-      {post.clip_url ? (
+      {isCommand ? (
+        <CommandCard post={post} />
+      ) : post.clip_url ? (
         <div
           className={`${styles.mediaLink} ${styles.mediaLinkVideo} ${isHome ? styles.homeMediaLink : ""}`.trim()}
           onDoubleClick={(event) => {

@@ -23,7 +23,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .db import Follow, PostMedia, PostMusic, SocialPost, User
+from .db import CommandPost, Follow, PostMedia, PostMusic, SocialPost, User
 from . import accounts, moderation, presence
 
 #: Longitud maxima del cuerpo de una publicacion. Coincide con la columna.
@@ -482,7 +482,11 @@ def count_following(session: Session, user_id: int) -> int:
 
 
 def posts_for_user(
-    session: Session, user_id: int, *, limit: int = FEED_PAGE_SIZE
+    session: Session,
+    user_id: int,
+    *,
+    limit: int = FEED_PAGE_SIZE,
+    include_commands: bool = True,
 ) -> list[dict]:
     """Publicaciones de una cuenta, mas recientes primero.
 
@@ -502,6 +506,12 @@ def posts_for_user(
         .order_by(SocialPost.created_at.desc(), SocialPost.id.desc())
         .limit(cap)
     )
+    if not include_commands:
+        stmt = stmt.where(
+            ~select(CommandPost.post_id)
+            .where(CommandPost.post_id == SocialPost.id)
+            .exists()
+        )
     posts = list(session.execute(stmt).scalars())
     items: list[dict] = []
     for post in posts:

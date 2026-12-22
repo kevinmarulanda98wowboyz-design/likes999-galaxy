@@ -34,7 +34,7 @@ from sqlalchemy import BigInteger, and_, cast, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import accounts, ad_rewards, app_config as app_config_mod, boost, credits, missions, mod_ops, moderation, notifications as notifications_mod, password_reset, referrals
+from . import accounts, ad_rewards, app_config as app_config_mod, boost, commands as commands_mod, credits, missions, mod_ops, moderation, notifications as notifications_mod, password_reset, referrals
 from . import history as history_mod
 from . import operators
 from . import plans, presence, push as push_mod, ranks, reseller, rewarded_ads, social_feed, social_graph, uploads
@@ -737,6 +737,29 @@ class PostIn(BaseModel):
     rights_declared: bool = False
 
 
+class CommandEntryIn(BaseModel):
+    label: str = ""
+    text: str
+    note: str = ""
+
+
+class CommandIn(BaseModel):
+    title: str
+    summary: str = ""
+    category: str = "other"
+    format: str = ""
+    risk: str = "advanced"
+    requirements: list[str] = Field(default_factory=list)
+    revert_text: str = ""
+    tested_on: str = ""
+    android_min: str = ""
+    android_max: str = ""
+    source_url: str = ""
+    cover_url: str = ""
+    entries: list[CommandEntryIn] = Field(default_factory=list)
+    allow_feed_publish: bool = True
+
+
 class ReactionIn(BaseModel):
     kind: str = "like"
 
@@ -947,6 +970,9 @@ def _post_card(session: Session, post: SocialPost | dict, viewer: User | None) -
     data["reactions"] = social_graph.reaction_breakdown(session, post_id)
     data["media"] = _post_media(session, post_id, data.get("media_url") or "")
     data["music"] = _post_music(session, post_id)
+    command = commands_mod.command_for_post(session, post_id)
+    data["kind"] = "command" if command is not None else "post"
+    data["command"] = command
     return data
 
 
@@ -2623,6 +2649,88 @@ def create_post(
     return {"ok": True, "post": _post_card(session, post, auth.user)}
 
 
+@router.post("/commands", status_code=201)
+def create_command(
+    payload: CommandIn,
+    request: Request,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "command", 10)
+    try:
+        post = commands_mod.create_command(
+            session,
+            user=auth.user,
+            title=payload.title,
+            summary=payload.summary,
+            category=payload.category,
+            format=payload.format,
+            risk=payload.risk,
+            requirements=payload.requirements,
+            revert_text=payload.revert_text,
+            tested_on=payload.tested_on,
+            android_min=payload.android_min,
+            android_max=payload.android_max,
+            source_url=payload.source_url,
+            cover_url=payload.cover_url,
+            entries=[entry.model_dump() for entry in payload.entries],
+            allow_feed_publish=payload.allow_feed_publish,
+        )
+        followers = session.execute(
+            select(Follow.follower_id).where(Follow.followee_id == auth.user.id)
+        ).scalars().all()
+        for follower_id in followers:
+            _notify(
+                session,
+                user_id=int(follower_id),
+                kind="publicacion",
+                title=accounts.display_name_for(auth.user),
+                body="publico un comando nuevo en GRIID.",
+                link=f"/v2/u/{auth.user.id}",
+                actor_id=auth.user.id,
+                dedupe_key=f"command:{post.id}:{follower_id}",
+            )
+        _audit(session, actor_id=auth.user.id, action="command.create", target_type="post", target_id=post.id)
+        session.commit()
+    except commands_mod.CommandError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, exc.status) from exc
+    except social_feed.SocialError as exc:
+        session.rollback()
+        raise _error(exc.code, exc.message, 422) from exc
+    return {"ok": True, "post": _post_card(session, post, auth.user)}
+
+
+@router.get("/commands")
+def list_commands(
+    request: Request,
+    category: str = Query("", max_length=16),
+    limit: int = Query(30, ge=1, le=60),
+    session: Session = Depends(get_session),
+) -> dict:
+    auth = optional_user(request, session)
+    viewer = auth.user if auth else None
+    posts = commands_mod.list_commands(session, limit=limit, category=category)
+    return {
+        "items": [_post_card(session, post, viewer) for post in posts],
+        "category": category,
+    }
+
+
+@router.post("/commands/{post_id}/copy")
+def copy_command(
+    post_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict:
+    _limit(request, "command-copy", 120)
+    try:
+        count = commands_mod.increment_copy(session, post_id)
+    except commands_mod.CommandError as exc:
+        raise _error(exc.code, exc.message, exc.status) from exc
+    return {"ok": True, "copy_count": count}
+
+
 @router.delete("/posts/{post_id}")
 def delete_post(
     post_id: int,
@@ -3488,7 +3596,15 @@ def profile(
         "restricted": restricted,
         "posts": [] if restricted else [
             _post_card(session, post, viewer)
-            for post in social_feed.posts_for_user(session, person.id, limit=20)
+            for post in social_feed.posts_for_user(
+                session, person.id, limit=20, include_commands=False
+            )
+        ],
+        "commands": [] if restricted else [
+            _post_card(session, post, viewer)
+            for post in commands_mod.list_commands(
+                session, limit=20, author_id=person.id
+            )
         ],
         "stories": [] if restricted else [
             _story_card(session, story, viewer)
@@ -3526,6 +3642,36 @@ def profile(
             "is_online": presence.is_online(person),
         }
     return data
+
+
+@router.get("/profiles/{user_id}/commands")
+def profile_commands(
+    user_id: int,
+    request: Request,
+    category: str = Query("", max_length=16),
+    limit: int = Query(30, ge=1, le=60),
+    session: Session = Depends(get_session),
+) -> dict:
+    auth = optional_user(request, session)
+    viewer = auth.user if auth else None
+    person = session.get(User, int(user_id))
+    if person is None:
+        raise _error("no_encontrada", "Ese perfil no existe.", 404)
+    is_owner = bool(viewer and viewer.id == person.id)
+    following = bool(
+        viewer
+        and viewer.id != person.id
+        and social_graph.is_following(session, follower_id=viewer.id, followee_id=person.id)
+    )
+    if person.is_private and not is_owner and not following:
+        return {"items": [], "restricted": True}
+    posts = commands_mod.list_commands(
+        session, limit=limit, category=category, author_id=person.id
+    )
+    return {
+        "items": [_post_card(session, post, viewer) for post in posts],
+        "restricted": False,
+    }
 
 
 @router.post("/profiles/{user_id}/follow")

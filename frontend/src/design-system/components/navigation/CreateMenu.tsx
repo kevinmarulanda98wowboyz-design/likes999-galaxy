@@ -7,6 +7,7 @@ import styles from "./CreateMenu.module.css";
 const OPTIONS = [
   { to: "/crear/publicacion", icon: "photo_library", title: "Publicación", body: "Texto y hasta 10 fotos" },
   { to: "/crear/video", icon: "videocam", title: "Video", body: "Clip vertical para Explorar" },
+  { to: "/crear/comando", icon: "terminal", title: "Comando", body: "ADB, Brevent, SetEdit o sensibilidad" },
   { to: "/crear/historia", icon: "auto_stories", title: "Historia", body: "Imagen que dura 24 horas" }
 ] as const;
 

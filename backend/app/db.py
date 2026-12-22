@@ -745,6 +745,58 @@ class PostMedia(Base):
     )
 
 
+class CommandPost(Base):
+    """Ficha de una publicacion de comandos (ADB, Brevent, SetEdit o preset).
+
+    La publicacion sigue viviendo en ``social_posts`` para reutilizar feed,
+    reacciones, comentarios, privacidad y moderacion. Esta tabla solo guarda lo
+    que no tiene sentido en un post normal. Un comando unico y un pack usan la
+    misma fila: el numero de entradas es lo que cambia.
+    """
+
+    __tablename__ = "command_posts"
+
+    post_id: Mapped[int] = mapped_column(
+        ForeignKey("social_posts.id"), primary_key=True
+    )
+    category: Mapped[str] = mapped_column(String(16), default="other", index=True)
+    format: Mapped[str] = mapped_column(String(16), default="shell")
+    risk: Mapped[str] = mapped_column(String(12), default="advanced", index=True)
+    requirements: Mapped[str] = mapped_column(String(120), default="")
+    summary: Mapped[str] = mapped_column(String(300), default="")
+    revert_text: Mapped[str] = mapped_column(Text, default="")
+    tested_on: Mapped[str] = mapped_column(String(120), default="")
+    android_min: Mapped[str] = mapped_column(String(16), default="")
+    android_max: Mapped[str] = mapped_column(String(16), default="")
+    source_url: Mapped[str] = mapped_column(String(255), default="")
+    copy_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+
+class CommandEntry(Base):
+    """Una linea copiable de una publicacion de comandos."""
+
+    __tablename__ = "command_entries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(
+        ForeignKey("social_posts.id"), index=True
+    )
+    label: Mapped[str] = mapped_column(String(80), default="")
+    text: Mapped[str] = mapped_column(Text, default="")
+    note: Mapped[str] = mapped_column(String(200), default="")
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+    __table_args__ = (
+        Index("uq_command_entries_position", "post_id", "position", unique=True),
+    )
+
+
 class PostMusic(Base):
     """Uso musical declarado por una publicacion (M120).
 

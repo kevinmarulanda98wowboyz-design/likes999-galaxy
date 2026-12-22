@@ -25,11 +25,14 @@ export function PostComposerSheet({
   const [body, setBody] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [clipSeconds, setClipSeconds] = useState<number | null>(null);
+  const [poster, setPoster] = useState<File | null>(null);
   const [rights, setRights] = useState(false);
   const [preview, setPreview] = useState("");
+  const [posterPreview, setPosterPreview] = useState("");
   const [stage, setStage] = useState("");
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const posterRef = useRef<HTMLInputElement>(null);
   const submittingRef = useRef(false);
 
   const isVideo = Boolean(file && isVideoFile(file));
@@ -45,10 +48,21 @@ export function PostComposerSheet({
   }, [file]);
 
   useEffect(() => {
+    if (!poster) {
+      setPosterPreview("");
+      return;
+    }
+    const url = URL.createObjectURL(poster);
+    setPosterPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [poster]);
+
+  useEffect(() => {
     if (!open) return;
     setBody("");
     setFile(initialFile);
     setClipSeconds(null);
+    setPoster(null);
     setRights(false);
     setStage("");
     setBusy(false);
@@ -58,6 +72,7 @@ export function PostComposerSheet({
     setBody("");
     setFile(null);
     setClipSeconds(null);
+    setPoster(null);
     setRights(false);
     setStage("");
   };
@@ -66,6 +81,7 @@ export function PostComposerSheet({
     if (!next) {
       setFile(null);
       setClipSeconds(null);
+      setPoster(null);
       setRights(false);
       return;
     }
@@ -112,17 +128,26 @@ export function PostComposerSheet({
     try {
       let media_url = "";
       let clip_url = "";
+      let clip_poster_url = "";
       if (file) {
         setStage(isVideo ? "Subiendo vídeo…" : "Subiendo imagen…");
         const uploaded = isVideo ? await api.uploadVideo(file) : await api.uploadImage(file);
-        if (isVideo) clip_url = uploaded.url;
-        else media_url = uploaded.url;
+        if (isVideo) {
+          clip_url = uploaded.url;
+          if (poster) {
+            setStage("Subiendo miniatura…");
+            clip_poster_url = (await api.uploadImage(poster)).url;
+          }
+        } else {
+          media_url = uploaded.url;
+        }
       }
       setStage("Publicando…");
       await api.post({
         body: body.trim(),
         media_url,
         clip_url,
+        clip_poster_url,
         clip_seconds: isVideo ? seconds : 0,
         rights_declared: isVideo ? true : undefined,
         allow_feed_publish: true
@@ -214,6 +239,29 @@ export function PostComposerSheet({
               Añadir foto o vídeo
             </button>
           )}
+          {isVideo ? (
+            <>
+              <input
+                ref={posterRef}
+                className={styles.fileInput}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(event) => setPoster(event.target.files?.[0] || null)}
+              />
+              <div className={styles.posterRow}>
+                {posterPreview ? <img className={styles.posterThumb} src={posterPreview} alt="Miniatura del vídeo" /> : null}
+                <button type="button" className={styles.posterButton} onClick={() => posterRef.current?.click()}>
+                  <Icon name="image" size={17} />
+                  {poster ? "Cambiar miniatura" : "Miniatura personalizada"}
+                </button>
+                {poster ? (
+                  <button type="button" className={styles.posterRemove} onClick={() => setPoster(null)} aria-label="Quitar miniatura">
+                    <Icon name="close" size={16} />
+                  </button>
+                ) : null}
+              </div>
+            </>
+          ) : null}
           {isVideo ? (
             <label className={styles.rights}>
               <input type="checkbox" checked={rights} onChange={(event) => setRights(event.target.checked)} />

@@ -224,3 +224,49 @@
     animation: none;
   }
 }
+
+.posterRow {
+  display: flex;
+  align-items: center;
+  gap: var(--griid-space-sm);
+  border: var(--griid-border-subtle);
+  border-radius: var(--griid-radius);
+  padding: var(--griid-space-xs);
+  background: var(--griid-surface-low);
+}
+
+.posterThumb {
+  width: 44px;
+  height: 58px;
+  flex: 0 0 auto;
+  border-radius: var(--griid-radius-sm);
+  object-fit: cover;
+}
+
+.posterButton {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  padding: 6px;
+  background: transparent;
+  color: var(--griid-primary);
+  font-family: var(--griid-font-head);
+  font-size: var(--griid-fs-label-sm);
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.posterRemove {
+  display: inline-grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 0;
+  border-radius: 99px;
+  background: transparent;
+  color: var(--griid-error);
+  cursor: pointer;
+}

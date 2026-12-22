@@ -14,7 +14,7 @@ from app.guests.proto.like_profile_pb2 import LikeProfile
 KEY = bytes(range(16))
 IV = bytes(range(16, 32))
 NOW = dt.datetime(2023, 11, 14, 22, 13, 20, tzinfo=dt.timezone.utc)
-VECTOR = "a2f21d6236e9556774eaecefe9bfead1"
+VECTOR = "3fbec6728dd82c848f7e299315e50329"
 POOL_KEY = base64.b64encode(b"k" * 32).decode()
 
 
@@ -57,13 +57,16 @@ def test_the_round_trip_recovers_the_message():
     payload = cipher.like_payload("123", "BR", count=2, now=NOW, key=KEY, iv=IV)
     message = LikeProfile()
     message.ParseFromString(cipher.decrypt_cbc(payload, KEY, IV))
-    assert (message.uid, message.region, message.count) == (123, "BR", 2)
+    assert (message.uid, message.region) == (123, "BR")
+    assert message.count == 0
 
 
-def test_without_keys_it_fails_closed_and_opens_no_socket(monkeypatch, tmp_path):
-    monkeypatch.delenv("GARENA_MAIN_KEY", raising=False)
-    monkeypatch.delenv("GARENA_MAIN_IV", raising=False)
-    assert cipher.configured() is False
+def test_an_invalid_like_key_override_fails_closed_and_opens_no_socket(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setenv("GARENA_LIKE_KEY", "00")
+    monkeypatch.setenv("GARENA_LIKE_IV", "00")
+    assert cipher.like_configured() is False
     with pytest.raises(cipher.CipherNotConfigured) as exc:
         cipher.like_payload("123", "BR", key=None, iv=None)
     assert exc.value.code == "cipher_sin_clave"
@@ -83,8 +86,8 @@ def test_without_keys_it_fails_closed_and_opens_no_socket(monkeypatch, tmp_path)
 
 
 def test_a_cifrado_endpoint_sends_bytes_not_json(monkeypatch, tmp_path):
-    monkeypatch.setenv("GARENA_MAIN_KEY", KEY.hex())
-    monkeypatch.setenv("GARENA_MAIN_IV", IV.hex())
+    monkeypatch.setenv("GARENA_LIKE_KEY", KEY.hex())
+    monkeypatch.setenv("GARENA_LIKE_IV", IV.hex())
     seen = {}
 
     def handler(request):
@@ -119,10 +122,10 @@ def test_a_json_endpoint_still_sends_json(monkeypatch, tmp_path):
     assert seen["type"].startswith("application/json")
 
 
-def test_count_changes_the_payload():
+def test_count_is_not_serialized():
     first = cipher.like_payload("123", "BR", count=1, now=NOW, key=KEY, iv=IV)
     second = cipher.like_payload("123", "BR", count=2, now=NOW, key=KEY, iv=IV)
-    assert first != second
+    assert first == second
 
 
 def test_the_yaml_rejects_an_unknown_body_kind(tmp_path):

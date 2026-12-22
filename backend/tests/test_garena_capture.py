@@ -37,11 +37,13 @@ CAPTURED = {
 
 
 class TestPendingEndpoints:
-    def test_el_mapa_del_repositorio_esta_capturado_y_sin_verificar(self):
+    def test_el_mapa_del_repositorio_marca_lo_verificado(self):
         status = garena.endpoints_status()
         for name in ("refresh", "like", "profile"):
             assert status[name]["estado"] == "capturado"
             assert status[name]["procedencia"] == "repos"
+        assert status["like"]["verificado"] is True
+        for name in ("refresh", "profile"):
             assert status[name]["verificado"] is False
 
     def test_un_endpoint_pendiente_no_se_llama(self, tmp_path):

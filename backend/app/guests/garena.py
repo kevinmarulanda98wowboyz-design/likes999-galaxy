@@ -475,10 +475,12 @@ class GarenaClient:
         )
 
     def probe_like(self, access_token: str, region: str) -> int:
-        """Comprueba la ruta de like sin enviar un like.
+        """Comprueba la ruta de like sin acreditar un like real.
 
-        Un GET no lleva cuerpo ni objetivo. La ruta viva responde 4xx; la ruta
-        bloqueada responde 5xx. El llamador decide con ese estado.
+        Primero prueba un GET libre. En 1.135.5 el GET devuelve 500 aunque el
+        POST funcione, así que un 5xx cae a **un único** POST con un UID
+        inexistente (``0``): el servidor responde 200 sin mover ningún
+        contador. 4xx sigue siendo una ruta viva que rechaza la petición.
         """
         import httpx
 
@@ -492,22 +494,34 @@ class GarenaClient:
             "timestamp": str(int(time.time())),
         }
         headers = render_template(ep.headers, values)
+
+        def classify(status: int) -> int:
+            if status in (401, 403):
+                raise GarenaAuthError(
+                    f"like: HTTP {status}", status_code=status
+                )
+            if status >= 500:
+                raise GarenaServerError(f"like: HTTP {status} en la sonda")
+            if status >= 400:
+                raise GarenaRejectedError(
+                    f"like: HTTP {status}", status_code=status
+                )
+            return status
+
         try:
             with httpx.Client(**self._client_kwargs()) as client:
                 response = client.get(url, headers=headers)
+                if response.status_code < 500:
+                    return classify(response.status_code)
+                # El GET no es una sonda fiable en 1.135.5: un solo POST a un
+                # UID inexistente confirma que el cuerpo cifrado se acepta.
+                from . import cipher
+
+                body = cipher.like_payload("0", region)
+                response = client.post(url, headers=headers, content=body)
         except (httpx.TimeoutException, httpx.TransportError) as exc:
             raise GarenaTransportError("like: sonda de transporte") from exc
-        if response.status_code in (401, 403):
-            raise GarenaAuthError(
-                f"like: HTTP {response.status_code}", status_code=response.status_code
-            )
-        if response.status_code >= 500:
-            raise GarenaServerError(f"like: HTTP {response.status_code} en la sonda")
-        if response.status_code >= 400:
-            raise GarenaRejectedError(
-                f"like: HTTP {response.status_code}", status_code=response.status_code
-            )
-        return response.status_code
+        return classify(response.status_code)
 
     def read_profile(
         self, uid: str, region: str, *, access_token: str = "", keep_unfilled_region: bool = False

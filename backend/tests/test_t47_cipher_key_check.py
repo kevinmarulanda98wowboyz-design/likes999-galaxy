@@ -34,7 +34,7 @@ def checker():
 def _fixture(tmp_path, uid="7340922937", region="BR"):
     from app.guests import cipher
 
-    plaintext = cipher.build_message(uid, region, count=30, now=NOW)
+    plaintext = cipher.build_message(uid, region, now=NOW)
     path = tmp_path / "like_body.bin"
     path.write_bytes(cipher.encrypt_cbc(plaintext, KEY, IV))
     return path
@@ -49,7 +49,7 @@ def test_the_right_key_is_clave_valida(tmp_path, checker, capsys):
     out = json.loads(capsys.readouterr().out)
     assert out["veredicto"] == "clave_valida"
     assert out["region_presente"] is True
-    assert out["count"] == 30
+    assert out["count"] == 0
 
 
 def test_a_wrong_key_fails_with_padding_or_parse(tmp_path, checker, capsys):

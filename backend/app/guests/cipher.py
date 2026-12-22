@@ -1,16 +1,19 @@
 """T-40 — cifrado del like: protobuf → PKCS7 → AES-CBC.
 
-El like de Free Fire no es JSON: el ecosistema público arma un mensaje
-protobuf (``LikeProfile``), le aplica relleno PKCS7 y lo cifra en AES-CBC con
-``MAIN_KEY``/``MAIN_IV``. Enviar una plantilla JSON solo consigue un 4xx que,
-hasta T-40, quemaba al invitado.
+El like de Free Fire no es JSON: se arma un mensaje protobuf
+(``CSLikeProfileReq``), se le aplica relleno PKCS7 y se cifra en AES-CBC.
+Enviar una plantilla JSON solo consigue un 4xx que quema al invitado.
 
-* Las claves se leen de ``GARENA_MAIN_KEY`` y ``GARENA_MAIN_IV`` en **hex**.
-* Sin claves (o con una longitud inválida) esta capa **falla cerrado** con
-  :class:`CipherNotConfigured` (código ``cipher_sin_clave``): nunca se manda
-  texto claro ni se abre un socket.
-* El mensaje lleva un ``timestamp`` en milisegundos: dos peticiones iguales
-  producen bytes distintos (nonce temporal), como en la captura real.
+* El perfil (``GetPlayerPersonalShow``) sigue usando ``GARENA_MAIN_KEY`` /
+  ``GARENA_MAIN_IV``. Desde 1.135.5 (OB56) ``LikeProfile`` usa la clave del
+  cliente de login (``4>!?DMF*4U+:T$.4`` / ``tru1*eN!tIC.b}j~``); con la clave
+  anterior el servidor responde 500.
+* ``GARENA_LIKE_KEY`` / ``GARENA_LIKE_IV`` (hex) permiten sobrescribirla sin
+  tocar código; una sobrescritura inválida falla cerrado con
+  :class:`CipherNotConfigured`.
+* El mensaje verificado sólo lleva ``target_id`` (int64, campo 1) y
+  ``target_region`` (string, campo 2). Los campos extra (``count``,
+  ``timestamp``) hacen que el servidor devuelva 200 sin acreditar el like.
 """
 
 from __future__ import annotations
@@ -25,7 +28,12 @@ from .proto.like_profile_pb2 import LikeProfile
 BLOCK_SIZE = 16
 KEY_ENV = "GARENA_MAIN_KEY"
 IV_ENV = "GARENA_MAIN_IV"
+LIKE_KEY_ENV = "GARENA_LIKE_KEY"
+LIKE_IV_ENV = "GARENA_LIKE_IV"
 VALID_KEY_SIZES = (16, 24, 32)
+#: Clave/IV del cliente de login, usadas por LikeProfile desde 1.135.5.
+DEFAULT_LIKE_KEY = b"4>!?DMF*4U+:T$.4"
+DEFAULT_LIKE_IV = b"tru1*eN!tIC.b}j~"
 
 
 class CipherNotConfigured(RuntimeError):
@@ -62,8 +70,29 @@ def main_iv() -> bytes | None:
     return iv
 
 
+def like_key() -> bytes | None:
+    """Clave de LikeProfile: override hex o la del cliente de login."""
+    override = os.environ.get(LIKE_KEY_ENV, "").strip()
+    if override:
+        key = _read_hex(LIKE_KEY_ENV)
+        return key if key is not None and len(key) in VALID_KEY_SIZES else None
+    return DEFAULT_LIKE_KEY
+
+
+def like_iv() -> bytes | None:
+    override = os.environ.get(LIKE_IV_ENV, "").strip()
+    if override:
+        iv = _read_hex(LIKE_IV_ENV)
+        return iv if iv is not None and len(iv) == BLOCK_SIZE else None
+    return DEFAULT_LIKE_IV
+
+
 def configured() -> bool:
     return main_key() is not None and main_iv() is not None
+
+
+def like_configured() -> bool:
+    return like_key() is not None and like_iv() is not None
 
 
 def pkcs7_pad(data: bytes, block_size: int = BLOCK_SIZE) -> bytes:
@@ -116,10 +145,11 @@ def build_message(
     count: int = 1,
     now: dt.datetime | None = None,
 ) -> bytes:
-    """Mensaje LikeProfile con UID entero.
+    """Mensaje ``CSLikeProfileReq`` con sólo ``target_id`` y ``target_region``.
 
-    ``timestamp`` queda fuera del mensaje: el layout verificado solo lleva
-    uid/region/count. ``now`` se conserva por compatibilidad de la API.
+    ``count`` y ``now`` se aceptan por compatibilidad de la API pero no se
+    serializan: el servidor 1.135.5 devuelve 200 e ignora el like si el mensaje
+    lleva campos extra.
     """
     uid = str(target_uid or "").strip()
     reg = str(region or "").strip().upper()
@@ -127,8 +157,7 @@ def build_message(
         raise ValueError("uid y region son obligatorios")
     if int(count) < 1:
         raise ValueError("count debe ser >= 1")
-    message = LikeProfile(uid=int(uid), region=reg, count=int(count))
-    return message.SerializeToString()
+    return LikeProfile(uid=int(uid), region=reg).SerializeToString()
 
 
 def like_payload(
@@ -141,8 +170,8 @@ def like_payload(
     iv: bytes | None = None,
 ) -> bytes:
     """Bytes cifrados listos para el cuerpo de ``like``. Fail-closed."""
-    use_key = key if key is not None else main_key()
-    use_iv = iv if iv is not None else main_iv()
+    use_key = key if key is not None else like_key()
+    use_iv = iv if iv is not None else like_iv()
     if use_key is None or use_iv is None:
         raise CipherNotConfigured()
     plaintext = build_message(target_uid, region, count=count, now=now)
@@ -189,6 +218,9 @@ __all__ = [
     "configured",
     "decrypt_cbc",
     "encrypt_cbc",
+    "like_configured",
+    "like_iv",
+    "like_key",
     "like_payload",
     "main_iv",
     "main_key",

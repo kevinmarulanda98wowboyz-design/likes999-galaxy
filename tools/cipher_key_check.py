@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""T-47 — ¿esta MAIN_KEY/MAIN_IV descifra el like de verdad?
+"""T-47 — ¿esta clave/IV descifra el like de verdad?
 
     python3 tools/cipher_key_check.py --har captura.har --key <hex> --iv <hex>
     python3 tools/cipher_key_check.py --fixture like_body.bin --key <hex> --iv <hex>

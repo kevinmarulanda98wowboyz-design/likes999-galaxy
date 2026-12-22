@@ -56,19 +56,20 @@ endpoints:
   like:
     estado: capturado
     procedencia: repos
-    verificado_en: ''
+    verificado_en: '2026-12-13'
     cuerpo: cifrado
     host: https://client.us.freefiremobile.com
     method: POST
     path: /LikeProfile
     headers:
-      User-Agent: Dalvik/2.1.0 (Linux; U; Android 13; SM-G991B Build/TP1A.220624.014)
-      Content-Type: application/octet-stream
+      User-Agent: Dalvik/2.1.0 (Linux; U; Android 9; ASUS_Z01QD Build/PI)
+      Connection: Keep-Alive
+      Accept-Encoding: gzip
+      Content-Type: application/x-www-form-urlencoded
       Authorization: Bearer {access_token}
       X-GA: v1 1
-      X-GA-SV: '{timestamp}'
       ReleaseVersion: OB56
-      X-Unity-Version: 2018.4.12f1
+      X-Unity-Version: 2018.4.11f1
     body: {}
     response_fields:
     - transaction_id

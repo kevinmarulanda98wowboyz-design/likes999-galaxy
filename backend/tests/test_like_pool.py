@@ -6,6 +6,7 @@ import base64
 import json
 import sqlite3
 
+import httpx
 import pytest
 
 from app.wire import like_pool, provider_code
@@ -374,3 +375,48 @@ def test_probe_like_route_accepts_a_live_4xx(monkeypatch):
     monkeypatch.setattr(like_pool.garena.GarenaClient, "probe_like", alive)
     like_pool._probe_cache.clear()
     assert like_pool.probe_like_route(creds=object()) == (True, "ok")
+
+
+def _probe_client(tmp_path, handler):
+    path = tmp_path / "garena.yaml"
+    path.write_text(
+        """
+endpoints:
+  like:
+    estado: capturado
+    host: https://like.example.test
+    method: POST
+    path: /LikeProfile
+    cuerpo: cifrado
+    headers:
+      Authorization: Bearer {access_token}
+    response_fields: [transaction_id]
+""",
+        encoding="utf-8",
+    )
+    return like_pool.garena.GarenaClient(
+        endpoints_path=path, transport=httpx.MockTransport(handler)
+    )
+
+
+def test_probe_like_falls_back_to_one_post_when_get_is_500(tmp_path):
+    calls: list[str] = []
+
+    def handler(request):
+        calls.append(request.method)
+        if request.method == "GET":
+            return httpx.Response(500, content=b"\n")
+        return httpx.Response(200)
+
+    client = _probe_client(tmp_path, handler)
+    assert client.probe_like("jwt", "US") == 200
+    assert calls == ["GET", "POST"]
+
+
+def test_probe_like_reports_5xx_when_the_fallback_post_also_fails(tmp_path):
+    def handler(request):
+        return httpx.Response(500, content=b"\n")
+
+    client = _probe_client(tmp_path, handler)
+    with pytest.raises(like_pool.garena.GarenaServerError):
+        client.probe_like("jwt", "US")

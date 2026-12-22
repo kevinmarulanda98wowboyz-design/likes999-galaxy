@@ -1468,6 +1468,7 @@ export const api = {
       alias: string;
       nivel: number | null;
       already?: boolean;
+      replay?: boolean;
     }>(
       "/api/v1/public/like/link/sso",
       {

@@ -52,6 +52,10 @@ test("vincular una cuenta ya vinculada avisa en vez de decir que se vinculó", (
     message: "La cuenta kevin-ff ya está vinculada.",
     tone: "info"
   });
+  assert.deepEqual(boostLinkNotice({ alias: "kevin-ff", uid: "123", nivel: 42, replay: true }), {
+    message: "La cuenta kevin-ff ya está vinculada.",
+    tone: "info"
+  });
   assert.deepEqual(boostLinkNotice({ alias: "kevin-ff", uid: "123", nivel: 42 }), {
     message: "Cuenta kevin-ff (UID 123, nivel 42) vinculada.",
     tone: "success"

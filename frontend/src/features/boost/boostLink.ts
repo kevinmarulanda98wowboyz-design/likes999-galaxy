@@ -3,13 +3,14 @@ export type BoostLinkResult = {
   uid: string;
   nivel: number | null;
   already?: boolean;
+  replay?: boolean;
 };
 
 export function boostLinkNotice(result: BoostLinkResult): {
   message: string;
   tone: "info" | "success";
 } {
-  if (result.already) {
+  if (result.already || result.replay) {
     return { message: `La cuenta ${result.alias} ya está vinculada.`, tone: "info" };
   }
   return {

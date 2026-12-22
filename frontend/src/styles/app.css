@@ -68,13 +68,35 @@ a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; }
 button { color: inherit; }
 img { max-width: 100%; display: block; }
-:root { -webkit-tap-highlight-color: transparent; }
+:root, html, body { -webkit-tap-highlight-color: transparent; }
 :where(button, a, [role="button"], summary) {
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
   -webkit-user-drag: none;
   touch-action: manipulation;
   user-select: none;
+}
+/* Android WebView también pinta el tap highlight en campos y etiquetas;
+   sin esta regla aparece un rectángulo oscuro al enfocar un campo. */
+:where(input, textarea, select, label, [contenteditable="true"]) {
+  -webkit-tap-highlight-color: transparent;
+}
+:where(label) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+input::selection,
+textarea::selection,
+[contenteditable="true"]::selection {
+  background: rgba(232, 176, 75, .45);
+  color: var(--griid-on-surface);
+}
+:root[data-theme="light"] input::selection,
+:root[data-theme="light"] textarea::selection,
+:root[data-theme="light"] [contenteditable="true"]::selection {
+  background: rgba(232, 176, 75, .35);
+  color: #1c1e21;
 }
 :where(input, textarea, [contenteditable="true"], .selectable, code, pre) {
   -webkit-user-select: text;
@@ -935,6 +957,22 @@ h3 { font-size: 1.05rem; }
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* El autofill de Android puede pintar el campo con un fondo oscuro. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill,
+select:-webkit-autofill:hover,
+select:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px var(--griid-surface) inset !important;
+  -webkit-text-fill-color: var(--griid-on-surface) !important;
+  caret-color: var(--griid-on-surface);
+  transition: background-color 9999s ease-out 0s;
 }
 
 /* Campos de escritura limpios: sin borde, outline ni anillo de foco. */

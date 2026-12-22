@@ -201,9 +201,11 @@ export function NotificationsPage() {
             </Link>
           </div>
           {query.data?.unread ? (
-            <GriidButton size="sm" variant="secondary" onClick={() => void markAll()} icon={<Icon name="done_all" size={16} />}>
-              Marcar leídas
-            </GriidButton>
+            <div className={styles.headAction}>
+              <GriidButton size="sm" variant="secondary" onClick={() => void markAll()} icon={<Icon name="done_all" size={16} />}>
+                Marcar leídas
+              </GriidButton>
+            </div>
           ) : null}
         </header>
 

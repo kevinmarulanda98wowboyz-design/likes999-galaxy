@@ -5,14 +5,23 @@
 }
 
 .head {
+  position: relative;
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
+  justify-content: center;
   gap: var(--griid-space-sm);
 }
 
-.head > div {
+.head > div:first-child {
+  width: 100%;
   min-width: 0;
+  text-align: center;
+}
+
+.headAction {
+  position: absolute;
+  top: 0;
+  right: 0;
 }
 
 .eyebrow {
@@ -273,6 +282,12 @@
 @media (max-width: 560px) {
   .head {
     flex-direction: column;
+    align-items: stretch;
+  }
+
+  .headAction {
+    position: static;
+    align-self: center;
   }
 }
 .settingsLink {

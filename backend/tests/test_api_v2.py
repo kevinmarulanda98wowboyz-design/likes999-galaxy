@@ -332,6 +332,57 @@ def test_push_is_queued_only_after_the_transaction_commits(session, monkeypatch)
     assert calls[0][1]["tag"] == "follow:1:2"
 
 
+def test_push_queue_flushes_with_a_fresh_session_after_commit(session, monkeypatch):
+    from sqlalchemy import select
+
+    from app import accounts, push
+    from app.db import PushSubscription
+
+    user, _ = accounts.register(
+        session, email="push-flush@example.com", password="clave-segura-123"
+    )
+    subscription = PushSubscription(
+        user_id=user.id,
+        endpoint="https://push.example.test/flush",
+        p256dh="clave-publica",
+        auth="secreto",
+    )
+    session.add(subscription)
+    session.commit()
+
+    delivered = []
+    monkeypatch.setattr(push, "enabled", lambda: True)
+    monkeypatch.setattr(
+        push,
+        "_deliver",
+        lambda subscription_id, info, payload: delivered.append(
+            (subscription_id, info, payload)
+        ),
+    )
+    monkeypatch.setattr(
+        push,
+        "_executor",
+        type("InlineExecutor", (), {"submit": lambda self, fn, *a, **k: fn(*a, **k)})(),
+    )
+
+    session.execute(select(1))
+    push.queue_notification(
+        session,
+        user.id,
+        kind="seguidor",
+        title="Nuevo seguidor",
+        body="Te sigue.",
+        link="/v2/u/1",
+        tag="follow:flush",
+    )
+    session.commit()
+
+    assert len(delivered) == 1
+    assert delivered[0][0] == subscription.id
+    assert delivered[0][1]["endpoint"] == "https://push.example.test/flush"
+    assert delivered[0][2]["tag"] == "follow:flush"
+
+
 def test_story_chat_and_notifications(client):
     first = _register(client, "story@example.com", "Story")
     second = _register(client, "chat@example.com", "Chat")

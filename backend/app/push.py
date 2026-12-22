@@ -18,7 +18,8 @@ from sqlalchemy import delete, event, select
 
 from . import fcm
 from .config import settings
-from .db import PushDevice, PushSubscription, SessionLocal
+from . import db as db_module
+from .db import PushDevice, PushSubscription
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +53,7 @@ def _subscription_info(row: PushSubscription) -> dict[str, Any]:
 
 
 def _delete_subscription(subscription_id: int) -> None:
-    session = SessionLocal()
+    session = db_module.SessionLocal()
     try:
         session.execute(delete(PushSubscription).where(PushSubscription.id == subscription_id))
         session.commit()
@@ -64,7 +65,7 @@ def _delete_subscription(subscription_id: int) -> None:
 
 
 def _delete_device(device_id: int) -> None:
-    session = SessionLocal()
+    session = db_module.SessionLocal()
     try:
         session.execute(delete(PushDevice).where(PushDevice.id == device_id))
         session.commit()
@@ -145,11 +146,18 @@ def notify_user(
 
 def _flush_pending(session) -> None:
     pending = session.info.pop("griid_push_pending", [])
-    for item in pending:
-        try:
-            notify_user(session, item.pop("user_id"), **item)
-        except Exception as exc:  # pragma: no cover - defensa ante fallos de BD
-            logger.warning("No se pudo preparar el push: %s", type(exc).__name__)
+    if not pending:
+        return
+    # ``after_commit`` todavía no admite SQL en la sesión original.
+    worker = db_module.SessionLocal()
+    try:
+        for item in pending:
+            try:
+                notify_user(worker, item.pop("user_id"), **item)
+            except Exception as exc:  # pragma: no cover - defensa ante fallos de BD
+                logger.warning("No se pudo preparar el push: %s", type(exc).__name__)
+    finally:
+        worker.close()
 
 
 def _clear_pending(session) -> None:

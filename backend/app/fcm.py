@@ -30,6 +30,8 @@ logger = logging.getLogger(__name__)
 
 _SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
 _DEFAULT_TOKEN_URI = "https://oauth2.googleapis.com/token"
+_CHANNEL_ACTIVITY = "griid_activity_v2"
+_CHANNEL_CHAT = "griid_chat_v2"
 _token_lock = threading.Lock()
 _token_cache: dict[str, Any] = {"value": "", "expires_at": 0.0}
 _account_cache: dict[str, Any] = {"raw": "", "value": None}
@@ -138,6 +140,7 @@ def _message(token: str, payload: dict[str, Any]) -> dict[str, Any]:
         "kind": str(payload.get("kind") or "")[:32],
         "tag": str(payload.get("tag") or "")[:120],
     }
+    chat = str(payload.get("kind") or "") == "mensaje"
     return {
         "token": token,
         "notification": {
@@ -148,8 +151,7 @@ def _message(token: str, payload: dict[str, Any]) -> dict[str, Any]:
         "android": {
             "priority": "HIGH",
             "notification": {
-                "channel_id": "griid_activity",
-                "sound": "default",
+                "channel_id": _CHANNEL_CHAT if chat else _CHANNEL_ACTIVITY,
                 "default_vibrate_timings": True,
                 "notification_priority": "PRIORITY_HIGH",
             },

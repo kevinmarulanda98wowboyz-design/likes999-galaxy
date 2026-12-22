@@ -6,6 +6,7 @@ import { TOURNAMENTS_ENABLED } from "../../lib/features";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { VerifiedMark } from "../../components/foundation/VerifiedMark";
+import { FollowButton } from "../../components/social/FollowButton";
 import { PostCard } from "../../components/social/PostCard";
 import {
   GriidAppShell,
@@ -166,35 +167,40 @@ function OfficialPostCard({ post }: { post: Post }) {
 
 function TrendingCreator({ person }: { person: User }) {
   return (
-    <Link to={`/u/${person.id}`} className={styles.creatorCard}>
-      <span className={styles.creatorAvatarWrap}>
-        <GriidAvatar src={avatarFor(person)} alt="" size={56} ring={person.is_verified ? "gold" : "cyan"} online={person.is_online} frame={person.frame} />
-        <span className={styles.creatorMark} aria-hidden="true">
-          <Icon name={person.is_verified ? "verified" : "bolt"} size={12} filled />
+    <article className={styles.creatorCard}>
+      <Link to={`/u/${person.id}`} className={styles.creatorLink}>
+        <span className={styles.creatorAvatarWrap}>
+          <GriidAvatar src={avatarFor(person)} alt="" size={56} ring={person.is_verified ? "gold" : "cyan"} online={person.is_online} frame={person.frame} />
+          <span className={styles.creatorMark} aria-hidden="true">
+            <Icon name={person.is_verified ? "verified" : "bolt"} size={12} filled />
+          </span>
         </span>
-      </span>
-      <strong className={styles.creatorName}>{person.display_name}{person.is_verified ? <VerifiedMark size={12} /> : null}</strong>
-      <span className={styles.creatorMeta}>{formatFollowers(person.followers_count)} seguidores</span>
-    </Link>
+        <strong className={styles.creatorName}>{person.display_name}{person.is_verified ? <VerifiedMark size={12} /> : null}</strong>
+        <span className={styles.creatorMeta}>{formatFollowers(person.followers_count)} seguidores</span>
+      </Link>
+      <FollowButton userId={person.id} displayName={person.display_name} size="xs" />
+    </article>
   );
 }
 
 function CreatorRow({ person }: { person: User }) {
   return (
     <GriidCard className={styles.userRow}>
-      <Link to={`/u/${person.id}`} className={styles.userLink}>
-        <GriidAvatar src={avatarFor(person)} alt="" size={44} ring={person.is_verified ? "gold" : "muted"} online={person.is_online} frame={person.frame} />
-        <span className={styles.userCopy}>
-          <strong className={styles.userName}>
-            {person.display_name}
-            {person.is_verified ? <Icon name="verified" size={15} filled className={styles.verifiedIcon} /> : null}
-          </strong>
-          <span className={styles.userMeta}>
-            @{person.handle || person.id} · {formatFollowers(person.followers_count)} seguidores
+      <div className={styles.userLink}>
+        <Link to={`/u/${person.id}`} className={styles.userIdentity}>
+          <GriidAvatar src={avatarFor(person)} alt="" size={44} ring={person.is_verified ? "gold" : "muted"} online={person.is_online} frame={person.frame} />
+          <span className={styles.userCopy}>
+            <strong className={styles.userName}>
+              {person.display_name}
+              {person.is_verified ? <Icon name="verified" size={15} filled className={styles.verifiedIcon} /> : null}
+            </strong>
+            <span className={styles.userMeta}>
+              @{person.handle || person.id} · {formatFollowers(person.followers_count)} seguidores
+            </span>
           </span>
-        </span>
-        <Icon name="chevron_right" size={18} className={styles.rowChevron} />
-      </Link>
+        </Link>
+        <FollowButton userId={person.id} displayName={person.display_name} size="sm" />
+      </div>
     </GriidCard>
   );
 }

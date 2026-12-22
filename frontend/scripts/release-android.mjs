@@ -106,7 +106,7 @@ writeFileSync(
     versionCode: version.versionCode,
     versionName: version.versionName,
     url: `https://griid.online/v2/downloads/${apkName}?v=${version.versionName}`,
-    notes: "Avisos deslizables con desvanecido, permisos guiados y tarjeta de GRIID sin conexión.",
+    notes: "Botones Seguir y Dejar de seguir, sonido propio del chat y mensajes con visto.",
     mandatory: false
   }, null, 2)}\n`
 );

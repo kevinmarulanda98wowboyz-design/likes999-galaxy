@@ -16,6 +16,7 @@ import { PostMenuSheet, PostShareSheet } from "../../features/social/PostActionS
 import { formatPhotoCount, photoVisibility } from "../../features/photo-viewer/photoViewer";
 import { GriidAvatar } from "../../design-system/components/ui/GriidAvatar";
 import { Avatar } from "../brand/Avatar";
+import { FollowButton } from "./FollowButton";
 import { Icon } from "../foundation/Icon";
 import {
   applyServerReaction,
@@ -343,15 +344,18 @@ export function PostCard({
             </span>
           </span>
         </Link>
-        <button
-          type="button"
-          className={styles.more}
-          aria-label="Opciones de la publicación"
-          aria-haspopup="dialog"
-          onClick={() => setMenuOpen(true)}
-        >
-          <Icon name="more_vert" size={20} />
-        </button>
+        <span className={styles.headActions}>
+          <FollowButton userId={post.author.id} displayName={post.author.display_name} size="sm" />
+          <button
+            type="button"
+            className={styles.more}
+            aria-label="Opciones de la publicación"
+            aria-haspopup="dialog"
+            onClick={() => setMenuOpen(true)}
+          >
+            <Icon name="more_vert" size={20} />
+          </button>
+        </span>
       </header>
 
       {post.body ? <Link to={detailPath} className={styles.body}>{post.body}</Link> : null}

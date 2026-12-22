@@ -2764,6 +2764,18 @@ def my_likes(
     return {"items": [_post_card(session, post, auth.user) for post in posts]}
 
 
+@router.get("/me/following/ids")
+def my_following_ids(
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    """IDs de las cuentas que sigue el usuario, para pintar botones sin N+1."""
+    rows = session.execute(
+        select(Follow.followee_id).where(Follow.follower_id == auth.user.id)
+    ).scalars().all()
+    return {"items": [int(value) for value in rows]}
+
+
 @router.post("/posts/{post_id}/save")
 def save_post(
     post_id: int,

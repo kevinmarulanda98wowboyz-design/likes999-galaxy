@@ -4,6 +4,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { api, avatarFor, type DirectorySort, type User } from "../../lib/api";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
+import { FollowButton } from "../../components/social/FollowButton";
 import {
   GriidAppShell,
   GriidAvatar,
@@ -38,25 +39,27 @@ function directoryError(error: unknown): string {
 
 function UserCard({ person }: { person: User }) {
   return (
-    <Link to={`/u/${person.id}`} className={styles.card}>
-      <span className={styles.cardTop}>
-        <GriidAvatar
-          src={avatarFor(person)}
-          alt={person.display_name}
-          size={54}
-          ring={person.is_verified ? "gold" : "muted"}
-          online={person.is_online}
-          frame={person.frame}
-        />
-        <span className={styles.identity}>
-          <strong>
-            {person.display_name}
-            {person.is_verified ? <Icon name="verified" size={15} filled className={styles.verified} /> : null}
-          </strong>
-          <small>{person.handle ? `@${person.handle}` : "Jugador GRIID"}</small>
-        </span>
-        <Icon name="chevron_right" size={18} className={styles.chevron} />
-      </span>
+    <article className={styles.card}>
+      <div className={styles.cardTop}>
+        <Link to={`/u/${person.id}`} className={styles.cardLink}>
+          <GriidAvatar
+            src={avatarFor(person)}
+            alt={person.display_name}
+            size={54}
+            ring={person.is_verified ? "gold" : "muted"}
+            online={person.is_online}
+            frame={person.frame}
+          />
+          <span className={styles.identity}>
+            <strong>
+              {person.display_name}
+              {person.is_verified ? <Icon name="verified" size={15} filled className={styles.verified} /> : null}
+            </strong>
+            <small>{person.handle ? `@${person.handle}` : "Jugador GRIID"}</small>
+          </span>
+        </Link>
+        <FollowButton userId={person.id} displayName={person.display_name} size="sm" />
+      </div>
       <span className={styles.meta}>
         <span><Icon name="military_tech" size={14} />{person.squad || person.main_mode || "Sin escuadra"}</span>
         <span><Icon name="public" size={14} />{person.country || "LATAM"}</span>
@@ -66,7 +69,7 @@ function UserCard({ person }: { person: User }) {
         <span>{memberSince(person.created_at)}</span>
         {person.is_moderator ? <GriidBadge tone="gold">Equipo GRIID</GriidBadge> : null}
       </span>
-    </Link>
+    </article>
   );
 }
 

@@ -64,7 +64,15 @@ def test_fcm_reads_project_and_builds_android_message(fcm_account):
     assert message["notification"]["title"] == "Nuevo mensaje"
     assert message["data"]["link"] == "/v2/chat/7"
     assert message["android"]["priority"] == "HIGH"
-    assert message["android"]["notification"]["channel_id"] == "griid_activity"
+    assert message["android"]["notification"]["channel_id"] == "griid_chat_v2"
+
+
+def test_fcm_uses_activity_channel_for_non_chat(fcm_account):
+    message = fcm._message(
+        "token-123",
+        {"title": "Nuevo seguidor", "body": "Alguien te sigue", "kind": "seguidor"},
+    )
+    assert message["android"]["notification"]["channel_id"] == "griid_activity_v2"
 
 
 def test_fcm_signs_a_valid_service_account_jwt():

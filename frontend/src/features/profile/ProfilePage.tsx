@@ -8,6 +8,7 @@ import { useBack } from "../../lib/useBack";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { ProfilePostGrid } from "./ProfilePostGrid";
+import { FollowButton } from "../../components/social/FollowButton";
 import { StoryRail } from "../../components/social/StoryRail";
 import {
   GriidAppShell,
@@ -511,7 +512,7 @@ export function ProfilePage() {
                   data-testid="profile-follow"
                 >
                   <Icon name={isFollowing ? "person_remove" : "person_add"} size={19} />
-                  {busy === "follow" ? "Guardando..." : isFollowing ? "Siguiendo" : "Seguir"}
+                  {busy === "follow" ? "Guardando..." : isFollowing ? "Dejar de seguir" : "Seguir"}
                 </button>
                 <button
                   type="button"
@@ -740,14 +741,16 @@ export function ProfilePage() {
 function ConnectionRow({ person }: { person: Partial<User> }) {
   return (
     <GriidCard className={styles.connectionRow}>
-      <Link to={`/u/${person.id}`} className={styles.connectionUser}>
-        <GriidAvatar src={avatarFor(person)} alt="" size={44} ring="plain" className={styles.avatarPhoto} online={person.is_online} frame={person.frame} />
-        <span className={styles.connectionCopy}>
-          <strong>{person.display_name}{person.is_verified ? <Icon name="verified" size={14} filled className={styles.verified} /> : null}</strong>
-          <small>{person.handle ? `@${person.handle}` : `Jugador #${person.id}`} · {compact(person.followers_count)} seguidores</small>
-        </span>
-        <Icon name="chevron_right" size={18} className={styles.mutedIcon} />
-      </Link>
+      <div className={styles.connectionUser}>
+        <Link to={`/u/${person.id}`} className={styles.connectionIdentity}>
+          <GriidAvatar src={avatarFor(person)} alt="" size={44} ring="plain" className={styles.avatarPhoto} online={person.is_online} frame={person.frame} />
+          <span className={styles.connectionCopy}>
+            <strong>{person.display_name}{person.is_verified ? <Icon name="verified" size={14} filled className={styles.verified} /> : null}</strong>
+            <small>{person.handle ? `@${person.handle}` : `Jugador #${person.id}`} · {compact(person.followers_count)} seguidores</small>
+          </span>
+        </Link>
+        {person.id ? <FollowButton userId={person.id} displayName={person.display_name} size="sm" /> : null}
+      </div>
     </GriidCard>
   );
 }

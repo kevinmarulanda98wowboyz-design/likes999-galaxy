@@ -116,7 +116,7 @@
 
 .grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   gap: var(--griid-space-sm);
   padding: var(--griid-space-md) var(--griid-margin);
 }
@@ -143,6 +143,16 @@
   min-width: 0;
   align-items: center;
   gap: var(--griid-space-sm);
+}
+
+.cardLink {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: var(--griid-space-sm);
+  color: inherit;
+  text-decoration: none;
 }
 
 .identity {
@@ -236,14 +246,3 @@
   padding: var(--griid-space-md) var(--griid-margin);
 }
 
-@media (min-width: 620px) {
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1000px) {
-  .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}

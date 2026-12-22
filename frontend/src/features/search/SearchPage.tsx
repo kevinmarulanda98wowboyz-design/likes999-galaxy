@@ -6,6 +6,7 @@ import { TOURNAMENTS_ENABLED } from "../../lib/features";
 import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { VerifiedMark } from "../../components/foundation/VerifiedMark";
+import { FollowButton } from "../../components/social/FollowButton";
 import { GriidAppShell, GriidAvatar, GriidSkeleton } from "../../design-system";
 import { useBack } from "../../lib/useBack";
 import styles from "./SearchPage.module.css";
@@ -48,17 +49,19 @@ function Section({ title, count, children }: { title: string; count: number; chi
 
 function UserRow({ person }: { person: User }) {
   return (
-    <Link to={`/u/${person.id}`} className={styles.row}>
-      <GriidAvatar src={avatarFor(person)} alt="" size={44} ring={person.is_verified ? "gold" : "muted"} online={person.is_online} frame={person.frame} />
-      <span className={styles.rowCopy}>
-        <strong>
-          {person.display_name}
-          {person.is_verified ? <Icon name="verified" size={15} filled className={styles.verified} /> : null}
-        </strong>
-        <small>{person.handle ? `@${person.handle}` : `Jugador #${person.id}`} · {compact(person.followers_count)} seguidores</small>
-      </span>
-      <Icon name="chevron_right" size={18} className={styles.chevron} />
-    </Link>
+    <div className={styles.row}>
+      <Link to={`/u/${person.id}`} className={styles.userLink}>
+        <GriidAvatar src={avatarFor(person)} alt="" size={44} ring={person.is_verified ? "gold" : "muted"} online={person.is_online} frame={person.frame} />
+        <span className={styles.rowCopy}>
+          <strong>
+            {person.display_name}
+            {person.is_verified ? <Icon name="verified" size={15} filled className={styles.verified} /> : null}
+          </strong>
+          <small>{person.handle ? `@${person.handle}` : `Jugador #${person.id}`} · {compact(person.followers_count)} seguidores</small>
+        </span>
+      </Link>
+      <FollowButton userId={person.id} displayName={person.display_name} size="sm" />
+    </div>
   );
 }
 

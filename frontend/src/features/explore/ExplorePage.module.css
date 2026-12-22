@@ -429,12 +429,22 @@
   min-width: 0;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 5px;
   padding: var(--griid-space-sm) var(--griid-space-xs);
   border-radius: var(--griid-radius);
   background: var(--griid-surface-container);
   text-align: center;
   transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.creatorLink {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: inherit;
+  text-decoration: none;
 }
 
 .creatorCard:hover {
@@ -511,6 +521,16 @@
   align-items: center;
   gap: var(--griid-space-sm);
   padding: var(--griid-space-sm) var(--griid-space-md);
+}
+
+.userIdentity {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: var(--griid-space-sm);
+  color: inherit;
+  text-decoration: none;
 }
 
 .userCopy {

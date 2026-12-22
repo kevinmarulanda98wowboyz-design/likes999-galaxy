@@ -48,6 +48,7 @@ import java.util.List;
 )
 public class GriidPermissionsPlugin extends Plugin {
     private static final String CHANNEL_SOUND = "griid_activity_v2";
+    private static final String CHANNEL_CHAT = "griid_chat_v2";
     private static final String CHANNEL_SILENT = "griid_activity_silent";
     private static final String EXTRA_LINK = "griid_link";
 
@@ -131,6 +132,7 @@ public class GriidPermissionsPlugin extends Plugin {
         String title = call.getString("title", "GRIID");
         String body = call.getString("body", "");
         String link = call.getString("link", "");
+        String kind = call.getString("kind", "");
         boolean sound = call.getBoolean("sound", true);
         try {
             ensureChannels();
@@ -145,9 +147,10 @@ public class GriidPermissionsPlugin extends Plugin {
                 open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
+            boolean chat = "mensaje".equals(kind);
             NotificationCompat.Builder builder = new NotificationCompat.Builder(
                 context,
-                sound ? CHANNEL_SOUND : CHANNEL_SILENT
+                sound ? (chat ? CHANNEL_CHAT : CHANNEL_SOUND) : CHANNEL_SILENT
             )
                 .setSmallIcon(R.drawable.ic_stat_griid)
                 .setContentTitle(title)
@@ -156,6 +159,7 @@ public class GriidPermissionsPlugin extends Plugin {
                 .setAutoCancel(true)
                 .setContentIntent(pending)
                 .setOnlyAlertOnce(true)
+                .setCategory(chat ? NotificationCompat.CATEGORY_MESSAGE : NotificationCompat.CATEGORY_STATUS)
                 .setColor(0xFFF59E0B);
             if (!sound) builder.setSilent(true);
             NotificationManagerCompat.from(context).notify(id, builder.build());
@@ -198,17 +202,31 @@ public class GriidPermissionsPlugin extends Plugin {
             .build();
         NotificationChannel sound = new NotificationChannel(
             CHANNEL_SOUND,
-            "Mensajes y actividad",
+            "Actividad de GRIID",
             NotificationManager.IMPORTANCE_HIGH
         );
-        sound.setDescription("Mensajes, seguidores, comentarios y avisos de GRIID");
+        sound.setDescription("Seguidores, comentarios, reacciones, torneos y avisos");
         sound.enableVibration(true);
         sound.setSound(Settings.System.DEFAULT_NOTIFICATION_URI, audio);
         manager.createNotificationChannel(sound);
 
+        NotificationChannel chat = new NotificationChannel(
+            CHANNEL_CHAT,
+            "Mensajes del chat",
+            NotificationManager.IMPORTANCE_HIGH
+        );
+        chat.setDescription("Mensajes privados y de grupos, con un tono propio");
+        chat.enableVibration(true);
+        chat.setVibrationPattern(new long[] { 0, 70, 55, 120 });
+        chat.setSound(
+            Uri.parse("android.resource://" + getContext().getPackageName() + "/" + R.raw.griid_chat),
+            audio
+        );
+        manager.createNotificationChannel(chat);
+
         NotificationChannel silent = new NotificationChannel(
             CHANNEL_SILENT,
-            "Mensajes y actividad (sin sonido)",
+            "Actividad de GRIID (sin sonido)",
             NotificationManager.IMPORTANCE_LOW
         );
         silent.setDescription("Avisos de GRIID sin sonido");

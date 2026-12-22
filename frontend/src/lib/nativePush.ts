@@ -50,7 +50,8 @@ async function attachListeners(onOpen: (link: string) => void): Promise<void> {
     // Sin google-services.json o sin red no hay token; los avisos locales siguen.
   });
   await PushNotifications.addListener("pushNotificationReceived", (notification: PushNotificationSchema) => {
-    playMessageSound("notification");
+    const data = notification.data as Record<string, unknown> | undefined;
+    playMessageSound(data?.kind === "mensaje" ? "chat" : "notification");
     window.dispatchEvent(new CustomEvent("griid:push-received", { detail: notification.data || {} }));
   });
   await PushNotifications.addListener("pushNotificationActionPerformed", (event) => {

@@ -13,6 +13,7 @@ import { useSession } from "../../lib/session";
 import { GriidAvatar } from "../../design-system";
 import { Icon } from "../foundation/Icon";
 import { VerifiedMark } from "../foundation/VerifiedMark";
+import { FollowButton } from "./FollowButton";
 import { ProfileTap } from "./ProfileTap";
 import styles from "./StoryViewer.module.css";
 import { isStoryViewerInteractiveTarget, storyViewerDrag, storyViewerSwipe } from "./storyViewerKeys";
@@ -592,21 +593,7 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed, onStor
                           {entry.viewed_at ? ` · ${relative(entry.viewed_at)}` : ""}
                         </small>
                       </div>
-                      {!entry.you_follow ? (
-                        <button
-                          type="button"
-                          className={styles.viewerFollow}
-                          onClick={() => {
-                            void api.follow(entry.user.id).then(() => {
-                              setViewers((currentViewers) => currentViewers.map((item) => (
-                                item.user.id === entry.user.id ? { ...item, you_follow: true } : item
-                              )));
-                            }).catch(() => undefined);
-                          }}
-                        >
-                          Seguir
-                        </button>
-                      ) : <span className={styles.viewerFollowing}>Siguiendo</span>}
+                      <FollowButton userId={entry.user.id} displayName={entry.user.display_name} size="sm" />
                     </li>
                   ))}
                 </ul>

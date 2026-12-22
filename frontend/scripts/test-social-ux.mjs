@@ -14,6 +14,7 @@ import { buildThreads, commentPage } from "../src/features/social/commentThreads
 import { groupStories } from "../src/components/social/storyGroups.ts";
 import { onlineOnlyPeople } from "../src/components/social/storyOnline.ts";
 import { feedTimeLabel } from "../src/components/social/postTime.ts";
+import { followLabel, followingIdsAfter } from "../src/components/social/followButtonState.ts";
 import { isStoryViewerInteractiveTarget, storyViewerDrag, storyViewerSwipe } from "../src/components/social/storyViewerKeys.ts";
 import {
   addFiles,
@@ -90,6 +91,15 @@ test("legacy reactions remain compatible and count as a liked post", () => {
   assert.equal(Boolean(removed.reaction), false);
   assert.equal(removed.likes, 3);
   assert.deepEqual(removed.breakdown.map((item) => [item.key, item.count]), [["love", 1]]);
+});
+
+test("follow button labels match Facebook and update the shared id list", () => {
+  assert.equal(followLabel(false), "Seguir");
+  assert.equal(followLabel(true), "Dejar de seguir");
+  const initial = { items: [2, 4] };
+  assert.deepEqual(followingIdsAfter(initial, 7, true).items, [2, 4, 7]);
+  assert.deepEqual(followingIdsAfter(initial, 2, false).items, [4]);
+  assert.deepEqual(followingIdsAfter(undefined, 9, true).items, [9]);
 });
 
 test("feed/comment collections drop duplicate server ids", () => {

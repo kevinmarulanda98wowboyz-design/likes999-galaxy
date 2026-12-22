@@ -1419,6 +1419,7 @@ export const api = {
   profile: (id: number) => apiRequest<{ profile: User; is_owner: boolean; is_following: boolean; restricted: boolean; posts: Post[]; stories: Story[]; highlights: StoryHighlight[]; stats: Record<string, number>; activity: Record<string, number> }>(`/profiles/${id}`),
   follow: (id: number) => apiRequest<{ following: boolean }>(`/profiles/${id}/follow`, { method: "POST" }),
   unfollow: (id: number) => apiRequest<{ following: boolean }>(`/profiles/${id}/follow`, { method: "DELETE" }),
+  followingIds: () => apiRequest<{ items: number[] }>("/me/following/ids"),
   followers: (id: number) => apiRequest<{ items: Array<Partial<User>> }>(`/profiles/${id}/followers`),
   following: (id: number) => apiRequest<{ items: Array<Partial<User>> }>(`/profiles/${id}/following`),
   leaderboard: (metric: string) => apiRequest<{ metric: string; items: Array<{ user: User; score: number; followers: number; likes: number; activity: Record<string, number> }> }>(`/leaderboard?metric=${metric}`),

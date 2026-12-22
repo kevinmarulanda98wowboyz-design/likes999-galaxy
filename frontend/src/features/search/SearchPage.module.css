@@ -262,6 +262,16 @@
   color: var(--money);
 }
 
+.userLink {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+
 .rowCopy {
   display: flex;
   min-width: 0;

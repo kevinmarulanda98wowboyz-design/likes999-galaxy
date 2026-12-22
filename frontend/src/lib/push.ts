@@ -248,7 +248,13 @@ export function showLocalNotification(
   onOpen: () => void
 ): boolean {
   if (NATIVE_APP) {
-    void showNativeNotification(item.id, item.title || "GRIID", item.body || "", appPath(item.link, "/notificaciones"));
+    void showNativeNotification(
+      item.id,
+      item.title || "GRIID",
+      item.body || "",
+      appPath(item.link, "/notificaciones"),
+      item.kind
+    );
     return true;
   }
   if (!("Notification" in window) || Notification.permission !== "granted") return false;

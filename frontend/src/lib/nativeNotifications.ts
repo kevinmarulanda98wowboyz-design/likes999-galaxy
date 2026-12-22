@@ -20,6 +20,7 @@ type NativePermissionsPlugin = {
     title: string;
     body: string;
     link: string;
+    kind?: string;
     sound: boolean;
   }): Promise<{ ok: boolean; id: number }>;
   getPending(): Promise<{ link?: string }>;
@@ -101,7 +102,8 @@ export async function showNativeNotification(
   key: string,
   title: string,
   body: string,
-  link: string
+  link: string,
+  kind = ""
 ): Promise<boolean> {
   if (!NATIVE_APP) return false;
   if ((await nativeNotificationPermission()) !== "granted") return false;
@@ -111,6 +113,7 @@ export async function showNativeNotification(
       title: title || "GRIID",
       body: body || "",
       link,
+      kind,
       sound: soundEnabled()
     });
     return true;

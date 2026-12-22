@@ -21,8 +21,16 @@
 .authorLink {
   display: flex;
   min-width: 0;
+  flex: 1;
   align-items: center;
   gap: 10px;
+}
+
+.headActions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
 }
 
 .identity {

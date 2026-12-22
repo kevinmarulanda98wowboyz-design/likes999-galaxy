@@ -199,6 +199,29 @@ def test_online_directory_contacts_scope_only_followed_or_chatted(client, sessio
     assert stranger["user"]["id"] in ids
 
 
+def test_me_following_ids_returns_only_accounts_i_follow(client):
+    first = _register(client, "ids-one@example.com", "Ids One")
+    second = _register(client, "ids-two@example.com", "Ids Two")
+    third = _register(client, "ids-three@example.com", "Ids Three")
+    login = client.post(
+        "/api/v2/auth/login",
+        json={"email": "ids-one@example.com", "password": "clave-segura-123"},
+    )
+    assert login.status_code == 200, login.text
+    csrf = login.json()["csrf"]
+    followed = client.post(
+        f"/api/v2/profiles/{second['user']['id']}/follow",
+        headers=_headers(csrf),
+    )
+    assert followed.status_code == 200, followed.text
+    response = client.get("/api/v2/me/following/ids")
+    assert response.status_code == 200, response.text
+    ids = response.json()["items"]
+    assert second["user"]["id"] in ids
+    assert third["user"]["id"] not in ids
+    assert first["user"]["id"] not in ids
+
+
 def test_push_subscription_endpoints_store_and_remove_the_device(client, session):
     from app.db import PushSubscription
 

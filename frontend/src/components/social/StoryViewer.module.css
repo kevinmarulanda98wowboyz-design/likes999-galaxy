@@ -448,27 +448,6 @@
   font-size: var(--griid-fs-label-xs);
 }
 
-.viewerFollow,
-.viewerFollowing {
-  flex: 0 0 auto;
-  padding: 5px 10px;
-  border-radius: var(--griid-radius-pill);
-  font-family: var(--griid-font-head);
-  font-size: var(--griid-fs-label-xs);
-  font-weight: 700;
-}
-
-.viewerFollow {
-  border: 0;
-  background: var(--griid-primary);
-  color: var(--griid-on-primary, #fff);
-  cursor: pointer;
-}
-
-.viewerFollowing {
-  color: var(--griid-on-surface-muted);
-}
-
 .nav {
   position: absolute;
   z-index: 4;

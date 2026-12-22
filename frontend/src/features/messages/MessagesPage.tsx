@@ -511,9 +511,7 @@ function MessageBubble({
                   </button>
                 ) : null}
                 {mine && !message.pending && !message.failed ? (
-                  <Icon
-                    name={receipt === "sent" ? "done" : "done_all"}
-                    size={15}
+                  <span
                     className={`${styles.readMark} ${
                       receipt === "read"
                         ? styles.readMarkRead
@@ -521,8 +519,11 @@ function MessageBubble({
                           ? styles.readMarkDelivered
                           : styles.readMarkSent
                     }`.trim()}
-                    label={receiptLabel}
-                  />
+                    aria-label={receiptLabel}
+                  >
+                    <Icon name={receipt === "sent" ? "done" : "done_all"} size={15} />
+                    <span className={styles.readMarkText}>{receiptLabel}</span>
+                  </span>
                 ) : null}
               </span>
             </div>

@@ -323,7 +323,9 @@ export function NotificationBanners() {
     }
     if (!fresh.length) return;
 
-    if (soundEnabled()) playMessageSound("notification");
+    if (soundEnabled()) {
+      playMessageSound(fresh.some((item) => item.kind === "mensaje") ? "chat" : "notification");
+    }
     if (document.visibilityState !== "visible" && (!pushReady || NATIVE_APP)) {
       for (const item of fresh.slice(0, MAX_BANNERS)) {
         showLocalNotification(item, () => navigate(appPath(item.link, "/notificaciones")));

@@ -1,11 +1,13 @@
 export type CoverPaletteId = "amber" | "coral" | "violet" | "cyan" | "emerald" | "midnight" | "blue" | "rose";
 export type CoverFontId = "grotesk" | "manrope" | "outfit" | "serif" | "mono";
+export type CoverAlign = "left" | "center";
 
 export type CoverDesign = {
   text: string;
   subtitle: string;
   palette: CoverPaletteId;
   font: CoverFontId;
+  align: CoverAlign;
 };
 
 export type CoverPalette = {
@@ -129,6 +131,8 @@ export function drawCommandCover(
   const title = design.text.trim() || "Comando de la comunidad";
   const subtitle = design.subtitle.trim();
   const pad = 78;
+  const centered = design.align === "center";
+  const textX = centered ? width / 2 : pad;
 
   const background = ctx.createLinearGradient(0, 0, width, height);
   background.addColorStop(0, palette.from);
@@ -157,8 +161,9 @@ export function drawCommandCover(
   const eyebrow = `${categoryLabel.toUpperCase()}  ·  GRIID COMANDOS`;
   ctx.font = `700 22px "Manrope", system-ui, sans-serif`;
   ctx.fillStyle = palette.muted;
+  ctx.textAlign = centered ? "center" : "left";
   ctx.textBaseline = "top";
-  ctx.fillText(eyebrow, pad, 72);
+  ctx.fillText(eyebrow, textX, 72);
 
   const titleLayout = fitTitle(ctx, title, family, width - pad * 2 - 80, 3);
   ctx.font = `700 ${titleLayout.size}px ${family}`;
@@ -174,7 +179,7 @@ export function drawCommandCover(
   ctx.shadowBlur = 18;
   ctx.shadowOffsetY = 4;
   titleLayout.lines.forEach((line, index) => {
-    ctx.fillText(line, pad, y + index * titleLayout.lineHeight);
+    ctx.fillText(line, textX, y + index * titleLayout.lineHeight);
   });
   ctx.shadowColor = "transparent";
   ctx.shadowBlur = 0;
@@ -184,7 +189,7 @@ export function drawCommandCover(
     y += blockHeight + subtitleGap;
     ctx.font = `500 ${subtitleSize}px "Manrope", system-ui, sans-serif`;
     ctx.fillStyle = palette.muted;
-    ctx.fillText(fitLine(ctx, subtitle, width - pad * 2 - 80), pad, y);
+    ctx.fillText(fitLine(ctx, subtitle, width - pad * 2 - 80), textX, y);
   }
 
   ctx.save();
@@ -192,14 +197,19 @@ export function drawCommandCover(
   ctx.strokeStyle = palette.ink;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(pad, height - 88);
-  ctx.lineTo(pad + 62, height - 88);
+  if (centered) {
+    ctx.moveTo(width / 2 - 31, height - 88);
+    ctx.lineTo(width / 2 + 31, height - 88);
+  } else {
+    ctx.moveTo(pad, height - 88);
+    ctx.lineTo(pad + 62, height - 88);
+  }
   ctx.stroke();
   ctx.restore();
 
   ctx.font = `700 19px "Manrope", system-ui, sans-serif`;
   ctx.fillStyle = palette.muted;
-  ctx.fillText("GRIID · COMANDOS", pad, height - 68);
+  ctx.fillText("GRIID · COMANDOS", textX, height - 68);
 }
 
 export async function renderCommandCover(design: CoverDesign, categoryLabel: string): Promise<Blob> {

@@ -148,7 +148,8 @@ export function CreateCommandPage() {
     text: "",
     subtitle: "",
     palette: "amber",
-    font: "grotesk"
+    font: "grotesk",
+    align: "center"
   });
   const coverPreviewRef = useRef<HTMLCanvasElement>(null);
   const [entries, setEntries] = useState<EntryDraft[]>([draft()]);
@@ -503,6 +504,24 @@ export function CreateCommandPage() {
                 >
                   <strong style={{ fontFamily: font.family }}>{font.name}</strong>
                   <small style={{ fontFamily: font.family }}>{font.sample}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className={styles.designerSection}>
+            <span className={styles.designerLabel}>Alineación</span>
+            <div className={styles.alignGrid}>
+              {(["left", "center"] as const).map((align) => (
+                <button
+                  key={align}
+                  type="button"
+                  className={`${styles.alignChoice} ${coverDesign.align === align ? styles.alignChoiceOn : ""}`.trim()}
+                  onClick={() => setCoverDesign((current) => ({ ...current, align }))}
+                  aria-pressed={coverDesign.align === align}
+                >
+                  <Icon name={align === "center" ? "format_align_center" : "format_align_left"} size={16} />
+                  {align === "center" ? "Centrado" : "Izquierda"}
                 </button>
               ))}
             </div>

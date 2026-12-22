@@ -114,6 +114,11 @@ def v2_polyfills() -> Response:
     return _root_file("polyfills.js", "text/javascript")
 
 
+@router.api_route("/v2/offline.html", methods=["GET", "HEAD"], include_in_schema=False)
+def v2_offline() -> Response:
+    return _root_file("offline.html", "text/html")
+
+
 @router.api_route("/v2/boot.js", methods=["GET", "HEAD"], include_in_schema=False)
 def v2_boot() -> Response:
     return _root_file("boot.js", "text/javascript")

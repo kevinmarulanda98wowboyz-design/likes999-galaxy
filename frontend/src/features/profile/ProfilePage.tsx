@@ -549,7 +549,7 @@ export function ProfilePage() {
                 highlightOwner={isOwner}
                 onCreate={isOwner ? () => navigate("/crear/historia") : undefined}
                 onViewed={(story) => setStoryOverrides((current) => ({ ...current, [story.id]: story }))}
-                seeAll
+                align="left"
               />
             </div>
           ) : null}

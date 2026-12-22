@@ -74,12 +74,12 @@ type NativePermissionPlugin = {
 };
 
 async function nativeFcmReady(): Promise<boolean> {
-  const plugins = (window as unknown as {
-    Capacitor?: { Plugins?: Record<string, NativePermissionPlugin> };
-  }).Capacitor?.Plugins;
-  const plugin = plugins?.GriidPermissions;
-  if (!plugin?.fcmReady) return false;
   try {
+    const plugins = (window as unknown as {
+      Capacitor?: { Plugins?: Record<string, NativePermissionPlugin> };
+    }).Capacitor?.Plugins;
+    const plugin = plugins?.GriidPermissions;
+    if (typeof plugin?.fcmReady !== "function") return false;
     return Boolean((await plugin.fcmReady())?.ready);
   } catch {
     return false;

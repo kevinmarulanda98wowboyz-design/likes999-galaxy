@@ -147,6 +147,23 @@
   box-shadow: none;
 }
 
+.ringOnline {
+  background: var(--griid-surface-highest);
+  box-shadow: inset 0 0 0 2px rgba(34, 197, 94, 0.45);
+}
+
+.onlineDot {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--griid-surface);
+  border-radius: 9999px;
+  background: #22c55e;
+  box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.25);
+}
+
 .imageWrap {
   display: flex;
   width: 100%;

@@ -837,7 +837,8 @@ export function StitchFrame({ page }: { page: StitchPage }) {
       if (data.type === "stitch:chat-send" && chatId && data.body) {
         const body = String(data.body).trim();
         if (!body) return;
-        void api.sendMessage(chatId, body)
+        void api.messages(chatId)
+          .then((data) => api.sendMessage(chatId, body, undefined, undefined, undefined, data.conversation.other.id))
           .then(async () => {
             postChat({ type: "stitch:chat-sent" });
             await loadChat(false);

@@ -1,11 +1,29 @@
 /* GRIID Web Push: muestra el aviso del sistema cuando la app no está visible. */
 
+const OFFLINE_URL = new URL("offline.html", self.registration.scope).pathname;
+const OFFLINE_CACHE = "griid-offline-v1";
+
 self.addEventListener("install", (event) => {
-  event.waitUntil(self.skipWaiting());
+  event.waitUntil(
+    caches
+      .open(OFFLINE_CACHE)
+      .then((cache) => cache.add(OFFLINE_URL))
+      .catch(() => undefined)
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
+});
+
+self.addEventListener("fetch", (event) => {
+  if (event.request.mode !== "navigate") return;
+  event.respondWith(
+    fetch(event.request).catch(() =>
+      caches.match(OFFLINE_URL).then((cached) => cached || Response.error())
+    )
+  );
 });
 
 self.addEventListener("push", (event) => {

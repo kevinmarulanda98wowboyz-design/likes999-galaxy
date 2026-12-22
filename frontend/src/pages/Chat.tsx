@@ -53,7 +53,7 @@ export function ChatPage() {
     if (!conversationId || !body.trim()) return;
     setBusy(true);
     try {
-      const result = await api.sendMessage(conversationId, body.trim());
+      const result = await api.sendMessage(conversationId, body.trim(), undefined, undefined, undefined, conversation?.other.id);
       setMessages((current) => [...current, { ...result.message, mine: true, sender_id: user.id }]);
       setBody("");
       await list.reload();

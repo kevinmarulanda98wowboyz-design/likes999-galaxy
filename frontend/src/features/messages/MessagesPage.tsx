@@ -1063,7 +1063,7 @@ export function MessagesPage() {
       };
     });
     try {
-      const result = await api.sendMessage(conversationId, text, audio, reply?.id, image);
+      const result = await api.sendMessage(conversationId, text, audio, reply?.id, image, threadQuery.data?.conversation.other.id);
       queryClient.setQueryData<ThreadData>(["conversation", conversationId], (current) => {
         if (!current) return current;
         return {
@@ -1384,7 +1384,7 @@ export function MessagesPage() {
         </div>
 
         <p className={styles.limitNote}>
-          <Icon name="info" size={15} /> Los mensajes directos aceptan texto, fotos y notas de voz.
+          <Icon name="lock" size={15} /> El texto de los mensajes directos se cifra en tu dispositivo cuando ambos tienen una clave E2E registrada. Las fotos y notas de voz todavía viajan sin ese cifrado.
         </p>
       </div>
 

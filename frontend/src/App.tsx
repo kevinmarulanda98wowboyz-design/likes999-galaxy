@@ -6,6 +6,7 @@ import { AppProviders } from "./app/providers/AppProviders";
 import { AppErrorBoundary } from "./app/errors/AppErrorBoundary";
 import { RequireAuth } from "./app/guards/RouteGuards";
 import { NotificationBanners } from "./features/notifications/NotificationBanners";
+import { GlobalPullToRefresh } from "./features/pull-to-refresh/GlobalPullToRefresh";
 import { UpdateBanner } from "./features/updates/UpdateBanner";
 import { HomePage } from "./features/home/HomePage";
 import { AuthPage, NewPasswordScreen, PasswordResetSuccessScreen, VerifyCodeScreen } from "./pages/Auth";
@@ -388,6 +389,7 @@ export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.VITE_ROUTER_BASE ?? "/v2"}>
       <AppProviders>
+        <GlobalPullToRefresh />
         <RouteMemory />
         <ReferralCapture />
         <UpdateBanner />

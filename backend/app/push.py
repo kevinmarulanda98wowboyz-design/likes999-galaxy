@@ -16,8 +16,9 @@ from typing import Any
 
 from sqlalchemy import delete, event, select
 
+from . import fcm
 from .config import settings
-from .db import PushSubscription, SessionLocal
+from .db import PushDevice, PushSubscription, SessionLocal
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +26,7 @@ _executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="griid-push")
 
 
 def enabled() -> bool:
-    return bool(settings.vapid_private_key and settings.vapid_public_key)
+    return bool(settings.vapid_private_key and settings.vapid_public_key) or fcm.enabled()
 
 
 def public_key() -> str:
@@ -60,6 +61,26 @@ def _delete_subscription(subscription_id: int) -> None:
         logger.warning("No se pudo borrar la suscripcion push %s", subscription_id)
     finally:
         session.close()
+
+
+def _delete_device(device_id: int) -> None:
+    session = SessionLocal()
+    try:
+        session.execute(delete(PushDevice).where(PushDevice.id == device_id))
+        session.commit()
+    except Exception:
+        session.rollback()
+        logger.warning("No se pudo borrar el token FCM %s", device_id)
+    finally:
+        session.close()
+
+
+def _deliver_device(device_id: int, token: str, payload: dict[str, Any]) -> None:
+    delivered, invalid = fcm.send(token, payload)
+    if invalid:
+        _delete_device(device_id)
+    elif not delivered:
+        logger.warning("FCM no entrego la alerta al dispositivo %s", device_id)
 
 
 def _deliver(subscription_id: int, info: dict[str, Any], payload: dict[str, Any]) -> None:
@@ -102,7 +123,10 @@ def notify_user(
     rows = session.execute(
         select(PushSubscription).where(PushSubscription.user_id == int(user_id))
     ).scalars().all()
-    if not rows:
+    devices = session.execute(
+        select(PushDevice).where(PushDevice.user_id == int(user_id))
+    ).scalars().all()
+    if not rows and not devices:
         return
     payload = {
         "title": title[:120],
@@ -115,6 +139,8 @@ def notify_user(
     }
     for row in rows:
         _executor.submit(_deliver, int(row.id), _subscription_info(row), payload)
+    for device in devices:
+        _executor.submit(_deliver_device, int(device.id), device.token, payload)
 
 
 def _flush_pending(session) -> None:

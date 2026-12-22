@@ -164,7 +164,7 @@ export function StoryViewer({ stories, initialStoryId, onClose, onViewed, onStor
     setReplyState("sending");
     setReplyError("");
     void api.startConversation(current.author.id)
-      .then((result) => api.sendMessage(result.conversation.id, `En respuesta a tu historia: ${text}`))
+      .then((result) => api.sendMessage(result.conversation.id, `En respuesta a tu historia: ${text}`, undefined, undefined, undefined, result.conversation.other.id))
       .then(() => {
         setReplyText("");
         setReplyState("sent");

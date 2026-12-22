@@ -38,7 +38,7 @@ export function ChatPage() {
   };
   const send = async (event: React.FormEvent) => {
     event.preventDefault(); if (!conversationId || !text.trim()) return; setBusy(true);
-    try { const result = await api.sendMessage(conversationId, text.trim()); setText(""); messages.setData((current) => current ? { ...current, items: [...current.items, result.message] } : current); }
+    try { const result = await api.sendMessage(conversationId, text.trim(), undefined, undefined, undefined, messages.data?.conversation?.other.id); setText(""); messages.setData((current) => current ? { ...current, items: [...current.items, result.message] } : current); }
     catch (reason) { push(reason instanceof Error ? reason.message : "No se pudo enviar.", "error"); }
     finally { setBusy(false); }
   };

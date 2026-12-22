@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0c0e" />
+  <title>GRIID · Sin conexión</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --gold: #e8b04b;
+      --gold-deep: #a86f0a;
+      --ink: #f2f3f5;
+      --muted: #a5abb3;
+      --surface: #15171a;
+      --line: rgba(232, 176, 75, 0.22);
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; margin: 0; }
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100dvh;
+      padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+      background:
+        radial-gradient(circle at 50% 12%, rgba(232, 176, 75, 0.14), transparent 42%),
+        #0b0c0e;
+      color: var(--ink);
+      font-family: Manrope, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    .card {
+      width: min(100%, 390px);
+      padding: 28px 24px 24px;
+      border: 1px solid var(--line);
+      border-radius: 26px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+      text-align: center;
+    }
+    .mark {
+      display: grid;
+      place-items: center;
+      width: 78px;
+      height: 78px;
+      margin: 0 auto 18px;
+      border-radius: 24px;
+      background: linear-gradient(145deg, #f5c96a, var(--gold-deep));
+      color: #15100a;
+      font-size: 30px;
+      font-weight: 900;
+      letter-spacing: -0.06em;
+      box-shadow: 0 12px 34px rgba(232, 176, 75, 0.28);
+    }
+    .eyebrow {
+      margin: 0 0 6px;
+      color: var(--gold);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+    h1 { margin: 0 0 10px; font-size: 25px; line-height: 1.15; letter-spacing: -0.03em; }
+    p { margin: 0 auto 22px; max-width: 300px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+    button {
+      width: 100%;
+      min-height: 48px;
+      border: 0;
+      border-radius: 14px;
+      background: var(--gold);
+      color: #15100a;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    button:active { transform: scale(0.985); }
+    .hint { margin: 14px 0 0; color: #777f88; font-size: 11px; line-height: 1.45; }
+    .status { margin: 10px 0 0; color: var(--gold); font-size: 12px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <main class="card" role="main">
+    <div class="mark" aria-hidden="true">G</div>
+    <p class="eyebrow">GRIID</p>
+    <h1>Sin conexión</h1>
+    <p>No pudimos cargar GRIID porque el teléfono no tiene internet en este momento. Tu cuenta y tus mensajes siguen a salvo.</p>
+    <button type="button" id="retry">Reintentar</button>
+    <p class="status" id="status" hidden>Buscando conexión…</p>
+    <p class="hint">Cuando vuelva el internet, esta tarjeta se cerrará sola.</p>
+  </main>
+  <script>
+    (function () {
+      var status = document.getElementById("status");
+      var target = document.referrer && /^https?:\/\//.test(document.referrer) && document.referrer.indexOf("localhost") === -1
+        ? document.referrer
+        : "https://griid.online/v2/";
+      function retry() {
+        if (status) status.hidden = false;
+        location.replace(target);
+      }
+      document.getElementById("retry").addEventListener("click", retry);
+      window.addEventListener("online", retry);
+    })();
+  </script>
+</body>
+</html>

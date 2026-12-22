@@ -382,7 +382,6 @@ export function HomePage() {
   const { feature } = useRemoteConfig();
   const tournamentsEnabled = TOURNAMENTS_ENABLED && feature("tournaments", true);
   const { data, isLoading, isError, error, refetch } = useHomeQuery();
-  const [refreshing, setRefreshing] = useState(false);
   const tournamentsQuery = useQuery({
     queryKey: ["tournaments", "home"],
     queryFn: () => api.tournaments(),
@@ -402,11 +401,9 @@ export function HomePage() {
   const [seenTop, setSeenTop] = useState<number | null>(null);
   const [pendingTop, setPendingTop] = useState<number | null>(null);
   const [newPosts, setNewPosts] = useState(0);
-  const [pull, setPull] = useState(0);
   const [compact, setCompact] = useState(() => {
     try { return window.localStorage.getItem("griid.feed.compact") === "1"; } catch { return false; }
   });
-  const pullRef = useRef(0);
   const toggleCompact = () => {
     setCompact((current) => {
       try { window.localStorage.setItem("griid.feed.compact", current ? "0" : "1"); } catch { /* storage may be blocked */ }
@@ -483,86 +480,6 @@ export function HomePage() {
   }, [pendingTop, seenTop, topPostId]);
 
   useEffect(() => {
-    const start = { x: null as number | null, y: null as number | null, axis: null as "x" | "y" | null };
-    const isHorizontalScroller = (target: EventTarget | null) => {
-      let node = target instanceof Element ? target : null;
-      while (node && node !== document.body) {
-        const style = window.getComputedStyle(node);
-        if ((style.overflowX === "auto" || style.overflowX === "scroll") && node.scrollWidth > node.clientWidth + 1) {
-          return true;
-        }
-        node = node.parentElement;
-      }
-      return false;
-    };
-    const resetPull = () => {
-      pullRef.current = 0;
-      setPull(0);
-    };
-    const onStart = (event: TouchEvent) => {
-      const target = event.target instanceof Element ? event.target : null;
-      if (
-        window.scrollY > 0 ||
-        event.touches.length !== 1 ||
-        target?.closest("[data-pull-ignore]") ||
-        isHorizontalScroller(target)
-      ) {
-        start.x = null;
-        start.y = null;
-        start.axis = null;
-        return;
-      }
-      start.x = event.touches[0].clientX;
-      start.y = event.touches[0].clientY;
-      start.axis = null;
-    };
-    const onMove = (event: TouchEvent) => {
-      if (start.x == null || start.y == null || event.touches.length !== 1) return;
-      const touch = event.touches[0];
-      const dx = touch.clientX - start.x;
-      const dy = touch.clientY - start.y;
-      if (start.axis == null && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
-        start.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
-      }
-      if (start.axis === "x") {
-        resetPull();
-        return;
-      }
-      if (dy <= 0 || window.scrollY > 0) {
-        resetPull();
-        return;
-      }
-      const resisted = Math.min(72, dy * 0.45);
-      pullRef.current = resisted;
-      setPull(resisted);
-      if (dy > 8) event.preventDefault();
-    };
-    const onEnd = () => {
-      if (start.y == null) return;
-      const shouldRefresh = pullRef.current >= 56;
-      start.x = null;
-      start.y = null;
-      start.axis = null;
-      resetPull();
-      if (shouldRefresh) {
-        setRefreshing(true);
-        const minimumVisible = new Promise((resolve) => window.setTimeout(resolve, 450));
-        void Promise.allSettled([refetch(), minimumVisible]).then(() => setRefreshing(false));
-      }
-    };
-    window.addEventListener("touchstart", onStart, { passive: true });
-    window.addEventListener("touchmove", onMove, { passive: false });
-    window.addEventListener("touchend", onEnd);
-    window.addEventListener("touchcancel", onEnd);
-    return () => {
-      window.removeEventListener("touchstart", onStart);
-      window.removeEventListener("touchmove", onMove);
-      window.removeEventListener("touchend", onEnd);
-      window.removeEventListener("touchcancel", onEnd);
-    };
-  }, [refetch]);
-
-  useEffect(() => {
     let done = false;
     const onScroll = () => {
       const max = document.documentElement.scrollHeight - window.innerHeight;
@@ -584,21 +501,6 @@ export function HomePage() {
 
   return (
     <GriidAppShell active="inicio" headerVariant="hub">
-      <div
-        className={styles.pullIndicator}
-        style={{
-          opacity: refreshing ? 1 : Math.min(1, pull / 36),
-          transform: `scale(${refreshing ? 1 : 0.72 + Math.min(0.28, pull / 128)})`
-        }}
-        role="status"
-        aria-label={refreshing ? "Actualizando" : undefined}
-        aria-hidden={refreshing ? undefined : pull === 0}
-      >
-        <span
-          className={`${styles.pullSpinner} ${refreshing ? styles.pullSpinnerActive : ""}`.trim()}
-          style={refreshing ? undefined : { transform: `rotate(${Math.min(300, pull * 5)}deg)` }}
-        />
-      </div>
       <div className={styles.home} data-testid="home-page">
         <StatusRow balance={balance} canOpenWallet={Boolean(user)} />
 

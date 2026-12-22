@@ -2,7 +2,9 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import legacy from "@vitejs/plugin-legacy";
 
-const legacyBuild = process.env.LIKES999_LEGACY === "1";
+// El bundle legacy tambien se publica en la web: la APK carga la web remota y
+// algunos WebView Android antiguos no ejecutan modulos ES.
+const legacyBuild = process.env.LIKES999_LEGACY !== "0";
 
 export default defineConfig({
   // En web se sirve bajo /v2/; la APK (Capacitor) monta `dist` en la raíz.

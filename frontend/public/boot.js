@@ -17,16 +17,28 @@
     document.documentElement.dataset.ready = "false";
     persist(message);
     var hint = document.getElementById("boot-hint");
-    if (hint) hint.textContent = message;
+    if (hint) {
+      hint.textContent =
+        "No pudimos abrir GRIID. Revisa tu conexión y toca Reintentar.";
+    }
+    var retry = document.getElementById("boot-retry");
+    if (retry) retry.setAttribute("data-show", "true");
+    var diagnostic = document.getElementById("boot-diagnostic");
+    if (diagnostic) diagnostic.setAttribute("data-show", "true");
+    // El detalle técnico se guarda para safe.html; nunca se pinta encima de la app.
     var detail = document.getElementById("boot-error");
     if (detail) {
-      detail.hidden = false;
+      detail.hidden = true;
       detail.textContent =
         "Android/WebView: " + navigator.userAgent + "\n" + message;
     }
   }
 
   function report(message) {
+    if (document.documentElement.dataset.ready === "true") {
+      persist(message);
+      return;
+    }
     if (Date.now() - started < 30000) showBootError(message);
     else persist(message);
   }

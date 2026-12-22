@@ -94,7 +94,7 @@ export function PostShareSheet({
     if (busy) return;
     setBusy(true);
     try {
-      await api.sendMessage(conversation.id, `Te comparto una publicación de GRIID: ${url}`);
+      await api.sendMessage(conversation.id, `Te comparto una publicación de GRIID: ${url}`, undefined, undefined, undefined, conversation.other.id);
       await record();
       setSentTo(conversation.id);
       push(`Enviado a ${conversation.other.display_name}.`, "success");

@@ -63,6 +63,106 @@ def test_register_session_and_feed(client):
     assert any(item["id"] == post["id"] for item in feed["items"])
 
 
+def test_crypto_devices_and_encrypted_direct_messages(client, session):
+    from app.db import AppNotification, ChatMessage, CryptoDevice
+
+    first = _register(client, "crypto-one@example.com", "Crypto One")
+    second = _register(client, "crypto-two@example.com", "Crypto Two")
+    jwk = '{"kty":"EC","crv":"P-256","x":"%s","y":"%s"}' % ("x" * 43, "y" * 43)
+    private_attempt = client.post(
+        "/api/v2/crypto/devices",
+        json={
+            "device_id": "device-private1",
+            "public_key": '{"kty":"EC","crv":"P-256","x":"%s","y":"%s","d":"secreto"}'
+            % ("x" * 43, "y" * 43),
+        },
+        headers=_headers(second["csrf"]),
+    )
+    assert private_attempt.status_code == 422
+    assert "d" not in client.get(
+        f"/api/v2/crypto/devices/{second['user']['id']}"
+    ).text
+    registered = client.post(
+        "/api/v2/crypto/devices",
+        json={"device_id": "device-12345678", "public_key": jwk},
+        headers=_headers(second["csrf"]),
+    )
+    assert registered.status_code == 200, registered.text
+    devices = client.get(f"/api/v2/crypto/devices/{second['user']['id']}")
+    assert devices.status_code == 200, devices.text
+    assert devices.json()["items"][0]["device_id"] == "device-12345678"
+
+    created = client.post(
+        "/api/v2/conversations",
+        json={"user_id": first["user"]["id"]},
+        headers=_headers(second["csrf"]),
+    )
+    assert created.status_code == 201, created.text
+    conversation_id = created.json()["conversation"]["id"]
+    cipher = "griid:e2e:v1:" + "a" * 200
+    sent = client.post(
+        f"/api/v2/conversations/{conversation_id}/messages",
+        json={"body": "", "body_cipher": cipher},
+        headers=_headers(second["csrf"]),
+    )
+    assert sent.status_code == 201, sent.text
+    assert sent.json()["message"]["body"] == ""
+    assert sent.json()["message"]["body_cipher"] == cipher
+    row = (
+        session.query(ChatMessage)
+        .filter(ChatMessage.conversation_id == conversation_id)
+        .order_by(ChatMessage.id.desc())
+        .first()
+    )
+    assert row is not None
+    assert row.body == ""
+    assert row.body_cipher == cipher
+    notification = (
+        session.query(AppNotification)
+        .filter(AppNotification.dedupe_key == f"message:{row.id}")
+        .one()
+    )
+    assert notification.body == "Mensaje cifrado"
+
+    fetched = client.get(f"/api/v2/conversations/{conversation_id}/messages")
+    assert fetched.status_code == 200, fetched.text
+    assert fetched.json()["items"][0]["body_cipher"] == cipher
+
+    rejected = client.post(
+        f"/api/v2/conversations/{conversation_id}/messages",
+        json={"body": "hola", "body_cipher": cipher},
+        headers=_headers(second["csrf"]),
+    )
+    assert rejected.status_code == 422
+
+    removed = client.delete(
+        "/api/v2/crypto/devices/device-12345678",
+        headers=_headers(second["csrf"]),
+    )
+    assert removed.status_code == 200, removed.text
+    assert session.query(CryptoDevice).count() == 0
+
+
+def test_online_directory_lists_only_recent_presence(client, session):
+    import datetime as dt
+
+    from app.db import User
+    from app.presence import ONLINE_WINDOW, utcnow
+
+    first = _register(client, "online-one@example.com", "Online One")
+    second = _register(client, "online-two@example.com", "Online Two")
+    second_user = session.get(User, second["user"]["id"])
+    assert second_user is not None
+    second_user.last_seen_at = utcnow() - ONLINE_WINDOW - dt.timedelta(minutes=1)
+    session.commit()
+
+    response = client.get("/api/v2/directory/online")
+    assert response.status_code == 200, response.text
+    ids = [item["id"] for item in response.json()["items"]]
+    assert first["user"]["id"] in ids
+    assert second["user"]["id"] not in ids
+
+
 def test_push_subscription_endpoints_store_and_remove_the_device(client, session):
     from app.db import PushSubscription
 
@@ -91,6 +191,42 @@ def test_push_subscription_endpoints_store_and_remove_the_device(client, session
     )
     assert removed.status_code == 200, removed.text
     assert session.query(PushSubscription).count() == 0
+
+
+def test_push_device_token_is_saved_reassigned_and_removed(client, session):
+    from app.db import PushDevice
+
+    first = _register(client, "device-one@example.com", "Device One")
+    token = "fcm-" + "x" * 120
+    saved = client.post(
+        "/api/v2/push/device",
+        json={"token": token, "platform": "android", "app_version": "1.0.26"},
+        headers=_headers(first["csrf"]),
+    )
+    assert saved.status_code == 200, saved.text
+    row = session.query(PushDevice).one()
+    assert row.user_id == first["user"]["id"]
+    assert row.platform == "android"
+    assert row.app_version == "1.0.26"
+
+    second = _register(client, "device-two@example.com", "Device Two")
+    moved = client.post(
+        "/api/v2/push/device",
+        json={"token": token, "platform": "android", "app_version": "1.0.26"},
+        headers=_headers(second["csrf"]),
+    )
+    assert moved.status_code == 200, moved.text
+    session.expire_all()
+    assert session.query(PushDevice).count() == 1
+    assert session.query(PushDevice).one().user_id == second["user"]["id"]
+
+    removed = client.post(
+        "/api/v2/push/device/remove",
+        json={"token": token},
+        headers=_headers(second["csrf"]),
+    )
+    assert removed.status_code == 200, removed.text
+    assert session.query(PushDevice).count() == 0
 
 
 def test_push_subscription_rejects_a_non_https_endpoint(client):

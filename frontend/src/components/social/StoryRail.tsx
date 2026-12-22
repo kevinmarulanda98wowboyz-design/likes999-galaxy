@@ -1,12 +1,14 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { avatarFor, type Story } from "../../lib/api";
+import { api, avatarFor, type Story } from "../../lib/api";
 import { forgetOpenStory, readOpenStory, rememberOpenStory } from "../../lib/storySession";
 import { useSession } from "../../lib/session";
 import { Icon } from "../foundation/Icon";
 import { VerifiedMark } from "../foundation/VerifiedMark";
 import { StoryViewer } from "./StoryViewer";
 import { groupStories, type StoryGroup } from "./storyGroups";
+import { onlineOnlyPeople } from "./storyOnline";
 import styles from "./StoryRail.module.css";
 
 const RINGS = [styles.ringGold, styles.ringViolet, styles.ringCyan] as const;
@@ -44,6 +46,14 @@ export function StoryRail({
   const titleId = useId();
   const [openGroup, setOpenGroup] = useState<OpenGroup | null>(null);
   const groups = groupStories(stories);
+  const onlineQuery = useQuery({
+    queryKey: ["users", "online", "rail"],
+    queryFn: () => api.onlineUsers(16),
+    enabled: Boolean(viewerId),
+    staleTime: 30_000,
+    retry: 1
+  });
+  const onlineOnly = onlineOnlyPeople(stories, onlineQuery.data?.items ?? [], viewerId);
   const currentViewer = useRef(viewerId);
   const restoreAttempted = useRef(false);
 
@@ -108,7 +118,7 @@ export function StoryRail({
         </div>
       ) : null}
 
-      <div className={styles.track} aria-label="Historias activas">
+      <div className={styles.track} aria-label="Historias y personas en línea">
         {onCreate ? (
           <button type="button" className={styles.item} onClick={onCreate} aria-label="Crear una historia">
             <span className={`${styles.ring} ${styles.ringViewed}`.trim()}>
@@ -156,7 +166,28 @@ export function StoryRail({
           </button>
         ))}
 
-        {!groups.length ? (
+        {onlineOnly.map((person) => (
+          <Link
+            key={`online-${person.id}`}
+            to={`/u/${person.id}`}
+            className={styles.item}
+            data-testid={`story-online-${person.id}`}
+            aria-label={`Abrir el perfil de ${person.display_name}, en línea`}
+          >
+            <span className={`${styles.ring} ${styles.ringOnline}`.trim()}>
+              <span className={styles.imageWrap}>
+                <img className={styles.image} src={avatarFor(person)} alt="" />
+              </span>
+              <span className={styles.onlineDot} title="En línea" />
+            </span>
+            <span className={styles.name}>
+              <span className={styles.nameText}>{person.display_name}</span>
+              {person.is_verified ? <VerifiedMark size={11} /> : null}
+            </span>
+          </Link>
+        ))}
+
+        {!groups.length && !onlineOnly.length ? (
           <div className={styles.empty}>
             <span className={styles.emptyStrong}>Sé el primero en publicar</span>
             <span className={styles.emptyText}>Comparte una jugada real con la comunidad.</span>

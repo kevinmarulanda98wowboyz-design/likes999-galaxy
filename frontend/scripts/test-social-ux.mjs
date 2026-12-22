@@ -12,6 +12,7 @@ import { uniqueById } from "../src/lib/collections.ts";
 import { nextNavVisibility } from "../src/design-system/components/navigation/smartNav.ts";
 import { buildThreads, commentPage } from "../src/features/social/commentThreads.ts";
 import { groupStories } from "../src/components/social/storyGroups.ts";
+import { onlineOnlyPeople } from "../src/components/social/storyOnline.ts";
 import { feedTimeLabel } from "../src/components/social/postTime.ts";
 import { isStoryViewerInteractiveTarget, storyViewerDrag, storyViewerSwipe } from "../src/components/social/storyViewerKeys.ts";
 import {
@@ -253,6 +254,19 @@ test("stories grouping keeps one bubble per author and handles empty input", () 
   assert.equal(groups[0].stories.length, 2);
   assert.equal(groups[0].preview, "");
   assert.deepEqual(groupStories([]), []);
+});
+
+test("online people fill the story rail without duplicating story authors", () => {
+  const ana = storyAuthor(1, "Ana");
+  const luis = storyAuthor(2, "Luis");
+  const nova = storyAuthor(3, "Nova");
+  const online = onlineOnlyPeople(
+    [story(1, ana, "2026-11-29T10:00:00Z")],
+    [ana, luis, nova],
+    99
+  );
+  assert.deepEqual(online.map((person) => person.id), [2, 3]);
+  assert.deepEqual(onlineOnlyPeople([], [ana, luis], 2).map((person) => person.id), [1]);
 });
 
 test("story viewer leaves Space to focused controls", () => {

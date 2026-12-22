@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import json
 import logging
 import re
 import secrets
@@ -53,11 +54,13 @@ from .db import (
     Conversation,
     ConversationParticipant,
     CreditLedger,
+    CryptoDevice,
     Follow,
     LikeRequest,
     PhotoView,
     PlatformAudit,
     PostMedia,
+    PushDevice,
     PushSubscription,
     PostMusic,
     PostComment,
@@ -805,6 +808,7 @@ class StoryHighlightPatchIn(BaseModel):
 
 class MessageIn(BaseModel):
     body: str = ""
+    body_cipher: str = ""
     audio_url: str = ""
     audio_duration_ms: int = 0
     image_url: str = ""
@@ -1285,6 +1289,7 @@ def _reply_payload(session: Session, target: ChatMessage | SpaceMessage, sender_
     return {
         "id": int(target.id),
         "body": target.body or "",
+        "body_cipher": getattr(target, "body_cipher", "") or "",
         "audio_url": target.audio_url or "",
         "audio_duration_ms": int(target.audio_duration_ms or 0),
         "image_url": target.image_url or "",
@@ -1423,6 +1428,7 @@ def _conversation_card(session: Session, conv: Conversation, viewer_id: int) -> 
             {
                 "id": int(last.id),
                 "body": last.body or "",
+                "body_cipher": last.body_cipher or "",
                 "audio_url": last.audio_url or "",
                 "audio_duration_ms": int(last.audio_duration_ms or 0),
                 "image_url": last.image_url or "",
@@ -3677,6 +3683,32 @@ def directory(
     }
 
 
+@router.get("/directory/online")
+def directory_online(
+    limit: int = Query(20, ge=1, le=50),
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Personas con presencia vigente para la fila de historias.
+
+    Se ordena por la última señal y se filtra en Python porque SQLite guarda
+    ``last_seen_at`` sin zona; comparar texto contra un instante consciente
+    daría resultados distintos que Postgres. El límite de lectura es acotado.
+    """
+    candidates = session.execute(
+        select(User)
+        .where(User.is_private.is_(False), User.last_seen_at.is_not(None))
+        .order_by(User.last_seen_at.desc())
+        .limit(100)
+    ).scalars().all()
+    items = [
+        _public_user(user)
+        for user in candidates
+        if user.id != auth.user.id and presence.is_online(user)
+    ]
+    return {"items": items[:limit]}
+
+
 @router.get("/search")
 def search(
     q: str = Query("", max_length=80),
@@ -3762,11 +3794,22 @@ class PushUnsubscribeIn(BaseModel):
     endpoint: str = Field(..., min_length=1, max_length=500)
 
 
+class PushDeviceIn(BaseModel):
+    token: str = Field(..., min_length=10, max_length=512)
+    platform: str = Field("android", max_length=16)
+    app_version: str = Field("", max_length=32)
+
+
+class PushDeviceRemoveIn(BaseModel):
+    token: str = Field(..., min_length=10, max_length=512)
+
+
 @router.get("/push/public-key")
 def push_public_key(auth: Auth = Depends(auth_required)) -> dict:
     return {
         "enabled": push_mod.enabled(),
         "public_key": push_mod.public_key() if push_mod.enabled() else "",
+        "fcm_enabled": push_mod.fcm.enabled(),
     }
 
 
@@ -3807,6 +3850,44 @@ def push_unsubscribe(
         delete(PushSubscription).where(
             PushSubscription.user_id == auth.user.id,
             PushSubscription.endpoint == payload.endpoint.strip(),
+        )
+    )
+    session.commit()
+    return {"ok": True}
+
+
+@router.post("/push/device")
+def push_device(
+    payload: PushDeviceIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    token = payload.token.strip()
+    row = session.execute(
+        select(PushDevice).where(PushDevice.token == token)
+    ).scalar_one_or_none()
+    if row is None:
+        row = PushDevice(user_id=auth.user.id, token=token)
+        session.add(row)
+    else:
+        row.user_id = auth.user.id
+    row.platform = (payload.platform.strip() or "android")[:16]
+    row.app_version = payload.app_version.strip()[:32]
+    row.updated_at = _utcnow()
+    session.commit()
+    return {"ok": True}
+
+
+@router.post("/push/device/remove")
+def push_device_remove(
+    payload: PushDeviceRemoveIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    session.execute(
+        delete(PushDevice).where(
+            PushDevice.user_id == auth.user.id,
+            PushDevice.token == payload.token.strip(),
         )
     )
     session.commit()
@@ -4787,6 +4868,7 @@ def conversation_messages(
             {
                 "id": int(row.id),
                 "body": row.body or "",
+                "body_cipher": row.body_cipher or "",
                 "audio_url": row.audio_url or "",
                 "audio_duration_ms": int(row.audio_duration_ms or 0),
                 "image_url": row.image_url or "",
@@ -4806,6 +4888,85 @@ def conversation_messages(
     }
 
 
+class CryptoDeviceIn(BaseModel):
+    device_id: str = Field(..., min_length=8, max_length=80)
+    public_key: str = Field(..., min_length=20, max_length=4000)
+
+
+@router.post("/crypto/devices")
+def crypto_device_register(
+    payload: CryptoDeviceIn,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    device_id = payload.device_id.strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,80}", device_id):
+        raise _error("dispositivo_invalido", "El identificador del dispositivo no es valido.", 422)
+    try:
+        public_key = json.loads(payload.public_key)
+    except ValueError:
+        raise _error("clave_invalida", "La clave publica no es JSON valido.", 422)
+    if not isinstance(public_key, dict) or public_key.get("kty") != "EC" or public_key.get("crv") != "P-256":
+        raise _error("clave_invalida", "La clave publica debe ser ECDH P-256.", 422)
+    if "d" in public_key:
+        raise _error(
+            "clave_privada",
+            "El dispositivo no debe enviar la clave privada.",
+            422,
+        )
+    x = public_key.get("x")
+    y = public_key.get("y")
+    if not isinstance(x, str) or not isinstance(y, str) or len(x) != 43 or len(y) != 43:
+        raise _error("clave_invalida", "La clave publica esta incompleta.", 422)
+    public_key = {"kty": "EC", "crv": "P-256", "x": x, "y": y, "ext": True, "key_ops": []}
+    row = session.execute(
+        select(CryptoDevice).where(
+            CryptoDevice.user_id == auth.user.id,
+            CryptoDevice.device_id == device_id,
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        row = CryptoDevice(user_id=auth.user.id, device_id=device_id)
+        session.add(row)
+    row.public_key = json.dumps(public_key, separators=(",", ":"))
+    row.updated_at = _utcnow()
+    session.commit()
+    return {"ok": True}
+
+
+@router.get("/crypto/devices/{user_id}")
+def crypto_devices(
+    user_id: int,
+    auth: Auth = Depends(auth_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    rows = session.execute(
+        select(CryptoDevice).where(CryptoDevice.user_id == int(user_id))
+    ).scalars().all()
+    return {
+        "items": [
+            {"device_id": row.device_id, "public_key": row.public_key}
+            for row in rows
+        ]
+    }
+
+
+@router.delete("/crypto/devices/{device_id}")
+def crypto_device_remove(
+    device_id: str,
+    auth: Auth = Depends(csrf_required),
+    session: Session = Depends(get_session),
+) -> dict:
+    session.execute(
+        delete(CryptoDevice).where(
+            CryptoDevice.user_id == auth.user.id,
+            CryptoDevice.device_id == device_id,
+        )
+    )
+    session.commit()
+    return {"ok": True}
+
+
 @router.post("/conversations/{conversation_id}/messages", status_code=201)
 def send_message(
     conversation_id: int,
@@ -4817,19 +4978,26 @@ def send_message(
     _limit(request, "message", 40)
     conv = _conversation_for_user(session, conversation_id, auth.user.id)
     body = _clean_text(payload.body, limit=2000, label="El mensaje", allow_empty=True)
+    body_cipher = payload.body_cipher.strip()
+    if body_cipher:
+        if body:
+            raise _error("cifrado_invalido", "Un mensaje no puede llevar texto y sobre a la vez.", 422)
+        if not body_cipher.startswith("griid:e2e:v1:") or len(body_cipher) > 20000:
+            raise _error("cifrado_invalido", "El sobre cifrado no es valido.", 422)
     audio_url, audio_duration_ms = _message_audio(
         payload.audio_url, payload.audio_duration_ms
     )
     image_url, image_width, image_height = _message_image(
         payload.image_url, payload.image_width, payload.image_height
     )
-    if not body and not audio_url and not image_url:
+    if not body and not body_cipher and not audio_url and not image_url:
         raise _error("vacio", "El mensaje no puede estar vacio.", 422)
     reply_target = _chat_reply_target(session, conv.id, payload.reply_to_id)
     message = ChatMessage(
         conversation_id=conv.id,
         sender_id=auth.user.id,
         body=body,
+        body_cipher=body_cipher,
         audio_url=audio_url,
         audio_duration_ms=audio_duration_ms,
         image_url=image_url,
@@ -4864,7 +5032,11 @@ def send_message(
                 user_id=int(other_participant.user_id),
                 kind="mensaje",
                 title=accounts.display_name_for(auth.user),
-                body=(body or ("Foto" if image_url else "Nota de voz"))[:140],
+                body=(
+                    "Mensaje cifrado"
+                    if body_cipher
+                    else (body or ("Foto" if image_url else "Nota de voz"))[:140]
+                ),
                 link=f"/v2/chat/{conv.id}",
                 actor_id=auth.user.id,
                 dedupe_key=f"message:{message.id}",
@@ -4876,6 +5048,7 @@ def send_message(
         "message": {
             "id": message.id,
             "body": message.body,
+            "body_cipher": message.body_cipher or "",
             "audio_url": message.audio_url or "",
             "audio_duration_ms": int(message.audio_duration_ms or 0),
             "image_url": message.image_url or "",

@@ -1,4 +1,5 @@
 import type { RemoteConfig } from "./remoteConfig";
+import { decryptChatMessage, decryptLastMessage, encryptDirectMessage } from "./e2e.ts";
 
 export type DirectorySort = "recent" | "oldest" | "newest" | "random";
 
@@ -325,6 +326,7 @@ export type Conversation = {
   last_message: {
     id: number;
     body: string;
+    body_cipher?: string;
     audio_url?: string;
     audio_duration_ms?: number;
     image_url?: string;
@@ -343,6 +345,7 @@ export type Conversation = {
 export type MessageReply = {
   id: number;
   body: string;
+  body_cipher?: string;
   audio_url?: string;
   audio_duration_ms?: number;
   image_url?: string;
@@ -361,6 +364,7 @@ export type ChatImage = {
 export type ChatMessage = {
   id: number;
   body: string;
+  body_cipher?: string;
   audio_url?: string;
   audio_duration_ms?: number;
   image_url?: string;
@@ -937,42 +941,51 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   let type = "";
   let rawPayload: unknown = null;
 
-  if (canUseNative && plugin) {
-    // Petición nativa (sin CORS). El plugin devuelve las cabeceras reales, así
-    // que la cookie de sesión HttpOnly se puede guardar y reenviar.
-    const jar = readCookieJar();
-    const dict: Record<string, string> = {};
-    headers.forEach((value, key) => {
-      dict[key] = value;
-    });
-    if (jar && !("Cookie" in dict)) dict.Cookie = jar;
-    const body = typeof options.body === "string" ? options.body : undefined;
-    const result = await plugin.request({
-      url: options.root ? `${BACKEND_ORIGIN}${path}` : `${BASE}${path}`,
-      method,
-      headers: dict,
-      data: body,
-      responseType: "json"
-    });
-    status = result.status;
-    type = headerValue(result.headers, "content-type") || "";
-    rawPayload = result.data ?? null;
-    const setCookie = headerValue(result.headers, "set-cookie");
-    const next = mergeCookie(jar, setCookie);
-    if (next) writeCookieJar(next);
-  } else {
-    const jar = readCookieJar();
-    if (jar && !headers.has("Cookie")) headers.set("Cookie", jar);
-    const response = await fetch(options.root ? path : `${BASE}${path}`, {
-      ...options,
-      headers,
-      credentials: NATIVE_APP ? "omit" : "same-origin"
-    });
-    status = response.status;
-    type = response.headers.get("content-type") || "";
-    rawPayload = type.includes("application/json") ? await response.json() : null;
-    const next = mergeCookie(jar, response.headers.get("set-cookie"));
-    if (next) writeCookieJar(next);
+  try {
+    if (canUseNative && plugin) {
+      // Petición nativa (sin CORS). El plugin devuelve las cabeceras reales, así
+      // que la cookie de sesión HttpOnly se puede guardar y reenviar.
+      const jar = readCookieJar();
+      const dict: Record<string, string> = {};
+      headers.forEach((value, key) => {
+        dict[key] = value;
+      });
+      if (jar && !("Cookie" in dict)) dict.Cookie = jar;
+      const body = typeof options.body === "string" ? options.body : undefined;
+      const result = await plugin.request({
+        url: options.root ? `${BACKEND_ORIGIN}${path}` : `${BASE}${path}`,
+        method,
+        headers: dict,
+        data: body,
+        responseType: "json"
+      });
+      status = result.status;
+      type = headerValue(result.headers, "content-type") || "";
+      rawPayload = result.data ?? null;
+      const setCookie = headerValue(result.headers, "set-cookie");
+      const next = mergeCookie(jar, setCookie);
+      if (next) writeCookieJar(next);
+    } else {
+      const jar = readCookieJar();
+      if (jar && !headers.has("Cookie")) headers.set("Cookie", jar);
+      const response = await fetch(options.root ? path : `${BASE}${path}`, {
+        ...options,
+        headers,
+        credentials: NATIVE_APP ? "omit" : "same-origin"
+      });
+      status = response.status;
+      type = response.headers.get("content-type") || "";
+      rawPayload = type.includes("application/json") ? await response.json() : null;
+      const next = mergeCookie(jar, response.headers.get("set-cookie"));
+      if (next) writeCookieJar(next);
+    }
+  } catch (reason) {
+    if (reason instanceof Error && /abort|cancel/i.test(reason.name + " " + reason.message)) {
+      throw reason;
+    }
+    throw new Error(
+      "Sin conexión. Revisa tu internet y vuelve a intentarlo."
+    );
   }
 
   const parsed = rawPayload as Record<string, { code?: string; message?: string } | string> | null;
@@ -1421,14 +1434,19 @@ export const api = {
     if (options.offset !== undefined) params.set("offset", String(options.offset));
     return apiRequest<DirectoryPage>(`/directory?${params.toString()}`);
   },
+  onlineUsers: (limit = 20) => apiRequest<{ items: User[] }>(`/directory/online?limit=${limit}`),
   search: (q: string) => apiRequest<{ users: User[]; posts: Post[]; rewards: Reward[] }>(`/search?q=${encodeURIComponent(q)}`),
   notifications: () => apiRequest<{ items: Notification[]; unread: number }>("/notifications"),
   seen: () => apiRequest<{ ok: boolean }>("/notifications/seen", { method: "POST" }),
-  pushKey: () => apiRequest<{ enabled: boolean; public_key: string }>("/push/public-key"),
+  pushKey: () => apiRequest<{ enabled: boolean; public_key: string; fcm_enabled?: boolean }>("/push/public-key"),
   pushSubscribe: (body: { endpoint: string; p256dh: string; auth: string }) =>
     apiRequest<{ ok: boolean }>("/push/subscribe", json(body)),
   pushUnsubscribe: (body: { endpoint: string }) =>
     apiRequest<{ ok: boolean }>("/push/unsubscribe", json(body)),
+  pushDevice: (body: { token: string; platform?: string; app_version?: string }) =>
+    apiRequest<{ ok: boolean }>("/push/device", json(body)),
+  pushDeviceRemove: (body: { token: string }) =>
+    apiRequest<{ ok: boolean }>("/push/device/remove", json(body)),
   missions: () => apiRequest<{ snapshot: MissionSnapshot; balance: number }>("/missions"),
   claim: (key: string) => apiRequest<{ credits: number; balance: number }>(`/missions/${key}/claim`, { method: "POST" }),
   wallet: () => apiRequest<WalletPayload>("/wallet"),
@@ -1589,23 +1607,50 @@ export const api = {
   rateCommunityTool: (id: number, score: number) => apiRequest<{ tool: CommunityTool }>(`/community-tools/${id}/rating`, json({ score })),
   reportCommunityTool: (id: number, reason: string, details = "") => apiRequest<{ already_reported: boolean; tool: CommunityTool }>(`/community-tools/${id}/reports`, json({ reason, details })),
   communityToolDownloadUrl: (id: number) => `${NATIVE_APP ? BACKEND_ORIGIN : ""}${API_BASE}/community-tools/${id}/download`,
-  conversations: (q = "") => {
+  conversations: async (q = "") => {
     const query = q ? `?q=${encodeURIComponent(q)}` : "";
-    return apiRequest<{ items: Conversation[] }>(`/conversations${query}`);
+    const data = await apiRequest<{ items: Conversation[] }>(`/conversations${query}`);
+    return {
+      ...data,
+      items: await Promise.all(
+        data.items.map(async (item) => ({
+          ...item,
+          last_message: (await decryptLastMessage(item.last_message)) ?? null
+        }))
+      )
+    };
   },
   startConversation: (userId: number) => apiRequest<{ conversation: Conversation }>("/conversations", json({ user_id: userId })),
-  messages: (id: number) => apiRequest<{ conversation: Conversation; items: ChatMessage[] }>(`/conversations/${id}/messages`),
-  sendMessage: (
+  messages: async (id: number) => {
+    const data = await apiRequest<{ conversation: Conversation; items: ChatMessage[] }>(
+      `/conversations/${id}/messages`
+    );
+    return {
+      ...data,
+      items: await Promise.all(data.items.map((item) => decryptChatMessage(item)))
+    };
+  },
+  sendMessage: async (
     id: number,
     body: string,
     audio?: { url: string; durationMs: number },
     replyToId?: number,
-    image?: ChatImage
-  ) =>
-    apiRequest<{ message: ChatMessage }>(
+    image?: ChatImage,
+    recipientId?: number
+  ) => {
+    const encrypted = recipientId
+      ? await encryptDirectMessage(recipientId, body)
+      : { body, body_cipher: "", encrypted: false };
+    if (recipientId && body && !encrypted.encrypted) {
+      throw new Error(
+        "El destinatario todavía no tiene un dispositivo cifrado. Pídele abrir GRIID actualizado."
+      );
+    }
+    const data = await apiRequest<{ message: ChatMessage }>(
       `/conversations/${id}/messages`,
       json({
-        body,
+        body: encrypted.body,
+        body_cipher: encrypted.body_cipher,
         audio_url: audio?.url || "",
         audio_duration_ms: audio?.durationMs || 0,
         image_url: image?.url || "",
@@ -1613,7 +1658,9 @@ export const api = {
         image_height: image?.height || 0,
         reply_to_id: replyToId ?? null
       })
-    ),
+    );
+    return { ...data, message: await decryptChatMessage(data.message) };
+  },
   readConversation: (id: number) => apiRequest<{ ok: boolean }>(`/conversations/${id}/read`, { method: "POST" }),
   updateConversationPreferences: (
     id: number,

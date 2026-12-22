@@ -35,6 +35,8 @@
     "test:blurhash": "node --experimental-strip-types --test scripts/test-blurhash.mjs",
     "test:profile": "node --experimental-strip-types --test scripts/test-profile.mjs",
     "test:boost": "node --experimental-strip-types --test scripts/test-boost.mjs",
+    "test:pull": "node --experimental-strip-types --test scripts/test-pull-to-refresh.mjs",
+    "test:e2e": "node --experimental-strip-types --test scripts/test-e2e-crypto.mjs",
     "release:android": "node scripts/release-android.mjs"
   },
   "dependencies": {
@@ -42,6 +44,7 @@
     "@capacitor/app": "^6.0.3",
     "@capacitor/browser": "^6.0.6",
     "@capacitor/local-notifications": "^6.1.3",
+    "@capacitor/push-notifications": "^6.0.5",
     "@tanstack/react-query": "^5.108.4",
     "core-js": "^3.52.0",
     "react": "^19.0.0",

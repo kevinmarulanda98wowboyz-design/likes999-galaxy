@@ -78,7 +78,11 @@ function pushBody(state: PushState | null, busy: boolean): string {
   if (!state) return "Comprobando el permiso de este dispositivo…";
   if (NATIVE_APP) {
     if (state.permission === "denied") return "Permiso bloqueado. Actívalo en los ajustes de Android > GRIID > Notificaciones.";
-    if (state.permission === "granted") return "Permiso de Android concedido. Sonido del sistema activado.";
+    if (state.permission === "granted") {
+      return state.remote
+        ? "Permiso concedido. Push remoto activo, incluso con la app cerrada."
+        : "Avisos locales activos. Para la app cerrada falta configurar Firebase.";
+    }
     return "Toca para pedir permiso de notificaciones y sonido.";
   }
   if (!state.supported) return "Este navegador no admite notificaciones push.";
@@ -392,8 +396,10 @@ export function SettingsPage() {
           <div className={styles.note}>
             <Icon name="info" size={18} />
             <span>
-              En la app Android, GRIID pide el permiso al abrir y muestra avisos del sistema con sonido mientras está activa o en segundo plano reciente.
-              Para avisos con la app completamente cerrada hace falta un servicio de push del servidor.
+              En Android, GRIID pide el permiso al abrir y muestra avisos locales con sonido.
+              {pushState?.remote
+                ? " El servidor ya puede entregar avisos con la app completamente cerrada."
+                : " Para avisos con la app completamente cerrada falta configurar Firebase en el servidor y en la APK."}
             </span>
           </div>
         </Section>

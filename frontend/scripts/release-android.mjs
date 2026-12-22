@@ -57,11 +57,26 @@ const env = {
   LIKES999_BASE: remote ? "/v2/" : "/",
   LIKES999_ROUTER_BASE: remote ? "/v2" : "",
   LIKES999_CAP_SERVER: remote,
-  LIKES999_LEGACY: remote ? "" : "1"
+  // La APK incluye el bundle legacy aunque cargue la web remota: algunos
+  // WebView antiguos no ejecutan módulos ES y solo muestran la página en blanco.
+  LIKES999_LEGACY: "1"
 };
 
 run("npx", ["vite", "build"], env);
 run("npx", ["cap", "sync", "android"], env);
+
+const googleServices = process.env.GOOGLE_SERVICES_JSON || "";
+if (googleServices) {
+  const target = join(root, "android", "app", "google-services.json");
+  if (existsSync(googleServices)) {
+    copyFileSync(googleServices, target);
+  } else {
+    writeFileSync(target, googleServices);
+  }
+  console.log("google-services.json preparado para FCM.");
+} else {
+  console.warn("Sin GOOGLE_SERVICES_JSON: la APK se compila sin push remoto FCM.");
+}
 
 const signed = existsSync(join(root, "android", "keystore.properties"));
 const variant = signed ? "release" : "debug";
@@ -91,9 +106,7 @@ writeFileSync(
     versionCode: version.versionCode,
     versionName: version.versionName,
     url: `https://griid.online/v2/downloads/${apkName}?v=${version.versionName}`,
-    notes: remote
-      ? "Incluye las últimas mejoras de GRIID. La web se actualiza al abrir la app."
-      : "Incluye las últimas mejoras de GRIID.",
+    notes: "Chat cifrado, notificaciones y tarjeta de GRIID cuando no hay internet.",
     mandatory: false
   }, null, 2)}\n`
 );

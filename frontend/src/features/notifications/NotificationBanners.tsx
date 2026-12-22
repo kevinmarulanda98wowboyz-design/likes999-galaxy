@@ -8,6 +8,7 @@ import { useToast } from "../../lib/toast";
 import { playMessageSound } from "../../lib/messageSound";
 import { isPushSubscribed, showLocalNotification, syncPushSubscription } from "../../lib/push";
 import { listenNativeNotificationClicks } from "../../lib/nativeNotifications";
+import { startNativePush } from "../../lib/nativePush";
 import { Icon } from "../../components/foundation/Icon";
 import { GriidAvatar } from "../../design-system";
 import styles from "./NotificationBanners.module.css";
@@ -110,7 +111,7 @@ function BannerCard({
     setSending(true);
     try {
       if (target.kind === "dm") {
-        await api.sendMessage(target.id, text);
+        await api.sendMessage(target.id, text, undefined, undefined, undefined, banner.item.actor?.id);
         void queryClient.invalidateQueries({ queryKey: ["conversation", target.id] });
       } else {
         await api.sendSpaceMessage(target.id, text);
@@ -260,6 +261,10 @@ export function NotificationBanners() {
   }, [navigate]);
 
   useEffect(() => {
+    void startNativePush((link) => navigate(appPath(link, "/notificaciones")));
+  }, [navigate]);
+
+  useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     const onMessage = (event: MessageEvent) => {
       const data = event.data as { type?: string; link?: string } | null;
@@ -280,6 +285,15 @@ export function NotificationBanners() {
     refetchIntervalInBackground: true,
     retry: 1
   });
+
+  useEffect(() => {
+    const onPush = () => {
+      void notificationsQuery.refetch();
+      void refresh();
+    };
+    window.addEventListener("griid:push-received", onPush);
+    return () => window.removeEventListener("griid:push-received", onPush);
+  }, [notificationsQuery.refetch, refresh]);
 
   const dismiss = useCallback((key: string) => {
     setBanners((current) => current.filter((banner) => banner.key !== key));

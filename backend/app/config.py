@@ -532,6 +532,19 @@ class Settings:
         default_factory=lambda: _env_float("LIKES999_PUSH_TIMEOUT", 5.0)
     )
 
+    #: Cuenta de servicio de Firebase para FCM HTTP v1. Acepta el JSON pegado,
+    #: una ruta al archivo o el JSON en base64. Sin ella el push nativo queda
+    #: apagado y la APK conserva los avisos locales mientras está despierta.
+    fcm_service_account: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_FCM_SERVICE_ACCOUNT", "").strip()
+    )
+    fcm_project_id: str = field(
+        default_factory=lambda: os.environ.get("LIKES999_FCM_PROJECT_ID", "").strip()
+    )
+    fcm_timeout_seconds: float = field(
+        default_factory=lambda: _env_float("LIKES999_FCM_TIMEOUT", 8.0)
+    )
+
     #: Pepper para HMAC del codigo de seis digitos. Si falta se usa el secreto
     #: de sesion (obligatorio en produccion), nunca se guarda el codigo en claro.
     password_reset_pepper: str = field(

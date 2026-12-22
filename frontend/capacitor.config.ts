@@ -21,7 +21,12 @@ const config: CapacitorConfig = {
   // ni envía cabeceras CORS, así que `api.ts` usa la URL absoluta del backend y
   // CapacitorHttp ejecuta la petición de forma nativa (sin CORS), con el tarro
   // de cookies gestionado por la propia app. Nada de esto toca el backend.
-  server: serverUrl ? { url: serverUrl, cleartext: false } : undefined,
+  server: {
+    ...(serverUrl ? { url: serverUrl, cleartext: false } : {}),
+    // Si el WebView no puede cargar la web (sin internet, DNS, 5xx), Capacitor
+    // muestra esta página local en vez del error nativo del navegador.
+    errorPath: "offline.html"
+  },
   plugins: {
     SplashScreen: { launchAutoHide: true },
     CapacitorHttp: { enabled: true },

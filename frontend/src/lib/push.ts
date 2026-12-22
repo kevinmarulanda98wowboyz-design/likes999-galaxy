@@ -5,6 +5,7 @@ import {
   nativeNotificationPermission,
   showNativeNotification
 } from "./nativeNotifications";
+import { registerNativePush, syncNativePush, unregisterNativePush } from "./nativePush";
 
 const ICON = `${import.meta.env.BASE_URL}assets/stitch/griid-app-icon-1024.png`;
 const BADGE = `${import.meta.env.BASE_URL}assets/stitch/griid-mark.png`;
@@ -14,6 +15,7 @@ export type PushState = {
   permission: NotificationPermission | "unsupported";
   subscribed: boolean;
   serverEnabled: boolean;
+  remote: boolean;
   publicKey: string;
 };
 
@@ -25,6 +27,7 @@ function unsupportedState(): PushState {
     permission: "unsupported",
     subscribed: false,
     serverEnabled: false,
+    remote: false,
     publicKey: ""
   };
 }
@@ -77,17 +80,26 @@ export async function getPushState(): Promise<PushState> {
     const native = await nativeNotificationPermission();
     const permission: NotificationPermission =
       native === "granted" ? "granted" : native === "denied" ? "denied" : "default";
+    let remote = false;
+    try {
+      const key = await api.pushKey();
+      remote = Boolean(key.fcm_enabled);
+    } catch {
+      remote = false;
+    }
     return {
       supported: native !== "unsupported",
       permission,
       subscribed: native === "granted",
       serverEnabled: native !== "unsupported",
+      remote,
       publicKey: ""
     };
   }
   if (!pushSupported()) return unsupportedState();
   let subscribed = false;
   let serverEnabled = false;
+  let remote = false;
   let publicKey = "";
   try {
     const sub = await currentSubscription();
@@ -97,7 +109,8 @@ export async function getPushState(): Promise<PushState> {
   }
   try {
     const key = await api.pushKey();
-    serverEnabled = Boolean(key.enabled);
+    serverEnabled = Boolean(key.public_key);
+    remote = Boolean(key.fcm_enabled);
     publicKey = key.public_key || "";
   } catch {
     serverEnabled = false;
@@ -107,6 +120,7 @@ export async function getPushState(): Promise<PushState> {
     permission: Notification.permission,
     subscribed,
     serverEnabled,
+    remote,
     publicKey
   };
 }
@@ -120,11 +134,17 @@ export async function isPushSubscribed(): Promise<boolean> {
 export async function enablePush(): Promise<PushResult> {
   if (NATIVE_APP) {
     const granted = await ensureNativeNotificationPermission();
+    if (!granted) {
+      return {
+        ok: false,
+        message: "El permiso de notificaciones quedó bloqueado. Actívalo en los ajustes de Android.",
+        state: await getPushState()
+      };
+    }
+    const result = await registerNativePush();
     return {
-      ok: granted,
-      message: granted
-        ? "Notificaciones y sonido del sistema activados."
-        : "El permiso de notificaciones quedó bloqueado. Actívalo en los ajustes de Android.",
+      ok: result.ok,
+      message: result.message,
       state: await getPushState()
     };
   }
@@ -187,7 +207,10 @@ export async function enablePush(): Promise<PushResult> {
 }
 
 export async function disablePush(): Promise<void> {
-  if (NATIVE_APP) return;
+  if (NATIVE_APP) {
+    await unregisterNativePush();
+    return;
+  }
   if (!pushSupported()) return;
   const sub = await currentSubscription();
   if (!sub) return;
@@ -200,7 +223,10 @@ export async function disablePush(): Promise<void> {
 }
 
 export async function syncPushSubscription(): Promise<void> {
-  if (NATIVE_APP) return;
+  if (NATIVE_APP) {
+    await syncNativePush();
+    return;
+  }
   if (!pushSupported() || Notification.permission !== "granted") return;
   const sub = await currentSubscription();
   if (!sub) return;

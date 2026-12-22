@@ -1915,6 +1915,29 @@ class ConversationParticipant(Base):
     )
 
 
+class CryptoDevice(Base):
+    """Clave pública ECDH de una instalación para cifrar mensajes directos.
+
+    La clave privada nunca llega al servidor. ``device_id`` es un UUID que el
+    cliente guarda en su almacenamiento local; la misma cuenta puede tener
+    varias instalaciones y cada una recibe su propia envoltura de clave.
+    """
+
+    __tablename__ = "crypto_devices"
+    __table_args__ = (UniqueConstraint("user_id", "device_id", name="uq_crypto_device"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    device_id: Mapped[str] = mapped_column(String(80), index=True)
+    public_key: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
+    )
+
+
 class ChatMessage(Base):
     """Mensaje de una conversación. Se marca como borrado, no se destruye."""
 
@@ -1926,6 +1949,9 @@ class ChatMessage(Base):
     )
     sender_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     body: Mapped[str] = mapped_column(String(2000), default="")
+    #: Sobre E2E (texto cifrado en el cliente). ``body`` queda vacío para los
+    #: mensajes nuevos; el servidor nunca ve el texto claro.
+    body_cipher: Mapped[str] = mapped_column(Text, default="")
     audio_url: Mapped[str] = mapped_column(String(255), default="")
     audio_duration_ms: Mapped[int] = mapped_column(Integer, default=0)
     image_url: Mapped[str] = mapped_column(String(255), default="")
@@ -2098,6 +2124,29 @@ class AppNotification(Base):
 
     __table_args__ = (
         Index("uq_app_notifications_dedupe", "user_id", "dedupe_key", unique=True),
+    )
+
+
+class PushDevice(Base):
+    """Token FCM de una instalación Android.
+
+    Un mismo usuario puede tener varios teléfonos y un token puede reasignarse
+    si la persona inicia sesión con otra cuenta en el mismo dispositivo. El
+    token es único y no se expone en ninguna respuesta pública.
+    """
+
+    __tablename__ = "push_devices"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    token: Mapped[str] = mapped_column(String(512), unique=True, index=True)
+    platform: Mapped[str] = mapped_column(String(16), default="android")
+    app_version: Mapped[str] = mapped_column(String(32), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
     )
 
 
@@ -2619,6 +2668,8 @@ def _apply_lightweight_migrations() -> None:
     _migrate_conversation_participants_delivery_column()
     _migrate_chat_voice_columns()
     _migrate_chat_reply_columns()
+    _migrate_chat_cipher_column()
+    _scrub_crypto_device_private_keys()
     _migrate_social_posts_columns()
     _migrate_post_likes_columns()
     _migrate_post_media_columns()
@@ -2959,6 +3010,45 @@ def _migrate_chat_reply_columns() -> None:
                 with _engine.begin() as conn:
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
                 logger.info("Chat: anadida columna %s.%s", table, column)
+
+
+def _migrate_chat_cipher_column() -> None:
+    """Anade ``chat_messages.body_cipher`` para el sobre E2E. Idempotente."""
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    if "chat_messages" not in set(inspector.get_table_names()):
+        return
+    existing = {col["name"] for col in inspector.get_columns("chat_messages")}
+    if "body_cipher" not in existing:
+        with _engine.begin() as conn:
+            conn.execute(
+                text("ALTER TABLE chat_messages ADD COLUMN body_cipher TEXT DEFAULT ''")
+            )
+        logger.info("Chat: anadida columna chat_messages.body_cipher")
+
+
+def _scrub_crypto_device_private_keys() -> None:
+    """Elimina registros E2E que guardaron la clave privada por error.
+
+    La clave privada nunca debe salir del dispositivo. Una fila con ``d`` es
+    una credencial expuesta: se borra y el cliente vuelve a registrar solo su
+    clave publica al iniciar sesion.
+    """
+    from sqlalchemy import inspect
+
+    inspector = inspect(_engine)
+    if "crypto_devices" not in set(inspector.get_table_names()):
+        return
+    with _engine.begin() as conn:
+        result = conn.execute(
+            text("DELETE FROM crypto_devices WHERE public_key LIKE '%\"d\":%'")
+        )
+        if result.rowcount:
+            logger.warning(
+                "E2E: borrados %s dispositivos con clave privada filtrada.",
+                result.rowcount,
+            )
 
 
 #: Columnas de la publicacion (M90) que se anaden a ``social_posts``.

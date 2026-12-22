@@ -222,7 +222,8 @@ def test_me_following_ids_returns_only_accounts_i_follow(client):
     assert first["user"]["id"] not in ids
 
 
-def test_push_subscription_endpoints_store_and_remove_the_device(client, session):
+def test_push_subscription_endpoints_store_and_remove_the_device(client, session, monkeypatch):
+    from app import push
     from app.db import PushSubscription
 
     account = _register(client, "push@example.com", "Push")
@@ -231,7 +232,12 @@ def test_push_subscription_endpoints_store_and_remove_the_device(client, session
     assert key.json()["enabled"] is False
     assert key.json()["public_key"] == ""
     assert key.json()["fcm_enabled"] is False
-    assert "fcm_client_enabled" in key.json()
+    assert key.json()["fcm_client_enabled"] is False
+
+    monkeypatch.setattr(push.fcm, "enabled", lambda: True)
+    key = client.get("/api/v2/push/public-key")
+    assert key.json()["fcm_enabled"] is False
+    assert key.json()["fcm_client_enabled"] is True
 
     endpoint = "https://push.example.test/subscription/abc"
     subscribed = client.post(

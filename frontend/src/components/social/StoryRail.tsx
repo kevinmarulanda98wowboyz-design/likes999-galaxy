@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { api, avatarFor, type Story } from "../../lib/api";
+import { api, avatarFor, type Story, type StoryHighlight } from "../../lib/api";
 import { forgetOpenStory, readOpenStory, rememberOpenStory } from "../../lib/storySession";
 import { useSession } from "../../lib/session";
 import { Icon } from "../foundation/Icon";
@@ -29,9 +29,13 @@ export function StoryRail({
   hideHeading = false,
   actionInline = false,
   seeAll = false,
-  online = "none"
+  online = "none",
+  highlights = [],
+  highlightOwner = false
 }: {
   stories: Story[];
+  highlights?: StoryHighlight[];
+  highlightOwner?: boolean;
   onCreate?: () => void;
   onViewed?: (story: Story) => void;
   title?: string;
@@ -47,6 +51,7 @@ export function StoryRail({
   const viewerId = user?.id;
   const titleId = useId();
   const [openGroup, setOpenGroup] = useState<OpenGroup | null>(null);
+  const [openHighlight, setOpenHighlight] = useState<StoryHighlight | null>(null);
   const groups = groupStories(stories);
   const onlineQuery = useQuery({
     queryKey: ["users", "online", "rail", online],
@@ -122,7 +127,7 @@ export function StoryRail({
         </div>
       ) : null}
 
-      <div className={styles.track} aria-label="Historias y personas en línea">
+      <div className={styles.track} aria-label="Historias, destacadas y personas en línea">
         {onCreate ? (
           <button type="button" className={styles.item} onClick={onCreate} aria-label="Crear una historia">
             <span className={`${styles.ring} ${styles.ringViewed}`.trim()}>
@@ -135,6 +140,48 @@ export function StoryRail({
             </span>
             <span className={`${styles.name} ${styles.mutedName}`.trim()}>Tu historia</span>
           </button>
+        ) : null}
+
+        {highlights.map((highlight) => {
+          const first = highlight.stories[0];
+          return (
+            <button
+              key={`highlight-${highlight.id}`}
+              type="button"
+              className={styles.item}
+              data-testid={`story-highlight-${highlight.id}`}
+              onClick={() => setOpenHighlight(highlight)}
+              aria-label={`Abrir destacada ${highlight.title}`}
+            >
+              <span className={`${styles.ring} ${styles.ringGold}`.trim()}>
+                <span className={styles.imageWrap}>
+                  <img
+                    className={styles.image}
+                    src={highlight.cover || (first ? avatarFor(first.author) : "")}
+                    alt=""
+                    loading="lazy"
+                  />
+                </span>
+                {highlight.count > 1 ? (
+                  <span className={styles.countBadge} aria-hidden="true">{highlight.count}</span>
+                ) : null}
+              </span>
+              <span className={styles.name}>
+                <span className={styles.nameText}>{highlight.title}</span>
+              </span>
+            </button>
+          );
+        })}
+
+        {highlightOwner ? (
+          <Link to="/historias/archivo" className={styles.item} aria-label="Crear una historia destacada">
+            <span className={`${styles.ring} ${styles.ringViewed}`.trim()}>
+              <span className={styles.highlightAdd}>
+                <Icon name="add" size={22} />
+              </span>
+            </span>
+            <span className={`${styles.name} ${styles.mutedName}`.trim()}>Nueva</span>
+          </Link>
         ) : null}
 
         {groups.map((group, index) => (
@@ -191,10 +238,10 @@ export function StoryRail({
           </Link>
         ))}
 
-        {!groups.length && !onlineOnly.length ? (
+        {!groups.length && !onlineOnly.length && !highlights.length ? (
           <div className={styles.empty}>
-            <span className={styles.emptyStrong}>Sé el primero en publicar</span>
-            <span className={styles.emptyText}>Comparte una jugada real con la comunidad.</span>
+            <span className={styles.emptyStrong}>Comparte una historia</span>
+            <span className={styles.emptyText}>Sube tu mejor jugada.</span>
           </div>
         ) : null}
 
@@ -208,6 +255,14 @@ export function StoryRail({
           onClose={close}
           onViewed={onViewed}
           onStoryChange={(story) => rememberOpenStory(openGroup.group.author.id, story.id)}
+        />
+      ) : null}
+
+      {openHighlight ? (
+        <StoryViewer
+          stories={openHighlight.stories}
+          initialStoryId={openHighlight.stories[0]?.id}
+          onClose={() => setOpenHighlight(null)}
         />
       ) : null}
     </section>

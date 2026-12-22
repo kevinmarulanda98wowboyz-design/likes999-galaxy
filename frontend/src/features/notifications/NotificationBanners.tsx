@@ -8,6 +8,7 @@ import { useToast } from "../../lib/toast";
 import { playMessageSound } from "../../lib/messageSound";
 import { isPushSubscribed, showLocalNotification, syncPushSubscription } from "../../lib/push";
 import { listenNativeNotificationClicks } from "../../lib/nativeNotifications";
+import { useSwipeDismiss } from "../../lib/swipeDismiss";
 import { startNativePush } from "../../lib/nativePush";
 import { Icon } from "../../components/foundation/Icon";
 import { GriidAvatar } from "../../design-system";
@@ -93,16 +94,17 @@ function BannerCard({
   const inputRef = useRef<HTMLInputElement>(null);
   const target = banner.item.kind === "mensaje" ? messageTarget(banner.item.link) : null;
   const actor = banner.item.actor;
+  const swipe = useSwipeDismiss({ onDismiss: () => onDismiss(banner.key) });
 
   useEffect(() => {
     if (replyOpen) inputRef.current?.focus();
   }, [replyOpen]);
 
   useEffect(() => {
-    if (hovered || replyOpen) return;
+    if (hovered || replyOpen || swipe.dragging || swipe.dismissing) return;
     const timer = window.setTimeout(() => onDismiss(banner.key), AUTO_DISMISS_MS);
     return () => window.clearTimeout(timer);
-  }, [banner.key, hovered, onDismiss, replyOpen]);
+  }, [banner.key, hovered, onDismiss, replyOpen, swipe.dismissing, swipe.dragging]);
 
   const send = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -120,7 +122,6 @@ function BannerCard({
       void queryClient.invalidateQueries({ queryKey: ["conversations"] });
       setDraft("");
       setReplyOpen(false);
-      push("Mensaje enviado.", "success");
       onDismiss(banner.key);
     } catch (reason) {
       push(errorMessage(reason, "No se pudo enviar el mensaje."), "error");
@@ -131,13 +132,16 @@ function BannerCard({
 
   return (
     <article
-      className={styles.card}
+      className={`${styles.card} ${swipe.dragging ? styles.dragging : ""}`.trim()}
+      style={swipe.style}
       role="status"
       aria-live="polite"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocusCapture={() => setHovered(true)}
       onBlurCapture={() => setHovered(false)}
+      {...swipe.handlers}
+      onClickCapture={swipe.onClickCapture}
     >
       <button type="button" className={styles.tap} onClick={() => onOpen(banner)}>
         {actor ? (

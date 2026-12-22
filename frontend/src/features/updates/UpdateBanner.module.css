@@ -20,6 +20,11 @@
   backdrop-filter: blur(14px);
 }
 
+.banner.dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
 .copy {
   display: flex;
   min-width: 0;

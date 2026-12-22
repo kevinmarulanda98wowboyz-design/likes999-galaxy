@@ -9,7 +9,6 @@ import { EmptyState, ErrorState } from "../../components/feedback/Feedback";
 import { Icon } from "../../components/foundation/Icon";
 import { ProfilePostGrid } from "./ProfilePostGrid";
 import { StoryRail } from "../../components/social/StoryRail";
-import { StoryHighlights } from "../../components/social/StoryHighlights";
 import {
   GriidAppShell,
   GriidAvatar,
@@ -540,15 +539,13 @@ export function ProfilePage() {
             </div>
           ) : null}
 
-          {!data.restricted && (data.highlights.length > 0 || isOwner) ? (
-            <StoryHighlights highlights={data.highlights} isOwner={isOwner} />
-          ) : null}
-
-          {!data.restricted && (stories.length > 0 || isOwner) ? (
+          {!data.restricted && (stories.length > 0 || data.highlights.length > 0 || isOwner) ? (
             <div className={styles.profileStories} data-testid="profile-stories">
               <StoryRail
                 title="Historias"
                 stories={stories}
+                highlights={data.highlights}
+                highlightOwner={isOwner}
                 onCreate={isOwner ? () => navigate("/crear/historia") : undefined}
                 onViewed={(story) => setStoryOverrides((current) => ({ ...current, [story.id]: story }))}
                 seeAll

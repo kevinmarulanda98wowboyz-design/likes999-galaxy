@@ -1092,7 +1092,6 @@ export function MessagesPage() {
       void queryClient.invalidateQueries({ queryKey: ["conversation", conversationId] });
       void queryClient.invalidateQueries({ queryKey: ["conversations"] });
       playMessageSound("sent");
-      push("Mensaje enviado", "success");
     } catch (reason) {
       queryClient.setQueryData<ThreadData>(["conversation", conversationId], (current) => {
         if (!current) return current;
@@ -1385,7 +1384,7 @@ export function MessagesPage() {
         </div>
 
         <p className={styles.limitNote}>
-          <Icon name="lock" size={15} /> El texto de los mensajes directos se cifra en tu dispositivo cuando ambos tienen una clave E2E registrada. Las fotos y notas de voz todavía viajan sin ese cifrado.
+          <Icon name="lock" size={15} /> El texto de los mensajes directos se cifra en tu dispositivo cuando ambos tienen una clave E2E registrada. Si la otra persona usa una versión anterior, el mensaje viaja sin cifrar para no bloquear el chat. Las fotos y notas de voz todavía viajan sin ese cifrado.
         </p>
       </div>
 
@@ -1603,7 +1602,6 @@ export function SpaceChatPage() {
       setBody("");
       setReplyTo(null);
       playMessageSound("sent");
-      push("Mensaje enviado", "success");
     } catch (reason) {
       playMessageSound("failed");
       push(errorMessage(reason, "No se pudo enviar el mensaje."), "error");
@@ -1628,7 +1626,6 @@ export function SpaceChatPage() {
       });
       setReplyTo(null);
       playMessageSound("sent");
-      push("Nota de voz enviada", "success");
     } catch (reason) {
       playMessageSound("failed");
       push(errorMessage(reason, "No se pudo enviar la nota de voz."), "error");
@@ -1654,7 +1651,6 @@ export function SpaceChatPage() {
       });
       setReplyTo(null);
       playMessageSound("sent");
-      push("Foto enviada", "success");
     } catch (reason) {
       playMessageSound("failed");
       push(errorMessage(reason, "No se pudo enviar la imagen."), "error");

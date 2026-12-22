@@ -250,6 +250,7 @@ h3 { font-size: 1.05rem; }
 .feed-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 0 12px; }
 .toast-stack { position: fixed; right: 20px; bottom: 22px; z-index: 100; display: flex; flex-direction: column; gap: 8px; max-width: min(360px, calc(100vw - 40px)); }
 .toast { display: flex; align-items: center; gap: 9px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(18,22,30,.96); box-shadow: var(--shadow); color: #e8ebf1; font-size: .8rem; animation: toast-in .2s ease; }
+.toast.dragging { cursor: grabbing; user-select: none; }
 .toast-message { min-width: 0; flex: 1; }
 .toast-action, .toast-close { min-height: 32px; border: 0; background: transparent; color: var(--money); font: 700 .72rem var(--font); cursor: pointer; }
 .toast-close { min-width: 32px; color: var(--muted); font-size: 1rem; }

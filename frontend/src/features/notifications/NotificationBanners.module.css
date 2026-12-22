@@ -38,6 +38,11 @@
   cursor: pointer;
 }
 
+.card.dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
 .tap:focus-visible {
   outline: 2px solid var(--griid-primary);
   outline-offset: -2px;

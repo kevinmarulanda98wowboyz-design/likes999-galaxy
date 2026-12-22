@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { fetchAppUpdate, installAppUpdate, type AppUpdate } from "../../lib/appUpdate";
 import { NATIVE_APP } from "../../lib/api";
+import { useSwipeDismiss } from "../../lib/swipeDismiss";
 import styles from "./UpdateBanner.module.css";
 
 const DISMISS_KEY = "griid:update:dismissed";
@@ -45,16 +46,19 @@ export function UpdateBanner() {
     };
   }, []);
 
-  if (!update) return null;
-
-  const dismiss = () => {
+  const dismiss = useCallback(() => {
+    if (!update) return;
     try {
       localStorage.setItem(DISMISS_KEY, String(update.versionCode));
     } catch {
       /* sin almacenamiento: se oculta solo en esta sesión */
     }
     setUpdate(null);
-  };
+  }, [update]);
+
+  const swipe = useSwipeDismiss({ onDismiss: dismiss, disabled: !update || update.mandatory });
+
+  if (!update) return null;
 
   const install = async () => {
     setBusy(true);
@@ -69,7 +73,14 @@ export function UpdateBanner() {
   };
 
   return (
-    <div className={styles.banner} role="alert" aria-live="polite">
+    <div
+      className={`${styles.banner} ${swipe.dragging ? styles.dragging : ""}`.trim()}
+      style={swipe.style}
+      role="alert"
+      aria-live="polite"
+      {...swipe.handlers}
+      onClickCapture={swipe.onClickCapture}
+    >
       <div className={styles.copy}>
         <strong>Actualización disponible · {update.versionName}</strong>
         <span>{update.notes || "Hay una versión nueva de GRIID lista para instalar."}</span>

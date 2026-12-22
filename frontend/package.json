@@ -37,7 +37,8 @@
     "test:boost": "node --experimental-strip-types --test scripts/test-boost.mjs",
     "test:pull": "node --experimental-strip-types --test scripts/test-pull-to-refresh.mjs",
     "test:e2e": "node --experimental-strip-types --test scripts/test-e2e-crypto.mjs",
-    "release:android": "node scripts/release-android.mjs"
+    "release:android": "node scripts/release-android.mjs",
+    "test:swipe": "node --experimental-strip-types --test scripts/test-swipe-dismiss.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.4",

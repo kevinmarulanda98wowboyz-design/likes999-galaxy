@@ -1642,11 +1642,8 @@ export const api = {
     const encrypted = recipientId
       ? await encryptDirectMessage(recipientId, body)
       : { body, body_cipher: "", encrypted: false };
-    if (recipientId && body && !encrypted.encrypted) {
-      throw new Error(
-        "El destinatario todavía no tiene un dispositivo cifrado. Pídele abrir GRIID actualizado."
-      );
-    }
+    // Si el destinatario no tiene una clave E2E (por ejemplo, una versión
+    // anterior), el mensaje viaja sin cifrar en vez de bloquear el chat.
     const data = await apiRequest<{ message: ChatMessage }>(
       `/conversations/${id}/messages`,
       json({
